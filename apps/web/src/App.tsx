@@ -1,10 +1,19 @@
-import { NavLink, Outlet } from 'react-router';
+import { Link, NavLink, Outlet } from 'react-router';
 import { t } from './i18n';
 import { currentMonth } from './lib/month';
+import { useAppStore } from './state/store';
+import { Badge, Select } from './ui';
 
-/** The layout route: header with the app title and nav, and the active page below it. */
+/** The layout route: header with the app title, nav, department switcher and backup status, and the active page below it. */
 export function App() {
   const month = currentMonth();
+  const status = useAppStore((s) => s.status);
+  const error = useAppStore((s) => s.error);
+  const departments = useAppStore((s) => s.state.departments);
+  const activeDepartmentId = useAppStore((s) => s.state.activeDepartmentId);
+  const lastBackupAt = useAppStore((s) => s.state.lastBackupAt);
+  const setActiveDepartment = useAppStore((s) => s.setActiveDepartment);
+
   const navItems = [
     { to: '/', label: t('nav.home'), end: true },
     { to: '/setup', label: t('nav.setup'), end: false },
@@ -13,6 +22,11 @@ export function App() {
     { to: `/fairness/${month}`, label: t('nav.fairness'), end: false },
     { to: `/compare/${month}`, label: t('nav.compare'), end: false },
     { to: '/settings', label: t('nav.settings'), end: false },
+  ];
+
+  const switcherOptions = [
+    { value: '', label: t('header.noDepartment') },
+    ...departments.map((r) => ({ value: r.department.id, label: r.department.name })),
   ];
 
   return (
@@ -33,9 +47,36 @@ export function App() {
             </NavLink>
           ))}
         </nav>
+        <div className="ms-auto flex flex-wrap items-center gap-3">
+          <Select
+            aria-label={t('header.switcherLabel')}
+            options={switcherOptions}
+            value={activeDepartmentId ?? ''}
+            onChange={(e) => {
+              if (e.target.value) setActiveDepartment(e.target.value);
+            }}
+          />
+          <Link to="/" className="text-sm font-medium text-accent underline">
+            {t('header.manage')}
+          </Link>
+          {lastBackupAt ? (
+            <span className="text-xs text-muted">{t('backup.last', { when: new Date(lastBackupAt).toLocaleString() })}</span>
+          ) : (
+            <Badge variant="strict">{t('backup.none')}</Badge>
+          )}
+        </div>
       </header>
       <main className="flex-1 p-4">
-        <Outlet />
+        {status === 'loading' && <p className="text-sm text-muted">{t('header.loading')}</p>}
+        {status === 'error' && (
+          <div className="flex flex-col items-start gap-2">
+            <p className="text-sm text-hard">{error}</p>
+            <Link to="/settings" className="text-sm font-medium text-accent underline">
+              {t('header.goToSettings')}
+            </Link>
+          </div>
+        )}
+        {status === 'ready' && <Outlet />}
       </main>
     </div>
   );
