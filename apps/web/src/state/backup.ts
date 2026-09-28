@@ -1,0 +1,56 @@
+/**
+ * Backup files: the manual "download backup" button and the automatic
+ * backup taken on every publish (plan 011). A backup is the whole AppState
+ * document as JSON, so restoring one replaces everything on this computer.
+ */
+import { t } from '../i18n';
+import { migrate } from './persistence';
+import { useAppStore } from './store';
+import { SCHEMA_VERSION } from './types';
+import type { AppState } from './types';
+
+function pad2(n: number): string {
+  return String(n).padStart(2, '0');
+}
+
+/** `rota-backup-YYYY-MM-DD-HHmm.json`, in local time. */
+export function backupFileName(now: Date = new Date()): string {
+  const year = now.getFullYear();
+  const month = pad2(now.getMonth() + 1);
+  const day = pad2(now.getDate());
+  const hours = pad2(now.getHours());
+  const minutes = pad2(now.getMinutes());
+  return `rota-backup-${year}-${month}-${day}-${hours}${minutes}.json`;
+}
+
+/** The backup file's contents: the whole AppState document plus a little metadata. */
+export function serialiseBackup(state: AppState): string {
+  return JSON.stringify({ app: 'rota', schemaVersion: SCHEMA_VERSION, exportedAt: new Date().toISOString(), state }, null, 2);
+}
+
+/** Parses a backup file's contents back into an AppState, filling any gaps left by an older schema. */
+export function parseBackup(text: string): AppState {
+  const parsed = JSON.parse(text) as { app?: unknown; state?: unknown };
+  if (parsed.app !== 'rota') throw new Error(t('backup.invalid'));
+  return migrate(parsed.state);
+}
+
+/**
+ * Downloads the current state as a backup file, then records the time so
+ * the header can show when the last backup was taken. `reason`
+ * distinguishes a Scheduler's manual download from the automatic backup
+ * plan 011 takes on every publish; both are saved the same way.
+ */
+export function downloadBackup(_reason: 'manual' | 'publish'): void {
+  const { state } = useAppStore.getState();
+  const blob = new Blob([serialiseBackup(state)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = backupFileName();
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(url);
+  useAppStore.getState().markBackup(new Date().toISOString());
+}
