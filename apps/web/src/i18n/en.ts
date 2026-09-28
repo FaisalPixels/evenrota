@@ -45,4 +45,7 @@ export const en = {
   'state.versionTooNew': 'This data was saved by a newer version of Rota (version {stored}; this app understands up to version {current}). Update the app, or restore an older backup.',
 
   'backup.invalid': 'This file is not a Rota backup.',
+
+  'revision.published': 'Published',
+  'revision.revise': '{ordinal} revise',
 } as const;
