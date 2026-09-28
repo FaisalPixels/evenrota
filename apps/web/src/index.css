@@ -1,0 +1,44 @@
+@import "tailwindcss";
+
+/*
+ * Design tokens. Keep every colour here so light/dark and future theming
+ * only ever touch this block, never individual components.
+ */
+@theme {
+  --color-surface: #ffffff;
+  --color-surface-2: #f3f4f6;
+  --color-text: #111827;
+  --color-muted: #6b7280;
+  --color-accent: #2563eb;
+  --color-hard: #dc2626;
+  --color-strict: #d97706;
+  --color-soft: #2563eb;
+  --color-ok: #16a34a;
+}
+
+@media (prefers-color-scheme: dark) {
+  @theme {
+    --color-surface: #111827;
+    --color-surface-2: #1f2937;
+    --color-text: #f3f4f6;
+    --color-muted: #9ca3af;
+    --color-accent: #60a5fa;
+    --color-hard: #f87171;
+    --color-strict: #fbbf24;
+    --color-soft: #60a5fa;
+    --color-ok: #4ade80;
+  }
+}
+
+body {
+  background-color: var(--color-surface);
+  color: var(--color-text);
+}
+
+/*
+ * RTL safety: this project must flip cleanly to Arabic later, so every rule
+ * in this file (and every Tailwind class in the app) uses logical
+ * properties/utilities — margin-inline-*, padding-inline-*, inset-inline-*,
+ * border-inline-*, text-align: start/end — never left/right. See
+ * scripts/check-rtl.mjs, which enforces this for both .css and .tsx files.
+ */
