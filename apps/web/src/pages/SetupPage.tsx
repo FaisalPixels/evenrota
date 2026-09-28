@@ -1,11 +1,5 @@
-import { t } from '../i18n';
-import { EmptyState } from '../ui';
+import { SetupWizard } from '../features/setup/SetupWizard';
 
 export function SetupPage() {
-  return (
-    <div className="flex flex-col gap-4">
-      <h2 className="text-xl font-semibold">{t('page.setup.title')}</h2>
-      <EmptyState title={t('emptyState.comingSoon.title')} description={t('emptyState.comingSoon.description')} />
-    </div>
-  );
+  return <SetupWizard />;
 }
