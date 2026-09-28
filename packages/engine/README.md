@@ -76,10 +76,10 @@ HiGHS runs synchronously, so run `generate` inside a **Web Worker**, or the page
 
 ```ts
 import { createHighsSolver, generate } from '@rota/engine';
-import wasmUrl from 'highs/build/highs.wasm?url'; // Vite
+import wasmUrl from 'highs/runtime?url'; // Vite
 
 const solver = createHighsSolver({ locateFile: () => wasmUrl });
 const result = await generate(input, solver);
 ```
 
-Every input and output is plain JSON, so it passes through `postMessage` unchanged. So far only Node has been verified. The phase 1 web app plan includes checking this path in a real browser.
+Every input and output is plain JSON, so it passes through `postMessage` unchanged. Verified in Chromium and WebKit by `apps/web/e2e/engine.spec.ts`.
