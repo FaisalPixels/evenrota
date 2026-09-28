@@ -5,6 +5,7 @@ import { Badge, Button, Card, Dialog, Table } from '../../ui';
 import { useDepartmentEditor } from './useDepartment';
 import { describeHours } from './callHours';
 import { SlotForm, runsOnText } from './SlotForm';
+import { AcademicDayForm } from './AcademicDayForm';
 
 /**
  * Template Slots. Residents start at 16:00 on weekdays so they never overlap
@@ -256,6 +257,8 @@ export function SlotsStep() {
         )}
         <p className="text-xs text-muted">{t('setup.slots.orderNote')}</p>
       </Card>
+
+      <AcademicDayForm />
 
       <Dialog open={formOpen} onClose={() => setFormOpen(false)}>
         <div className="flex max-h-[80vh] w-[36rem] flex-col gap-3 overflow-y-auto">
