@@ -1,0 +1,408 @@
+/**
+ * The engine's input and output vocabulary. Names follow CONTEXT.md; if a term
+ * here and the glossary disagree, the glossary wins and this file is wrong.
+ */
+import type { ISODate, MonthKey, Weekday } from './dates';
+
+export type { ISODate, MonthKey, Weekday };
+export type Id = string;
+
+// ── Department setup ─────────────────────────────────────────────────────────
+
+export interface Grade {
+  id: Id;
+  name: string;
+  /** Resident grades are the ones OR-Day and Academic Day rules protect by default. */
+  isResident: boolean;
+}
+
+export interface Unit {
+  id: Id;
+  name: string;
+}
+
+export type ClinicPart = 'am' | 'pm';
+
+/** A consultant's weekly OR Days and OPD Sessions, plus one-off changes. */
+export interface SessionPattern {
+  orWeekdays?: Weekday[];
+  /** Extra OR Days outside the weekly pattern. */
+  orDates?: ISODate[];
+  /** Weekly OR Days that are cancelled on these dates. */
+  orCancelled?: ISODate[];
+  clinics?: { weekday: Weekday; part: ClinicPart }[];
+  clinicDates?: { date: ISODate; part: ClinicPart }[];
+  clinicCancelled?: ISODate[];
+}
+
+/** A per-doctor change to the department's rules. */
+export interface DoctorException {
+  maxCallsPerMonth?: number;
+  maxWeekendsPerMonth?: number;
+  /** Slots this doctor never fills. */
+  excludedSlotIds?: Id[];
+  /** Weekdays this doctor is never on call. */
+  blockedWeekdays?: Weekday[];
+}
+
+export interface Doctor {
+  id: Id;
+  name: string;
+  gradeId: Id;
+  /** R1–R5 for residents; drives limits such as maximum Calls per month. */
+  trainingLevel?: number;
+  unitId?: Id;
+  phone?: string;
+  /** First and last dates the doctor is in this department (rotators). */
+  activeFrom?: ISODate;
+  activeTo?: ISODate;
+  /**
+   * Consultants: their own OR Days and OPD Sessions.
+   * Residents: extra sessions on top of those inherited through their Attachment.
+   */
+  sessions?: SessionPattern;
+  exception?: DoctorException;
+}
+
+/** A resident's assignment to one consultant for a period. */
+export interface Attachment {
+  residentId: Id;
+  consultantId: Id;
+  from: ISODate;
+  to: ISODate;
+}
+
+/** When a Slot's Call starts and how long it lasts. */
+export interface CallHours {
+  /** "07:00" */
+  start: string;
+  hours: number;
+}
+
+export interface NightFloatSettings {
+  /** Split long runs of nights into Blocks of at most this many nights. Default: the whole run. */
+  blockLength?: number;
+  /** Days with no other Call before a Block starts. Default 0. */
+  restDaysBefore?: number;
+  /** Days with no other Call after a Block ends. Default 2. */
+  restDaysAfter?: number;
+  /**
+   * Night floaters do no day work during their Block, so the OR-Day and
+   * clinic rules do not apply to Night Float nights. Default true.
+   */
+  releasedFromDayWork?: boolean;
+}
+
+export interface Slot {
+  id: Id;
+  name: string;
+  /** Grades allowed to fill the Slot, in order of preference. Later ones are fallbacks. */
+  gradeIds: Id[];
+  hours: {
+    weekday: CallHours;
+    weekend?: CallHours;
+    holiday?: CallHours;
+  };
+  /** The Slot runs only on these weekdays. Default: every day. */
+  weekdays?: Weekday[];
+  /** Slots sharing a group are balanced per doctor, e.g. Junior Ward vs Junior ER. */
+  balanceGroup?: string;
+  /** Prefer one person for every weekend day of a weekend. */
+  weekendBlock?: boolean;
+  /** Fill this Slot in Blocks of consecutive nights. */
+  nightFloat?: NightFloatSettings;
+  /**
+   * Whether a Call in this Slot counts toward the Call Gap, the maximum Calls
+   * and weekends per month, and fairness totals. Default true, except Night
+   * Float Slots, which default to false.
+   */
+  countsAsCall?: boolean;
+}
+
+export interface AcademicDay {
+  weekday: Weekday;
+  /** Session start and end, e.g. "12:00"–"15:00". */
+  start: string;
+  end: string;
+  /** Grades released for the session. Default: every resident Grade. */
+  releasedGradeIds?: Id[];
+  alsoReleased?: Id[];
+  notReleased?: Id[];
+  /** Family Medicine style: no Call on the Academic Day or the day before. */
+  noCallDayBefore?: boolean;
+}
+
+/** A named public-holiday period, e.g. "Eid al-Fitr" 2026-03-20 to 2026-03-23. */
+export interface Holiday {
+  name: string;
+  from: ISODate;
+  to: ISODate;
+}
+
+export interface Department {
+  id: Id;
+  name: string;
+  weekendDays: Weekday[];
+  /** 1–12: the month the Training Year starts. */
+  trainingYearStartMonth: number;
+  grades: Grade[];
+  units: Unit[];
+  doctors: Doctor[];
+  attachments: Attachment[];
+  slots: Slot[];
+  academicDay?: AcademicDay;
+  holidays: Holiday[];
+  rules: RuleSettings;
+}
+
+// ── Rules ────────────────────────────────────────────────────────────────────
+
+/**
+ * How firmly the engine obeys a rule. Hard: never broken. Strict: broken only
+ * when a Slot would otherwise be empty. Soft: weighed against other Soft rules.
+ */
+export type Strength = 'hard' | 'strict' | 'soft' | 'off';
+
+export interface RuleSetting {
+  strength: Strength;
+  /**
+   * Cost of one unit of breakage. Among Strict rules it is the priority: the
+   * rule with the lowest weight is the one broken first.
+   */
+  weight: number;
+  /** Where the default value came from, shown next to it in the app. */
+  source?: string;
+}
+
+export interface RuleSettings {
+  /** On call, or Post-call, on the doctor's OR Day. */
+  orDay: RuleSetting & { gradeIds?: Id[] };
+  /** On call during the Academic Day session (or, Family Medicine style, on the day or the day before). */
+  academicDay: RuleSetting;
+  /** Post-call on the Academic Day. */
+  academicPostCall: RuleSetting;
+  callGap: RuleSetting & { minDays: number };
+  maxCallsPerMonth: RuleSetting & {
+    default?: number;
+    byGrade?: Record<Id, number>;
+    /** Keyed by Training Level, e.g. { "1": 7, "2": 7, "3": 6 }. Wins over byGrade. */
+    byTrainingLevel?: Record<string, number>;
+  };
+  maxWeekendsPerMonth: RuleSetting & { default?: number; byGrade?: Record<Id, number> };
+  minRest: RuleSetting & { hours: number };
+  /** Checked against Slot hours when setting up; one shift may not exceed it. */
+  maxContinuousHours: { hours: number; source?: string };
+  nightFloatBlock: RuleSetting;
+  nightFloatRest: RuleSetting;
+  /** Post-call into an OPD Session. */
+  clinicPostCall: RuleSetting & { parts: ClinicPart[]; gradeIds?: Id[] };
+  fairness: {
+    strength: 'soft' | 'off';
+    /** Count Calls from earlier in the Training Year. */
+    carryOver: boolean;
+    total: number;
+    weekend: number;
+    holiday: number;
+  };
+  balance: RuleSetting;
+  preferences: RuleSetting;
+  weekendBlock: RuleSetting;
+  fallbackGrade: RuleSetting;
+  holidayEquity: RuleSetting;
+  weeklyHours: RuleSetting & { maxAverage: number; windowDays: number };
+  /** Prefer Calls at least this many days apart, beyond the Call Gap. */
+  spacing: RuleSetting & { preferredGapDays: number };
+}
+
+// ── Monthly inputs ───────────────────────────────────────────────────────────
+
+export interface Leave {
+  doctorId: Id;
+  from: ISODate;
+  to: ISODate;
+  type?: string;
+}
+
+export interface DayOffRequest {
+  doctorId: Id;
+  date: ISODate;
+  /** Only approved requests bind. */
+  status: 'pending' | 'approved' | 'declined';
+}
+
+export type Preference =
+  | { doctorId: Id; kind: 'want-date'; date: ISODate; weight?: number }
+  | { doctorId: Id; kind: 'avoid-date'; date: ISODate; weight?: number }
+  | { doctorId: Id; kind: 'avoid-weekday'; weekday: Weekday; weight?: number };
+
+/** One person covering one Slot on one date. */
+export interface Call {
+  date: ISODate;
+  slotId: Id;
+  doctorId: Id;
+}
+
+/** Year-to-date totals brought in when a department starts partway through the year. */
+export interface OpeningTotals {
+  doctorId: Id;
+  total: number;
+  weekend: number;
+  holiday: number;
+}
+
+/** A doctor worked this named Holiday in this year. */
+export interface HolidayWorked {
+  doctorId: Id;
+  holidayName: string;
+  year: number;
+}
+
+export interface GenerateOptions {
+  /** Time limit for each of the three solving stages. Default 20 s. */
+  stageTimeLimitSeconds?: number;
+  /** Relative optimality gap accepted in the Soft stage. Default 0.001. */
+  softGap?: number;
+  /** A different seed gives a different, equally good Rota. Omit for a repeatable result. */
+  seed?: number;
+}
+
+export interface MonthInput {
+  department: Department;
+  month: MonthKey;
+  leaves?: Leave[];
+  dayOffRequests?: DayOffRequest[];
+  preferences?: Preference[];
+  /** Calls before this month, used for the Call Gap, Post-call Days and carry-over. */
+  history?: Call[];
+  openingTotals?: OpeningTotals[];
+  holidayHistory?: HolidayWorked[];
+}
+
+export interface GenerateInput extends MonthInput {
+  pinned?: Call[];
+  /** The current Draft's Calls. With `regenerateFrom`, those before that date are kept. */
+  keep?: Call[];
+  /** Only dates on or after this are filled; earlier dates come from `keep`. */
+  regenerateFrom?: ISODate;
+  options?: GenerateOptions;
+}
+
+export interface ValidateInput extends MonthInput {
+  /** The month's Calls as they stand. */
+  calls: Call[];
+}
+
+// ── Outputs ──────────────────────────────────────────────────────────────────
+
+export type RuleId =
+  | 'uncovered'
+  | 'leave'
+  | 'dayOff'
+  | 'grade'
+  | 'excludedSlot'
+  | 'blockedWeekday'
+  | 'inactive'
+  | 'doubleBooked'
+  | 'overlap'
+  | 'slotNotRunning'
+  | 'orDay'
+  | 'academicDay'
+  | 'academicPostCall'
+  | 'callGap'
+  | 'maxCallsPerMonth'
+  | 'maxWeekendsPerMonth'
+  | 'minRest'
+  | 'nightFloatBlock'
+  | 'nightFloatRest'
+  | 'clinicPostCall'
+  | 'preferences'
+  | 'weekendBlock'
+  | 'fallbackGrade'
+  | 'balance'
+  | 'holidayEquity'
+  | 'weeklyHours'
+  | 'spacing';
+
+export interface CandidateNote {
+  doctorId: Id;
+  doctorName: string;
+  /** Why this doctor did not take the Slot. */
+  status: 'blocked' | 'busy' | 'would-break' | 'free';
+  reasons: string[];
+}
+
+export interface RuleBreak {
+  ruleId: RuleId;
+  strength: Exclude<Strength, 'off'>;
+  /** Units of breakage times the rule's weight. */
+  cost: number;
+  doctorId?: Id;
+  dates: ISODate[];
+  slotIds: Id[];
+  message: string;
+  /** For Strict breaks: the other doctors, and what stopped each of them. */
+  candidates?: CandidateNote[];
+}
+
+export interface EmptySlot {
+  date: ISODate;
+  slotId: Id;
+  message: string;
+  candidates: CandidateNote[];
+}
+
+export interface FairnessRow {
+  doctorId: Id;
+  doctorName: string;
+  gradeId: Id;
+  /** Calls this month that count as Calls. */
+  total: number;
+  /** Weekends worked this month; a Weekend Block is one weekend. */
+  weekend: number;
+  /** Calls on Holidays this month. */
+  holiday: number;
+  /** Carried in from earlier in the Training Year, when carry-over is on. */
+  priorTotal: number;
+  priorWeekend: number;
+  priorHoliday: number;
+  /** The doctor's fair share of the group's total, given availability. */
+  targetTotal: number;
+  bySlot: Record<Id, number>;
+  availableDays: number;
+}
+
+export interface StageReport {
+  stage: 'cover' | 'strict' | 'soft' | 'what-would-it-take';
+  status: string;
+  objective: number;
+  seconds: number;
+}
+
+export interface ValidationResult {
+  breaks: RuleBreak[];
+  empty: EmptySlot[];
+  fairness: FairnessRow[];
+  /** Total cost of Strict breaks; the optimiser minimises exactly this. */
+  strictCost: number;
+  softCost: number;
+}
+
+export interface GenerateResult extends ValidationResult {
+  status: 'optimal' | 'time-limit' | 'failed';
+  /** The whole month: kept, pinned and generated Calls. */
+  calls: Call[];
+  stages: StageReport[];
+  warnings: string[];
+}
+
+export interface WhatWouldItTake {
+  date: ISODate;
+  slotId: Id;
+  possible: boolean;
+  message: string;
+  /** Strict breaks that filling the Slot would add. */
+  addedBreaks: RuleBreak[];
+  /** Other Slots that would become empty instead. */
+  newlyEmpty: EmptySlot[];
+  calls?: Call[];
+}

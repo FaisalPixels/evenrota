@@ -1,0 +1,85 @@
+# @rota/engine
+
+The scheduling engine. It takes one department's setup and one month's inputs and returns the Rota, every rule it had to break, and why. It is pure TypeScript plus the HiGHS solver (WebAssembly), and has no UI. It runs in Node, and should run in a browser Web Worker (see [Running it in a browser](#running-it-in-a-browser)).
+
+Words follow [CONTEXT.md](../../CONTEXT.md). Why it is an optimiser: [ADR 0001](../../docs/adr/0001-optimiser-engine-with-rule-tiers.md). What it must do: [docs/spec.md](../../docs/spec.md).
+
+## Use
+
+```ts
+import { generate, validateRota, whatWouldItTake, saudiScfhsPreset } from '@rota/engine';
+
+const result = await generate({ department, month: '2026-05', leaves, dayOffRequests, preferences, history });
+result.calls;      // the month's Calls: { date, slotId, doctorId }
+result.empty;      // empty Slots, each with a plain-language message and the candidates who could not take it
+result.breaks;     // every broken rule: Hard (only from Pinned Calls), Strict and Soft, with a message
+result.fairness;   // per doctor: Calls, weekends worked, Holiday Calls, fair-share target, per-Slot counts
+result.status;     // 'optimal' | 'time-limit' | 'failed'
+```
+
+- **`validateRota({ department, month, calls, … })`** checks a Rota that was edited by hand. It uses the same rules and produces the same messages.
+- **`whatWouldItTake(input, currentCalls, date, slotId)`** reports what filling an empty Slot would cost: the extra Strict breaks and the other Slots that would be left empty. When filling it is impossible, it names the Hard rule stopping each candidate.
+- **Pinned Calls:** pass `pinned: Call[]`. They are kept even when they break a rule, and the break is reported.
+- **Partial regeneration:** pass `keep: currentDraftCalls` and `regenerateFrom: '2026-05-15'`. Dates before that are left exactly as they were.
+- **Variety:** `options.seed` produces a different Rota that is equally good. Leave it out to get the same result every run.
+
+## How it decides
+
+`generate` solves three times, and each stage locks in the result of the one before:
+
+1. **cover:** leave as few Slots empty as possible.
+2. **strict:** keeping that, break as few Strict rules as possible. The rule weights decide which gives way first. The OR Day rule has the highest weight and clinic Post-call the lowest.
+3. **soft:** keeping both, optimise fairness and the Soft rules.
+
+Hard rules are never variables. A Call that would break one is simply not a possible Call.
+
+After solving, the **validator** re-checks the Rota from scratch. The Strict cost it finds must equal the optimiser's. If the two ever differ, the result carries an "Internal check failed" warning, and the tests fail.
+
+## Source map
+
+| File | What it holds |
+|---|---|
+| `types.ts` | Every input and output type |
+| `rules.ts` | The rule catalogue and default strengths and weights |
+| `presets.ts` | Presets, including Saudi (SCFHS), with the source of every value |
+| `context.ts` | One department-month's facts: availability, OR Days via Attachments, shift times, weekends, Night Float Blocks |
+| `evaluate.ts` | **The rule definitions**, shared by the optimiser, the validator and the explanations |
+| `model.ts` | Turns the rules into the optimisation model |
+| `fairness.ts` | Fair shares: bands around each doctor's share of their Grade's Calls, weekends worked and Holiday Calls |
+| `generate.ts` | The three stages, Pinned Calls, partial regeneration and "what would it take" |
+| `validate.ts` | Checks any Rota |
+| `explain.ts` | Who else could have taken a Slot, and why they did not |
+| `lp.ts`, `solver.ts` | A solver-neutral linear model, and the HiGHS adapter |
+| `check.ts` | Set-up mistakes reported in plain words |
+
+To add a rule:
+
+1. Add its id to `RuleId`.
+2. Add it to the `RULES` catalogue and to `defaultRuleSettings`.
+3. Define it once in `evaluate.ts` (per Call or per pair of Calls), or in both `model.ts` and `validate.ts` for rules that count across a month.
+4. Add a test in `test/rules.test.ts`.
+
+## Checks
+
+```bash
+npm test                       # 38 tests, ~10 s, uses the real solver
+npm run typecheck
+npm run bench                  # 60 doctors × 8 Slots: ~4 s
+npx tsx bench/compare-dmc.mts  # side by side with DMC General Surgery's real April–June 2026 rotas
+```
+
+`test/fixtures/dmc-gs.ts` holds the DMC General Surgery department (names only). Its OR Days, clinics, Call Hours and Training Levels are **placeholders** until the department supplies the real ones.
+
+## Running it in a browser
+
+HiGHS runs synchronously, so run `generate` inside a **Web Worker**, or the page will freeze while it solves. Pass a solver that can find the WebAssembly file:
+
+```ts
+import { createHighsSolver, generate } from '@rota/engine';
+import wasmUrl from 'highs/build/highs.wasm?url'; // Vite
+
+const solver = createHighsSolver({ locateFile: () => wasmUrl });
+const result = await generate(input, solver);
+```
+
+Every input and output is plain JSON, so it passes through `postMessage` unchanged. So far only Node has been verified. The phase 1 web app plan includes checking this path in a real browser.

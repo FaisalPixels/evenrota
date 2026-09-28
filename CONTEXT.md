@@ -1,0 +1,166 @@
+# Rota
+
+Monthly on-call scheduling for hospital departments: who from each grade is on call on each date, respecting operating days, clinics and duty-hour rules.
+
+## Organisation
+
+**Department**:
+A clinical department that owns its rotas, people and rules, e.g. General Surgery at DMC.
+_Avoid_: Specialty, service
+
+**Unit**:
+A group of consultants within a department and the residents attached to them, e.g. Unit 1 or Breast. Departments may call these Teams or Subspecialties.
+_Avoid_: Team, Firm
+
+## People
+
+**Doctor**:
+Anyone who can hold a Call, whether or not they have an account.
+_Avoid_: Staff, user, member
+
+**Scheduler**:
+A person who builds and edits a department's Rotas.
+_Avoid_: Admin, chief, coordinator
+
+**Grade**:
+A doctor's level for on-call purposes, defined by each department, e.g. Consultant, Assistant Consultant, Senior Resident, Junior Resident.
+_Avoid_: Rank, level, role
+
+**Resident**:
+A doctor in training, holding a resident Grade such as Junior Resident or Senior Resident.
+_Avoid_: Trainee
+
+**Training Level**:
+A resident's year of training, e.g. R1 to R5, tracked separately from Grade.
+_Avoid_: PGY, year
+
+**Attachment**:
+A resident's assignment to one consultant for a period, usually a month or a quarter. The resident inherits that consultant's OR Days and OPD Sessions.
+_Avoid_: Rotation
+
+**Exception**:
+A per-doctor change to the department's rules, e.g. a lower maximum number of Calls or Slots the doctor never fills.
+_Avoid_: Override
+
+## Calendar
+
+**OR Day**:
+A date on which a consultant has an operating list.
+_Avoid_: OT day, theatre day
+
+**OPD Session**:
+A consultant's outpatient clinic on a given date, held either in the morning or in the afternoon.
+_Avoid_: OBD, clinic
+
+**Academic Day**:
+A weekly session during which residents are released from clinical duties for teaching.
+_Avoid_: Teaching day, half-day
+
+**Holiday**:
+A named period the department treats as a public holiday when sharing out Calls fairly, e.g. Eid al-Fitr. Its dates change each year but its name stays the same, so it can be compared across years.
+_Avoid_: Vacation
+
+**Leave**:
+A period a doctor is away and cannot be on call, such as annual, Eid, conference, emergency, sick or maternity leave.
+_Avoid_: Vacation, holiday
+
+**Leave Balance**:
+How much of each Leave type a resident has left in the Training Year, under the department's Preset.
+
+**Day-off Request**:
+A doctor's request not to be on call on a specific date without taking Leave. It binds only once a Scheduler approves it.
+_Avoid_: Off request, no-call request
+
+**Request Deadline**:
+The date after which Day-off Requests for a Rota are closed.
+
+**Preference**:
+A doctor's soft wish about their Calls, e.g. wanting a particular date or preferring weekdays.
+_Avoid_: Request, wish
+
+**Due Date**:
+The date by which a Rota must be published.
+
+**Rota**:
+A department's schedule of On-call Teams for one calendar month.
+_Avoid_: Roster, schedule
+
+**Draft**:
+A Rota that only Schedulers can see, while it is being built or reviewed.
+
+**Published Rota**:
+A Rota that has been shared with its doctors.
+_Avoid_: Final rota, released rota
+
+**Revision**:
+A numbered, dated change to a Published Rota, e.g. "1st revise", listing what changed and whom it affects.
+_Avoid_: Version, amendment
+
+**Opening Balance**:
+The Calls a department brings in when it starts using the app partway through the year: the last days of the previous month's Rota and, if known, each doctor's totals so far.
+_Avoid_: Carry-in, starting history
+
+**Training Year**:
+A twelve-month period chosen by the department, across which fairness may optionally carry over from one Rota to the next.
+_Avoid_: Academic year
+
+## On call
+
+**Call**:
+One person covering one Slot on one date.
+_Avoid_: Shift, duty
+
+**Slot**:
+One position in the On-call Team, defined by the department, e.g. Senior, Junior Ward or Junior ER. Each Slot names the Grades allowed to fill it, in order of preference.
+_Avoid_: Role, position, column
+
+**Block**:
+A run of consecutive dates in one Slot held by the same person.
+_Avoid_: Stretch, run
+
+**Balance Group**:
+Slots whose Calls are shared evenly within each doctor's own total, e.g. Junior Ward and Junior ER.
+
+**Weekend Block**:
+A Block covering every weekend day of one weekend, preferred but never required.
+
+**Night Float**:
+A Slot filled in Blocks of consecutive nights, with rest days after each Block and no other Calls during it.
+_Avoid_: Night shift rotation
+
+**Call Hours**:
+When a Slot's Call starts and how long it lasts, e.g. 24 hours from 07:00 or 10 hours from 21:00.
+_Avoid_: Shift pattern, duty hours
+
+**Pinned Call**:
+A Call placed by the Scheduler that generation never changes.
+_Avoid_: Locked call, fixed call
+
+**Swap**:
+Two doctors exchanging Calls after the Rota has been shared.
+_Avoid_: Trade, exchange
+
+**On-call Team**:
+Everyone holding a Call on a given date, one person per Slot.
+_Avoid_: Team, crew
+
+**Post-call Day**:
+The date on which a person's overnight Call ends. A Call that ends on the day it starts, such as a 10-hour day shift, has none.
+
+**Call Gap**:
+The number of days from one Call to the same person's next Call. A gap of 3 means a Call on Sunday allows the next Call on Wednesday.
+_Avoid_: Rest gap, spacing
+
+## Rules
+
+**Rule Strength**:
+How firmly the engine obeys a rule. A **Hard** rule is never broken. A **Strict** rule is broken only when the Slot would otherwise be empty. A **Soft** rule is weighed against fairness.
+_Avoid_: Severity, priority
+
+**Fair Share**:
+A doctor's portion of their Grade's Calls, weekends worked and Holiday Calls, in proportion to the days they could work.
+_Avoid_: Quota, target
+
+**Preset**:
+A named starting set of rule values, e.g. Saudi (SCFHS), that a department picks and then edits.
+_Avoid_: Template, profile, ruleset

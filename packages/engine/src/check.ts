@@ -1,0 +1,73 @@
+/**
+ * Set-up checks: problems in a department's configuration that would make
+ * generation fail or mislead, reported in plain language before any solving.
+ */
+import { isISODate, parseTime } from './dates';
+import type { Department } from './types';
+
+export function checkDepartment(dept: Department): string[] {
+  const out: string[] = [];
+  const gradeIds = new Set(dept.grades.map((g) => g.id));
+  const doctorIds = new Set<string>();
+  const slotIds = new Set<string>();
+
+  for (const d of dept.doctors) {
+    if (doctorIds.has(d.id)) out.push(`Two doctors share the id "${d.id}".`);
+    doctorIds.add(d.id);
+    if (!gradeIds.has(d.gradeId)) out.push(`${d.name} has an unknown Grade "${d.gradeId}".`);
+    if (d.activeFrom && !isISODate(d.activeFrom)) out.push(`${d.name}'s start date "${d.activeFrom}" is not a date.`);
+    if (d.activeTo && !isISODate(d.activeTo)) out.push(`${d.name}'s end date "${d.activeTo}" is not a date.`);
+  }
+
+  const limit = dept.rules.maxContinuousHours.hours;
+  for (const s of dept.slots) {
+    if (slotIds.has(s.id)) out.push(`Two Slots share the id "${s.id}".`);
+    slotIds.add(s.id);
+    if (!s.gradeIds.length) out.push(`${s.name} has no Grades allowed to fill it.`);
+    for (const g of s.gradeIds) if (!gradeIds.has(g)) out.push(`${s.name} lists an unknown Grade "${g}".`);
+    for (const [label, h] of Object.entries(s.hours)) {
+      if (!h) continue;
+      try {
+        parseTime(h.start);
+      } catch {
+        out.push(`${s.name}'s ${label} start time "${h.start}" is not a time.`);
+      }
+      if (!(h.hours > 0)) out.push(`${s.name}'s ${label} Call Hours must be more than zero.`);
+      if (h.hours > limit) {
+        out.push(`${s.name}'s ${label} Call lasts ${h.hours} h, longer than the ${limit} h continuous-duty limit.`);
+      }
+    }
+    if (s.weekdays && !s.weekdays.length) out.push(`${s.name} runs on no weekdays.`);
+    if (s.nightFloat?.blockLength !== undefined && s.nightFloat.blockLength < 1) {
+      out.push(`${s.name}'s Night Float Block length must be at least 1.`);
+    }
+  }
+  if (!dept.slots.length) out.push('The department has no Slots.');
+
+  for (const a of dept.attachments) {
+    if (!doctorIds.has(a.residentId)) out.push(`An Attachment names an unknown resident "${a.residentId}".`);
+    if (!doctorIds.has(a.consultantId)) out.push(`An Attachment names an unknown consultant "${a.consultantId}".`);
+    if (a.from > a.to) out.push(`An Attachment for "${a.residentId}" ends before it starts.`);
+  }
+  const byResident = new Map<string, Department['attachments']>();
+  for (const a of dept.attachments) byResident.set(a.residentId, [...(byResident.get(a.residentId) ?? []), a]);
+  for (const [id, list] of byResident) {
+    const sorted = [...list].sort((x, y) => (x.from < y.from ? -1 : 1));
+    for (let i = 1; i < sorted.length; i++) {
+      if (sorted[i]!.from <= sorted[i - 1]!.to) out.push(`Resident "${id}" has overlapping Attachments.`);
+    }
+  }
+
+  const a = dept.academicDay;
+  if (a) {
+    try {
+      if (parseTime(a.start) >= parseTime(a.end)) out.push('The Academic Day session ends before it starts.');
+    } catch {
+      out.push('The Academic Day session times are not valid.');
+    }
+  }
+  if (dept.trainingYearStartMonth < 1 || dept.trainingYearStartMonth > 12) {
+    out.push('The Training Year start month must be between 1 and 12.');
+  }
+  return out;
+}

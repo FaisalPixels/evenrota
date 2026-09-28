@@ -1,0 +1,161 @@
+# Rota: agreed product specification
+
+This is the design agreed in the grilling session on 2026-09-28. Terms in **bold** are defined in [CONTEXT.md](../CONTEXT.md), and decisions that were hard to reverse are recorded in [docs/adr/](adr/). Where this file disagrees with the code, the question goes to the product owner. Do not guess.
+
+## 1. Product
+
+- **A worldwide, highly customisable on-call rota product.** DMC General Surgery (Dammam Health Network) is the worked example. It is **not** a template: nothing is hard-coded to General Surgery or to Saudi Arabia, and every value comes from an editable **Preset**.
+- **Phases:**
+  1. A web app stored **on this computer only** (no sign-in, no server), built to prove the schedules are good.
+  2. Brand name and visual design.
+  3. The Apple app for iPhone, iPad and Mac.
+  4. Payments. These are deferred; see [research/pricing.md](research/pricing.md).
+- **Only free building blocks:** open-source software or features built into the device. No paid APIs or services, so no AI-based PDF reader.
+- **English first.** Arabic comes later. Screens should not block adding right-to-left text later.
+- **Never any patient data.** The app stores doctors' names, grades, phone numbers and schedules only.
+- The old code was deleted. It is recoverable from git tag `legacy-local-first` but must not be reused.
+
+## 2. Setup
+
+- **Departments.** A user can have several **Departments**. Each one's list of **Doctors** is completely separate; a rotating resident is simply added to the department they rotate into.
+- **Step-by-step setup:**
+  1. Department name and **Preset**.
+  2. **Units** and consultants. Each consultant has **OR Days** and morning or afternoon **OPD Sessions**, set as weekly patterns plus one-off dates and cancellations.
+  3. Residents. Each has a **Grade**, a **Training Level** (R1–R5), a phone number and an **Attachment** to one consultant for a month or a quarter. Residents inherit the attached consultant's OR Days and OPD Sessions, and extra sessions can be added for one resident.
+  4. **Slots** and **Call Hours**.
+  5. Rules.
+- **Imports.** Every import ends on a **review screen**. Uncertain cells are highlighted, and nothing is saved until the Scheduler confirms.
+  - Paste or import a list of doctors (CSV or Excel).
+  - Import existing rotas, **several months at once**. On the web this reads **Excel and text PDFs**. Reading photos and scans is **exclusive to the Apple app**, using Apple's free on-device reader (Vision `RecognizeDocumentsRequest` and the VisionKit document camera).
+  - The import fills in Slots from the column headers, Doctors with a guessed Grade, Units, consultants and Attachments from the unit table, phone numbers from the contact list, and past Calls (which become the Opening Balance and fairness history).
+  - Apple's on-device AI model may help with small tidy-up jobs, but the app must never depend on it.
+- **Opening Balance.** This step always appears.
+  - The last days of the previous month's Rota are required for the Call Gap and Post-call checks.
+  - Year-to-date totals are optional.
+  - A "Skip for now" button skips the step and warns that the gap checks and fairness start from zero.
+- **Holidays** are named periods, such as "Eid al-Fitr", with dates for each year. The name stays the same every year so holiday equity can compare years. The Saudi preset fills in Founding Day (22 Feb), National Day (23 Sep), and estimated Eid al-Fitr and Eid al-Adha dates from the Umm al-Qura calendar. The Scheduler adjusts the Eid dates when they are announced.
+- **Weekend days** are set per department. The Saudi preset uses Friday and Saturday.
+
+## 3. Slots and Calls
+
+- **The On-call Team.** Each department defines its own Slots, e.g. Consultant, Assistant Consultant, Senior, Junior Ward, Junior ER.
+- **Grades per Slot.** Each Slot lists the Grades that may fill it, in order of preference. A Grade later in the list is a fallback, used only if the Scheduler has added it, and it costs a Soft penalty.
+- **Call Hours** are set per Slot, with separate times for weekdays, weekends and (optionally) holidays: 24 h, 14 h, 10 h or custom.
+  - A Call that runs overnight creates a **Post-call Day**. A Call that ends on the day it starts creates none.
+- **Days a Slot runs.** A Slot can run on some weekdays only.
+- **Balance groups.** Slots can be grouped so each doctor's Calls are balanced across them, e.g. Ward vs ER.
+- **Blocks:**
+  - A **Weekend Block** is a Soft preference: the same person covers every weekend day.
+  - **Night Float** means consecutive nights held by one doctor, with rest days before and after the Block and no other Calls during it.
+- **Per-doctor Exceptions:** a different maximum number of Calls, Slots the doctor never fills, and blocked weekdays.
+
+## 4. Rules
+
+- **Rule Strength** has three levels, and each rule's strength and weight are editable in the Preset:
+  - **Hard:** never broken.
+  - **Strict:** broken only when a Slot would otherwise be empty.
+  - **Soft:** weighed against the other Soft rules.
+
+| Rule | Default strength |
+|---|---|
+| Leave | Hard |
+| Approved Day-off Request | Hard |
+| Grade not allowed for the Slot, or Slot excluded by an Exception, or blocked weekday | Hard |
+| Doctor not active in the department on that date | Hard |
+| One Call per person per day; no overlapping Calls | Hard |
+| On call, or Post-call, on the doctor's OR Day (residents only by default) | Strict, highest priority |
+| Post-call on the Academic Day, or on call during the Academic Day session | Strict |
+| Call Gap below the minimum (default 3) | Strict |
+| Maximum Calls per month | Strict |
+| Maximum weekends on call per month | Strict |
+| Minimum rest between shifts | Strict |
+| Night Float Block broken, or rest around a Block broken | Strict |
+| Post-call into an afternoon OPD Session | Strict, **lowest** priority |
+| Fairness: total, weekend and holiday Calls, and balance-group split | Soft |
+| Preferences | Soft |
+| Weekend Blocks | Soft |
+| Fallback Grade used | Soft |
+| Holiday equity across years | Soft |
+| Average hours per week (80 over 4 weeks) | Soft |
+
+- **Saudi (SCFHS) Preset.** Every value that is not confirmed shows its source.
+  - Call Gap: 3.
+  - Maximum Calls per month: R1–R2 7, R3–R5 6. Reported in a 2021 study, not published officially.
+  - At most 2 weekends a month.
+  - Longest continuous duty: 24 h + 6 h for handover (unconfirmed).
+  - Minimum rest between shifts: 8 h.
+  - Academic half-day: Thursday 12:00–15:00, releasing all residents. A "Family Medicine style" option also bans any Call on the Academic Day and the day before.
+  - Leave entitlements: 4 weeks annual + one Eid, 7 conference days, 4 emergency days.
+- **Leave Balances** apply to residents only. Going over the balance shows a warning and never blocks.
+- **Day-off Requests** count only once the Scheduler approves them. There is a cap of 2 per doctor per month by default, and a **Request Deadline**.
+- **Fairness carry-over across the Training Year** is optional per department. **Holiday equity** carries across years: a doctor who worked Eid al-Fitr last year is preferred off it this year.
+- **Preferences** are Soft wishes: wanting a date, avoiding a date, or avoiding a weekday.
+
+## 5. Engine ([ADR 0001](adr/0001-optimiser-engine-with-rule-tiers.md))
+
+- An optimiser (HiGHS, running in the browser) with this order of priority:
+  1. Fill every Slot.
+  2. Break as few Strict rules as possible.
+  3. Do the best it can on the Soft rules.
+- **Explanations.** Every broken rule and every empty Slot gets a plain-language reason, including the other candidates and what blocked them. For an empty Slot, the engine can also say "what would it take" to fill it.
+- **Pinned Calls** and **regenerating part of the month** are supported.
+- The same rule definitions check hand-edited Rotas, so the generator and the validator can never disagree.
+
+## 6. Monthly workflow
+
+1. Day-off Requests close at the Request Deadline.
+2. The engine generates a first **Draft**.
+3. The Scheduler reviews and edits it in the app, with live rule checks. There is no approval step inside the app.
+4. The Scheduler publishes it, making it a **Published Rota**.
+5. Later changes become numbered **Revisions** ("1st revise", dated), each listing what changed and whom it affects.
+
+- **Swaps and Find cover** are available after publishing. Fairness counts the Calls actually worked.
+- A **Due Date** banner counts down to publishing.
+
+## 7. Outputs and data
+
+- **Outputs:**
+  - A PDF in the department's own layout, with a contact list, the unit table, a customisable signature section (names and titles) and the revision label.
+  - An editable Excel file. It is export only; changes are made in the app.
+  - A read-only rota page file to send on WhatsApp.
+  - Calendar links and online share links wait for the online version.
+- **Data:**
+  - Stored on this computer only.
+  - Autosave.
+  - An automatic backup file on every publish.
+  - Manual export and import of backups.
+  - The header shows when the last backup was taken.
+
+## 8. How we will know it works
+
+- **Comparison with real rotas.** Import the DMC General Surgery April–June 2026 rotas (names only, no phone numbers in test data), generate those months, and compare them side by side with the real rotas. Compare:
+  - OR and Post-call breaks.
+  - Call Gaps.
+  - Calls per doctor, weekend Calls and the Ward/ER split.
+- **Missing data:** the product owner will supply each consultant's OR and OPD days. Placeholders are used until then.
+
+## 9. Engine behaviour settled during the build
+
+These came up while testing against the real DMC rotas. The first item needs a decision from the product owner. The rest are the engine's defaults, and each can be changed in the Preset or the Slot settings.
+
+- **Post-call on the Academic Day cannot be avoided.** Whoever covers the night before is Post-call on the Academic Day, and every resident is released for it, so as a Strict rule it would be broken every week. It is a separate rule ("Post-call on the Academic Day") from "on call during the Academic Day session". **Decided 2026-09-28: Soft by default in the Saudi Preset.** Being on call during the session stays Strict. With this, the engine's DMC April–June Rotas have no Strict breaks at all.
+- **A Weekend Block is one stretch.** Its back-to-back days are not checked against each other for the Call Gap, minimum rest or spacing. Without this, a Weekend Block could never happen under a 3-day Call Gap.
+- **Night Float nights** are not held to OR Days or clinic rules, because night floaters do no day work (Slot option `releasedFromDayWork`, on by default). They do not count toward the Call Gap, the monthly Call limits or fairness totals (Slot option `countsAsCall`, off by default for Night Float). The Academic Day rules still apply to them.
+- **Weekend fairness counts weekends worked**, not weekend days.
+- **Fair shares are bands.** A share of 7.5 Calls means 7 or 8 are equally fair. A doctor's share follows the days they can work and shrinks with a lower personal Call limit. Doctors who can fill no Slot are left out.
+- **Each Grade's fair total comes from the Slots it is first choice for.** A Grade filling in as a fallback therefore does not raise the "fair" load for its own members.
+- **Spreading Calls out** is a Soft preference added by the engine: Calls 4 or more days apart are preferred over the 3-day minimum. It was not discussed and can be switched off.
+- **There is no Academic Day session on a Holiday.**
+- **Nights outside the month with no record count as unknown, not empty.** If March's rota was never entered, a Night Float Block running from March into April is not reported as split.
+- **Performance** (Node on an Apple M4):
+  - A real DMC month is generated and proven best in about 2.5 s.
+  - A 60-doctor, 8-Slot department takes about 4 s.
+  - Each stage stops at 20 s and returns the best Rota found so far, marked `time-limit`.
+
+## 10. Decided later, not now
+
+- **The Apple app on Mac.** The recommended approach is to run the iPad app on Apple-silicon Macs.
+- **Doctor sign-in.** Optional and read-only; it comes with the online version.
+- **Online features:** calendar links, online share links, a swap marketplace and push notifications.
+- **Arabic.**
+- **Payments.**

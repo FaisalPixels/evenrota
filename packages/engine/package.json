@@ -1,0 +1,23 @@
+{
+  "name": "@rota/engine",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Rota scheduling engine: an optimiser that fills every Slot, then breaks as few Strict rules as possible, then does its best on Soft rules, and explains every break.",
+  "type": "module",
+  "main": "src/index.ts",
+  "types": "src/index.ts",
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "bench": "tsx bench/bench.ts"
+  },
+  "dependencies": {
+    "highs": "^1.15.3"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.3",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2",
+    "vitest": "^5.0.2"
+  }
+}

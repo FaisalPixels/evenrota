@@ -1,0 +1,134 @@
+/**
+ * Explanations. For any Slot on any date, say what stopped each other doctor
+ * from taking it: a Hard rule, another Call that day, or the Strict rules
+ * they would have broken. This is what turns "Naji broke the Call Gap" into
+ * "Naji broke the Call Gap because Masarra was on leave and Fayez was
+ * operating".
+ */
+import { formatDate, type ISODate } from './dates';
+import type { MonthContext } from './context';
+import { callCosts, pairCosts, pairWindowDays, strengthOf } from './evaluate';
+import { weekendsOf } from './fairness';
+import type { Call, CandidateNote, Doctor, Id } from './types';
+
+const ORDER: Record<CandidateNote['status'], number> = { free: 0, 'would-break': 1, busy: 2, blocked: 3 };
+
+export function candidatesFor(
+  ctx: MonthContext,
+  calls: Call[],
+  date: ISODate,
+  slotId: Id,
+  exclude?: Id,
+): CandidateNote[] {
+  const slot = ctx.slotById.get(slotId);
+  if (!slot) return [];
+  const window = pairWindowDays(ctx);
+  const notes: CandidateNote[] = [];
+  const holder = calls.find((c) => c.date === date && c.slotId === slotId)?.doctorId;
+
+  for (const doctor of ctx.doctors) {
+    if (doctor.id === exclude || doctor.id === holder) continue;
+    const hard = ctx.hardReasons(doctor, date, slot).filter((r) => r.ruleId !== 'slotNotRunning');
+    if (ctx.gradeRank(doctor, slot) < 0) continue; // Not a candidate at all; listing every Grade is noise.
+    if (hard.length) {
+      notes.push(note(doctor, 'blocked', hard.map((r) => r.message)));
+      continue;
+    }
+    const sameDay = calls.find((c) => c.doctorId === doctor.id && c.date === date);
+    if (sameDay) {
+      notes.push(note(doctor, 'busy', [`on call as ${ctx.slotName(sameDay.slotId)} that day`]));
+      continue;
+    }
+
+    const reasons: string[] = [];
+    let blocked = false;
+    const candidate: Call = { doctorId: doctor.id, date, slotId };
+    for (const c of callCosts(ctx, doctor, date, slot)) {
+      const s = strengthOf(ctx, c.ruleId);
+      if (s === 'hard') blocked = true;
+      if (s === 'hard' || s === 'strict') reasons.push(shorten(c.message, doctor));
+    }
+    const own = [...ctx.recentHistory, ...calls].filter((c) => c.doctorId === doctor.id);
+    for (const other of own) {
+      const days = ctx.daysSince(other.date, date);
+      if (Math.abs(days) > window || days === 0) continue;
+      const [a, b] = days > 0 ? [other, candidate] : [candidate, other];
+      for (const c of pairCosts(ctx, a, b)) {
+        const s = strengthOf(ctx, c.ruleId);
+        if (s === 'hard') blocked = true;
+        if (s === 'hard' || s === 'strict') reasons.push(shorten(c.message, doctor));
+      }
+    }
+    if (ctx.countsAsCall(slot) && ctx.inMonth(date)) {
+      const counting = calls.filter((c) => c.doctorId === doctor.id && ctx.inMonth(c.date) && countsAsCall(ctx, c));
+      const limit = ctx.maxCalls(doctor);
+      const s = strengthOf(ctx, 'maxCallsPerMonth');
+      if (limit !== undefined && (s === 'strict' || s === 'hard') && counting.length + 1 > limit) {
+        if (s === 'hard') blocked = true;
+        reasons.push(`would have ${counting.length + 1} Calls this month (maximum ${limit})`);
+      }
+      const wlimit = ctx.maxWeekends(doctor);
+      const ws = strengthOf(ctx, 'maxWeekendsPerMonth');
+      if (wlimit !== undefined && (ws === 'strict' || ws === 'hard') && ctx.isWeekend(date)) {
+        const worked = weekendsWorked(ctx, [...ctx.recentHistory, ...calls].filter((c) => c.doctorId === doctor.id));
+        const run = ctx.weekendRuns().find((r) => r.includes(date));
+        if (run && !worked.has(run[0]!) && worked.size + 1 > wlimit) {
+          if (ws === 'hard') blocked = true;
+          reasons.push(`would work ${worked.size + 1} weekends this month (maximum ${wlimit})`);
+        }
+      }
+    }
+    notes.push(note(doctor, blocked ? 'blocked' : reasons.length ? 'would-break' : 'free', reasons));
+  }
+  return notes.sort((a, b) => ORDER[a.status] - ORDER[b.status] || a.doctorName.localeCompare(b.doctorName));
+}
+
+/** "Fawwaz — on leave; Ziyad (junior) — on call as Junior Ward that day; …" */
+export function summarise(notes: CandidateNote[], limit = 6): string {
+  if (!notes.length) return 'no doctor of an allowed Grade exists';
+  const shown = notes.slice(0, limit).map((n) =>
+    n.status === 'free' ? `${n.doctorName} — free` : `${n.doctorName} — ${n.reasons.join('; ')}`,
+  );
+  const more = notes.length > limit ? `; and ${notes.length - limit} more` : '';
+  return shown.join('; ') + more;
+}
+
+export function emptySlotMessage(
+  ctx: MonthContext,
+  date: ISODate,
+  slotId: Id,
+  notes: CandidateNote[],
+  generated = false,
+): string {
+  const head = `${ctx.slotName(slotId)} on ${formatDate(date)} is empty`;
+  if (!notes.length) return `${head}: no doctor of an allowed Grade exists.`;
+  if (notes.every((n) => n.status === 'blocked')) {
+    return `${head}: every doctor who could fill it is blocked by a Hard rule. ${summarise(notes)}.`;
+  }
+  if (generated) {
+    return `${head}: filling it would have left another Slot empty or broken a Hard rule. ${summarise(notes)}.`;
+  }
+  return `${head}. ${summarise(notes)}.`;
+}
+
+/** The weekends touching this month (identified by their first date) on which these Calls fall. */
+export function weekendsWorked(ctx: MonthContext, calls: Call[]): Set<ISODate> {
+  const touching = new Set(ctx.weekendRuns().map((r) => r[0]!));
+  return new Set([...weekendsOf(ctx, calls)].filter((k) => touching.has(k)));
+}
+
+function countsAsCall(ctx: MonthContext, c: Call): boolean {
+  const slot = ctx.slotById.get(c.slotId);
+  return !!slot && ctx.countsAsCall(slot);
+}
+
+function note(doctor: Doctor, status: CandidateNote['status'], reasons: string[]): CandidateNote {
+  return { doctorId: doctor.id, doctorName: doctor.name, status, reasons };
+}
+
+/** "Nawra has Calls on …" → "has Calls on …" when listed under Nawra's name. */
+function shorten(message: string, doctor: Doctor): string {
+  if (message.startsWith(`${doctor.name}'s `)) return `their ${message.slice(doctor.name.length + 3)}`;
+  if (message.startsWith(`${doctor.name} `)) return message.slice(doctor.name.length + 1);
+  return message;
+}

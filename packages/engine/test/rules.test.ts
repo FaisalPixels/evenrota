@@ -1,0 +1,362 @@
+/**
+ * Each rule fires on the smallest Rota that breaks it, and stays quiet on the
+ * nearest Rota that does not. April 2026 starts on a Wednesday.
+ */
+import { describe, expect, it } from 'vitest';
+import { MonthContext } from '../src/context';
+import { validateRota } from '../src/validate';
+import type { Call, ValidateInput } from '../src/types';
+import { department, doctor, slot } from './helpers';
+
+const month = '2026-04';
+const call = (doctorId: string, date: string, slotId = 'jr'): Call => ({ doctorId, date, slotId });
+const of = (r: ReturnType<typeof validateRota>, ruleId: string) => r.breaks.filter((b) => b.ruleId === ruleId);
+
+function check(input: Partial<ValidateInput> & Pick<ValidateInput, 'department' | 'calls'>) {
+  return validateRota({ month, ...input });
+}
+
+describe('Post-call Days', () => {
+  const dept = department({
+    slots: [
+      slot('d24', ['junior']),
+      slot('night', ['junior'], { hours: { weekday: { start: '18:00', hours: 14 } } }),
+      slot('day', ['junior'], { hours: { weekday: { start: '07:00', hours: 10 } } }),
+      slot('late', ['junior'], { hours: { weekday: { start: '14:00', hours: 10 } } }),
+    ],
+  });
+  const ctx = new MonthContext({ department: dept, month });
+  it('an overnight Call creates a Post-call Day; a same-day shift does not', () => {
+    expect(ctx.shift(dept.slots[0]!, '2026-04-01').postCallDate).toBe('2026-04-02');
+    expect(ctx.shift(dept.slots[1]!, '2026-04-01').postCallDate).toBe('2026-04-02');
+    expect(ctx.shift(dept.slots[2]!, '2026-04-01').postCallDate).toBeUndefined();
+    expect(ctx.shift(dept.slots[3]!, '2026-04-01').postCallDate).toBeUndefined(); // ends exactly at midnight
+  });
+});
+
+describe('OR Day', () => {
+  const dept = department({
+    doctors: [doctor('c1', 'consultant', { sessions: { orWeekdays: [0] } }), doctor('j1', 'junior')],
+    attachments: [{ residentId: 'j1', consultantId: 'c1', from: '2026-04-01', to: '2026-04-30' }],
+    slots: [slot('jr', ['junior']), slot('cons', ['consultant'])],
+  });
+
+  it('flags a resident on call, or Post-call, on their consultant’s OR Day', () => {
+    const r = check({ department: dept, calls: [call('j1', '2026-04-05'), call('j1', '2026-04-11')] });
+    const hits = of(r, 'orDay');
+    expect(hits).toHaveLength(2);
+    expect(hits[0]!.message).toBe('J1 is on call on C1\'s OR Day (Sun 5 Apr)');
+    expect(hits[1]!.message).toContain('Post-call on C1\'s OR Day (Sun 12 Apr)');
+    expect(hits.every((h) => h.strength === 'strict')).toBe(true);
+  });
+
+  it('leaves consultants alone by default, and respects cancelled OR Days', () => {
+    expect(of(check({ department: dept, calls: [call('c1', '2026-04-05', 'cons')] }), 'orDay')).toHaveLength(0);
+    const cancelled = department({
+      ...dept,
+      doctors: [doctor('c1', 'consultant', { sessions: { orWeekdays: [0], orCancelled: ['2026-04-05'] } }), doctor('j1', 'junior')],
+    });
+    expect(of(check({ department: cancelled, calls: [call('j1', '2026-04-05')] }), 'orDay')).toHaveLength(0);
+  });
+
+  it('ignores Attachments outside their dates', () => {
+    const later = department({ ...dept, attachments: [{ residentId: 'j1', consultantId: 'c1', from: '2026-04-15', to: '2026-06-30' }] });
+    expect(of(check({ department: later, calls: [call('j1', '2026-04-05')] }), 'orDay')).toHaveLength(0);
+    expect(of(check({ department: later, calls: [call('j1', '2026-04-19')] }), 'orDay')).toHaveLength(1);
+  });
+});
+
+describe('Post-call into clinic', () => {
+  const dept = department({
+    doctors: [
+      doctor('c1', 'consultant', { sessions: { clinics: [{ weekday: 1, part: 'pm' }, { weekday: 2, part: 'am' }] } }),
+      doctor('j1', 'junior'),
+    ],
+    attachments: [{ residentId: 'j1', consultantId: 'c1', from: '2026-04-01', to: '2026-04-30' }],
+    slots: [slot('jr', ['junior'])],
+  });
+
+  it('flags Post-call into an afternoon OPD Session only', () => {
+    const r = check({ department: dept, calls: [call('j1', '2026-04-05'), call('j1', '2026-04-13'), call('j1', '2026-04-20')] });
+    const hits = of(r, 'clinicPostCall');
+    expect(hits).toHaveLength(1);
+    expect(hits[0]!.dates).toEqual(['2026-04-05']);
+    expect(hits[0]!.message).toContain('afternoon OPD Session (Mon 6 Apr)');
+  });
+});
+
+describe('Academic Day', () => {
+  const evening = { weekday: { start: '16:00', hours: 15 }, weekend: { start: '07:00', hours: 24 } };
+  const base = {
+    doctors: [doctor('j1', 'junior'), doctor('j2', 'junior'), doctor('j3', 'junior'), doctor('c1', 'consultant')],
+    slots: [
+      slot('jr', ['junior'], { hours: evening }),
+      slot('day', ['junior'], { hours: { weekday: { start: '07:00', hours: 10 } } }),
+      slot('cons', ['consultant']),
+    ],
+  };
+
+  it('flags Post-call on the Academic Day and Calls overlapping its session, but not an evening Call that day', () => {
+    const dept = department({ ...base, academicDay: { weekday: 4, start: '12:00', end: '15:00' } });
+    const r = check({
+      department: dept,
+      calls: [call('j1', '2026-04-01'), call('j2', '2026-04-09'), call('j3', '2026-04-16', 'day'), call('c1', '2026-04-01', 'cons')],
+    });
+    expect(of(r, 'academicPostCall').map((b) => b.doctorId)).toEqual(['j1']);
+    expect(of(r, 'academicDay').map((b) => b.doctorId)).toEqual(['j3']);
+  });
+
+  it('Family Medicine style forbids the day and the day before', () => {
+    const dept = department({ ...base, academicDay: { weekday: 4, start: '12:00', end: '15:00', noCallDayBefore: true } });
+    const r = check({ department: dept, calls: [call('j1', '2026-04-01'), call('j2', '2026-04-09')] });
+    expect(of(r, 'academicDay').map((b) => b.doctorId).sort()).toEqual(['j1', 'j2']);
+  });
+
+  it('has no session on a Holiday', () => {
+    const dept = department({
+      ...base,
+      academicDay: { weekday: 4, start: '12:00', end: '15:00' },
+      holidays: [{ name: 'Test holiday', from: '2026-04-02', to: '2026-04-02' }],
+    });
+    expect(of(check({ department: dept, calls: [call('j1', '2026-04-01')] }), 'academicPostCall')).toHaveLength(0);
+  });
+});
+
+describe('Call Gap, spacing, rest and overlap', () => {
+  it('flags Calls closer than the minimum, including against last month', () => {
+    const dept = department({ doctors: [doctor('j1', 'junior')], slots: [slot('jr', ['junior'])] });
+    const r = check({
+      department: dept,
+      history: [call('j1', '2026-03-31')],
+      calls: [call('j1', '2026-04-01'), call('j1', '2026-04-03'), call('j1', '2026-04-06')],
+    });
+    const gaps = of(r, 'callGap');
+    expect(gaps.map((g) => g.dates)).toEqual([
+      ['2026-03-31', '2026-04-01'],
+      ['2026-04-01', '2026-04-03'],
+    ]);
+    expect(gaps[1]!.message).toBe('J1 has Calls on Wed 1 Apr and Fri 3 Apr, 2 days apart (minimum 3)');
+  });
+
+  it('prefers Calls spread out beyond the Call Gap when spacing is on', () => {
+    const dept = department({
+      doctors: [doctor('j1', 'junior')],
+      slots: [slot('jr', ['junior'])],
+      rules: { spacing: { strength: 'soft', weight: 2, preferredGapDays: 4 } },
+    });
+    const r = check({ department: dept, calls: [call('j1', '2026-04-06'), call('j1', '2026-04-09'), call('j1', '2026-04-13')] });
+    expect(of(r, 'spacing').map((b) => b.dates)).toEqual([['2026-04-06', '2026-04-09']]);
+  });
+
+  it('treats overlapping shifts as Hard and short rest as Strict', () => {
+    const dept = department({
+      doctors: [doctor('j1', 'junior'), doctor('j4', 'junior')],
+      slots: [
+        slot('night', ['junior'], { hours: { weekday: { start: '20:00', hours: 12 } }, countsAsCall: false }),
+        slot('day', ['junior'], { hours: { weekday: { start: '07:00', hours: 10 } }, countsAsCall: false }),
+        slot('late', ['junior'], { hours: { weekday: { start: '14:00', hours: 10 } }, countsAsCall: false }),
+      ],
+    });
+    const r = check({
+      department: dept,
+      calls: [call('j1', '2026-04-01', 'night'), call('j1', '2026-04-02', 'day'), call('j4', '2026-04-13', 'late'), call('j4', '2026-04-14', 'day')],
+    });
+    expect(of(r, 'overlap')).toHaveLength(1);
+    expect(of(r, 'overlap')[0]!.strength).toBe('hard');
+    expect(of(r, 'minRest').map((b) => b.doctorId)).toEqual(['j4']);
+    expect(of(r, 'minRest')[0]!.message).toContain('7 h rest');
+  });
+});
+
+describe('monthly limits', () => {
+  it('counts Calls and weekends against the limits', () => {
+    const dept = department({
+      doctors: [doctor('j1', 'junior'), doctor('j2', 'junior'), doctor('j3', 'junior')],
+      slots: [slot('jr', ['junior']), slot('jr2', ['junior'])],
+      rules: {
+        maxCallsPerMonth: { strength: 'strict', weight: 150, default: 2 },
+        maxWeekendsPerMonth: { strength: 'strict', weight: 150, default: 1 },
+      },
+    });
+    const r = check({
+      department: dept,
+      calls: [
+        call('j1', '2026-04-01'),
+        call('j1', '2026-04-14'),
+        call('j1', '2026-04-20'),
+        call('j2', '2026-04-03'),
+        call('j2', '2026-04-10'),
+        call('j3', '2026-04-03', 'jr2'),
+        call('j3', '2026-04-24', 'jr2'),
+      ],
+    });
+    expect(of(r, 'maxCallsPerMonth').map((b) => [b.doctorId, b.cost])).toEqual([['j1', 150]]);
+    expect(of(r, 'maxWeekendsPerMonth').map((b) => [b.doctorId, b.cost])).toEqual([
+      ['j2', 150],
+      ['j3', 150],
+    ]);
+  });
+
+  it('uses Training Level limits before Grade limits, and Exceptions before both', () => {
+    const dept = department({
+      doctors: [
+        doctor('j1', 'junior', { trainingLevel: 1 }),
+        doctor('j2', 'junior', { trainingLevel: 1, exception: { maxCallsPerMonth: 1 } }),
+      ],
+      slots: [slot('jr', ['junior'])],
+      rules: { maxCallsPerMonth: { strength: 'strict', weight: 150, byGrade: { junior: 1 }, byTrainingLevel: { '1': 2 } } },
+    });
+    const r = check({
+      department: dept,
+      calls: [call('j1', '2026-04-01'), call('j1', '2026-04-10'), call('j2', '2026-04-05'), call('j2', '2026-04-15')],
+    });
+    expect(of(r, 'maxCallsPerMonth').map((b) => b.doctorId)).toEqual(['j2']);
+  });
+});
+
+describe('Hard rules', () => {
+  const dept = department({
+    doctors: [
+      doctor('j1', 'junior'),
+      doctor('j2', 'junior', { exception: { excludedSlotIds: ['er'], blockedWeekdays: [1] } }),
+      doctor('j3', 'junior', { activeFrom: '2026-04-15' }),
+      doctor('s1', 'senior'),
+    ],
+    slots: [slot('jr', ['junior']), slot('er', ['junior'], { weekdays: [0, 1, 2, 3, 4] })],
+  });
+
+  it('reports every Hard break, and ignores pending Day-off Requests', () => {
+    const r = check({
+      department: dept,
+      leaves: [{ doctorId: 'j1', from: '2026-04-01', to: '2026-04-03', type: 'annual' }],
+      dayOffRequests: [
+        { doctorId: 'j1', date: '2026-04-10', status: 'approved' },
+        { doctorId: 'j1', date: '2026-04-20', status: 'pending' },
+      ],
+      calls: [
+        call('j1', '2026-04-02'),
+        call('j1', '2026-04-10'),
+        call('j1', '2026-04-20'),
+        call('j2', '2026-04-06', 'er'),
+        call('j3', '2026-04-07'),
+        call('s1', '2026-04-24'),
+        call('j2', '2026-04-24', 'er'),
+        call('j2', '2026-04-28'),
+        call('j3', '2026-04-28'),
+      ],
+    });
+    const hard = r.breaks.filter((b) => b.strength === 'hard').map((b) => b.ruleId).sort();
+    expect(hard).toEqual(
+      ['leave', 'dayOff', 'excludedSlot', 'blockedWeekday', 'inactive', 'grade', 'excludedSlot', 'slotNotRunning', 'doubleBooked'].sort(),
+    );
+    expect(r.breaks.find((b) => b.ruleId === 'leave')!.message).toBe('J1 is on call as Jr on Thu 2 Apr but on annual leave');
+    expect(r.strictCost).toBe(0);
+  });
+});
+
+describe('Night Float', () => {
+  const dept = department({
+    doctors: [doctor('j1', 'junior'), doctor('j2', 'junior'), doctor('j3', 'junior')],
+    slots: [
+      slot('nf', ['junior'], { weekdays: [0, 1, 2, 3, 4], hours: { weekday: { start: '21:00', hours: 10 } }, nightFloat: { restDaysAfter: 2 } }),
+      slot('jr', ['junior']),
+    ],
+  });
+
+  it('flags a Block split between doctors and a Call in the rest days after it', () => {
+    const nights = (d: string, dates: string[]) => dates.map((x) => call(d, x, 'nf'));
+    const r = check({
+      department: dept,
+      calls: [
+        ...nights('j1', ['2026-04-05', '2026-04-06', '2026-04-07']),
+        ...nights('j2', ['2026-04-08', '2026-04-09']),
+        call('j2', '2026-04-10'),
+        ...nights('j3', ['2026-04-12', '2026-04-13', '2026-04-14', '2026-04-15', '2026-04-16']),
+      ],
+    });
+    const split = of(r, 'nightFloatBlock');
+    expect(split).toHaveLength(1);
+    expect(split[0]!.cost).toBe(2 * 300);
+    expect(split[0]!.message).toContain('Nf Night Float Block 5 Apr–9 Apr is split');
+    expect(of(r, 'nightFloatRest').map((b) => b.doctorId)).toEqual(['j2']);
+    expect(of(r, 'callGap')).toHaveLength(0); // Night Float nights do not count toward the Call Gap
+  });
+});
+
+describe('Soft rules', () => {
+  it('Weekend Block, fallback Grade and Preferences', () => {
+    const dept = department({
+      doctors: [doctor('c1', 'consultant'), doctor('c2', 'consultant'), doctor('j1', 'junior'), doctor('j2', 'junior')],
+      slots: [slot('cons', ['consultant'], { weekendBlock: true }), slot('sen', ['senior', 'junior'])],
+    });
+    const r = check({
+      department: dept,
+      preferences: [
+        { doctorId: 'j1', kind: 'want-date', date: '2026-04-07' },
+        { doctorId: 'j2', kind: 'avoid-date', date: '2026-04-08' },
+        { doctorId: 'j2', kind: 'avoid-weekday', weekday: 0 },
+      ],
+      calls: [call('c1', '2026-04-03', 'cons'), call('c2', '2026-04-04', 'cons'), call('j1', '2026-04-14', 'sen'), call('j2', '2026-04-08', 'sen'), call('j2', '2026-04-19', 'sen')],
+    });
+    expect(of(r, 'weekendBlock')[0]!.cost).toBe(2 * 6);
+    expect(of(r, 'fallbackGrade')).toHaveLength(3);
+    expect(of(r, 'preferences').map((b) => b.message)).toEqual([
+      'J2 asked not to be on call on Wed 8 Apr',
+      'J2 prefers not to be on call on Sundays (Sun 19 Apr)',
+      'J1 asked to be on call on Tue 7 Apr',
+    ]);
+    expect(r.breaks.every((b) => b.strength === 'soft')).toBe(true);
+  });
+
+  it('Holiday equity uses last year’s named Holiday, from records or history', () => {
+    const dept = department({
+      doctors: [doctor('j1', 'junior'), doctor('j2', 'junior'), doctor('j3', 'junior')],
+      slots: [slot('jr', ['junior'])],
+      holidays: [
+        { name: 'Eid al-Adha', from: '2025-06-06', to: '2025-06-09' },
+        { name: 'Eid al-Adha', from: '2026-05-26', to: '2026-05-29' },
+      ],
+    });
+    const r = validateRota({
+      department: dept,
+      month: '2026-05',
+      holidayHistory: [{ doctorId: 'j1', holidayName: 'Eid al-Adha', year: 2025 }],
+      history: [call('j2', '2025-06-07')],
+      calls: [call('j1', '2026-05-26'), call('j2', '2026-05-29'), call('j3', '2026-05-27')],
+    });
+    expect(of(r, 'holidayEquity').map((b) => b.doctorId)).toEqual(['j1', 'j2']);
+  });
+
+  it('weekly hours over the window', () => {
+    const dept = department({
+      doctors: [doctor('j1', 'junior')],
+      slots: [slot('jr', ['junior'])],
+      rules: { weeklyHours: { strength: 'soft', weight: 1, maxAverage: 20, windowDays: 7 } },
+    });
+    const r = check({ department: dept, calls: [call('j1', '2026-04-01'), call('j1', '2026-04-04')] });
+    const w = of(r, 'weeklyHours');
+    expect(w).toHaveLength(1);
+    // Windows ending 4–7 Apr hold both Calls (48 h, 28 over); those ending 1–3 and 8–10 Apr hold one (24 h, 4 over).
+    expect(w[0]!.cost).toBe(28 * 4 + 4 * 6);
+  });
+});
+
+describe('empty Slots', () => {
+  it('lists each candidate and what stopped them', () => {
+    const dept = department({ doctors: [doctor('j1', 'junior'), doctor('j2', 'junior')], slots: [slot('jr', ['junior'])] });
+    const r = check({
+      department: dept,
+      leaves: [{ doctorId: 'j1', from: '2026-04-01', to: '2026-04-30' }],
+      calls: [call('j2', '2026-04-01')],
+    });
+    const second = r.empty.find((e) => e.date === '2026-04-02')!;
+    expect(second.candidates.map((c) => [c.doctorName, c.status])).toEqual([
+      ['J2', 'would-break'],
+      ['J1', 'blocked'],
+    ]);
+    expect(second.message).toContain('J1 — on leave');
+    expect(second.message).toContain('has Calls on Wed 1 Apr and Thu 2 Apr, 1 day apart (minimum 3)');
+    expect(second.message).toMatch(/^Jr on Thu 2 Apr is empty\. J2 — /);
+    expect(r.empty).toHaveLength(29);
+  });
+});

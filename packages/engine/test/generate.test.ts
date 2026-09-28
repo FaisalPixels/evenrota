@@ -1,0 +1,269 @@
+/**
+ * End-to-end generation through the real HiGHS solver. Every result is also
+ * re-validated from scratch: the optimiser and the validator must agree.
+ */
+import { describe, expect, it } from 'vitest';
+import { generate, whatWouldItTake } from '../src/generate';
+import { validateRota } from '../src/validate';
+import type { Call, Department, GenerateInput, GenerateResult } from '../src/types';
+import { department, doctor, juniors, seniors, slot } from './helpers';
+
+const month = '2026-04';
+const T = 60_000;
+
+async function run(input: Omit<GenerateInput, 'month'> & { month?: string }): Promise<GenerateResult> {
+  const full: GenerateInput = { month, ...input };
+  const r = await generate(full);
+  expect(r.warnings.filter((w) => w.startsWith('Internal check failed'))).toEqual([]);
+  const again = validateRota({ ...full, calls: r.calls });
+  expect(again.strictCost).toBeCloseTo(r.strictCost, 6);
+  expect(again.breaks.filter((b) => b.strength === 'hard')).toEqual([]);
+  return r;
+}
+
+const count = (calls: Call[], doctorId: string, slotId?: string) =>
+  calls.filter((c) => c.doctorId === doctorId && (!slotId || c.slotId === slotId)).length;
+
+function standardDepartment(extra: Partial<Department> = {}): Department {
+  return department({
+    doctors: [
+      ...Array.from({ length: 4 }, (_, i) => doctor(`c${i + 1}`, 'consultant')),
+      ...seniors(4),
+      ...juniors(8),
+    ],
+    slots: [
+      slot('cons', ['consultant'], { weekendBlock: true }),
+      slot('senior', ['senior']),
+      slot('ward', ['junior'], { balanceGroup: 'junior' }),
+      slot('er', ['junior'], { balanceGroup: 'junior' }),
+    ],
+    ...extra,
+  });
+}
+
+describe('a well-staffed month', () => {
+  it('fills every Slot with no Strict breaks, shares Calls fairly and keeps Weekend Blocks', async () => {
+    const r = await run({ department: standardDepartment() });
+    expect(r.status).toBe('optimal');
+    expect(r.empty).toEqual([]);
+    expect(r.strictCost).toBe(0);
+    expect(r.calls).toHaveLength(30 * 4);
+
+    const spread = (ids: string[]) => {
+      const n = ids.map((id) => count(r.calls, id));
+      return Math.max(...n) - Math.min(...n);
+    };
+    expect(spread(['s1', 's2', 's3', 's4'])).toBeLessThanOrEqual(1);
+    expect(spread(['j1', 'j2', 'j3', 'j4', 'j5', 'j6', 'j7', 'j8'])).toBeLessThanOrEqual(1);
+    for (let i = 1; i <= 8; i++) {
+      expect(Math.abs(count(r.calls, `j${i}`, 'ward') - count(r.calls, `j${i}`, 'er'))).toBeLessThanOrEqual(1);
+    }
+    // Every weekend (Fri–Sat) has one consultant for both days.
+    for (const [fri, sat] of [['03', '04'], ['10', '11'], ['17', '18'], ['24', '25']]) {
+      const a = r.calls.find((c) => c.slotId === 'cons' && c.date === `2026-04-${fri}`)!.doctorId;
+      const b = r.calls.find((c) => c.slotId === 'cons' && c.date === `2026-04-${sat}`)!.doctorId;
+      expect(a).toBe(b);
+    }
+    expect(r.stages.map((s) => s.stage)).toEqual(['cover', 'strict', 'soft']);
+  }, T);
+
+  it('gives a different but equally good Rota for a different seed', async () => {
+    const a = await run({ department: standardDepartment(), options: { seed: 1 } });
+    const b = await run({ department: standardDepartment(), options: { seed: 2 } });
+    expect(a.strictCost).toBe(b.strictCost);
+    expect(JSON.stringify(a.calls)).not.toBe(JSON.stringify(b.calls));
+  }, T);
+
+  it('respects Exceptions, Leave and approved Day-off Requests, and ignores pending ones', async () => {
+    const dept = standardDepartment();
+    dept.doctors = dept.doctors.map((d) =>
+      d.id === 'j1'
+        ? { ...d, exception: { maxCallsPerMonth: 2 } }
+        : d.id === 'j2'
+          ? { ...d, exception: { excludedSlotIds: ['er'] } }
+          : d.id === 'j3'
+            ? { ...d, exception: { blockedWeekdays: [5 as const] } }
+            : d,
+    );
+    dept.rules.maxCallsPerMonth = { strength: 'strict', weight: 150, default: 10 };
+    const r = await run({
+      department: dept,
+      leaves: [{ doctorId: 'j4', from: '2026-04-10', to: '2026-04-20' }],
+      dayOffRequests: [
+        { doctorId: 'j5', date: '2026-04-07', status: 'approved' },
+        { doctorId: 'j5', date: '2026-04-08', status: 'pending' },
+      ],
+    });
+    expect(r.strictCost).toBe(0);
+    expect(count(r.calls, 'j1')).toBeLessThanOrEqual(2);
+    expect(count(r.calls, 'j2', 'er')).toBe(0);
+    expect(r.calls.filter((c) => c.doctorId === 'j3' && new Date(c.date).getUTCDay() === 5)).toEqual([]);
+    expect(r.calls.filter((c) => c.doctorId === 'j4' && c.date >= '2026-04-10' && c.date <= '2026-04-20')).toEqual([]);
+    expect(r.calls.filter((c) => c.doctorId === 'j5' && c.date === '2026-04-07')).toEqual([]);
+    // j1's lower limit shrinks their fair share rather than being made up by others' unfairness.
+    const row = r.fairness.find((f) => f.doctorId === 'j1')!;
+    expect(row.targetTotal).toBeLessThan(r.fairness.find((f) => f.doctorId === 'j6')!.targetTotal);
+  }, T);
+
+  it('keeps everyone within the weekend limit when it can', async () => {
+    const dept = standardDepartment();
+    dept.rules.maxWeekendsPerMonth = { strength: 'strict', weight: 150, byGrade: { junior: 2, senior: 3 } };
+    const r = await run({ department: dept });
+    expect(r.breaks.filter((b) => b.ruleId === 'maxWeekendsPerMonth')).toEqual([]);
+  }, T);
+});
+
+describe('priorities', () => {
+  it('breaks the clinic rule before the OR-Day rule, and says why', async () => {
+    // 30 Apr is a Thursday; 1 May a Friday. Only two juniors can cover 30 Apr.
+    const dept = department({
+      doctors: [
+        doctor('c1', 'consultant', { sessions: { orWeekdays: [4] } }),
+        doctor('c2', 'consultant', { sessions: { clinics: [{ weekday: 5, part: 'pm' }] } }),
+        doctor('ja', 'junior'),
+        doctor('jb', 'junior'),
+      ],
+      attachments: [
+        { residentId: 'ja', consultantId: 'c1', from: '2026-04-01', to: '2026-05-31' },
+        { residentId: 'jb', consultantId: 'c2', from: '2026-04-01', to: '2026-05-31' },
+      ],
+      slots: [slot('jr', ['junior'])],
+    });
+    const r = await run({ department: dept, regenerateFrom: '2026-04-30' });
+    expect(r.calls).toEqual([{ date: '2026-04-30', slotId: 'jr', doctorId: 'jb' }]);
+    const b = r.breaks.find((x) => x.ruleId === 'clinicPostCall')!;
+    expect(b.message).toBe('Jb is Post-call into an afternoon OPD Session (Fri 1 May)');
+    expect(b.candidates).toEqual([
+      { doctorId: 'ja', doctorName: 'Ja', status: 'would-break', reasons: ['is on call on C1\'s OR Day (Thu 30 Apr)'] },
+    ]);
+  }, T);
+
+  it('breaks Strict rules only as much as filling every Slot needs', async () => {
+    // Two juniors cannot keep a 3-day Call Gap on a daily Slot. The least damage is
+    // alternating days: every Call is 2 days after that doctor's previous one.
+    const dept = department({ doctors: juniors(2), slots: [slot('jr', ['junior'])] });
+    const r = await run({ department: dept });
+    expect(r.empty).toEqual([]);
+    const gaps = r.breaks.filter((b) => b.ruleId === 'callGap');
+    expect(gaps).toHaveLength(28);
+    expect(r.breaks.filter((b) => b.ruleId === 'minRest')).toEqual([]);
+    expect(r.strictCost).toBe(28 * 200);
+    expect(gaps.every((g) => g.candidates && g.candidates.length === 1)).toBe(true);
+  }, T);
+
+  it('never breaks a Hard rule: a Slot nobody may fill stays empty, with the reason', async () => {
+    const dept = department({ doctors: juniors(1), slots: [slot('jr', ['junior'])] });
+    const r = await run({
+      department: dept,
+      leaves: [{ doctorId: 'j1', from: '2026-04-01', to: '2026-04-30', type: 'annual' }],
+    });
+    expect(r.calls).toEqual([]);
+    expect(r.empty).toHaveLength(30);
+    expect(r.empty[0]!.message).toBe(
+      'Jr on Wed 1 Apr is empty: every doctor who could fill it is blocked by a Hard rule. J1 — on annual leave.',
+    );
+  }, T);
+});
+
+describe('Pinned Calls and partial regeneration', () => {
+  it('keeps a Pinned Call even when it breaks a Strict rule, and builds around it', async () => {
+    const dept = standardDepartment({
+      attachments: [{ residentId: 'j1', consultantId: 'c1', from: '2026-04-01', to: '2026-04-30' }],
+    });
+    dept.doctors = dept.doctors.map((d) => (d.id === 'c1' ? { ...d, sessions: { orWeekdays: [0] } } : d));
+    const pinned: Call[] = [{ date: '2026-04-05', slotId: 'ward', doctorId: 'j1' }];
+    const r = await run({ department: dept, pinned });
+    expect(r.calls).toContainEqual(pinned[0]);
+    expect(r.breaks.filter((b) => b.ruleId === 'orDay').map((b) => b.dates)).toEqual([['2026-04-05']]);
+    expect(r.empty).toEqual([]);
+  }, T);
+
+  it('regenerates only from a date, keeping the Draft before it', async () => {
+    const dept = standardDepartment();
+    const first = await run({ department: dept });
+    const r = await run({
+      department: dept,
+      keep: first.calls,
+      regenerateFrom: '2026-04-15',
+      leaves: [{ doctorId: 'j1', from: '2026-04-15', to: '2026-04-30' }],
+    });
+    const before = (cs: Call[]) => cs.filter((c) => c.date < '2026-04-15');
+    expect(before(r.calls)).toEqual(before(first.calls));
+    expect(r.calls.filter((c) => c.doctorId === 'j1' && c.date >= '2026-04-15')).toEqual([]);
+    expect(r.empty).toEqual([]);
+  }, T);
+});
+
+describe('Night Float', () => {
+  it('gives each Block to one doctor and keeps the rest days after it free', async () => {
+    const dept = department({
+      doctors: juniors(7),
+      slots: [
+        slot('nf', ['junior'], {
+          weekdays: [0, 1, 2, 3, 4],
+          hours: { weekday: { start: '21:00', hours: 10 } },
+          nightFloat: { restDaysAfter: 2 },
+        }),
+        slot('jr', ['junior']),
+      ],
+    });
+    const r = await run({ department: dept });
+    expect(r.empty).toEqual([]);
+    expect(r.breaks.filter((b) => b.ruleId === 'nightFloatBlock' || b.ruleId === 'nightFloatRest')).toEqual([]);
+    for (const block of [['05', '09'], ['12', '16'], ['19', '23'], ['26', '30']]) {
+      const holders = new Set(
+        r.calls.filter((c) => c.slotId === 'nf' && c.date >= `2026-04-${block[0]}` && c.date <= `2026-04-${block[1]}`).map((c) => c.doctorId),
+      );
+      expect(holders.size).toBe(1);
+    }
+  }, T);
+});
+
+describe('fairness carry-over', () => {
+  it('gives fewer Calls to whoever did more earlier in the Training Year', async () => {
+    const dept = department({ doctors: juniors(4), slots: [slot('jr', ['junior'])] });
+    dept.rules.fairness.carryOver = true;
+    const march = (doctorId: string, days: number[]) => days.map((d) => ({ doctorId, slotId: 'jr', date: `2026-03-${String(d).padStart(2, '0')}` }));
+    const r = await run({
+      department: dept,
+      history: [...march('j1', [1, 4, 7, 10, 13, 16, 19, 22]), ...march('j2', [2, 8, 14, 20]), ...march('j3', [3, 9, 15, 21]), ...march('j4', [5, 11, 17, 23])],
+    });
+    const n = (id: string) => count(r.calls, id);
+    expect(n('j1')).toBeLessThan(Math.min(n('j2'), n('j3'), n('j4')));
+    expect(r.fairness.find((f) => f.doctorId === 'j1')!.priorTotal).toBe(8);
+  }, T);
+});
+
+describe('what would it take', () => {
+  it('says when a Slot cannot be filled without breaking a Hard rule', async () => {
+    const dept = department({ doctors: juniors(2), slots: [slot('jr', ['junior'])] });
+    const input: GenerateInput = {
+      month,
+      department: dept,
+      regenerateFrom: '2026-04-29',
+      leaves: [
+        { doctorId: 'j1', from: '2026-04-29', to: '2026-04-30' },
+        { doctorId: 'j2', from: '2026-04-30', to: '2026-04-30' },
+      ],
+    };
+    const r = await generate(input);
+    // Days before regenerateFrom had no Draft to keep, so they are empty too; look at the regenerated days.
+    expect(r.empty.filter((e) => e.date >= '2026-04-29').map((e) => e.date)).toEqual(['2026-04-30']);
+    const w = await whatWouldItTake(input, r.calls, '2026-04-30', 'jr');
+    expect(w.possible).toBe(false);
+    expect(w.message).toBe('Nobody can take Jr on Thu 30 Apr without breaking a Hard rule: J1 — on leave; J2 — on leave.');
+  }, T);
+
+  it('says which other Slot would be left empty instead', async () => {
+    const dept = department({ doctors: juniors(1), slots: [slot('ward', ['junior']), slot('er', ['junior'])] });
+    const input: GenerateInput = { month, department: dept, regenerateFrom: '2026-04-30' };
+    const r = await generate(input);
+    const regenerated = r.empty.filter((x) => x.date === '2026-04-30');
+    expect(regenerated).toHaveLength(1);
+    const e = regenerated[0]!;
+    const w = await whatWouldItTake(input, r.calls, e.date, e.slotId);
+    expect(w.possible).toBe(true);
+    expect(w.newlyEmpty.map((x) => x.slotId)).toEqual([e.slotId === 'ward' ? 'er' : 'ward']);
+    expect(w.message).toMatch(/^Filling (Ward|Er) on Thu 30 Apr would leave (Er|Ward) on Thu 30 Apr empty instead\.$/);
+  }, T);
+});
