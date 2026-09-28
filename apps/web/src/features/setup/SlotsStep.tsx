@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import type { Grade, Slot } from '@rota/engine';
 import { t } from '../../i18n';
 import { Badge, Button, Card, Dialog, Table } from '../../ui';
@@ -99,6 +99,7 @@ export function SlotsStep() {
   const [editing, setEditing] = useState<Slot | null>(null);
   const [formOpen, setFormOpen] = useState(false);
   const [removing, setRemoving] = useState<Slot | null>(null);
+  const menuRef = useRef<HTMLDetailsElement>(null);
 
   if (!record || !dept) return null;
 
@@ -159,7 +160,7 @@ export function SlotsStep() {
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h4 className="font-medium">{t('setup.slots.heading')}</h4>
           <div className="flex gap-2">
-            <details className="relative">
+            <details ref={menuRef} className="relative">
               <summary className="cursor-pointer list-none rounded-md bg-surface-2 px-3 py-2 text-sm font-medium">
                 {t('setup.slots.template')}
               </summary>
@@ -168,7 +169,10 @@ export function SlotsStep() {
                   <Button
                     key={template.id}
                     variant="ghost"
-                    onClick={() => addSlots(template.make(dept.grades))}
+                    onClick={() => {
+                      addSlots(template.make(dept.grades));
+                      if (menuRef.current) menuRef.current.open = false;
+                    }}
                   >
                     {template.name}
                   </Button>
@@ -263,17 +267,20 @@ export function SlotsStep() {
       <Dialog open={formOpen} onClose={() => setFormOpen(false)}>
         <div className="flex max-h-[80vh] w-[36rem] flex-col gap-3 overflow-y-auto">
           <h3 className="text-lg font-medium">{editing ? t('setup.slots.editTitle') : t('setup.slots.addTitle')}</h3>
-          <SlotForm
-            initial={editing}
-            grades={dept.grades}
-            slots={dept.slots.filter((s) => s.id !== editing?.id)}
-            maxContinuousHours={dept.rules.maxContinuousHours.hours}
-            onSave={saveSlot}
-            onCancel={() => {
-              setFormOpen(false);
-              setEditing(null);
-            }}
-          />
+          {/* Mounted only while open, so the form seeds its state from `editing` fresh each time. */}
+          {formOpen && (
+            <SlotForm
+              initial={editing}
+              grades={dept.grades}
+              slots={dept.slots.filter((s) => s.id !== editing?.id)}
+              maxContinuousHours={dept.rules.maxContinuousHours.hours}
+              onSave={saveSlot}
+              onCancel={() => {
+                setFormOpen(false);
+                setEditing(null);
+              }}
+            />
+          )}
         </div>
       </Dialog>
 

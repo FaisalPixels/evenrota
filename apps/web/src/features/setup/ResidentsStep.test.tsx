@@ -78,6 +78,15 @@ describe('ResidentsStep', () => {
     expect(checks).not.toBeNull();
   });
 
+  it('editing a resident re-seeds the form with that resident', async () => {
+    seedDoctor('dr-resident', 'Resident One', 'junior');
+    renderSetup('residents');
+
+    fireEvent.click(within(screen.getByRole('row', { name: /Resident One/ })).getByRole('button', { name: 'Edit' }));
+
+    expect((screen.getByLabelText('Name') as HTMLInputElement).value).toBe('Resident One');
+  });
+
   it('deleting the consultant removes their Attachment', async () => {
     seedDoctor('dr-consultant', 'Consultant One', 'attending');
     seedDoctor('dr-resident', 'Resident One', 'junior');

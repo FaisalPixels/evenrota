@@ -47,12 +47,14 @@ function HoursInputs({
       <div className="flex flex-wrap gap-3">
         <Field
           label={t('setup.slot.start')}
+          aria-label={`${label} — ${t('setup.slot.start')}`}
           type="time"
           value={draft.start}
           onChange={(e) => onChange({ ...draft, start: e.target.value })}
         />
         <Field
           label={t('setup.slot.hours')}
+          aria-label={`${label} — ${t('setup.slot.hours')}`}
           type="number"
           min={1}
           value={draft.hours}

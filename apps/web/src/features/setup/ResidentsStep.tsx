@@ -130,21 +130,24 @@ export function ResidentsStep() {
       <Dialog open={formOpen} onClose={() => setFormOpen(false)}>
         <div className="flex max-h-[80vh] w-[36rem] flex-col gap-3 overflow-y-auto">
           <h3 className="text-lg font-medium">{editing ? t('setup.residents.editTitle') : t('setup.residents.addTitle')}</h3>
-          <DoctorForm
-            initial={editing}
-            resident
-            grades={dept.grades.filter((g) => g.isResident)}
-            units={dept.units}
-            slots={dept.slots}
-            unitName={unitWord}
-            consultants={consultants}
-            attachments={editing ? dept.attachments.filter((a) => a.residentId === editing.id) : []}
-            onSave={saveDoctor}
-            onCancel={() => {
-              setFormOpen(false);
-              setEditing(null);
-            }}
-          />
+          {/* Mounted only while open, so the form seeds its state from `editing` fresh each time. */}
+          {formOpen && (
+            <DoctorForm
+              initial={editing}
+              resident
+              grades={dept.grades.filter((g) => g.isResident)}
+              units={dept.units}
+              slots={dept.slots}
+              unitName={unitWord}
+              consultants={consultants}
+              attachments={editing ? dept.attachments.filter((a) => a.residentId === editing.id) : []}
+              onSave={saveDoctor}
+              onCancel={() => {
+                setFormOpen(false);
+                setEditing(null);
+              }}
+            />
+          )}
         </div>
       </Dialog>
 

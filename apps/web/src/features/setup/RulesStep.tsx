@@ -1,4 +1,4 @@
-import { Fragment, useState } from 'react';
+import { Fragment, useId, useState } from 'react';
 import type { Grade, Id, RuleSettings, Strength } from '@rota/engine';
 import { RULES } from '@rota/engine';
 import { t } from '../../i18n';
@@ -70,10 +70,14 @@ function NumberInput({
   min?: number;
   onChange(n: number | undefined): void;
 }) {
+  const inputId = useId();
   return (
-    <label className="flex flex-col gap-1 text-start">
-      <span className="text-sm font-medium text-text">{label}</span>
+    <div className="flex flex-col gap-1 text-start">
+      <label htmlFor={inputId} className="text-sm font-medium text-text">
+        {label}
+      </label>
       <input
+        id={inputId}
         type="number"
         min={min}
         value={value ?? ''}
@@ -81,7 +85,7 @@ function NumberInput({
         className="w-28 rounded-md border border-surface-2 bg-surface px-3 py-2 text-sm text-text"
       />
       {hint && <span className="text-xs text-muted">{hint}</span>}
-    </label>
+    </div>
   );
 }
 
@@ -345,8 +349,20 @@ export function RulesStep() {
               {group.rows
                 .filter((id) => !(id !== 'fairness' && id !== 'maxContinuousHours' && RULES[id].structural))
                 .map((id) => {
-                  const general = id === 'fairness' || id === 'maxContinuousHours' ? undefined : rules[id];
-                  const source = id === 'maxContinuousHours' ? rules.maxContinuousHours.source : general?.source;
+                  const general = id === 'maxContinuousHours' ? undefined : rules[id];
+                  const weighted = id === 'fairness' || id === 'maxContinuousHours' ? undefined : rules[id];
+                  // fairness has no source in the engine; maxContinuousHours carries its own.
+                  const source =
+                    id === 'maxContinuousHours' ? rules.maxContinuousHours.source : id === 'fairness' ? undefined : rules[id].source;
+                  const onStrengthChange = (raw: string) => {
+                    if (id === 'fairness') {
+                      // The fairness select offers only Soft and Off, as its type says.
+                      const strength = raw as 'soft' | 'off';
+                      setRule('fairness', { ...rules.fairness, strength });
+                    } else if (id !== 'maxContinuousHours') {
+                      setRule(id, { ...rules[id], strength: raw as Strength });
+                    }
+                  };
                   return (
                     <tr key={id} id={`rule-${id}`} className="border-b border-surface-2 align-top">
                       <td className="flex w-72 flex-col gap-1 p-2">
@@ -362,7 +378,7 @@ export function RulesStep() {
                               <select
                                 aria-label={`${ruleTitle(id)} — ${t('setup.rules.strength')}`}
                                 value={general.strength}
-                                onChange={(e) => setRule(id, { ...general, strength: e.target.value as Strength })}
+                                onChange={(e) => onStrengthChange(e.target.value)}
                                 className="rounded-md border border-surface-2 bg-surface px-3 py-2 text-sm text-text"
                               >
                                 {(id === 'fairness' ? (['soft', 'off'] as Strength[]) : STRENGTHS).map((s) => (
@@ -375,14 +391,14 @@ export function RulesStep() {
                                 {t(`setup.rules.strengthExplain.${general.strength}` as 'setup.rules.strengthExplain.hard')}
                               </span>
                             </label>
-                            {id !== 'fairness' && (
+                            {weighted && (
                               <label className="flex flex-col gap-1 text-start">
                                 <span className="text-sm font-medium text-text">{t('setup.rules.weight')}</span>
                                 <input
                                   type="number"
                                   min={0}
-                                  value={general.weight}
-                                  onChange={(e) => setRule(id, { ...general, weight: e.target.value === '' ? 0 : Number(e.target.value) })}
+                                  value={weighted.weight}
+                                  onChange={(e) => setRule(id, { ...weighted, weight: e.target.value === '' ? 0 : Number(e.target.value) })}
                                   className="w-24 rounded-md border border-surface-2 bg-surface px-3 py-2 text-sm text-text"
                                 />
                                 <span className="text-xs text-muted">{t('setup.rules.weight.note')}</span>

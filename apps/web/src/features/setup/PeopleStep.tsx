@@ -162,18 +162,21 @@ export function PeopleStep() {
       <Dialog open={formOpen} onClose={() => setFormOpen(false)}>
         <div className="flex max-h-[80vh] w-[36rem] flex-col gap-3 overflow-y-auto">
           <h3 className="text-lg font-medium">{editing ? t('setup.people.editDoctorTitle') : t('setup.people.addDoctorTitle')}</h3>
-          <DoctorForm
-            initial={editing}
-            grades={nonResidentGrades}
-            units={dept.units}
-            slots={dept.slots}
-            unitName={unitWord}
-            onSave={saveDoctor}
-            onCancel={() => {
-              setFormOpen(false);
-              setEditing(null);
-            }}
-          />
+          {/* Mounted only while open, so the form seeds its state from `editing` fresh each time. */}
+          {formOpen && (
+            <DoctorForm
+              initial={editing}
+              grades={nonResidentGrades}
+              units={dept.units}
+              slots={dept.slots}
+              unitName={unitWord}
+              onSave={saveDoctor}
+              onCancel={() => {
+                setFormOpen(false);
+                setEditing(null);
+              }}
+            />
+          )}
         </div>
       </Dialog>
 
