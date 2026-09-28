@@ -7,6 +7,9 @@
 // once for every test file instead.
 import { afterEach } from 'vitest';
 import { cleanup } from '@testing-library/react';
+// jsdom has no IndexedDB implementation; this installs one so
+// apps/web/src/state/persistence.ts (idb-keyval) works under Vitest.
+import 'fake-indexeddb/auto';
 
 afterEach(() => {
   cleanup();

@@ -1,0 +1,73 @@
+/**
+ * Builders for empty state: a new Department from a Preset, an empty month,
+ * and an empty AppState (before the first load). Kept separate from
+ * store.ts so tests can build fixtures without pulling in zustand.
+ */
+import { genericPreset, saudiScfhsPreset } from '@rota/engine';
+import type { MonthKey } from '@rota/engine';
+import { SCHEMA_VERSION } from './types';
+import type { AppState, DepartmentRecord, MonthRecord } from './types';
+
+/**
+ * Defaults for every DepartmentRecord field except `department` and
+ * `presetId` — those are the department's actual data, never a default.
+ * Shared by newDepartmentRecord() below and by migrate() in
+ * persistence.ts, which uses it to fill gaps left by an older schema.
+ */
+export function defaultDepartmentRecordFields(name: string): Omit<DepartmentRecord, 'department' | 'presetId'> {
+  return {
+    unitLabel: 'Unit',
+    setupComplete: false,
+    firstMonth: null,
+    leaves: [],
+    dayOffRequests: [],
+    requestCapPerMonth: 2,
+    preferences: [],
+    history: [],
+    openingTotals: [],
+    openingBalanceSkipped: false,
+    holidayHistory: [],
+    estimatedHolidays: {},
+    months: {},
+    exportLayout: {
+      organisation: '',
+      title: name.toUpperCase() + ' ROTA',
+      signatures: [],
+      includePhonesInPdf: true,
+      includePhonesInHtml: false,
+    },
+  };
+}
+
+/** A new, empty Department, with rules and Grades seeded from a Preset. */
+export function newDepartmentRecord(name: string, presetId: 'saudi-scfhs' | 'generic'): DepartmentRecord {
+  const preset = presetId === 'saudi-scfhs' ? saudiScfhsPreset() : genericPreset();
+  return {
+    department: {
+      id: crypto.randomUUID(),
+      name,
+      weekendDays: preset.weekendDays,
+      trainingYearStartMonth: preset.trainingYearStartMonth,
+      grades: preset.grades,
+      units: [],
+      doctors: [],
+      attachments: [],
+      slots: [],
+      academicDay: preset.academicDay,
+      holidays: [],
+      rules: preset.rules,
+    },
+    presetId,
+    ...defaultDepartmentRecordFields(name),
+  };
+}
+
+/** A new, empty month: no Draft, no Pinned Calls, never generated, never published. */
+export function emptyMonth(month: MonthKey): MonthRecord {
+  return { month, draft: [], pinned: [], revisions: [] };
+}
+
+/** The state before anything has been loaded from, or saved to, IndexedDB. */
+export function emptyState(): AppState {
+  return { schemaVersion: SCHEMA_VERSION, departments: [], activeDepartmentId: null, lastBackupAt: null };
+}
