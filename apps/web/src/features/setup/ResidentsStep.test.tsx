@@ -1,0 +1,106 @@
+import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { fireEvent, render, screen, within } from '@testing-library/react';
+import { createMemoryRouter, RouterProvider } from 'react-router';
+import { routes } from '../../routes';
+import { useAppStore } from '../../state/store';
+import { thisMonthRange } from './dates';
+
+// jsdom has the <dialog> element but no showModal(), which ui/Dialog needs.
+beforeAll(() => {
+  if (!HTMLDialogElement.prototype.showModal) {
+    HTMLDialogElement.prototype.showModal = function () {
+      this.setAttribute('open', '');
+    };
+    HTMLDialogElement.prototype.close = function () {
+      this.removeAttribute('open');
+    };
+  }
+});
+
+function renderSetup(step: string) {
+  const router = createMemoryRouter(routes, { initialEntries: [`/setup?step=${step}`] });
+  render(<RouterProvider router={router} />);
+}
+
+/** A consultant and a resident in the active department, by id. */
+function seedDoctor(id: string, name: string, gradeId: string) {
+  useAppStore.getState().updateRecord(useAppStore.getState().state.activeDepartmentId!, (r) => ({
+    ...r,
+    department: { ...r.department, doctors: [...r.department.doctors, { id, name, gradeId }] },
+  }));
+}
+
+describe('ResidentsStep', () => {
+  beforeEach(async () => {
+    await useAppStore.getState().load();
+    useAppStore.getState().createDepartment('Residents Test Department', 'generic');
+  });
+
+  it('adding an Attachment saves it with resident, consultant and range', async () => {
+    seedDoctor('dr-consultant', 'Consultant One', 'attending');
+    seedDoctor('dr-resident', 'Resident One', 'junior');
+    renderSetup('residents');
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Add resident' }));
+    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Test Resident' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Add Attachment' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+    const record = useAppStore
+      .getState()
+      .state.departments.find((r) => r.department.id === useAppStore.getState().state.activeDepartmentId)!;
+    expect(record.department.attachments).toHaveLength(1);
+    const { from, to } = thisMonthRange();
+    expect(record.department.attachments[0]).toEqual({
+      residentId: record.department.doctors.find((d) => d.name === 'Test Resident')!.id,
+      consultantId: 'dr-consultant',
+      from,
+      to,
+    });
+  });
+
+  it('two overlapping Attachments show the engine warning in the Set-up checks', async () => {
+    seedDoctor('dr-consultant', 'Consultant One', 'attending');
+    seedDoctor('dr-resident', 'Resident One', 'junior');
+    useAppStore.getState().updateRecord(useAppStore.getState().state.activeDepartmentId!, (r) => ({
+      ...r,
+      department: {
+        ...r.department,
+        attachments: [
+          { residentId: 'dr-resident', consultantId: 'dr-consultant', from: '2026-04-01', to: '2026-04-30' },
+          { residentId: 'dr-resident', consultantId: 'dr-consultant', from: '2026-04-15', to: '2026-05-15' },
+        ],
+      },
+    }));
+    renderSetup('residents');
+
+    const checks = await screen.findByText(/has overlapping Attachments/);
+    expect(checks).not.toBeNull();
+  });
+
+  it('deleting the consultant removes their Attachment', async () => {
+    seedDoctor('dr-consultant', 'Consultant One', 'attending');
+    seedDoctor('dr-resident', 'Resident One', 'junior');
+    useAppStore.getState().updateRecord(useAppStore.getState().state.activeDepartmentId!, (r) => ({
+      ...r,
+      department: {
+        ...r.department,
+        attachments: [{ residentId: 'dr-resident', consultantId: 'dr-consultant', from: '2026-04-01', to: '2026-04-30' }],
+      },
+    }));
+    renderSetup('people');
+
+    const row = screen.getByRole('row', { name: /Consultant One/ });
+    fireEvent.click(within(row).getByRole('button', { name: 'Delete' }));
+    // The confirmation names what goes.
+    const dialog = screen.getByRole('dialog');
+    expect(within(dialog).getByText('the Attachment of Dr Resident One, 1–30 Apr')).not.toBeNull();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Delete' }));
+
+    const record = useAppStore
+      .getState()
+      .state.departments.find((r) => r.department.id === useAppStore.getState().state.activeDepartmentId)!;
+    expect(record.department.doctors.some((d) => d.id === 'dr-consultant')).toBe(false);
+    expect(record.department.attachments).toHaveLength(0);
+  });
+});
