@@ -1,0 +1,25 @@
+{
+  "name": "@rota/store",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Shared rota state: one store, one set of rules, used by both the web app and the iOS app.",
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@rota/core": "*",
+    "zustand": "^5.0.2"
+  },
+  "devDependencies": {
+    "typescript": "^5.7.2",
+    "vitest": "^3.0.5"
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "name": "rota",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Local-first on-call rota for a hospital department: web app + iOS app sharing one scheduling engine",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "overrides": {
+    "vite": "^7.0.0"
+  },
+  "scripts": {
+    "test": "npm run test -w @rota/core && npm run test -w @rota/store",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "web": "npm run dev -w @rota/web",
+    "web:build": "npm run build -w @rota/web",
+    "mobile": "npm run start -w @rota/mobile",
+    "mobile:export": "npm run export -w @rota/mobile",
+    "check": "npm run typecheck && npm run test && npm run web:build"
+  }
+}

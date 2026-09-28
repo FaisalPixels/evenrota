@@ -1,0 +1,14 @@
+node_modules/
+dist/
+build/
+.expo/
+.expo-shared/
+*.tsbuildinfo
+.DS_Store
+*.log
+.env
+.env.local
+coverage/
+ios/
+android/
+web-build/

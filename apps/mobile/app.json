@@ -1,0 +1,25 @@
+{
+  "expo": {
+    "name": "On-call rota",
+    "slug": "rota",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "newArchEnabled": true,
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.hospital.rota",
+      "infoPlist": {
+        "NSPhotoLibraryUsageDescription": "Attach a leave form or rota document.",
+        "UIFileSharingEnabled": true,
+        "LSSupportsOpeningDocumentsInPlace": true
+      }
+    },
+    "plugins": ["expo-notifications"],
+    "extra": {
+      "eas": {
+        "projectId": "00000000-0000-0000-0000-000000000000"
+      }
+    }
+  }
+}
