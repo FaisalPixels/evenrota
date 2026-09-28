@@ -365,6 +365,17 @@ These are the files listed in Step 7. They cover the round trips (store ↔ Inde
 - The engine types differ from the excerpts. For example, `Department` has no `holidays`, or `Call` has different fields.
 - `idb-keyval` cannot be used under Vitest even with `fake-indexeddb/auto`. Report; do not switch storage engines on your own.
 
+## As built (reviewer's note, 2026-09-28)
+
+These were added during review. Later plans rely on them:
+
+- `useAppStore` also has `addDepartment(record)`, `saveError` (a banner; never blocks the app) and `pendingSave`.
+- The header shows `data-testid="save-status"`, reading "Saving…" or "All changes saved".
+- Saves also flush on `visibilitychange` → hidden.
+- `e2e/helpers/seed.ts` exports `seedSample(page)` and `waitForSaved(page)`. Call `waitForSaved` before `reload`/`goto` after a change.
+- After a failed load, only `/settings` renders, so a backup can be restored.
+- The sample department gets a fresh id on each creation.
+
 ## Maintenance notes
 
 - **Bump `SCHEMA_VERSION` for any breaking change to `AppState`**, and extend `migrate()` to convert old documents. Backups written today must keep loading.

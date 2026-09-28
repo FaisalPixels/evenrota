@@ -14,7 +14,8 @@ Background every executor should know exists: `CONTEXT.md` (vocabulary), `docs/s
 | Plan | Title | Priority | Effort | Depends on | Status |
 |------|-------|----------|--------|------------|--------|
 | 001 | Web app scaffold; engine runs in a Web Worker in real browsers | P1 | M | — | DONE |
-| 002 | App state, IndexedDB autosave, backups, departments | P1 | M | 001 | TODO |
+| 002 | App state, IndexedDB autosave, backups, departments | P1 | M | 001 | DONE |
+| **016** | **Fix plan 001 review findings (run this next, before 003)** | P1 | S | 002 | TODO |
 | 003 | Setup: Department, Units, consultants, residents, sessions, Attachments | P1 | L | 002 | TODO |
 | 004 | Setup: Slots, Call Hours, Academic Day, rules editor | P1 | L | 003 | TODO |
 | 005 | Import Doctors (paste, CSV, Excel), plus shared table reader | P2 | M | 004 | TODO |
@@ -30,6 +31,15 @@ Background every executor should know exists: `CONTEXT.md` (vocabulary), `docs/s
 | 015 | Phase 1 acceptance: journey test, spec checklist, RTL, privacy and offline checks, README | P1 | M | 001–014 | TODO |
 
 Status values: TODO | IN PROGRESS | DONE | BLOCKED (with one-line reason) | REJECTED (with one-line rationale)
+
+## Conventions established while building (every executor must know)
+
+These came out of building and reviewing plans 001 and 002. Later plans assume them:
+
+- **E2E seeding**: `import { seedSample, waitForSaved } from './helpers/seed'` (`apps/web/e2e/helpers/seed.ts`). `seedSample(page)` creates the sample department (Doctors C1–C4, S1–S4, J1–J8; Slots "Consultant", "Senior", "Junior Ward", "Junior ER") and opens `/rota/2026-04`.
+- **Autosave takes about 0.4 s. Call `await waitForSaved(page)` before any `page.reload()` or `page.goto()` that follows a change**, or the change may not be in IndexedDB yet. The header shows `data-testid="save-status"`, reading "Saving…" or "All changes saved".
+- **Store actions** (`apps/web/src/state/store.ts`): `createDepartment`, `addDepartment(record)`, `setActiveDepartment`, `deleteDepartment`, `updateRecord(id, r => newRecord)` (never mutate), `replaceState` and `markBackup`. `saveError` is a banner and never blocks the app. `status === 'error'` means only that loading failed, and Settings stays usable.
+- **E2E needs port 4173 free.** Stop any `npm run preview` before running the E2E tests. Plan 016 makes Playwright refuse to reuse a stranger's server.
 
 ## Dependency notes
 
