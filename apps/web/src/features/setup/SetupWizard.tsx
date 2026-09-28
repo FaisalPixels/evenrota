@@ -8,6 +8,7 @@ import { DepartmentStep } from './DepartmentStep';
 import { PeopleStep } from './PeopleStep';
 import { ResidentsStep } from './ResidentsStep';
 import { SlotsStep } from './SlotsStep';
+import { RulesStep } from './RulesStep';
 
 /**
  * The set-up wizard: one step at a time, driven by the ?step= query
@@ -90,7 +91,8 @@ export function SetupWizard() {
           {step === 'people' && <PeopleStep />}
           {step === 'residents' && <ResidentsStep />}
           {step === 'slots' && <SlotsStep />}
-          {(step === 'rules' || step === 'opening') && <StepPlaceholder />}
+          {step === 'rules' && <RulesStep />}
+          {step === 'opening' && <StepPlaceholder />}
           <div className="flex justify-between">
             <Button variant="secondary" disabled={index === 0} onClick={() => goTo(STEP_IDS[index - 1]!)}>
               {t('setup.back')}
