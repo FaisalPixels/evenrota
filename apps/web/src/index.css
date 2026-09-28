@@ -16,8 +16,16 @@
   --color-ok: #16a34a;
 }
 
+/*
+ * Dark-mode overrides. Tailwind v4 only reads @theme at the top level (a
+ * nested @theme inside a media query is hoisted and merges with the
+ * top-level one, so its values would win everywhere, in light mode too).
+ * Overriding the same custom properties on :root instead keeps the
+ * light values as the default and only swaps them under the dark media
+ * query; bg-surface etc. still read var(--color-surface) either way.
+ */
 @media (prefers-color-scheme: dark) {
-  @theme {
+  :root {
     --color-surface: #111827;
     --color-surface-2: #1f2937;
     --color-text: #f3f4f6;
