@@ -13,7 +13,7 @@ Background every executor should know exists: `CONTEXT.md` (vocabulary), `docs/s
 
 | Plan | Title | Priority | Effort | Depends on | Status |
 |------|-------|----------|--------|------------|--------|
-| 001 | Web app scaffold; engine runs in a Web Worker in real browsers | P1 | M | — | TODO |
+| 001 | Web app scaffold; engine runs in a Web Worker in real browsers | P1 | M | — | DONE |
 | 002 | App state, IndexedDB autosave, backups, departments | P1 | M | 001 | TODO |
 | 003 | Setup: Department, Units, consultants, residents, sessions, Attachments | P1 | L | 002 | TODO |
 | 004 | Setup: Slots, Call Hours, Academic Day, rules editor | P1 | L | 003 | TODO |
