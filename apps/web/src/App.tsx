@@ -1,4 +1,4 @@
-import { Link, NavLink, Outlet } from 'react-router';
+import { Link, NavLink, Outlet, useLocation } from 'react-router';
 import { t } from './i18n';
 import { currentMonth } from './lib/month';
 import { useAppStore } from './state/store';
@@ -9,6 +9,9 @@ export function App() {
   const month = currentMonth();
   const status = useAppStore((s) => s.status);
   const error = useAppStore((s) => s.error);
+  const saveError = useAppStore((s) => s.saveError);
+  const pendingSave = useAppStore((s) => s.pendingSave);
+  const onSettings = useLocation().pathname.startsWith('/settings');
   const departments = useAppStore((s) => s.state.departments);
   const activeDepartmentId = useAppStore((s) => s.state.activeDepartmentId);
   const lastBackupAt = useAppStore((s) => s.state.lastBackupAt);
@@ -59,6 +62,11 @@ export function App() {
           <Link to="/" className="text-sm font-medium text-accent underline">
             {t('header.manage')}
           </Link>
+          {status === 'ready' && (
+            <span data-testid="save-status" className="text-xs text-muted" aria-live="polite">
+              {pendingSave ? t('state.saving') : t('state.saved')}
+            </span>
+          )}
           {lastBackupAt ? (
             <span className="text-xs text-muted">{t('backup.last', { when: new Date(lastBackupAt).toLocaleString() })}</span>
           ) : (
@@ -66,17 +74,27 @@ export function App() {
           )}
         </div>
       </header>
+      {saveError && (
+        <p role="alert" className="border-b border-surface-2 bg-hard/10 px-4 py-2 text-sm text-hard">
+          {saveError}
+        </p>
+      )}
       <main className="flex-1 p-4">
         {status === 'loading' && <p className="text-sm text-muted">{t('header.loading')}</p>}
         {status === 'error' && (
-          <div className="flex flex-col items-start gap-2">
-            <p className="text-sm text-hard">{error}</p>
-            <Link to="/settings" className="text-sm font-medium text-accent underline">
-              {t('header.goToSettings')}
-            </Link>
+          <div className="mb-4 flex flex-col items-start gap-2">
+            <p role="alert" className="text-sm text-hard">
+              {error}
+            </p>
+            {!onSettings && (
+              <Link to="/settings" className="text-sm font-medium text-accent underline">
+                {t('header.goToSettings')}
+              </Link>
+            )}
           </div>
         )}
-        {status === 'ready' && <Outlet />}
+        {/* Settings stays usable after a failed load, so the Scheduler can restore a backup. */}
+        {(status === 'ready' || (status === 'error' && onSettings)) && <Outlet />}
       </main>
     </div>
   );

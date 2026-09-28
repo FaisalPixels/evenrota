@@ -28,7 +28,8 @@ function presetLabel(presetId: string): string {
  * Preset, since it is already fully set up.
  */
 function sampleDepartmentRecord(): DepartmentRecord {
-  const department = sampleDepartment();
+  // A fresh id every time: trying the sample twice must give two independent departments.
+  const department = { ...sampleDepartment(), id: crypto.randomUUID() };
   return {
     department,
     presetId: 'generic',
@@ -41,7 +42,7 @@ function sampleDepartmentRecord(): DepartmentRecord {
 export function HomePage() {
   const navigate = useNavigate();
   const state = useAppStore((s) => s.state);
-  const replaceState = useAppStore((s) => s.replaceState);
+  const addDepartment = useAppStore((s) => s.addDepartment);
   const setActiveDepartment = useAppStore((s) => s.setActiveDepartment);
   const deleteDepartment = useAppStore((s) => s.deleteDepartment);
   const createDepartment = useAppStore((s) => s.createDepartment);
@@ -52,12 +53,7 @@ export function HomePage() {
   const [confirmName, setConfirmName] = useState('');
 
   function trySample() {
-    const record = sampleDepartmentRecord();
-    replaceState({
-      ...state,
-      departments: [...state.departments, record],
-      activeDepartmentId: record.department.id,
-    });
+    addDepartment(sampleDepartmentRecord());
     navigate('/rota/2026-04');
   }
 

@@ -9,12 +9,19 @@ import type { AppState, DepartmentRecord } from './types';
 
 interface Store {
   state: AppState;
+  /** 'error' means the saved document could not be loaded; only Settings (restore) stays usable. */
   status: 'loading' | 'ready' | 'error';
   error?: string;
+  /** Set when autosave fails. The app keeps working; the header asks the Scheduler to download a backup. */
+  saveError?: string;
+  /** True from a change until it is written to IndexedDB; the header shows "Saving…" meanwhile. */
+  pendingSave: boolean;
   /** Loads the saved document from IndexedDB. Called once, on app start. */
   load(): Promise<void>;
   /** Creates a department from a Preset, makes it active, and returns its id. */
   createDepartment(name: string, presetId: 'saudi-scfhs' | 'generic'): string;
+  /** Adds a ready-made department record (e.g. the sample department), makes it active, and returns its id. */
+  addDepartment(record: DepartmentRecord): string;
   setActiveDepartment(id: string): void;
   deleteDepartment(id: string): void;
   /** Functional update of one department record; the only way features change data. */
@@ -28,30 +35,39 @@ const AUTOSAVE_DEBOUNCE_MS = 400;
 let saveTimer: ReturnType<typeof setTimeout> | null = null;
 
 function saveFailed() {
-  useAppStore.setState({ status: 'error', error: t('state.saveFailed') });
+  // Never lock the Scheduler out over a failed save: keep the app usable so they can download a backup.
+  useAppStore.setState({ saveError: t('state.saveFailed') });
+}
+
+function saveSucceeded() {
+  // A newer change may already be waiting; it will clear the flag when it lands.
+  if (saveTimer) return;
+  useAppStore.setState({ saveError: undefined, pendingSave: false });
 }
 
 function scheduleSave(state: AppState) {
+  if (!useAppStore.getState().pendingSave) useAppStore.setState({ pendingSave: true });
   if (saveTimer) clearTimeout(saveTimer);
   saveTimer = setTimeout(() => {
     saveTimer = null;
-    void saveState(state).catch(saveFailed);
+    void saveState(state).then(saveSucceeded, saveFailed);
   }, AUTOSAVE_DEBOUNCE_MS);
 }
 
-/** Saves immediately, skipping the debounce — used on pagehide. */
+/** Saves immediately, skipping the debounce — used when the tab is hidden or closed. */
 function flushSave() {
-  if (saveTimer) {
-    clearTimeout(saveTimer);
-    saveTimer = null;
-  }
-  void saveState(useAppStore.getState().state).catch(saveFailed);
+  if (!saveTimer) return;
+  clearTimeout(saveTimer);
+  saveTimer = null;
+  void saveState(useAppStore.getState().state).then(saveSucceeded, saveFailed);
 }
 
 export const useAppStore = create<Store>((set) => ({
   state: emptyState(),
   status: 'loading',
   error: undefined,
+  saveError: undefined,
+  pendingSave: false,
 
   async load() {
     set({ status: 'loading', error: undefined });
@@ -71,6 +87,17 @@ export const useAppStore = create<Store>((set) => ({
 
   createDepartment(name, presetId) {
     const record = newDepartmentRecord(name, presetId);
+    set((s) => ({
+      state: {
+        ...s.state,
+        departments: [...s.state.departments, record],
+        activeDepartmentId: record.department.id,
+      },
+    }));
+    return record.department.id;
+  },
+
+  addDepartment(record) {
     set((s) => ({
       state: {
         ...s.state,
@@ -120,8 +147,13 @@ useAppStore.subscribe((curr, prev) => {
   if (curr.state !== prev.state) scheduleSave(curr.state);
 });
 
+// 'visibilitychange' fires earlier than 'pagehide' (switching tabs, locking the
+// screen, starting to close), which gives the IndexedDB write time to finish.
 if (typeof window !== 'undefined') {
   window.addEventListener('pagehide', flushSave);
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') flushSave();
+  });
 }
 
 /** The active department's record, or undefined before one is created or chosen. */

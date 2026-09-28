@@ -51,6 +51,7 @@ export function downloadBackup(_reason: 'manual' | 'publish'): void {
   document.body.appendChild(link);
   link.click();
   link.remove();
-  URL.revokeObjectURL(url);
+  // Revoking in the same tick can cancel the download in Safari; give it a moment.
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
   useAppStore.getState().markBackup(new Date().toISOString());
 }
