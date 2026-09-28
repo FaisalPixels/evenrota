@@ -12,3 +12,5 @@ coverage/
 ios/
 android/
 web-build/
+apps/web/test-results/
+apps/web/playwright-report/
