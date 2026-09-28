@@ -6,7 +6,9 @@ export default defineConfig({
   webServer: {
     command: 'npm run build && npm run preview',
     port: 4173,
-    reuseExistingServer: true,
+    // Never test a stranger's server: fail loudly if port 4173 is already in
+    // use (another checkout, a forgotten `npm run preview`).
+    reuseExistingServer: false,
     timeout: 180_000,
   },
   use: {

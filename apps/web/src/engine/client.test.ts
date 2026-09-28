@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { getEngine, setEngineForTests, type EngineClient } from './client';
+import type { EngineRequest, EngineResponse } from './protocol';
 
 function fakeEngine(): EngineClient {
   return {
@@ -31,5 +32,107 @@ describe('setEngineForTests', () => {
     const fake = fakeEngine();
     setEngineForTests(fake);
     expect(getEngine()).toBe(getEngine());
+  });
+});
+
+/**
+ * A Worker stand-in that records what the client posts and lets tests fire
+ * the handlers the real browser would. The real client (not the fake from
+ * setEngineForTests) runs against it, so onerror/onmessageerror recovery is
+ * exercised end to end.
+ */
+class FakeWorker {
+  static instances: FakeWorker[] = [];
+
+  onmessage: ((event: MessageEvent<EngineResponse>) => void) | null = null;
+  onerror: ((event: ErrorEvent) => void) | null = null;
+  onmessageerror: ((event: MessageEvent) => void) | null = null;
+  posted: EngineRequest[] = [];
+  terminated = false;
+
+  constructor() {
+    FakeWorker.instances.push(this);
+  }
+
+  postMessage(message: EngineRequest) {
+    this.posted.push(message);
+  }
+
+  terminate() {
+    this.terminated = true;
+  }
+
+  /** The worker answers a request. */
+  respond(ok: boolean, payload: unknown, id?: number) {
+    const request = id === undefined ? this.posted[this.posted.length - 1] : this.posted.find((r) => r.id === id);
+    if (!request) throw new Error('nothing to respond to');
+    const response = ok ? { id: request.id, ok: true, result: payload } : { id: request.id, ok: false, error: payload };
+    this.onmessage?.({ data: response } as MessageEvent<EngineResponse>);
+  }
+
+  crash(message = 'boom') {
+    this.onerror?.({ message } as ErrorEvent);
+  }
+}
+
+const anyValidationResult = { breaks: [] };
+
+describe('WorkerEngineClient against a stubbed Worker', () => {
+  // A fresh './client' module per test: the engine singleton is new, so its
+  // first worker is FakeWorker.instances[0] and the tests stay independent.
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    FakeWorker.instances = [];
+  });
+
+  function stubWorker() {
+    vi.stubGlobal('Worker', FakeWorker as unknown as typeof Worker);
+  }
+
+  it('rejects a pending validate() when the worker errors, and answers the next validate() on a fresh worker', async () => {
+    stubWorker();
+    vi.resetModules();
+    const { getEngine, setEngineForTests } = await import('./client');
+    setEngineForTests(null); // the real client, never the fake override
+    const engine = getEngine();
+
+    const first = engine.validate({} as Parameters<EngineClient['validate']>[0]);
+    expect(FakeWorker.instances).toHaveLength(1);
+    FakeWorker.instances[0].crash('the worker crashed');
+    await expect(first).rejects.toThrow('the worker crashed');
+    expect(FakeWorker.instances[0].terminated).toBe(true);
+
+    // The replacement worker answers the second request; the first never hangs.
+    const second = engine.validate({} as Parameters<EngineClient['validate']>[0]);
+    expect(FakeWorker.instances).toHaveLength(2);
+    FakeWorker.instances[1].respond(true, anyValidationResult);
+    await expect(second).resolves.toEqual(anyValidationResult);
+  });
+
+  it('onmessageerror rejects pending requests with a message that says so', async () => {
+    stubWorker();
+    vi.resetModules();
+    const { getEngine, setEngineForTests } = await import('./client');
+    setEngineForTests(null); // the real client, never the fake override
+    const engine = getEngine();
+
+    const pending = engine.validate({} as Parameters<EngineClient['validate']>[0]);
+    FakeWorker.instances[0].onmessageerror?.({} as MessageEvent);
+    await expect(pending).rejects.toThrow('The engine worker sent a message that could not be read.');
+  });
+
+  it('cancel() rejects pending requests with the message cancelled', async () => {
+    stubWorker();
+    vi.resetModules();
+    const { getEngine, setEngineForTests } = await import('./client');
+    setEngineForTests(null); // the real client, never the fake override
+    const engine = getEngine();
+
+    const pending = engine.validate({} as Parameters<EngineClient['validate']>[0]);
+    engine.cancel();
+    await expect(pending).rejects.toThrow('cancelled');
+    // cancel() also swaps in a fresh worker, like a crash does.
+    expect(FakeWorker.instances[0].terminated).toBe(true);
+    expect(FakeWorker.instances).toHaveLength(2);
   });
 });

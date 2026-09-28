@@ -51,6 +51,11 @@ export function DiagnosticsPage() {
     } catch (err) {
       stopTimer();
       setElapsedMs(performance.now() - startRef.current);
+      // cancel() rejects the pending generate(): back to idle, not an error.
+      if (err instanceof Error && err.message === 'cancelled') {
+        setStatus('idle');
+        return;
+      }
       setError(err instanceof Error ? err.message : String(err));
       setStatus('error');
     }

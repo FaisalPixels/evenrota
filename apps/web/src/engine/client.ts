@@ -43,6 +43,15 @@ class WorkerEngineClient implements EngineClient {
       const error = new Error(event.message || 'The engine worker failed to load or crashed.');
       for (const p of this.pending.values()) p.reject(error);
       this.pending.clear();
+      // A crashed worker never answers again: replace it so the next
+      // request gets a fresh one instead of hanging forever.
+      worker.terminate();
+      this.worker = this.spawn();
+    };
+    worker.onmessageerror = () => {
+      const error = new Error('The engine worker sent a message that could not be read.');
+      for (const p of this.pending.values()) p.reject(error);
+      this.pending.clear();
     };
     return worker;
   }
