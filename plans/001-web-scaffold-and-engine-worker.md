@@ -7,7 +7,7 @@
 > in `plans/README.md` — unless a reviewer dispatched you and told you they
 > maintain the index.
 >
-> **Drift check (run first)**: `git diff --stat PLANNED_AT..HEAD -- packages/engine package.json`
+> **Drift check (run first)**: `git diff --stat 1d144ef..HEAD -- packages/engine package.json`
 > If any of those changed since this plan was written, compare the "Current
 > state" excerpts against the live code before proceeding; on a mismatch,
 > treat it as a STOP condition.
@@ -19,7 +19,7 @@
 - **Risk**: MED (the WebAssembly solver has only been verified in Node, never in a browser)
 - **Depends on**: none
 - **Category**: direction
-- **Planned at**: commit `PLANNED_AT`, 2026-09-28
+- **Planned at**: commit `1d144ef`, 2026-09-28
 
 ## Project brief (read first)
 

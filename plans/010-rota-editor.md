@@ -7,7 +7,7 @@
 > in `plans/README.md` — unless a reviewer dispatched you and told you they
 > maintain the index.
 >
-> **Drift check (run first)**: `git diff --stat PLANNED_AT..HEAD -- packages/engine/src` (expect no changes), then
+> **Drift check (run first)**: `git diff --stat 1d144ef..HEAD -- packages/engine/src` (expect no changes), then
 > `test -f apps/web/src/components/DueDateBanner.tsx && test -f apps/web/src/components/OpeningBalanceBanner.tsx && test -f apps/web/src/engine/protocol.ts && echo OK`
 
 ## Status
@@ -17,7 +17,7 @@
 - **Risk**: MED
 - **Depends on**: plans/009-monthly-inputs.md
 - **Category**: direction
-- **Planned at**: commit `PLANNED_AT`, 2026-09-28
+- **Planned at**: commit `1d144ef`, 2026-09-28
 
 ## Project brief (read first)
 

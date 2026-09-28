@@ -17,7 +17,7 @@
 - **Risk**: LOW
 - **Depends on**: plans 001–014 (all)
 - **Category**: tests
-- **Planned at**: commit `PLANNED_AT`, 2026-09-28
+- **Planned at**: commit `1d144ef`, 2026-09-28
 
 ## Project brief (read first)
 

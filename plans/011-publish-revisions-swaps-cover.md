@@ -16,7 +16,7 @@
 - **Risk**: MED (Revisions are the department's official record)
 - **Depends on**: plans/010-rota-editor.md
 - **Category**: direction
-- **Planned at**: commit `PLANNED_AT`, 2026-09-28
+- **Planned at**: commit `1d144ef`, 2026-09-28
 
 ## Project brief (read first)
 

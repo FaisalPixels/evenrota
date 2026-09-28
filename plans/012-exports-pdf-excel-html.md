@@ -16,7 +16,7 @@
 - **Risk**: LOW
 - **Depends on**: plans/011-publish-revisions-swaps-cover.md, plans/007-import-existing-rota-excel.md (the round-trip test)
 - **Category**: direction
-- **Planned at**: commit `PLANNED_AT`, 2026-09-28
+- **Planned at**: commit `1d144ef`, 2026-09-28
 
 ## Project brief (read first)
 

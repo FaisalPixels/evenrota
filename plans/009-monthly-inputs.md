@@ -16,7 +16,7 @@
 - **Risk**: MED (approving requests blindly can make a Slot impossible to fill)
 - **Depends on**: plans/006-opening-balance.md
 - **Category**: direction
-- **Planned at**: commit `PLANNED_AT`, 2026-09-28
+- **Planned at**: commit `1d144ef`, 2026-09-28
 
 ## Project brief (read first)
 

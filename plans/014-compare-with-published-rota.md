@@ -7,7 +7,7 @@
 > in `plans/README.md` — unless a reviewer dispatched you and told you they
 > maintain the index.
 >
-> **Drift check (run first)**: `git diff --stat PLANNED_AT..HEAD -- packages/engine/bench/compare-dmc.mts packages/engine/test/fixtures/dmc-gs.ts` (expect no changes), then `test -f apps/web/src/features/fairness/bands.ts && test -f apps/web/src/features/import-rota/ImportRotaWizard.tsx && echo OK`
+> **Drift check (run first)**: `git diff --stat 1d144ef..HEAD -- packages/engine/bench/compare-dmc.mts packages/engine/test/fixtures/dmc-gs.ts` (expect no changes), then `test -f apps/web/src/features/fairness/bands.ts && test -f apps/web/src/features/import-rota/ImportRotaWizard.tsx && echo OK`
 
 ## Status
 
@@ -16,7 +16,7 @@
 - **Risk**: LOW
 - **Depends on**: plans/013-fairness-view.md, plans/008-import-existing-rota-pdf.md
 - **Category**: direction
-- **Planned at**: commit `PLANNED_AT`, 2026-09-28
+- **Planned at**: commit `1d144ef`, 2026-09-28
 
 ## Project brief (read first)
 

@@ -16,7 +16,7 @@
 - **Risk**: MED (PDF text positions are irregular)
 - **Depends on**: plans/007-import-existing-rota-excel.md
 - **Category**: direction
-- **Planned at**: commit `PLANNED_AT`, 2026-09-28
+- **Planned at**: commit `1d144ef`, 2026-09-28
 
 ## Project brief (read first)
 
