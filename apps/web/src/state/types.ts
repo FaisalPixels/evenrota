@@ -1,0 +1,91 @@
+/**
+ * The one data shape every later plan reads and writes: everything a
+ * Scheduler enters, as it is saved to IndexedDB. See
+ * plans/002-app-state-persistence-backups.md for the rationale.
+ */
+import type { Call, Department, HolidayWorked, ISODate, Leave, MonthKey, OpeningTotals, Preference, StageReport, Weekday } from '@rota/engine';
+
+export const SCHEMA_VERSION = 1;
+
+/** Everything the app stores. One document, saved as a whole. */
+export interface AppState {
+  schemaVersion: number;
+  departments: DepartmentRecord[];
+  activeDepartmentId: string | null;
+  /** ISO timestamp of the last backup file written, or null. */
+  lastBackupAt: string | null;
+}
+
+export type UnitLabel = 'Unit' | 'Team' | 'Subspecialty';
+
+export interface ExportLayout {
+  /** First header line, e.g. "DAMMAM HEALTH NETWORK". */
+  organisation: string;
+  /** Second header line, e.g. "GENERAL SURGERY ROTA". */
+  title: string;
+  signatures: { name: string; title: string }[];
+  includePhonesInPdf: boolean;
+  includePhonesInHtml: boolean;
+}
+
+export interface LeaveRecord extends Leave { id: string }
+export interface DayOffRequestRecord { id: string; doctorId: string; date: ISODate; status: 'pending' | 'approved' | 'declined'; note?: string; createdAt: string }
+export type PreferenceRecord = Preference & { id: string };
+
+export interface RevisionChange {
+  date: ISODate;
+  slotId: string;
+  /** Doctor before and after; undefined means the Slot was empty. */
+  from?: string;
+  to?: string;
+  kind: 'assign' | 'swap' | 'cover';
+}
+
+export interface Revision {
+  /** 0 = first publication; 1 = "1st revise"; 2 = "2nd revise"… */
+  number: number;
+  publishedAt: string;
+  calls: Call[];
+  changes: RevisionChange[];
+  note?: string;
+  /** Set when the revision came from importing an existing rota file. */
+  importedFrom?: string;
+}
+
+export interface MonthRecord {
+  month: MonthKey;
+  /** The Draft: the working Calls for the month (after publishing, the working copy for the next Revision). */
+  draft: Call[];
+  /** Pinned Calls: a subset of `draft` that generation must keep. */
+  pinned: Call[];
+  lastGeneration?: { at: string; seed?: number; status: string; stages: StageReport[] };
+  requestDeadline?: ISODate;
+  dueDate?: ISODate;
+  /** Empty until the first publish. The last one is the Published Rota. */
+  revisions: Revision[];
+}
+
+export interface DepartmentRecord {
+  department: Department;
+  presetId: string;
+  unitLabel: UnitLabel;
+  setupComplete: boolean;
+  /** First month this department schedules in the app; months before it come from the Opening Balance or imports. */
+  firstMonth: MonthKey | null;
+  leaves: LeaveRecord[];
+  dayOffRequests: DayOffRequestRecord[];
+  /** Maximum approved Day-off Requests per doctor per month. Default 2. */
+  requestCapPerMonth: number;
+  preferences: PreferenceRecord[];
+  /** Calls from before the app was used: the Opening Balance and imported history. */
+  history: Call[];
+  openingTotals: OpeningTotals[];
+  openingBalanceSkipped: boolean;
+  holidayHistory: HolidayWorked[];
+  /** Holidays whose dates are estimates (e.g. Eid from the Umm al-Qura calendar), keyed `${name}|${from}`. */
+  estimatedHolidays: Record<string, true>;
+  months: Record<MonthKey, MonthRecord>;
+  exportLayout: ExportLayout;
+}
+
+export type { Weekday };
