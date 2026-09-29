@@ -4,7 +4,7 @@
  */
 import type { ISODate, MonthKey } from '@rota/engine';
 import { fromDayNumber, monthOf, toDayNumber } from '@rota/engine';
-import { cleanName, looksLikeName } from '../names';
+import { asciiDigits, cleanName, looksLikeName, normalisePhone } from '../names';
 
 export type GradeHint = 'consultant' | 'assistant' | 'senior' | 'junior' | 'unknown';
 
@@ -40,7 +40,7 @@ function gradeHintOf(header: string): GradeHint {
 
 /** Dates the parser accepts, per the plan. Unknown shapes give null. */
 export function parseDateCell(cell: string, warnings: string[]): ISODate | null {
-  const text = cell.trim();
+  const text = asciiDigits(cell.trim());
   if (!text) return null;
   if (/^\d{4}-\d{2}-\d{2}$/.test(text)) return text as ISODate;
   if (/^\d{4,5}$/.test(text)) {
@@ -131,7 +131,7 @@ function readContacts(grid: string[][], startRow: number, pairs: ContactPair[]):
       const rawPhone = (row[pair.phoneCol] ?? '').trim();
       if (!rawName && !rawPhone) return;
       if (!looksLikeName(rawName)) return; // header words and section labels
-      contacts.push({ name: cleanName(rawName), phone: rawPhone || undefined, section: sections[i] ?? undefined });
+      contacts.push({ name: cleanName(rawName), phone: normalisePhone(rawPhone) || undefined, section: sections[i] ?? undefined });
     });
   }
   return contacts;

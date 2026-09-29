@@ -36,18 +36,31 @@ test('an existing Excel rota imports through review into the store', async ({ pa
   await expect(page.getByLabel('Start scheduling in')).toHaveValue('2026-05');
   await page.getByRole('button', { name: 'Confirm import' }).click();
   await expect(page.getByText('The import was applied.')).toBeVisible();
+  // The Confirm button must not survive: a second click applies twice.
+  await expect(page.getByRole('button', { name: 'Confirm import' })).toHaveCount(0);
   await page.getByRole('button', { name: 'Check the Slots' }).click();
   await expect(page).toHaveURL(/step=slots/);
 
   // Five used Slots are in the store, in header order. The review pre-fills
-  // names typo-fixed and title-cased ("Jonior ER" → "Junior Er").
-  await expect(page.getByRole('row', { name: /^Consultant Consultant/ })).toBeVisible();
-  await expect(page.getByRole('row', { name: 'Assistant Consultant' })).toBeVisible();
-  await expect(page.getByRole('row', { name: /Junior Er/ })).toBeVisible();
+  // names typo-fixed with acronym casing kept ("Jonior ER" → "Junior ER"),
+  // and the unused PHC columns are absent.
+  const slotsTable = page.getByRole('table');
+  await expect(slotsTable.getByRole('row')).toHaveCount(6); // header + 5 slots
+  const expectedSlots = ['Consultant', 'Assistant Consultant', 'Senior', 'Junior Ward', 'Junior ER'];
+  for (const [index, name] of expectedSlots.entries()) {
+    await expect(slotsTable.getByRole('row').nth(index + 1).getByRole('cell').first()).toContainText(name);
+  }
+  await expect(slotsTable.getByText('PHC')).toHaveCount(0);
 
   // The Opening Balance step shows April's last three days (28–30) read-only
-  // from the imported month record.
+  // from the imported month record — with the RIGHT doctor in each Slot:
+  // 30 Apr has Dahban (Consultant), Adel (Assistant), Hathal (Senior),
+  // Fawwaz (Ward) and Zafar (ER) in the fixture.
   await page.getByRole('navigation', { name: 'Set-up steps' }).getByRole('button', { name: 'Opening Balance' }).click();
   await expect(page).toHaveURL(/step=opening/);
   await expect(page.getByText('From the 2026-04 rota')).toBeVisible();
+  await expect(page.getByRole('row', { name: /Thu 2026-04-30/ })).toHaveText(/Dahban/);
+  await expect(page.getByRole('row', { name: /Thu 2026-04-30/ })).toHaveText(/Adel/);
+  await expect(page.getByRole('row', { name: /Thu 2026-04-30/ })).toHaveText(/Fawwaz/);
+  await expect(page.getByRole('row', { name: /Thu 2026-04-30/ })).toHaveText(/Zafar/);
 });

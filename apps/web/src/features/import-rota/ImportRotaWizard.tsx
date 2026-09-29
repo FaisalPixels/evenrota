@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router';
 import type { ISODate, MonthKey } from '@rota/engine';
-import { monthDates, monthOf, weekdayOf } from '@rota/engine';
+import { monthDates, monthOf } from '@rota/engine';
 import { t } from '../../i18n';
 import { Badge, Button, Card, Dialog, Select, Table } from '../../ui';
 import { readTableFile } from '../../import/table';
@@ -9,10 +9,11 @@ import { nameKey } from '../../import/names';
 import { parseRotaGrid, type GradeHint, type ParsedRota } from '../../import/rota/parse';
 import { collectPeople, personKey, suggestMerges, type Person } from '../../import/rota/identity';
 import { applyRotaImport, type ImportPlan, type ImportSlotChoice, type SlotHours } from '../../import/rota/apply';
+import { mostWeekendsSingle } from './prefill';
 import { useAppStore } from '../../state/store';
 import { Checkbox } from '../setup/WeekdayPicker';
 
-type Stage = 'files' | 'slots' | 'doctors' | 'units' | 'summary';
+type Stage = 'files' | 'slots' | 'doctors' | 'units' | 'summary' | 'applied';
 
 interface FileState {
   fileName: string;
@@ -31,9 +32,13 @@ const TYPO_MAP: [RegExp, string][] = [
   [/jonior/gi, 'junior'],
 ];
 
-function fixSlotName(header: string): string {
-  const fixed = TYPO_MAP.reduce((text, [pattern, replacement]) => text.replace(pattern, replacement), header.trim().toLowerCase());
-  return fixed.replace(/\b\p{Ll}/gu, (ch) => ch.toUpperCase());
+export function fixSlotName(header: string): string {
+  const fixed = TYPO_MAP.reduce((text, [pattern, replacement]) => text.replace(pattern, replacement), header.trim());
+  // Keep acronyms (ER, PHC, OR) as written; only fully lowercase words are title-cased.
+  return fixed
+    .split(/\s+/)
+    .map((word) => (word === word.toLowerCase() ? word.charAt(0).toUpperCase() + word.slice(1) : word))
+    .join(' ');
 }
 
 function gradeForHint(hint: GradeHint, grades: { id: string; name: string }[]): string | undefined {
@@ -123,16 +128,17 @@ export function ImportRotaWizard({ onClose }: { onClose(): void }) {
     // One slot row per unique header across files.
     const byHeader = new Map<string, SlotChoiceState>();
     for (const file of files) {
-      for (const slot of file.rota.slotColumns) {
+      file.rota.slotColumns.forEach((slot, position) => {
         const key = slot.header.toLowerCase();
         if (!byHeader.has(key)) {
-          const weekendBlock = slot.gradeHint === 'consultant' && mostWeekendsSingle(file.rota, slot.col);
+          const weekendBlock = slot.gradeHint === 'consultant' && mostWeekendsSingle(file.rota.rows, position, dept!.weekendDays);
           byHeader.set(key, {
             header: slot.header,
             cols: [],
             empty: slot.empty,
             include: !slot.empty,
             name: fixSlotName(slot.header),
+            gradeHint: slot.gradeHint,
             gradeId: gradeForHint(slot.gradeHint, dept!.grades),
             hours: DEFAULT_HOURS,
             // Two or more junior columns share a balance group (plan 007).
@@ -142,8 +148,8 @@ export function ImportRotaWizard({ onClose }: { onClose(): void }) {
             weekendBlock,
           });
         }
-        byHeader.get(key)!.cols.push({ fileName: file.fileName, col: slot.col });
-      }
+        byHeader.get(key)!.cols.push({ fileName: file.fileName, col: position });
+      });
     }
     setSlotChoices([...byHeader.values()]);
 
@@ -167,23 +173,6 @@ export function ImportRotaWizard({ onClose }: { onClose(): void }) {
     setUseHeading(!!all.some((rota) => rota.header.organisation && rota.header.title));
     setUseSignatures(all.some((rota) => rota.signatures.length > 0));
     setStage('slots');
-  }
-
-  function mostWeekendsSingle(rota: ParsedRota, col: number): boolean {
-    const weekendDays = dept!.weekendDays;
-    let bothDays = 0;
-    let weekends = 0;
-    for (const date of rota.rows.map((r) => r.date)) {
-      const weekday = weekdayOf(date);
-      if (!weekendDays.includes(weekday)) continue;
-      const partner = rota.rows.find((r) => r.date !== date && weekendDays.includes(weekdayOf(r.date)));
-      if (!partner) continue;
-      weekends += 1;
-      const mine = rota.rows.find((r) => r.date === date)?.names[col];
-      const theirs = partner.names[col];
-      if (mine && mine === theirs) bothDays += 1;
-    }
-    return weekends > 0 && bothDays * 2 >= weekends;
   }
 
   function patchSlot(header: string, change: Partial<SlotChoiceState>) {
@@ -217,9 +206,9 @@ export function ImportRotaWizard({ onClose }: { onClose(): void }) {
         revisionLabel: file.rota.header.revisionLabel,
         revisionDate: file.rota.header.revisionDate,
         rows: file.rota.rows,
-        slotChoices: file.rota.slotColumns.flatMap((slot) => {
+        slotChoices: file.rota.slotColumns.flatMap((slot, position) => {
           const choice = slotChoices.find((s) => s.header.toLowerCase() === slot.header.toLowerCase());
-          return choice && choice.include ? [{ col: slot.col, slot: converted.get(choice)! }] : [];
+          return choice && choice.include ? [{ col: position, slot: converted.get(choice)! }] : [];
         }),
       })),
       firstMonth: firstMonth!,
@@ -262,14 +251,15 @@ export function ImportRotaWizard({ onClose }: { onClose(): void }) {
     return monthDates(nextMonth(nextMonth(latestMonth))).at(-1)!;
   }
 
-  const stages: Stage[] = ['files', 'slots', 'doctors', 'units', 'summary'];
+  // The 'applied' stage renders the report and is not part of the nav.
+  const navStages: ('files' | 'slots' | 'doctors' | 'units' | 'summary')[] = ['files', 'slots', 'doctors', 'units', 'summary'];
 
   return (
     <Dialog open onClose={onClose}>
       <div className="flex max-h-[85vh] w-[46rem] flex-col gap-3 overflow-y-auto">
         <h3 className="text-lg font-medium">{t('importRota.heading')}</h3>
         <nav aria-label={t('importRota.stagesNav')} className="flex flex-wrap gap-1 text-xs text-muted">
-          {stages.map((s, i) => (
+          {navStages.map((s, i) => (
             <span key={s} className={s === stage ? 'font-medium text-accent' : ''}>
               {i + 1}. {t(`importRota.stage.${s}`)}
             </span>
@@ -399,7 +389,7 @@ export function ImportRotaWizard({ onClose }: { onClose(): void }) {
                 {people.map((person) => {
                   const flagged = person.hint === 'unknown' || person.appearances === 0;
                   const existing = dept.doctors.find(
-                    (doc) => nameKeyLink(doc.name) === nameKeyLink(person.name) && person.gradeId && doc.gradeId === person.gradeId,
+                    (doc) => nameKey(doc.name) === nameKey(person.name) && person.gradeId && doc.gradeId === person.gradeId,
                   );
                   return (
                     <tr key={person.key} className="border-b border-surface-2 align-top">
@@ -570,8 +560,10 @@ export function ImportRotaWizard({ onClose }: { onClose(): void }) {
                   );
                   const warnings: string[] = [];
                   updateRecord(activeId!, (r) => applyRotaImport(r, buildPlan(converted), warnings));
-                  // Show the apply warnings (skipped Attachments) before leaving.
+                  // Show the apply warnings (skipped Attachments) instead of the
+                  // summary, so Confirm cannot fire a second time.
                   setAppliedReports(warnings);
+                  setStage('applied');
                 }}
               >
                 {t('importRota.confirm')}
@@ -580,7 +572,7 @@ export function ImportRotaWizard({ onClose }: { onClose(): void }) {
           </div>
         )}
 
-        {appliedReports !== null && (
+        {stage === 'applied' && appliedReports !== null && (
           <div className="flex flex-col gap-2">
             <p className="text-sm">{t('importRota.applied')}</p>
             {appliedReports.map((report) => (
@@ -603,11 +595,6 @@ export function ImportRotaWizard({ onClose }: { onClose(): void }) {
       </div>
     </Dialog>
   );
-}
-
-/** Existing-department matching ignores case, spacing and punctuation. */
-function nameKeyLink(name: string): string {
-  return name.toLowerCase().replace(/[^a-z]/g, '');
 }
 
 /** Strips wizard-only fields so the choice matches ImportSlotChoice by identity. */

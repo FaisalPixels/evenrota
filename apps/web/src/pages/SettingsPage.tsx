@@ -3,7 +3,7 @@ import type { ChangeEvent } from 'react';
 import { Link } from 'react-router';
 import { t } from '../i18n';
 import { downloadBackup, parseBackup } from '../state/backup';
-import { ImportRotaLink } from '../components/ImportRotaLink';
+import { ImportRotaLink } from '../features/import-rota/ImportRotaLink';
 import { useAppStore } from '../state/store';
 import type { AppState } from '../state/types';
 import { Button, Card, Dialog, Field } from '../ui';

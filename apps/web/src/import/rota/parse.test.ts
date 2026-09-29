@@ -88,6 +88,17 @@ describe('parseRotaGrid', () => {
     expect(warnings).toEqual([]);
   });
 
+  it('reads dates and contact phones written with Arabic-Indic digits', () => {
+    const grid: Grid = [
+      ['Date', 'Day', 'Senior ', EMPTY, EMPTY, 'NAME', 'MOBILE'],
+      [EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, 'CONSULTANT', EMPTY],
+      ['١/٤/٢٠٢٦', 'Wed', 'Hathal', EMPTY, EMPTY, 'Dr. Hamdi', '٠٥٠٠٠٠٠٠٠١'],
+    ];
+    const result = parseRotaGrid(grid);
+    expect(result.rows[0]!.date).toBe('2026-04-01');
+    expect(result.contacts[0]).toMatchObject({ name: 'Hamdi', phone: '0500000001' });
+  });
+
   it('reads contact sections with the right hints and phones', () => {
     const Hamdi = parsed.contacts.find((c) => c.name === 'Hamdi');
     expect(Hamdi).toMatchObject({ name: 'Hamdi', phone: '5000000001', section: 'consultant' });
