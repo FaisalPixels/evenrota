@@ -26,6 +26,11 @@ describe('names', () => {
     expect(normalisePhone('0500000001')).toBe('0500000001');
   });
 
+  it('normalisePhone converts Arabic-Indic digits', () => {
+    expect(normalisePhone('٠٥٠٠٠٠٠٠٠١')).toBe('0500000001');
+    expect(normalisePhone('۰۵۰۰۰۰۰۰۰۱')).toBe('0500000001');
+  });
+
   it('looksLikeName rejects header words and letter-less cells', () => {
     expect(looksLikeName('MOBILE')).toBe(false);
     expect(looksLikeName('Senior Resident')).toBe(false);

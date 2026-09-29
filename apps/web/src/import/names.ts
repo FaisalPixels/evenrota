@@ -31,11 +31,14 @@ export function nameKey(raw: string): string {
     .replace(/[^\p{L}]/gu, '');
 }
 
+/** Converts Arabic-Indic (٠–٩) and Eastern Arabic-Indic (۰–۹) digits to 0–9. */
+export function asciiDigits(text: string): string {
+  return text.replace(/[\u0660-\u0669\u06F0-\u06F9]/g, (digit) => String(digit.charCodeAt(0) & 0x0f));
+}
+
 /** Keeps a leading + and the digits. A missing leading zero is not guessed. */
 export function normalisePhone(raw: string): string {
-  const digits = String(raw)
-    .trim()
-    .replace(/[^\d+]/g, '');
+  const digits = asciiDigits(String(raw).trim()).replace(/[^\d+]/g, '');
   const plus = digits.startsWith('+');
   return (plus ? '+' : '') + digits.replaceAll('+', '');
 }

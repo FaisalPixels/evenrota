@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Department, Grade } from '@rota/engine';
-import { buildRows, detectColumns, matchGrade } from './model';
+import { buildRows, detectColumns, matchGrade, matchLevel } from './model';
 
 const grades: Grade[] = [
   { id: 'consultant', name: 'Consultant', isResident: false },
@@ -69,6 +69,11 @@ describe('buildRows', () => {
     );
     expect(rows[0]!.problems).toContain('No Grade recognised');
     expect(rows[0]!.include).toBe(true);
+  });
+
+  it('reads Arabic-Indic digits in levels', () => {
+    expect(matchLevel('R٢')).toBe(2);
+    expect(matchLevel('۳')).toBe(3);
   });
 
   it('reads the Training Level from the Grade cell when there is no level column', () => {
