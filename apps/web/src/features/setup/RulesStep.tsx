@@ -62,12 +62,15 @@ function NumberInput({
   hint,
   value,
   min = 0,
+  optional = false,
   onChange,
 }: {
   label: string;
   hint?: string;
   value: number | undefined;
   min?: number;
+  /** An empty field commits undefined (the limit is removed), not a draft error. */
+  optional?: boolean;
   onChange(n: number | undefined): void;
 }) {
   const inputId = useId();
@@ -92,13 +95,18 @@ function NumberInput({
         onChange={(e) => {
           const raw = e.target.value;
           setDraft(raw);
-          // Write only valid numbers, so the field can be cleared for retyping.
+          // Required inputs write only valid numbers, so the field can be
+          // cleared for retyping; optional inputs commit the removal at once.
           const parsed = Number(raw);
-          if (raw !== '' && Number.isFinite(parsed)) onChange(parsed);
+          if (raw === '') {
+            if (optional) onChange(undefined);
+          } else if (Number.isFinite(parsed)) {
+            onChange(parsed);
+          }
         }}
         onBlur={() => {
           const parsed = Number(draft);
-          if (draft === '' || !Number.isFinite(parsed)) setDraft(storedText);
+          if (!optional && (draft === '' || !Number.isFinite(parsed))) setDraft(storedText);
         }}
         className="w-28 rounded-md border border-surface-2 bg-surface px-3 py-2 text-sm text-text"
       />
@@ -235,6 +243,7 @@ export function RulesStep() {
                 label={t('setup.rules.maxCalls.default')}
                 value={rules.maxCallsPerMonth.default}
                 min={1}
+                optional
                 onChange={(n) => setRule('maxCallsPerMonth', { ...rules.maxCallsPerMonth, default: n })}
               />
               {dept!.grades.map((g) => (
@@ -243,6 +252,7 @@ export function RulesStep() {
                   label={`${t('setup.rules.maxCalls.byGrade')}: ${g.name}`}
                   value={rules.maxCallsPerMonth.byGrade?.[g.id]}
                   min={1}
+                  optional
                   onChange={(n) => setGradeEntry('maxCallsPerMonth', g.id, n)}
                 />
               ))}
@@ -252,6 +262,7 @@ export function RulesStep() {
                   label={`R${key}`}
                   value={rules.maxCallsPerMonth.byTrainingLevel?.[key]}
                   min={1}
+                  optional
                   onChange={(n) => setTrainingLevelEntry(key, n)}
                 />
               ))}
@@ -265,6 +276,7 @@ export function RulesStep() {
               label={t('setup.rules.maxWeekends.default')}
               value={rules.maxWeekendsPerMonth.default}
               min={1}
+              optional
               onChange={(n) => setRule('maxWeekendsPerMonth', { ...rules.maxWeekendsPerMonth, default: n })}
             />
             {dept!.grades.map((g) => (
@@ -273,6 +285,7 @@ export function RulesStep() {
                 label={`${t('setup.rules.maxWeekends.byGrade')}: ${g.name}`}
                 value={rules.maxWeekendsPerMonth.byGrade?.[g.id]}
                 min={1}
+                optional
                 onChange={(n) => setGradeEntry('maxWeekendsPerMonth', g.id, n)}
               />
             ))}

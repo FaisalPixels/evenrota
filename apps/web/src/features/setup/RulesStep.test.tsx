@@ -92,6 +92,19 @@ describe('RulesStep', () => {
     expect(input.value).toBe('4');
   });
 
+  it('an optional per-Grade limit can be cleared back to unset', async () => {
+    useAppStore.getState().createDepartment('Saudi Grade Test Department', 'saudi-scfhs');
+    renderSetup();
+
+    const weekendsRow = screen.getByText('Maximum weekends per month').closest('tr')!;
+    const input = within(weekendsRow).getByLabelText('Per Grade: Junior Resident') as HTMLInputElement;
+    expect(input.value).toBe('2');
+    fireEvent.change(input, { target: { value: '' } });
+
+    expect(activeRules().maxWeekendsPerMonth.byGrade?.junior).toBeUndefined();
+    expect(input.value).toBe('');
+  });
+
   it('"Reset rules to Preset" restores callGap.minDays', () => {
     renderSetup();
 
@@ -101,6 +114,8 @@ describe('RulesStep', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Reset rules to Preset' }));
     fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Reset' }));
     expect(activeRules().callGap.minDays).toBe(3);
+    // The draft follows the outside write, not the stale typed value.
+    expect((screen.getByLabelText('Minimum days between Calls') as HTMLInputElement).value).toBe('3');
   });
 
   it('the Saudi callout is hidden at Soft, appears at Strict, and disappears again at Soft', async () => {
