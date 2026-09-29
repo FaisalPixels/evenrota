@@ -144,11 +144,12 @@ no new dependencies expected.
 
 **Unfillable check (pure, testable):** before approving, validate the department twice with
 `calls: []` — baseline `monthInput` and the same input with the request approved. Both results
-already contain empty Slots, so do **not** test membership in `empty`; compare the
-**newly hard-unfillable candidate sets** on the request's date: warn only where a candidate that
-was not `blocked` in the baseline becomes `blocked` (or the candidate set becomes empty) **with**
-the request. `busy` and `would-break`/Strict are not all-Hard-blocked results. Export this as a
-pure helper so tests can drive it without the UI.
+already contain empty Slots, so do **not** test membership in `empty`; compare per **Slot** on
+the request's date: warn only for a Slot that had **at least one non-`blocked` candidate in the
+baseline** and has **none with the request** (every candidate `blocked`, or no candidates at
+all). The requesting Doctor turning `blocked` for a Slot others can still cover is the normal
+effect of an approval and must **not** warn. `busy` and `would-break`/Strict are not
+all-Hard-blocked results. Export this as a pure helper so tests can drive it without the UI.
 
 **Verify:** Step 5's tests.
 
@@ -221,8 +222,9 @@ Primary button at the bottom: "Go to the Rota for {month}" → `/rota/:month`.
 - `requests.test.ts`: cap blocks the 3rd approval with cap 2; declined doesn't count; **cap 0
   blocks the 1st**; deadline day passes the tick-gate but the next day does not; other-month
   approvals don't count.
-- Unfillable-check unit test: a baseline-all-blocked Slot is not warned; a Slot whose free
-  candidate becomes blocked by this approval is.
+- Unfillable-check unit test (≥ 2 candidates on the Slot): a baseline-all-blocked Slot is not
+  warned; with two free candidates, approving one Doctor's request (blocking that one, leaving
+  the other free) does **not** warn; blocking the **last** free candidate does.
 - `DayOffRequests.test.tsx` (fake engine via `setEngineForTests`): the warning Dialog appears
   only for newly unfillable Slots; "Approve anyway" sets `approved`; "Cancel" leaves the request
   pending; cap rejection preserves state.
