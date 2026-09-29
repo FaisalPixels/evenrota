@@ -35,6 +35,8 @@ export class MissingInputsError extends Error {
 export interface DictionaryProvenance {
   xlsxNames: number;
   pdfNames: number;
+  /** PDF-derived entries the XLSX and mapping do not already cover. */
+  pdfOnlyNames: number;
   mappingNames: number;
   phones: number;
   ids: number;
@@ -100,11 +102,19 @@ async function extractXlsx(path: string): Promise<{ names: string[]; phones: str
   return { names, phones };
 }
 
-/** Minimal text capture for the dictionary: phones and name-shaped items near them. */
+/** BSD Foxit standard-font data vendored from Mozilla's archived pdfjs-dist set (see checksums.txt). */
+const STANDARD_FONTS_DIR = fileURLToPath(new URL('./standard_fonts/', import.meta.url));
+
+/** Minimal text capture for the dictionary: phones, contact names and signature names. */
 async function extractPdf(path: string): Promise<{ names: string[]; phones: string[] }> {
   // The legacy build is confined to this Node-only script (never bundled).
   const pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs');
-  const doc = await pdfjs.getDocument({ data: new Uint8Array(readFileSync(path)), useSystemFonts: false }).promise;
+  const doc = await pdfjs.getDocument({
+    data: new Uint8Array(readFileSync(path)),
+    useSystemFonts: false,
+    // Never a network URL: only the vendored BSD Foxit files (never Liberation).
+    standardFontDataUrl: STANDARD_FONTS_DIR,
+  }).promise;
   const items: string[] = [];
   for (let pageNumber = 1; pageNumber <= doc.numPages; pageNumber++) {
     const page = await doc.getPage(pageNumber);
@@ -121,6 +131,9 @@ async function extractPdf(path: string): Promise<{ names: string[]; phones: stri
     if (phoneLike(text)) phones.push(normalisePhone(text));
     const nearPhone = phoneLike(items[i - 1] ?? '') || phoneLike(items[i + 1] ?? '');
     if (nearPhone && looksLikeName(text) && !isAllCaps(text) && !STOPWORDS.has(nameKey(text))) names.push(cleanName(text));
+    // Signature pairs: the app's own reader takes lines that start with "Dr"
+    // and are followed by a title; harvest the name the same way.
+    if (/^dr\b/i.test(text) && looksLikeName(text) && !isAllCaps(text) && !STOPWORDS.has(nameKey(text))) names.push(cleanName(text));
   }
   return { names, phones };
 }
@@ -142,6 +155,8 @@ async function loadMapping(): Promise<MappingModule | null> {
 
 export type DictionaryWithProvenance = Dictionary & { provenance: DictionaryProvenance };
 
+class ExtractionError extends Error {}
+
 export async function buildDictionary(downloadsDir = join(homedir(), 'Downloads')): Promise<DictionaryWithProvenance> {
   const paths = OWNER_FILES.map((name) => join(downloadsDir, name));
   const missing = paths.filter((path) => !existsSync(path));
@@ -149,36 +164,48 @@ export async function buildDictionary(downloadsDir = join(homedir(), 'Downloads'
 
   const rawNames: string[] = [];
   const rawPhones: string[] = [];
-  let pdfNames = 0;
-  let xlsxNames = 0;
+  const xlsxNames: string[] = [];
+  const pdfNames: string[] = [];
   for (const [index, path] of paths.entries()) {
     const extracted = path.endsWith('.xlsx') ? await extractXlsx(path) : await extractPdf(path);
-    if (index === 0) {
-      xlsxNames = extracted.names.length;
-    } else {
-      pdfNames += extracted.names.length;
+    // A present owner file that yields nothing is a scan failure, never a
+    // silent "clean" (F2/plan-008 rule).
+    if (extracted.names.length === 0 && extracted.phones.length === 0) {
+      throw new ExtractionError(`no names or phones could be extracted from ${path.split('/').pop()}`);
     }
+    if (index === 0) xlsxNames.push(...extracted.names);
+    else pdfNames.push(...extracted.names);
     rawNames.push(...extracted.names);
     rawPhones.push(...extracted.phones);
   }
 
   const mapping = await loadMapping();
+  const mappingNames = mapping ? Object.values(mapping.realNameByDoctorId) : [];
   if (mapping) {
-    rawNames.push(...Object.values(mapping.realNameByDoctorId), ...Object.keys(mapping.aliasBySpelling ?? {}));
+    rawNames.push(...mappingNames, ...Object.keys(mapping.aliasBySpelling ?? {}));
   }
   const oldIds = mapping ? Object.keys(mapping.idSubstitutions) : [];
 
   const names = buildNameEntries(rawNames);
   const phones = buildPhoneEntries(rawPhones);
   const ids = buildIdEntries(oldIds);
+
+  // How much the PDF sources add that the XLSX and the mapping do not have
+  // (expected: signatures and similar). Counts only, never values.
+  const keysOf = (raw: string[]): Set<string> => new Set(buildNameEntries(raw).map((entry) => entry.key));
+  const xlsxKeys = keysOf(xlsxNames);
+  const mappingKeys = keysOf(mappingNames);
+  const pdfOnlyNames = [...keysOf(pdfNames)].filter((key) => !xlsxKeys.has(key) && !mappingKeys.has(key)).length;
+
   return {
     names,
     phones,
     ids,
     provenance: {
-      xlsxNames,
-      pdfNames,
-      mappingNames: mapping ? Object.values(mapping.realNameByDoctorId).length : 0,
+      xlsxNames: xlsxNames.length,
+      pdfNames: pdfNames.length,
+      pdfOnlyNames,
+      mappingNames: mappingNames.length,
       phones: phones.length,
       ids: ids.length,
       mappingPresent: mapping !== null,

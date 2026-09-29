@@ -66,8 +66,8 @@ async function main(): Promise<number> {
     const { hits, scannedLabel } = await scanRepo(mode, dictionary, { ref, homeName: basename(homedir()).toLowerCase() });
     const provenance = dictionary.provenance;
     console.log(
-      `privacy scan (${mode}); dictionary: ${provenance.xlsxNames} xlsx + ${provenance.pdfNames} pdf names, ` +
-        `${provenance.phones} phones, ${provenance.ids} ids` +
+      `privacy scan (${mode}); dictionary: ${provenance.xlsxNames} xlsx + ${provenance.pdfNames} pdf names ` +
+        `(${provenance.pdfOnlyNames} pdf-only), ${provenance.phones} phones, ${provenance.ids} ids` +
         (provenance.mappingPresent ? `, fixture mapping present (${provenance.mappingNames} names)` : ', fixture mapping absent'),
     );
     console.log(formatReport(hits, scannedLabel));
