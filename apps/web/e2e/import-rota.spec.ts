@@ -29,11 +29,19 @@ test('an existing Excel rota imports through review into the store', async ({ pa
   // Doctors stage: accept defaults.
   await page.getByRole('button', { name: 'Continue' }).click();
 
-  // Units stage: accept defaults.
+  // Units stage: the Attachment default end is the last day of the THIRD
+  // month after the latest import (April → 31 July 2026).
+  await expect(page.getByText('Continue').locator('..')).toBeVisible();
+  await page.getByLabel(/Attachment end for/).first().waitFor({ state: 'visible' });
+  const endInputs = page.getByLabel(/Attachment end for/);
+  await expect(endInputs.first()).toHaveValue('2026-07-31');
   await page.getByRole('button', { name: 'Continue' }).click();
 
   // Summary: first month defaults to May 2026; confirm.
   await expect(page.getByLabel('Start scheduling in')).toHaveValue('2026-05');
+  // April is shown as imported, stored as history before the first month.
+  await expect(page.getByText('1 month(s) imported from 2026-04.')).toBeVisible();
+  await expect(page.getByText('2026-04: history (counts for Call Gap and fairness).')).toBeVisible();
   await page.getByRole('button', { name: 'Confirm import' }).click();
   await expect(page.getByText('The import was applied.')).toBeVisible();
   // The Confirm button must not survive: a second click applies twice.

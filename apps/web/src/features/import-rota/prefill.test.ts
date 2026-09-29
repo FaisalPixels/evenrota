@@ -29,4 +29,13 @@ describe('mostWeekendsSingle', () => {
     const names = ['A', 'A', 'B', 'B', 'B', 'B', 'B', 'B'];
     expect(mostWeekendsSingle(rows(names), 0, [5, 6])).toBe(true);
   });
+
+  it('pairs Sat+Sun weekends even when the weekend days are stored unsorted', () => {
+    // weekendDays [0, 6] (Sunday second): Sunday's next day is not a weekend,
+    // so only Saturday–Sunday pairs count.
+    const july = [4, 11, 18, 25].flatMap((day) => [`2026-07-${String(day).padStart(2, '0')}`, `2026-07-${String(day + 1).padStart(2, '0')}`]) as ISODate[];
+    const names = ['A', 'A', 'A', 'A', 'A', 'A', 'B', 'C'];
+    const rows = july.map((date, i) => ({ date, names: [names[i] ?? null] }));
+    expect(mostWeekendsSingle(rows, 0, [0, 6])).toBe(true);
+  });
 });

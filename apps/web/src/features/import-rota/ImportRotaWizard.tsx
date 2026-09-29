@@ -161,10 +161,15 @@ export function ImportRotaWizard({ onClose }: { onClose(): void }) {
     const ends: Record<string, ISODate> = {};
     const lastImported = all.flatMap((rota) => rota.rows.map((row) => row.date)).sort().at(-1);
     if (lastImported) {
-      const thirdMonthEnd = monthDates(nextMonth(nextMonth(monthOf(lastImported)))).at(-1)!;
+      // The last day of the THIRD month after the latest import (April → 31 July).
+      const thirdMonthEnd = monthDates(nextMonth(nextMonth(nextMonth(monthOf(lastImported))))).at(-1)!;
       for (const unit of all.flatMap((rota) => rota.units)) {
-        for (const senior of unit.seniors) for (const junior of [...unit.juniors]) {
-          ends[`${personKey(junior, 'junior')}|${personKey(senior, 'senior')}`] = thirdMonthEnd;
+        const consultantKey = unit.consultant ? personKey(unit.consultant, 'consultant') : null;
+        for (const senior of unit.seniors) {
+          if (consultantKey) ends[`${personKey(senior, 'senior')}|${consultantKey}`] = thirdMonthEnd;
+        }
+        for (const junior of unit.juniors) {
+          if (consultantKey) ends[`${personKey(junior, 'junior')}|${consultantKey}`] = thirdMonthEnd;
         }
       }
     }
@@ -529,6 +534,11 @@ export function ImportRotaWizard({ onClose }: { onClose(): void }) {
                 </li>
               ))}
             </ul>
+            {files.length > 0 && (
+              <p className="text-xs text-muted">
+                {t('importRota.importedCount', { n: files.length, month: files[0]!.rota.month })}
+              </p>
+            )}
             {files.some((file) => file.rota.header.organisation && file.rota.header.title) && (
               <Checkbox
                 label={t('importRota.useHeading', {

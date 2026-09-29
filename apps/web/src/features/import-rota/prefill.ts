@@ -8,20 +8,19 @@ import { addDays, weekdayOf } from '@rota/engine';
 /**
  * True when, in more weekends than not, the column holds the same name on
  * every day of the weekend — the review stage pre-ticks Weekend Block then.
- * Each weekend is paired as (first weekend day, the day after it) and
- * counted once.
+ * A weekend pairs as a date whose NEXT calendar day is also a weekend day,
+ * counted once, whatever order the weekend days are stored in.
  */
 export function mostWeekendsSingle(rows: { date: ISODate; names: (string | null)[] }[], col: number, weekendDays: Weekday[]): boolean {
   const byDate = new Map(rows.map((row) => [row.date, row.names[col] ?? null]));
-  const first = weekendDays[0]!;
+  const isWeekend = (date: ISODate): boolean => weekendDays.includes(weekdayOf(date));
   let weekends = 0;
   let single = 0;
   for (const row of rows) {
-    if (weekdayOf(row.date) !== first) continue;
-    const partnerDate = addDays(row.date, 1);
-    if (!byDate.has(partnerDate) || weekdayOf(partnerDate) !== weekendDays[1]) continue;
+    const nextDate = addDays(row.date, 1);
+    if (!isWeekend(row.date) || !isWeekend(nextDate) || !byDate.has(nextDate)) continue;
     weekends += 1;
-    const names = new Set([byDate.get(row.date), byDate.get(partnerDate)]);
+    const names = new Set([byDate.get(row.date), byDate.get(nextDate)]);
     if (names.size === 1 && !names.has(null)) single += 1;
   }
   return weekends > 0 && single * 2 > weekends;
