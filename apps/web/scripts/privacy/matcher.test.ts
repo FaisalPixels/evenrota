@@ -48,6 +48,22 @@ describe('name matching', () => {
     expect(matchNames('see /Users/amal/notes.txt', NAMES)).toEqual([]);
     expect(matchNames('Amal reviewed the plan', NAMES)).toEqual([2]);
   });
+
+  it('matches a multi-word name over exactly its own words', () => {
+    expect(matchNames('initials, "F. Qasemi") concatenate', NAMES)).toEqual([1]);
+    // A joined spelling of the same identity still needs both words as
+    // separate words: it is a different split, matched by its own entry.
+    expect(matchNames('the F.Qasemi spelling', NAMES)).toEqual([]);
+  });
+
+  it('keeps the most-split word count when one identity spells several ways', () => {
+    // "Nadia S" (2 words) and "NadiaS" (1 word) share a key: the entry must
+    // match the split spelling too (plan 017y gate-gap fix).
+    const entries = buildNameEntries(['NadiaS', 'Nadia S']);
+    expect(entries).toHaveLength(1);
+    expect(entries[0]!.words).toBe(2);
+    expect(matchNames('signed: Nadia S', entries)).toEqual([0]);
+  });
 });
 
 describe('hit classification (plan 017x)', () => {
