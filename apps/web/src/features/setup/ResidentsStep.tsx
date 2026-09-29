@@ -8,6 +8,7 @@ import { dateRange } from './dates';
 import { DoctorForm } from './DoctorForm';
 import { DoctorDeleteDialog } from './DoctorDeleteDialog';
 import { departmentWithoutDoctor } from './departmentWithoutDoctor';
+import { ImportDoctorsDialog } from '../import-doctors/ImportDoctorsDialog';
 
 /**
  * Wizard step 3: residents — their Grade, Training Level, phone and
@@ -18,6 +19,7 @@ export function ResidentsStep() {
   const [editing, setEditing] = useState<Doctor | null>(null);
   const [formOpen, setFormOpen] = useState(false);
   const [deleting, setDeleting] = useState<Doctor | null>(null);
+  const [importOpen, setImportOpen] = useState(false);
 
   if (!record || !dept) return null;
 
@@ -58,14 +60,19 @@ export function ResidentsStep() {
       <Card className="flex flex-col gap-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h4 className="font-medium">{t('setup.residents.heading')}</h4>
-          <Button
-            onClick={() => {
-              setEditing(null);
-              setFormOpen(true);
-            }}
-          >
-            {t('setup.residents.add')}
-          </Button>
+          <div className="flex gap-2">
+            <Button variant="secondary" onClick={() => setImportOpen(true)}>
+              {t('importDoctors.button')}
+            </Button>
+            <Button
+              onClick={() => {
+                setEditing(null);
+                setFormOpen(true);
+              }}
+            >
+              {t('setup.residents.add')}
+            </Button>
+          </div>
         </div>
         {residents.length === 0 ? (
           <p className="text-sm text-muted">{t('setup.residents.none')}</p>
@@ -123,6 +130,8 @@ export function ResidentsStep() {
           </Table>
         )}
       </Card>
+
+      {importOpen && <ImportDoctorsDialog onClose={() => setImportOpen(false)} />}
 
       <Dialog open={formOpen} onClose={() => setFormOpen(false)}>
         <div className="flex max-h-[80vh] w-[36rem] flex-col gap-3 overflow-y-auto">

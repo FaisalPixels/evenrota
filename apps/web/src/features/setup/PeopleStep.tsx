@@ -7,6 +7,7 @@ import { unitLabel, unitLabelPlural, weekdayShortLabel } from './labels';
 import { DoctorForm } from './DoctorForm';
 import { DoctorDeleteDialog } from './DoctorDeleteDialog';
 import { departmentWithoutDoctor } from './departmentWithoutDoctor';
+import { ImportDoctorsDialog } from '../import-doctors/ImportDoctorsDialog';
 
 /** "Mon PM" — a clinic's weekday and part. */
 function clinicText(clinic: { weekday: Weekday; part: 'am' | 'pm' }): string {
@@ -24,6 +25,7 @@ export function PeopleStep() {
   const [formOpen, setFormOpen] = useState(false);
   const [deleting, setDeleting] = useState<Doctor | null>(null);
   const [unitToRemove, setUnitToRemove] = useState<Unit | null>(null);
+  const [importOpen, setImportOpen] = useState(false);
 
   if (!record || !dept) return null;
 
@@ -101,14 +103,19 @@ export function PeopleStep() {
       <Card className="flex flex-col gap-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h4 className="font-medium">{t('setup.people.doctors')}</h4>
-          <Button
-            onClick={() => {
-              setEditing(null);
-              setFormOpen(true);
-            }}
-          >
-            {t('setup.people.addDoctor')}
-          </Button>
+          <div className="flex gap-2">
+            <Button variant="secondary" onClick={() => setImportOpen(true)}>
+              {t('importDoctors.button')}
+            </Button>
+            <Button
+              onClick={() => {
+                setEditing(null);
+                setFormOpen(true);
+              }}
+            >
+              {t('setup.people.addDoctor')}
+            </Button>
+          </div>
         </div>
         {doctors.length === 0 ? (
           <p className="text-sm text-muted">{t('setup.people.noDoctors')}</p>
@@ -158,6 +165,8 @@ export function PeopleStep() {
           </Table>
         )}
       </Card>
+
+      {importOpen && <ImportDoctorsDialog onClose={() => setImportOpen(false)} />}
 
       <Dialog open={formOpen} onClose={() => setFormOpen(false)}>
         <div className="flex max-h-[80vh] w-[36rem] flex-col gap-3 overflow-y-auto">
