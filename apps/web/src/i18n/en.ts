@@ -150,6 +150,7 @@ export const en = {
   'importRota.warning.attachmentOverlap': 'An Attachment was skipped because the resident already has an overlapping Attachment.',
   'importRota.warning.callUnmatched': '{date}: "{name}" could not be matched to a Doctor and was skipped.',
   'importRota.rowsOutside': '{n} rows outside {month} were ignored.',
+  'importRota.warning.noDatedRows': 'The sheet has a Date header but no dated rows.',
   'importRota.cancel': 'Cancel',
   'importRota.close': 'Close',
   'importRota.back': 'Back',

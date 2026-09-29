@@ -52,6 +52,13 @@ function badFile(name: string): File {
   return new File([new Uint8Array([1, 2, 3, 4])], name, { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
 }
 
+async function headerOnlyFile(name: string): Promise<File> {
+  const workbook = new ExcelJS.Workbook();
+  workbook.addWorksheet('EMPTY 2026').addRow(['Date', 'Day', 'Consultant ']);
+  const buffer = (await workbook.xlsx.writeBuffer()) as unknown as ArrayBuffer;
+  return new File([buffer], name, { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+}
+
 describe('ImportRotaWizard file loading', () => {
   it('names a corrupt file and its error instead of failing silently', async () => {
     await openWizard();
@@ -77,6 +84,16 @@ describe('ImportRotaWizard file loading', () => {
     expect(screen.getByText('broken.xlsx could not be read.')).not.toBeNull();
   });
 
+  it('rejects a header-only sheet with its warning, alone or beside a valid file', async () => {
+    await openWizard();
+    chooseFiles([await headerOnlyFile('empty.xlsx')]);
+    expect(await screen.findByText(/no dated rows/)).not.toBeNull();
+    expect((screen.getByRole('button', { name: 'Continue' }) as HTMLButtonElement).disabled).toBe(true);
+    chooseFiles([await goodFile('april.xlsx')]);
+    expect(await screen.findByText(/2026-04:/)).not.toBeNull();
+    expect(screen.getByText(/no dated rows/)).not.toBeNull();
+  });
+
   it('warns about spill rows in review and stores only the month through Confirm', async () => {
     await openWizard();
     chooseFiles([await goodFile('april.xlsx', true)]);
@@ -94,7 +111,8 @@ describe('ImportRotaWizard file loading', () => {
     expect(await screen.findByText('The import was applied.')).not.toBeNull();
     expect(screen.getByText('2 rows outside 2026-04 were ignored.')).not.toBeNull();
     // The wizard and a direct applyRotaImport agree: only April's own rows land.
-    const record = useAppStore.getState().state.departments[0]!;
+    const state = useAppStore.getState().state;
+    const record = state.departments.find((r) => r.department.id === state.activeDepartmentId)!;
     expect(record.months['2026-04']!.draft).toHaveLength(60); // 30 days × 2 Slots
     expect(record.months['2026-03']).toBeUndefined();
     expect(record.months['2026-05']).toBeUndefined();

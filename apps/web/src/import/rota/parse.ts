@@ -4,6 +4,7 @@
  */
 import type { ISODate, MonthKey } from '@rota/engine';
 import { fromDayNumber, monthOf, toDayNumber } from '@rota/engine';
+import { t } from '../../i18n';
 import { asciiDigits, cleanName, looksLikeName, normalisePhone } from '../names';
 
 export type GradeHint = 'consultant' | 'assistant' | 'senior' | 'junior' | 'unknown';
@@ -85,12 +86,14 @@ interface ContactPair {
   phoneCol: number;
 }
 
-function findHeaderRow(grid: string[][]): number {
-  return grid.findIndex((row) => {
-    const dateCol = row.findIndex((cell) => /^date$/i.test(cell.trim()));
-    if (dateCol === -1) return false;
-    return row.slice(dateCol + 1).some((cell) => /^day$/i.test(cell.trim()));
-  });
+function findHeader(grid: string[][]): { row: number; dateCol: number } {
+  for (let row = 0; row < grid.length; row++) {
+    const dateCol = grid[row]!.findIndex((cell) => /^date$/i.test(cell.trim()));
+    if (dateCol === -1) continue;
+    // The Day column must sit to the right of the Date header.
+    if (grid[row]!.slice(dateCol + 1).some((cell) => /^day$/i.test(cell.trim()))) return { row, dateCol };
+  }
+  return { row: -1, dateCol: -1 };
 }
 
 function findContactPairs(grid: string[][]): { row: number; pairs: ContactPair[] } {
@@ -256,7 +259,7 @@ function readSignatures(lines: string[]): ParsedRota['signatures'] {
 
 export function parseRotaGrid(grid: string[][], extraLines: { top: string[]; bottom: string[] } = { top: [], bottom: [] }): ParsedRota {
   const warnings: string[] = [];
-  const headerRow = findHeaderRow(grid);
+  const { row: headerRow, dateCol } = findHeader(grid);
 
   let slotColumns: SlotColumn[] = [];
   let rows: ParsedRota['rows'] = [];
@@ -277,7 +280,8 @@ export function parseRotaGrid(grid: string[][], extraLines: { top: string[]; bot
     }
 
     grid.slice(headerRow + 1).forEach((row) => {
-      const date = parseDateCell(row[0] ?? '', warnings);
+      // The dates live under the Date header, whatever column it is in.
+      const date = parseDateCell(row[dateCol] ?? '', warnings);
       if (!date) return;
       const names = slotColumns.map((slot) => {
         const value = (row[slot.col] ?? '').trim();
@@ -286,6 +290,7 @@ export function parseRotaGrid(grid: string[][], extraLines: { top: string[]; bot
       });
       rows.push({ date, names });
     });
+    if (rows.length === 0) warnings.push(t('importRota.warning.noDatedRows'));
 
     const contactBlock = findContactPairs(grid);
     if (contactBlock.row >= 0) contacts = readContacts(grid, contactBlock.row, contactBlock.pairs);

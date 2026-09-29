@@ -117,6 +117,24 @@ describe('parseRotaGrid', () => {
     expect(parsed.units[1]!.notes).toContain('Hazim: OR');
   });
 
+  it('reads dates from the Date header column, past leading index columns', () => {
+    const grid: Grid = [
+      ['No', 'Date', 'Day', 'Consultant '],
+      ['1', '46113', 'Wed', 'Dr Test'],
+      ['2', '12-Apr-26', 'Sun', 'Dr Other'],
+    ];
+    const result = parseRotaGrid(grid);
+    expect(result.rows.map((r) => r.date)).toEqual(['2026-04-01', '2026-04-12']);
+    expect(result.slotColumns.map((s) => s.col)).toEqual([3]);
+    expect(result.rows[0]!.names).toEqual(['Dr Test']);
+  });
+
+  it('warns once when a header row has no dated rows', () => {
+    const result = parseRotaGrid([['Date', 'Day', 'Consultant '], [EMPTY, EMPTY, EMPTY]]);
+    expect(result.rows).toHaveLength(0);
+    expect(result.warnings.filter((w) => w.includes('no dated rows'))).toHaveLength(1);
+  });
+
   it('reads header lines and signatures from extraLines', () => {
     expect(parsed.header).toEqual({ organisation: 'DAMMAM HEALTH NETWORK', title: 'GENERAL SURGERY ROTA', revisionLabel: '1st revise', revisionDate: '2026-05-04' });
     expect(parsed.signatures).toEqual([

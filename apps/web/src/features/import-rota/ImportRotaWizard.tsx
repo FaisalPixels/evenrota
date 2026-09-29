@@ -136,8 +136,15 @@ export function ImportRotaWizard({ onClose }: { onClose(): void }) {
         }
         sheets.forEach((sheet, index) => {
           const rota = parseRotaGrid(sheet.grid);
-          if (rota.slotColumns.length === 0) return;
           const fileName = sheets.length > 1 ? `${file.name} — ${sheet.sheetName ?? index + 1}` : file.name;
+          // A sheet with a Date header but no dated rows is unusable: reject
+          // it with the parser's warning before any date arithmetic (F6),
+          // while valid sibling sheets still load.
+          if (rota.rows.length === 0) {
+            errors.push({ fileName, message: t('importRota.warning.noDatedRows') });
+            return;
+          }
+          if (rota.slotColumns.length === 0) return;
           if (monthsFound.includes(rota.month) || next.some((f) => f.rota.month === rota.month)) {
             errors.push({ fileName, message: t('importRota.duplicateMonth', { month: rota.month, name: fileName }) });
             return;
