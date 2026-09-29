@@ -34,7 +34,7 @@ async function openWizard() {
 }
 
 function chooseFiles(files: File[]) {
-  const input = screen.getByLabelText('Choose one or more .xlsx rota files') as HTMLInputElement;
+  const input = screen.getByLabelText('Choose one or more .xlsx or .pdf rota files') as HTMLInputElement;
   Object.defineProperty(input, 'files', { value: files, configurable: true });
   fireEvent.change(input);
 }

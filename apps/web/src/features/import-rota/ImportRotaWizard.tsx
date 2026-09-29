@@ -7,6 +7,7 @@ import { Badge, Button, Card, Dialog, Select, Table } from '../../ui';
 import { readTableFile, type Sheet } from '../../import/table';
 import { nameKey } from '../../import/names';
 import { parseRotaGrid, spillRows, type GradeHint, type ParsedRota } from '../../import/rota/parse';
+import { readRotaPdf, ScannedPdfError } from '../../import/rota/pdf';
 import { collectPeople, personKey, suggestMerges, type Person } from '../../import/rota/identity';
 import { applyRotaImport, thirdMonthEnd, type ImportPlan, type ImportSlotChoice, type SlotHours } from '../../import/rota/apply';
 import { mostWeekendsSingle } from './prefill';
@@ -128,6 +129,38 @@ export function ImportRotaWizard({ onClose }: { onClose(): void }) {
       for (const file of Array.from(list)) {
         // Each file fails on its own: a good file can never clear a
         // sibling's error, and a bad one never loses the good months.
+        // PDFs join the same flow: readRotaPdf yields one rota per page
+        // with a header row (plan 008), then the checks below apply.
+        if (file.name.toLowerCase().endsWith('.pdf')) {
+          let rotas: ParsedRota[];
+          try {
+            rotas = await readRotaPdf(file);
+          } catch (error) {
+            errors.push({
+              fileName: file.name,
+              message: error instanceof ScannedPdfError ? error.message : t('importRota.fileError', { name: file.name }),
+            });
+            continue;
+          }
+          if (rotas.length === 0) {
+            errors.push({ fileName: file.name, message: t('importRota.fileError', { name: file.name }) });
+            continue;
+          }
+          rotas.forEach((rota, index) => {
+            const fileName = rotas.length > 1 ? `${file.name} — page ${index + 1}` : file.name;
+            if (rota.rows.length === 0) {
+              errors.push({ fileName, message: t('importRota.warning.noDatedRows') });
+              return;
+            }
+            if (rota.slotColumns.length === 0 || rota.month === null) return;
+            if (monthsFound.includes(rota.month) || next.some((f) => f.rota.month === rota.month)) {
+              errors.push({ fileName, message: t('importRota.duplicateMonth', { month: rota.month, name: fileName }) });
+              return;
+            }
+            next.push({ fileName, rota: { ...rota, month: rota.month } });
+          });
+          continue;
+        }
         let sheets: Sheet[];
         try {
           sheets = await readTableFile(file);
@@ -330,7 +363,7 @@ export function ImportRotaWizard({ onClose }: { onClose(): void }) {
               <input
                 type="file"
                 multiple
-                accept=".xlsx"
+                accept=".xlsx,.pdf"
                 onChange={(e) => {
                   void loadFiles(e.target.files);
                   // Clear the input so choosing the same file again after a
