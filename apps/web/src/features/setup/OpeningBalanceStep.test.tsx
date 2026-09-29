@@ -94,6 +94,23 @@ describe('OpeningBalanceStep', () => {
     expect((screen.getByRole('button', { name: 'Finish setup' }) as HTMLButtonElement).disabled).toBe(false);
   });
 
+  it('editing one doctor\'s total keeps another doctor\'s saved totals', () => {
+    useAppStore.getState().updateRecord(useAppStore.getState().state.activeDepartmentId!, (r) => ({
+      ...r,
+      openingTotals: [{ doctorId: 'dr-a', total: 5, weekend: 1, holiday: 0 }],
+    }));
+    renderSetup();
+    const [date] = currentDates();
+
+    fireEvent.change(screen.getByLabelText(cellLabel('Consultant Slot', date)), { target: { value: 'dr-a' } });
+    fireEvent.change(screen.getByLabelText('Junior J — Calls'), { target: { value: '3' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Finish setup' }));
+
+    const totals = activeRecord().openingTotals;
+    expect(totals).toContainEqual({ doctorId: 'dr-a', total: 5, weekend: 1, holiday: 0 });
+    expect(totals).toContainEqual({ doctorId: 'dr-j', total: 3, weekend: 0, holiday: 0 });
+  });
+
   it('totals rows with all blanks are not saved', () => {
     renderSetup();
     const [date] = currentDates();

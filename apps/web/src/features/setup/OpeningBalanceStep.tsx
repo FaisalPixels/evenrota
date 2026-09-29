@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 import { useNavigate } from 'react-router';
 import type { Call, HolidayWorked, ISODate, MonthKey, OpeningTotals } from '@rota/engine';
 import { monthOf, weekdayOf } from '@rota/engine';
@@ -29,7 +29,6 @@ const TOTAL_LABELS: Record<TotalField, 'opening.totals.calls' | 'opening.totals.
 export function OpeningBalanceStep() {
   const { record, dept, updateRecord } = useDepartmentEditor();
   const navigate = useNavigate();
-  const [totals, setTotals] = useState<Record<string, Record<TotalField, number | undefined>>>({});
 
   const firstMonth = record?.firstMonth ?? null;
 
@@ -67,17 +66,18 @@ export function OpeningBalanceStep() {
     });
   }
 
+  /** Upserts this doctor's row from the saved row plus the one edited field. */
   function setTotal(doctorId: string, field: TotalField, raw: string) {
-    setTotals((prev) => ({ ...prev, [doctorId]: { ...prev[doctorId], [field]: raw === '' ? undefined : Math.max(0, Number(raw)) } }));
-  }
-
-  function saveTotals() {
     updateRecord((r) => {
-      const rows: OpeningTotals[] = Object.entries(totals).flatMap(([doctorId, fields]) => {
-        if (TOTAL_FIELDS.every((field) => fields[field] === undefined)) return [];
-        return [{ doctorId, total: fields.total ?? 0, weekend: fields.weekend ?? 0, holiday: fields.holiday ?? 0 }];
-      });
-      return { ...r, openingTotals: rows };
+      const saved = r.openingTotals.find((row) => row.doctorId === doctorId);
+      const next: OpeningTotals = {
+        ...(saved ?? { doctorId, total: 0, weekend: 0, holiday: 0 }),
+        [field]: raw === '' ? 0 : Math.max(0, Number(raw)),
+      };
+      // A row of all zeros carries no information; drop it.
+      const isEmpty = next.total === 0 && next.weekend === 0 && next.holiday === 0;
+      const others = r.openingTotals.filter((row) => row.doctorId !== doctorId);
+      return { ...r, openingTotals: isEmpty ? others : [...others, next] };
     });
   }
 
@@ -194,8 +194,7 @@ export function OpeningBalanceStep() {
           <tbody>
             {totalsDoctors.map((doc) => {
               const saved = record.openingTotals.find((row) => row.doctorId === doc.id);
-              const draft = totals[doc.id] ?? {};
-              const value = (field: TotalField) => draft[field] ?? saved?.[field]?.toString() ?? '';
+              const value = (field: TotalField) => saved?.[field]?.toString() ?? '';
               return (
                 <tr key={doc.id} className="border-b border-surface-2">
                   <td className="p-2">{doc.name}</td>
@@ -255,7 +254,6 @@ export function OpeningBalanceStep() {
         <Button
           disabled={!resolved}
           onClick={() => {
-            saveTotals();
             updateRecord((r) => ({ ...r, setupComplete: true }));
             if (firstMonth) navigate(`/inputs/${firstMonth}`);
           }}
