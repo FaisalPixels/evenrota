@@ -152,6 +152,7 @@ export function itemsToGrid(items: TextItem[], pageWidth: number): { grid: strin
   // The signature region trails the tables after a blank gap; its lines hold
   // side cells too, so it must be cut out before the side rows are built.
   // Grouping splits at gaps; only a trailing group with a "Dr" line counts.
+  const anchorWarnings: string[] = [];
   const candidateLines = lines.filter((line) => line.y > yH && line.cells.some((cell) => isMain(cell) || isSide(cell)));
   const pitch = median(
     candidateLines.slice(1).map((line, index) => line.y - candidateLines[index]!.y).filter((delta) => delta > 0),
@@ -163,16 +164,22 @@ export function itemsToGrid(items: TextItem[], pageWidth: number): { grid: strin
     else group.push(line);
   }
   const lastGroup = groups.at(-1) ?? [];
-  const signatureLines = lastGroup.some((line) => line.cells.some((cell) => /^dr/i.test(cell.text))) ? lastGroup : [];
+  // A trailing group is signatures only when it names a "Dr" and carries no
+  // date row of its own (a lone table line with a contact "Dr …" name must
+  // stay a table row).
+  const firstMainIsDate = (line: Line): boolean => {
+    const first = line.cells.find(isMain);
+    return first !== undefined && parseDateCell(first.text, anchorWarnings) !== null;
+  };
+  const signatureLines =
+    lastGroup.some((line) => line.cells.some((cell) => /^dr/i.test(cell.text))) && !lastGroup.some(firstMainIsDate)
+      ? lastGroup
+      : [];
   const signatureLineSet = new Set(signatureLines);
   const tableLines = candidateLines.filter((line) => !signatureLineSet.has(line));
 
   // 3. Date rows: date-anchored logical rows.
-  const anchorWarnings: string[] = [];
-  const anchorLines = tableLines.filter((line) => {
-    const first = line.cells.find(isMain);
-    return first !== undefined && parseDateCell(first.text, anchorWarnings) !== null;
-  });
+  const anchorLines = tableLines.filter(firstMainIsDate);
   const mainCellsBelow = tableLines.flatMap((line) => line.cells.filter(isMain));
   const nearestAnchor = (cell: Cell): number => {
     let best = 0;

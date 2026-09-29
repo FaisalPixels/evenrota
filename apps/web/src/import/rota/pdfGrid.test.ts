@@ -218,4 +218,27 @@ describe('itemsToGrid', () => {
     expect(top).toEqual([]);
     expect(bottom).toEqual([]);
   });
+
+  it('passes Arabic-digit dates and phones through untouched for the parser to normalise', () => {
+    // The gridifier never rewrites cell text: the parser's asciiDigits sees
+    // both digit families exactly as the PDF drew them (gate b).
+    const items = [
+      item('NAME', 486.6, 56.9, 19),
+      item('MOBILE', 534, 56.9, 24.9),
+      item('Date', 32.4, 62.9, 14),
+      item('Day', 83.6, 62.9, 11.8),
+      item('Consultant', 121, 62.9, 31.7),
+      item('٣١-May-٢٦', 24, 84.6, 31.5), // Arabic-Indic ٣١ / ٢٦
+      item('Caron', 121, 84.7, 18.3),
+      item('Dr. Testar', 486.6 - 13, 84.7, 26.2),
+      item('٠٥٠٠٠٠٠٠٠١', 517.5, 84.7, 33.4), // Arabic-Indic phone
+    ];
+    const { grid } = itemsToGrid(items, 792);
+    expect(grid[1]![0]).toBe('٣١-May-٢٦');
+    expect(grid[1]![2]).toBe('Caron');
+    expect(grid[1]).toContain('٠٥٠٠٠٠٠٠٠١');
+    const rota = parseRotaGrid(grid, { top: [], bottom: [] });
+    expect(rota.rows[0]!.date).toBe('2026-05-31');
+    expect(rota.contacts[0]).toMatchObject({ phone: '0500000001' });
+  });
 });
