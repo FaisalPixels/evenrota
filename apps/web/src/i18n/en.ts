@@ -146,6 +146,8 @@ export const en = {
   'importRota.monthSummary': '{month}: {summary}',
   'importRota.duplicateMonth': '{name}: a file for {month} was already added. One file per month.',
   'importRota.fileError': '{name} could not be read.',
+  'importRota.warning.attachmentUnknown': 'An Attachment was skipped because its resident or consultant is not among the imported Doctors.',
+  'importRota.warning.attachmentOverlap': 'An Attachment was skipped because the resident already has an overlapping Attachment.',
   'importRota.cancel': 'Cancel',
   'importRota.close': 'Close',
   'importRota.back': 'Back',

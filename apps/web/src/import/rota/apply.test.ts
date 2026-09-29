@@ -121,6 +121,39 @@ describe('applyRotaImport', () => {
     expect(warnings.some((w) => w.includes('Attachment was skipped'))).toBe(true);
   });
 
+  it('skips an overlapping Attachment whichever consultant it is with, and keeps the original', () => {
+    const record = newDepartmentRecord('Apply Test', 'saudi-scfhs');
+    record.department.doctors.push({ id: 'existing-dahban', name: 'Dahban', gradeId: 'consultant' });
+    record.department.doctors.push({ id: 'existing-qabbas', name: 'Qabbas', gradeId: 'consultant' });
+    record.department.doctors.push({ id: 'existing-fawwaz', name: 'Fawwaz', gradeId: 'junior' });
+    // The resident is already attached to consultant X for all of April.
+    record.department.attachments.push({ residentId: 'existing-fawwaz', consultantId: 'existing-dahban', from: '2026-04-01', to: '2026-04-30' });
+    const warnings: string[] = [];
+    // The import puts the same resident on consultant Y's row.
+    const unitPlan = { units: [{ name: 'Unit 1', attachments: [{ residentKey: 'junior:fawwaz', consultantKey: 'assistant:qabbas', end: '2026-07-31' as const }] }] };
+
+    const applied = applyRotaImport(record, plan({ ...unitPlan }), warnings);
+
+    expect(applied.department.attachments).toHaveLength(1); // only the pre-existing one
+    expect(applied.department.attachments[0]!.consultantId).toBe('existing-dahban');
+    expect(warnings.some((w) => w.includes('Attachment was skipped'))).toBe(true);
+  });
+
+  it('keeps a sequential Attachment that starts the day after the existing one', () => {
+    const record = newDepartmentRecord('Apply Test', 'saudi-scfhs');
+    record.department.doctors.push({ id: 'existing-dahban', name: 'Dahban', gradeId: 'consultant' });
+    record.department.doctors.push({ id: 'existing-fawwaz', name: 'Fawwaz', gradeId: 'junior' });
+    record.department.attachments.push({ residentId: 'existing-fawwaz', consultantId: 'existing-dahban', from: '2026-01-01', to: '2026-03-31' });
+    const warnings: string[] = [];
+    const unitPlan = { units: [{ name: 'Unit 1', attachments: [{ residentKey: 'junior:fawwaz', consultantKey: 'consultant:dahban', end: '2026-07-31' as const }] }] };
+
+    const applied = applyRotaImport(record, plan({ ...unitPlan }), warnings);
+
+    expect(applied.department.attachments).toHaveLength(2);
+    expect(applied.department.attachments.some((a) => a.from === '2026-04-01' && a.to === '2026-07-31')).toBe(true);
+    expect(warnings.some((w) => w.includes('Attachment was skipped'))).toBe(false);
+  });
+
   it('applying the same import twice does not duplicate Doctors or Slots', () => {
     let record = newDepartmentRecord('Apply Test', 'saudi-scfhs');
     record = applyRotaImport(record, plan());

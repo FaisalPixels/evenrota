@@ -6,6 +6,7 @@
  */
 import type { Call, ISODate, MonthKey } from '@rota/engine';
 import { monthDates } from '@rota/engine';
+import { t } from '../../i18n';
 import { nameKey } from '../names';
 import { personKey } from './identity';
 import type { GradeHint } from './parse';
@@ -153,7 +154,8 @@ export function applyRotaImport(record: DepartmentRecord, plan: ImportPlan, warn
   }
 
   // Attachments: from the first day of the earliest imported month to the
-  // chosen end. Skip overlaps and unknown people, with a warning each.
+  // chosen end. Skip overlaps and unknown people, with a warning each. An
+  // overlap is per RESIDENT, whichever consultant they are attached to.
   const attachments = [...record.department.attachments];
   const from = plan.months.length
     ? plan.months.flatMap((m) => monthDates(m.month)).sort()[0]!
@@ -163,14 +165,14 @@ export function applyRotaImport(record: DepartmentRecord, plan: ImportPlan, warn
       const residentId = resolveId(attachment.residentKey);
       const consultantId = resolveId(attachment.consultantKey);
       if (!residentId || !consultantId) {
-        warnings.push('An Attachment was skipped because its resident or consultant is not among the imported Doctors.');
+        warnings.push(t('importRota.warning.attachmentUnknown'));
         continue;
       }
       const overlaps = attachments.some(
-        (existing) => existing.residentId === residentId && existing.consultantId === consultantId && existing.from <= attachment.end && existing.to >= from,
+        (existing) => existing.residentId === residentId && existing.from <= attachment.end && existing.to >= from,
       );
       if (overlaps) {
-        warnings.push('An Attachment was skipped because the resident already has an overlapping Attachment with this consultant.');
+        warnings.push(t('importRota.warning.attachmentOverlap'));
         continue;
       }
       attachments.push({ residentId, consultantId, from, to: attachment.end });
