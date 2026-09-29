@@ -10,11 +10,11 @@ const HOURS: ImportSlotChoice['hours'] = {
 };
 
 const SLOT_CHOICES: ImportSlotChoice[] = [
-  { col: 0, include: true, name: 'Consultant', gradeId: 'consultant', hours: { weekday: { start: '07:00', hours: 24 } }, weekendBlock: true },
-  { col: 1, include: true, name: 'Assistant Consultant', gradeId: 'assistant-consultant', hours: HOURS },
-  { col: 2, include: true, name: 'Senior', gradeId: 'senior', hours: HOURS },
-  { col: 3, include: true, name: 'Junior Ward', gradeId: 'junior', hours: HOURS, balanceGroup: 'junior' },
-  { col: 4, include: true, name: 'Junior ER', gradeId: 'junior', hours: HOURS, balanceGroup: 'junior' },
+  { col: 0, include: true, name: 'Consultant', gradeHint: 'consultant', gradeId: 'consultant', hours: { weekday: { start: '07:00', hours: 24 } }, weekendBlock: true },
+  { col: 1, include: true, name: 'Assistant Consultant', gradeHint: 'assistant', gradeId: 'assistant-consultant', hours: HOURS },
+  { col: 2, include: true, name: 'Senior', gradeHint: 'senior', gradeId: 'senior', hours: HOURS },
+  { col: 3, include: true, name: 'Junior Ward', gradeHint: 'junior', gradeId: 'junior', hours: HOURS, balanceGroup: 'junior' },
+  { col: 4, include: true, name: 'Junior ER', gradeHint: 'junior', gradeId: 'junior', hours: HOURS, balanceGroup: 'junior' },
 ];
 
 const PEOPLE = [
@@ -51,6 +51,21 @@ function monthDates(month: string): string[] {
 }
 
 describe('applyRotaImport', () => {
+  it('keys Calls by the column hint, not the Grade name, in a generic department', () => {
+    // The generic Preset's top Grade is "Attending"; hintToKeyHint on that
+    // name would be "unknown" and drop every consultant Call.
+    const generic = newDepartmentRecord('Generic Apply Test', 'generic');
+    const consultantSlot = { ...SLOT_CHOICES[0]!, gradeId: 'attending', gradeHint: 'consultant' as const };
+    const genericPlan = plan({
+      slots: [consultantSlot, ...SLOT_CHOICES.slice(1)],
+      people: PEOPLE.map((p) => (p.key === 'consultant:Dahban' ? { ...p, gradeId: 'attending' } : p)),
+    });
+    const record = applyRotaImport(generic, genericPlan);
+    // Dahban heads the Consultant column in every one of the 30 rows.
+    expect(record.months['2026-04']!.draft.filter((call) => call.doctorId === record.department.doctors.find((doc) => doc.name === 'Dahban')!.id)).toHaveLength(30);
+    expect(record.months['2026-04']!.draft).toHaveLength(150);
+  });
+
   it('creates the included Slots in header order', () => {
     const record = applyRotaImport(newDepartmentRecord('Apply Test', 'saudi-scfhs'), plan());
     const names = record.department.slots.map((slot) => slot.name);

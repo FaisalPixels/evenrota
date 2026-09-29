@@ -22,6 +22,8 @@ export interface ImportSlotChoice {
   col?: number;
   include: boolean;
   name: string;
+  /** The parsed header's grade hint: the same key source collectPeople used. */
+  gradeHint?: GradeHint;
   gradeId?: string;
   hours: SlotHours;
   balanceGroup?: string;
@@ -180,7 +182,9 @@ export function applyRotaImport(record: DepartmentRecord, plan: ImportPlan, warn
       for (const { col, slot } of month.slotChoices) {
         const name = row.names[col] ?? null;
         if (!name) continue;
-        const key = personKey(name, hintToKeyHint(slot.gradeId ? (record.department.grades.find((g) => g.id === slot.gradeId)?.name ?? '') : ''));
+        // Key Calls with the parsed header hint — the same source collectPeople
+        // used — not with the reviewed Grade's name.
+        const key = personKey(name, slot.gradeHint ?? 'unknown');
         const doctorId = resolveId(key) ?? resolveId(personKey(name, 'unknown'));
         if (!doctorId) {
           warnings.push(`${row.date}: "${name}" could not be matched to a Doctor and was skipped.`);
@@ -216,12 +220,4 @@ export function applyRotaImport(record: DepartmentRecord, plan: ImportPlan, warn
   };
 }
 
-/** The Grade name carries the hint in the reviewed plan; unknown otherwise. */
-function hintToKeyHint(gradeName: string): GradeHint {
-  const text = gradeName.toLowerCase();
-  if (/assi|specialist/.test(text)) return 'assistant';
-  if (/consult/.test(text)) return 'consultant';
-  if (/senior/.test(text)) return 'senior';
-  if (/jun|jon/.test(text)) return 'junior';
-  return 'unknown';
-}
+
