@@ -26,7 +26,7 @@ describe('ImportDoctorsDialog', () => {
     useAppStore.getState().createDepartment('Import Test Department', 'saudi-scfhs');
   });
 
-  it('walks paste → columns → review and confirms two doctors', () => {
+  it('walks paste → columns → review and confirms two doctors', async () => {
     renderSetup();
 
     fireEvent.click(screen.getByRole('button', { name: 'Import doctors' }));
@@ -34,7 +34,8 @@ describe('ImportDoctorsDialog', () => {
       target: { value: 'Name\tGrade\tLevel\tMobile\tUnit\nTest A\tJunior Resident\tR2\t0500000001\tUnit 1\nTest B\tJunior Resident\tR2\t0500000002\tUnit 1' },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
-    expect(screen.getByText('First row is a header')).not.toBeNull();
+    // Paste parsing is async (papaparse loads on demand), so wait for it.
+    await screen.findByText('First row is a header');
 
     fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
     expect(screen.getByText('2 doctors will be added, 1 new Units.')).not.toBeNull();
