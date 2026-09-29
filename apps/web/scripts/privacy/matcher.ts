@@ -43,14 +43,22 @@ export interface Dictionary {
 }
 
 export function buildNameEntries(rawNames: Iterable<string>): NameEntry[] {
-  const seen = new Set<string>();
   const out: NameEntry[] = [];
+  const indexByKey = new Map<string, number>();
   for (const raw of rawNames) {
     const key = nameKey(raw);
     // Single letters and empty keys match too much to ever be evidence.
-    if (key.length < 2 || seen.has(key)) continue;
-    seen.add(key);
+    if (key.length < 2) continue;
     const words = raw.trim().split(/\s+/).filter(Boolean).length || 1;
+    const existing = indexByKey.get(key);
+    if (existing !== undefined) {
+      // The same identity spells with different word splits ("A.X" vs
+      // "A. X"): the entry must match over the most-split spelling, or the
+      // split spelling escapes the gate entirely (plan 017y).
+      out[existing]!.words = Math.max(out[existing]!.words, words);
+      continue;
+    }
+    indexByKey.set(key, out.length);
     out.push({ kind: 'name', key, words });
   }
   return out;
