@@ -64,8 +64,8 @@ test('an existing Excel rota imports through review into the store', async ({ pa
 
   // The Opening Balance step shows April's last three days (28–30) read-only
   // from the imported month record — with the RIGHT doctor in each Slot:
-  // 30 Apr has Dahban (Consultant), Adel (Assistant), Hathal (Senior),
-  // Fawwaz (Ward) and Zafar (ER) in the fixture.
+  // 30 Apr has Dahban (Consultant), Adel (Assistant), Hatal (Senior),
+  // Fawwaz (Ward) and Zumar (ER) in the fixture.
   await page.getByRole('navigation', { name: 'Set-up steps' }).getByRole('button', { name: 'Opening Balance' }).click();
   await expect(page).toHaveURL(/step=opening/);
   await expect(page.getByText('From the 2026-04 rota')).toBeVisible();
@@ -74,8 +74,8 @@ test('an existing Excel rota imports through review into the store', async ({ pa
     'Thu 2026-04-30',
     'Dahban',
     'Adel',
-    'Hathal',
+    'Hatal',
     'Fawwaz',
-    'Zafar',
+    'Zumar',
   ]);
 });

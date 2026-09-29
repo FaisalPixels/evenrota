@@ -24,7 +24,7 @@ export function cleanName(raw: string): string {
     .trim();
 }
 
-/** Lowercased cleaned name, letters only: "A. Kareem", "A. Kareem" and "A. Kareem" all give "A. Kareem". */
+/** Lowercased cleaned name, letters only: "A. Kareem", "A.Kareem" and "A Kareem" all give "akareem". */
 export function nameKey(raw: string): string {
   return cleanName(raw)
     .toLowerCase()

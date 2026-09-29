@@ -83,7 +83,7 @@ export function candidatesFor(
   return notes.sort((a, b) => ORDER[a.status] - ORDER[b.status] || a.doctorName.localeCompare(b.doctorName));
 }
 
-/** "Fawwaz — on leave; Ziyad (junior) — on call as Junior Ward that day; …" */
+/** "Fawwaz — on leave; Ziyad — on call as Junior Ward that day; …" */
 export function summarise(notes: CandidateNote[], limit = 6): string {
   if (!notes.length) return 'no doctor of an allowed Grade exists';
   const shown = notes.slice(0, limit).map((n) =>

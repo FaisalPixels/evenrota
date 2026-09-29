@@ -66,6 +66,26 @@ describe('Night Float', () => {
 });
 
 describe('DMC General Surgery fixture', () => {
+  it('keeps its structure under the identity substitution (plan 017 F2)', () => {
+    const dept = dmcGeneralSurgery();
+    expect(dept.doctors).toHaveLength(43);
+    expect(dept.attachments).toHaveLength(20);
+    expect(dept.slots).toHaveLength(5);
+    const calls = Object.entries(realCalls).flatMap(([month, monthCalls]) =>
+      monthCalls!.map((call) => ({ month, ...call })),
+    );
+    expect(calls).toHaveLength(455);
+    expect(calls.filter((c) => c.month === '2026-04')).toHaveLength(150);
+    expect(calls.filter((c) => c.month === '2026-05')).toHaveLength(155);
+    expect(calls.filter((c) => c.month === '2026-06')).toHaveLength(150);
+    // Every Call names a real doctor and slot of the fixture.
+    const doctorIds = new Set(dept.doctors.map((d) => d.id));
+    const slotIds = new Set(dept.slots.map((s) => s.id));
+    expect(calls.every((c) => doctorIds.has(c.doctorId) && slotIds.has(c.slotId))).toBe(true);
+    // Every Attachment names a real resident and consultant.
+    expect(dept.attachments.every((a) => doctorIds.has(a.residentId) && doctorIds.has(a.consultantId))).toBe(true);
+  });
+
   it('fills April 2026 with no OR-Day or clinic breaks, fairly, in seconds', async () => {
     const t0 = performance.now();
     const r = await generate({ department: dmcGeneralSurgery(), month: '2026-04' });

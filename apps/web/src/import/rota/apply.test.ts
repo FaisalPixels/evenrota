@@ -18,11 +18,11 @@ const SLOT_CHOICES: ImportSlotChoice[] = [
 ];
 
 const PEOPLE = [
-  { key: 'consultant:Dahban', name: 'Dahban', hint: 'consultant' as const, gradeId: 'consultant', phone: '5000000001' },
-  { key: 'assistant:qasim', name: 'Qasim', hint: 'assistant' as const, gradeId: 'assistant-consultant', phone: '5000000002' },
-  { key: 'senior:Hathal', name: 'Hathal', hint: 'senior' as const, gradeId: 'senior' },
-  { key: 'junior:Fawwaz', name: 'Fawwaz', hint: 'junior' as const, gradeId: 'junior' },
-  { key: 'junior:zafar', name: 'Zafar', hint: 'junior' as const, gradeId: 'junior' },
+  { key: 'consultant:dahban', name: 'Dahban', hint: 'consultant' as const, gradeId: 'consultant', phone: '5000000001' },
+  { key: 'assistant:qabbas', name: 'Qabbas', hint: 'assistant' as const, gradeId: 'assistant-consultant', phone: '5000000002' },
+  { key: 'senior:hatal', name: 'Hatal', hint: 'senior' as const, gradeId: 'senior' },
+  { key: 'junior:fawwaz', name: 'Fawwaz', hint: 'junior' as const, gradeId: 'junior' },
+  { key: 'junior:zumar', name: 'Zumar', hint: 'junior' as const, gradeId: 'junior' },
 ];
 
 function plan(overrides: Partial<ImportPlan> = {}, slots: ImportSlotChoice[] = SLOT_CHOICES): ImportPlan {
@@ -35,7 +35,7 @@ function plan(overrides: Partial<ImportPlan> = {}, slots: ImportSlotChoice[] = S
       {
         month: '2026-04',
         fileName: 'april.xlsx',
-        rows: dates.map((date, i) => ({ date, names: ['Dahban', 'Qasim', 'Hathal', i % 2 ? 'Fawwaz' : 'Zafar', i % 2 ? 'Zafar' : 'Fawwaz'] })),
+        rows: dates.map((date, i) => ({ date, names: ['Dahban', 'Qabbas', 'Hatal', i % 2 ? 'Fawwaz' : 'Zumar', i % 2 ? 'Zumar' : 'Fawwaz'] })),
         slotChoices: slots.map((slot) => ({ col: slot.col!, slot })),
       },
     ],
@@ -70,15 +70,15 @@ describe('applyRotaImport', () => {
       col: [0, 2, 3, 4][i],
       gradeId: slot.gradeHint === 'consultant' ? 'attending' : slot.gradeId,
     }));
-    const people = PEOPLE.filter((p) => p.hint !== 'assistant').map((p) => (p.key === 'consultant:Dahban' ? { ...p, gradeId: 'attending' } : p));
+    const people = PEOPLE.filter((p) => p.hint !== 'assistant').map((p) => (p.key === 'consultant:dahban' ? { ...p, gradeId: 'attending' } : p));
     const record = applyRotaImport(generic, plan({ people }, slots));
 
     const draft = record.months['2026-04']!.draft;
     // 4 included Slots x 30 days, and every slotId is a real Slot.
     expect(draft).toHaveLength(120);
     expect(draft.every((call) => record.department.slots.some((slot) => slot.id === call.slotId))).toBe(true);
-    const Dahban = record.department.doctors.find((doc) => doc.name === 'Dahban')!;
-    expect(draft.filter((call) => call.doctorId === Dahban.id)).toHaveLength(30);
+    const dahban = record.department.doctors.find((doc) => doc.name === 'Dahban')!;
+    expect(draft.filter((call) => call.doctorId === dahban.id)).toHaveLength(30);
   });
 
   it('creates the included Slots in header order', () => {
@@ -97,23 +97,23 @@ describe('applyRotaImport', () => {
 
   it('links an existing Doctor instead of duplicating them', () => {
     const record = newDepartmentRecord('Apply Test', 'saudi-scfhs');
-    record.department.doctors.push({ id: 'existing-Dahban', name: 'Dahban', gradeId: 'consultant' });
+    record.department.doctors.push({ id: 'existing-dahban', name: 'Dahban', gradeId: 'consultant' });
     const applied = applyRotaImport(record, plan());
 
-    const suhaimis = applied.department.doctors.filter((doc) => doc.name === 'Dahban');
-    expect(suhaimis).toHaveLength(1);
-    expect(suhaimis[0]!.id).toBe('existing-Dahban');
+    const dahbans = applied.department.doctors.filter((doc) => doc.name === 'Dahban');
+    expect(dahbans).toHaveLength(1);
+    expect(dahbans[0]!.id).toBe('existing-dahban');
     // Every April Call resolves to the existing doctor.
     expect(applied.months['2026-04']!.draft.every((call) => call.doctorId !== '' && applied.department.doctors.some((doc) => doc.id === call.doctorId))).toBe(true);
   });
 
   it('skips an overlapping Attachment and reports it', () => {
     const record = newDepartmentRecord('Apply Test', 'saudi-scfhs');
-    record.department.doctors.push({ id: 'existing-Dahban', name: 'Dahban', gradeId: 'consultant' });
-    record.department.doctors.push({ id: 'existing-Fawwaz', name: 'Fawwaz', gradeId: 'junior' });
-    record.department.attachments.push({ residentId: 'existing-Fawwaz', consultantId: 'existing-Dahban', from: '2026-01-01', to: '2026-12-31' });
+    record.department.doctors.push({ id: 'existing-dahban', name: 'Dahban', gradeId: 'consultant' });
+    record.department.doctors.push({ id: 'existing-fawwaz', name: 'Fawwaz', gradeId: 'junior' });
+    record.department.attachments.push({ residentId: 'existing-fawwaz', consultantId: 'existing-dahban', from: '2026-01-01', to: '2026-12-31' });
     const warnings: string[] = [];
-    const unitPlan = { units: [{ name: 'Unit 1', attachments: [{ residentKey: 'junior:Fawwaz', consultantKey: 'consultant:Dahban', end: '2026-07-31' as const }] }] };
+    const unitPlan = { units: [{ name: 'Unit 1', attachments: [{ residentKey: 'junior:fawwaz', consultantKey: 'consultant:dahban', end: '2026-07-31' as const }] }] };
 
     const applied = applyRotaImport(record, plan({ ...unitPlan }), warnings);
 
@@ -133,7 +133,7 @@ describe('applyRotaImport', () => {
   });
 
   it('a person without a Grade is matched by the fallback Grade on the next import', () => {
-    const noGrade = PEOPLE.map((p) => (p.key === 'consultant:Dahban' ? { ...p, gradeId: undefined } : p));
+    const noGrade = PEOPLE.map((p) => (p.key === 'consultant:dahban' ? { ...p, gradeId: undefined } : p));
     let record = newDepartmentRecord('Apply Test', 'saudi-scfhs');
     record = applyRotaImport(record, plan({ people: noGrade }));
     record = applyRotaImport(record, plan({ people: noGrade }));
