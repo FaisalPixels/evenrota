@@ -1,0 +1,111 @@
+import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { fireEvent, render, screen } from '@testing-library/react';
+import { createMemoryRouter, RouterProvider } from 'react-router';
+import { weekdayOf } from '@rota/engine';
+import { routes } from '../../routes';
+import { useAppStore } from '../../state/store';
+import { lastDaysBefore } from './openingBalance';
+import { weekdayShortLabel } from './labels';
+
+// jsdom has the <dialog> element but no showModal(), which ui/Dialog needs.
+beforeAll(() => {
+  if (!HTMLDialogElement.prototype.showModal) {
+    HTMLDialogElement.prototype.showModal = function () {
+      this.setAttribute('open', '');
+    };
+    HTMLDialogElement.prototype.close = function () {
+      this.removeAttribute('open');
+    };
+  }
+});
+
+function renderSetup() {
+  const router = createMemoryRouter(routes, { initialEntries: ['/setup?step=opening'] });
+  render(<RouterProvider router={router} />);
+}
+
+function activeRecord() {
+  return useAppStore
+    .getState()
+    .state.departments.find((r) => r.department.id === useAppStore.getState().state.activeDepartmentId)!;
+}
+
+/** The wizard defaults firstMonth to the current month on mount. */
+function currentDates(): string[] {
+  return lastDaysBefore(activeRecord().firstMonth!);
+}
+
+function cellLabel(slot: string, date: string): string {
+  return `${slot} — ${weekdayShortLabel(weekdayOf(date))} ${date}`;
+}
+
+describe('OpeningBalanceStep', () => {
+  beforeEach(async () => {
+    await useAppStore.getState().load();
+    useAppStore.getState().createDepartment('Opening Test Department', 'generic');
+    useAppStore.getState().updateRecord(useAppStore.getState().state.activeDepartmentId!, (r) => ({
+      ...r,
+      department: {
+        ...r.department,
+        slots: [
+          { id: 's-con', name: 'Consultant Slot', gradeIds: ['attending'], hours: { weekday: { start: '07:00', hours: 24 } } },
+          { id: 's-jun', name: 'Junior Slot', gradeIds: ['junior'], hours: { weekday: { start: '16:00', hours: 15 } } },
+        ],
+        doctors: [
+          { id: 'dr-a', name: 'Consultant A', gradeId: 'attending' },
+          { id: 'dr-j', name: 'Junior J', gradeId: 'junior' },
+        ],
+      },
+    }));
+  });
+
+  it('limits each cell to the doctors of that Slot\'s Grades', () => {
+    renderSetup();
+    const [date] = currentDates();
+
+    const consultantCell = screen.getByLabelText(cellLabel('Consultant Slot', date));
+    const consultantOptions = Array.from((consultantCell as HTMLSelectElement).options).map((o) => o.textContent);
+    expect(consultantOptions).toEqual(['— nobody —', 'Consultant A']);
+
+    const juniorCell = screen.getByLabelText(cellLabel('Junior Slot', date));
+    const juniorOptions = Array.from((juniorCell as HTMLSelectElement).options).map((o) => o.textContent);
+    expect(juniorOptions).toEqual(['— nobody —', 'Junior J']);
+  });
+
+  it('cannot finish without resolving the Opening Balance, and a filled cell enables it', () => {
+    renderSetup();
+    const [date] = currentDates();
+
+    const finish = screen.getByRole('button', { name: 'Finish setup' }) as HTMLButtonElement;
+    expect(finish.disabled).toBe(true);
+
+    fireEvent.change(screen.getByLabelText(cellLabel('Consultant Slot', date)), { target: { value: 'dr-a' } });
+    expect((screen.getByRole('button', { name: 'Finish setup' }) as HTMLButtonElement).disabled).toBe(false);
+    expect(activeRecord().history).toContainEqual({ date, slotId: 's-con', doctorId: 'dr-a' });
+  });
+
+  it('"Skip for now" sets the flag, shows the warning, and enables Finish', () => {
+    renderSetup();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Skip for now' }));
+
+    expect(activeRecord().openingBalanceSkipped).toBe(true);
+    expect(screen.getByText(/start from zero in/)).not.toBeNull();
+    expect((screen.getByRole('button', { name: 'Finish setup' }) as HTMLButtonElement).disabled).toBe(false);
+  });
+
+  it('totals rows with all blanks are not saved', () => {
+    renderSetup();
+    const [date] = currentDates();
+
+    fireEvent.change(screen.getByLabelText(cellLabel('Consultant Slot', date)), { target: { value: 'dr-a' } });
+    fireEvent.change(screen.getByLabelText('Consultant A — Calls'), { target: { value: '5' } });
+    // Junior J's row stays blank.
+    fireEvent.click(screen.getByRole('button', { name: 'Finish setup' }));
+
+    const totals = activeRecord().openingTotals;
+    expect(totals).toHaveLength(1);
+    expect(totals[0]).toEqual({ doctorId: 'dr-a', total: 5, weekend: 0, holiday: 0 });
+    expect(activeRecord().setupComplete).toBe(true);
+  });
+});
