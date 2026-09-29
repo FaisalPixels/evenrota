@@ -9,6 +9,7 @@ import { PeopleStep } from './PeopleStep';
 import { ResidentsStep } from './ResidentsStep';
 import { SlotsStep } from './SlotsStep';
 import { RulesStep } from './RulesStep';
+import { OpeningBalanceStep } from './OpeningBalanceStep';
 
 /**
  * The set-up wizard: one step at a time, driven by the ?step= query
@@ -21,10 +22,6 @@ export type SetupStepId = (typeof STEP_IDS)[number];
 
 function isStepId(value: string | null): value is SetupStepId {
   return (STEP_IDS as readonly string[]).includes(value ?? '');
-}
-
-function StepPlaceholder() {
-  return <EmptyState title={t('emptyState.comingSoon.title')} description={t('emptyState.comingSoon.description')} />;
 }
 
 export function SetupWizard() {
@@ -92,7 +89,7 @@ export function SetupWizard() {
           {step === 'residents' && <ResidentsStep />}
           {step === 'slots' && <SlotsStep />}
           {step === 'rules' && <RulesStep />}
-          {step === 'opening' && <StepPlaceholder />}
+          {step === 'opening' && <OpeningBalanceStep />}
           <div className="flex justify-between">
             <Button variant="secondary" disabled={index === 0} onClick={() => goTo(STEP_IDS[index - 1]!)}>
               {t('setup.back')}
