@@ -33,6 +33,10 @@ describe('matchGrade', () => {
     expect(matchGrade('R2', grades)).toEqual({ gradeId: 'junior', confidence: 'low' });
   });
 
+  it('maps Arabic-Indic R-levels to a Grade too', () => {
+    expect(matchGrade('R٢', grades)).toEqual({ gradeId: 'junior', confidence: 'low' });
+  });
+
   it('matches an exact Grade name with high confidence', () => {
     expect(matchGrade('consultant', grades)).toEqual({ gradeId: 'consultant', confidence: 'high' });
   });

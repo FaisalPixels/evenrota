@@ -48,7 +48,7 @@ export function detectColumns(header: string[]): DetectedColumns {
 const firstWord = (text: string): string => text.trim().toLowerCase().split(/\s+/)[0] ?? '';
 
 export function matchGrade(text: string, grades: Grade[]): { gradeId?: string; confidence?: GradeConfidence } {
-  const cleaned = text.trim().toLowerCase();
+  const cleaned = asciiDigits(text).trim().toLowerCase();
   if (!cleaned) return {};
   const exact = grades.find((g) => g.name.toLowerCase() === cleaned);
   if (exact) return { gradeId: exact.id, confidence: 'high' };
