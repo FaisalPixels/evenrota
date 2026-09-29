@@ -5,7 +5,7 @@
 >
 > **Drift check (run first):** `test -f apps/web/src/features/fairness/bands.ts && test -f apps/web/src/features/import-rota/ImportRotaWizard.tsx && test -f packages/engine/bench/compare-dmc.mts && grep -q "repairXlsxMerges" apps/web/src/import/table.ts && echo OK`
 >
-> (Older versions of this plan asserted fixture drift against commit `2fd267e`; history was
+> (Older versions of this plan asserted fixture drift against commit `1d144ef`; history was
 > rewritten in the sanctioned sanitisation — reference current symbols, never old SHAs.)
 
 ## Status
@@ -15,7 +15,7 @@
 - **Risk:** LOW
 - **Depends on:** plans 013 and 008
 - **Category:** direction
-- **Planned at:** commit `2fd267e`; refreshed 2026-09-29 by the planner against `phase-1`.
+- **Planned at:** commit `1d144ef`; refreshed 2026-09-29 by the planner against `phase-1`.
 
 ## Project brief (read first)
 

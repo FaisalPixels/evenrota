@@ -12,7 +12,7 @@
 - **Risk:** LOW (display only — but the Training Year maths has a known double-count trap)
 - **Depends on:** plan 011
 - **Category:** direction
-- **Planned at:** commit `2fd267e`; refreshed 2026-09-29 by the planner against `phase-1`.
+- **Planned at:** commit `1d144ef`; refreshed 2026-09-29 by the planner against `phase-1`.
 
 ## Project brief (read first)
 

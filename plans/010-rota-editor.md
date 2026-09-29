@@ -13,7 +13,7 @@
 - **Risk:** MED (the only engine change of phase 1 lives here; aggregate-rule safety in the UI)
 - **Depends on:** plan 009 (its `DueDateBanner`)
 - **Category:** direction
-- **Planned at:** commit `2fd267e`; refreshed 2026-09-29 by the planner against `phase-1`.
+- **Planned at:** commit `1d144ef`; refreshed 2026-09-29 by the planner against `phase-1`.
 
 ## Project brief (read first)
 

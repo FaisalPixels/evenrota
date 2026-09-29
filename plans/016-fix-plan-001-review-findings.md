@@ -8,7 +8,7 @@
 > report — do not improvise. When done, update the status row for this plan
 > in `plans/README.md`.
 >
-> **Drift check (run first)**: `git diff --stat 52719e7..HEAD -- apps/web/playwright.config.ts apps/web/scripts/check-rtl.mjs apps/web/src/engine/client.ts apps/web/src/pages/DiagnosticsPage.tsx apps/web/src/ui/Tabs.tsx apps/web/src/ui/Field.tsx`
+> **Drift check (run first)**: `git diff --stat f71ad63..HEAD -- apps/web/playwright.config.ts apps/web/scripts/check-rtl.mjs apps/web/src/engine/client.ts apps/web/src/pages/DiagnosticsPage.tsx apps/web/src/ui/Tabs.tsx apps/web/src/ui/Field.tsx`
 > Any change there since this plan was written is a STOP condition: compare it with the excerpts first.
 
 ## Status
@@ -18,7 +18,7 @@
 - **Risk**: LOW
 - **Depends on**: plans/002-app-state-persistence-backups.md
 - **Category**: bug / tests / dx
-- **Planned at**: commit `52719e7`, 2026-09-28
+- **Planned at**: commit `f71ad63`, 2026-09-28
 
 ## Project brief (read first)
 
@@ -46,7 +46,7 @@ A review of plan 001's merged code found three medium problems and three small o
 
 All six are cheap to fix now and expensive to discover later.
 
-## Current state (verified at `52719e7`)
+## Current state (verified at `f71ad63`)
 
 1. **`apps/web/playwright.config.ts:9`** has `reuseExistingServer: true`. If any server is already listening on port 4173 (another checkout, another agent's worktree, a forgotten `npm run preview`), Playwright tests **that** server's build instead of this one, and still reports passes.
 2. **`apps/web/scripts/check-rtl.mjs`** only checks class strings written directly inside `className=` or `class=` attributes (the `CLASS_ATTR_RE` regex). This codebase keeps class names in lookup objects instead. For example, `apps/web/src/ui/Button.tsx`:

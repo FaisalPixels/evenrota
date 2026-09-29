@@ -7,7 +7,7 @@
 > in `plans/README.md` — unless a reviewer dispatched you and told you they
 > maintain the index.
 >
-> **Drift check (run first)**: `git diff --stat 2fd267e..HEAD -- packages/engine/src/types.ts packages/engine/src/check.ts`
+> **Drift check (run first)**: `git diff --stat 1d144ef..HEAD -- packages/engine/src/types.ts packages/engine/src/check.ts`
 > Also confirm plans 001–002 landed: `test -f apps/web/src/state/store.ts && test -f apps/web/src/state/types.ts && test -f apps/web/src/ui/index.ts && echo OK`.
 
 ## Status
@@ -17,7 +17,7 @@
 - **Risk**: LOW
 - **Depends on**: plans/002-app-state-persistence-backups.md
 - **Category**: direction
-- **Planned at**: commit `2fd267e`, 2026-09-28
+- **Planned at**: commit `1d144ef`, 2026-09-28
 
 ## Project brief (read first)
 

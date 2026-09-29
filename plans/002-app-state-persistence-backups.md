@@ -7,7 +7,7 @@
 > in `plans/README.md` — unless a reviewer dispatched you and told you they
 > maintain the index.
 >
-> **Drift check (run first)**: `git diff --stat 2fd267e..HEAD -- packages/engine/src/types.ts packages/engine/src/presets.ts`
+> **Drift check (run first)**: `git diff --stat 1d144ef..HEAD -- packages/engine/src/types.ts packages/engine/src/presets.ts`
 > Also confirm plan 001 landed: `test -f apps/web/src/engine/client.ts && test -f apps/web/src/i18n/index.ts && echo OK`.
 > A mismatch or a missing file is a STOP condition.
 
@@ -18,7 +18,7 @@
 - **Risk**: MED (every later plan depends on this data shape)
 - **Depends on**: plans/001-web-scaffold-and-engine-worker.md
 - **Category**: direction
-- **Planned at**: commit `2fd267e`, 2026-09-28
+- **Planned at**: commit `1d144ef`, 2026-09-28
 
 ## Project brief (read first)
 
