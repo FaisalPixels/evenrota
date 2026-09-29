@@ -4,11 +4,25 @@ import { Card } from '../../ui';
 import type { Department } from '@rota/engine';
 
 /**
+ * The engine's Attachment messages quote doctor ids. Where the id belongs to
+ * a doctor in the department, show the name instead; genuinely unknown ids
+ * stay as ids, and id-duplicate messages keep the id (the id is the point).
+ */
+function readable(problem: string, names: Map<string, string>): string {
+  return problem
+    .replace(/Resident "([^"]+)"/g, (match, id: string) => (names.has(id) ? `Resident "${names.get(id)}"` : match))
+    .replace(/An Attachment for "([^"]+)"/g, (match, id: string) =>
+      names.has(id) ? `An Attachment for "${names.get(id)}"` : match,
+    );
+}
+
+/**
  * The engine's set-up checks, shown on every wizard step. Warnings only:
  * they never block the Scheduler from moving on (spec §2).
  */
 export function SetupChecks({ dept }: { dept: Department }) {
-  const problems = checkDepartment(dept);
+  const names = new Map(dept.doctors.map((doc) => [doc.id, doc.name]));
+  const problems = checkDepartment(dept).map((problem) => readable(problem, names));
   return (
     <Card className="text-sm">
       <h3 className="font-medium">{t('setup.checks.heading')}</h3>
