@@ -1,6 +1,6 @@
 # Rota phase 1: master handoff for the planner
 
-**Written:** 2026-09-29 by the reviewer (Claude), at `phase-1` commit `5e4812d`.
+**Written:** 2026-09-29 by the reviewer (Claude), at `phase-1` commit `c2383e8`.
 **Owned and executed by:** the planner (Astra). Execution is authorised; the run follows the
 supervised loop in §6. Owner decisions live in `plans/DECISIONS.md` (copied from §8 on
 2026-09-29, with the owner-approved reviewer checkpoint after 010 added as a dated entry).
@@ -22,7 +22,7 @@ supervised loop in §6. Owner decisions live in `plans/DECISIONS.md` (copied fro
 | Builder | the executing agent | Executes one plan at a time, following `plans/EXECUTOR-PROMPT.md` plus the gates in §6 | Merge unreviewed work, or improvise around a STOP condition |
 | Reviewer | Claude | One final review, following §7 | Build anything |
 
-**Planner, your main job:** plans 008–015 were written at commit `1d144ef`, before any web code existed. Their "Current state" sections, drift checks and code excerpts are out of date. Before handing each plan to the builder:
+**Planner, your main job:** plans 008–015 were written at commit `2fd267e`, before any web code existed. Their "Current state" sections, drift checks and code excerpts are out of date. Before handing each plan to the builder:
 - re-verify every claim in it against the current code;
 - update the excerpts;
 - add the plan-specific acceptance checks from §5.
@@ -84,7 +84,7 @@ When a plan conflicts with the spec, the spec wins. When the spec is silent, ask
 | 007 | Excel rota import |
 | 007b–d | Follow-ups to 007 |
 
-**Checks, re-run by the reviewer in an isolated worktree at `5e4812d`:**
+**Checks, re-run by the reviewer in an isolated worktree at `c2383e8`:**
 - typecheck: 0
 - tests: engine 38 and web 172, all passing
 - E2E: 24/24 (Chromium and WebKit)
@@ -136,7 +136,7 @@ Write this as `plans/017-fix-plan-007-review-findings.md`. Each finding below ha
 
   Unit names such as "Unit 1", "Breast" and "PHC" are not personal data and can stay. Plan text in `plans/003-*.md`, `plans/005-*.md` and `plans/007-*.md` also quotes real names.
 
-  The mobile number appears in `plans/005-*.md`, `plans/007-*.md` and `plans/reports/007.md`. It has been in history since `1d144ef`. There is no git remote, so nothing has left this machine.
+  The mobile number appears in `plans/005-*.md`, `plans/007-*.md` and `plans/reports/007.md`. It has been in history since `2fd267e`. There is no git remote, so nothing has left this machine.
 - **Fix:**
   - Replace every real name in code, tests, fixtures and plan or report text with invented names, keeping the test *shapes*: a shared first name across Grades, a one-letter spelling variant, `A / B` cells, the `Name OR` note, `Dr.` prefixes.
   - Replace the number with `05000000xx`.
@@ -200,7 +200,7 @@ Write this as `plans/017-fix-plan-007-review-findings.md`. Each finding below ha
 
 **Order:** 017 → one history rewrite (§8.3) → 008 → 009 → 010 → **reviewer checkpoint** → 011 → 012 → 013 → 014 → 015 → final review package (§7). 009 depends only on 006, so it may run before 008 if 017 is blocked on an owner decision. Builders run strictly one at a time; the checkpoint after 010 stops dispatch until the reviewer accepts (verdict recorded in `plans/reports/CHECKPOINT-010.md`).
 
-**Drift the planner must fold into every refreshed plan.** The code has moved since `1d144ef`:
+**Drift the planner must fold into every refreshed plan.** The code has moved since `2fd267e`:
 - `readPastedText` and the table readers are **async** and lazily loaded.
 - `nameKey` and `looksLikeName` are Unicode-aware; `asciiDigits` exists in `import/names.ts`.
 - Setup screens delete doctors through one shared helper, which also clears Academic Day lists.

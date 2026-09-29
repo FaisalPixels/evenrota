@@ -16,7 +16,7 @@
 - **Depends on:** plans 011 (revision labels/latestCalls) and 007+017 (the round trip, F1
   merge repair, explicit month replacement)
 - **Category:** direction
-- **Planned at:** commit `1d144ef`; refreshed 2026-09-29 by the planner against `phase-1`.
+- **Planned at:** commit `2fd267e`; refreshed 2026-09-29 by the planner against `phase-1`.
 
 ## Project brief (read first)
 

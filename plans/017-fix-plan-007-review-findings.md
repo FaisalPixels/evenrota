@@ -22,7 +22,7 @@ TODO (planner-owned; run first, before 008–015 and the history rewrite).
 - Test data is invented; phones look like `05000000xx`.
 - Never push. Follow-up fixes go on `plan/017x-slug` branches, never on `phase-1`.
 
-## Current state (verified 2026-09-29 at `phase-1` `ac91387`)
+## Current state (verified 2026-09-29 at `phase-1` `2124f92`)
 
 - `apps/web/src/import/table.ts`: `readTableFile(file: File): Promise<Sheet[]>` loads ExcelJS
   lazily but passes the original buffer straight to `workbook.xlsx.load`. A workbook whose sheet

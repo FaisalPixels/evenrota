@@ -15,7 +15,7 @@
 - **Depends on:** plan 006 (and 017 merged; per the run order it may run before 008 only if
   017/008 is blocked on an owner decision)
 - **Category:** direction
-- **Planned at:** commit `1d144ef`; refreshed 2026-09-29 by the planner against `phase-1`.
+- **Planned at:** commit `2fd267e`; refreshed 2026-09-29 by the planner against `phase-1`.
 
 ## Project brief (read first)
 

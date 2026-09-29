@@ -16,7 +16,7 @@
 - **Risk**: MED (wrong history shifts the first month's Call Gap and fairness)
 - **Depends on**: plans/004-setup-slots-hours-rules.md
 - **Category**: direction
-- **Planned at**: commit `1d144ef`, 2026-09-28
+- **Planned at**: commit `2fd267e`, 2026-09-28
 
 ## Project brief (read first)
 

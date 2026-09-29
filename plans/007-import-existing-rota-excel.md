@@ -16,7 +16,7 @@
 - **Risk**: MED (real-world sheets are messy; a wrong merge of two doctors corrupts fairness)
 - **Depends on**: plans/005-import-doctors.md, plans/006-opening-balance.md
 - **Category**: direction
-- **Planned at**: commit `1d144ef`, 2026-09-28
+- **Planned at**: commit `2fd267e`, 2026-09-28
 
 ## Project brief (read first)
 
