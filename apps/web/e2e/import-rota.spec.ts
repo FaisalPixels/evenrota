@@ -13,7 +13,7 @@ test('an existing Excel rota imports through review into the store', async ({ pa
   await expect(page).toHaveURL(/\/setup/);
 
   await page.getByRole('button', { name: 'Start from an existing rota' }).click();
-  await page.getByLabel('Choose one or more .xlsx rota files').setInputFiles({
+  await page.getByLabel('Choose one or more .xlsx or .pdf rota files').setInputFiles({
     name: 'april-2026.xlsx',
     mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
     buffer: await makeRotaXlsx(),

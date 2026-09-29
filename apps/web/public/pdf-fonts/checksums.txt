@@ -1,0 +1,12 @@
+# BSD Foxit standard-font data vendored from Mozilla archived pdfjs-dist set
+# (commit 7b877584ca3b23b47f0be0a83140e3c199853ec8/standard_fonts), bytes
+# identical to apps/web/scripts/privacy/standard_fonts (plan 017). Served from
+# this app origin only; never a CDN. pdf.js requests the four LiberationSans
+# FILENAMES for non-embedded sans fonts; the browser adapter maps them to the
+# faces below — no GPL Liberation bytes ship (plans 017/008).
+
+a02339e95d20db14cbdfc1c6baf359cd36a091d5434925c3a4040f60e1a1af9e  FoxitSans.pfb
+7bdfa36de1d5757dcfaf8b8a4be95c6e41c40fa70dbed9d78bf979a7b9959054  FoxitSansBold.pfb
+555ce45924338e2e4b32821910221ce85da691fd59a9723c4c971a7c5627fc8b  FoxitSansBoldItalic.pfb
+7751cbefeda351708dae8c4a88db043411bc39ab2ae2097685da845d4d16f307  FoxitSansItalic.pfb
+b578cdd2345840ada550bd12519533812320d5f1d21cf4c1c7e1b1b0a31c98b7  LICENSE_FOXIT

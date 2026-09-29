@@ -142,10 +142,12 @@ export const en = {
   'importRota.stage.doctors': 'Doctors',
   'importRota.stage.units': 'Units',
   'importRota.stage.summary': 'Summary',
-  'importRota.files': 'Choose one or more .xlsx rota files',
+  'importRota.files': 'Choose one or more .xlsx or .pdf rota files',
   'importRota.monthSummary': '{month}: {summary}',
   'importRota.duplicateMonth': '{name}: a file for {month} was already added. One file per month.',
   'importRota.fileError': '{name} could not be read.',
+  'importRota.scannedPdf':
+    'This PDF has no readable text — it looks like a scan or photo. The app reads text PDFs only and refuses scans rather than guessing.',
   'importRota.warning.attachmentUnknown': 'An Attachment was skipped because its resident or consultant is not among the imported Doctors.',
   'importRota.warning.attachmentOverlap': 'An Attachment was skipped because the resident already has an overlapping Attachment.',
   'importRota.warning.callUnmatched': '{date}: "{name}" could not be matched to a Doctor and was skipped.',
