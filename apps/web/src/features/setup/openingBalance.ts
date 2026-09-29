@@ -33,7 +33,7 @@ export function openingBalanceResolved(r: DepartmentRecord): boolean {
   const firstMonth = r.firstMonth;
   if (!firstMonth) return false;
   const required = new Set(lastDaysBefore(firstMonth));
-  return monthInput(r, firstMonth).history.some((call) => required.has(call.date));
+  return (monthInput(r, firstMonth).history ?? []).some((call) => required.has(call.date));
 }
 
 /** Which of the three states to show on the Rota page: 'ok' | 'skipped' | 'missing'. */
