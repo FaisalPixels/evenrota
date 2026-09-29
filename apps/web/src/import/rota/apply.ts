@@ -87,6 +87,15 @@ export interface ImportPlan {
  * appended to the optional `warnings` array so the caller can show them.
  */
 export function applyRotaImport(record: DepartmentRecord, plan: ImportPlan, warnings: string[] = []): DepartmentRecord {
+  // F7: a non-merged person needs a real Grade of this department — there is
+  // no first-Grade fallback. Validating before anything is built means an
+  // invalid plan throws with no mutation and no partial record.
+  const gradeIds = new Set(record.department.grades.map((g) => g.id));
+  const gradeless = plan.people
+    .filter((person) => !person.mergedIntoKey && (person.gradeId === undefined || !gradeIds.has(person.gradeId)))
+    .map((person) => person.name);
+  if (gradeless.length > 0) throw new Error(t('importRota.error.gradeRequired', { names: gradeless.join(', ') }));
+
   const resolvedIds = new Map<string, string>();
 
   function resolveId(key: string): string | undefined {
@@ -105,12 +114,7 @@ export function applyRotaImport(record: DepartmentRecord, plan: ImportPlan, warn
   for (const person of plan.people) {
     const targetKey = person.mergedIntoKey ?? person.key;
     if (person.mergedIntoKey) continue; // merges resolve through their target
-    const fallbackGradeId = record.department.grades[0]!.id;
-    const existing = doctors.find(
-      (doc) =>
-        nameKey(doc.name) === nameKey(person.name) &&
-        doc.gradeId === (person.gradeId !== undefined ? person.gradeId : fallbackGradeId),
-    );
+    const existing = doctors.find((doc) => nameKey(doc.name) === nameKey(person.name) && doc.gradeId === person.gradeId);
     if (existing) {
       resolvedIds.set(targetKey, existing.id);
       continue;
@@ -121,7 +125,7 @@ export function applyRotaImport(record: DepartmentRecord, plan: ImportPlan, warn
     doctors.push({
       id,
       name: person.name,
-      gradeId: person.gradeId ?? fallbackGradeId,
+      gradeId: person.gradeId!, // the validation above rejected every Grade-less, non-merged person
       ...(phone ? { phone } : {}),
       ...(person.unitId ? { unitId: person.unitId } : {}),
     });

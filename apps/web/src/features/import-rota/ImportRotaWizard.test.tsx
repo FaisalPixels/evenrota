@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import ExcelJS from 'exceljs';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { routes } from '../../routes';
 import { useAppStore } from '../../state/store';
@@ -92,6 +92,33 @@ describe('ImportRotaWizard file loading', () => {
     chooseFiles([await goodFile('april.xlsx')]);
     expect(await screen.findByText(/2026-04:/)).not.toBeNull();
     expect(screen.getByText(/no dated rows/)).not.toBeNull();
+  });
+
+  it('blocks Confirm while a person has no Grade and succeeds once one is chosen', async () => {
+    await openWizard();
+    chooseFiles([await goodFile('april.xlsx')]);
+    await screen.findByText(/2026-04:/);
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' })); // files → slots
+    await screen.findByText(/Check the Call Hours/);
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' })); // slots → doctors
+    // Clear the first consultant's Grade.
+    fireEvent.change(screen.getByLabelText('Grade for Dr Test'), { target: { value: '' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' })); // doctors → units
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' })); // units → summary
+    expect(await screen.findByRole('alert')).toBeTruthy();
+    expect(screen.getByRole('alert').textContent).toContain('need a Grade');
+    expect(screen.getByRole('alert').textContent).toContain('Dr Test');
+    expect((screen.getByRole('button', { name: 'Confirm import' }) as HTMLButtonElement).disabled).toBe(true);
+    // Back to the Doctors stage and choose a valid Grade. The app shell has
+    // its own Back button, so scope to the wizard's dialog.
+    const dialog = within(screen.getByRole('dialog'));
+    fireEvent.click(dialog.getByRole('button', { name: 'Back' })); // summary → units
+    fireEvent.click(dialog.getByRole('button', { name: 'Back' })); // units → doctors
+    fireEvent.change(dialog.getByLabelText('Grade for Dr Test'), { target: { value: 'consultant' } });
+    fireEvent.click(dialog.getByRole('button', { name: 'Continue' }));
+    fireEvent.click(dialog.getByRole('button', { name: 'Continue' }));
+    await screen.findByLabelText('Start scheduling in');
+    expect((dialog.getByRole('button', { name: 'Confirm import' }) as HTMLButtonElement).disabled).toBe(false);
   });
 
   it('warns about spill rows in review and stores only the month through Confirm', async () => {

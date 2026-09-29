@@ -231,6 +231,12 @@ export function ImportRotaWizard({ onClose }: { onClose(): void }) {
 
   const suggestions = useMemo(() => (stage === 'doctors' ? suggestMerges(people) : []), [stage, people]);
 
+  // F7: every non-merged person needs a Grade of this department; Confirm
+  // stays disabled until they have one.
+  const gradeIds = new Set(dept.grades.map((g) => g.id));
+  const gradeless = people.filter((p) => !p.mergedIntoKey && (p.gradeId === undefined || !gradeIds.has(p.gradeId)));
+  const gradeError = gradeless.length > 0 ? t('importRota.error.gradeRequired', { names: gradeless.map((p) => p.name).join(', ') }) : null;
+
   function buildPlan(converted: Map<SlotChoiceState, ImportSlotChoice>): ImportPlan {
     const all = files.map((f) => f.rota);
     return {
@@ -528,6 +534,11 @@ export function ImportRotaWizard({ onClose }: { onClose(): void }) {
                 })}
               </div>
             )}
+            {gradeError && (
+              <p className="text-sm text-hard" role="alert">
+                {gradeError}
+              </p>
+            )}
             <div className="flex justify-between">
               <Button variant="secondary" onClick={() => setStage('slots')}>
                 {t('importRota.back')}
@@ -646,12 +657,21 @@ export function ImportRotaWizard({ onClose }: { onClose(): void }) {
                 onChange={setUseSignatures}
               />
             )}
+            {gradeError && (
+              <p className="text-sm text-hard" role="alert">
+                {gradeError}
+              </p>
+            )}
             <div className="flex justify-between">
               <Button variant="secondary" onClick={() => setStage('units')}>
                 {t('importRota.back')}
               </Button>
               <Button
-                disabled={!firstMonth || !files.every((file) => !record.months[file.rota.month] || replaceMonths[file.rota.month])}
+                disabled={
+                  !firstMonth ||
+                  gradeless.length > 0 ||
+                  !files.every((file) => !record.months[file.rota.month] || replaceMonths[file.rota.month])
+                }
                 onClick={() => {
                   const converted = new Map(
                     slotChoices.filter((slot) => slot.include).map((slot) => [slot, stripState(slot)] as const),

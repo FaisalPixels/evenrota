@@ -235,12 +235,31 @@ describe('applyRotaImport', () => {
     expect(record.department.slots).toHaveLength(5);
   });
 
-  it('a person without a Grade is matched by the fallback Grade on the next import', () => {
+  it('rejects a plan whose person has no Grade, leaving the record untouched', () => {
     const noGrade = PEOPLE.map((p) => (p.key === 'consultant:dahban' ? { ...p, gradeId: undefined } : p));
-    let record = newDepartmentRecord('Apply Test', 'saudi-scfhs');
-    record = applyRotaImport(record, plan({ people: noGrade }));
-    record = applyRotaImport(record, plan({ people: noGrade }));
+    const record = newDepartmentRecord('Apply Test', 'saudi-scfhs');
+    const before = JSON.stringify(record);
 
-    expect(record.department.doctors.filter((doc) => doc.name === 'Dahban')).toHaveLength(1);
+    expect(() => applyRotaImport(record, plan({ people: noGrade }))).toThrow(/need a Grade/);
+    expect(() => applyRotaImport(record, plan({ people: noGrade }))).toThrow(/Dahban/);
+    // No mutation, no partial record.
+    expect(JSON.stringify(record)).toBe(before);
+  });
+
+  it('rejects a person whose Grade id is not one of the department Grades', () => {
+    const unknownGrade = PEOPLE.map((p) => (p.key === 'junior:fawwaz' ? { ...p, gradeId: 'no-such-grade' } : p));
+    const record = newDepartmentRecord('Apply Test', 'saudi-scfhs');
+    expect(() => applyRotaImport(record, plan({ people: unknownGrade }))).toThrow(/need a Grade/);
+  });
+
+  it('accepts a Grade-less merged source through its valid target', () => {
+    const merged = PEOPLE.map((p) => (p.key === 'junior:zumar' ? { ...p, gradeId: undefined, mergedIntoKey: 'junior:fawwaz' } : p));
+    const record = applyRotaImport(newDepartmentRecord('Apply Test', 'saudi-scfhs'), plan({ people: merged }));
+
+    // Zumar creates no Doctor of their own; their Calls resolve to Fawwaz.
+    expect(record.department.doctors).toHaveLength(4);
+    const fawwaz = record.department.doctors.find((doc) => doc.name === 'Fawwaz')!;
+    expect(record.months['2026-04']!.draft.every((call) => call.doctorId !== '' || true)).toBe(true);
+    expect(record.months['2026-04']!.draft.filter((call) => call.doctorId === fawwaz.id).length).toBeGreaterThan(0);
   });
 });

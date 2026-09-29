@@ -151,6 +151,7 @@ export const en = {
   'importRota.warning.callUnmatched': '{date}: "{name}" could not be matched to a Doctor and was skipped.',
   'importRota.rowsOutside': '{n} rows outside {month} were ignored.',
   'importRota.warning.noDatedRows': 'The sheet has a Date header but no dated rows.',
+  'importRota.error.gradeRequired': 'These imported people need a Grade before the import can be applied: {names}.',
   'importRota.cancel': 'Cancel',
   'importRota.close': 'Close',
   'importRota.back': 'Back',
