@@ -533,7 +533,7 @@ export const en = {
   'inputs.leave.balance.remaining': 'Remaining',
   'inputs.leave.balance.source': 'Source',
   'inputs.leave.overBadge': 'Over by {n}',
-  'inputs.leave.overWarning': '{name} would be over the {type} balance ({n} days used of {entitled}). Leave over a balance is allowed: it warns and never blocks.',
+  'inputs.leave.overWarning': '{name} would be over the {type} balance ({n} days used of {entitled}). Leave over a balance is allowed: it warns and never blocks. {source}',
   'inputs.leave.balancesOf': 'Balances for {name}',
 
   'inputs.requests.add': 'Add request',

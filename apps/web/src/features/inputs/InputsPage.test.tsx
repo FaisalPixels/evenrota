@@ -1,0 +1,218 @@
+import { describe, beforeEach, expect, it } from 'vitest';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { createMemoryRouter, RouterProvider } from 'react-router';
+import { clear } from 'idb-keyval';
+import { routes } from '../../routes';
+import { useAppStore } from '../../state/store';
+import { addSaudiHolidays } from './holidays';
+import type { DepartmentRecord, DayOffRequestRecord, LeaveRecord, PreferenceRecord } from '../../state/types';
+
+const MONTH = '2026-04';
+
+const LEAVE_1: LeaveRecord = { id: 'l1', doctorId: 'dr-1', from: '2026-04-01', to: '2026-04-03', type: 'annual' };
+const LEAVE_2: LeaveRecord = { id: 'l2', doctorId: 'dr-2', from: '2026-04-10', to: '2026-04-12', type: 'conference' };
+const REQUEST: DayOffRequestRecord = { id: 'r1', doctorId: 'dr-1', date: '2026-04-05', status: 'pending', createdAt: '2026-03-01T10:00:00.000Z' };
+const PREFERENCE: PreferenceRecord = { id: 'p1', doctorId: 'dr-1', kind: 'avoid-date', date: '2026-04-20', weight: 2 };
+
+async function savedToIndexedDb() {
+  await waitFor(() => expect(useAppStore.getState().pendingSave).toBe(false));
+}
+
+/** The real reload path: every change is in IndexedDB, then the document is read back. */
+async function reload() {
+  await savedToIndexedDb();
+  await useAppStore.getState().load();
+}
+
+function storedRecord(): DepartmentRecord {
+  const id = useAppStore.getState().state.activeDepartmentId!;
+  const found = useAppStore.getState().state.departments.find((r) => r.department.id === id);
+  if (!found) throw new Error('active department missing');
+  return found;
+}
+
+async function renderInputs() {
+  const router = createMemoryRouter(routes, { initialEntries: [`/inputs/${MONTH}`] });
+  render(<RouterProvider router={router} />);
+}
+
+async function setup() {
+  await clear();
+  await useAppStore.getState().load();
+  useAppStore.getState().createDepartment('Inputs Test Department', 'saudi-scfhs');
+  useAppStore.getState().updateRecord(useAppStore.getState().state.activeDepartmentId!, (r) =>
+    addSaudiHolidays(
+      {
+        ...r,
+        department: {
+          ...r.department,
+          doctors: [
+            { id: 'dr-1', name: 'Resident One', gradeId: 'junior' },
+            { id: 'dr-2', name: 'Consultant One', gradeId: 'consultant' },
+          ],
+        },
+        leaves: [LEAVE_1, LEAVE_2],
+        dayOffRequests: [REQUEST],
+        preferences: [PREFERENCE],
+      },
+      2026,
+    ),
+  );
+  await renderInputs();
+}
+
+async function clickTab(name: string) {
+  fireEvent.click(screen.getByRole('tab', { name }));
+  await waitFor(() => expect(screen.getByRole('tab', { selected: true }).textContent).toBe(name));
+}
+
+describe('Inputs removal and persistence', () => {
+  beforeEach(async () => {
+    await setup();
+  });
+
+  it('removes a Leave, and it stays removed after a reload', async () => {
+    await clickTab('Leave');
+    fireEvent.click(screen.getAllByRole('button', { name: 'Delete' })[0]!);
+    await waitFor(() => expect(storedRecord().leaves).toHaveLength(1));
+    await reload();
+    expect(storedRecord().leaves.map((l) => l.id)).toEqual(['l2']);
+    expect(screen.queryByText('Resident One')).toBeNull();
+  });
+
+  it('removes a Day-off Request, and it stays removed after a reload', async () => {
+    await clickTab('Day-off Requests');
+    fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+    await waitFor(() => expect(storedRecord().dayOffRequests).toHaveLength(0));
+    await reload();
+    await clickTab('Day-off Requests');
+    expect(storedRecord().dayOffRequests).toEqual([]);
+    expect(screen.getByText('No Day-off Requests for 2026-04.')).not.toBeNull();
+  });
+
+  it('removes a Preference, and it stays removed after a reload', async () => {
+    await clickTab('Preferences');
+    fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+    await waitFor(() => expect(storedRecord().preferences).toHaveLength(0));
+    await reload();
+    expect(storedRecord().preferences).toEqual([]);
+  });
+
+  it('removes an estimated Holiday, its estimate key, and keeps the other keys', async () => {
+    await clickTab('Holidays');
+    expect(screen.getByTestId('estimated-Eid al-Adha')).not.toBeNull();
+    const row = screen.getByRole('row', { name: /Eid al-Adha/ });
+    fireEvent.click(within(row).getByRole('button', { name: 'Delete' }));
+    await waitFor(() => expect(storedRecord().department.holidays).toHaveLength(3));
+    await reload();
+    const record = storedRecord();
+    expect(record.department.holidays.map((h) => h.name)).toEqual(['Founding Day', 'National Day', 'Eid al-Fitr']);
+    expect(record.estimatedHolidays['Eid al-Adha|2026-05-26']).toBeUndefined();
+    expect(record.estimatedHolidays['Eid al-Fitr|2026-03-20']).toBe(true);
+  });
+
+  it('editing one Leave preserves the other records', async () => {
+    await clickTab('Leave');
+    const row = screen.getByRole('row', { name: /1 Apr/ });
+    fireEvent.click(within(row).getByRole('button', { name: 'Edit' }));
+    fireEvent.change(screen.getByLabelText('To'), { target: { value: '2026-04-05' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(storedRecord().leaves.find((l) => l.id === 'l1')!.to).toBe('2026-04-05'));
+    await reload();
+    const record = storedRecord();
+    expect(record.leaves.find((l) => l.id === 'l1')).toMatchObject({ doctorId: 'dr-1', from: '2026-04-01', to: '2026-04-05', type: 'annual' });
+    expect(record.leaves.find((l) => l.id === 'l2')).toEqual(LEAVE_2);
+    expect(record.dayOffRequests[0]).toEqual(REQUEST);
+    expect(record.preferences[0]).toEqual(PREFERENCE);
+  });
+
+  it('clearing the Request Deadline removes the value, not an empty string', async () => {
+    await clickTab('Deadlines');
+    fireEvent.change(screen.getByLabelText('Request Deadline'), { target: { value: '2026-04-01' } });
+    await waitFor(() => expect(storedRecord().months[MONTH]!.requestDeadline).toBe('2026-04-01'));
+    fireEvent.click(screen.getByRole('button', { name: 'Clear' }));
+    await waitFor(() => expect(storedRecord().months[MONTH]?.requestDeadline).toBeUndefined());
+    await reload();
+    const monthRecord = storedRecord().months[MONTH]!;
+    expect(monthRecord.requestDeadline).toBeUndefined();
+    expect(Object.hasOwn(monthRecord, 'requestDeadline')).toBe(false);
+  });
+
+  it('clearing the Due Date removes the value as well', async () => {
+    await clickTab('Deadlines');
+    fireEvent.change(screen.getByLabelText('Due Date'), { target: { value: '2026-04-20' } });
+    await waitFor(() => expect(storedRecord().months[MONTH]!.dueDate).toBe('2026-04-20'));
+    fireEvent.click(screen.getByRole('button', { name: 'Clear' }));
+    await waitFor(() => expect(storedRecord().months[MONTH]?.dueDate).toBeUndefined());
+    await reload();
+    const monthRecord = storedRecord().months[MONTH]!;
+    expect(monthRecord.dueDate).toBeUndefined();
+    expect(Object.hasOwn(monthRecord, 'dueDate')).toBe(false);
+    // The month record itself exists and survived with its empty field.
+    expect(monthRecord.month).toBe(MONTH);
+  });
+
+  it('a zero request cap saves and reloads as 0, not as the default', async () => {
+    await clickTab('Deadlines');
+    const cap = await screen.findByTestId('request-cap');
+    fireEvent.change(cap, { target: { value: '0' } });
+    fireEvent.blur(cap);
+    await waitFor(() => expect(storedRecord().requestCapPerMonth).toBe(0));
+    await reload();
+    expect(storedRecord().requestCapPerMonth).toBe(0);
+    await clickTab('Deadlines');
+    expect(((await screen.findByTestId('request-cap')) as HTMLInputElement).value).toBe('0');
+  });
+
+  it('accepts Arabic-Indic digits in the cap and keeps what was typed on screen', async () => {
+    await clickTab('Deadlines');
+    const cap = await screen.findByTestId('request-cap');
+    fireEvent.change(cap, { target: { value: '٤' } });
+    expect(cap.value).toBe('٤');
+    fireEvent.blur(cap);
+    await waitFor(() => expect(storedRecord().requestCapPerMonth).toBe(4));
+    await reload();
+    expect(storedRecord().requestCapPerMonth).toBe(4);
+    await clickTab('Deadlines');
+
+    // Eastern Arabic-Indic zero: a saved 0 stays 0.
+    const reloaded = (await screen.findByTestId('request-cap')) as HTMLInputElement;
+    fireEvent.change(reloaded, { target: { value: '۰' } });
+    expect(reloaded.value).toBe('۰');
+    fireEvent.blur(reloaded);
+    await waitFor(() => expect(storedRecord().requestCapPerMonth).toBe(0));
+    await reload();
+    expect(storedRecord().requestCapPerMonth).toBe(0);
+  });
+
+  it('warns about the balance overrun but still saves the Leave', async () => {
+    await clickTab('Leave');
+    fireEvent.click(screen.getByRole('button', { name: 'Add Leave' }));
+    // Default draft: Resident One, annual, 1–30 Apr = 30 days over the 28-day entitlement.
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toContain('would be over the Annual balance');
+    expect(alert.textContent).toContain('SCFHS');
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(storedRecord().leaves).toHaveLength(3));
+    await reload();
+    expect(storedRecord().leaves).toHaveLength(3);
+  });
+
+  it('drops the estimate key when an estimated holiday is moved, and keeps the badge off', async () => {
+    await clickTab('Holidays');
+    const row = screen.getByRole('row', { name: /Eid al-Adha/ });
+    fireEvent.click(within(row).getByRole('button', { name: 'Edit' }));
+    fireEvent.change(screen.getByLabelText('From'), { target: { value: '2026-05-27' } });
+    fireEvent.change(screen.getByLabelText('To'), { target: { value: '2026-05-30' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(storedRecord().department.holidays.find((h) => h.name === 'Eid al-Adha')!.from).toBe('2026-05-27'));
+    await reload();
+    const record = storedRecord();
+    expect(record.estimatedHolidays['Eid al-Adha|2026-05-26']).toBeUndefined();
+    expect(record.estimatedHolidays['Eid al-Adha|2026-05-27']).toBeUndefined();
+    await clickTab('Holidays');
+    expect(screen.queryByTestId('estimated-Eid al-Adha')).toBeNull();
+    // The untouched Eid al-Fitr estimate is intact.
+    expect(screen.getByTestId('estimated-Eid al-Fitr')).not.toBeNull();
+  });
+});

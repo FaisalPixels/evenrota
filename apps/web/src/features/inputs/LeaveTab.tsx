@@ -196,7 +196,7 @@ function BalancePreview({ name, rows }: { name: string; rows: LeaveBalanceRow[] 
       <h5 className="text-sm font-medium">{t('inputs.leave.balancesOf', { name })}</h5>
       {over.map((r) => (
         <p key={r.type} role="alert" className="rounded-md border border-strict/30 bg-strict/10 p-2 text-sm text-strict">
-          {t('inputs.leave.overWarning', { name, type: typeLabel(r.type), n: r.used, entitled: r.entitled })}
+          {t('inputs.leave.overWarning', { name, type: typeLabel(r.type), n: r.used, entitled: r.entitled, source: r.source })}
         </p>
       ))}
       <BalanceTable rows={rows.map((r) => ({ doctor: undefined, ...r }))} showDoctor={false} />
