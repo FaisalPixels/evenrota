@@ -101,22 +101,15 @@ export function inHomePath(line: string, start: number): boolean {
   return line.slice(Math.max(0, start - 7), start) === '/Users/';
 }
 
-/** Options for the narrow, machine-derived carve-outs (never committed values). */
-export interface MatchOptions {
-  /**
-   * The local machine user's name (lowercased). The product owner's own name
-   * is not rota personal data; tracked plans record it deliberately. Only
-   * suppresses a single-word name equal to it.
-   */
-  homeName?: string;
-}
-
 /**
  * A name matches only over exactly its own words: single-word names need one
  * whole word, multi-word names (initials, "A. Kareem") concatenate exactly
- * their word count — so "has an" can never synthesise a name.
+ * their word count — so "has an" can never synthesise a name. Content is
+ * classified without any name-based carve-out: the owner-name/roster-name
+ * collision is handled by stream location and the single ownership row
+ * (plan 017x; see DECISIONS.md).
  */
-export function matchNames(line: string, entries: NameEntry[], options: MatchOptions = {}): number[] {
+export function matchNames(line: string, entries: NameEntry[]): number[] {
   const single = new Map<string, number>();
   const multi = new Map<number, { key: string; index: number }[]>();
   entries.forEach((entry, index) => {
@@ -133,7 +126,7 @@ export function matchNames(line: string, entries: NameEntry[], options: MatchOpt
   for (let i = 0; i < ws.length; i++) {
     if (inHomePath(line, ws[i]!.start)) continue;
     const one = single.get(keys[i]!);
-    if (one !== undefined && keys[i] !== options.homeName) hits.add(one);
+    if (one !== undefined) hits.add(one);
     for (const [count, group] of multi) {
       if (i + count > ws.length) continue;
       let acc = '';

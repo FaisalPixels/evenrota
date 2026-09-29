@@ -12,8 +12,6 @@
  * matched term, no excerpt, no sensitive stack, no owner value in any
  * command argument (the dictionary is built in memory at runtime).
  */
-import { basename } from 'node:path';
-import { homedir } from 'node:os';
 import { buildDictionary, MissingInputsError, type DictionaryWithProvenance } from './privacy/sources';
 import { formatReport } from './privacy/matcher';
 import { repoRoot, scanRepo, type ScanMode } from './privacy/scan';
@@ -61,9 +59,7 @@ async function main(): Promise<number> {
   }
 
   try {
-    // The machine user's own name is not rota data (it appears in tracked
-    // plans as the product owner); the dictionary never knows it otherwise.
-    const { hits, scannedLabel } = await scanRepo(mode, dictionary, { ref, homeName: basename(homedir()).toLowerCase() });
+    const { hits, scannedLabel, metadataOccurrences } = await scanRepo(mode, dictionary, { ref });
     const provenance = dictionary.provenance;
     console.log(
       `privacy scan (${mode}); dictionary: ${provenance.xlsxNames} xlsx + ${provenance.pdfNames} pdf names ` +
@@ -71,6 +67,8 @@ async function main(): Promise<number> {
         (provenance.mappingPresent ? `, fixture mapping present (${provenance.mappingNames} names)` : ', fixture mapping absent'),
     );
     console.log(formatReport(hits, scannedLabel));
+    // Exempt author/committer metadata is reported, never silently dropped.
+    console.log(`metadata occurrences (exempt): ${metadataOccurrences}`);
     return hits.length === 0 ? 0 : 1;
   } catch (error) {
     console.error(`check:privacy cannot run: scan failed (${error instanceof Error ? error.message : error})`);
