@@ -103,9 +103,12 @@ function GradeCheckboxes({
   const effective = selected ?? residentIds;
   function toggle(id: Id, on: boolean) {
     const next = on ? [...effective, id] : effective.filter((x) => x !== id);
-    const inResidentOrder = residentIds.filter((rid) => next.includes(rid));
-    // Blank means resident Grades, so store the key only when it differs.
-    onChange(inResidentOrder.length === residentIds.length && next.length === residentIds.length ? undefined : inResidentOrder);
+    // Keep every ticked Grade, in department Grade order. Blank (the key
+    // omitted) still means exactly the resident Grades.
+    const inGradeOrder = grades.map((g) => g.id).filter((gid) => next.includes(gid));
+    const exactlyResident =
+      inGradeOrder.length === residentIds.length && inGradeOrder.every((gid) => residentIds.includes(gid));
+    onChange(exactlyResident ? undefined : inGradeOrder);
   }
   return (
     <div className="flex flex-wrap gap-x-4 gap-y-1">

@@ -64,6 +64,18 @@ describe('RulesStep', () => {
     expect(options.map((o) => o.textContent)).toEqual(['Soft', 'Off']);
   });
 
+  it('the OR-Day rule can include a non-resident Grade', async () => {
+    useAppStore.getState().createDepartment('Saudi Grade Test Department', 'saudi-scfhs');
+    renderSetup();
+
+    const orDayRow = screen.getByText('OR Day').closest('tr')!;
+    const assistant = within(orDayRow).getByRole('checkbox', { name: 'Assistant Consultant' });
+    fireEvent.click(assistant);
+
+    expect(assistant.checked).toBe(true);
+    expect(activeRules().orDay.gradeIds).toContain('assistant-consultant');
+  });
+
   it('"Reset rules to Preset" restores callGap.minDays', () => {
     renderSetup();
 
