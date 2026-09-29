@@ -1,0 +1,81 @@
+#!/usr/bin/env npx tsx
+/// <reference types="node" />
+/**
+ * The privacy gate (plan 017 F2): `npm run check:privacy [-- --history|--ref <ref>]`.
+ *
+ * Exit 0 — the requested scan completed with zero hits.
+ * Exit 1 — the scan completed and found hits.
+ * Exit 2 — the scan could not run (owner inputs missing, unsupported
+ *          extraction, git failure). Never reports "clean".
+ *
+ * Output discipline: counts, category and repo-relative path only. No
+ * matched term, no excerpt, no sensitive stack, no owner value in any
+ * command argument (the dictionary is built in memory at runtime).
+ */
+import { basename } from 'node:path';
+import { homedir } from 'node:os';
+import { buildDictionary, MissingInputsError, type DictionaryWithProvenance } from './privacy/sources';
+import { formatReport } from './privacy/matcher';
+import { repoRoot, scanRepo, type ScanMode } from './privacy/scan';
+
+function parseArgs(argv: string[]): { mode: ScanMode; ref?: string } {
+  let mode: ScanMode = 'worktree';
+  let ref: string | undefined;
+  for (let i = 0; i < argv.length; i++) {
+    if (argv[i] === '--history') {
+      mode = 'history';
+    } else if (argv[i] === '--ref') {
+      ref = argv[i + 1];
+      if (!ref) throw new Error('--ref needs a ref name');
+      mode = 'ref';
+      i += 1;
+    } else {
+      throw new Error(`unknown argument ${argv[i]}`);
+    }
+  }
+  return { mode, ref };
+}
+
+async function main(): Promise<number> {
+  let mode: ScanMode;
+  let ref: string | undefined;
+  try {
+    ({ mode, ref } = parseArgs(process.argv.slice(2)));
+    repoRoot();
+  } catch (error) {
+    console.error(`check:privacy cannot run: ${error instanceof Error ? error.message : error}`);
+    return 2;
+  }
+
+  let dictionary: DictionaryWithProvenance;
+  try {
+    dictionary = await buildDictionary();
+  } catch (error) {
+    if (error instanceof MissingInputsError) {
+      // Naming the missing input path is required; it is not sensitive.
+      for (const path of error.missing) console.error(`check:privacy cannot run: owner input absent: ${path}`);
+      return 2;
+    }
+    console.error(`check:privacy cannot run: dictionary extraction failed (${error instanceof Error ? error.message : error})`);
+    return 2;
+  }
+
+  try {
+    // The machine user's own name is not rota data (it appears in tracked
+    // plans as the product owner); the dictionary never knows it otherwise.
+    const { hits, scannedLabel } = await scanRepo(mode, dictionary, { ref, homeName: basename(homedir()).toLowerCase() });
+    const provenance = dictionary.provenance;
+    console.log(
+      `privacy scan (${mode}); dictionary: ${provenance.xlsxNames} xlsx + ${provenance.pdfNames} pdf names, ` +
+        `${provenance.phones} phones, ${provenance.ids} ids` +
+        (provenance.mappingPresent ? `, fixture mapping present (${provenance.mappingNames} names)` : ', fixture mapping absent'),
+    );
+    console.log(formatReport(hits, scannedLabel));
+    return hits.length === 0 ? 0 : 1;
+  } catch (error) {
+    console.error(`check:privacy cannot run: scan failed (${error instanceof Error ? error.message : error})`);
+    return 2;
+  }
+}
+
+process.exitCode = await main();

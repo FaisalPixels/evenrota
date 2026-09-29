@@ -7,5 +7,5 @@ export default defineConfig({
   worker: { format: 'es' },
   // Pre-bundling rewrites the solver's module and breaks how it finds its .wasm file.
   optimizeDeps: { exclude: ['highs'] },
-  test: { environment: 'jsdom', setupFiles: ['./test/setup.ts'], include: ['src/**/*.test.{ts,tsx}'] },
+  test: { environment: 'jsdom', setupFiles: ['./test/setup.ts'], include: ['src/**/*.test.{ts,tsx}', 'scripts/**/*.test.ts'] },
 });
