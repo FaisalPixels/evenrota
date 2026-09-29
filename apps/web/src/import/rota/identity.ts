@@ -1,0 +1,109 @@
+/**
+ * Identity and matching for the rota import (plan 007). A person is
+ * name + Grade hint — two people may share a name across Grades — and the
+ * Units table's columns give the hint where the rota cells do not.
+ */
+import type { GradeHint, ParsedRota } from './parse';
+import { nameKey } from '../names';
+
+export function personKey(name: string, hint: GradeHint): string {
+  return `${hint}:${nameKey(name)}`;
+}
+
+/** Plain Levenshtein distance, small strings only. */
+export function levenshtein(a: string, b: string): number {
+  const previous = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i++) {
+    let diagonal = previous[0]!;
+    previous[0] = i;
+    for (let j = 1; j <= b.length; j++) {
+      const above = previous[j]!;
+      previous[j] = Math.min(previous[j]! + 1, previous[j - 1]! + 1, diagonal + (a[i - 1] === b[j - 1] ? 0 : 1));
+      diagonal = above;
+    }
+  }
+  return previous[b.length]!;
+}
+
+export interface Person {
+  key: string;
+  name: string;
+  hint: GradeHint;
+  phone?: string;
+  unit?: string;
+  appearances: number;
+}
+
+export interface MergeSuggestion {
+  keep: string;
+  merge: string;
+  reason: string;
+}
+
+/** Same hint, and the name keys are 1 edit apart (2 when both are 6+ letters). */
+export function suggestMerges(people: { key: string; name: string; hint: GradeHint }[]): MergeSuggestion[] {
+  const suggestions: MergeSuggestion[] = [];
+  for (let i = 0; i < people.length; i++) {
+    for (let j = i + 1; j < people.length; j++) {
+      const a = people[i]!;
+      const b = people[j]!;
+      if (a.hint !== b.hint || a.key === b.key) continue;
+      const keyA = a.key.slice(a.hint.length + 1);
+      const keyB = b.key.slice(b.hint.length + 1);
+      const distance = levenshtein(keyA, keyB);
+      const allowed = keyA.length >= 6 && keyB.length >= 6 ? 2 : 1;
+      if (distance >= 1 && distance <= allowed) {
+        suggestions.push({ keep: a.key, merge: b.key, reason: `"${a.name}" and "${b.name}" are ${distance} edit${distance > 1 ? 's' : ''} apart` });
+      }
+    }
+  }
+  return suggestions;
+}
+
+/**
+ * Merges people across all parsed files. Rota cells give appearances and the
+ * most frequent spelling; contacts attach by key (the contact section gives
+ * the hint, Specialists means assistant) and can introduce people who never
+ * take Calls (appearances: 0).
+ */
+export function collectPeople(parsed: ParsedRota[]): Person[] {
+  const people = new Map<string, Person>();
+  const spellings = new Map<string, Map<string, number>>();
+
+  const touch = (key: string, name: string, hint: GradeHint): Person => {
+    let person = people.get(key);
+    if (!person) {
+      person = { key, name, hint, appearances: 0 };
+      people.set(key, person);
+      spellings.set(key, new Map());
+    }
+    const counts = spellings.get(key)!;
+    counts.set(name, (counts.get(name) ?? 0) + 1);
+    return person;
+  };
+
+  for (const file of parsed) {
+    for (const row of file.rows) {
+      file.slotColumns.forEach((slot, i) => {
+        const name = row.names[i];
+        if (!name) return;
+        // Slot columns carry their own hint from the header.
+        const hint = slot.gradeHint === 'unknown' ? 'unknown' : slot.gradeHint;
+        const person = touch(personKey(name, hint), name, hint);
+        person.appearances += 1;
+      });
+    }
+    for (const contact of file.contacts) {
+      const hint = contact.section ?? 'unknown';
+      const person = touch(personKey(contact.name, hint), contact.name, hint);
+      if (contact.phone && !person.phone) person.phone = contact.phone;
+    }
+  }
+
+  // The most frequent spelling wins as the display name.
+  for (const [key, counts] of spellings) {
+    const person = people.get(key)!;
+    person.name = [...counts.entries()].sort((a, b) => b[1] - a[1])[0]![0];
+  }
+  return [...people.values()];
+}

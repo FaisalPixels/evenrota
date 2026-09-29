@@ -23,7 +23,7 @@ describe('names', () => {
 
   it('normalisePhone keeps a leading + and the digits, without guessing zeros', () => {
     expect(normalisePhone(' +966 50-000-0001 ')).toBe('+966500000001');
-    expect(normalisePhone('0500000001')).toBe('0500000001');
+    expect(normalisePhone('500000009')).toBe('500000009');
   });
 
   it('normalisePhone converts Arabic-Indic digits', () => {

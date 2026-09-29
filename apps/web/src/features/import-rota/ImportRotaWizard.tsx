@@ -1,0 +1,611 @@
+import { useMemo, useState } from 'react';
+import { useNavigate } from 'react-router';
+import type { ISODate, MonthKey } from '@rota/engine';
+import { monthDates, monthOf } from '@rota/engine';
+import { t } from '../../i18n';
+import { Badge, Button, Card, Dialog, Select, Table } from '../../ui';
+import { readTableFile } from '../../import/table';
+import { nameKey } from '../../import/names';
+import { parseRotaGrid, type GradeHint, type ParsedRota } from '../../import/rota/parse';
+import { collectPeople, personKey, suggestMerges, type Person } from '../../import/rota/identity';
+import { applyRotaImport, type ImportPlan, type ImportSlotChoice, type SlotHours } from '../../import/rota/apply';
+import { mostWeekendsSingle } from './prefill';
+import { useAppStore } from '../../state/store';
+import { Checkbox } from '../setup/WeekdayPicker';
+
+type Stage = 'files' | 'slots' | 'doctors' | 'units' | 'summary' | 'applied';
+
+interface FileState {
+  fileName: string;
+  rota: ParsedRota;
+}
+
+interface SlotChoiceState extends Omit<ImportSlotChoice, 'col'> {
+  header: string;
+  empty: boolean;
+  /** The parsed column index, per file that carries this header. */
+  cols: { fileName: string; col: number }[];
+}
+
+const TYPO_MAP: [RegExp, string][] = [
+  [/assitant/gi, 'assistant'],
+  [/jonior/gi, 'junior'],
+];
+
+export function fixSlotName(header: string): string {
+  const fixed = TYPO_MAP.reduce((text, [pattern, replacement]) => text.replace(pattern, replacement), header.trim());
+  // Keep acronyms (ER, PHC, OR) as written; only fully lowercase words are title-cased.
+  return fixed
+    .split(/\s+/)
+    .map((word) => (word === word.toLowerCase() ? word.charAt(0).toUpperCase() + word.slice(1) : word))
+    .join(' ');
+}
+
+function gradeForHint(hint: GradeHint, grades: { id: string; name: string }[]): string | undefined {
+  const text = (name: string): boolean => {
+    const lower = name.toLowerCase();
+    if (hint === 'assistant') return /assi|specialist/.test(lower);
+    if (hint === 'consultant') return /consult/.test(lower) && !/assi/.test(lower);
+    if (hint === 'senior') return /senior/.test(lower);
+    return /jun|jon/.test(lower);
+  };
+  return grades.find((g) => text(g.name))?.id;
+}
+
+const DEFAULT_HOURS: SlotHours = {
+  weekday: { start: '16:00', hours: 15 },
+  weekend: { start: '07:00', hours: 24 },
+  holiday: { start: '07:00', hours: 24 },
+};
+
+function nextMonth(month: MonthKey): MonthKey {
+  const year = Number(month.slice(0, 4));
+  const m = Number(month.slice(5, 7));
+  return m === 12 ? `${year + 1}-01` : `${year}-${String(m + 1).padStart(2, '0')}`;
+}
+
+/**
+ * The rota import wizard (plan 007): files, Slots, Doctors, Units and
+ * Attachments, then months and summary. Nothing is saved before Confirm,
+ * which applies the whole import in one store update.
+ */
+export function ImportRotaWizard({ onClose }: { onClose(): void }) {
+  const record = useAppStore((s) => s.state.departments.find((r) => r.department.id === s.state.activeDepartmentId));
+  const updateRecord = useAppStore((s) => s.updateRecord);
+  const activeId = useAppStore((s) => s.state.activeDepartmentId);
+  const navigate = useNavigate();
+
+  const [stage, setStage] = useState<Stage>('files');
+  const [files, setFiles] = useState<FileState[]>([]);
+  const [error, setError] = useState<string | null>(null);
+  const [slotChoices, setSlotChoices] = useState<SlotChoiceState[]>([]);
+  const [people, setPeople] = useState<(Person & { gradeId?: string; unitId?: string; restore?: boolean; mergedIntoKey?: string })[]>([]);
+  const [restoreAll, setRestoreAll] = useState(false);
+  const [attachmentEnds, setAttachmentEnds] = useState<Record<string, ISODate>>({});
+  const [firstMonth, setFirstMonth] = useState<MonthKey | null>(null);
+  const [useHeading, setUseHeading] = useState(false);
+  const [useSignatures, setUseSignatures] = useState(false);
+  const [appliedReports, setAppliedReports] = useState<string[] | null>(null);
+
+  const dept = record?.department;
+  if (!record || !dept) return null;
+
+  const monthsFound = files.map((file) => file.rota.month);
+  const latestMonth = monthsFound.slice().sort().at(-1);
+  const suggestedFirstMonth: MonthKey | null = latestMonth ? nextMonth(latestMonth) : null;
+
+  function monthCalls(rota: ParsedRota): number {
+    return rota.rows.reduce((sum, row) => sum + row.names.filter(Boolean).length, 0);
+  }
+
+  function monthLabel(rota: ParsedRota): string {
+    return `${monthDates(rota.month).length} days, ${monthCalls(rota)} Calls`;
+  }
+
+  async function loadFiles(list: FileList | null) {
+    if (!list) return;
+    const next: FileState[] = [];
+    for (const file of Array.from(list)) {
+      const sheets = await readTableFile(file);
+      sheets.forEach((sheet, index) => {
+        const rota = parseRotaGrid(sheet.grid);
+        if (rota.slotColumns.length === 0) return;
+        if (monthsFound.includes(rota.month) || next.some((f) => f.rota.month === rota.month)) {
+          setError(t('importRota.duplicateMonth', { month: rota.month, name: file.name }));
+          return;
+        }
+        next.push({ fileName: sheets.length > 1 ? `${file.name} — ${sheet.sheetName ?? index + 1}` : file.name, rota });
+      });
+    }
+    if (next.length) {
+      setFiles((prev) => [...prev, ...next]);
+      setError(null);
+    }
+  }
+
+  function startReview() {
+    const all = files.map((f) => f.rota);
+    // One slot row per unique header across files.
+    const byHeader = new Map<string, SlotChoiceState>();
+    for (const file of files) {
+      file.rota.slotColumns.forEach((slot, position) => {
+        const key = slot.header.toLowerCase();
+        if (!byHeader.has(key)) {
+          const weekendBlock = slot.gradeHint === 'consultant' && mostWeekendsSingle(file.rota.rows, position, dept!.weekendDays);
+          byHeader.set(key, {
+            header: slot.header,
+            cols: [],
+            empty: slot.empty,
+            include: !slot.empty,
+            name: fixSlotName(slot.header),
+            gradeHint: slot.gradeHint,
+            gradeId: gradeForHint(slot.gradeHint, dept!.grades),
+            hours: DEFAULT_HOURS,
+            // Two or more junior columns share a balance group (plan 007).
+            ...(slot.gradeHint === 'junior' && file.rota.slotColumns.filter((s) => s.gradeHint === 'junior').length >= 2
+              ? { balanceGroup: 'junior' }
+              : {}),
+            weekendBlock,
+          });
+        }
+        byHeader.get(key)!.cols.push({ fileName: file.fileName, col: position });
+      });
+    }
+    setSlotChoices([...byHeader.values()]);
+
+    const collected = collectPeople(all);
+    const isSaudi = record!.presetId === 'saudi-scfhs';
+    setPeople(collected.map((p) => ({ ...p, gradeId: gradeForHint(p.hint, dept!.grades), restore: isSaudi })));
+    setRestoreAll(isSaudi);
+
+    const ends: Record<string, ISODate> = {};
+    const lastImported = all.flatMap((rota) => rota.rows.map((row) => row.date)).sort().at(-1);
+    if (lastImported) {
+      // The last day of the THIRD month after the latest import (April → 31 July).
+      const thirdMonthEnd = monthDates(nextMonth(nextMonth(nextMonth(monthOf(lastImported))))).at(-1)!;
+      for (const unit of all.flatMap((rota) => rota.units)) {
+        const consultantKey = unit.consultant ? personKey(unit.consultant, 'consultant') : null;
+        for (const senior of unit.seniors) {
+          if (consultantKey) ends[`${personKey(senior, 'senior')}|${consultantKey}`] = thirdMonthEnd;
+        }
+        for (const junior of unit.juniors) {
+          if (consultantKey) ends[`${personKey(junior, 'junior')}|${consultantKey}`] = thirdMonthEnd;
+        }
+      }
+    }
+    setAttachmentEnds(ends);
+    setFirstMonth(suggestedFirstMonth);
+    setUseHeading(!!all.some((rota) => rota.header.organisation && rota.header.title));
+    setUseSignatures(all.some((rota) => rota.signatures.length > 0));
+    setStage('slots');
+  }
+
+  function patchSlot(header: string, change: Partial<SlotChoiceState>) {
+    setSlotChoices((list) => list.map((slot) => (slot.header === header ? { ...slot, ...change } : slot)));
+  }
+
+  function patchPerson(key: string, change: Partial<(typeof people)[number]>) {
+    setPeople((list) => list.map((person) => (person.key === key ? { ...person, ...change } : person)));
+  }
+
+  const suggestions = useMemo(() => (stage === 'doctors' ? suggestMerges(people) : []), [stage, people]);
+
+  function buildPlan(converted: Map<SlotChoiceState, ImportSlotChoice>): ImportPlan {
+    const all = files.map((f) => f.rota);
+    return {
+      slots: slotChoices.filter((slot) => slot.include).map((slot) => converted.get(slot)!),
+      people: people.map((p) => ({
+        key: p.key,
+        name: p.name,
+        hint: p.hint,
+        gradeId: p.gradeId,
+        phone: p.phone,
+        restoreLeadingZero: restoreAll && p.restore === true,
+        unitId: p.unitId,
+        mergedIntoKey: p.mergedIntoKey,
+      })),
+      units: buildUnitPlan(all),
+      months: files.map((file) => ({
+        month: file.rota.month,
+        fileName: file.fileName,
+        revisionLabel: file.rota.header.revisionLabel,
+        revisionDate: file.rota.header.revisionDate,
+        rows: file.rota.rows,
+        slotChoices: file.rota.slotColumns.flatMap((slot, position) => {
+          const choice = slotChoices.find((s) => s.header.toLowerCase() === slot.header.toLowerCase());
+          return choice && choice.include ? [{ col: position, slot: converted.get(choice)! }] : [];
+        }),
+      })),
+      firstMonth: firstMonth!,
+      heading: useHeading
+        ? {
+            organisation: all.map((rota) => rota.header.organisation).find(Boolean) ?? record!.exportLayout.organisation,
+            title: all.map((rota) => rota.header.title).find(Boolean) ?? record!.exportLayout.title,
+          }
+        : undefined,
+      signatures: useSignatures ? all.flatMap((rota) => rota.signatures) : undefined,
+    };
+  }
+
+  function buildUnitPlan(all: ParsedRota[]): ImportPlan['units'] {
+    const byName = new Map<string, ImportPlan['units'][number]>();
+    for (const file of all) {
+      for (const unit of file.units) {
+        const entry = byName.get(unit.unit) ?? { name: unit.unit, attachments: [] };
+        const consultantPerson = people.find((p) => unit.consultant && nameKey(p.name) === nameKey(unit.consultant) && p.hint === 'consultant');
+        for (const junior of unit.juniors) {
+          const resident = people.find((p) => nameKey(p.name) === nameKey(junior) && p.hint === 'junior');
+          if (!resident || !consultantPerson) continue;
+          const key = `${resident.key}|${consultantPerson.key}`;
+          entry.attachments.push({ residentKey: resident.key, consultantKey: consultantPerson.key, end: attachmentEnds[key] ?? defaultEnd() });
+        }
+        for (const senior of unit.seniors) {
+          const resident = people.find((p) => nameKey(p.name) === nameKey(senior) && p.hint === 'senior');
+          if (!resident || !consultantPerson) continue;
+          const key = `${resident.key}|${consultantPerson.key}`;
+          entry.attachments.push({ residentKey: resident.key, consultantKey: consultantPerson.key, end: attachmentEnds[key] ?? defaultEnd() });
+        }
+        byName.set(unit.unit, entry);
+      }
+    }
+    return [...byName.values()];
+  }
+
+  function defaultEnd(): ISODate {
+    // The last day of the THIRD month after the latest import (April → 31 July).
+    // Only reachable once files are loaded, so latestMonth is set.
+    const thirdMonth = nextMonth(nextMonth(nextMonth(latestMonth!)));
+    return monthDates(thirdMonth).at(-1)!;
+  }
+
+  // The 'applied' stage renders the report and is not part of the nav.
+  const navStages: ('files' | 'slots' | 'doctors' | 'units' | 'summary')[] = ['files', 'slots', 'doctors', 'units', 'summary'];
+
+  return (
+    <Dialog open onClose={onClose}>
+      <div className="flex max-h-[85vh] w-[46rem] flex-col gap-3 overflow-y-auto">
+        <h3 className="text-lg font-medium">{t('importRota.heading')}</h3>
+        <nav aria-label={t('importRota.stagesNav')} className="flex flex-wrap gap-1 text-xs text-muted">
+          {navStages.map((s, i) => (
+            <span key={s} className={s === stage ? 'font-medium text-accent' : ''}>
+              {i + 1}. {t(`importRota.stage.${s}`)}
+            </span>
+          ))}
+        </nav>
+
+        {stage === 'files' && (
+          <div className="flex flex-col gap-3">
+            <label className="flex flex-col gap-1 text-start">
+              <span className="text-sm font-medium text-text">{t('importRota.files')}</span>
+              <input type="file" multiple accept=".xlsx" onChange={(e) => void loadFiles(e.target.files ?? new FileList())} className="text-sm" />
+            </label>
+            {error && <p className="text-sm text-hard">{error}</p>}
+            {files.length > 0 && (
+              <Table>
+                <tbody>
+                  {files.map((file) => (
+                    <tr key={file.fileName} className="border-b border-surface-2">
+                      <td className="p-2">{file.fileName}</td>
+                      <td className="p-2">{t('importRota.monthSummary', { month: file.rota.month, summary: monthLabel(file.rota) })}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </Table>
+            )}
+            {files.flatMap((file) =>
+              file.rota.warnings.map((warning) => (
+                <p key={`${file.fileName}-${warning}`} className="text-xs text-strict">
+                  {warning}
+                </p>
+              )),
+            )}
+            <div className="flex justify-end gap-2">
+              <Button variant="secondary" onClick={onClose}>
+                {t('importRota.cancel')}
+              </Button>
+              <Button disabled={files.length === 0} onClick={startReview}>
+                {t('importRota.continue')}
+              </Button>
+            </div>
+          </div>
+        )}
+
+        {stage === 'slots' && (
+          <div className="flex flex-col gap-3">
+            <p className="text-xs text-strict">{t('importRota.slotHoursWarning')}</p>
+            <Table>
+              <thead>
+                <tr className="border-b border-surface-2">
+                  <th className="p-2 text-start">{t('importRota.col.include')}</th>
+                  <th className="p-2 text-start">{t('importRota.col.slot')}</th>
+                  <th className="p-2 text-start">{t('setup.col.grade')}</th>
+                  <th className="p-2 text-start">{t('importRota.col.balance')}</th>
+                  <th className="p-2 text-start">{t('importRota.col.weekendBlock')}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {slotChoices.map((slot) => (
+                  <tr key={slot.header} className="border-b border-surface-2 align-top">
+                    <td className="p-2">
+                      <div className="flex flex-col gap-1">
+                        <Checkbox label="" checked={slot.include} onChange={(on: boolean) => patchSlot(slot.header, { include: on })} />
+                      </div>
+                    </td>
+                    <td className="p-2">
+                      <input
+                        value={slot.name}
+                        aria-label={t('importRota.slotName', { header: slot.header })}
+                        onChange={(e) => patchSlot(slot.header, { name: e.target.value })}
+                        className="w-40 rounded-md border border-surface-2 bg-surface px-2 py-1 text-sm text-text"
+                      />
+                      {slot.empty && <span className="block text-xs text-muted">{t('importRota.noNames')}</span>}
+                    </td>
+                    <td className="p-2">
+                      <div className="flex flex-col gap-1">
+                        <Select
+                          aria-label={t('importRota.gradeOf', { slot: slot.header })}
+                          value={slot.gradeId ?? ''}
+                          onChange={(e) => patchSlot(slot.header, { gradeId: e.target.value || undefined })}
+                          options={[{ value: '', label: t('importRota.grade.none') }, ...dept.grades.map((g) => ({ value: g.id, label: g.name }))]}
+                        />
+                        {!slot.gradeId && <Badge variant="strict">{t('importRota.check')}</Badge>}
+                      </div>
+                    </td>
+                    <td className="p-2">
+                      <Select
+                        aria-label={t('importRota.balanceOf', { slot: slot.header })}
+                        value={slot.balanceGroup ?? ''}
+                        onChange={(e) => patchSlot(slot.header, { balanceGroup: e.target.value || undefined })}
+                        options={[{ value: '', label: t('importRota.balance.none') }, { value: 'junior', label: 'junior' }]}
+                      />
+                    </td>
+                    <td className="p-2">
+                      <Checkbox
+                        label=""
+                        checked={!!slot.weekendBlock}
+                        onChange={(on: boolean) => patchSlot(slot.header, { weekendBlock: on })}
+                      />
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </Table>
+            <div className="flex justify-between">
+              <Button variant="secondary" onClick={() => setStage('files')}>
+                {t('importRota.back')}
+              </Button>
+              <Button onClick={() => setStage('doctors')}>{t('importRota.continue')}</Button>
+            </div>
+          </div>
+        )}
+
+        {stage === 'doctors' && (
+          <div className="flex flex-col gap-3">
+            <Checkbox label={t('importRota.restoreZero')} checked={restoreAll} onChange={setRestoreAll} />
+            <Table>
+              <thead>
+                <tr className="border-b border-surface-2">
+                  <th className="p-2 text-start">{t('setup.col.name')}</th>
+                  <th className="p-2 text-start">{t('setup.col.grade')}</th>
+                  <th className="p-2 text-start">{t('setup.col.phone')}</th>
+                  <th className="p-2 text-start">{t('importRota.col.unit')}</th>
+                  <th className="p-2 text-start">{t('importRota.col.calls')}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {people.map((person) => {
+                  const flagged = person.hint === 'unknown' || person.appearances === 0;
+                  const existing = dept.doctors.find(
+                    (doc) => nameKey(doc.name) === nameKey(person.name) && person.gradeId && doc.gradeId === person.gradeId,
+                  );
+                  return (
+                    <tr key={person.key} className="border-b border-surface-2 align-top">
+                      <td className="p-2">
+                        <input
+                          value={person.name}
+                          aria-label={t('importRota.nameOf', { person: person.key })}
+                          onChange={(e) => patchPerson(person.key, { name: e.target.value })}
+                          className="w-32 rounded-md border border-surface-2 bg-surface px-2 py-1 text-sm text-text"
+                        />
+                        {existing && <span className="block text-xs text-muted">{t('importRota.linked')}</span>}
+                        {flagged && <Badge variant="strict">{t('importRota.check')}</Badge>}
+                      </td>
+                      <td className="p-2">
+                        <Select
+                          aria-label={t('importRota.gradeOf', { slot: person.name })}
+                          value={person.gradeId ?? ''}
+                          onChange={(e) => patchPerson(person.key, { gradeId: e.target.value || undefined })}
+                          options={[{ value: '', label: t('importRota.grade.none') }, ...dept.grades.map((g) => ({ value: g.id, label: g.name }))]}
+                        />
+                      </td>
+                      <td className="p-2">
+                        <input
+                          value={person.phone ?? ''}
+                          aria-label={t('importRota.phoneOf', { person: person.name })}
+                          onChange={(e) => patchPerson(person.key, { phone: e.target.value.trim() || undefined })}
+                          className="w-28 rounded-md border border-surface-2 bg-surface px-2 py-1 text-sm text-text"
+                        />
+                      </td>
+                      <td className="p-2">
+                        <Select
+                          aria-label={t('importRota.unitOf', { person: person.name })}
+                          value={person.unitId ?? ''}
+                          onChange={(e) => patchPerson(person.key, { unitId: e.target.value || undefined })}
+                          options={[{ value: '', label: t('importRota.unit.none') }, ...dept.units.map((unit) => ({ value: unit.id, label: unit.name }))]}
+                        />
+                      </td>
+                      <td className="p-2">{person.appearances}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </Table>
+            {suggestions.length > 0 && (
+              <div className="flex flex-col gap-2">
+                <h4 className="text-sm font-medium">{t('importRota.merges')}</h4>
+                {suggestions.map((suggestion) => {
+                  const merged = people.find((p) => p.key === suggestion.merge)?.mergedIntoKey === suggestion.keep;
+                  return (
+                    <div key={suggestion.merge} className="flex flex-wrap items-center gap-2 text-sm">
+                      <span>{suggestion.reason}</span>
+                      {merged ? (
+                        <Badge variant="ok">{t('importRota.merged')}</Badge>
+                      ) : (
+                        <Button variant="secondary" onClick={() => patchPerson(suggestion.merge, { mergedIntoKey: suggestion.keep })}>
+                          {t('importRota.merge')}
+                        </Button>
+                      )}
+                      <Button variant="ghost" onClick={() => patchPerson(suggestion.merge, { mergedIntoKey: undefined })}>
+                        {t('importRota.keepSeparate')}
+                      </Button>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+            <div className="flex justify-between">
+              <Button variant="secondary" onClick={() => setStage('slots')}>
+                {t('importRota.back')}
+              </Button>
+              <Button onClick={() => setStage('units')}>{t('importRota.continue')}</Button>
+            </div>
+          </div>
+        )}
+
+        {stage === 'units' && (
+          <div className="flex flex-col gap-3">
+            {buildUnitPlan(files.map((f) => f.rota)).map((unit) => (
+              <Card key={unit.name} className="flex flex-col gap-2">
+                <h4 className="font-medium">{unit.name}</h4>
+                {unit.attachments.length === 0 ? (
+                  <p className="text-xs text-muted">{t('importRota.noAttachments')}</p>
+                ) : (
+                  unit.attachments.map((attachment) => {
+                    const resident = people.find((p) => p.key === attachment.residentKey);
+                    const consultant = people.find((p) => p.key === attachment.consultantKey);
+                    const key = `${attachment.residentKey}|${attachment.consultantKey}`;
+                    const notes = files
+                      .flatMap((f) => f.rota.units)
+                      .filter((unit2) => unit2.unit === unit.name)
+                      .flatMap((unit2) => unit2.notes);
+                    return (
+                      <div key={key} className="flex flex-wrap items-center gap-2 text-sm">
+                        <span>
+                          {resident?.name} → {consultant?.name}
+                        </span>
+                        <input
+                          type="date"
+                          value={attachment.end}
+                          aria-label={t('importRota.endOf', { resident: resident?.name ?? '' })}
+                          onChange={(e) => setAttachmentEnds((prev) => ({ ...prev, [key]: e.target.value as ISODate }))}
+                          className="rounded-md border border-surface-2 bg-surface px-2 py-1 text-sm text-text"
+                        />
+                        {notes.length > 0 && <span className="text-xs text-muted">{notes.join('; ')}</span>}
+                      </div>
+                    );
+                  })
+                )}
+              </Card>
+            ))}
+            <div className="flex justify-between">
+              <Button variant="secondary" onClick={() => setStage('doctors')}>
+                {t('importRota.back')}
+              </Button>
+              <Button onClick={() => setStage('summary')}>{t('importRota.continue')}</Button>
+            </div>
+          </div>
+        )}
+
+        {stage === 'summary' && (
+          <div className="flex flex-col gap-3">
+            <label className="flex flex-col gap-1 text-start">
+              <span className="text-sm font-medium text-text">{t('importRota.startScheduling')}</span>
+              <input
+                type="month"
+                value={firstMonth ?? ''}
+                onChange={(e) => setFirstMonth((e.target.value || null) as MonthKey | null)}
+                className="w-44 rounded-md border border-surface-2 bg-surface px-3 py-2 text-sm text-text"
+              />
+            </label>
+            <ul className="flex list-disc flex-col gap-1 ps-5 text-sm">
+              {files.map((file) => (
+                <li key={file.fileName}>
+                  {firstMonth && file.rota.month < firstMonth
+                    ? t('importRota.storedAsHistory', { month: file.rota.month })
+                    : t('importRota.storedAsPublished', { month: file.rota.month })}
+                </li>
+              ))}
+            </ul>
+            {files.some((file) => file.rota.header.organisation && file.rota.header.title) && (
+              <Checkbox
+                label={t('importRota.useHeading', {
+                  organisation: files.map((f) => f.rota.header.organisation).find(Boolean) ?? '',
+                  title: files.map((f) => f.rota.header.title).find(Boolean) ?? '',
+                })}
+                checked={useHeading}
+                onChange={setUseHeading}
+              />
+            )}
+            {files.some((file) => file.rota.signatures.length > 0) && (
+              <Checkbox
+                label={t('importRota.useSignatures', {
+                  n: files.reduce((sum, f) => sum + f.rota.signatures.length, 0),
+                })}
+                checked={useSignatures}
+                onChange={setUseSignatures}
+              />
+            )}
+            <div className="flex justify-between">
+              <Button variant="secondary" onClick={() => setStage('units')}>
+                {t('importRota.back')}
+              </Button>
+              <Button
+                disabled={!firstMonth}
+                onClick={() => {
+                  const converted = new Map(
+                    slotChoices.filter((slot) => slot.include).map((slot) => [slot, stripState(slot)] as const),
+                  );
+                  const warnings: string[] = [];
+                  updateRecord(activeId!, (r) => applyRotaImport(r, buildPlan(converted), warnings));
+                  // Show the apply warnings (skipped Attachments) instead of the
+                  // summary, so Confirm cannot fire a second time.
+                  setAppliedReports(warnings);
+                  setStage('applied');
+                }}
+              >
+                {t('importRota.confirm')}
+              </Button>
+            </div>
+          </div>
+        )}
+
+        {stage === 'applied' && appliedReports !== null && (
+          <div className="flex flex-col gap-2">
+            <p className="text-sm">{t('importRota.applied')}</p>
+            {appliedReports.map((report) => (
+              <p key={report} className="text-xs text-strict">
+                {report}
+              </p>
+            ))}
+            <div className="flex justify-end">
+              <Button
+                onClick={() => {
+                  navigate('/setup?step=slots');
+                  onClose();
+                }}
+              >
+                {t('importRota.continueToSlots')}
+              </Button>
+            </div>
+          </div>
+        )}
+      </div>
+    </Dialog>
+  );
+}
+
+/** Strips wizard-only fields so the choice matches ImportSlotChoice by identity. */
+function stripState(slot: SlotChoiceState): ImportSlotChoice {
+  const { header: _header, empty: _empty, cols: _cols, ...choice } = slot;
+  return choice;
+}

@@ -1,0 +1,226 @@
+/**
+ * Applying a reviewed rota import (plan 007 Step 4): one pure function that
+ * returns the new DepartmentRecord. Never writes imported Calls into
+ * `record.history` — monthInput() already counts earlier months' Calls, so
+ * writing them twice would double-count the Call Gap and fairness.
+ */
+import type { Call, ISODate, MonthKey } from '@rota/engine';
+import { monthDates } from '@rota/engine';
+import { nameKey } from '../names';
+import { personKey } from './identity';
+import type { GradeHint } from './parse';
+import type { DepartmentRecord, Revision } from '../../state/types';
+
+export interface SlotHours {
+  weekday: { start: string; hours: number };
+  weekend?: { start: string; hours: number };
+  holiday?: { start: string; hours: number };
+}
+
+export interface ImportSlotChoice {
+  /** The parsed column this choice came from; apply reads months' mapping instead. */
+  col?: number;
+  include: boolean;
+  name: string;
+  /** The parsed header's grade hint: the same key source collectPeople used. */
+  gradeHint?: GradeHint;
+  gradeId?: string;
+  hours: SlotHours;
+  balanceGroup?: string;
+  weekendBlock?: boolean;
+}
+
+export interface ImportPersonChoice {
+  key: string;
+  name: string;
+  hint: GradeHint;
+  gradeId?: string;
+  phone?: string;
+  unitId?: string;
+  /** Restores the leading 0 on 9-digit numbers starting with 5 (Saudi mobiles). */
+  restoreLeadingZero?: boolean;
+  /** When set, this person is the same as the target key and creates no Doctor. */
+  mergedIntoKey?: string;
+}
+
+export interface ImportAttachmentChoice {
+  residentKey: string;
+  consultantKey: string;
+  end: ISODate;
+}
+
+export interface ImportUnitChoice {
+  name: string;
+  attachments: ImportAttachmentChoice[];
+}
+
+export interface ImportMonthChoice {
+  month: MonthKey;
+  fileName: string;
+  revisionLabel?: string;
+  revisionDate?: ISODate;
+  /** The parsed data rows, carried from the parser. */
+  rows: { date: ISODate; names: (string | null)[] }[];
+  /** Which reviewed Slot each parsed column maps to (included ones only). */
+  slotChoices: { col: number; slot: ImportSlotChoice }[];
+}
+
+export interface ImportPlan {
+  slots: ImportSlotChoice[];
+  people: ImportPersonChoice[];
+  units: ImportUnitChoice[];
+  months: ImportMonthChoice[];
+  firstMonth: MonthKey;
+  heading?: { organisation: string; title: string };
+  signatures?: { name: string; title: string }[];
+}
+
+/**
+ * Applies the plan. Warnings (skipped attachments, unresolvable names) are
+ * appended to the optional `warnings` array so the caller can show them.
+ */
+export function applyRotaImport(record: DepartmentRecord, plan: ImportPlan, warnings: string[] = []): DepartmentRecord {
+  const resolvedIds = new Map<string, string>();
+
+  function resolveId(key: string): string | undefined {
+    const seen = new Set<string>();
+    let current: ImportPersonChoice | undefined = plan.people.find((p) => p.key === key);
+    while (current?.mergedIntoKey && !seen.has(current.key)) {
+      seen.add(current.key);
+      current = plan.people.find((p) => p.key === current!.mergedIntoKey);
+    }
+    if (!current) return undefined;
+    return resolvedIds.get(current.key);
+  }
+
+  // Doctors: link existing ones by personKey (name + Grade), create the rest.
+  const doctors = [...record.department.doctors];
+  for (const person of plan.people) {
+    const targetKey = person.mergedIntoKey ?? person.key;
+    if (person.mergedIntoKey) continue; // merges resolve through their target
+    const fallbackGradeId = record.department.grades[0]!.id;
+    const existing = doctors.find(
+      (doc) =>
+        nameKey(doc.name) === nameKey(person.name) &&
+        doc.gradeId === (person.gradeId !== undefined ? person.gradeId : fallbackGradeId),
+    );
+    if (existing) {
+      resolvedIds.set(targetKey, existing.id);
+      continue;
+    }
+    const phone = person.phone && person.restoreLeadingZero && /^5\d{8}$/.test(person.phone) ? `0${person.phone}` : person.phone;
+    const id = crypto.randomUUID();
+    resolvedIds.set(targetKey, id);
+    doctors.push({
+      id,
+      name: person.name,
+      gradeId: person.gradeId ?? fallbackGradeId,
+      ...(phone ? { phone } : {}),
+      ...(person.unitId ? { unitId: person.unitId } : {}),
+    });
+  }
+
+  // Slots: append included ones in header order, skipping existing names.
+  const slots = [...record.department.slots];
+  const slotIds = new Map<ImportSlotChoice, string>();
+  for (const slot of plan.slots) {
+    if (!slot.include) continue;
+    const existing = slots.find((s) => nameKey(s.name) === nameKey(slot.name));
+    if (existing) {
+      slotIds.set(slot, existing.id);
+      continue;
+    }
+    const id = crypto.randomUUID();
+    slotIds.set(slot, id);
+    slots.push({
+      id,
+      name: slot.name,
+      gradeIds: slot.gradeId ? [slot.gradeId] : [],
+      hours: slot.hours,
+      ...(slot.balanceGroup ? { balanceGroup: slot.balanceGroup } : {}),
+      ...(slot.weekendBlock ? { weekendBlock: true } : {}),
+    });
+  }
+
+  // Units: add missing ones, matched by name.
+  const units = [...record.department.units];
+  const unitIds = new Map(units.map((unit) => [unit.name.toLowerCase(), unit.id]));
+  for (const unit of plan.units) {
+    if (unitIds.has(unit.name.toLowerCase())) continue;
+    const id = crypto.randomUUID();
+    unitIds.set(unit.name.toLowerCase(), id);
+    units.push({ id, name: unit.name });
+  }
+
+  // Attachments: from the first day of the earliest imported month to the
+  // chosen end. Skip overlaps and unknown people, with a warning each.
+  const attachments = [...record.department.attachments];
+  const from = plan.months.length
+    ? plan.months.flatMap((m) => monthDates(m.month)).sort()[0]!
+    : (plan.firstMonth + '-01' as ISODate);
+  for (const unit of plan.units) {
+    for (const attachment of unit.attachments) {
+      const residentId = resolveId(attachment.residentKey);
+      const consultantId = resolveId(attachment.consultantKey);
+      if (!residentId || !consultantId) {
+        warnings.push('An Attachment was skipped because its resident or consultant is not among the imported Doctors.');
+        continue;
+      }
+      const overlaps = attachments.some(
+        (existing) => existing.residentId === residentId && existing.consultantId === consultantId && existing.from <= attachment.end && existing.to >= from,
+      );
+      if (overlaps) {
+        warnings.push('An Attachment was skipped because the resident already has an overlapping Attachment with this consultant.');
+        continue;
+      }
+      attachments.push({ residentId, consultantId, from, to: attachment.end });
+    }
+  }
+
+  // Months: one Call per non-blank cell of an included Slot column.
+  const months = { ...record.months };
+  for (const month of plan.months) {
+    const calls: Call[] = [];
+    for (const row of month.rows) {
+      for (const { col, slot } of month.slotChoices) {
+        const name = row.names[col] ?? null;
+        if (!name) continue;
+        // Key Calls with the parsed header hint — the same source collectPeople
+        // used — not with the reviewed Grade's name.
+        const key = personKey(name, slot.gradeHint ?? 'unknown');
+        const doctorId = resolveId(key) ?? resolveId(personKey(name, 'unknown'));
+        if (!doctorId) {
+          warnings.push(`${row.date}: "${name}" could not be matched to a Doctor and was skipped.`);
+          continue;
+        }
+        calls.push({ date: row.date, slotId: slotIds.get(slot)!, doctorId });
+      }
+    }
+    const number = Number(month.revisionLabel?.match(/(\d+)/)?.[1] ?? 0);
+    const revision: Revision = {
+      number,
+      publishedAt: month.revisionDate ? `${month.revisionDate}T12:00:00` : new Date().toISOString(),
+      calls,
+      changes: [],
+      importedFrom: month.fileName,
+    };
+    months[month.month] = { month: month.month, draft: calls, pinned: [], revisions: [revision] };
+  }
+
+  return {
+    ...record,
+    department: { ...record.department, slots, doctors, units, attachments },
+    months,
+    firstMonth: plan.firstMonth,
+    exportLayout: plan.heading
+      ? {
+          ...record.exportLayout,
+          organisation: plan.heading.organisation,
+          title: plan.heading.title,
+          ...(plan.signatures ? { signatures: plan.signatures } : {}),
+        }
+      : record.exportLayout,
+  };
+}
+
+

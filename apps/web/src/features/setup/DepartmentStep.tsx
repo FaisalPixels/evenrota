@@ -3,6 +3,7 @@ import { genericPreset, saudiScfhsPreset } from '@rota/engine';
 import type { Grade, Preset } from '@rota/engine';
 import { t } from '../../i18n';
 import { Button, Card, Dialog, Field, Select } from '../../ui';
+import { ImportRotaWizard } from '../import-rota/ImportRotaWizard';
 import { useDepartmentEditor } from './useDepartment';
 import { UNIT_LABELS, unitLabel } from './labels';
 import { Checkbox, WeekdayPicker } from './WeekdayPicker';
@@ -33,6 +34,7 @@ export function DepartmentStep() {
   const { record, dept, update, updateRecord } = useDepartmentEditor();
   const [newGradeName, setNewGradeName] = useState('');
   const [reapplyOpen, setReapplyOpen] = useState(false);
+  const [importRotaOpen, setImportRotaOpen] = useState(false);
 
   if (!record || !dept) return null;
 
@@ -67,6 +69,7 @@ export function DepartmentStep() {
 
   return (
     <div className="flex flex-col gap-6">
+      {importRotaOpen && <ImportRotaWizard onClose={() => setImportRotaOpen(false)} />}
       <Card className="flex flex-col gap-4">
         <Field
           label={t('setup.department.name')}
@@ -78,6 +81,9 @@ export function DepartmentStep() {
           <Field label={t('setup.department.preset')} value={presetName(record.presetId)} readOnly />
           <Button variant="secondary" onClick={() => setReapplyOpen(true)}>
             {t('setup.department.reapply')}
+          </Button>
+          <Button variant="secondary" onClick={() => setImportRotaOpen(true)}>
+            {t('importRota.button')}
           </Button>
         </div>
 

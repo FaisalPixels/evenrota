@@ -1,0 +1,309 @@
+/**
+ * The source-independent rota parser (plan 007). Plan 008 turns a PDF into
+ * the same grid plus extraLines and reuses this file unchanged.
+ */
+import type { ISODate, MonthKey } from '@rota/engine';
+import { fromDayNumber, monthOf, toDayNumber } from '@rota/engine';
+import { asciiDigits, cleanName, looksLikeName, normalisePhone } from '../names';
+
+export type GradeHint = 'consultant' | 'assistant' | 'senior' | 'junior' | 'unknown';
+
+export interface SlotColumn {
+  col: number;
+  header: string;
+  gradeHint: GradeHint;
+  empty: boolean;
+}
+
+export interface ParsedRota {
+  month: MonthKey;
+  slotColumns: SlotColumn[];
+  rows: { date: ISODate; names: (string | null)[] }[];
+  contacts: { name: string; phone?: string; section?: GradeHint }[];
+  units: { unit: string; consultant?: string; assistant: string[]; seniors: string[]; juniors: string[]; notes: string[] }[];
+  header: { organisation?: string; title?: string; revisionLabel?: string; revisionDate?: ISODate };
+  signatures: { name: string; title: string }[];
+  warnings: string[];
+}
+
+const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
+
+function gradeHintOf(header: string): GradeHint {
+  const text = header.toLowerCase();
+  // "Assitant Consultant" and "Specialists" must not read as consultant.
+  if (/assi|asst|specialist/.test(text)) return 'assistant';
+  if (/consult/.test(text)) return 'consultant';
+  if (/senior/.test(text)) return 'senior';
+  if (/jun|jon/.test(text)) return 'junior';
+  return 'unknown';
+}
+
+/** Dates the parser accepts, per the plan. Unknown shapes give null. */
+export function parseDateCell(cell: string, warnings: string[]): ISODate | null {
+  const text = asciiDigits(cell.trim());
+  if (!text) return null;
+  if (/^\d{4}-\d{2}-\d{2}$/.test(text)) return text as ISODate;
+  if (/^\d{4,5}$/.test(text)) {
+    const serial = Number(text);
+    if (serial >= 20000 && serial <= 80000) return fromDayNumber(toDayNumber('1899-12-30') + serial);
+  }
+  const dMonY = text.match(/^(\d{1,2})-([A-Za-z]{3,})-(\d{2}|\d{4})$/);
+  if (dMonY) {
+    const month = MONTHS.findIndex((m) => m === dMonY[2]!.slice(0, 3).toLowerCase()) + 1;
+    if (month > 0) {
+      const year = Number(dMonY[3]) < 100 ? 2000 + Number(dMonY[3]) : Number(dMonY[3]);
+      return `${year}-${String(month).padStart(2, '0')}-${String(Number(dMonY[1])).padStart(2, '0')}`;
+    }
+  }
+  const dmy = text.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+  if (dmy) {
+    const day = Number(dmy[1]);
+    const month = Number(dmy[2]);
+    if (day <= 12 && month <= 12) warnings.push(`"${text}" could be day/month or month/day; read as day/month.`);
+    return `${dmy[3]}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+  }
+  return null;
+}
+
+function sectionHint(cell: string): GradeHint | null {
+  const text = cell.trim().toLowerCase();
+  if (/^consultant$/.test(text)) return 'consultant';
+  if (/^specialist$/.test(text)) return 'assistant';
+  if (/^senior resident$/.test(text)) return 'senior';
+  if (/^junior resident$/.test(text)) return 'junior';
+  return null;
+}
+
+interface ContactPair {
+  nameCol: number;
+  phoneCol: number;
+}
+
+function findHeaderRow(grid: string[][]): number {
+  return grid.findIndex((row) => {
+    const dateCol = row.findIndex((cell) => /^date$/i.test(cell.trim()));
+    if (dateCol === -1) return false;
+    return row.slice(dateCol + 1).some((cell) => /^day$/i.test(cell.trim()));
+  });
+}
+
+function findContactPairs(grid: string[][]): { row: number; pairs: ContactPair[] } {
+  for (let r = 0; r < grid.length; r++) {
+    const pairs: ContactPair[] = [];
+    for (let c = 0; c < grid[r]!.length - 1; c++) {
+      if (/^name$/i.test(grid[r]![c]!.trim()) && /^(mobile|phone)$/i.test(grid[r]![c + 1]!.trim())) {
+        pairs.push({ nameCol: c, phoneCol: c + 1 });
+      }
+    }
+    if (pairs.length) return { row: r, pairs };
+  }
+  return { row: -1, pairs: [] };
+}
+
+function readContacts(grid: string[][], startRow: number, pairs: ContactPair[]): ParsedRota['contacts'] {
+  const contacts: ParsedRota['contacts'] = [];
+  const sections: (GradeHint | null)[] = pairs.map(() => null);
+  const firstCol = Math.min(...pairs.map((p) => p.nameCol));
+  for (let r = startRow + 1; r < grid.length; r++) {
+    const row = grid[r]!;
+    const blockText = row.slice(firstCol).join(' ');
+    if (/units distribution/i.test(blockText)) break;
+    // Section labels: a pair's own cell wins; a merged-wide label left of the
+    // pair (blank slaves read empty) covers it too. Labels persist downward.
+    const labelsInRow = new Map<number, GradeHint>();
+    for (let c = firstCol; c < row.length; c++) {
+      const hint = sectionHint(row[c] ?? '');
+      if (hint) labelsInRow.set(c, hint);
+    }
+    pairs.forEach((pair, i) => {
+      const own = labelsInRow.get(pair.nameCol);
+      if (own) {
+        sections[i] = own;
+        return;
+      }
+      const nearestLeft = [...labelsInRow.entries()]
+        .filter(([col]) => col < pair.nameCol)
+        .sort((a, b) => b[0] - a[0])[0];
+      if (nearestLeft) sections[i] = nearestLeft[1];
+    });
+    pairs.forEach((pair, i) => {
+      const rawName = (row[pair.nameCol] ?? '').trim();
+      const rawPhone = (row[pair.phoneCol] ?? '').trim();
+      if (!rawName && !rawPhone) return;
+      if (!looksLikeName(rawName)) return; // header words and section labels
+      contacts.push({ name: cleanName(rawName), phone: normalisePhone(rawPhone) || undefined, section: sections[i] ?? undefined });
+    });
+  }
+  return contacts;
+}
+
+function findUnitsHeaderRow(grid: string[][]): number {
+  return grid.findIndex((row) => {
+    const unitCol = row.findIndex((cell) => /^units?$/i.test(cell.trim()));
+    if (unitCol === -1) return false;
+    return row.slice(unitCol + 1).some((cell) => /^consultant$/i.test(cell.trim()));
+  });
+}
+
+/** "Hazim OR" → name "Hazim" with the note "Hazim: OR"; cells split on "/". */
+function readPeopleCell(cell: string, notes: string[]): string[] {
+  return cell
+    .split('/')
+    .map((token) => token.trim())
+    .filter(Boolean)
+    .map((token) => {
+      const withNote = token.match(/^(.*?)\s+(OR|OPD)$/i);
+      if (withNote) {
+        notes.push(`${withNote[1]}: ${withNote[2]!.toUpperCase()}`);
+        return withNote[1]!;
+      }
+      return token;
+    });
+}
+
+function readUnits(grid: string[][], headerRow: number): ParsedRota['units'] {
+  const header = grid[headerRow]!;
+  const unitCol = header.findIndex((cell) => /^units?$/i.test(cell.trim()));
+  const consultantCol = header.findIndex((cell) => /^consultant$/i.test(cell.trim()));
+  const assistantCol = header.findIndex((cell) => /assi|a\.?\s?consultant|specialist/i.test(cell.trim()) && cell.trim() !== '');
+  const seniorCol = header.findIndex((cell) => /senior/i.test(cell.trim()));
+  const juniorCol = header.findIndex((cell) => /jun|jon/i.test(cell.trim()));
+  const units: ParsedRota['units'] = [];
+  for (let r = headerRow + 1; r < grid.length; r++) {
+    const row = grid[r]!;
+    const unitName = (row[unitCol] ?? '').trim();
+    if (!unitName && units.length === 0) continue;
+    if (!unitName && row.every((cell) => !cell.trim())) break;
+    const notes: string[] = [];
+    const entry = {
+      unit: unitName || units[units.length - 1]!.unit,
+      consultant: consultantCol >= 0 ? cleanName((row[consultantCol] ?? '').trim()) || undefined : undefined,
+      assistant: assistantCol >= 0 ? readPeopleCell(row[assistantCol] ?? '', notes) : [],
+      seniors: seniorCol >= 0 ? readPeopleCell(row[seniorCol] ?? '', notes) : [],
+      juniors: juniorCol >= 0 ? readPeopleCell(row[juniorCol] ?? '', notes) : [],
+      notes,
+    };
+    const last = units[units.length - 1];
+    if (!unitName && last) {
+      // Continuation row: the people join the Unit above.
+      last.assistant.push(...entry.assistant);
+      last.seniors.push(...entry.seniors);
+      last.juniors.push(...entry.juniors);
+      last.notes.push(...entry.notes);
+      if (entry.consultant) last.consultant = entry.consultant;
+    } else {
+      units.push(entry);
+    }
+  }
+  return units;
+}
+
+function isAllCapsText(line: string): boolean {
+  const text = line.trim();
+  return text.length >= 4 && text === text.toUpperCase() && !/\d/.test(text) && /\p{L}/u.test(text);
+}
+
+function readHeaderLines(lines: string[]): ParsedRota['header'] {
+  const header: ParsedRota['header'] = {};
+  let seenTitle = false;
+  for (const line of lines) {
+    const text = line.trim();
+    if (!text) continue;
+    const revision = text.match(/(\d+)(?:st|nd|rd|th)\s+revis/i);
+    if (revision) {
+      header.revisionLabel = `${revision[1]}${/1$/.test(revision[1]!) ? 'st' : /2$/.test(revision[1]!) ? 'nd' : /3$/.test(revision[1]!) ? 'rd' : 'th'} revise`;
+      const nearby = text.match(/(\d{2})\/(\d{2})\/(\d{4})/);
+      if (nearby) header.revisionDate = `${nearby[3]}-${nearby[2]}-${nearby[1]}`;
+      continue;
+    }
+    const date = text.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+    if (date && header.revisionLabel && !header.revisionDate) {
+      header.revisionDate = `${date[3]}-${date[2]}-${date[1]}`;
+      continue;
+    }
+    if (!seenTitle && /rota/i.test(text)) {
+      header.title = text;
+      seenTitle = true;
+      continue;
+    }
+    if (!header.organisation && !seenTitle && isAllCapsText(text)) {
+      header.organisation = text;
+    }
+  }
+  return header;
+}
+
+function readSignatures(lines: string[]): ParsedRota['signatures'] {
+  const signatures: ParsedRota['signatures'] = [];
+  for (let i = 0; i < lines.length; i++) {
+    const text = lines[i]!.trim();
+    if (/^dr/i.test(text)) {
+      const title = lines
+        .slice(i + 1)
+        .map((l) => l.trim())
+        .find(Boolean);
+      if (title) signatures.push({ name: cleanName(text), title });
+    }
+  }
+  return signatures;
+}
+
+export function parseRotaGrid(grid: string[][], extraLines: { top: string[]; bottom: string[] } = { top: [], bottom: [] }): ParsedRota {
+  const warnings: string[] = [];
+  const headerRow = findHeaderRow(grid);
+
+  let slotColumns: SlotColumn[] = [];
+  let rows: ParsedRota['rows'] = [];
+  let contacts: ParsedRota['contacts'] = [];
+  let units: ParsedRota['units'] = [];
+  let belowTables: string[] = [];
+
+  if (headerRow >= 0) {
+    const headerCells = grid[headerRow]!;
+    const dayCol = headerCells.findIndex((cell) => /^day$/i.test(cell.trim()));
+    let col = dayCol + 1;
+    while (col < headerCells.length) {
+      const text = (headerCells[col] ?? '').trim();
+      if (!text) break; // first fully empty column
+      if (/^name$/i.test(text)) break; // contact list starts
+      slotColumns.push({ col, header: text, gradeHint: gradeHintOf(text), empty: true });
+      col += 1;
+    }
+
+    grid.slice(headerRow + 1).forEach((row) => {
+      const date = parseDateCell(row[0] ?? '', warnings);
+      if (!date) return;
+      const names = slotColumns.map((slot) => {
+        const value = (row[slot.col] ?? '').trim();
+        if (value) slot.empty = false;
+        return value || null;
+      });
+      rows.push({ date, names });
+    });
+
+    const contactBlock = findContactPairs(grid);
+    if (contactBlock.row >= 0) contacts = readContacts(grid, contactBlock.row, contactBlock.pairs);
+
+    const unitsHeaderRow = findUnitsHeaderRow(grid);
+    if (unitsHeaderRow >= 0) {
+      units = readUnits(grid, unitsHeaderRow);
+      belowTables = grid
+        .slice(unitsHeaderRow + units.length + 1)
+        .flatMap((row) => row.filter((cell) => cell.trim()));
+    }
+  }
+
+  const topLines = [
+    ...grid.slice(0, Math.max(headerRow, 0)).flatMap((row) => row.filter((cell) => cell.trim())),
+    ...extraLines.top,
+  ];
+  const header = readHeaderLines(topLines);
+  const signatures = readSignatures([...belowTables, ...extraLines.bottom]);
+
+  const counts = new Map<MonthKey, number>();
+  for (const row of rows) counts.set(monthOf(row.date), (counts.get(monthOf(row.date)) ?? 0) + 1);
+  const month =
+    [...counts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? ((extraLines.top.find((l) => /\b(19|20)\d{2}\b/.test(l))?.match(/\b(19|20)\d{2}\b/)?.[1] ?? '0000-00') as MonthKey);
+
+  return { month, slotColumns, rows, contacts, units, header, signatures, warnings };
+}
