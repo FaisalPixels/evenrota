@@ -13,7 +13,7 @@ import {
 // Synthetic identities only — no real value may ever appear in this suite.
 const NAMES = buildNameEntries(['Hisham Albalawi', 'F. Qasemi', 'Amal', 'Nadia S']);
 const IDS = buildIdEntries(['c-hisham', 'j-f-qasemi']);
-const PHONES = buildPhoneEntries(['0500000001']);
+const PHONES = buildPhoneEntries(['0512345678']);
 
 describe('name matching', () => {
   it('hits case, spacing and punctuation variants on token boundaries', () => {
@@ -65,19 +65,19 @@ describe('id matching', () => {
 
 describe('phone matching', () => {
   it('hits with and without the leading zero', () => {
-    expect(matchPhones('call 0500000001 now', PHONES)).toEqual([0]);
-    expect(matchPhones('stored as 0500000001', PHONES)).toEqual([0]);
+    expect(matchPhones('call 0512345678 now', PHONES)).toEqual([0]);
+    expect(matchPhones('stored as 512345678', PHONES)).toEqual([0]);
   });
 
   it('hits the +966 form and both Arabic digit families', () => {
-    expect(matchPhones('0500000001', PHONES)).toEqual([0]);
-    expect(matchPhones('0500000001', PHONES)).toEqual([0]);
-    expect(matchPhones('0500000001', PHONES)).toEqual([0]);
+    expect(matchPhones('+966 51 234 5678', PHONES)).toEqual([0]);
+    expect(matchPhones('٠٥١٢٣٤٥٦٧٨', PHONES)).toEqual([0]);
+    expect(matchPhones('۰۵۱۲۳۴۵۶۷۸', PHONES)).toEqual([0]);
   });
 
   it('does not hit dates or other digit runs', () => {
     expect(matchPhones('on 2026-04-01 and serial 46113', PHONES)).toEqual([]);
-    expect(matchPhones('invoice 15425485550', PHONES)).toEqual([]);
+    expect(matchPhones('invoice 15123456780', PHONES)).toEqual([]);
   });
 });
 
@@ -88,7 +88,7 @@ describe('report discipline', () => {
       { category: 'phone', path: 'docs/x.md', count: 1 },
     ];
     const report = formatReport(hits, '12 tracked files');
-    for (const term of ['Hisham', 'Albalawi', 'Qasemi', 'Amal', 'Nadia', '0500000001', 'c-hisham']) {
+    for (const term of ['Hisham', 'Albalawi', 'Qasemi', 'Amal', 'Nadia', '0512345678', 'c-hisham']) {
       expect(report).not.toContain(term);
     }
     expect(report).toContain('name\t3\tdocs/x.md');

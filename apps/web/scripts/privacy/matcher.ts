@@ -155,7 +155,7 @@ function phoneKey(digits: string): string {
 
 export function matchPhones(line: string, entries: PhoneEntry[]): number[] {
   const byDigits = new Map(entries.map((e, i) => [phoneKey(e.digits), i] as const));
-  // Separators inside a number ("0500000001") must not split the run.
+  // Separators inside a number ("+966 51 234 5678") must not split the run.
   const text = asciiDigits(line).replace(/(?<=\d)[\s-]+(?=\d)/g, '');
   const hits = new Set<number>();
   for (const m of text.matchAll(/\d{7,15}/g)) {
