@@ -1,6 +1,6 @@
 import { Link, useParams } from 'react-router';
 import { t } from '../i18n';
-import { Tabs } from '../ui';
+import { Tabs, Button } from '../ui';
 import { useActiveRecord } from '../state/store';
 import type { MonthKey } from '@rota/engine';
 import { monthTitle, shiftMonth } from '../features/inputs/months';
@@ -54,6 +54,12 @@ export function InputsPage() {
           { id: 'deadlines', label: t('inputs.tab.deadlines'), content: <DeadlinesPanel record={record} month={mk} /> },
         ]}
       />
+
+      <div>
+        <Link to={`/rota/${mk}`}>
+          <Button>{t('inputs.goToRota', { month: monthTitle(mk) })}</Button>
+        </Link>
+      </div>
     </div>
   );
 }
