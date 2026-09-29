@@ -135,6 +135,30 @@ describe('parseRotaGrid', () => {
     expect(result.warnings.filter((w) => w.includes('no dated rows'))).toHaveLength(1);
   });
 
+  it('gives a null month for empty or header-only input instead of inventing one', () => {
+    expect(parseRotaGrid([]).month).toBeNull();
+    const headerOnly = parseRotaGrid([['Date', 'Day', 'Consultant '], [EMPTY, EMPTY, EMPTY]]);
+    expect(headerOnly.month).toBeNull();
+    // A year line in the page text must not become a century month.
+    const yearOnly = parseRotaGrid([['Date', 'Day', 'Consultant '], [EMPTY, EMPTY, EMPTY]], {
+      top: ['GENERAL SURGERY ROTA 2026'],
+      bottom: [],
+    });
+    expect(yearOnly.month).toBeNull();
+  });
+
+  it('warns once per file for repeated ambiguous day/month dates', () => {
+    const result = parseRotaGrid([
+      ['Date', 'Day', 'Consultant '],
+      ['3/4/2026', 'Fri', 'Dr Test'],
+      ['4/5/2026', 'Sat', 'Dr Other'],
+      ['5/6/2026', 'Sun', 'Dr Third'],
+    ]);
+    // The day/month interpretation itself is retained.
+    expect(result.rows.map((r) => r.date)).toEqual(['2026-04-03', '2026-05-04', '2026-06-05']);
+    expect(result.warnings.filter((w) => /day\/month/i.test(w))).toHaveLength(1);
+  });
+
   it('reads header lines and signatures from extraLines', () => {
     expect(parsed.header).toEqual({ organisation: 'DAMMAM HEALTH NETWORK', title: 'GENERAL SURGERY ROTA', revisionLabel: '1st revise', revisionDate: '2026-05-04' });
     expect(parsed.signatures).toEqual([

@@ -17,7 +17,8 @@ type Stage = 'files' | 'slots' | 'doctors' | 'units' | 'summary' | 'applied';
 
 interface FileState {
   fileName: string;
-  rota: ParsedRota;
+  /** Accepted files always carry a month: a sheet without one is rejected at load (F8). */
+  rota: ParsedRota & { month: MonthKey };
 }
 
 /** One failing file, never a library stack: the message names the file. */
@@ -108,13 +109,13 @@ export function ImportRotaWizard({ onClose }: { onClose(): void }) {
   const latestMonth = monthsFound.slice().sort().at(-1);
   const suggestedFirstMonth: MonthKey | null = latestMonth ? nextMonth(latestMonth) : null;
 
-  function monthCalls(rota: ParsedRota): number {
+  function monthCalls(rota: FileState['rota']): number {
     // The label describes what will be imported: the month's own rows only.
     const spill = spillSet(rota);
     return rota.rows.reduce((sum, row) => (spill.has(row) ? sum : sum + row.names.filter(Boolean).length), 0);
   }
 
-  function monthLabel(rota: ParsedRota): string {
+  function monthLabel(rota: FileState['rota']): string {
     return `${monthDates(rota.month).length} days, ${monthCalls(rota)} Calls`;
   }
 
@@ -144,12 +145,12 @@ export function ImportRotaWizard({ onClose }: { onClose(): void }) {
             errors.push({ fileName, message: t('importRota.warning.noDatedRows') });
             return;
           }
-          if (rota.slotColumns.length === 0) return;
+          if (rota.slotColumns.length === 0 || rota.month === null) return;
           if (monthsFound.includes(rota.month) || next.some((f) => f.rota.month === rota.month)) {
             errors.push({ fileName, message: t('importRota.duplicateMonth', { month: rota.month, name: fileName }) });
             return;
           }
-          next.push({ fileName, rota });
+          next.push({ fileName, rota: { ...rota, month: rota.month } });
         });
       }
       if (next.length) setFiles((prev) => [...prev, ...next]);
@@ -357,16 +358,18 @@ export function ImportRotaWizard({ onClose }: { onClose(): void }) {
               </Table>
             )}
             {files.flatMap((file) =>
-              file.rota.warnings.map((warning) => (
-                <p key={`${file.fileName}-${warning}`} className="text-xs text-strict">
+              file.rota.warnings.map((warning, ordinal) => (
+                // Per-file warning keys use file identity + ordinal, never the
+                // message text (F8).
+                <p key={`${file.fileName}-${ordinal}`} className="text-xs text-strict">
                   {warning}
                 </p>
               )),
             )}
             {files
               .filter((file) => spillRows(file.rota).length > 0)
-              .map((file) => (
-                <p key={`${file.fileName}-spill`} className="text-xs text-strict">
+              .map((file, ordinal) => (
+                <p key={`${file.fileName}-spill-${ordinal}`} className="text-xs text-strict">
                   {t('importRota.rowsOutside', { n: spillRows(file.rota).length, month: file.rota.month })}
                 </p>
               ))}
@@ -698,8 +701,9 @@ export function ImportRotaWizard({ onClose }: { onClose(): void }) {
         {stage === 'applied' && appliedReports !== null && (
           <div className="flex flex-col gap-2">
             <p className="text-sm">{t('importRota.applied')}</p>
-            {appliedReports.map((report) => (
-              <p key={report} className="text-xs text-strict">
+            {appliedReports.map((report, ordinal) => (
+              // Applied messages key by ordinal, never the text alone (F8).
+              <p key={ordinal} className="text-xs text-strict">
                 {report}
               </p>
             ))}

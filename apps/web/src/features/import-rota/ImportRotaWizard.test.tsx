@@ -1,9 +1,14 @@
-import { beforeAll, describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
 import ExcelJS from 'exceljs';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { routes } from '../../routes';
 import { useAppStore } from '../../state/store';
+
+function dialogButton(name: string): HTMLButtonElement {
+  // The app shell has its own buttons; the wizard lives in its dialog.
+  return within(screen.getByRole('dialog')).getByRole('button', { name }) as HTMLButtonElement;
+}
 
 beforeAll(() => {
   if (!HTMLDialogElement.prototype.showModal) {
@@ -34,15 +39,17 @@ function chooseFiles(files: File[]) {
   fireEvent.change(input);
 }
 
-/** A small valid April 2026 workbook the parser accepts. */
-async function goodFile(name: string, spill = false): Promise<File> {
+/** A small valid 2026 workbook the parser accepts; April or May, with optional spill rows. */
+async function goodFile(name: string, spill = false, month: 'april' | 'may' = 'april'): Promise<File> {
   const workbook = new ExcelJS.Workbook();
-  const sheet = workbook.addWorksheet('APRIL 2026');
+  const sheet = workbook.addWorksheet(month === 'april' ? 'APRIL 2026' : 'MAY 2026');
   sheet.addRow(['Date', 'Day', 'Consultant ', 'Senior ']);
-  for (let day = 1; day <= 30; day++) sheet.addRow([46112 + day, 'Wed', day % 2 ? 'Dr Test' : 'Dr Other', 'Dr Third']);
+  const firstSerial = month === 'april' ? 46113 : 46143;
+  const days = month === 'april' ? 30 : 31;
+  for (let day = 1; day <= days; day++) sheet.addRow([firstSerial - 1 + day, 'Wed', day % 2 ? 'Dr Test' : 'Dr Other', 'Dr Third']);
   if (spill) {
-    sheet.addRow(['2026-03-31', 'Tue', 'Dr Test', 'Dr Third']);
-    sheet.addRow(['2026-05-01', 'Fri', 'Dr Other', 'Dr Third']);
+    sheet.addRow([month === 'april' ? '2026-03-31' : '2026-04-30', 'Tue', 'Dr Test', 'Dr Third']);
+    sheet.addRow([month === 'april' ? '2026-05-01' : '2026-06-01', 'Fri', 'Dr Other', 'Dr Third']);
   }
   const buffer = (await workbook.xlsx.writeBuffer()) as ArrayBuffer;
   return new File([buffer], name, { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
@@ -119,6 +126,28 @@ describe('ImportRotaWizard file loading', () => {
     fireEvent.click(dialog.getByRole('button', { name: 'Continue' }));
     await screen.findByLabelText('Start scheduling in');
     expect((dialog.getByRole('button', { name: 'Confirm import' }) as HTMLButtonElement).disabled).toBe(false);
+  });
+
+  it('renders both applied spill warnings without a React key collision', async () => {
+    const consoleErrors: unknown[][] = [];
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    try {
+      await openWizard();
+      chooseFiles([await goodFile('april.xlsx', true), await goodFile('may.xlsx', true, 'may')]);
+      await screen.findByText(/2026-04:/);
+      fireEvent.click(dialogButton('Continue')); // files → slots
+      await within(screen.getByRole('dialog')).findByText(/Check the Call Hours/);
+      fireEvent.click(dialogButton('Continue')); // slots → doctors
+      fireEvent.click(dialogButton('Continue')); // doctors → units
+      fireEvent.click(dialogButton('Continue')); // units → summary
+      await screen.findByLabelText('Start scheduling in');
+      fireEvent.click(dialogButton('Confirm import'));
+      expect(await screen.findByText('2 rows outside 2026-04 were ignored.')).not.toBeNull();
+      expect(screen.getByText('2 rows outside 2026-05 were ignored.')).not.toBeNull();
+      expect(consoleErrors.some((args) => args.some((a) => String(a).includes('key')))).toBe(false);
+    } finally {
+      spy.mockRestore();
+    }
   });
 
   it('warns about spill rows in review and stores only the month through Confirm', async () => {

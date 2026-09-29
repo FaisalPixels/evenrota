@@ -17,7 +17,8 @@ export interface SlotColumn {
 }
 
 export interface ParsedRota {
-  month: MonthKey;
+  /** The majority month of the parsed rows; null when nothing parsed (F8). */
+  month: MonthKey | null;
   slotColumns: SlotColumn[];
   rows: { date: ISODate; names: (string | null)[] }[];
   contacts: { name: string; phone?: string; section?: GradeHint }[];
@@ -28,6 +29,9 @@ export interface ParsedRota {
 }
 
 const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
+
+/** Internal marker parseDateCell pushes per ambiguous cell; collapsed to one warning per file. */
+const AMBIGUOUS_DAY_MONTH = 'ambiguous-day-month';
 
 function gradeHintOf(header: string): GradeHint {
   const text = header.toLowerCase();
@@ -60,7 +64,7 @@ export function parseDateCell(cell: string, warnings: string[]): ISODate | null 
   if (dmy) {
     const day = Number(dmy[1]);
     const month = Number(dmy[2]);
-    if (day <= 12 && month <= 12) warnings.push(`"${text}" could be day/month or month/day; read as day/month.`);
+    if (day <= 12 && month <= 12) warnings.push(AMBIGUOUS_DAY_MONTH);
     return `${dmy[3]}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
   }
   return null;
@@ -313,8 +317,14 @@ export function parseRotaGrid(grid: string[][], extraLines: { top: string[]; bot
 
   const counts = new Map<MonthKey, number>();
   for (const row of rows) counts.set(monthOf(row.date), (counts.get(monthOf(row.date)) ?? 0) + 1);
-  const month =
-    [...counts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? ((extraLines.top.find((l) => /\b(19|20)\d{2}\b/.test(l))?.match(/\b(19|20)\d{2}\b/)?.[1] ?? '0000-00') as MonthKey);
+  // No rows means no month: never an invented date or a century string (F8).
+  const month = [...counts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
 
-  return { month, slotColumns, rows, contacts, units, header, signatures, warnings };
+  // One generic ambiguous-day/month warning per file, however many cells
+  // were ambiguous; the day/month interpretation itself is retained.
+  const ambiguous = warnings.filter((warning) => warning === AMBIGUOUS_DAY_MONTH).length;
+  const finalWarnings = warnings.filter((warning) => warning !== AMBIGUOUS_DAY_MONTH);
+  if (ambiguous > 0) finalWarnings.push(t('importRota.warning.ambiguousDate'));
+
+  return { month, slotColumns, rows, contacts, units, header, signatures, warnings: finalWarnings };
 }
