@@ -18,7 +18,8 @@ export interface SlotHours {
 }
 
 export interface ImportSlotChoice {
-  col: number;
+  /** The parsed column this choice came from; apply reads months' mapping instead. */
+  col?: number;
   include: boolean;
   name: string;
   gradeId?: string;

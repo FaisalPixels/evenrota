@@ -3,6 +3,7 @@ import type { ChangeEvent } from 'react';
 import { Link } from 'react-router';
 import { t } from '../i18n';
 import { downloadBackup, parseBackup } from '../state/backup';
+import { ImportRotaLink } from '../components/ImportRotaLink';
 import { useAppStore } from '../state/store';
 import type { AppState } from '../state/types';
 import { Button, Card, Dialog, Field } from '../ui';
@@ -57,6 +58,7 @@ export function SettingsPage() {
       </Card>
 
       <div className="flex flex-col gap-2">
+        <ImportRotaLink />
         <Link to="/setup?step=opening" className="text-sm font-medium text-accent underline">
           {t('opening.settingsLink')}
         </Link>
