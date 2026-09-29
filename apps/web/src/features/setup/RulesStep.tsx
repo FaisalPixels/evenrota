@@ -71,6 +71,14 @@ function NumberInput({
   onChange(n: number | undefined): void;
 }) {
   const inputId = useId();
+  const [draft, setDraft] = useState(value === undefined ? '' : String(value));
+  const [draftOf, setDraftOf] = useState(value === undefined ? '' : String(value));
+  // Follow the store when the value changes elsewhere (e.g. Reset to Preset).
+  const storedText = value === undefined ? '' : String(value);
+  if (storedText !== draftOf) {
+    setDraftOf(storedText);
+    setDraft(storedText);
+  }
   return (
     <div className="flex flex-col gap-1 text-start">
       <label htmlFor={inputId} className="text-sm font-medium text-text">
@@ -80,8 +88,18 @@ function NumberInput({
         id={inputId}
         type="number"
         min={min}
-        value={value ?? ''}
-        onChange={(e) => onChange(e.target.value === '' ? undefined : Number(e.target.value))}
+        value={draft}
+        onChange={(e) => {
+          const raw = e.target.value;
+          setDraft(raw);
+          // Write only valid numbers, so the field can be cleared for retyping.
+          const parsed = Number(raw);
+          if (raw !== '' && Number.isFinite(parsed)) onChange(parsed);
+        }}
+        onBlur={() => {
+          const parsed = Number(draft);
+          if (draft === '' || !Number.isFinite(parsed)) setDraft(storedText);
+        }}
         className="w-28 rounded-md border border-surface-2 bg-surface px-3 py-2 text-sm text-text"
       />
       {hint && <span className="text-xs text-muted">{hint}</span>}

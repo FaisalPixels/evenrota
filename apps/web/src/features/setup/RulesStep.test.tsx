@@ -76,6 +76,22 @@ describe('RulesStep', () => {
     expect(activeRules().orDay.gradeIds).toContain('assistant-consultant');
   });
 
+  it('a cleared number input keeps its draft until a valid value is typed', () => {
+    renderSetup();
+
+    const input = screen.getByLabelText('Minimum days between Calls') as HTMLInputElement;
+    fireEvent.change(input, { target: { value: '' } });
+    expect(input.value).toBe('');
+    expect(activeRules().callGap.minDays).toBe(3);
+
+    fireEvent.change(input, { target: { value: '4' } });
+    expect(activeRules().callGap.minDays).toBe(4);
+
+    fireEvent.change(input, { target: { value: '' } });
+    fireEvent.blur(input);
+    expect(input.value).toBe('4');
+  });
+
   it('"Reset rules to Preset" restores callGap.minDays', () => {
     renderSetup();
 
