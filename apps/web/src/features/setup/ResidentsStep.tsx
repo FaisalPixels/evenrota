@@ -7,6 +7,7 @@ import { unitLabel } from './labels';
 import { dateRange } from './dates';
 import { DoctorForm } from './DoctorForm';
 import { DoctorDeleteDialog } from './DoctorDeleteDialog';
+import { departmentWithoutDoctor } from './departmentWithoutDoctor';
 
 /**
  * Wizard step 3: residents — their Grade, Training Level, phone and
@@ -45,11 +46,7 @@ export function ResidentsStep() {
   function deleteDoctorConfirmed() {
     if (!deleting) return;
     const id = deleting.id;
-    update((d) => ({
-      ...d,
-      doctors: d.doctors.filter((doc) => doc.id !== id),
-      attachments: d.attachments.filter((a) => a.residentId !== id && a.consultantId !== id),
-    }));
+    update((d) => departmentWithoutDoctor(d, id));
   }
 
   function doctorName(id: string): string {

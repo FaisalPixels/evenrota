@@ -6,6 +6,7 @@ import { useDepartmentEditor } from './useDepartment';
 import { unitLabel, unitLabelPlural, weekdayShortLabel } from './labels';
 import { DoctorForm } from './DoctorForm';
 import { DoctorDeleteDialog } from './DoctorDeleteDialog';
+import { departmentWithoutDoctor } from './departmentWithoutDoctor';
 
 /** "Mon PM" — a clinic's weekday and part. */
 function clinicText(clinic: { weekday: Weekday; part: 'am' | 'pm' }): string {
@@ -61,11 +62,7 @@ export function PeopleStep() {
   function deleteDoctorConfirmed() {
     if (!deleting) return;
     const id = deleting.id;
-    update((d) => ({
-      ...d,
-      doctors: d.doctors.filter((doc) => doc.id !== id),
-      attachments: d.attachments.filter((a) => a.residentId !== id && a.consultantId !== id),
-    }));
+    update((d) => departmentWithoutDoctor(d, id));
   }
 
   function doctorName(id: string): string {

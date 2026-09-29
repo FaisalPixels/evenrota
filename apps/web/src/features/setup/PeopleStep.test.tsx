@@ -53,6 +53,26 @@ describe('PeopleStep', () => {
     expect(saved.gradeId).toBe('attending');
   });
 
+  it('deleting a doctor removes them from the Academic Day lists', () => {
+    useAppStore.getState().createDepartment('Academic Delete Test Department', 'saudi-scfhs');
+    seedDoctor('dr-loose', 'Dr Loose', 'consultant');
+    useAppStore.getState().updateRecord(useAppStore.getState().state.activeDepartmentId!, (r) => ({
+      ...r,
+      department: { ...r.department, academicDay: { ...r.department.academicDay!, alsoReleased: ['dr-loose'] } },
+    }));
+    renderSetup('people');
+
+    const row = screen.getByRole('row', { name: /Dr Loose/ });
+    fireEvent.click(within(row).getByRole('button', { name: 'Delete' }));
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Delete' }));
+
+    const dept = useAppStore
+      .getState()
+      .state.departments.find((r) => r.department.id === useAppStore.getState().state.activeDepartmentId)!.department;
+    expect(dept.doctors.some((d) => d.id === 'dr-loose')).toBe(false);
+    expect(dept.academicDay!.alsoReleased ?? []).not.toContain('dr-loose');
+  });
+
   it('the Re-apply Preset dialog names the doctors whose Grade will disappear', () => {
     seedDoctor('dr-fellow', 'Dr Fellow', 'fellow');
     renderSetup('department');
