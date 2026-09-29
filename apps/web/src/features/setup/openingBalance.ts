@@ -41,3 +41,11 @@ export function openingBalanceState(r: DepartmentRecord): 'ok' | 'skipped' | 'mi
   if (r.openingBalanceSkipped) return 'skipped';
   return openingBalanceResolved(r) ? 'ok' : 'missing';
 }
+
+/** The most recent Training Year start on or before `firstMonth`, as YYYY-MM-01. */
+export function trainingYearStart(firstMonth: MonthKey, startMonth: number): ISODate {
+  const year = Number(firstMonth.slice(0, 4));
+  const month = Number(firstMonth.slice(5, 7));
+  const startYear = month >= startMonth ? year : year - 1;
+  return `${startYear}-${String(startMonth).padStart(2, '0')}-01`;
+}

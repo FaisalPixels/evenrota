@@ -115,7 +115,7 @@ export const en = {
   'opening.date': 'Date',
   'opening.nobody': '— nobody —',
   'opening.totals': 'Totals so far this Training Year (optional)',
-  'opening.totals.hint': 'The Training Year started on this Preset\'s start month. Only used when "Count Calls from earlier in the Training Year" is on in Rules.',
+  'opening.totals.hint': 'The Training Year started on {date}. Only used when "Count Calls from earlier in the Training Year" is on in Rules.',
   'opening.totals.calls': 'Calls',
   'opening.totals.weekends': 'Weekends worked',
   'opening.totals.holidays': 'Holiday Calls',
