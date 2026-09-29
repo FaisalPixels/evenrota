@@ -61,9 +61,11 @@ function sheetGrid(sheet: ExcelJS.Worksheet): Grid {
 export function cellText(value: unknown): string {
   if (value === null || value === undefined) return '';
   if (value instanceof Date) {
-    const month = String(value.getMonth() + 1).padStart(2, '0');
-    const day = String(value.getDate()).padStart(2, '0');
-    return `${value.getFullYear()}-${month}-${day}`;
+    // ExcelJS builds date cells at UTC midnight; local getters shift the day
+    // in every zone west of UTC.
+    const month = String(value.getUTCMonth() + 1).padStart(2, '0');
+    const day = String(value.getUTCDate()).padStart(2, '0');
+    return `${value.getUTCFullYear()}-${month}-${day}`;
   }
   if (typeof value === 'object') {
     // Narrow with `in`: ExcelJS unions rich text, formula results and hyperlinks.
