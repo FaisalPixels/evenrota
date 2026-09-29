@@ -120,7 +120,7 @@ Write this as `plans/017-fix-plan-007-review-findings.md`. Each finding below ha
 - **Real-file acceptance (required; run on this machine, counts only):**
   - Import the April file through the real wizard, accepting the defaults.
   - Expected: 5 Slots included (PHC and PHC Resident excluded), 150 April Calls, 5 Units, and 40 or more Doctors.
-  - Then compare the imported April Calls cell by cell with `realCalls['2026-04']` in `packages/engine/test/fixtures/dmc-gs.ts`, which was built from the April PDF. Report counts only: identical, spelling variants, different person, missing.
+  - Then compare the imported April Calls cell by cell with `realCalls['2026-04']` in `packages/engine/test/fixtures/dmc-gs.ts`, which was built from the April PDF. Resolve names through the git-ignored local mapping from §8.2. Report counts only: identical, spelling variants, different person, missing.
 
 ### F2 (privacy): real doctor names and one real mobile number are committed
 
@@ -143,8 +143,8 @@ Write this as `plans/017-fix-plan-007-review-findings.md`. Each finding below ha
   - extracts the doctor names and phone numbers;
   - searches all git-tracked files for them;
   - prints **counts and file paths only**;
-  - exits 1 on any hit, except in the engine fixture, pending the owner's decision in §8.
-- **Git history rewrite:** the product owner decides (§8). Do not rewrite history without their explicit yes.
+  - exits 1 on any hit, with no exceptions once the engine fixture is anonymised (§8.2).
+- **Anonymise the engine fixture and rewrite git history:** both are approved. Follow §8.2 and §8.3.
 
 ### F3: the Attachment overlap check compares only the same consultant
 
@@ -220,7 +220,7 @@ Read the reports for 005b, 006 and 007 before refreshing.
 | **011 Publish** | A Published Rota is read-only. Revisions are numbered, and each records its changes. A Swap and Find cover respect Hard rules and show Strict breaks. Every publish triggers a backup download, and it works in Safari. |
 | **012 Exports** | The PDF uses the department's layout: the heading and signatures from the import. Fonts are embedded and offline, and must be able to show Arabic later (choose a font with Arabic glyphs now). **Round trip:** an exported Excel file re-imports through plan 007 with identical Calls, including the F1 merge case. The read-only page file is self-contained, with no network, and is the only export showing phone numbers. pdfmake and ExcelJS load lazily, with no new chunk warnings. |
 | **013 Fairness** | Bands are per Grade. Excluded or inactive doctors are not counted. A Weekend Block counts as one weekend. Opening Balance and carry-over across the Training Year are included. |
-| **014 Compare** | The real-file step is required: counts of empty Slots and OR-Day breaks, real vs engine, per month, April–June. `dmc-gs` is never bundled into `apps/web/src`. |
+| **014 Compare** | The real-file step is required: counts of empty Slots and OR-Day breaks, real vs engine, per month, April–June, using the fixture's placeholder sessions (owner decision §8.1). Report what is observed; don't assert that the OR-Day breaks are 0. `dmc-gs` is never bundled into `apps/web/src`. |
 | **015 Acceptance** | One journey test covers: setup → import → inputs → generate → edit → publish → swap → export → compare → fairness, in both browsers. The guarantees test covers no network, no patient fields and storage. There is an RTL smoke test with `dir="rtl"`. The spec checklist in §1–10 has no unexplained gaps. A licence check covers all runtime dependencies. There is a README. |
 
 ---
@@ -282,9 +282,20 @@ Everything in §5's table will be tested.
 
 ---
 
-## 8. Owner decisions the planner should get early (so nothing blocks mid-run)
+## 8. Owner decisions (answered 2026-09-29; copy them into `plans/DECISIONS.md`)
 
-1. **Real OR Days, OPD clinics and Call Hours for DMC General Surgery.** The engine fixture uses placeholders. Plan 014's "0 OR-Day breaks" claim, and a meaningful real comparison, need the real values.
-2. **The engine fixture `packages/engine/test/fixtures/dmc-gs.ts` holds real doctor names and the real April–June Calls** (no phone numbers). Keep it (the repo is local-only), or anonymise it, keeping the Calls' structure?
-3. **Git history holds a real mobile number (since `1d144ef`) and real names.** There is no remote. Should history be rewritten, e.g. squashing `phase-1` before any push? Nothing leaves the machine until this is answered.
-4. **The stray file `rota-backup-2026-09-28-2151.json`** in the repo root holds only test data. Delete it, or add `rota-backup-*.json` to `.gitignore`?
+1. **Real OR Days, OPD clinics and Call Hours:** *"It depends; leave it for consumers."* Each department enters its own.
+   - Nothing department-specific goes into Presets, defaults or fixtures.
+   - Real-file comparisons (plans 014 and 017) run with the fixture's **placeholder** sessions. Report the counts as observed, and drop any expectation that assumes real OR Days, such as "engine 0 OR-Day breaks once entered".
+2. **The engine fixture with real names:** the owner left it to the reviewer. **Decision: anonymise it.** It becomes part of plan 017.
+   - In the committed `packages/engine/test/fixtures/dmc-gs.ts`, replace every doctor name with an invented one. Keep the ids' *structure*, all Calls, Grades, Units and Attachments, and the naming patterns the tests rely on: a shared first name across Grades, one-letter spelling variants, and initials like "F. X".
+   - Put the real-name mapping (id → real name) in a **git-ignored** local file, e.g. `packages/engine/test/fixtures/dmc-gs.names.local.ts`, and add it to `.gitignore`.
+   - Only the owner-machine, real-file comparisons use that local file. They must skip cleanly when it is absent.
+   - The 38 engine tests must still pass unchanged in behaviour.
+3. **Rewrite git history:** *"Yes."*
+   - Do it once, after plan 017 has removed every real name and the number from the tip, and before anything is ever pushed.
+   - Rewrite every branch and tag that contains them. `phase-1` and the `plan/*`, `advisor/*` and `worktree-agent-*` branches do. The legacy snapshot (`main` / `legacy-local-first`) was checked: 0 phone-like numbers, and at most one common first name. Verify it, and leave `main` alone if it is clean.
+   - Afterwards, delete the merged `plan/*`, `advisor/*` and `worktree-agent-*` branches.
+   - Prove the result: run `npm run check:privacy` over `git log -p --all` (not just the tip) with 0 hits, and report counts only.
+   - Do this between plans, never while a builder has a plan branch open.
+4. **The stray `rota-backup-2026-09-28-2151.json`:** *"Yes, if it affects the model outputs."* It does not: it is untracked test data ("Test Department") and nothing reads it. **Decision:** leave the file, and have plan 017 add `rota-backup-*.json` to `.gitignore`, so a backup exported during manual testing can never be committed.
