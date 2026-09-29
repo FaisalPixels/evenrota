@@ -108,6 +108,8 @@ export const en = {
   'setup.step.opening': 'Opening Balance',
 
   'import.unsupportedType': 'Please save the file as .xlsx, .csv or .txt — the old .xls format is not supported.',
+  'importDoctors.problem.duplicate': 'Already in the department',
+  'importDoctors.problem.noGrade': 'No Grade recognised',
 
   'setup.checks.heading': 'Set-up checks',
   'setup.checks.none': 'No problems found',
