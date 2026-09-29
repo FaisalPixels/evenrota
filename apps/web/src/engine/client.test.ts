@@ -139,6 +139,27 @@ describe('WorkerEngineClient against a stubbed Worker', () => {
     expect(FakeWorker.instances).toHaveLength(1);
   });
 
+  it('a late error from a replaced worker does not touch the current worker', async () => {
+    stubWorker();
+    // Dynamic import on purpose: vi.resetModules() must rebuild './client' so
+    // this test gets its own client singleton, like the tests above.
+    vi.resetModules();
+    const { getEngine, setEngineForTests } = await import('./client');
+    setEngineForTests(null);
+    const engine = getEngine();
+
+    const superseded = engine.validate({} as Parameters<EngineClient['validate']>[0]);
+    engine.cancel(); // replaces the worker; the superseded request rejects with 'cancelled'
+    await expect(superseded).rejects.toThrow('cancelled');
+
+    const current = engine.validate({} as Parameters<EngineClient['validate']>[0]);
+    expect(FakeWorker.instances).toHaveLength(2);
+    FakeWorker.instances[0].crash('late error from the old worker');
+    // The current worker's request must be untouched by the old worker's error.
+    FakeWorker.instances[1].respond(true, anyValidationResult);
+    await expect(current).resolves.toEqual(anyValidationResult);
+  });
+
   it('cancel() rejects pending requests with the message cancelled', async () => {
     stubWorker();
     vi.resetModules();

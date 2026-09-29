@@ -21,7 +21,7 @@ interface Pending {
 }
 
 class WorkerEngineClient implements EngineClient {
-  /** Null after a crash or cancel; send() spawns the replacement lazily. */
+  /** Null after a crash; send() spawns the replacement lazily. */
   private worker: Worker | null = null;
   private nextId = 1;
   private readonly pending = new Map<number, Pending>();
@@ -37,16 +37,19 @@ class WorkerEngineClient implements EngineClient {
       else pending.reject(new Error(res.error));
     };
     worker.onerror = (event: ErrorEvent) => {
+      // Errors from a worker that has already been replaced (by cancel() or a
+      // newer spawn) must not reject the current worker's requests.
+      if (this.worker !== worker) return;
       const error = new Error(event.message || 'The engine worker failed to load or crashed.');
       for (const p of this.pending.values()) p.reject(error);
       this.pending.clear();
       // A crashed worker never answers again. Null the slot so the next
-      // send() spawns a fresh one — but only if a newer worker has not
-      // already replaced this one, or every late error event would spawn.
+      // send() spawns a fresh one.
       worker.terminate();
-      if (this.worker === worker) this.worker = null;
+      this.worker = null;
     };
     worker.onmessageerror = () => {
+      if (this.worker !== worker) return;
       const error = new Error('The engine worker sent a message that could not be read.');
       for (const p of this.pending.values()) p.reject(error);
       this.pending.clear();
