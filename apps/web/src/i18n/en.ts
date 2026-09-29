@@ -239,6 +239,7 @@ export const en = {
   'setup.slot.callHours': 'Call Hours',
   'setup.slot.start': 'Start',
   'setup.slot.hours': 'Hours',
+  'setup.slot.hours.required': 'Call Hours must be more than zero',
   'setup.slot.hours.weekday': 'Weekday',
   'setup.slot.hours.weekend': 'Weekend',
   'setup.slot.hours.holiday': 'Holiday',

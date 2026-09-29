@@ -46,6 +46,20 @@ describe('SlotForm', () => {
     expect(slot.hours.weekday).toEqual({ start: '07:00', hours: 24 });
   });
 
+  it('a blank or zero Call Hours blocks saving with an error', () => {
+    const { onSave } = renderForm();
+    fillAndAddGrade();
+    fireEvent.change(screen.getByLabelText('Weekday — Hours'), { target: { value: '' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+    expect(onSave).not.toHaveBeenCalled();
+    expect(screen.getByText('Call Hours must be more than zero')).not.toBeNull();
+
+    fireEvent.change(screen.getByLabelText('Weekday — Hours'), { target: { value: '0' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(onSave).not.toHaveBeenCalled();
+  });
+
   it('Night Float defaults give countsAsCall undefined and restDaysAfter 2', () => {
     const { onSave } = renderForm();
     fillAndAddGrade();

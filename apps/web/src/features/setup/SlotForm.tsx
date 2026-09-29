@@ -35,10 +35,12 @@ function HoursInputs({
   label,
   draft,
   onChange,
+  error,
 }: {
   label: string;
   draft: HoursDraft;
   onChange(next: HoursDraft): void;
+  error?: string;
 }) {
   const callHours = { start: draft.start || '07:00', hours: Number(draft.hours || 0) };
   return (
@@ -60,6 +62,7 @@ function HoursInputs({
           value={draft.hours}
           onChange={(e) => onChange({ ...draft, hours: e.target.value })}
           className="w-28"
+          error={error}
         />
       </div>
       <p className="text-xs text-muted">{describeHours(callHours)}</p>
@@ -101,6 +104,17 @@ export function SlotForm({ initial, grades, slots, maxContinuousHours, onSave, o
   const [releasedFromDayWork, setReleasedFromDayWork] = useState(initial?.nightFloat?.releasedFromDayWork ?? true);
   const [countsAsCall, setCountsAsCall] = useState(initial?.countsAsCall ?? !initial?.nightFloat);
   const [gradeError, setGradeError] = useState(false);
+  const [hoursError, setHoursError] = useState<Record<'weekday' | 'weekend' | 'holiday', boolean>>({
+    weekday: false,
+    weekend: false,
+    holiday: false,
+  });
+
+  function setHoursOf(group: 'weekday' | 'weekend' | 'holiday', next: HoursDraft) {
+    const write = group === 'weekday' ? setWeekdayHours : group === 'weekend' ? setWeekendHours : setHolidayHours;
+    write(next);
+    setHoursError((prev) => ({ ...prev, [group]: false }));
+  }
 
   function toggleNightFloat(on: boolean) {
     setNightFloat(on);
@@ -130,9 +144,22 @@ export function SlotForm({ initial, grades, slots, maxContinuousHours, onSave, o
       return;
     }
 
-    const hours: Slot['hours'] = { weekday: { start: weekdayHours.start || '07:00', hours: Number(weekdayHours.hours || 0) } };
-    if (weekendDifferent) hours.weekend = { start: weekendHours.start || '07:00', hours: Number(weekendHours.hours || 0) };
-    if (holidayDifferent) hours.holiday = { start: holidayHours.start || '07:00', hours: Number(holidayHours.hours || 0) };
+    const weekdayH = Number(weekdayHours.hours || 0);
+    const weekendH = Number(weekendHours.hours || 0);
+    const holidayH = Number(holidayHours.hours || 0);
+    const badHours: Record<'weekday' | 'weekend' | 'holiday', boolean> = {
+      weekday: !(weekdayH > 0),
+      weekend: weekendDifferent && !(weekendH > 0),
+      holiday: holidayDifferent && !(holidayH > 0),
+    };
+    if (badHours.weekday || badHours.weekend || badHours.holiday) {
+      setHoursError(badHours);
+      return;
+    }
+
+    const hours: Slot['hours'] = { weekday: { start: weekdayHours.start || '07:00', hours: weekdayH } };
+    if (weekendDifferent) hours.weekend = { start: weekendHours.start || '07:00', hours: weekendH };
+    if (holidayDifferent) hours.holiday = { start: holidayHours.start || '07:00', hours: holidayH };
 
     const slot: Slot = {
       id: initial?.id ?? crypto.randomUUID(),
@@ -236,15 +263,34 @@ export function SlotForm({ initial, grades, slots, maxContinuousHours, onSave, o
 
       <div className="flex flex-col gap-2">
         <span className="text-sm font-medium text-text">{t('setup.slot.callHours')}</span>
-        <HoursInputs label={t('setup.slot.hours.weekday')} draft={weekdayHours} onChange={setWeekdayHours} />
+        <HoursInputs
+          label={t('setup.slot.hours.weekday')}
+          draft={weekdayHours}
+          onChange={(next) => setHoursOf('weekday', next)}
+          error={hoursError.weekday ? t('setup.slot.hours.required') : undefined}
+        />
         <Checkbox
           label={t('setup.slot.weekendDifferent')}
           checked={weekendDifferent}
           onChange={setWeekendDifferent}
         />
-        {weekendDifferent && <HoursInputs label={t('setup.slot.hours.weekend')} draft={weekendHours} onChange={setWeekendHours} />}
+        {weekendDifferent && (
+          <HoursInputs
+            label={t('setup.slot.hours.weekend')}
+            draft={weekendHours}
+            onChange={(next) => setHoursOf('weekend', next)}
+            error={hoursError.weekend ? t('setup.slot.hours.required') : undefined}
+          />
+        )}
         <Checkbox label={t('setup.slot.holidayDifferent')} checked={holidayDifferent} onChange={setHolidayDifferent} />
-        {holidayDifferent && <HoursInputs label={t('setup.slot.hours.holiday')} draft={holidayHours} onChange={setHolidayHours} />}
+        {holidayDifferent && (
+          <HoursInputs
+            label={t('setup.slot.hours.holiday')}
+            draft={holidayHours}
+            onChange={(next) => setHoursOf('holiday', next)}
+            error={hoursError.holiday ? t('setup.slot.hours.required') : undefined}
+          />
+        )}
         {limits.map((h) => (
           <p key={h.key} className="text-xs text-strict">
             {overLimitWarning(t(h.key as 'setup.slot.hours.weekday'), h.hours, maxContinuousHours)}
