@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ImportPlan, ImportSlotChoice } from './apply';
-import { applyRotaImport } from './apply';
+import { applyRotaImport, thirdMonthEnd } from './apply';
 import { newDepartmentRecord } from '../../state/factory';
 
 const HOURS: ImportSlotChoice['hours'] = {
@@ -25,10 +25,10 @@ const PEOPLE = [
   { key: 'junior:zafar', name: 'Zafar', hint: 'junior' as const, gradeId: 'junior' },
 ];
 
-function plan(overrides: Partial<ImportPlan> = {}): ImportPlan {
+function plan(overrides: Partial<ImportPlan> = {}, slots: ImportSlotChoice[] = SLOT_CHOICES): ImportPlan {
   const dates = [...monthDates('2026-04')];
   return {
-    slots: SLOT_CHOICES,
+    slots,
     people: PEOPLE,
     units: [{ name: 'Unit 1', attachments: [] }],
     months: [
@@ -36,7 +36,7 @@ function plan(overrides: Partial<ImportPlan> = {}): ImportPlan {
         month: '2026-04',
         fileName: 'april.xlsx',
         rows: dates.map((date, i) => ({ date, names: ['Dahban', 'Qasim', 'Hathal', i % 2 ? 'Fawwaz' : 'Zafar', i % 2 ? 'Zafar' : 'Fawwaz'] })),
-        slotChoices: SLOT_CHOICES.map((slot, col) => ({ col, slot })),
+        slotChoices: slots.map((slot) => ({ col: slot.col!, slot })),
       },
     ],
     firstMonth: '2026-05',
@@ -50,20 +50,35 @@ function monthDates(month: string): string[] {
   return out;
 }
 
+describe('thirdMonthEnd', () => {
+  it('gives the last day of the third month after, across year ends', () => {
+    expect(thirdMonthEnd('2026-04')).toBe('2026-07-31');
+    expect(thirdMonthEnd('2026-11')).toBe('2027-02-28');
+    expect(thirdMonthEnd('2026-10')).toBe('2027-01-31');
+  });
+});
+
 describe('applyRotaImport', () => {
   it('keys Calls by the column hint, not the Grade name, in a generic department', () => {
-    // The generic Preset's top Grade is "Attending"; hintToKeyHint on that
-    // name would be "unknown" and drop every consultant Call.
+    // The generic Preset's top Grade is "Attending"; keying Calls by the
+    // reviewed Grade's name would be "unknown" and drop every consultant
+    // Call. The assistant column is left out: the generic Preset has no
+    // Assistant Consultant Grade.
     const generic = newDepartmentRecord('Generic Apply Test', 'generic');
-    const consultantSlot = { ...SLOT_CHOICES[0]!, gradeId: 'attending', gradeHint: 'consultant' as const };
-    const genericPlan = plan({
-      slots: [consultantSlot, ...SLOT_CHOICES.slice(1)],
-      people: PEOPLE.map((p) => (p.key === 'consultant:Dahban' ? { ...p, gradeId: 'attending' } : p)),
-    });
-    const record = applyRotaImport(generic, genericPlan);
-    // Dahban heads the Consultant column in every one of the 30 rows.
-    expect(record.months['2026-04']!.draft.filter((call) => call.doctorId === record.department.doctors.find((doc) => doc.name === 'Dahban')!.id)).toHaveLength(30);
-    expect(record.months['2026-04']!.draft).toHaveLength(150);
+    const slots = [SLOT_CHOICES[0]!, SLOT_CHOICES[2]!, SLOT_CHOICES[3]!, SLOT_CHOICES[4]!].map((slot, i) => ({
+      ...slot,
+      col: [0, 2, 3, 4][i],
+      gradeId: slot.gradeHint === 'consultant' ? 'attending' : slot.gradeId,
+    }));
+    const people = PEOPLE.filter((p) => p.hint !== 'assistant').map((p) => (p.key === 'consultant:Dahban' ? { ...p, gradeId: 'attending' } : p));
+    const record = applyRotaImport(generic, plan({ people }, slots));
+
+    const draft = record.months['2026-04']!.draft;
+    // 4 included Slots x 30 days, and every slotId is a real Slot.
+    expect(draft).toHaveLength(120);
+    expect(draft.every((call) => record.department.slots.some((slot) => slot.id === call.slotId))).toBe(true);
+    const Dahban = record.department.doctors.find((doc) => doc.name === 'Dahban')!;
+    expect(draft.filter((call) => call.doctorId === Dahban.id)).toHaveLength(30);
   });
 
   it('creates the included Slots in header order', () => {
