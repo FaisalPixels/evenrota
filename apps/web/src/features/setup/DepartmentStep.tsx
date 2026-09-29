@@ -177,6 +177,22 @@ export function DepartmentStep() {
           <p className="text-sm text-muted">
             {t('setup.department.reapply.prompt', { preset: presetName(record.presetId) })}
           </p>
+          {(() => {
+            const preset = presetFor(record.presetId);
+            const presetGradeIds = new Set(preset.grades.map((g) => g.id));
+            const losingGrade = dept.doctors.filter((doc) => !presetGradeIds.has(doc.gradeId));
+            if (losingGrade.length === 0) return null;
+            return (
+              <div className="text-sm">
+                <p className="font-medium text-text">{t('setup.department.reapply.losing')}</p>
+                <ul className="mt-1 flex list-disc flex-col gap-1 ps-5">
+                  {losingGrade.map((doc) => (
+                    <li key={doc.id}>{doc.name}</li>
+                  ))}
+                </ul>
+              </div>
+            );
+          })()}
           <div className="flex justify-end gap-2">
             <Button variant="secondary" onClick={() => setReapplyOpen(false)}>
               {t('setup.department.reapply.cancel')}

@@ -56,7 +56,7 @@ describe('DoctorForm', () => {
     );
 
     const orDays = within(screen.getByRole('group', { name: 'OR Days' }));
-    expect(orDays.getByRole('checkbox', { name: 'Sunday' }).checked).toBe(true);
+    expect((orDays.getByRole('checkbox', { name: 'Sunday' }) as HTMLInputElement).checked).toBe(true);
     fireEvent.click(orDays.getByRole('checkbox', { name: 'Sunday' }));
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
 

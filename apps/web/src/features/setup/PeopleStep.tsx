@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { Doctor, Unit, Weekday } from '@rota/engine';
 import { t } from '../../i18n';
-import { Button, Card, Dialog, Field, Table } from '../../ui';
+import { Badge, Button, Card, Dialog, Field, Table } from '../../ui';
 import { useDepartmentEditor } from './useDepartment';
 import { unitLabel, unitLabelPlural, weekdayShortLabel } from './labels';
 import { DoctorForm } from './DoctorForm';
@@ -30,7 +30,10 @@ export function PeopleStep() {
   const unitWord = unitLabel(record);
   const nonResidentGrades = dept.grades.filter((g) => !g.isResident);
   const nonResidentGradesIds = new Set(nonResidentGrades.map((g) => g.id));
-  const doctors = dept.doctors.filter((doc) => nonResidentGradesIds.has(doc.gradeId));
+  const gradeIds = new Set(dept.grades.map((g) => g.id));
+  // Non-resident doctors, plus anyone whose Grade no longer exists (e.g.
+  // after Re-apply Preset removed a custom Grade) — they must stay editable.
+  const doctors = dept.doctors.filter((doc) => nonResidentGradesIds.has(doc.gradeId) || !gradeIds.has(doc.gradeId));
 
   function addUnit() {
     update((d) => ({ ...d, units: [...d.units, { id: crypto.randomUUID(), name: `${unitWord} ${d.units.length + 1}` }] }));
@@ -132,7 +135,7 @@ export function PeopleStep() {
                 return (
                   <tr key={doc.id} className="border-b border-surface-2">
                     <td className="p-2">{doc.name}</td>
-                    <td className="p-2">{grade?.name ?? doc.gradeId}</td>
+                    <td className="p-2">{grade ? grade.name : <Badge variant="strict">{t('setup.doctor.gradeMissing')}</Badge>}</td>
                     <td className="p-2">{unit?.name ?? '—'}</td>
                     <td className="p-2">{doc.phone ?? '—'}</td>
                     <td className="p-2">{(doc.sessions?.orWeekdays ?? []).map(weekdayShortLabel).join(', ') || '—'}</td>

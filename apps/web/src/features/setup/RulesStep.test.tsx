@@ -72,7 +72,7 @@ describe('RulesStep', () => {
     const assistant = within(orDayRow).getByRole('checkbox', { name: 'Assistant Consultant' });
     fireEvent.click(assistant);
 
-    expect(assistant.checked).toBe(true);
+    expect((assistant as HTMLInputElement).checked).toBe(true);
     expect(activeRules().orDay.gradeIds).toContain('assistant-consultant');
   });
 
