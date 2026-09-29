@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import type { Dictionary } from './matcher';
 import type { Hit } from './matcher';
+import { HitCounter, METADATA_PATH, countAuthorMetadata, scanText } from './scan';
 import {
   buildIdEntries,
   buildNameEntries,
@@ -46,11 +48,41 @@ describe('name matching', () => {
     expect(matchNames('see /Users/amal/notes.txt', NAMES)).toEqual([]);
     expect(matchNames('Amal reviewed the plan', NAMES)).toEqual([2]);
   });
+});
 
-  it('suppresses only the machine user name for single-word names', () => {
-    expect(matchNames('Amal chairs the review', NAMES, { homeName: 'amal' })).toEqual([]);
-    expect(matchNames('Amal chairs the review', NAMES)).toEqual([2]);
-    expect(matchNames('Nadia S chairs the review', NAMES, { homeName: 'amal' })).toEqual([3]);
+describe('hit classification (plan 017x)', () => {
+  const dict: Dictionary = { names: NAMES, phones: PHONES, ids: IDS };
+  const counterFor = (text: string, path: string): HitCounter => {
+    const counter = new HitCounter();
+    scanText(text, path, dict, counter);
+    return counter;
+  };
+
+  it('exempts exactly the ownership attribution row in the master plan', () => {
+    expect(counterFor('| Product owner | Amal | Decides product questions | — |', 'plans/MASTER-PLAN.md').total).toBe(0);
+  });
+
+  it('charges the same name in any other tracked file or path', () => {
+    expect(counterFor('Amal reviewed the rota', 'plans/OTHER-PLAN.md').total).toBe(1);
+    expect(counterFor('Amal reviewed the rota', 'docs/notes.md').total).toBe(1);
+    // The row shape outside the master plan file is not the exemption.
+    expect(counterFor('| Product owner | Amal |', 'docs/other.md').total).toBe(1);
+  });
+
+  it('charges a roster name in a blob line of any kind', () => {
+    expect(counterFor('the old fixture had Amal on call', 'packages/engine/test/fixtures/old.ts').total).toBe(1);
+  });
+
+  it('counts author metadata as exempt occurrences, never hits', () => {
+    expect(countAuthorMetadata('Author: Amal <amal@example>\nAuthor: Other <o@example>', dict)).toBe(1);
+    // And scanning that line under the metadata pseudo-path is not charged.
+    expect(counterFor('Author: Amal <amal@example>', METADATA_PATH).total).toBe(0);
+  });
+
+  it('reports exempt metadata through the counter without charging hits', () => {
+    const counter = new HitCounter();
+    scanText('Author: Amal <amal@example>', METADATA_PATH, dict, counter);
+    expect(counter.total).toBe(0);
   });
 });
 
