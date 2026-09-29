@@ -1,0 +1,54 @@
+# Owner decisions
+
+Recorded by the planner while executing `plans/MASTER-PLAN.md`. Every entry carries its date, the
+question asked, the owner's answer (verbatim qualifications preserved) and the plans it affects.
+§8 of the master plan is copied here verbatim as the first four entries. New STOP questions are
+appended below with the same fields.
+
+---
+
+## 1. Real OR Days, OPD clinics and Call Hours
+
+- **Date:** 2026-09-29
+- **Question:** Should the app ship real OR Days, OPD Sessions and Call Hours (per department), or defaults?
+- **Answer:** *"It depends; leave it for consumers."* Each department enters its own.
+  - Nothing department-specific goes into Presets, defaults or fixtures.
+  - Real-file comparisons (plans 014 and 017) run with the fixture's **placeholder** sessions. Report the counts as observed, and drop any expectation that assumes real OR Days, such as "engine 0 OR-Day breaks once entered".
+- **Affected plans:** 017, 009 (Preset handling), 013, 014.
+
+## 2. The engine fixture with real names
+
+- **Date:** 2026-09-29
+- **Question:** The committed engine fixture `packages/engine/test/fixtures/dmc-gs.ts` contains real doctor names. Anonymise it, and how?
+- **Answer (owner delegated to reviewer; reviewer decided):** **Anonymise it.** It becomes part of plan 017.
+  - In the committed fixture, replace every doctor name with an invented one. Keep the ids' *structure*, all Calls, Grades, Units and Attachments, and the naming patterns the tests rely on: a shared first name across Grades, one-letter spelling variants, and initials like "F. X".
+  - Put the real-name mapping (id → real name) in a **git-ignored** local file, e.g. `packages/engine/test/fixtures/dmc-gs.names.local.ts`, and add it to `.gitignore`.
+  - Only the owner-machine, real-file comparisons use that local file. They must skip cleanly when it is absent.
+  - The 38 engine tests must still pass unchanged in behaviour.
+- **Affected plans:** 017, 008, 012, 014 (real-file comparisons resolve identities through the ignored mapping).
+
+## 3. Rewrite git history
+
+- **Date:** 2026-09-29
+- **Question:** After plan 017 sanitises the tip, rewrite git history to purge the real names/number committed before?
+- **Answer:** *"Yes."*
+  - Do it once, after plan 017 has removed every real name and the number from the tip, and before anything is ever pushed.
+  - Rewrite every branch and tag that contains them. `phase-1` and the `plan/*`, `advisor/*` and `worktree-agent-*` branches do. The legacy snapshot (`main` / `legacy-local-first`) was checked: 0 phone-like numbers, and at most one common first name. Verify it, and leave `main` alone if it is clean.
+  - Afterwards, delete the merged `plan/*`, `advisor/*` and `worktree-agent-*` branches.
+  - Prove the result: run `npm run check:privacy` over `git log -p --all` (not just the tip) with 0 hits, and report counts only.
+  - Do this between plans, never while a builder has a plan branch open.
+- **Affected plans:** executed between 017 and 008; invalidates old SHA-drift assertions in 008–015 (refreshed plans reference current symbols, not historical SHAs).
+
+## 4. The stray `rota-backup-2026-09-28-2151.json`
+
+- **Date:** 2026-09-29
+- **Question:** The untracked backup file at the repo root — delete or ignore it?
+- **Answer:** *"Yes, if it affects the model outputs."* It does not: it is untracked test data ("Test Department") and nothing reads it. **Decision:** leave the file, and have plan 017 add `rota-backup-*.json` to `.gitignore`, so a backup exported during manual testing can never be committed.
+- **Affected plans:** 017.
+
+## 5. Reviewer checkpoint after plan 010 (requested by the owner)
+
+- **Date:** 2026-09-29
+- **Question:** Should there be an independent review checkpoint partway through the run, in addition to the master's single final review?
+- **Answer:** Yes. After plan 010 passes the planner's spot-check and merges, stop dispatching builders and commission a fresh-context reviewer for plans 017→010 against master §§2, 4–6. The reviewer receives the plan reports, the rewritten commit range and counts-only real evidence; it checks F1–F8, PDF offsets/metadata, inputs/removal/zero/Arabic/time zones, worker candidate completeness/Hard safety, cancellation/performance, keyboard access, privacy and engine scope. Findings return via numbered follow-up plan branches with the same gates, and the verdict is recorded in `plans/reports/CHECKPOINT-010.md`. Plan 011 starts only after acceptance. Product decisions and STOPs still go to the product owner, not the reviewer.
+- **Affected plans:** checkpoint between 010 and 011; `plans/reports/CHECKPOINT-010.md`.

@@ -1,6 +1,9 @@
 # Rota phase 1: master handoff for the planner
 
 **Written:** 2026-09-29 by the reviewer (Claude), at `phase-1` commit `5e4812d`.
+**Owned and executed by:** the planner (Astra). Execution is authorised; the run follows the
+supervised loop in §6. Owner decisions live in `plans/DECISIONS.md` (copied from §8 on
+2026-09-29, with the owner-approved reviewer checkpoint after 010 added as a dated entry).
 
 **Readers:**
 - the **planner**, Astra (xhigh). You own this document from here on.
@@ -195,7 +198,7 @@ Write this as `plans/017-fix-plan-007-review-findings.md`. Each finding below ha
 
 ## 5. Remaining plans: refresh, then build in this order
 
-**Order:** 017 → 008 → 009 → 010 → 011 → 012 → 013 → 014 → 015. 009 depends only on 006, so it may run before 008 if 017 is blocked on an owner decision.
+**Order:** 017 → one history rewrite (§8.3) → 008 → 009 → 010 → **reviewer checkpoint** → 011 → 012 → 013 → 014 → 015 → final review package (§7). 009 depends only on 006, so it may run before 008 if 017 is blocked on an owner decision. Builders run strictly one at a time; the checkpoint after 010 stops dispatch until the reviewer accepts (verdict recorded in `plans/reports/CHECKPOINT-010.md`).
 
 **Drift the planner must fold into every refreshed plan.** The code has moved since `1d144ef`:
 - `readPastedText` and the table readers are **async** and lazily loaded.
@@ -241,10 +244,12 @@ For each plan: the loop in `plans/EXECUTOR-PROMPT.md`, with these gates **before
 - **Parallelism:** plans are sequential because each depends on the last. Do not run two builders on `phase-1` at once. `reuseExistingServer` is `false`, so E2E needs port 4173 free.
 - **The planner spot-checks each report before starting the next plan:**
   - re-run the done criteria;
-  - revert one fix and confirm its test fails;
+  - revert one meaningful fix in a disposable scratch worktree and confirm its regression test fails, then restore and confirm it passes (for a new feature, remove its load-bearing behavior to show the acceptance scenario detects loss; for privacy, use synthetic mutation, never reintroduce real identities). Record the mutation selected and its result;
   - read the diff for the gate areas above.
 
   This keeps the final review short.
+
+- **Checkpoint after 010 (owner-approved):** after 010 merges, stop dispatching builders. Commission a fresh-context reviewer for plans 017→010 against §§2, 4–6, giving the plan reports, the rewritten commit range and counts-only real evidence. Findings go to numbered follow-up plan branches and re-run the same gates; the verdict is recorded in `plans/reports/CHECKPOINT-010.md`. Plan 011 starts only after acceptance. Product decisions and STOPs still go to the product owner.
 
 ---
 
@@ -262,6 +267,7 @@ When 015 is merged:
      - `npm run lint:rtl -w @rota/web`
      - `npm run build -w @rota/web`, with chunk sizes
      - `npm run check:privacy`
+     - `npm run check:privacy -- --history`
    - The real-file results, counts only:
      - the April xlsx, May and June PDFs imported;
      - the cell-by-cell comparison with the engine fixture;
@@ -269,6 +275,9 @@ When 015 is merged:
      - the compare counts from 014;
      - export → re-import round-trip equality.
    - The spec checklist from 015, with each gap resolved or explained.
+   - The checkpoint verdict from `plans/reports/CHECKPOINT-010.md`.
+   - The old→new SHA mappings for rewritten refs, and the rewritten baseline/range.
+   - Tag discipline: `phase-1-complete` marks the exact completed-code commit and is never moved; `plans/reports/FINAL.md` is written on a report-only plan branch and merged after, so the tested tag and the later report commit stay distinct.
    - `plans/DECISIONS.md`, fully up to date.
 
 **What the reviewer will do** (so you can pre-empt it):
