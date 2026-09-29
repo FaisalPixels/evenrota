@@ -6,7 +6,6 @@ import type { DepartmentRecord, LeaveRecord } from '../../state/types';
 /** A Saudi-Preset department with one junior resident and one consultant. */
 function dept(): DepartmentRecord {
   const d = newDepartmentRecord('Balance Test Dept', 'saudi-scfhs');
-  const id = d.department.id;
   d.department.doctors = [
     { id: 'dr-res', name: 'Resident One', gradeId: 'junior' },
     { id: 'dr-con', name: 'Consultant One', gradeId: 'consultant' },

@@ -11,8 +11,15 @@
  */
 import { genericPreset, saudiScfhsPreset } from '@rota/engine';
 import { addDays, diffDays, monthOf, yearOf } from '@rota/engine';
-import type { Department, ISODate } from '@rota/engine';
+import type { Department, Doctor, ISODate } from '@rota/engine';
 import type { DepartmentRecord, LeaveRecord } from '../../state/types';
+
+/** The doctors whose Grade is a resident Grade: the only people with Leave Balances. */
+export function residentDoctors(dept: Department): Doctor[] {
+  const resident: Record<string, true> = {};
+  for (const g of dept.grades) if (g.isResident) resident[g.id] = true;
+  return dept.doctors.filter((d) => resident[d.gradeId]);
+}
 
 /** The Training Year containing `date`: from the 1st of the start month to the day before the next one. */
 export function trainingYearBounds(dept: Department, date: ISODate): { from: ISODate; to: ISODate } {

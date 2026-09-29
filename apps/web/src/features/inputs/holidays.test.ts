@@ -64,12 +64,12 @@ describe('saudiHolidays', () => {
 
 describe('estimate-key hygiene on the department', () => {
   function dept() {
-    return newDepartmentRecord('Holiday Test Dept', 'saudi-scfhs').department;
+    return newDepartmentRecord('Holiday Test Dept', 'saudi-scfhs');
   }
 
   it('adds the Saudi holidays for a year, marking only the Eid estimates', () => {
     const d = addSaudiHolidays(dept(), 2026);
-    expect(d.holidays).toHaveLength(4);
+    expect(d.department.holidays).toHaveLength(4);
     expect(Object.keys(d.estimatedHolidays).sort()).toEqual(
       ['Eid al-Adha|2026-05-26', 'Eid al-Fitr|2026-03-20'].sort(),
     );
@@ -78,20 +78,20 @@ describe('estimate-key hygiene on the department', () => {
   it('skips holidays whose name and year already exist, and is idempotent', () => {
     const once = addSaudiHolidays(dept(), 2026);
     const twice = addSaudiHolidays(once, 2026);
-    expect(twice.holidays).toHaveLength(4);
+    expect(twice.department.holidays).toHaveLength(4);
     expect(twice.estimatedHolidays).toEqual(once.estimatedHolidays);
   });
 
   it('keeps a same-name holiday from a different year', () => {
     let d = addSaudiHolidays(dept(), 2026);
     d = addSaudiHolidays(d, 2027);
-    expect(d.holidays).toHaveLength(8);
-    expect(d.holidays.filter((h) => h.name === 'Eid al-Fitr')).toHaveLength(2);
+    expect(d.department.holidays).toHaveLength(8);
+    expect(d.department.holidays.filter((h) => h.name === 'Eid al-Fitr')).toHaveLength(2);
   });
 
   it('removes the stale estimate key when an estimated holiday moves', () => {
     const d0 = addSaudiHolidays(dept(), 2026);
-    const index = d0.holidays.findIndex((h) => h.name === 'Eid al-Adha');
+    const index = d0.department.holidays.findIndex((h) => h.name === 'Eid al-Adha');
     const d = replaceHolidayAt(d0, index, { name: 'Eid al-Adha', from: '2026-05-27', to: '2026-05-30' });
     expect(d.estimatedHolidays['Eid al-Adha|2026-05-26']).toBeUndefined();
     expect(d.estimatedHolidays['Eid al-Adha|2026-05-27']).toBeUndefined();
@@ -99,23 +99,23 @@ describe('estimate-key hygiene on the department', () => {
 
   it('keeps the estimate when only the end date changed', () => {
     const d0 = addSaudiHolidays(dept(), 2026);
-    const index = d0.holidays.findIndex((h) => h.name === 'Eid al-Adha');
+    const index = d0.department.holidays.findIndex((h) => h.name === 'Eid al-Adha');
     const d = replaceHolidayAt(d0, index, { name: 'Eid al-Adha', from: '2026-05-26', to: '2026-05-30' });
     expect(d.estimatedHolidays[estimateKey('Eid al-Adha', '2026-05-26')]).toBe(true);
   });
 
   it('removes the estimate key when an estimated holiday is deleted', () => {
     const d0 = addSaudiHolidays(dept(), 2026);
-    const index = d0.holidays.findIndex((h) => h.name === 'Eid al-Fitr');
+    const index = d0.department.holidays.findIndex((h) => h.name === 'Eid al-Fitr');
     const d = deleteHolidayAt(d0, index);
-    expect(d.holidays).toHaveLength(3);
+    expect(d.department.holidays).toHaveLength(3);
     expect(d.estimatedHolidays['Eid al-Fitr|2026-03-20']).toBeUndefined();
     expect(d.estimatedHolidays['Eid al-Adha|2026-05-26']).toBe(true);
   });
 
   it('leaves a non-estimated holiday without keys when edited or deleted', () => {
     const d0 = addSaudiHolidays(dept(), 2026);
-    const index = d0.holidays.findIndex((h) => h.name === 'National Day');
+    const index = d0.department.holidays.findIndex((h) => h.name === 'National Day');
     const d1 = replaceHolidayAt(d0, index, { name: 'National Day', from: '2026-09-23', to: '2026-09-24' });
     const d = deleteHolidayAt(d1, index);
     expect(Object.keys(d.estimatedHolidays)).toHaveLength(2);

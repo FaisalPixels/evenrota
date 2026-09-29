@@ -10,7 +10,7 @@
  */
 import { addDays } from '@rota/engine';
 import type { Holiday, ISODate } from '@rota/engine';
-import type { Department } from '@rota/engine';
+import type { DepartmentRecord } from '../../state/types';
 
 const hijriFormatter = new Intl.DateTimeFormat('en-u-ca-islamic-umalqura', {
   day: 'numeric',
@@ -83,20 +83,21 @@ export function holidayYear(holiday: Holiday): number {
 }
 
 /**
- * Adds `saudiHolidays(year)` to a department, skipping any whose name and
+ * Adds `saudiHolidays(year)` to the department, skipping any whose name and
  * year already exist, and marks only the Eid estimates. Saudi Preset only:
  * the caller checks `presetId`.
  */
-export function addSaudiHolidays(dept: Department, year: number): Department {
+export function addSaudiHolidays(record: DepartmentRecord, year: number): DepartmentRecord {
+  const dept = record.department;
   const holidays = [...dept.holidays];
-  const estimatedHolidays = { ...dept.estimatedHolidays };
+  const estimatedHolidays = { ...record.estimatedHolidays };
   for (const { holiday, estimated } of saudiHolidays(year)) {
     const exists = holidays.some((h) => h.name === holiday.name && holidayYear(h) === year);
     if (exists) continue;
     holidays.push(holiday);
     if (estimated) estimatedHolidays[estimateKey(holiday.name, holiday.from)] = true;
   }
-  return { ...dept, holidays, estimatedHolidays };
+  return { ...record, department: { ...dept, holidays }, estimatedHolidays };
 }
 
 /**
@@ -104,24 +105,31 @@ export function addSaudiHolidays(dept: Department, year: number): Department {
  * the estimate keys: the old `${name}|${from}` key is removed, and survives
  * only when the name and start date are unchanged (e.g. only `to` moved).
  */
-export function replaceHolidayAt(dept: Department, index: number, next: Holiday): Department {
-  const old = dept.holidays[index];
-  if (!old) return dept;
+export function replaceHolidayAt(record: DepartmentRecord, index: number, next: Holiday): DepartmentRecord {
+  const old = record.department.holidays[index];
+  if (!old) return record;
   const oldKey = estimateKey(old.name, old.from);
-  const wasEstimated = !!dept.estimatedHolidays[oldKey];
-  const estimatedHolidays = { ...dept.estimatedHolidays };
+  const wasEstimated = !!record.estimatedHolidays[oldKey];
+  const estimatedHolidays = { ...record.estimatedHolidays };
   delete estimatedHolidays[oldKey];
   const newKey = estimateKey(next.name, next.from);
   if (wasEstimated && newKey === oldKey) estimatedHolidays[newKey] = true;
-  const holidays = dept.holidays.map((h, i) => (i === index ? next : h));
-  return { ...dept, holidays, estimatedHolidays };
+  return {
+    ...record,
+    department: { ...record.department, holidays: record.department.holidays.map((h, i) => (i === index ? next : h)) },
+    estimatedHolidays,
+  };
 }
 
 /** Deletes the holiday at `index` together with its estimate key, if any. */
-export function deleteHolidayAt(dept: Department, index: number): Department {
-  const old = dept.holidays[index];
-  if (!old) return dept;
-  const estimatedHolidays = { ...dept.estimatedHolidays };
+export function deleteHolidayAt(record: DepartmentRecord, index: number): DepartmentRecord {
+  const old = record.department.holidays[index];
+  if (!old) return record;
+  const estimatedHolidays = { ...record.estimatedHolidays };
   delete estimatedHolidays[estimateKey(old.name, old.from)];
-  return { ...dept, holidays: dept.holidays.filter((_, i) => i !== index), estimatedHolidays };
+  return {
+    ...record,
+    department: { ...record.department, holidays: record.department.holidays.filter((_, i) => i !== index) },
+    estimatedHolidays,
+  };
 }
