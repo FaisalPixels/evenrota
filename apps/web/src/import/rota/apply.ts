@@ -60,6 +60,12 @@ export interface ImportMonthChoice {
   fileName: string;
   revisionLabel?: string;
   revisionDate?: ISODate;
+  /**
+   * Replacing an existing MonthRecord (its Draft, Pins, Revisions and
+   * deadlines) needs this explicit authorisation; without it the month is
+   * left exactly as it is (plan 017 F4).
+   */
+  replaceExisting?: boolean;
   /** The parsed data rows, carried from the parser. */
   rows: { date: ISODate; names: (string | null)[] }[];
   /** Which reviewed Slot each parsed column maps to (included ones only). */
@@ -179,9 +185,11 @@ export function applyRotaImport(record: DepartmentRecord, plan: ImportPlan, warn
     }
   }
 
-  // Months: one Call per non-blank cell of an included Slot column.
+  // Months: one Call per non-blank cell of an included Slot column. An
+  // existing MonthRecord is skipped unless the plan explicitly replaces it.
   const months = { ...record.months };
   for (const month of plan.months) {
+    if (record.months[month.month] && month.replaceExisting !== true) continue;
     const calls: Call[] = [];
     for (const row of month.rows) {
       for (const { col, slot } of month.slotChoices) {

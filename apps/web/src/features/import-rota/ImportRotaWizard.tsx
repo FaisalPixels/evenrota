@@ -92,6 +92,8 @@ export function ImportRotaWizard({ onClose }: { onClose(): void }) {
   const [firstMonth, setFirstMonth] = useState<MonthKey | null>(null);
   const [useHeading, setUseHeading] = useState(false);
   const [useSignatures, setUseSignatures] = useState(false);
+  /** Explicit per-month authorisation to replace an existing MonthRecord (F4). */
+  const [replaceMonths, setReplaceMonths] = useState<Record<string, boolean>>({});
   const [appliedReports, setAppliedReports] = useState<string[] | null>(null);
 
   const dept = record?.department;
@@ -230,6 +232,7 @@ export function ImportRotaWizard({ onClose }: { onClose(): void }) {
         fileName: file.fileName,
         revisionLabel: file.rota.header.revisionLabel,
         revisionDate: file.rota.header.revisionDate,
+        replaceExisting: !!replaceMonths[file.rota.month],
         rows: file.rota.rows,
         slotChoices: file.rota.slotColumns.flatMap((slot, position) => {
           const choice = slotChoices.find((s) => s.header.toLowerCase() === slot.header.toLowerCase());
@@ -570,6 +573,32 @@ export function ImportRotaWizard({ onClose }: { onClose(): void }) {
                 </li>
               ))}
             </ul>
+            {files.some((file) => record.months[file.rota.month]) && (
+              <div className="flex flex-col gap-2 rounded-md border border-surface-2 bg-surface-2 p-3">
+                <p className="text-sm font-medium text-text">{t('importRota.existingMonths')}</p>
+                {files
+                  .filter((file) => record.months[file.rota.month])
+                  .map((file) => {
+                    const existing = record.months[file.rota.month]!;
+                    const deadlines = [existing.requestDeadline, existing.dueDate].filter(Boolean).join(', ');
+                    return (
+                      <Checkbox
+                        key={file.fileName}
+                        checked={!!replaceMonths[file.rota.month]}
+                        onChange={(on: boolean) => setReplaceMonths((prev) => ({ ...prev, [file.rota.month]: on }))}
+                        label={t('importRota.replaceMonth', {
+                          month: file.rota.month,
+                          draft: existing.draft.length,
+                          pinned: existing.pinned.length,
+                          revisions: existing.revisions.map((r) => r.number).join(', '),
+                          deadlines: deadlines || t('importRota.noDeadlines'),
+                        })}
+                      />
+                    );
+                  })}
+                <p className="text-xs text-muted">{t('importRota.replacementNote')}</p>
+              </div>
+            )}
             {files.some((file) => file.rota.header.organisation && file.rota.header.title) && (
               <Checkbox
                 label={t('importRota.useHeading', {
@@ -594,7 +623,7 @@ export function ImportRotaWizard({ onClose }: { onClose(): void }) {
                 {t('importRota.back')}
               </Button>
               <Button
-                disabled={!firstMonth}
+                disabled={!firstMonth || !files.every((file) => !record.months[file.rota.month] || replaceMonths[file.rota.month])}
                 onClick={() => {
                   const converted = new Map(
                     slotChoices.filter((slot) => slot.include).map((slot) => [slot, stripState(slot)] as const),

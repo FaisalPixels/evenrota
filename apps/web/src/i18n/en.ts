@@ -184,6 +184,10 @@ export const en = {
   'importRota.startScheduling': 'Start scheduling in',
   'importRota.storedAsHistory': '{month}: history (counts for Call Gap and fairness).',
   'importRota.storedAsPublished': '{month}: published rota (read-only; can be compared with the engine).',
+  'importRota.existingMonths': 'These months already exist. Replacing one needs its tick:',
+  'importRota.replaceMonth': 'Replace {month}: {draft} Draft Calls, {pinned} Pinned, Revisions {revisions}, deadlines: {deadlines}.',
+  'importRota.noDeadlines': 'none',
+  'importRota.replacementNote': 'Unticked months stay exactly as they are. The reviewed Doctors, Slots, Units and Attachments are shared department setup and still apply once.',
   'importRota.useHeading': 'Use "{organisation}" / "{title}" as the export heading',
   'importRota.useSignatures': 'Use these {n} signatures on exports',
 

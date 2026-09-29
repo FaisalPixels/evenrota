@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { ImportPlan, ImportSlotChoice } from './apply';
+import type { ImportMonthChoice, ImportPlan, ImportSlotChoice } from './apply';
 import { applyRotaImport, thirdMonthEnd } from './apply';
 import { newDepartmentRecord } from '../../state/factory';
 
@@ -45,8 +45,11 @@ function plan(overrides: Partial<ImportPlan> = {}, slots: ImportSlotChoice[] = S
 }
 
 function monthDates(month: string): string[] {
+  const year = Number(month.slice(0, 4));
+  const index = Number(month.slice(5, 7)) - 1;
+  const days = new Date(Date.UTC(year, index + 1, 0)).getUTCDate();
   const out: string[] = [];
-  for (let day = 1; day <= 30; day++) out.push(`${month}-${String(day).padStart(2, '0')}`);
+  for (let day = 1; day <= days; day++) out.push(`${month}-${String(day).padStart(2, '0')}`);
   return out;
 }
 
@@ -152,6 +155,48 @@ describe('applyRotaImport', () => {
     expect(applied.department.attachments).toHaveLength(2);
     expect(applied.department.attachments.some((a) => a.from === '2026-04-01' && a.to === '2026-07-31')).toBe(true);
     expect(warnings.some((w) => w.includes('Attachment was skipped'))).toBe(false);
+  });
+
+  it('keeps an existing month byte-identical unless the plan replaces it explicitly', () => {
+    const record = newDepartmentRecord('Apply Test', 'saudi-scfhs');
+    record.months['2026-04'] = {
+      month: '2026-04',
+      draft: [{ date: '2026-04-01', slotId: 'some-slot', doctorId: 'some-doctor' }],
+      pinned: [{ date: '2026-04-02', slotId: 'some-slot', doctorId: 'other-doctor' }],
+      requestDeadline: '2026-03-20',
+      dueDate: '2026-03-25',
+      revisions: [
+        { number: 0, publishedAt: '2026-04-01T12:00:00', calls: [], changes: [] },
+        { number: 2, publishedAt: '2026-04-10T12:00:00', calls: [], changes: [] },
+      ],
+    };
+    const before = JSON.stringify(record.months['2026-04']);
+
+    const applied = applyRotaImport(record, plan());
+    expect(JSON.stringify(applied.months['2026-04'])).toBe(before);
+
+    const replacing = plan({ months: plan().months.map((m) => ({ ...m, replaceExisting: true })) });
+    const replaced = applyRotaImport(record, replacing);
+    expect(replaced.months['2026-04']!.draft).toHaveLength(150);
+    expect(replaced.months['2026-04']!.pinned).toHaveLength(0);
+    expect(replaced.months['2026-04']!.revisions).toHaveLength(1);
+    expect(replaced.months['2026-04']!.requestDeadline).toBeUndefined();
+    expect(replaced.months['2026-04']!.dueDate).toBeUndefined();
+  });
+
+  it('still imports a new month while an existing month stays protected', () => {
+    const record = newDepartmentRecord('Apply Test', 'saudi-scfhs');
+    record.months['2026-04'] = { month: '2026-04', draft: [], pinned: [], revisions: [] };
+    const may: ImportMonthChoice = {
+      ...plan().months[0]!,
+      month: '2026-05',
+      fileName: 'may.xlsx',
+      rows: monthDates('2026-05').map((date, i) => ({ date, names: ['Dahban', 'Qabbas', 'Hatal', i % 2 ? 'Fawwaz' : 'Zumar', i % 2 ? 'Zumar' : 'Fawwaz'] })),
+    };
+    const applied = applyRotaImport(record, plan({ months: [...plan().months, may] }));
+
+    expect(applied.months['2026-04']!.draft).toHaveLength(0); // protected: untouched
+    expect(applied.months['2026-05']!.draft).toHaveLength(155); // new month imports (31 days × 5 Slots)
   });
 
   it('applying the same import twice does not duplicate Doctors or Slots', () => {
