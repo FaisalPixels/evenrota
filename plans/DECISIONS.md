@@ -59,3 +59,16 @@ appended below with the same fields.
 - **Question:** The product owner's first name equals one roster doctor's name. For the history rewrite (§8.3) and the post-rewrite `--history`/`--ref` proof, when is that name roster personal data (replaced and counted) and when is it the owner's own identity?
 - **Answer:** Content is roster data: any occurrence in a tracked file, a history blob or diff, or a commit/tag message is counted and replaced by the rewrite — there is no name-based exclusion in content, in any mode. Author/committer metadata is owner identity: exempt from hits, but counted and reported separately ("metadata occurrences (exempt): N"), never silently dropped. Exactly one tracked-content allowance: the single `| Product owner | … |` attribution row in `plans/MASTER-PLAN.md` is owner attribution and exempt; the same name in any other tracked file is a hit. Grounded in §8.3's own legacy check, which tolerated "at most one common first name" in the legacy snapshot precisely as attribution, not roster content.
 - **Affected plans:** the history rewrite (step and its replacement spec / proof), 017 tooling (`check:privacy` classification).
+
+## 7. History sanitisation executed (planner record)
+
+- **Date:** 2026-09-30
+- **What:** the §8.3-sanctioned one-time rewrite ran as three filter-repo passes with one replacement specification (identity literals: names in every observed letter-split, key forms, old id slugs, phones across ASCII/Arabic/966/spacing forms). Pass 1 ran unintended-in-place on this repository due to a working-directory slip in the rehearsal harness; the state was bundled, the spec corrected and hardened (bounded byte gaps, Arabic zeros in phone prefixes), and passes 2–3 completed the sanitisation. No work was lost; the pre-rewrite bundle existed before pass 1 and a post-pass bundle was taken after it.
+- **Scope decision:**  and the  tag were included. §8.3 pre-authorised rewriting "every branch and tag that contains them"; the legacy snapshot's two residual content occurrences (one blob line, one commit message, counts from the pre-rewrite classification) made its "leave main alone if it is clean" condition inapplicable. Topology, authorship metadata (exempt, counted) and non-identity content are preserved.
+- **Proof:**  → 0 hits (195 tracked files); > check:privacy
+> npm run check:privacy -w @rota/web -- --history
+
+> @rota/web@0.1.0 check:privacy
+> tsx scripts/check-privacy.ts --history → 0 hits across 86,098 history lines; metadata occurrences (exempt): 414. Rule coverage was proven by a synthetic corruption test through the real tool (256/256 replacements, bounded-gap and Arabic-text survival) and a  clone rehearsal before each pass.
+- **Old→new evidence:** / retained in ; per-reference old→new tips are listed in  at completion. Never pushed.
+- **Affected plans:** all; recorded SHAs in tracked text were refreshed to their rewritten equivalents in the same operation.

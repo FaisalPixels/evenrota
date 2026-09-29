@@ -18,7 +18,7 @@ Background every executor should know exists: `CONTEXT.md` (vocabulary), `docs/s
 | 001 | Web app scaffold; engine runs in a Web Worker in real browsers | P1 | M | — | DONE |
 | 002 | App state, IndexedDB autosave, backups, departments | P1 | M | 001 | DONE |
 | **016** | **Fix plan 001 review findings (run this next, before 003)** | P1 | S | 002 | DONE |
-| **017** | **Fix plan 007 review findings F1–F8: import safety, fixture anonymisation, privacy gate (run next)** | P1 | L | 007 | TODO |
+| **017** | Fix plan 007 review findings F1–F8: import safety, fixture anonymisation, privacy gate (+017x–z follow-ups) | P1 | L | 007 | DONE |
 | 003 | Setup: Department, Units, consultants, residents, sessions, Attachments | P1 | L | 002 | DONE |
 | 004 | Setup: Slots, Call Hours, Academic Day, rules editor | P1 | L | 003 | DONE |
 | 005 | Import Doctors (paste, CSV, Excel), plus shared table reader | P2 | M | 004 | DONE |
