@@ -19,7 +19,7 @@ Background every executor should know exists: `CONTEXT.md` (vocabulary), `docs/s
 | 003 | Setup: Department, Units, consultants, residents, sessions, Attachments | P1 | L | 002 | DONE |
 | 004 | Setup: Slots, Call Hours, Academic Day, rules editor | P1 | L | 003 | DONE |
 | 005 | Import Doctors (paste, CSV, Excel), plus shared table reader | P2 | M | 004 | DONE |
-| 006 | Opening Balance step (required but skippable) | P1 | M | 004 | TODO |
+| 006 | Opening Balance step (required but skippable) | P1 | M | 004 | DONE |
 | 007 | Import an existing rota from Excel (parser, review, apply) | P2 | L | 005, 006 | TODO |
 | 008 | Import an existing rota from a text PDF | P2 | M | 007 | TODO |
 | 009 | Monthly inputs: Leave and balances, Day-off Requests, Preferences, Holidays, deadlines | P1 | L | 006 | TODO |
