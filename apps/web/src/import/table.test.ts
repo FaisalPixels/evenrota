@@ -3,22 +3,22 @@ import ExcelJS from 'exceljs';
 import { readPastedText, readTableFile } from './table';
 
 describe('readPastedText', () => {
-  it('parses tab-separated pastes', () => {
-    expect(readPastedText('Name\tGrade\nDr. Test One\tConsultant')).toEqual([
+  it('parses tab-separated pastes', async () => {
+    await expect(readPastedText('Name\tGrade\nDr. Test One\tConsultant')).resolves.toEqual([
       ['Name', 'Grade'],
       ['Dr. Test One', 'Consultant'],
     ]);
   });
 
-  it('parses comma-separated pastes', () => {
-    expect(readPastedText('Name,Grade\nTest Two,Junior Resident')).toEqual([
+  it('parses comma-separated pastes', async () => {
+    await expect(readPastedText('Name,Grade\nTest Two,Junior Resident')).resolves.toEqual([
       ['Name', 'Grade'],
       ['Test Two', 'Junior Resident'],
     ]);
   });
 
-  it('keeps blank rows so row positions survive', () => {
-    expect(readPastedText('Name\n\nTest')).toEqual([['Name'], [''], ['Test']]);
+  it('keeps blank rows so row positions survive', async () => {
+    await expect(readPastedText('Name\n\nTest')).resolves.toEqual([['Name'], [''], ['Test']]);
   });
 });
 

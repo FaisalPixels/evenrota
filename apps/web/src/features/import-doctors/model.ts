@@ -4,7 +4,7 @@
  */
 import type { Department, Grade } from '@rota/engine';
 import { t } from '../../i18n';
-import { cleanName, nameKey, normalisePhone } from '../../import/names';
+import { asciiDigits, cleanName, nameKey, normalisePhone } from '../../import/names';
 import type { Grid } from '../../import/table';
 
 export type GradeConfidence = 'high' | 'low';
@@ -65,7 +65,10 @@ export function matchGrade(text: string, grades: Grade[]): { gradeId?: string; c
 }
 
 export function matchLevel(text: string): number | undefined {
-  const matched = text.trim().toLowerCase().match(/^(?:r|pgy)?\s*([1-5])$/);
+  const matched = asciiDigits(text)
+    .trim()
+    .toLowerCase()
+    .match(/^(?:r|pgy)?\s*([1-5])$/);
   return matched ? Number(matched[1]) : undefined;
 }
 

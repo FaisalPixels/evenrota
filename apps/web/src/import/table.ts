@@ -2,9 +2,11 @@
  * Turns pasted text and uploaded files into rectangular string grids. Shared
  * by the doctor import (plan 005) and the rota import (plan 007): no UI or
  * store code here.
+ *
+ * exceljs and papaparse load lazily: a top-level import of either put ~950 kB
+ * into the main bundle that every visitor pays for.
  */
-import Papa from 'papaparse';
-import ExcelJS from 'exceljs';
+import type * as ExcelJSTypes from 'exceljs';
 import { t } from '../i18n';
 
 /** A rectangular grid of trimmed cell strings (empty string for blank). */
@@ -19,9 +21,10 @@ export interface Sheet {
 export async function readTableFile(file: File): Promise<Sheet[]> {
   const name = file.name.toLowerCase();
   if (name.endsWith('.csv') || name.endsWith('.txt')) {
-    return [{ grid: parseDelimited(await file.text()) }];
+    return [{ grid: await parseDelimited(await file.text()) }];
   }
   if (name.endsWith('.xlsx')) {
+    const { default: ExcelJS } = await import('exceljs');
     const workbook = new ExcelJS.Workbook();
     await workbook.xlsx.load(await file.arrayBuffer());
     return workbook.worksheets.map((sheet) => ({ grid: sheetGrid(sheet), sheetName: sheet.name }));
@@ -30,18 +33,19 @@ export async function readTableFile(file: File): Promise<Sheet[]> {
 }
 
 /** Tab-separated when any tab is present, else CSV. */
-export function readPastedText(text: string): Grid {
+export async function readPastedText(text: string): Promise<Grid> {
   return parseDelimited(text);
 }
 
-function parseDelimited(text: string): Grid {
+async function parseDelimited(text: string): Promise<Grid> {
+  const { default: Papa } = await import('papaparse');
   const delimiter = text.includes('\t') ? '\t' : ',';
   const parsed = Papa.parse<string[]>(text.trim(), { delimiter, skipEmptyLines: false });
   return parsed.data.map((row) => (Array.isArray(row) ? row.map((cell) => cellText(cell)) : []));
 }
 
 /** Row by row, keeping blank rows so row positions survive (plan 007 needs them). */
-function sheetGrid(sheet: ExcelJS.Worksheet): Grid {
+function sheetGrid(sheet: ExcelJSTypes.Worksheet): Grid {
   const rows: string[][] = [];
   sheet.eachRow({ includeEmpty: true }, (row) => {
     const cells: string[] = [];
@@ -61,9 +65,11 @@ function sheetGrid(sheet: ExcelJS.Worksheet): Grid {
 export function cellText(value: unknown): string {
   if (value === null || value === undefined) return '';
   if (value instanceof Date) {
-    const month = String(value.getMonth() + 1).padStart(2, '0');
-    const day = String(value.getDate()).padStart(2, '0');
-    return `${value.getFullYear()}-${month}-${day}`;
+    // ExcelJS builds date cells at UTC midnight; local getters shift the day
+    // in every zone west of UTC.
+    const month = String(value.getUTCMonth() + 1).padStart(2, '0');
+    const day = String(value.getUTCDate()).padStart(2, '0');
+    return `${value.getUTCFullYear()}-${month}-${day}`;
   }
   if (typeof value === 'object') {
     // Narrow with `in`: ExcelJS unions rich text, formula results and hyperlinks.

@@ -40,8 +40,8 @@ export function ImportDoctorsDialog({ onClose }: { onClose(): void }) {
   if (!record || !dept) return null;
   const grid = sheets.length > 0 ? sheets[Math.min(sheetIndex, sheets.length - 1)]!.grid : [];
 
-  function loadPasted() {
-    const grid_ = readPastedText(pasteText);
+  async function loadPasted() {
+    const grid_ = await readPastedText(pasteText);
     setSheets([{ grid: grid_ }]);
     setFileName(null);
     setSheetIndex(0);
@@ -167,9 +167,11 @@ export function ImportDoctorsDialog({ onClose }: { onClose(): void }) {
               </Button>
               <Button
                 disabled={pasteText.trim() === '' && sheets.length === 0}
-                onClick={() => {
+                onClick={async () => {
                   if (pasteText.trim()) {
-                    loadPasted();
+                    // Do not show the Columns step until parsing is done, or
+                    // an early click on Continue would review an empty grid.
+                    await loadPasted();
                     setStage('columns');
                     return;
                   }
