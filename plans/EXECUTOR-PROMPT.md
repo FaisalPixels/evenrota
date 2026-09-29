@@ -29,11 +29,18 @@ You are implementing phase 1 of **Rota**, a monthly on-call scheduling web app f
 5. **Stay in scope.** Touch only the files in the plan's "In scope" list. The engine (`packages/engine`) is finished; the only engine change allowed in all of phase 1 is the one plan 010 describes.
 6. **Run every item in "Done criteria"** and keep the outputs.
 7. **If a STOP condition happens, stop.** Do not improvise around it. Write the report (below) and end your run there.
-8. When all done criteria pass:
+8. **Review your own diff before merging, not after.** Re-read the whole `git diff $BASE...HEAD` and check these four things. Fix anything you find on the plan branch, with a test that fails before the fix:
+   - **(a) Removing and zero:** anything a user can remove, clear, untick or set to 0 is saved correctly, including when an existing record is edited and saved again.
+   - **(b) Arabic:** Arabic text and Arabic digits (٠–٩ and ۰–۹) work in every name, text or number the plan reads or matches.
+   - **(c) Time zones:** dates stay correct for users both east and west of UTC. A useful test sets `process.env.TZ = 'America/New_York'` at the top of a test file.
+   - **(d) Build output:** `npm run build -w @rota/web` prints no new warnings, including chunk-size warnings.
+
+   Record what you checked, and what you found, under a "Self-review" heading in the report's NOTES.
+9. When all done criteria pass and the self-review is done:
    - merge into `phase-1` with `git checkout phase-1 && git merge --no-ff plan/NNN-short-slug`;
    - set the plan's row in `plans/README.md` to `DONE`;
    - commit.
-9. **Write the plan's report** to `plans/reports/NNN.md` (create the folder if needed), commit it on `phase-1`, then continue with the next plan.
+10. **Write the plan's report** to `plans/reports/NNN.md` (create the folder if needed), commit it on `phase-1`, then continue with the next plan.
 
 ## Rules that apply to every plan
 
@@ -66,6 +73,7 @@ DONE CRITERIA: each criterion + actual output
 STOPPED BECAUSE: (only if STOPPED) which STOP condition, what you observed
 FILES CHANGED: list (must match the plan's scope)
 NOTES: deviations, surprises, judgment calls — anything a reviewer must know
+  Self-review: (a) removing/zero, (b) Arabic, (c) time zones, (d) build output — what you checked and what you found
 ```
 
 **Only report what you can point to evidence for.** If a verification failed or was skipped, say so plainly. When all plans are done, or you stop, finish with a one-paragraph summary of what was built and what is left.
