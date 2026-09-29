@@ -55,7 +55,10 @@ test('an existing Excel rota imports through review into the store', async ({ pa
   await expect(slotsTable.getByRole('row')).toHaveCount(6); // header + 5 slots
   const expectedSlots = ['Consultant', 'Assistant Consultant', 'Senior', 'Junior Ward', 'Junior ER'];
   for (const [index, name] of expectedSlots.entries()) {
-    await expect(slotsTable.getByRole('row').nth(index + 1).getByRole('cell').first()).toContainText(name);
+    const cell = slotsTable.getByRole('row').nth(index + 1).getByRole('cell').first();
+    await expect(cell).toContainText(name);
+    // exact: true, so "Assistant Consultant" cannot stand in for "Consultant".
+    await expect(cell.getByText(name, { exact: true })).toBeVisible();
   }
   await expect(slotsTable.getByText('PHC')).toHaveCount(0);
 
