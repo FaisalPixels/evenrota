@@ -1,93 +1,72 @@
-# Plan 014: For any published or imported month, a Scheduler can compare the real Rota with the engine's side by side
+# Plan 014 — For any published or imported month, a Scheduler can compare the real Rota with the engine's side by side
 
-> **Executor instructions**: Follow this plan step by step. Run every
-> verification command and confirm the expected result before moving to the
-> next step. If anything in the "STOP conditions" section occurs, stop and
-> report — do not improvise. When done, update the status row for this plan
-> in `plans/README.md` — unless a reviewer dispatched you and told you they
-> maintain the index.
+> **Builder instructions:** `plans/EXECUTOR-PROMPT.md` governs. Branch
+> `plan/014-compare` from `phase-1`; the planner verifies and merges.
 >
-> **Drift check (run first)**: `git diff --stat 1d144ef..HEAD -- packages/engine/bench/compare-dmc.mts packages/engine/test/fixtures/dmc-gs.ts` (expect no changes), then `test -f apps/web/src/features/fairness/bands.ts && test -f apps/web/src/features/import-rota/ImportRotaWizard.tsx && echo OK`
+> **Drift check (run first):** `test -f apps/web/src/features/fairness/bands.ts && test -f apps/web/src/features/import-rota/ImportRotaWizard.tsx && test -f packages/engine/bench/compare-dmc.mts && grep -q "repairXlsxMerges" apps/web/src/import/table.ts && echo OK`
+>
+> (Older versions of this plan asserted fixture drift against commit `1d144ef`; history was
+> rewritten in the sanctioned sanitisation — reference current symbols, never old SHAs.)
 
 ## Status
 
-- **Priority**: P2
-- **Effort**: M
-- **Risk**: LOW
-- **Depends on**: plans/013-fairness-view.md, plans/008-import-existing-rota-pdf.md
-- **Category**: direction
-- **Planned at**: commit `1d144ef`, 2026-09-28
+- **Priority:** P2
+- **Effort:** M
+- **Risk:** LOW
+- **Depends on:** plans 013 and 008
+- **Category:** direction
+- **Planned at:** commit `1d144ef`; refreshed 2026-09-29 by the planner against `phase-1`.
 
 ## Project brief (read first)
 
-Rota is a monthly on-call scheduling product for hospital departments. **Phase 1** is a local-only web app, `apps/web`: React 19, Vite, Tailwind v4, zustand and IndexedDB. Constraints:
+Phase 1 is a local-only web app (`apps/web`: React 19, Vite, Tailwind v4, zustand, IndexedDB).
+Free building blocks only; `t()` + logical CSS; no patient data — reports are counts only. The
+engine is reached only through `getEngine()` (worker). Use `CONTEXT.md` vocabulary; spec is
+`docs/spec.md`; selectors `monthInput`/`latestCalls` from `apps/web/src/state/selectors.ts`.
 
-- Free building blocks only.
-- English, but right-to-left-ready.
-- No patient data.
+Spec §8 ("How we will know it works"): "Import the DMC General Surgery April–June 2026 rotas…
+generate those months, and compare them side by side with the real rotas. Compare OR and
+Post-call breaks, Call Gaps, Calls per doctor, weekend Calls and the Ward/ER split." This is
+also the sales moment: "import last month and see what the engine would have done".
 
-The engine is reached only through `getEngine()`. Use `CONTEXT.md` vocabulary. The spec is `docs/spec.md`.
+**Owner decision (`plans/DECISIONS.md` §1):** the engine fixture's OR Days, OPD Sessions and
+Call Hours are **placeholders**. Real-file comparisons run with the fixture's placeholder
+sessions; **report observed counts — never assume zero OR-Day breaks** and never assert a
+prescribed success value.
 
-**Conventions:**
-- Text goes through `t()`.
-- Logical CSS only (`npm run lint:rtl -w @rota/web`).
-- UI primitives come from `apps/web/src/ui`.
-- Data changes go through `updateRecord`.
-- Selectors are `monthInput` and `latestCalls` from `apps/web/src/state/selectors.ts`.
+## Current state (verified 2026-09-29)
 
-## Why this matters
+- `packages/engine/bench/compare-dmc.mts` has the developer-level `summary` metrics to port —
+  generalise them: one entry per Grade in the department (no hard-coded ids), and per
+  `slot.balanceGroup` a gap = max over Doctors of (highest − lowest) count across the group's
+  Slots.
+- **Imported months** (plans 007/008) are `MonthRecord`s whose `revisions[0].importedFrom` is
+  set; published months have `revisions.length > 0`. `latestCalls(m)` is the official Calls.
+- **The engine fixture** `packages/engine/test/fixtures/dmc-gs.ts` is the **anonymised**
+  department (43 Doctors, 20 Attachments, 5 Slots, 455 April–June Calls; placeholder sessions —
+  plan 017), with `realCalls` for 2026-04/05/06. **Never bundle it into the web app**; the
+  private identity mapping lives in the git-ignored `dmc-gs.names.local.ts`.
+- `pages/ComparePage.tsx` is a placeholder; the Rota page can link to it for eligible months.
 
-The spec (§8) is headed "How we will know it works". It says: "Import the DMC General Surgery April–June 2026 rotas… generate those months, and compare them side by side with the real rotas. Compare OR and Post-call breaks, Call Gaps, Calls per doctor, weekend Calls and the Ward/ER split."
-
-This is also a strong sales moment for any new department: "import last month and see what the engine would have done". Today the comparison exists only as a developer script, `packages/engine/bench/compare-dmc.mts`. This plan makes it a screen.
-
-## Current state
-
-- **The developer script** `packages/engine/bench/compare-dmc.mts` has the `summary` metrics to port. Excerpt, abridged:
-  ```ts
-  function summary(label: string, r: ValidationResult, calls: Call[]) {
-    const byRule: Record<string, number> = {};
-    for (const b of r.breaks) if (b.strength !== 'soft') byRule[`${b.strength}:${b.ruleId}`] = (byRule[`${b.strength}:${b.ruleId}`] ?? 0) + 1;
-    const spread = (grade: string, key: 'total' | 'weekend') => {
-      const rows = r.fairness.filter((f) => f.gradeId === grade && f.availableDays > 0);
-      const n = rows.map((f) => f[key]);
-      return n.length ? `${Math.min(...n)}–${Math.max(...n)}` : '-';
-    };
-    const juniors = r.fairness.filter((f) => f.gradeId === 'junior' && f.total > 0);
-    const wardEr = Math.max(0, ...juniors.map((f) => Math.abs((f.bySlot['junior-ward'] ?? 0) - (f.bySlot['junior-er'] ?? 0))));
-    // shortest gap: per doctor, sorted Call dates, minimum difference in days
-    return { label, empty: r.empty.length, strictCost: r.strictCost, /* spreads, wardEr, shortest gap */ ...byRule };
-  }
-  ```
-  **Generalise it.** Use each Grade in the department, not hard-coded ids. For each balance group (`slot.balanceGroup`), the Ward/ER-style gap is the maximum, over Doctors, of the difference between their highest and lowest count across the group's Slots.
-- **Its output** on the real DMC data, with **placeholder** OR and clinic days: the real rotas show 22–29 OR-Day breaks a month and the engine 0. All months fill with 0 empty Slots. The engine's only Strict breaks are the unavoidable "Post-call on the Academic Day" ones (spec §9).
-- **Imported months** (plan 007/008) are stored as a `MonthRecord` whose `revisions[0].importedFrom` is set. Published months have `revisions.length > 0`.
-- **The engine test fixture** `packages/engine/test/fixtures/dmc-gs.ts` holds the real DMC department (names only; placeholder sessions) and `realCalls` for 2026-04/05/06. **Do not bundle it into the web app.** It contains real names. The web app's E2E uses made-up data.
-
-## Commands you will need
+## Commands
 
 | Purpose | Command | Expected |
 |---|---|---|
 | Typecheck | `npm run typecheck` | exit 0 |
 | Unit tests | `npm test -w @rota/web` | all pass |
-| E2E | `npm run e2e -w @rota/web` | all pass |
-| RTL lint | `npm run lint:rtl -w @rota/web` | exit 0 |
+| E2E | `npm run e2e -w @rota/web` | all pass (one server, port 4173) |
+| RTL lint / build / privacy | standard | exit 0; no new warnings |
 
 ## Scope
 
 **In scope:**
-- `apps/web/src/features/compare/**`: new.
-- `apps/web/src/pages/ComparePage.tsx`
-- `apps/web/src/pages/RotaPage.tsx`: add a "Compare with the engine" link for published months only.
-- `apps/web/src/i18n/en.ts`
-- `apps/web/e2e/compare.spec.ts`
+- `apps/web/src/features/compare/**`: new (`metrics.ts`, components, tests).
+- `apps/web/src/pages/ComparePage.tsx`: placeholder replaced.
+- `apps/web/src/pages/RotaPage.tsx`: a "Compare with the engine" link, shown only for
+  published/imported months.
+- `apps/web/src/i18n/en.ts`; `apps/web/e2e/compare.spec.ts`.
 
-**Out of scope**: engine code, including the bench script; importing (plans 007 and 008); state types.
-
-## Git workflow
-
-Branch `advisor/014-compare` from HEAD. Commit per step, with `Co-Authored-By: Claude <noreply@anthropic.com>`. No push or merge.
-Before your first commit, record `BASE=$(git rev-parse HEAD)`. Every scope check below compares against it: `git diff --name-only $BASE...HEAD` (committed) plus `git status --short` (uncommitted).
+**Out of scope:** engine code including the bench script; importing (007/008); state types.
 
 ## Steps
 
@@ -98,81 +77,108 @@ Before your first commit, record `BASE=$(git rev-parse HEAD)`. Every scope check
 ```ts
 export interface RotaMetrics {
   empty: number; strictCost: number;
-  breaksByRule: Record<string, number>;              // key `${strength}:${ruleId}`, Hard and Strict only
-  callsRange: Record<gradeId, [number, number]>;     // min–max total Calls among doctors with availableDays > 0
+  breaksByRule: Record<string, number>;              // `${strength}:${ruleId}`, Hard and Strict only
+  callsRange: Record<gradeId, [number, number]>;     // eligible Doctors (availableDays > 0)
   weekendsRange: Record<gradeId, [number, number]>;
   balanceGap: Record<groupName, number>;
-  shortestGapDays: number | null;                    // among Calls that count, same doctor
+  shortestGapDays: number | null;                    // shortest within-month counted-Call gap, same Doctor
 }
 export function rotaMetrics(dept: Department, v: ValidationResult, calls: Call[]): RotaMetrics;
 ```
 
-For "Calls that count", skip Slots with `nightFloat` unless `countsAsCall === true`, and skip any Slot with `countsAsCall === false`.
+- `strictCost` is the engine's authoritative value — never recomputed.
+- "Calls that count": skip `nightFloat` Slots unless `countsAsCall === true`; skip any Slot with
+  `countsAsCall === false`. Gaps are computed **within the month**.
+- **Empty eligible groups produce a displayed dash — never an invented `0–0` range.**
+- Translated rule labels come from `RULES[ruleId]` via `t()` at presentation.
 
 ### Step 2: The page
 
-`ComparePage` (`/compare/:month`), available only when the month has a Published Rota (imported or published):
-
-1. Validate the real Rota: `getEngine().validate({ ...monthInput(record, month), calls: latestCalls(m) })`.
-2. On the "Run the engine for this month" button, run `getEngine().generate(monthInput(record, month))` with **no Pinned Calls**, then validate the result.
-3. Show a two-column table (Real | Engine), with one row per metric:
-   - empty Slots;
-   - Strict cost;
-   - each rule's count, using `RULES[ruleId].title` from `@rota/engine` for the label;
-   - Calls per month per Grade, as "min–max";
-   - weekends worked per Grade;
-   - each balance-group gap;
-   - the shortest gap.
-
-   Highlight the better value in each row: lower is better, except the ranges, where narrower is better.
-4. A second section, "Differences": a compact grid of dates × Slots showing `real → engine` names where they differ, plus the count of equal cells.
-5. A **"Use the engine's version as a new Draft"** button, with a confirm `Dialog`: "This replaces the working copy. The Published Rota and its Revisions stay as they are." It sets `monthRecord.draft = generated calls`, which plan 011 then treats as unpublished changes.
-6. A note, when the department's consultants have no OR Days or clinics, or when the product owner flagged the values as placeholders: "Comparison is only as good as the OR Days and clinics entered in Setup." Always show it; it is cheap and honest.
+`ComparePage` (`/compare/:month`), available **only for published/imported months**:
+1. Validate the real Rota: `getEngine().validate({ ...monthInput(record, month), calls:
+   latestCalls(m) })`.
+2. "Run the engine for this month" runs `getEngine().generate(monthInput(record, month))` with
+   **no Pinned Calls**, then validates the result. Both sides use the **identical** `monthInput`
+   — placeholder sessions and previous-month history included — so the comparison isolates the
+   Calls themselves. **Running a comparison never mutates storage.**
+3. Two-column table (Real | Engine), one row per metric: empty Slots; Strict cost; each rule's
+   Hard/Strict count with its translated label; Calls per Grade "min–max"; weekends per Grade;
+   each balance-group gap; shortest gap. Highlight the better value: lower is better for
+   empty/cost/breaks/balance gap, **narrower** ranges are better, **higher** minimum spacing is
+   better.
+4. "Differences" section: the exact equal/different date × Slot cells (`real → engine` names),
+   plus the equal-cell count.
+5. **"Use the engine's version as a new Draft"** behind an explicit confirm `Dialog` ("This
+   replaces the working copy. The Published Rota and its Revisions stay as they are."):
+   replaces `draft` with the generated Calls, **clears the now-obsolete Pins**, and preserves
+   every Revision and official Call unchanged until a later publish (plan 011 then shows it as
+   unpublished changes).
+6. The placeholder-session caveat is **always** shown: "Comparison is only as good as the OR
+   Days and clinics entered in Setup" (owner decision §1).
 
 ### Step 3: Tests
 
-- `metrics.test.ts`, with hand-built `ValidationResult` and Calls:
-  - The ranges per Grade.
-  - The balance gap for a group of 2 Slots (Ward 5 vs ER 2 → 3).
-  - The shortest gap ignores Night Float Slots.
-  - Only Hard and Strict breaks are counted.
-- `ComparePage.test.tsx`, with a fake engine:
-  - Renders both columns and highlights the better value.
-  - The "Use as Draft" button writes `draft` and leaves `revisions` untouched.
-- E2E `apps/web/e2e/compare.spec.ts`:
-  1. `seedSample(page)` (`e2e/helpers/seed.ts`, plan 002), then on `/rota/2026-04` Generate and Publish through plan 011's UI.
-  2. Open `/compare/2026-04` and run the engine.
-  3. The table shows an "Engine" column with `0` empty Slots.
+- `metrics.test.ts` (hand-built `ValidationResult` + Calls): per-Grade ranges; balance gap for
+  a 2-Slot group (5 vs 2 → 3); Night Float ignored unless `countsAsCall`; only Hard/Strict
+  counted; empty eligible group → dash/null, not 0–0; shortest gap within one month only.
+- `ComparePage.test.tsx` (fake engine): both columns render with the better value highlighted;
+  the confirmation gate; "Use as Draft" writes `draft`, clears Pins, and leaves `revisions` and
+  official Calls byte-identical; **cancelling writes nothing** (no storage mutation).
+- **E2E** `apps/web/e2e/compare.spec.ts` (real worker, Chromium + WebKit, synthetic data):
+  `seedSample(page)`, Generate and Publish through plan 011's UI, open `/compare/2026-04`, run
+  the engine; the Engine column shows 0 empty Slots for the generated month; confirmed
+  "Use as Draft" survives reload with Revisions intact.
+- `grep -rn "dmc-gs" apps/web/src` → no matches (never bundled).
 
-**Verify**: `npm test -w @rota/web && npm run e2e -w @rota/web` → all pass.
+**Verify:** `npm test -w @rota/web && npm run e2e -w @rota/web` → all pass.
 
-### Step 4 (manual, optional, on the product owner's machine only)
+### Step 4: Real files (gate e — mandatory on this machine, counts only)
 
-If the real DMC files exist in `/Users/Fawwaz/Downloads/`:
-1. Import April, May and June (plans 007/008) with "Start scheduling in" set to **April 2026**, so all three are stored as Published Rotas.
-2. Open Compare for each month.
-3. Report **counts only**: empty Slots (real and engine) and the OR-Day breaks (real and engine) per month.
+1. Import April, May and June through the **actual wizard** (plans 007/008), "Start scheduling
+   in" **April 2026**, so all three store as Published Rotas.
+2. Compare each month using the fixture's **placeholder sessions**.
+3. Report the **three-row counts table**:
 
-Expect real 0/0/0 empty Slots, and engine 0 OR-Day breaks once the consultants' OR Days are entered. Do not paste names.
+   | Month | Real empty | Engine empty | Real OR-Day breaks | Engine OR-Day breaks |
+   |---|---|---|---|---|
 
-## Test plan
-
-As in Step 3.
+   plus generation time, status and Strict breaks per month, for the final evidence.
+4. **Report what is observed.** The old expectation "engine 0 OR-Day breaks once the real OR
+   Days are entered" is **removed** — the fixture's sessions are placeholders by owner
+   decision, so differing OR-Day counts are an expected observation, not a failure. Never paste
+   names. Missing owner inputs on this machine = **STOP**, not a skip.
 
 ## Done criteria
 
 - [ ] `npm run typecheck && npm test` → exit 0.
-- [ ] `npm run e2e -w @rota/web` → all pass.
+- [ ] `npm run e2e -w @rota/web` → all pass (Chromium + WebKit).
 - [ ] `npm run lint:rtl -w @rota/web` → exit 0.
-- [ ] `grep -rn "dmc-gs" apps/web/src` → no matches (the real-names fixture is not bundled).
-- [ ] `git diff --name-only $BASE...HEAD` and `git status --short` list only in-scope paths.
+- [ ] `npm run build -w @rota/web` → exit 0, no new warnings; `npm run check:privacy` → exit 0.
+- [ ] `grep -rn "dmc-gs" apps/web/src` → no matches.
+- [ ] Real-file comparison table recorded, counts only (Step 4).
+- [ ] Scope check: only in-scope paths changed.
+
+## Gates
+
+| Gate | This plan |
+|---|---|
+| a — removal/zero | Cancelling the comparison and the "Use as Draft" confirmation leaves storage untouched (assert); a month with zero empty Slots shows exact zeros. |
+| b — Arabic | Translated rule labels and names render in Arabic; both digit families wherever counts are parsed/displayed. |
+| c — time zones | Metric gap/range tests and month navigation under `TZ=America/New_York` and `TZ=Asia/Riyadh`. |
+| d — build | Standard; the fixture never appears in the bundle. |
+| e — real files | Step 4, counts only, with the placeholder-session caveat. |
+| f — privacy | `npm run check:privacy` exit 0. |
 
 ## STOP conditions
 
-- `latestCalls` or `monthInput` are missing or behave differently. For example, if `monthInput` for a month includes that month's own Calls in `history`, that is a plan 002 defect; report it.
-- The generated engine version for a seeded month has empty Slots where the real one has none. That is a signal worth investigating; report it rather than hiding it.
+- `latestCalls`/`monthInput` missing or misbehaving (e.g. a month's own Calls leaking into its
+  `history` is a plan 002 defect — report it).
+- The generated engine version for a seeded month has empty Slots where the real one has none —
+  investigate and report, never hide.
+- Real April–June files or the private mapping are missing on this machine at gate-e time.
 
 ## Maintenance notes
 
-- `metrics.ts` is the reusable answer to "is the engine better than what we did by hand?". Keep it in sync with the engine's rule catalogue: new rules appear automatically through `breaksByRule`.
-- The developer script `packages/engine/bench/compare-dmc.mts` remains the engine-level check. This page is the product-level one.
+- `metrics.ts` is the reusable answer to "is the engine better than what we did by hand?"; new
+  rules appear automatically through `breaksByRule`.
+- The bench script remains the engine-level check; this page is the product-level one.
