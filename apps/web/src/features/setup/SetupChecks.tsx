@@ -30,8 +30,10 @@ export function SetupChecks({ dept }: { dept: Department }) {
         <p className="mt-2 text-muted">{t('setup.checks.none')}</p>
       ) : (
         <ul className="mt-2 flex list-disc flex-col gap-1 ps-5">
-          {problems.map((problem) => (
-            <li key={problem}>{problem}</li>
+          {problems.map((problem, i) => (
+            // Names replaced ids, so two problems can now read identically
+            // (e.g. two residents with the same name); the index keeps keys unique.
+            <li key={`${i}-${problem}`}>{problem}</li>
           ))}
         </ul>
       )}
