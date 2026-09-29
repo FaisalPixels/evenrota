@@ -147,8 +147,12 @@ export function DoctorForm({
   const [attachmentDrafts, setAttachmentDrafts] = useState<AttachmentDraft[]>(
     attachments.map((a) => ({ consultantId: a.consultantId, from: a.from, to: a.to })),
   );
-  const [maxCalls, setMaxCalls] = useState(initial?.exception?.maxCallsPerMonth ? String(initial.exception.maxCallsPerMonth) : '');
-  const [maxWeekends, setMaxWeekends] = useState(initial?.exception?.maxWeekendsPerMonth ? String(initial.exception.maxWeekendsPerMonth) : '');
+  const [maxCalls, setMaxCalls] = useState(
+    initial?.exception?.maxCallsPerMonth !== undefined ? String(initial.exception.maxCallsPerMonth) : '',
+  );
+  const [maxWeekends, setMaxWeekends] = useState(
+    initial?.exception?.maxWeekendsPerMonth !== undefined ? String(initial.exception.maxWeekendsPerMonth) : '',
+  );
   const [blockedWeekdays, setBlockedWeekdays] = useState<Weekday[]>([...(initial?.exception?.blockedWeekdays ?? [])]);
   const [excludedSlotIds, setExcludedSlotIds] = useState<string[]>([...(initial?.exception?.excludedSlotIds ?? [])]);
 
@@ -180,8 +184,9 @@ export function DoctorForm({
       activeFrom: activeFrom || undefined,
       activeTo: activeTo || undefined,
       ...(resident && trainingLevel ? { trainingLevel: Number(trainingLevel) } : resident ? { trainingLevel: undefined } : {}),
-      ...(Object.keys(cleanSessions).length ? { sessions: cleanSessions } : {}),
-      ...(Object.keys(exception).length ? { exception } : {}),
+      // Written unconditionally so emptied sessions/exception override the initial spread.
+      sessions: Object.keys(cleanSessions).length ? cleanSessions : undefined,
+      exception: Object.keys(exception).length ? exception : undefined,
     };
 
     const savedAttachments: Attachment[] = resident
