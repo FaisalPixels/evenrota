@@ -116,4 +116,13 @@ describe('applyRotaImport', () => {
     expect(record.department.doctors).toHaveLength(5);
     expect(record.department.slots).toHaveLength(5);
   });
+
+  it('a person without a Grade is matched by the fallback Grade on the next import', () => {
+    const noGrade = PEOPLE.map((p) => (p.key === 'consultant:Dahban' ? { ...p, gradeId: undefined } : p));
+    let record = newDepartmentRecord('Apply Test', 'saudi-scfhs');
+    record = applyRotaImport(record, plan({ people: noGrade }));
+    record = applyRotaImport(record, plan({ people: noGrade }));
+
+    expect(record.department.doctors.filter((doc) => doc.name === 'Dahban')).toHaveLength(1);
+  });
 });

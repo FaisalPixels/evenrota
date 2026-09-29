@@ -98,8 +98,11 @@ export function applyRotaImport(record: DepartmentRecord, plan: ImportPlan, warn
   for (const person of plan.people) {
     const targetKey = person.mergedIntoKey ?? person.key;
     if (person.mergedIntoKey) continue; // merges resolve through their target
+    const fallbackGradeId = record.department.grades[0]!.id;
     const existing = doctors.find(
-      (doc) => nameKey(doc.name) === nameKey(person.name) && person.gradeId !== undefined && doc.gradeId === person.gradeId,
+      (doc) =>
+        nameKey(doc.name) === nameKey(person.name) &&
+        doc.gradeId === (person.gradeId !== undefined ? person.gradeId : fallbackGradeId),
     );
     if (existing) {
       resolvedIds.set(targetKey, existing.id);
@@ -111,7 +114,7 @@ export function applyRotaImport(record: DepartmentRecord, plan: ImportPlan, warn
     doctors.push({
       id,
       name: person.name,
-      gradeId: person.gradeId ?? record.department.grades[0]!.id,
+      gradeId: person.gradeId ?? fallbackGradeId,
       ...(phone ? { phone } : {}),
       ...(person.unitId ? { unitId: person.unitId } : {}),
     });
