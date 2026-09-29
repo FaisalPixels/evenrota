@@ -4,7 +4,7 @@
  */
 import type { Department, Grade } from '@rota/engine';
 import { t } from '../../i18n';
-import { nameKey, normalisePhone } from '../../import/names';
+import { cleanName, nameKey, normalisePhone } from '../../import/names';
 import type { Grid } from '../../import/table';
 
 export type GradeConfidence = 'high' | 'low';
@@ -90,7 +90,7 @@ export function buildRows(grid: Grid, columns: DetectedColumns, dept: Department
 
   grid.forEach((cells, index) => {
     if (index === 0 && columns.headerRow) return;
-    const name = (columns.name !== undefined ? (cells[columns.name] ?? '') : '').trim();
+    const name = cleanName((columns.name !== undefined ? (cells[columns.name] ?? '') : '').trim());
     if (!name) return; // blank rows carry no doctor
 
     const gradeCell = columns.grade !== undefined ? (cells[columns.grade] ?? '') : '';

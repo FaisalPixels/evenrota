@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { Doctor } from '@rota/engine';
 import { t } from '../../i18n';
-import { Badge, Button, Dialog, Field, Select } from '../../ui';
+import { Badge, Button, Dialog, Select } from '../../ui';
 import { useDepartmentEditor } from '../setup/useDepartment';
 import { readPastedText, readTableFile, type Grid } from '../../import/table';
 import { buildRows, detectColumns, type DetectedColumns, type ImportRow } from './model';
@@ -122,12 +122,17 @@ export function ImportDoctorsDialog({ onClose }: { onClose(): void }) {
           </>
         ) : stage === 'source' ? (
           <>
-            <Field
-              label={t('importDoctors.paste')}
-              hint={t('importDoctors.paste.hint')}
-              value={pasteText}
-              onChange={(e) => setPasteText(e.target.value)}
-            />
+            <label className="flex flex-col gap-1 text-start">
+              <span className="text-sm font-medium text-text">{t('importDoctors.paste')}</span>
+              {/* A real textarea: an input would drop the newlines between rows. */}
+              <textarea
+                rows={8}
+                value={pasteText}
+                onChange={(e) => setPasteText(e.target.value)}
+                placeholder={t('importDoctors.paste.hint')}
+                className="rounded-md border border-surface-2 bg-surface px-3 py-2 font-mono text-sm text-text"
+              />
+            </label>
             <div className="flex flex-wrap items-end gap-3">
               <label className="flex flex-col gap-1 text-start">
                 <span className="text-sm font-medium text-text">{t('importDoctors.file')}</span>
@@ -161,10 +166,11 @@ export function ImportDoctorsDialog({ onClose }: { onClose(): void }) {
                 {t('importDoctors.cancel')}
               </Button>
               <Button
-                disabled={sheets.length === 0}
+                disabled={pasteText.trim() === '' && sheets.length === 0}
                 onClick={() => {
                   if (pasteText.trim()) {
                     usePasted();
+                    setStage('columns');
                     return;
                   }
                   prepareColumns(grid);

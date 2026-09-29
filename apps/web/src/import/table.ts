@@ -42,16 +42,19 @@ function parseDelimited(text: string): Grid {
 
 /** Row by row, keeping blank rows so row positions survive (plan 007 needs them). */
 function sheetGrid(sheet: ExcelJS.Worksheet): Grid {
-  const grid: Grid = [];
+  const rows: string[][] = [];
   sheet.eachRow({ includeEmpty: true }, (row) => {
     const cells: string[] = [];
     row.eachCell({ includeEmpty: true }, (cell, column) => {
-      cells[column - 1] = cellText(cell.value);
+      // A merged slave would repeat the master's value; only the master keeps it.
+      const mergedSlave = cell.isMerged && cell.master.address !== cell.address;
+      cells[column - 1] = mergedSlave ? '' : cellText(cell.value);
     });
     // eachCell skips holes; fill them so the grid stays rectangular.
-    grid.push(Array.from({ length: cells.length }, (_, i) => cells[i] ?? ''));
+    rows.push(Array.from({ length: cells.length }, (_, i) => cells[i] ?? ''));
   });
-  return grid;
+  const width = Math.max(0, ...rows.map((row) => row.length));
+  return rows.map((row) => (row.length === width ? row : [...row, ...Array.from({ length: width - row.length }, () => '')]));
 }
 
 /** ExcelJS cell values come in several shapes; reduce each to trimmed text. */
