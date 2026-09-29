@@ -56,7 +56,10 @@ export function SettingsPage() {
         </div>
       </Card>
 
-      <div>
+      <div className="flex flex-col gap-2">
+        <Link to="/setup?step=opening" className="text-sm font-medium text-accent underline">
+          {t('opening.settingsLink')}
+        </Link>
         <Link to="/settings/diagnostics" className="text-sm font-medium text-accent underline">
           {t('settings.diagnosticsLink')}
         </Link>
