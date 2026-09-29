@@ -5,7 +5,8 @@
  * writing them twice would double-count the Call Gap and fairness.
  */
 import type { Call, ISODate, MonthKey } from '@rota/engine';
-import { monthDates } from '@rota/engine';
+import { monthDates, monthOf } from '@rota/engine';
+import { t } from '../../i18n';
 import { nameKey } from '../names';
 import { personKey } from './identity';
 import type { GradeHint } from './parse';
@@ -59,6 +60,12 @@ export interface ImportMonthChoice {
   fileName: string;
   revisionLabel?: string;
   revisionDate?: ISODate;
+  /**
+   * Replacing an existing MonthRecord (its Draft, Pins, Revisions and
+   * deadlines) needs this explicit authorisation; without it the month is
+   * left exactly as it is (plan 017 F4).
+   */
+  replaceExisting?: boolean;
   /** The parsed data rows, carried from the parser. */
   rows: { date: ISODate; names: (string | null)[] }[];
   /** Which reviewed Slot each parsed column maps to (included ones only). */
@@ -80,6 +87,15 @@ export interface ImportPlan {
  * appended to the optional `warnings` array so the caller can show them.
  */
 export function applyRotaImport(record: DepartmentRecord, plan: ImportPlan, warnings: string[] = []): DepartmentRecord {
+  // F7: a non-merged person needs a real Grade of this department — there is
+  // no first-Grade fallback. Validating before anything is built means an
+  // invalid plan throws with no mutation and no partial record.
+  const gradeIds = new Set(record.department.grades.map((g) => g.id));
+  const gradeless = plan.people
+    .filter((person) => !person.mergedIntoKey && (person.gradeId === undefined || !gradeIds.has(person.gradeId)))
+    .map((person) => person.name);
+  if (gradeless.length > 0) throw new Error(t('importRota.error.gradeRequired', { names: gradeless.join(', ') }));
+
   const resolvedIds = new Map<string, string>();
 
   function resolveId(key: string): string | undefined {
@@ -98,12 +114,7 @@ export function applyRotaImport(record: DepartmentRecord, plan: ImportPlan, warn
   for (const person of plan.people) {
     const targetKey = person.mergedIntoKey ?? person.key;
     if (person.mergedIntoKey) continue; // merges resolve through their target
-    const fallbackGradeId = record.department.grades[0]!.id;
-    const existing = doctors.find(
-      (doc) =>
-        nameKey(doc.name) === nameKey(person.name) &&
-        doc.gradeId === (person.gradeId !== undefined ? person.gradeId : fallbackGradeId),
-    );
+    const existing = doctors.find((doc) => nameKey(doc.name) === nameKey(person.name) && doc.gradeId === person.gradeId);
     if (existing) {
       resolvedIds.set(targetKey, existing.id);
       continue;
@@ -114,7 +125,7 @@ export function applyRotaImport(record: DepartmentRecord, plan: ImportPlan, warn
     doctors.push({
       id,
       name: person.name,
-      gradeId: person.gradeId ?? fallbackGradeId,
+      gradeId: person.gradeId!, // the validation above rejected every Grade-less, non-merged person
       ...(phone ? { phone } : {}),
       ...(person.unitId ? { unitId: person.unitId } : {}),
     });
@@ -153,7 +164,8 @@ export function applyRotaImport(record: DepartmentRecord, plan: ImportPlan, warn
   }
 
   // Attachments: from the first day of the earliest imported month to the
-  // chosen end. Skip overlaps and unknown people, with a warning each.
+  // chosen end. Skip overlaps and unknown people, with a warning each. An
+  // overlap is per RESIDENT, whichever consultant they are attached to.
   const attachments = [...record.department.attachments];
   const from = plan.months.length
     ? plan.months.flatMap((m) => monthDates(m.month)).sort()[0]!
@@ -163,25 +175,32 @@ export function applyRotaImport(record: DepartmentRecord, plan: ImportPlan, warn
       const residentId = resolveId(attachment.residentKey);
       const consultantId = resolveId(attachment.consultantKey);
       if (!residentId || !consultantId) {
-        warnings.push('An Attachment was skipped because its resident or consultant is not among the imported Doctors.');
+        warnings.push(t('importRota.warning.attachmentUnknown'));
         continue;
       }
       const overlaps = attachments.some(
-        (existing) => existing.residentId === residentId && existing.consultantId === consultantId && existing.from <= attachment.end && existing.to >= from,
+        (existing) => existing.residentId === residentId && existing.from <= attachment.end && existing.to >= from,
       );
       if (overlaps) {
-        warnings.push('An Attachment was skipped because the resident already has an overlapping Attachment with this consultant.');
+        warnings.push(t('importRota.warning.attachmentOverlap'));
         continue;
       }
       attachments.push({ residentId, consultantId, from, to: attachment.end });
     }
   }
 
-  // Months: one Call per non-blank cell of an included Slot column.
+  // Months: one Call per non-blank cell of an included Slot column. An
+  // existing MonthRecord is skipped unless the plan explicitly replaces it.
+  // A row dated outside the month is spill (plan 017 F5) and never lands here.
   const months = { ...record.months };
   for (const month of plan.months) {
+    if (record.months[month.month] && month.replaceExisting !== true) continue;
+    const keptRows = month.rows.filter((row) => monthOf(row.date) === month.month);
+    if (keptRows.length !== month.rows.length) {
+      warnings.push(t('importRota.rowsOutside', { n: month.rows.length - keptRows.length, month: month.month }));
+    }
     const calls: Call[] = [];
-    for (const row of month.rows) {
+    for (const row of keptRows) {
       for (const { col, slot } of month.slotChoices) {
         const name = row.names[col] ?? null;
         if (!name) continue;
@@ -190,7 +209,7 @@ export function applyRotaImport(record: DepartmentRecord, plan: ImportPlan, warn
         const key = personKey(name, slot.gradeHint ?? 'unknown');
         const doctorId = resolveId(key) ?? resolveId(personKey(name, 'unknown'));
         if (!doctorId) {
-          warnings.push(`${row.date}: "${name}" could not be matched to a Doctor and was skipped.`);
+          warnings.push(t('importRota.warning.callUnmatched', { date: row.date, name }));
           continue;
         }
         calls.push({ date: row.date, slotId: slotIds.get(slot)!, doctorId });

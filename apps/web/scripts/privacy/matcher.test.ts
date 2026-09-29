@@ -1,0 +1,102 @@
+import { describe, expect, it } from 'vitest';
+import type { Hit } from './matcher';
+import {
+  buildIdEntries,
+  buildNameEntries,
+  buildPhoneEntries,
+  formatReport,
+  matchIds,
+  matchNames,
+  matchPhones,
+} from './matcher';
+
+// Synthetic identities only — no real value may ever appear in this suite.
+const NAMES = buildNameEntries(['Hisham Albalawi', 'F. Qasemi', 'Amal', 'Nadia S']);
+const IDS = buildIdEntries(['c-hisham', 'j-f-qasemi']);
+const PHONES = buildPhoneEntries(['0512345678']);
+
+describe('name matching', () => {
+  it('hits case, spacing and punctuation variants on token boundaries', () => {
+    expect(matchNames('Dr. Hisham Albalawi attended', NAMES)).toEqual([0]);
+    expect(matchNames('HISHAM  AL-BALAWI', NAMES)).toEqual([0]);
+    expect(matchNames('dr.hisham albalawi', NAMES)).toEqual([0]);
+  });
+
+  it('hits the initials form and tolerates the missing dot', () => {
+    expect(matchNames('F. Qasemi took the Call', NAMES)).toEqual([1]);
+    expect(matchNames('F QASEMI (junior)', NAMES)).toEqual([1]);
+  });
+
+  it('does not hit a benign longer word that merely contains a token', () => {
+    expect(matchNames('the Amalgram report', NAMES)).toEqual([]);
+    expect(matchNames('Nadia Srour is unrelated', NAMES)).toEqual([]);
+  });
+
+  it('does not match across unrelated words to synthesise a name', () => {
+    expect(matchNames('Amal met Nadia', NAMES)).toEqual([2]);
+  });
+
+  it('does not synthesise a single-word name from adjacent small words', () => {
+    // "has an" must not become a name that merely looks like one.
+    expect(matchNames('every doctor has an operating list', NAMES)).toEqual([]);
+    expect(matchNames('the clinic has and always will', NAMES)).toEqual([]);
+  });
+
+  it('never matches inside a /Users home path segment', () => {
+    expect(matchNames('see /Users/amal/notes.txt', NAMES)).toEqual([]);
+    expect(matchNames('Amal reviewed the plan', NAMES)).toEqual([2]);
+  });
+
+  it('suppresses only the machine user name for single-word names', () => {
+    expect(matchNames('Amal chairs the review', NAMES, { homeName: 'amal' })).toEqual([]);
+    expect(matchNames('Amal chairs the review', NAMES)).toEqual([2]);
+    expect(matchNames('Nadia S chairs the review', NAMES, { homeName: 'amal' })).toEqual([3]);
+  });
+});
+
+describe('id matching', () => {
+  it('hits slug ids case-insensitively and rejects lookalikes', () => {
+    expect(matchIds('the rota references c-hisham directly', IDS)).toEqual([0]);
+    expect(matchIds('C-Hisham appears in notes', IDS)).toEqual([0]);
+    expect(matchIds('mc-hisham is a different token', IDS)).toEqual([]);
+    expect(matchIds('c-hishamson stays whole', IDS)).toEqual([]);
+  });
+});
+
+describe('phone matching', () => {
+  it('hits with and without the leading zero', () => {
+    expect(matchPhones('call 0512345678 now', PHONES)).toEqual([0]);
+    expect(matchPhones('stored as 512345678', PHONES)).toEqual([0]);
+  });
+
+  it('hits the +966 form and both Arabic digit families', () => {
+    expect(matchPhones('+966 51 234 5678', PHONES)).toEqual([0]);
+    expect(matchPhones('٠٥١٢٣٤٥٦٧٨', PHONES)).toEqual([0]);
+    expect(matchPhones('۰۵۱۲۳۴۵۶۷۸', PHONES)).toEqual([0]);
+  });
+
+  it('does not hit dates or other digit runs', () => {
+    expect(matchPhones('on 2026-04-01 and serial 46113', PHONES)).toEqual([]);
+    expect(matchPhones('invoice 15123456780', PHONES)).toEqual([]);
+  });
+});
+
+describe('report discipline', () => {
+  it('never prints a dictionary term, only category, count and path', () => {
+    const hits: Hit[] = [
+      { category: 'name', path: 'docs/x.md', count: 3 },
+      { category: 'phone', path: 'docs/x.md', count: 1 },
+    ];
+    const report = formatReport(hits, '12 tracked files');
+    for (const term of ['Hisham', 'Albalawi', 'Qasemi', 'Amal', 'Nadia', '0512345678', 'c-hisham']) {
+      expect(report).not.toContain(term);
+    }
+    expect(report).toContain('name\t3\tdocs/x.md');
+    expect(report).toContain('phone\t1\tdocs/x.md');
+    expect(report).toContain('4 hits in 2 paths');
+  });
+
+  it('reports an empty scan without inventing counts', () => {
+    expect(formatReport([], '9 tracked files').split('\n').at(-1)).toBe('0 hits');
+  });
+});

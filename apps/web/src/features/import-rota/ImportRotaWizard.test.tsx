@@ -1,0 +1,176 @@
+import { beforeAll, describe, expect, it, vi } from 'vitest';
+import ExcelJS from 'exceljs';
+import { fireEvent, render, screen, within } from '@testing-library/react';
+import { createMemoryRouter, RouterProvider } from 'react-router';
+import { routes } from '../../routes';
+import { useAppStore } from '../../state/store';
+
+function dialogButton(name: string): HTMLButtonElement {
+  // The app shell has its own buttons; the wizard lives in its dialog.
+  return within(screen.getByRole('dialog')).getByRole('button', { name }) as HTMLButtonElement;
+}
+
+beforeAll(() => {
+  if (!HTMLDialogElement.prototype.showModal) {
+    HTMLDialogElement.prototype.showModal = function () {
+      this.setAttribute('open', '');
+    };
+    HTMLDialogElement.prototype.close = function () {
+      this.removeAttribute('open');
+    };
+  }
+});
+
+function renderWizard() {
+  const router = createMemoryRouter(routes, { initialEntries: ['/setup'] });
+  render(<RouterProvider router={router} />);
+}
+
+async function openWizard() {
+  await useAppStore.getState().load();
+  useAppStore.getState().createDepartment('Wizard Test Department', 'saudi-scfhs');
+  renderWizard();
+  fireEvent.click(screen.getByRole('button', { name: 'Start from an existing rota' }));
+}
+
+function chooseFiles(files: File[]) {
+  const input = screen.getByLabelText('Choose one or more .xlsx rota files') as HTMLInputElement;
+  Object.defineProperty(input, 'files', { value: files, configurable: true });
+  fireEvent.change(input);
+}
+
+/** A small valid 2026 workbook the parser accepts; April or May, with optional spill rows. */
+async function goodFile(name: string, spill = false, month: 'april' | 'may' = 'april'): Promise<File> {
+  const workbook = new ExcelJS.Workbook();
+  const sheet = workbook.addWorksheet(month === 'april' ? 'APRIL 2026' : 'MAY 2026');
+  sheet.addRow(['Date', 'Day', 'Consultant ', 'Senior ']);
+  const firstSerial = month === 'april' ? 46113 : 46143;
+  const days = month === 'april' ? 30 : 31;
+  for (let day = 1; day <= days; day++) sheet.addRow([firstSerial - 1 + day, 'Wed', day % 2 ? 'Dr Test' : 'Dr Other', 'Dr Third']);
+  if (spill) {
+    sheet.addRow([month === 'april' ? '2026-03-31' : '2026-04-30', 'Tue', 'Dr Test', 'Dr Third']);
+    sheet.addRow([month === 'april' ? '2026-05-01' : '2026-06-01', 'Fri', 'Dr Other', 'Dr Third']);
+  }
+  const buffer = (await workbook.xlsx.writeBuffer()) as ArrayBuffer;
+  return new File([buffer], name, { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+}
+
+function badFile(name: string): File {
+  return new File([new Uint8Array([1, 2, 3, 4])], name, { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+}
+
+async function headerOnlyFile(name: string): Promise<File> {
+  const workbook = new ExcelJS.Workbook();
+  workbook.addWorksheet('EMPTY 2026').addRow(['Date', 'Day', 'Consultant ']);
+  const buffer = (await workbook.xlsx.writeBuffer()) as unknown as ArrayBuffer;
+  return new File([buffer], name, { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+}
+
+describe('ImportRotaWizard file loading', () => {
+  it('names a corrupt file and its error instead of failing silently', async () => {
+    await openWizard();
+    chooseFiles([badFile('broken.xlsx')]);
+    expect(await screen.findByText('broken.xlsx could not be read.')).not.toBeNull();
+    expect(screen.queryByText(/2026-04:/)).toBeNull();
+    expect((screen.getByRole('button', { name: 'Continue' }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it('keeps a successful month and the sibling file error at the same time', async () => {
+    await openWizard();
+    chooseFiles([await goodFile('april.xlsx'), badFile('broken.xlsx')]);
+    expect(await screen.findByText('broken.xlsx could not be read.')).not.toBeNull();
+    expect(await screen.findByText(/2026-04:/)).not.toBeNull();
+  });
+
+  it('allows choosing files again after a failure', async () => {
+    await openWizard();
+    chooseFiles([badFile('broken.xlsx')]);
+    expect(await screen.findByText('broken.xlsx could not be read.')).not.toBeNull();
+    chooseFiles([await goodFile('may.xlsx')]);
+    expect(await screen.findByText(/2026-04:/)).not.toBeNull();
+    expect(screen.getByText('broken.xlsx could not be read.')).not.toBeNull();
+  });
+
+  it('rejects a header-only sheet with its warning, alone or beside a valid file', async () => {
+    await openWizard();
+    chooseFiles([await headerOnlyFile('empty.xlsx')]);
+    expect(await screen.findByText(/no dated rows/)).not.toBeNull();
+    expect((screen.getByRole('button', { name: 'Continue' }) as HTMLButtonElement).disabled).toBe(true);
+    chooseFiles([await goodFile('april.xlsx')]);
+    expect(await screen.findByText(/2026-04:/)).not.toBeNull();
+    expect(screen.getByText(/no dated rows/)).not.toBeNull();
+  });
+
+  it('blocks Confirm while a person has no Grade and succeeds once one is chosen', async () => {
+    await openWizard();
+    chooseFiles([await goodFile('april.xlsx')]);
+    await screen.findByText(/2026-04:/);
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' })); // files → slots
+    await screen.findByText(/Check the Call Hours/);
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' })); // slots → doctors
+    // Clear the first consultant's Grade.
+    fireEvent.change(screen.getByLabelText('Grade for Dr Test'), { target: { value: '' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' })); // doctors → units
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' })); // units → summary
+    expect(await screen.findByRole('alert')).toBeTruthy();
+    expect(screen.getByRole('alert').textContent).toContain('need a Grade');
+    expect(screen.getByRole('alert').textContent).toContain('Dr Test');
+    expect((screen.getByRole('button', { name: 'Confirm import' }) as HTMLButtonElement).disabled).toBe(true);
+    // Back to the Doctors stage and choose a valid Grade. The app shell has
+    // its own Back button, so scope to the wizard's dialog.
+    const dialog = within(screen.getByRole('dialog'));
+    fireEvent.click(dialog.getByRole('button', { name: 'Back' })); // summary → units
+    fireEvent.click(dialog.getByRole('button', { name: 'Back' })); // units → doctors
+    fireEvent.change(dialog.getByLabelText('Grade for Dr Test'), { target: { value: 'consultant' } });
+    fireEvent.click(dialog.getByRole('button', { name: 'Continue' }));
+    fireEvent.click(dialog.getByRole('button', { name: 'Continue' }));
+    await screen.findByLabelText('Start scheduling in');
+    expect((dialog.getByRole('button', { name: 'Confirm import' }) as HTMLButtonElement).disabled).toBe(false);
+  });
+
+  it('renders both applied spill warnings without a React key collision', async () => {
+    const consoleErrors: unknown[][] = [];
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    try {
+      await openWizard();
+      chooseFiles([await goodFile('april.xlsx', true), await goodFile('may.xlsx', true, 'may')]);
+      await screen.findByText(/2026-04:/);
+      fireEvent.click(dialogButton('Continue')); // files → slots
+      await within(screen.getByRole('dialog')).findByText(/Check the Call Hours/);
+      fireEvent.click(dialogButton('Continue')); // slots → doctors
+      fireEvent.click(dialogButton('Continue')); // doctors → units
+      fireEvent.click(dialogButton('Continue')); // units → summary
+      await screen.findByLabelText('Start scheduling in');
+      fireEvent.click(dialogButton('Confirm import'));
+      expect(await screen.findByText('2 rows outside 2026-04 were ignored.')).not.toBeNull();
+      expect(screen.getByText('2 rows outside 2026-05 were ignored.')).not.toBeNull();
+      expect(consoleErrors.some((args) => args.some((a) => String(a).includes('key')))).toBe(false);
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  it('warns about spill rows in review and stores only the month through Confirm', async () => {
+    await openWizard();
+    chooseFiles([await goodFile('april.xlsx', true)]);
+    expect(await screen.findByText('2 rows outside 2026-04 were ignored.')).not.toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' })); // files → slots
+    await screen.findByText(/Check the Call Hours/);
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' })); // slots → doctors
+    await screen.findByLabelText('Restore the leading 0 on 9-digit numbers starting with 5 (Saudi mobiles)');
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' })); // doctors → units (no Units table: empty stage)
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' })); // units → summary
+    await screen.findByLabelText('Start scheduling in');
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm import' }));
+
+    expect(await screen.findByText('The import was applied.')).not.toBeNull();
+    expect(screen.getByText('2 rows outside 2026-04 were ignored.')).not.toBeNull();
+    // The wizard and a direct applyRotaImport agree: only April's own rows land.
+    const state = useAppStore.getState().state;
+    const record = state.departments.find((r) => r.department.id === state.activeDepartmentId)!;
+    expect(record.months['2026-04']!.draft).toHaveLength(60); // 30 days × 2 Slots
+    expect(record.months['2026-03']).toBeUndefined();
+    expect(record.months['2026-05']).toBeUndefined();
+  });
+});

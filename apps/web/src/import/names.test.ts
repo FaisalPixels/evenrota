@@ -4,7 +4,7 @@ import { cleanName, looksLikeName, nameKey, normalisePhone } from './names';
 describe('names', () => {
   it('cleanName strips the Dr. prefix and collapses whitespace', () => {
     expect(cleanName('Dr. Hamdi')).toBe('Hamdi');
-    expect(cleanName('  Dr   Sami   Hathal ')).toBe('Sami Hathal');
+    expect(cleanName('  Dr   Shibli   Hathal ')).toBe('Shibli Hathal');
     // Names that merely start with "Dr" are not prefixes.
     expect(cleanName('Drew Test')).toBe('Drew Test');
   });
@@ -17,8 +17,8 @@ describe('names', () => {
   });
 
   it('nameKey ignores punctuation, case and spaces', () => {
-    expect(nameKey('A. Kareem')).toBe(nameKey('A. Kareem'));
-    expect(nameKey('Al Munif')).toBe(nameKey('Al Munif'));
+    expect(nameKey('A. Kareem')).toBe(nameKey('A.Kareem'));
+    expect(nameKey('Al Munif')).toBe(nameKey('Almunif'));
   });
 
   it('normalisePhone keeps a leading + and the digits, without guessing zeros', () => {

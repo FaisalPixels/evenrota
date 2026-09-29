@@ -12,6 +12,7 @@
     "bench": "npm run bench -w @rota/engine",
     "web": "npm run dev -w @rota/web",
     "web:build": "npm run build -w @rota/web",
-    "e2e": "npm run e2e -w @rota/web"
+    "e2e": "npm run e2e -w @rota/web",
+    "check:privacy": "npm run check:privacy -w @rota/web --"
   }
 }

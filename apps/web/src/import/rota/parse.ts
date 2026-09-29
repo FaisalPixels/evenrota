@@ -4,6 +4,7 @@
  */
 import type { ISODate, MonthKey } from '@rota/engine';
 import { fromDayNumber, monthOf, toDayNumber } from '@rota/engine';
+import { t } from '../../i18n';
 import { asciiDigits, cleanName, looksLikeName, normalisePhone } from '../names';
 
 export type GradeHint = 'consultant' | 'assistant' | 'senior' | 'junior' | 'unknown';
@@ -16,7 +17,8 @@ export interface SlotColumn {
 }
 
 export interface ParsedRota {
-  month: MonthKey;
+  /** The majority month of the parsed rows; null when nothing parsed (F8). */
+  month: MonthKey | null;
   slotColumns: SlotColumn[];
   rows: { date: ISODate; names: (string | null)[] }[];
   contacts: { name: string; phone?: string; section?: GradeHint }[];
@@ -27,6 +29,9 @@ export interface ParsedRota {
 }
 
 const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
+
+/** Internal marker parseDateCell pushes per ambiguous cell; collapsed to one warning per file. */
+const AMBIGUOUS_DAY_MONTH = 'ambiguous-day-month';
 
 function gradeHintOf(header: string): GradeHint {
   const text = header.toLowerCase();
@@ -59,10 +64,16 @@ export function parseDateCell(cell: string, warnings: string[]): ISODate | null 
   if (dmy) {
     const day = Number(dmy[1]);
     const month = Number(dmy[2]);
-    if (day <= 12 && month <= 12) warnings.push(`"${text}" could be day/month or month/day; read as day/month.`);
+    if (day <= 12 && month <= 12) warnings.push(AMBIGUOUS_DAY_MONTH);
     return `${dmy[3]}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
   }
   return null;
+}
+
+/** Rows dated outside the parsed rota's own month (plan 017 F5). */
+export function spillRows(rota: ParsedRota): ParsedRota['rows'] {
+  if (!rota.month) return [];
+  return rota.rows.filter((row) => monthOf(row.date) !== rota.month);
 }
 
 function sectionHint(cell: string): GradeHint | null {
@@ -79,12 +90,14 @@ interface ContactPair {
   phoneCol: number;
 }
 
-function findHeaderRow(grid: string[][]): number {
-  return grid.findIndex((row) => {
-    const dateCol = row.findIndex((cell) => /^date$/i.test(cell.trim()));
-    if (dateCol === -1) return false;
-    return row.slice(dateCol + 1).some((cell) => /^day$/i.test(cell.trim()));
-  });
+function findHeader(grid: string[][]): { row: number; dateCol: number } {
+  for (let row = 0; row < grid.length; row++) {
+    const dateCol = grid[row]!.findIndex((cell) => /^date$/i.test(cell.trim()));
+    if (dateCol === -1) continue;
+    // The Day column must sit to the right of the Date header.
+    if (grid[row]!.slice(dateCol + 1).some((cell) => /^day$/i.test(cell.trim()))) return { row, dateCol };
+  }
+  return { row: -1, dateCol: -1 };
 }
 
 function findContactPairs(grid: string[][]): { row: number; pairs: ContactPair[] } {
@@ -250,7 +263,7 @@ function readSignatures(lines: string[]): ParsedRota['signatures'] {
 
 export function parseRotaGrid(grid: string[][], extraLines: { top: string[]; bottom: string[] } = { top: [], bottom: [] }): ParsedRota {
   const warnings: string[] = [];
-  const headerRow = findHeaderRow(grid);
+  const { row: headerRow, dateCol } = findHeader(grid);
 
   let slotColumns: SlotColumn[] = [];
   let rows: ParsedRota['rows'] = [];
@@ -271,7 +284,8 @@ export function parseRotaGrid(grid: string[][], extraLines: { top: string[]; bot
     }
 
     grid.slice(headerRow + 1).forEach((row) => {
-      const date = parseDateCell(row[0] ?? '', warnings);
+      // The dates live under the Date header, whatever column it is in.
+      const date = parseDateCell(row[dateCol] ?? '', warnings);
       if (!date) return;
       const names = slotColumns.map((slot) => {
         const value = (row[slot.col] ?? '').trim();
@@ -280,6 +294,7 @@ export function parseRotaGrid(grid: string[][], extraLines: { top: string[]; bot
       });
       rows.push({ date, names });
     });
+    if (rows.length === 0) warnings.push(t('importRota.warning.noDatedRows'));
 
     const contactBlock = findContactPairs(grid);
     if (contactBlock.row >= 0) contacts = readContacts(grid, contactBlock.row, contactBlock.pairs);
@@ -302,8 +317,14 @@ export function parseRotaGrid(grid: string[][], extraLines: { top: string[]; bot
 
   const counts = new Map<MonthKey, number>();
   for (const row of rows) counts.set(monthOf(row.date), (counts.get(monthOf(row.date)) ?? 0) + 1);
-  const month =
-    [...counts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? ((extraLines.top.find((l) => /\b(19|20)\d{2}\b/.test(l))?.match(/\b(19|20)\d{2}\b/)?.[1] ?? '0000-00') as MonthKey);
+  // No rows means no month: never an invented date or a century string (F8).
+  const month = [...counts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
 
-  return { month, slotColumns, rows, contacts, units, header, signatures, warnings };
+  // One generic ambiguous-day/month warning per file, however many cells
+  // were ambiguous; the day/month interpretation itself is retained.
+  const ambiguous = warnings.filter((warning) => warning === AMBIGUOUS_DAY_MONTH).length;
+  const finalWarnings = warnings.filter((warning) => warning !== AMBIGUOUS_DAY_MONTH);
+  if (ambiguous > 0) finalWarnings.push(t('importRota.warning.ambiguousDate'));
+
+  return { month, slotColumns, rows, contacts, units, header, signatures, warnings: finalWarnings };
 }

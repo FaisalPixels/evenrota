@@ -68,7 +68,7 @@ npm run bench                  # 60 doctors × 8 Slots: ~4 s
 npx tsx bench/compare-dmc.mts  # side by side with DMC General Surgery's real April–June 2026 rotas
 ```
 
-`test/fixtures/dmc-gs.ts` holds the DMC General Surgery department (names only). Its OR Days, clinics, Call Hours and Training Levels are **placeholders** until the department supplies the real ones.
+`test/fixtures/dmc-gs.ts` holds the DMC General Surgery department with invented names (plan 017 F2; the private id → real-name mapping is git-ignored). Its Calls and structure come from the real April–June 2026 rotas. Its OR Days, clinics, Call Hours and Training Levels are **placeholders** until the department supplies the real ones.
 
 ## Running it in a browser
 

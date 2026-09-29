@@ -14,10 +14,10 @@ function fixtureGrid(): Grid {
       String(serial),
       'Wed',
       day % 2 ? 'Dahban' : 'F. Gharbi',
-      'Qasim',
-      day % 3 ? 'Hathal' : 'Ziyad (junior)',
+      'Qabbas',
+      day % 3 ? 'Hatal' : 'Ziyad',
       day % 2 ? 'Fawwaz' : 'Jumana',
-      'Zafar',
+      'Zumar',
       EMPTY,
       EMPTY,
       EMPTY,
@@ -26,20 +26,20 @@ function fixtureGrid(): Grid {
   }
   // Senior and junior contact sections, then the Units table.
   rows.push([EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, 'Senior Resident', EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY]);
-  rows.push([EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, 'Sami', '5000000010', 'Sami 2', '5000000011', EMPTY, EMPTY, EMPTY]);
+  rows.push([EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, 'Shibli', '5000000010', 'Shibli 2', '5000000011', EMPTY, EMPTY, EMPTY]);
   rows.push([EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, 'Junior Resident', EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY]);
-  rows.push([EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, 'Bilal', '5000000020', 'Omar', '5000000021', 'Tariq', '5000000022']);
+  rows.push([EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, 'Burhan', '5000000020', 'Awwad', '5000000021', 'Tuwaiq', '5000000022']);
   rows.push([EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, 'Units distribution', EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY]);
   rows.push([EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, 'Units', 'Consultant', 'A.Consultant', 'Senior', 'Junior', EMPTY, EMPTY]);
-  rows.push([EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, 'Unit 1', 'Hamdi', 'Qasim', 'Hathal', 'Fawwaz / Jumana', EMPTY, EMPTY]);
-  rows.push([EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, 'Zafar', EMPTY, EMPTY]);
-  rows.push([EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, 'Breast', 'Gharbi', EMPTY, 'Sami', 'Hazim OR', EMPTY, EMPTY]);
+  rows.push([EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, 'Unit 1', 'Hamdy', 'Qabbas', 'Hatal', 'Fawwaz / Jumana', EMPTY, EMPTY]);
+  rows.push([EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, 'Zumar', EMPTY, EMPTY]);
+  rows.push([EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, 'Breast', 'Gharbi', EMPTY, 'Shibli', 'Hazim OR', EMPTY, EMPTY]);
   return rows;
 }
 
 function contactRows(day: number): string[] {
-  const consultants = ['Dr. Hamdi', 'Dr. Ziyad (junior)'];
-  const specialists = ['Dr. Fawwaz'];
+  const consultants = ['Dr. Hamdi', 'Dr. Ziyad'];
+  const specialists = ['Dr. Fawsal Q'];
   return [
     day <= consultants.length ? consultants[day - 1]! : EMPTY,
     day <= consultants.length ? `500000000${day}` : EMPTY,
@@ -76,13 +76,13 @@ describe('parseRotaGrid', () => {
     const warnings: string[] = [];
     const grid: Grid = [
       ['Date', 'Day', 'Senior '],
-      ['46113', 'Wed', 'Hathal'],
-      ['12-May-26', 'Thu', 'Hathal'],
+      ['46113', 'Wed', 'Hatal'],
+      ['12-May-26', 'Thu', 'Hatal'],
     ];
     const result = parseRotaGrid(grid);
     expect(result.rows.map((r) => r.date)).toEqual(['2026-04-01', '2026-05-12']);
 
-    const ambiguous = parseRotaGrid([['Date', 'Day', 'Senior '], ['3/4/2026', 'Fri', 'Hathal']], );
+    const ambiguous = parseRotaGrid([['Date', 'Day', 'Senior '], ['3/4/2026', 'Fri', 'Hatal']], );
     expect(ambiguous.rows[0]!.date).toBe('2026-04-03');
     expect(ambiguous.warnings.length).toBeGreaterThan(0);
     expect(warnings).toEqual([]);
@@ -92,7 +92,7 @@ describe('parseRotaGrid', () => {
     const grid: Grid = [
       ['Date', 'Day', 'Senior ', EMPTY, EMPTY, 'NAME', 'MOBILE'],
       [EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, 'CONSULTANT', EMPTY],
-      ['١/٤/٢٠٢٦', 'Wed', 'Hathal', EMPTY, EMPTY, 'Dr. Hamdi', '٠٥٠٠٠٠٠٠٠١'],
+      ['١/٤/٢٠٢٦', 'Wed', 'Hatal', EMPTY, EMPTY, 'Dr. Hamdi', '٠٥٠٠٠٠٠٠٠١'],
     ];
     const result = parseRotaGrid(grid);
     expect(result.rows[0]!.date).toBe('2026-04-01');
@@ -100,21 +100,63 @@ describe('parseRotaGrid', () => {
   });
 
   it('reads contact sections with the right hints and phones', () => {
-    const Hamdi = parsed.contacts.find((c) => c.name === 'Hamdi');
-    expect(Hamdi).toMatchObject({ name: 'Hamdi', phone: '5000000001', section: 'consultant' });
-    expect(parsed.contacts.find((c) => c.name === 'Fawwaz')).toMatchObject({ section: 'assistant' });
-    expect(parsed.contacts.find((c) => c.name === 'Sami')).toMatchObject({ section: 'senior' });
-    expect(parsed.contacts.find((c) => c.name === 'Bilal')).toMatchObject({ section: 'junior' });
+    const hamdi = parsed.contacts.find((c) => c.name === 'Hamdi');
+    expect(hamdi).toMatchObject({ name: 'Hamdi', phone: '5000000001', section: 'consultant' });
+    expect(parsed.contacts.find((c) => c.name === 'Fawsal Q')).toMatchObject({ section: 'assistant' });
+    expect(parsed.contacts.find((c) => c.name === 'Shibli')).toMatchObject({ section: 'senior' });
+    expect(parsed.contacts.find((c) => c.name === 'Burhan')).toMatchObject({ section: 'junior' });
   });
 
   it('reads the Units table with continuation rows, splits and OR notes', () => {
     expect(parsed.units).toHaveLength(2);
-    expect(parsed.units[0]).toMatchObject({ unit: 'Unit 1', consultant: 'Hamdi', seniors: ['Hathal'], juniors: ['Fawwaz', 'Jumana', 'Zafar'] });
+    expect(parsed.units[0]).toMatchObject({ unit: 'Unit 1', consultant: 'Hamdy', seniors: ['Hatal'], juniors: ['Fawwaz', 'Jumana', 'Zumar'] });
     // The continuation row's junior joins Unit 1.
-    expect(parsed.units[0]!.juniors).toContain('Zafar');
-    expect(parsed.units[1]).toMatchObject({ unit: 'Breast', consultant: 'Gharbi', seniors: ['Sami'] });
+    expect(parsed.units[0]!.juniors).toContain('Zumar');
+    expect(parsed.units[1]).toMatchObject({ unit: 'Breast', consultant: 'Gharbi', seniors: ['Shibli'] });
     expect(parsed.units[1]!.juniors).toEqual(['Hazim']);
     expect(parsed.units[1]!.notes).toContain('Hazim: OR');
+  });
+
+  it('reads dates from the Date header column, past leading index columns', () => {
+    const grid: Grid = [
+      ['No', 'Date', 'Day', 'Consultant '],
+      ['1', '46113', 'Wed', 'Dr Test'],
+      ['2', '12-Apr-26', 'Sun', 'Dr Other'],
+    ];
+    const result = parseRotaGrid(grid);
+    expect(result.rows.map((r) => r.date)).toEqual(['2026-04-01', '2026-04-12']);
+    expect(result.slotColumns.map((s) => s.col)).toEqual([3]);
+    expect(result.rows[0]!.names).toEqual(['Dr Test']);
+  });
+
+  it('warns once when a header row has no dated rows', () => {
+    const result = parseRotaGrid([['Date', 'Day', 'Consultant '], [EMPTY, EMPTY, EMPTY]]);
+    expect(result.rows).toHaveLength(0);
+    expect(result.warnings.filter((w) => w.includes('no dated rows'))).toHaveLength(1);
+  });
+
+  it('gives a null month for empty or header-only input instead of inventing one', () => {
+    expect(parseRotaGrid([]).month).toBeNull();
+    const headerOnly = parseRotaGrid([['Date', 'Day', 'Consultant '], [EMPTY, EMPTY, EMPTY]]);
+    expect(headerOnly.month).toBeNull();
+    // A year line in the page text must not become a century month.
+    const yearOnly = parseRotaGrid([['Date', 'Day', 'Consultant '], [EMPTY, EMPTY, EMPTY]], {
+      top: ['GENERAL SURGERY ROTA 2026'],
+      bottom: [],
+    });
+    expect(yearOnly.month).toBeNull();
+  });
+
+  it('warns once per file for repeated ambiguous day/month dates', () => {
+    const result = parseRotaGrid([
+      ['Date', 'Day', 'Consultant '],
+      ['3/4/2026', 'Fri', 'Dr Test'],
+      ['4/5/2026', 'Sat', 'Dr Other'],
+      ['5/6/2026', 'Sun', 'Dr Third'],
+    ]);
+    // The day/month interpretation itself is retained.
+    expect(result.rows.map((r) => r.date)).toEqual(['2026-04-03', '2026-05-04', '2026-06-05']);
+    expect(result.warnings.filter((w) => /day\/month/i.test(w))).toHaveLength(1);
   });
 
   it('reads header lines and signatures from extraLines', () => {

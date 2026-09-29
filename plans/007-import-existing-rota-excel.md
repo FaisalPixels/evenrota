@@ -66,14 +66,14 @@ This is the department's real layout: DMC General Surgery, April 2026, `.xlsx`, 
   - Rows 3–13: consultants in K/L as `Dr. Hamdi` + a number, and specialists (= Assistant Consultants) in M/N.
   - Row 14: K14 `Senior Resident` (merged K14:P14), then seniors in pairs K/L and M/N.
   - Row 19: K19 `Junior Resident` (merged), then juniors in three pairs K/L, M/N, O/P.
-  - Phone numbers were stored as numbers, so the leading 0 is lost: `0500000001` rather than `0500000001`.
+  - Phone numbers were stored as numbers, so the leading 0 is lost: `5000000055` rather than `0500000055`.
 - **The Units table** starts with row 25, K25 `Units distribution` (merged K25:P25). Row 26 is the header: K `Units`, L `Consultant`, M `A.Consultant`, N `Senior`, O `Junior` (merged O:P). Rows 27–37:
   - A unit name appears in K only on the first row of each Unit (`Unit 1`, `Unit 2`, `Units 3` (sic), `Breast`, `PHC`).
   - Continuation rows have K blank and belong to the Unit above.
   - One consultant per row. Their assistant consultant, senior and junior(s) are on the same row, and junior cells may hold two names: `Fawwaz / Jumana`.
   - One cell reads `Hazim OR`: the name `Hazim` with a note, not a doctor called "Hazim OR".
-- **Spelling varies between tables** for the same person: rota `Hamdi`, contact `Dr. Hamdi`, units table `Hamdi`; rota `Gharbi`, units table `Gharbi`; contact `Fawwaz`, rota `Fawwaz`.
-- **Two different people share a name**: `Ziyad (junior)` the consultant (Consultant column) and `Ziyad (junior)` the junior (Junior columns). **Identity is name + Grade, never name alone.**
+- **Spelling varies between tables** for the same person: rota `Hamdi`, contact `Dr. Hamdi`, units table `Hamdy`; rota `Gharwi`, units table `Gharbi`; contact `Fawsal Q`, rota `Fawwaz`.
+- **Two different people share a name**: `Ziyad` the consultant (Consultant column) and `Ziyad` the junior (Junior columns). **Identity is name + Grade, never name alone.**
 - **A date row can be blank** across all columns in some departments' files. That means empty Slots, not an error. (In a PDF, names can also sit slightly below their date; see plan 008.)
 - **PDF versions** of the same rota also carry:
   - top-left, a Revision label and date: `1st revise` / `04/05/2026`;
@@ -181,8 +181,8 @@ Rules:
 - `personKey(name, hint) = hint + ':' + nameKey(name)`. This is the identity.
 - `levenshtein(a, b)`.
 - `suggestMerges(people: {key, name, hint}[]): { keep: string; merge: string; reason: string }[]`. It suggests merging two keys with **the same hint** whose name keys are 1 edit apart, or 2 edits apart when both are at least 6 letters. The Units table's consultant/senior/junior columns give the hint; its assistant column gives hint `assistant`.
-  - Examples: `Hamdi`/`Hamdi`, `Gharbi`/`Gharbi`, `Hathal`/`Hathal`.
-  - **Never suggest across hints**: junior `F. Gharbi` vs consultant `Gharbi` is not suggested, and consultant `Ziyad (junior)` vs junior `Ziyad (junior)` are separate people.
+  - Examples: `hamdi`/`hamdy`, `gharwi`/`gharbi`, `hathal`/`hatal`.
+  - **Never suggest across hints**: junior `fgharbi` vs consultant `gharbi` is not suggested, and consultant `ziyad` vs junior `ziyad` are separate people.
 - `collectPeople(parsed: ParsedRota[]): Person[]`:
 
   ```ts
@@ -262,7 +262,7 @@ The wizard calls `updateRecord(id, r => applyRotaImport(r, plan))` once, then na
   - Header lines and signatures are read when supplied in `extraLines`.
 - `import/rota/identity.test.ts`:
   - Same name, different hint → two people.
-  - `Hamdi`/`Hamdi` (same hint) → a suggestion.
+  - `hamdi`/`hamdy` (same hint) → a suggestion.
   - Junior `F. Gharbi` vs consultant `Gharbi` → no suggestion.
   - The most frequent spelling wins as the display name.
 - `import/rota/apply.test.ts`:

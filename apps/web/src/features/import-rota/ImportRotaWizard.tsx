@@ -4,9 +4,9 @@ import type { ISODate, MonthKey } from '@rota/engine';
 import { monthDates, monthOf } from '@rota/engine';
 import { t } from '../../i18n';
 import { Badge, Button, Card, Dialog, Select, Table } from '../../ui';
-import { readTableFile } from '../../import/table';
+import { readTableFile, type Sheet } from '../../import/table';
 import { nameKey } from '../../import/names';
-import { parseRotaGrid, type GradeHint, type ParsedRota } from '../../import/rota/parse';
+import { parseRotaGrid, spillRows, type GradeHint, type ParsedRota } from '../../import/rota/parse';
 import { collectPeople, personKey, suggestMerges, type Person } from '../../import/rota/identity';
 import { applyRotaImport, thirdMonthEnd, type ImportPlan, type ImportSlotChoice, type SlotHours } from '../../import/rota/apply';
 import { mostWeekendsSingle } from './prefill';
@@ -17,7 +17,14 @@ type Stage = 'files' | 'slots' | 'doctors' | 'units' | 'summary' | 'applied';
 
 interface FileState {
   fileName: string;
-  rota: ParsedRota;
+  /** Accepted files always carry a month: a sheet without one is rejected at load (F8). */
+  rota: ParsedRota & { month: MonthKey };
+}
+
+/** One failing file, never a library stack: the message names the file. */
+interface FileError {
+  fileName: string;
+  message: string;
 }
 
 interface SlotChoiceState extends Omit<ImportSlotChoice, 'col'> {
@@ -64,6 +71,11 @@ function nextMonth(month: MonthKey): MonthKey {
   return m === 12 ? `${year + 1}-01` : `${year}-${String(m + 1).padStart(2, '0')}`;
 }
 
+/** The rota's spill rows as a set, so the filters stay cheap and consistent. */
+function spillSet(rota: ParsedRota): Set<ParsedRota['rows'][number]> {
+  return new Set(spillRows(rota));
+}
+
 /**
  * The rota import wizard (plan 007): files, Slots, Doctors, Units and
  * Attachments, then months and summary. Nothing is saved before Confirm,
@@ -77,7 +89,8 @@ export function ImportRotaWizard({ onClose }: { onClose(): void }) {
 
   const [stage, setStage] = useState<Stage>('files');
   const [files, setFiles] = useState<FileState[]>([]);
-  const [error, setError] = useState<string | null>(null);
+  const [fileErrors, setFileErrors] = useState<FileError[]>([]);
+  const [reading, setReading] = useState(false);
   const [slotChoices, setSlotChoices] = useState<SlotChoiceState[]>([]);
   const [people, setPeople] = useState<(Person & { gradeId?: string; unitId?: string; restore?: boolean; mergedIntoKey?: string })[]>([]);
   const [restoreAll, setRestoreAll] = useState(false);
@@ -85,6 +98,8 @@ export function ImportRotaWizard({ onClose }: { onClose(): void }) {
   const [firstMonth, setFirstMonth] = useState<MonthKey | null>(null);
   const [useHeading, setUseHeading] = useState(false);
   const [useSignatures, setUseSignatures] = useState(false);
+  /** Explicit per-month authorisation to replace an existing MonthRecord (F4). */
+  const [replaceMonths, setReplaceMonths] = useState<Record<string, boolean>>({});
   const [appliedReports, setAppliedReports] = useState<string[] | null>(null);
 
   const dept = record?.department;
@@ -94,32 +109,54 @@ export function ImportRotaWizard({ onClose }: { onClose(): void }) {
   const latestMonth = monthsFound.slice().sort().at(-1);
   const suggestedFirstMonth: MonthKey | null = latestMonth ? nextMonth(latestMonth) : null;
 
-  function monthCalls(rota: ParsedRota): number {
-    return rota.rows.reduce((sum, row) => sum + row.names.filter(Boolean).length, 0);
+  function monthCalls(rota: FileState['rota']): number {
+    // The label describes what will be imported: the month's own rows only.
+    const spill = spillSet(rota);
+    return rota.rows.reduce((sum, row) => (spill.has(row) ? sum : sum + row.names.filter(Boolean).length), 0);
   }
 
-  function monthLabel(rota: ParsedRota): string {
+  function monthLabel(rota: FileState['rota']): string {
     return `${monthDates(rota.month).length} days, ${monthCalls(rota)} Calls`;
   }
 
   async function loadFiles(list: FileList | null) {
-    if (!list) return;
-    const next: FileState[] = [];
-    for (const file of Array.from(list)) {
-      const sheets = await readTableFile(file);
-      sheets.forEach((sheet, index) => {
-        const rota = parseRotaGrid(sheet.grid);
-        if (rota.slotColumns.length === 0) return;
-        if (monthsFound.includes(rota.month) || next.some((f) => f.rota.month === rota.month)) {
-          setError(t('importRota.duplicateMonth', { month: rota.month, name: file.name }));
-          return;
+    if (!list || list.length === 0) return;
+    setReading(true);
+    try {
+      const next: FileState[] = [];
+      const errors: FileError[] = [];
+      for (const file of Array.from(list)) {
+        // Each file fails on its own: a good file can never clear a
+        // sibling's error, and a bad one never loses the good months.
+        let sheets: Sheet[];
+        try {
+          sheets = await readTableFile(file);
+        } catch {
+          errors.push({ fileName: file.name, message: t('importRota.fileError', { name: file.name }) });
+          continue;
         }
-        next.push({ fileName: sheets.length > 1 ? `${file.name} — ${sheet.sheetName ?? index + 1}` : file.name, rota });
-      });
-    }
-    if (next.length) {
-      setFiles((prev) => [...prev, ...next]);
-      setError(null);
+        sheets.forEach((sheet, index) => {
+          const rota = parseRotaGrid(sheet.grid);
+          const fileName = sheets.length > 1 ? `${file.name} — ${sheet.sheetName ?? index + 1}` : file.name;
+          // A sheet with a Date header but no dated rows is unusable: reject
+          // it with the parser's warning before any date arithmetic (F6),
+          // while valid sibling sheets still load.
+          if (rota.rows.length === 0) {
+            errors.push({ fileName, message: t('importRota.warning.noDatedRows') });
+            return;
+          }
+          if (rota.slotColumns.length === 0 || rota.month === null) return;
+          if (monthsFound.includes(rota.month) || next.some((f) => f.rota.month === rota.month)) {
+            errors.push({ fileName, message: t('importRota.duplicateMonth', { month: rota.month, name: fileName }) });
+            return;
+          }
+          next.push({ fileName, rota: { ...rota, month: rota.month } });
+        });
+      }
+      if (next.length) setFiles((prev) => [...prev, ...next]);
+      if (errors.length) setFileErrors((prev) => [...prev, ...errors]);
+    } finally {
+      setReading(false);
     }
   }
 
@@ -159,7 +196,12 @@ export function ImportRotaWizard({ onClose }: { onClose(): void }) {
     setRestoreAll(isSaudi);
 
     const ends: Record<string, ISODate> = {};
-    const lastImported = all.flatMap((rota) => rota.rows.map((row) => row.date)).sort().at(-1);
+    // A spill date must not extend an Attachment default: the last day comes
+    // from the month's own rows only (plan 017 F5).
+    const lastImported = all
+      .flatMap((rota) => rota.rows.filter((row) => !spillSet(rota).has(row)).map((row) => row.date))
+      .sort()
+      .at(-1);
     if (lastImported) {
       // The last day of the THIRD month after the latest import (April → 31 July).
       const end = thirdMonthEnd(monthOf(lastImported));
@@ -190,6 +232,12 @@ export function ImportRotaWizard({ onClose }: { onClose(): void }) {
 
   const suggestions = useMemo(() => (stage === 'doctors' ? suggestMerges(people) : []), [stage, people]);
 
+  // F7: every non-merged person needs a Grade of this department; Confirm
+  // stays disabled until they have one.
+  const gradeIds = new Set(dept.grades.map((g) => g.id));
+  const gradeless = people.filter((p) => !p.mergedIntoKey && (p.gradeId === undefined || !gradeIds.has(p.gradeId)));
+  const gradeError = gradeless.length > 0 ? t('importRota.error.gradeRequired', { names: gradeless.map((p) => p.name).join(', ') }) : null;
+
   function buildPlan(converted: Map<SlotChoiceState, ImportSlotChoice>): ImportPlan {
     const all = files.map((f) => f.rota);
     return {
@@ -210,7 +258,10 @@ export function ImportRotaWizard({ onClose }: { onClose(): void }) {
         fileName: file.fileName,
         revisionLabel: file.rota.header.revisionLabel,
         revisionDate: file.rota.header.revisionDate,
-        rows: file.rota.rows,
+        replaceExisting: !!replaceMonths[file.rota.month],
+        // Spill rows never enter the month (plan 017 F5); apply filters
+        // again for its other callers.
+        rows: file.rota.rows.filter((row) => !spillSet(file.rota).has(row)),
         slotChoices: file.rota.slotColumns.flatMap((slot, position) => {
           const choice = slotChoices.find((s) => s.header.toLowerCase() === slot.header.toLowerCase());
           return choice && choice.include ? [{ col: position, slot: converted.get(choice)! }] : [];
@@ -276,9 +327,24 @@ export function ImportRotaWizard({ onClose }: { onClose(): void }) {
           <div className="flex flex-col gap-3">
             <label className="flex flex-col gap-1 text-start">
               <span className="text-sm font-medium text-text">{t('importRota.files')}</span>
-              <input type="file" multiple accept=".xlsx" onChange={(e) => void loadFiles(e.target.files ?? new FileList())} className="text-sm" />
+              <input
+                type="file"
+                multiple
+                accept=".xlsx"
+                onChange={(e) => {
+                  void loadFiles(e.target.files);
+                  // Clear the input so choosing the same file again after a
+                  // failure still fires a change event.
+                  e.target.value = '';
+                }}
+                className="text-sm"
+              />
             </label>
-            {error && <p className="text-sm text-hard">{error}</p>}
+            {fileErrors.map((fileError, index) => (
+              <p key={`${fileError.fileName}-${index}`} className="text-sm text-hard">
+                {fileError.message}
+              </p>
+            ))}
             {files.length > 0 && (
               <Table>
                 <tbody>
@@ -292,17 +358,26 @@ export function ImportRotaWizard({ onClose }: { onClose(): void }) {
               </Table>
             )}
             {files.flatMap((file) =>
-              file.rota.warnings.map((warning) => (
-                <p key={`${file.fileName}-${warning}`} className="text-xs text-strict">
+              file.rota.warnings.map((warning, ordinal) => (
+                // Per-file warning keys use file identity + ordinal, never the
+                // message text (F8).
+                <p key={`${file.fileName}-${ordinal}`} className="text-xs text-strict">
                   {warning}
                 </p>
               )),
             )}
+            {files
+              .filter((file) => spillRows(file.rota).length > 0)
+              .map((file, ordinal) => (
+                <p key={`${file.fileName}-spill-${ordinal}`} className="text-xs text-strict">
+                  {t('importRota.rowsOutside', { n: spillRows(file.rota).length, month: file.rota.month })}
+                </p>
+              ))}
             <div className="flex justify-end gap-2">
               <Button variant="secondary" onClick={onClose}>
                 {t('importRota.cancel')}
               </Button>
-              <Button disabled={files.length === 0} onClick={startReview}>
+              <Button disabled={reading || files.length === 0} onClick={startReview}>
                 {t('importRota.continue')}
               </Button>
             </div>
@@ -462,6 +537,11 @@ export function ImportRotaWizard({ onClose }: { onClose(): void }) {
                 })}
               </div>
             )}
+            {gradeError && (
+              <p className="text-sm text-hard" role="alert">
+                {gradeError}
+              </p>
+            )}
             <div className="flex justify-between">
               <Button variant="secondary" onClick={() => setStage('slots')}>
                 {t('importRota.back')}
@@ -535,6 +615,32 @@ export function ImportRotaWizard({ onClose }: { onClose(): void }) {
                 </li>
               ))}
             </ul>
+            {files.some((file) => record.months[file.rota.month]) && (
+              <div className="flex flex-col gap-2 rounded-md border border-surface-2 bg-surface-2 p-3">
+                <p className="text-sm font-medium text-text">{t('importRota.existingMonths')}</p>
+                {files
+                  .filter((file) => record.months[file.rota.month])
+                  .map((file) => {
+                    const existing = record.months[file.rota.month]!;
+                    const deadlines = [existing.requestDeadline, existing.dueDate].filter(Boolean).join(', ');
+                    return (
+                      <Checkbox
+                        key={file.fileName}
+                        checked={!!replaceMonths[file.rota.month]}
+                        onChange={(on: boolean) => setReplaceMonths((prev) => ({ ...prev, [file.rota.month]: on }))}
+                        label={t('importRota.replaceMonth', {
+                          month: file.rota.month,
+                          draft: existing.draft.length,
+                          pinned: existing.pinned.length,
+                          revisions: existing.revisions.map((r) => r.number).join(', '),
+                          deadlines: deadlines || t('importRota.noDeadlines'),
+                        })}
+                      />
+                    );
+                  })}
+                <p className="text-xs text-muted">{t('importRota.replacementNote')}</p>
+              </div>
+            )}
             {files.some((file) => file.rota.header.organisation && file.rota.header.title) && (
               <Checkbox
                 label={t('importRota.useHeading', {
@@ -554,21 +660,35 @@ export function ImportRotaWizard({ onClose }: { onClose(): void }) {
                 onChange={setUseSignatures}
               />
             )}
+            {gradeError && (
+              <p className="text-sm text-hard" role="alert">
+                {gradeError}
+              </p>
+            )}
             <div className="flex justify-between">
               <Button variant="secondary" onClick={() => setStage('units')}>
                 {t('importRota.back')}
               </Button>
               <Button
-                disabled={!firstMonth}
+                disabled={
+                  !firstMonth ||
+                  gradeless.length > 0 ||
+                  !files.every((file) => !record.months[file.rota.month] || replaceMonths[file.rota.month])
+                }
                 onClick={() => {
                   const converted = new Map(
                     slotChoices.filter((slot) => slot.include).map((slot) => [slot, stripState(slot)] as const),
                   );
                   const warnings: string[] = [];
                   updateRecord(activeId!, (r) => applyRotaImport(r, buildPlan(converted), warnings));
-                  // Show the apply warnings (skipped Attachments) instead of the
-                  // summary, so Confirm cannot fire a second time.
-                  setAppliedReports(warnings);
+                  // The wizard hands apply only kept rows, so the spill
+                  // warnings come from the review counts; apply adds its own
+                  // (skipped Attachments) for direct callers. Shown instead of
+                  // the summary, so Confirm cannot fire a second time.
+                  const spillWarnings = files
+                    .filter((file) => spillRows(file.rota).length > 0)
+                    .map((file) => t('importRota.rowsOutside', { n: spillRows(file.rota).length, month: file.rota.month }));
+                  setAppliedReports([...spillWarnings, ...warnings]);
                   setStage('applied');
                 }}
               >
@@ -581,8 +701,9 @@ export function ImportRotaWizard({ onClose }: { onClose(): void }) {
         {stage === 'applied' && appliedReports !== null && (
           <div className="flex flex-col gap-2">
             <p className="text-sm">{t('importRota.applied')}</p>
-            {appliedReports.map((report) => (
-              <p key={report} className="text-xs text-strict">
+            {appliedReports.map((report, ordinal) => (
+              // Applied messages key by ordinal, never the text alone (F8).
+              <p key={ordinal} className="text-xs text-strict">
                 {report}
               </p>
             ))}

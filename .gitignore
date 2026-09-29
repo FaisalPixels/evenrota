@@ -15,5 +15,11 @@ web-build/
 apps/web/test-results/
 apps/web/playwright-report/
 
+# Private: the engine fixture's id → real-name mapping (plan 017 F2). Never commit.
+packages/engine/test/fixtures/dmc-gs.names.local.ts
+
+# Backups exported during manual testing (owner decision §4) — never commit.
+rota-backup-*.json
+
 # Agent worktrees
 .claude/worktrees/

@@ -1,7 +1,9 @@
 /**
  * DMC General Surgery (Dammam Health Network), April–June 2026, as a test
- * fixture. Names and the real Calls come from the department's published rotas;
- * phone numbers are deliberately left out.
+ * fixture. The Calls come from the department's published rotas; every doctor
+ * name and id slug is invented (plan 017 F2) — the private id → real-name
+ * mapping lives only in the git-ignored dmc-gs.names.local.ts. Phone
+ * numbers are deliberately left out.
  *
  * PLACEHOLDERS — not real data, replace when the department supplies them:
  *   - every consultant's OR Day and afternoon OPD Session (sessions below);
@@ -19,7 +21,7 @@ const doctors: Doctor[] = [
   { id: 'c-wajeeh', name: 'Wajeeh', gradeId: 'consultant', unitId: 'unit-1', sessions: { orWeekdays: [2], clinics: [{ weekday: 3, part: 'pm' }] } },
   { id: 'c-owaid', name: 'Owaid', gradeId: 'consultant', unitId: 'unit-2', sessions: { orWeekdays: [4], clinics: [{ weekday: 1, part: 'pm' }] } },
   { id: 'c-gharbi', name: 'Gharbi', gradeId: 'consultant', unitId: 'unit-2', sessions: { orWeekdays: [3], clinics: [{ weekday: 0, part: 'pm' }] } },
-  { id: 'c-ziyad', name: 'Ziyad (junior)', gradeId: 'consultant', unitId: 'unit-3', sessions: { orWeekdays: [3], clinics: [{ weekday: 2, part: 'pm' }] } },
+  { id: 'c-ziyad', name: 'Ziyad', gradeId: 'consultant', unitId: 'unit-3', sessions: { orWeekdays: [3], clinics: [{ weekday: 2, part: 'pm' }] } },
   { id: 'c-dalia', name: 'Dalia', gradeId: 'consultant', unitId: 'unit-1', sessions: { orWeekdays: [1], clinics: [{ weekday: 2, part: 'pm' }] } },
   { id: 'c-fawzi', name: 'Fawzi', gradeId: 'consultant', unitId: 'unit-3', sessions: { orWeekdays: [1], clinics: [{ weekday: 3, part: 'pm' }] } },
   { id: 'c-hamdi', name: 'Hamdi', gradeId: 'consultant', unitId: 'unit-2', sessions: { orWeekdays: [0], clinics: [{ weekday: 2, part: 'pm' }] } },

@@ -113,8 +113,8 @@ export function cellText(v: unknown): string;          // ExcelJS cell value →
   - Strips the prefixes `Dr.`, `Dr`, `DR.` and `Dr ` (case-insensitive).
   - Collapses whitespace.
   - Keeps the original capitalisation.
-- `nameKey(raw)`: lowercases the cleaned name and removes every character that is not a letter, so "A. Kareem", "A. Kareem" and "A. Kareem" all give `A. Kareem`.
-- `normalisePhone(raw)`: keeps a leading `+` and the digits. A number stored by Excel as 0500000001 stays as digits; **do not guess a missing leading zero**, just keep what is there.
+- `nameKey(raw)`: lowercases the cleaned name and removes every character that is not a letter, so "A. Kareem", "A.Kareem" and "A Kareem" all give `akareem`.
+- `normalisePhone(raw)`: keeps a leading `+` and the digits. A number stored by Excel as 5000000055 stays as digits; **do not guess a missing leading zero**, just keep what is there.
 - `looksLikeName(raw)`: at least 2 letters, no more than 5 words, and not in the header words list (`name`, `mobile`, `phone`, `consultant`, `specialists`, `senior resident`, `junior resident`, `units`).
 
 **Verify**: this is covered by the Step 4 tests.
@@ -178,8 +178,8 @@ Test Two	Junior Resident	R2	0500000002	Unit 1
 
 - `src/import/names.test.ts`:
   - `cleanName('Dr. Hamdi')` → `Hamdi`.
-  - `nameKey('A. Kareem') === nameKey('A. Kareem')`.
-  - `nameKey('Al Munif') === nameKey('Al Munif')`.
+  - `nameKey('A. Kareem') === nameKey('A.Kareem')`.
+  - `nameKey('Al Munif') === nameKey('Almunif')`.
   - `normalisePhone(' +966 50-000-0001 ')` → `+966500000001`.
   - `looksLikeName('MOBILE')` → false.
 - `src/import/table.test.ts`:
