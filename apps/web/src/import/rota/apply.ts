@@ -5,7 +5,7 @@
  * writing them twice would double-count the Call Gap and fairness.
  */
 import type { Call, ISODate, MonthKey } from '@rota/engine';
-import { monthDates } from '@rota/engine';
+import { monthDates, monthOf } from '@rota/engine';
 import { t } from '../../i18n';
 import { nameKey } from '../names';
 import { personKey } from './identity';
@@ -187,11 +187,16 @@ export function applyRotaImport(record: DepartmentRecord, plan: ImportPlan, warn
 
   // Months: one Call per non-blank cell of an included Slot column. An
   // existing MonthRecord is skipped unless the plan explicitly replaces it.
+  // A row dated outside the month is spill (plan 017 F5) and never lands here.
   const months = { ...record.months };
   for (const month of plan.months) {
     if (record.months[month.month] && month.replaceExisting !== true) continue;
+    const keptRows = month.rows.filter((row) => monthOf(row.date) === month.month);
+    if (keptRows.length !== month.rows.length) {
+      warnings.push(t('importRota.rowsOutside', { n: month.rows.length - keptRows.length, month: month.month }));
+    }
     const calls: Call[] = [];
-    for (const row of month.rows) {
+    for (const row of keptRows) {
       for (const { col, slot } of month.slotChoices) {
         const name = row.names[col] ?? null;
         if (!name) continue;
@@ -200,7 +205,7 @@ export function applyRotaImport(record: DepartmentRecord, plan: ImportPlan, warn
         const key = personKey(name, slot.gradeHint ?? 'unknown');
         const doctorId = resolveId(key) ?? resolveId(personKey(name, 'unknown'));
         if (!doctorId) {
-          warnings.push(`${row.date}: "${name}" could not be matched to a Doctor and was skipped.`);
+          warnings.push(t('importRota.warning.callUnmatched', { date: row.date, name }));
           continue;
         }
         calls.push({ date: row.date, slotId: slotIds.get(slot)!, doctorId });

@@ -65,6 +65,12 @@ export function parseDateCell(cell: string, warnings: string[]): ISODate | null 
   return null;
 }
 
+/** Rows dated outside the parsed rota's own month (plan 017 F5). */
+export function spillRows(rota: ParsedRota): ParsedRota['rows'] {
+  if (!rota.month) return [];
+  return rota.rows.filter((row) => monthOf(row.date) !== rota.month);
+}
+
 function sectionHint(cell: string): GradeHint | null {
   const text = cell.trim().toLowerCase();
   if (/^consultant$/.test(text)) return 'consultant';

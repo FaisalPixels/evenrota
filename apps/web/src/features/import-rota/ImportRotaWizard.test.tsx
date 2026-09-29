@@ -35,11 +35,15 @@ function chooseFiles(files: File[]) {
 }
 
 /** A small valid April 2026 workbook the parser accepts. */
-async function goodFile(name: string): Promise<File> {
+async function goodFile(name: string, spill = false): Promise<File> {
   const workbook = new ExcelJS.Workbook();
   const sheet = workbook.addWorksheet('APRIL 2026');
   sheet.addRow(['Date', 'Day', 'Consultant ', 'Senior ']);
   for (let day = 1; day <= 30; day++) sheet.addRow([46112 + day, 'Wed', day % 2 ? 'Dr Test' : 'Dr Other', 'Dr Third']);
+  if (spill) {
+    sheet.addRow(['2026-03-31', 'Tue', 'Dr Test', 'Dr Third']);
+    sheet.addRow(['2026-05-01', 'Fri', 'Dr Other', 'Dr Third']);
+  }
   const buffer = (await workbook.xlsx.writeBuffer()) as ArrayBuffer;
   return new File([buffer], name, { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
 }
@@ -71,5 +75,28 @@ describe('ImportRotaWizard file loading', () => {
     chooseFiles([await goodFile('may.xlsx')]);
     expect(await screen.findByText(/2026-04:/)).not.toBeNull();
     expect(screen.getByText('broken.xlsx could not be read.')).not.toBeNull();
+  });
+
+  it('warns about spill rows in review and stores only the month through Confirm', async () => {
+    await openWizard();
+    chooseFiles([await goodFile('april.xlsx', true)]);
+    expect(await screen.findByText('2 rows outside 2026-04 were ignored.')).not.toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' })); // files → slots
+    await screen.findByText(/Check the Call Hours/);
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' })); // slots → doctors
+    await screen.findByLabelText('Restore the leading 0 on 9-digit numbers starting with 5 (Saudi mobiles)');
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' })); // doctors → units (no Units table: empty stage)
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' })); // units → summary
+    await screen.findByLabelText('Start scheduling in');
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm import' }));
+
+    expect(await screen.findByText('The import was applied.')).not.toBeNull();
+    expect(screen.getByText('2 rows outside 2026-04 were ignored.')).not.toBeNull();
+    // The wizard and a direct applyRotaImport agree: only April's own rows land.
+    const record = useAppStore.getState().state.departments[0]!;
+    expect(record.months['2026-04']!.draft).toHaveLength(60); // 30 days × 2 Slots
+    expect(record.months['2026-03']).toBeUndefined();
+    expect(record.months['2026-05']).toBeUndefined();
   });
 });

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import type { ISODate } from '@rota/engine';
 import type { ImportMonthChoice, ImportPlan, ImportSlotChoice } from './apply';
 import { applyRotaImport, thirdMonthEnd } from './apply';
 import { newDepartmentRecord } from '../../state/factory';
@@ -197,6 +198,30 @@ describe('applyRotaImport', () => {
 
     expect(applied.months['2026-04']!.draft).toHaveLength(0); // protected: untouched
     expect(applied.months['2026-05']!.draft).toHaveLength(155); // new month imports (31 days × 5 Slots)
+  });
+
+  it('stores only rows of the month itself and warns once per file about spill dates', () => {
+    const rows: { date: ISODate; names: (string | null)[] }[] = [
+      // 31 March spills in before April, and 1 May after it.
+      { date: '2026-03-31', names: ['Dahban', 'Qabbas', 'Hatal', 'Fawwaz', 'Zumar'] },
+      ...monthDates('2026-04').map((date, i) => ({
+        date,
+        names: ['Dahban', 'Qabbas', 'Hatal', i % 2 ? 'Fawwaz' : 'Zumar', i % 2 ? 'Zumar' : 'Fawwaz'],
+      })),
+      { date: '2026-05-01', names: ['Dahban', 'Qabbas', 'Hatal', 'Fawwaz', 'Zumar'] },
+    ];
+    const warnings: string[] = [];
+    const applied = applyRotaImport(
+      newDepartmentRecord('Apply Test', 'saudi-scfhs'),
+      plan({ months: [{ ...plan().months[0]!, rows }] }),
+      warnings,
+    );
+
+    // 30 April days × 5 Slots survive; the 6 spill Calls do not.
+    expect(applied.months['2026-04']!.draft).toHaveLength(150);
+    expect(applied.months['2026-03']).toBeUndefined();
+    expect(applied.months['2026-05']).toBeUndefined();
+    expect(warnings.filter((w) => w.includes('2 rows outside 2026-04 were ignored'))).toHaveLength(1);
   });
 
   it('applying the same import twice does not duplicate Doctors or Slots', () => {

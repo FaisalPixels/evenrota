@@ -6,7 +6,7 @@ import { t } from '../../i18n';
 import { Badge, Button, Card, Dialog, Select, Table } from '../../ui';
 import { readTableFile, type Sheet } from '../../import/table';
 import { nameKey } from '../../import/names';
-import { parseRotaGrid, type GradeHint, type ParsedRota } from '../../import/rota/parse';
+import { parseRotaGrid, spillRows, type GradeHint, type ParsedRota } from '../../import/rota/parse';
 import { collectPeople, personKey, suggestMerges, type Person } from '../../import/rota/identity';
 import { applyRotaImport, thirdMonthEnd, type ImportPlan, type ImportSlotChoice, type SlotHours } from '../../import/rota/apply';
 import { mostWeekendsSingle } from './prefill';
@@ -70,6 +70,11 @@ function nextMonth(month: MonthKey): MonthKey {
   return m === 12 ? `${year + 1}-01` : `${year}-${String(m + 1).padStart(2, '0')}`;
 }
 
+/** The rota's spill rows as a set, so the filters stay cheap and consistent. */
+function spillSet(rota: ParsedRota): Set<ParsedRota['rows'][number]> {
+  return new Set(spillRows(rota));
+}
+
 /**
  * The rota import wizard (plan 007): files, Slots, Doctors, Units and
  * Attachments, then months and summary. Nothing is saved before Confirm,
@@ -104,7 +109,9 @@ export function ImportRotaWizard({ onClose }: { onClose(): void }) {
   const suggestedFirstMonth: MonthKey | null = latestMonth ? nextMonth(latestMonth) : null;
 
   function monthCalls(rota: ParsedRota): number {
-    return rota.rows.reduce((sum, row) => sum + row.names.filter(Boolean).length, 0);
+    // The label describes what will be imported: the month's own rows only.
+    const spill = spillSet(rota);
+    return rota.rows.reduce((sum, row) => (spill.has(row) ? sum : sum + row.names.filter(Boolean).length), 0);
   }
 
   function monthLabel(rota: ParsedRota): string {
@@ -181,7 +188,12 @@ export function ImportRotaWizard({ onClose }: { onClose(): void }) {
     setRestoreAll(isSaudi);
 
     const ends: Record<string, ISODate> = {};
-    const lastImported = all.flatMap((rota) => rota.rows.map((row) => row.date)).sort().at(-1);
+    // A spill date must not extend an Attachment default: the last day comes
+    // from the month's own rows only (plan 017 F5).
+    const lastImported = all
+      .flatMap((rota) => rota.rows.filter((row) => !spillSet(rota).has(row)).map((row) => row.date))
+      .sort()
+      .at(-1);
     if (lastImported) {
       // The last day of the THIRD month after the latest import (April → 31 July).
       const end = thirdMonthEnd(monthOf(lastImported));
@@ -233,7 +245,9 @@ export function ImportRotaWizard({ onClose }: { onClose(): void }) {
         revisionLabel: file.rota.header.revisionLabel,
         revisionDate: file.rota.header.revisionDate,
         replaceExisting: !!replaceMonths[file.rota.month],
-        rows: file.rota.rows,
+        // Spill rows never enter the month (plan 017 F5); apply filters
+        // again for its other callers.
+        rows: file.rota.rows.filter((row) => !spillSet(file.rota).has(row)),
         slotChoices: file.rota.slotColumns.flatMap((slot, position) => {
           const choice = slotChoices.find((s) => s.header.toLowerCase() === slot.header.toLowerCase());
           return choice && choice.include ? [{ col: position, slot: converted.get(choice)! }] : [];
@@ -336,6 +350,13 @@ export function ImportRotaWizard({ onClose }: { onClose(): void }) {
                 </p>
               )),
             )}
+            {files
+              .filter((file) => spillRows(file.rota).length > 0)
+              .map((file) => (
+                <p key={`${file.fileName}-spill`} className="text-xs text-strict">
+                  {t('importRota.rowsOutside', { n: spillRows(file.rota).length, month: file.rota.month })}
+                </p>
+              ))}
             <div className="flex justify-end gap-2">
               <Button variant="secondary" onClick={onClose}>
                 {t('importRota.cancel')}
@@ -630,9 +651,14 @@ export function ImportRotaWizard({ onClose }: { onClose(): void }) {
                   );
                   const warnings: string[] = [];
                   updateRecord(activeId!, (r) => applyRotaImport(r, buildPlan(converted), warnings));
-                  // Show the apply warnings (skipped Attachments) instead of the
-                  // summary, so Confirm cannot fire a second time.
-                  setAppliedReports(warnings);
+                  // The wizard hands apply only kept rows, so the spill
+                  // warnings come from the review counts; apply adds its own
+                  // (skipped Attachments) for direct callers. Shown instead of
+                  // the summary, so Confirm cannot fire a second time.
+                  const spillWarnings = files
+                    .filter((file) => spillRows(file.rota).length > 0)
+                    .map((file) => t('importRota.rowsOutside', { n: spillRows(file.rota).length, month: file.rota.month }));
+                  setAppliedReports([...spillWarnings, ...warnings]);
                   setStage('applied');
                 }}
               >

@@ -148,6 +148,8 @@ export const en = {
   'importRota.fileError': '{name} could not be read.',
   'importRota.warning.attachmentUnknown': 'An Attachment was skipped because its resident or consultant is not among the imported Doctors.',
   'importRota.warning.attachmentOverlap': 'An Attachment was skipped because the resident already has an overlapping Attachment.',
+  'importRota.warning.callUnmatched': '{date}: "{name}" could not be matched to a Doctor and was skipped.',
+  'importRota.rowsOutside': '{n} rows outside {month} were ignored.',
   'importRota.cancel': 'Cancel',
   'importRota.close': 'Close',
   'importRota.back': 'Back',
