@@ -7,6 +7,7 @@ import { unitLabel } from './labels';
 import { dateRange } from './dates';
 import { DoctorForm } from './DoctorForm';
 import { DoctorDeleteDialog } from './DoctorDeleteDialog';
+import { departmentWithoutDoctor } from './departmentWithoutDoctor';
 
 /**
  * Wizard step 3: residents — their Grade, Training Level, phone and
@@ -45,11 +46,7 @@ export function ResidentsStep() {
   function deleteDoctorConfirmed() {
     if (!deleting) return;
     const id = deleting.id;
-    update((d) => ({
-      ...d,
-      doctors: d.doctors.filter((doc) => doc.id !== id),
-      attachments: d.attachments.filter((a) => a.residentId !== id && a.consultantId !== id),
-    }));
+    update((d) => departmentWithoutDoctor(d, id));
   }
 
   function doctorName(id: string): string {
@@ -130,21 +127,24 @@ export function ResidentsStep() {
       <Dialog open={formOpen} onClose={() => setFormOpen(false)}>
         <div className="flex max-h-[80vh] w-[36rem] flex-col gap-3 overflow-y-auto">
           <h3 className="text-lg font-medium">{editing ? t('setup.residents.editTitle') : t('setup.residents.addTitle')}</h3>
-          <DoctorForm
-            initial={editing}
-            resident
-            grades={dept.grades.filter((g) => g.isResident)}
-            units={dept.units}
-            slots={dept.slots}
-            unitName={unitWord}
-            consultants={consultants}
-            attachments={editing ? dept.attachments.filter((a) => a.residentId === editing.id) : []}
-            onSave={saveDoctor}
-            onCancel={() => {
-              setFormOpen(false);
-              setEditing(null);
-            }}
-          />
+          {/* Mounted only while open, so the form seeds its state from `editing` fresh each time. */}
+          {formOpen && (
+            <DoctorForm
+              initial={editing}
+              resident
+              grades={dept.grades.filter((g) => g.isResident)}
+              units={dept.units}
+              slots={dept.slots}
+              unitName={unitWord}
+              consultants={consultants}
+              attachments={editing ? dept.attachments.filter((a) => a.residentId === editing.id) : []}
+              onSave={saveDoctor}
+              onCancel={() => {
+                setFormOpen(false);
+                setEditing(null);
+              }}
+            />
+          )}
         </div>
       </Dialog>
 

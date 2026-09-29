@@ -121,6 +121,24 @@ describe('WorkerEngineClient against a stubbed Worker', () => {
     await expect(pending).rejects.toThrow('The engine worker sent a message that could not be read.');
   });
 
+  it('two onerror events with no request in between create no extra Worker', async () => {
+    stubWorker();
+    // Dynamic import on purpose: vi.resetModules() must rebuild './client' so
+    // this test gets its own client singleton, like the tests above.
+    vi.resetModules();
+    const { getEngine, setEngineForTests } = await import('./client');
+    setEngineForTests(null);
+    const engine = getEngine();
+
+    const first = engine.validate({} as Parameters<EngineClient['validate']>[0]);
+    FakeWorker.instances[0].crash('first crash');
+    await expect(first).rejects.toThrow('first crash');
+
+    // The worker is already gone; a second error event must not spawn again.
+    FakeWorker.instances[0].crash('second crash');
+    expect(FakeWorker.instances).toHaveLength(1);
+  });
+
   it('cancel() rejects pending requests with the message cancelled', async () => {
     stubWorker();
     vi.resetModules();

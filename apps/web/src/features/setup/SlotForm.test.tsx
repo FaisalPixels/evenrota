@@ -1,0 +1,83 @@
+import { describe, expect, it, vi } from 'vitest';
+import { fireEvent, render, screen } from '@testing-library/react';
+import type { Grade, Slot } from '@rota/engine';
+import { SlotForm } from './SlotForm';
+
+const GRADES: Grade[] = [
+  { id: 'junior', name: 'Junior Resident', isResident: true },
+  { id: 'senior', name: 'Senior Resident', isResident: true },
+];
+
+function renderForm(initial: Slot | null = null) {
+  const onSave = vi.fn();
+  render(<SlotForm initial={initial} grades={GRADES} slots={[]} maxContinuousHours={30} onSave={onSave} onCancel={() => {}} />);
+  return { onSave };
+}
+
+function fillAndAddGrade() {
+  fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Junior Ward' } });
+  fireEvent.change(screen.getByLabelText('Add a Grade'), { target: { value: 'junior' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Add' }));
+}
+
+describe('SlotForm', () => {
+  it('unticking "Different at weekends" removes hours.weekend', () => {
+    const { onSave } = renderForm({
+      id: 's1',
+      name: 'Senior',
+      gradeIds: ['senior'],
+      hours: { weekday: { start: '16:00', hours: 15 }, weekend: { start: '07:00', hours: 24 } },
+    });
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Different at weekends' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+    expect(onSave).toHaveBeenCalledTimes(1);
+    expect(onSave.mock.calls[0]![0].hours.weekend).toBeUndefined();
+  });
+
+  it('all seven weekdays ticked saves no weekdays key', () => {
+    const { onSave } = renderForm();
+    fillAndAddGrade();
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+    expect(onSave).toHaveBeenCalledTimes(1);
+    const slot = onSave.mock.calls[0]![0] as Slot;
+    expect(slot.weekdays).toBeUndefined();
+    expect(slot.hours.weekday).toEqual({ start: '07:00', hours: 24 });
+  });
+
+  it('a blank or zero Call Hours blocks saving with an error', () => {
+    const { onSave } = renderForm();
+    fillAndAddGrade();
+    fireEvent.change(screen.getByLabelText('Weekday — Hours'), { target: { value: '' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+    expect(onSave).not.toHaveBeenCalled();
+    expect(screen.getByText('Call Hours must be more than zero')).not.toBeNull();
+
+    fireEvent.change(screen.getByLabelText('Weekday — Hours'), { target: { value: '0' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(onSave).not.toHaveBeenCalled();
+  });
+
+  it('Night Float defaults give countsAsCall undefined and restDaysAfter 2', () => {
+    const { onSave } = renderForm();
+    fillAndAddGrade();
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Night Float' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+    expect(onSave).toHaveBeenCalledTimes(1);
+    const slot = onSave.mock.calls[0]![0] as Slot;
+    expect(slot.countsAsCall).toBeUndefined();
+    expect(slot.nightFloat).toEqual({ restDaysAfter: 2 });
+  });
+
+  it('an empty Grade list blocks saving', () => {
+    const { onSave } = renderForm();
+    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Junior Ward' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+    expect(onSave).not.toHaveBeenCalled();
+    expect(screen.getByText('Choose at least one Grade')).not.toBeNull();
+  });
+});

@@ -59,6 +59,27 @@ describe('ResidentsStep', () => {
     });
   });
 
+  it('the overlap check names the resident, not their id', async () => {
+    const uuid = '3f2a1b2c-0000-4000-8000-000000000000';
+    seedDoctor('dr-consultant', 'Consultant One', 'attending');
+    seedDoctor(uuid, 'Resident One', 'junior');
+    useAppStore.getState().updateRecord(useAppStore.getState().state.activeDepartmentId!, (r) => ({
+      ...r,
+      department: {
+        ...r.department,
+        attachments: [
+          { residentId: uuid, consultantId: 'dr-consultant', from: '2026-04-01', to: '2026-04-15' },
+          { residentId: uuid, consultantId: 'dr-consultant', from: '2026-04-10', to: '2026-04-30' },
+        ],
+      },
+    }));
+    renderSetup('residents');
+
+    const checks = await screen.findByText(/has overlapping Attachments/);
+    expect(checks.textContent).toContain('Resident One');
+    expect(checks.textContent).not.toContain(uuid);
+  });
+
   it('two overlapping Attachments show the engine warning in the Set-up checks', async () => {
     seedDoctor('dr-consultant', 'Consultant One', 'attending');
     seedDoctor('dr-resident', 'Resident One', 'junior');
@@ -76,6 +97,15 @@ describe('ResidentsStep', () => {
 
     const checks = await screen.findByText(/has overlapping Attachments/);
     expect(checks).not.toBeNull();
+  });
+
+  it('editing a resident re-seeds the form with that resident', async () => {
+    seedDoctor('dr-resident', 'Resident One', 'junior');
+    renderSetup('residents');
+
+    fireEvent.click(within(screen.getByRole('row', { name: /Resident One/ })).getByRole('button', { name: 'Edit' }));
+
+    expect((screen.getByLabelText('Name') as HTMLInputElement).value).toBe('Resident One');
   });
 
   it('deleting the consultant removes their Attachment', async () => {

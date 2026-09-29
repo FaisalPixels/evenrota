@@ -1,0 +1,469 @@
+import { Fragment, useId, useState } from 'react';
+import type { Grade, Id, RuleSettings, Strength } from '@rota/engine';
+import { RULES } from '@rota/engine';
+import { t } from '../../i18n';
+import { Badge, Button, Card, Dialog, Table } from '../../ui';
+import { useDepartmentEditor } from './useDepartment';
+import { Checkbox } from './WeekdayPicker';
+import { presetFor } from './DepartmentStep';
+
+/** The 17 configurable engine rules (every non-structural RULES id). */
+type ConfigurableId =
+  | 'orDay' | 'academicDay' | 'academicPostCall' | 'clinicPostCall'
+  | 'callGap' | 'minRest' | 'spacing' | 'weeklyHours'
+  | 'maxCallsPerMonth' | 'maxWeekendsPerMonth'
+  | 'nightFloatBlock' | 'nightFloatRest' | 'weekendBlock'
+  | 'balance' | 'preferences' | 'fallbackGrade' | 'holidayEquity';
+
+/** Every row: the configurable rules plus fairness and maxContinuousHours, which have no RULES entry. */
+type RowId = ConfigurableId | 'fairness' | 'maxContinuousHours';
+
+type GroupLabelKey =
+  | 'setup.rules.group.protected' | 'setup.rules.group.rest' | 'setup.rules.group.limits'
+  | 'setup.rules.group.blocks' | 'setup.rules.group.fairness';
+
+/** The plan's grouping. The maintenance test in RulesStep.test.tsx fails when the engine gains a rule missing here. */
+const GROUPS: { labelKey: GroupLabelKey; rows: RowId[] }[] = [
+  { labelKey: 'setup.rules.group.protected', rows: ['orDay', 'academicDay', 'academicPostCall', 'clinicPostCall'] },
+  { labelKey: 'setup.rules.group.rest', rows: ['callGap', 'minRest', 'maxContinuousHours', 'spacing', 'weeklyHours'] },
+  { labelKey: 'setup.rules.group.limits', rows: ['maxCallsPerMonth', 'maxWeekendsPerMonth'] },
+  { labelKey: 'setup.rules.group.blocks', rows: ['nightFloatBlock', 'nightFloatRest', 'weekendBlock'] },
+  { labelKey: 'setup.rules.group.fairness', rows: ['fairness', 'balance', 'preferences', 'fallbackGrade', 'holidayEquity'] },
+];
+
+const STRENGTHS: Strength[] = ['hard', 'strict', 'soft', 'off'];
+const TRAINING_LEVEL_KEYS = ['1', '2', '3', '4', '5'];
+
+function ruleTitle(id: RowId): string {
+  if (id === 'fairness') return t('rules.fairness.title');
+  if (id === 'maxContinuousHours') return t('rules.maxContinuousHours.title');
+  return RULES[id].title;
+}
+
+function ruleDescription(id: RowId): string {
+  if (id === 'fairness') return t('rules.fairness.description');
+  if (id === 'maxContinuousHours') return t('rules.maxContinuousHours.description');
+  return RULES[id].description;
+}
+
+function SourceNote({ source }: { source?: string }) {
+  if (!source) return null;
+  const flagged = source.startsWith('Unconfirmed') || source.startsWith('Reported');
+  return (
+    <p className="flex flex-wrap items-center gap-1 text-xs text-muted">
+      {flagged && <Badge variant="strict">{t('setup.rules.unconfirmed')}</Badge>}
+      <span>{source}</span>
+    </p>
+  );
+}
+
+function NumberInput({
+  label,
+  hint,
+  value,
+  min = 0,
+  optional = false,
+  onChange,
+}: {
+  label: string;
+  hint?: string;
+  value: number | undefined;
+  min?: number;
+  /** An empty field commits undefined (the limit is removed), not a draft error. */
+  optional?: boolean;
+  onChange(n: number | undefined): void;
+}) {
+  const inputId = useId();
+  const [draft, setDraft] = useState(value === undefined ? '' : String(value));
+  const [draftOf, setDraftOf] = useState(value === undefined ? '' : String(value));
+  // Follow the store when the value changes elsewhere (e.g. Reset to Preset).
+  const storedText = value === undefined ? '' : String(value);
+  if (storedText !== draftOf) {
+    setDraftOf(storedText);
+    setDraft(storedText);
+  }
+  return (
+    <div className="flex flex-col gap-1 text-start">
+      <label htmlFor={inputId} className="text-sm font-medium text-text">
+        {label}
+      </label>
+      <input
+        id={inputId}
+        type="number"
+        min={min}
+        value={draft}
+        onChange={(e) => {
+          const raw = e.target.value;
+          setDraft(raw);
+          // Required inputs write only valid numbers, so the field can be
+          // cleared for retyping; optional inputs commit the removal at once.
+          const parsed = Number(raw);
+          if (raw === '') {
+            if (optional) onChange(undefined);
+          } else if (Number.isFinite(parsed)) {
+            onChange(parsed);
+          }
+        }}
+        onBlur={() => {
+          const parsed = Number(draft);
+          if (!optional && (draft === '' || !Number.isFinite(parsed))) setDraft(storedText);
+        }}
+        className="w-28 rounded-md border border-surface-2 bg-surface px-3 py-2 text-sm text-text"
+      />
+      {hint && <span className="text-xs text-muted">{hint}</span>}
+    </div>
+  );
+}
+
+/** Grade checkboxes; blank (the key omitted) means every resident Grade. */
+function GradeCheckboxes({
+  grades,
+  selected,
+  onChange,
+}: {
+  grades: Grade[];
+  selected: Id[] | undefined;
+  onChange(ids: Id[] | undefined): void;
+}) {
+  const residentIds = grades.filter((g) => g.isResident).map((g) => g.id);
+  const effective = selected ?? residentIds;
+  function toggle(id: Id, on: boolean) {
+    const next = on ? [...effective, id] : effective.filter((x) => x !== id);
+    // Keep every ticked Grade, in department Grade order. Blank (the key
+    // omitted) still means exactly the resident Grades.
+    const inGradeOrder = grades.map((g) => g.id).filter((gid) => next.includes(gid));
+    const exactlyResident =
+      inGradeOrder.length === residentIds.length && inGradeOrder.every((gid) => residentIds.includes(gid));
+    onChange(exactlyResident ? undefined : inGradeOrder);
+  }
+  return (
+    <div className="flex flex-wrap gap-x-4 gap-y-1">
+      {grades.map((g) => (
+        <Checkbox key={g.id} label={g.name} checked={effective.includes(g.id)} onChange={(on) => toggle(g.id, on)} />
+      ))}
+    </div>
+  );
+}
+
+/**
+ * Wizard step 5: one row per configurable rule, with strength, weight,
+ * parameters and the Preset source (plan 004 Step 4). Structural rules never
+ * appear: they are always Hard and not editable.
+ */
+export function RulesStep() {
+  const { record, dept, update } = useDepartmentEditor();
+  const [resetOpen, setResetOpen] = useState(false);
+
+  if (!record || !dept) return null;
+  const rules = dept.rules;
+  const preset = presetFor(record.presetId);
+  const showCallout = record.presetId === 'saudi-scfhs' && rules.academicPostCall.strength === 'strict';
+
+  /** Store-wide contract: replace one rule's setting object, spread by the caller. */
+  function setRule<K extends keyof RuleSettings>(id: K, value: RuleSettings[K]) {
+    update((d) => ({ ...d, rules: { ...d.rules, [id]: value } }));
+  }
+
+  function setGradeEntry(rule: 'maxCallsPerMonth' | 'maxWeekendsPerMonth', gradeId: Id, raw: number | undefined) {
+    const current = rule === 'maxCallsPerMonth' ? rules.maxCallsPerMonth : rules.maxWeekendsPerMonth;
+    const byGrade = { ...current.byGrade };
+    if (raw === undefined) delete byGrade[gradeId];
+    else byGrade[gradeId] = raw;
+    setRule(rule, { ...current, byGrade: Object.keys(byGrade).length ? byGrade : undefined });
+  }
+
+  function setTrainingLevelEntry(key: string, raw: number | undefined) {
+    const byTrainingLevel = { ...rules.maxCallsPerMonth.byTrainingLevel };
+    if (raw === undefined) delete byTrainingLevel[key];
+    else byTrainingLevel[key] = raw;
+    setRule('maxCallsPerMonth', {
+      ...rules.maxCallsPerMonth,
+      byTrainingLevel: Object.keys(byTrainingLevel).length ? byTrainingLevel : undefined,
+    });
+  }
+
+  function resetToPreset() {
+    update((d) => ({ ...d, rules: structuredClone(preset.rules) }));
+    setResetOpen(false);
+  }
+
+  function params(id: RowId) {
+    switch (id) {
+      case 'callGap':
+        return (
+          <NumberInput
+            label={t('setup.rules.callGap.minDays')}
+            hint={t('setup.rules.callGap.hint')}
+            value={rules.callGap.minDays}
+            min={1}
+            onChange={(n) => setRule('callGap', { ...rules.callGap, minDays: n ?? 3 })}
+          />
+        );
+      case 'minRest':
+        return (
+          <NumberInput
+            label={t('setup.rules.minRest.hours')}
+            value={rules.minRest.hours}
+            min={0}
+            onChange={(n) => setRule('minRest', { ...rules.minRest, hours: n ?? 0 })}
+          />
+        );
+      case 'spacing':
+        return (
+          <NumberInput
+            label={t('setup.rules.spacing.preferredGapDays')}
+            value={rules.spacing.preferredGapDays}
+            min={1}
+            onChange={(n) => setRule('spacing', { ...rules.spacing, preferredGapDays: n ?? 4 })}
+          />
+        );
+      case 'weeklyHours':
+        return (
+          <div className="flex flex-wrap gap-3">
+            <NumberInput
+              label={t('setup.rules.weeklyHours.maxAverage')}
+              value={rules.weeklyHours.maxAverage}
+              min={1}
+              onChange={(n) => setRule('weeklyHours', { ...rules.weeklyHours, maxAverage: n ?? 80 })}
+            />
+            <NumberInput
+              label={t('setup.rules.weeklyHours.windowDays')}
+              value={rules.weeklyHours.windowDays}
+              min={7}
+              onChange={(n) => setRule('weeklyHours', { ...rules.weeklyHours, windowDays: n ?? 28 })}
+            />
+          </div>
+        );
+      case 'maxCallsPerMonth':
+        return (
+          <div className="flex flex-col gap-2">
+            <p className="text-xs text-muted">{t('setup.rules.maxCalls.hint')}</p>
+            <div className="flex flex-wrap gap-3">
+              <NumberInput
+                label={t('setup.rules.maxCalls.default')}
+                value={rules.maxCallsPerMonth.default}
+                min={1}
+                optional
+                onChange={(n) => setRule('maxCallsPerMonth', { ...rules.maxCallsPerMonth, default: n })}
+              />
+              {dept!.grades.map((g) => (
+                <NumberInput
+                  key={g.id}
+                  label={`${t('setup.rules.maxCalls.byGrade')}: ${g.name}`}
+                  value={rules.maxCallsPerMonth.byGrade?.[g.id]}
+                  min={1}
+                  optional
+                  onChange={(n) => setGradeEntry('maxCallsPerMonth', g.id, n)}
+                />
+              ))}
+              {TRAINING_LEVEL_KEYS.map((key) => (
+                <NumberInput
+                  key={key}
+                  label={`R${key}`}
+                  value={rules.maxCallsPerMonth.byTrainingLevel?.[key]}
+                  min={1}
+                  optional
+                  onChange={(n) => setTrainingLevelEntry(key, n)}
+                />
+              ))}
+            </div>
+          </div>
+        );
+      case 'maxWeekendsPerMonth':
+        return (
+          <div className="flex flex-wrap gap-3">
+            <NumberInput
+              label={t('setup.rules.maxWeekends.default')}
+              value={rules.maxWeekendsPerMonth.default}
+              min={1}
+              optional
+              onChange={(n) => setRule('maxWeekendsPerMonth', { ...rules.maxWeekendsPerMonth, default: n })}
+            />
+            {dept!.grades.map((g) => (
+              <NumberInput
+                key={g.id}
+                label={`${t('setup.rules.maxWeekends.byGrade')}: ${g.name}`}
+                value={rules.maxWeekendsPerMonth.byGrade?.[g.id]}
+                min={1}
+                optional
+                onChange={(n) => setGradeEntry('maxWeekendsPerMonth', g.id, n)}
+              />
+            ))}
+          </div>
+        );
+      case 'orDay':
+        return (
+          <div className="flex flex-col gap-1">
+            <span className="text-xs text-muted">{t('setup.rules.grades.hint')}</span>
+            <GradeCheckboxes grades={dept!.grades} selected={rules.orDay.gradeIds} onChange={(ids) => setRule('orDay', { ...rules.orDay, gradeIds: ids })} />
+          </div>
+        );
+      case 'clinicPostCall':
+        return (
+          <div className="flex flex-col gap-2">
+            <div className="flex flex-wrap gap-x-4 gap-y-1">
+              <Checkbox
+                label={t('setup.rules.clinicParts.am')}
+                checked={rules.clinicPostCall.parts.includes('am')}
+                onChange={(on) =>
+                  setRule('clinicPostCall', { ...rules.clinicPostCall, parts: on ? ['am', ...rules.clinicPostCall.parts] : rules.clinicPostCall.parts.filter((p) => p !== 'am') })
+                }
+              />
+              <Checkbox
+                label={t('setup.rules.clinicParts.pm')}
+                checked={rules.clinicPostCall.parts.includes('pm')}
+                onChange={(on) =>
+                  setRule('clinicPostCall', { ...rules.clinicPostCall, parts: on ? [...rules.clinicPostCall.parts, 'pm'] : rules.clinicPostCall.parts.filter((p) => p !== 'pm') })
+                }
+              />
+            </div>
+            <div className="flex flex-col gap-1">
+              <span className="text-xs text-muted">{t('setup.rules.grades.hint')}</span>
+              <GradeCheckboxes grades={dept!.grades} selected={rules.clinicPostCall.gradeIds} onChange={(ids) => setRule('clinicPostCall', { ...rules.clinicPostCall, gradeIds: ids })} />
+            </div>
+          </div>
+        );
+      case 'fairness':
+        return (
+          <div className="flex flex-wrap items-end gap-3">
+            <Checkbox
+              label={t('setup.rules.fairness.carryOver')}
+              checked={rules.fairness.carryOver}
+              onChange={(on) => setRule('fairness', { ...rules.fairness, carryOver: on })}
+            />
+            <NumberInput label={t('setup.rules.fairness.total')} value={rules.fairness.total} min={0} onChange={(n) => setRule('fairness', { ...rules.fairness, total: n ?? 0 })} />
+            <NumberInput label={t('setup.rules.fairness.weekend')} value={rules.fairness.weekend} min={0} onChange={(n) => setRule('fairness', { ...rules.fairness, weekend: n ?? 0 })} />
+            <NumberInput label={t('setup.rules.fairness.holiday')} value={rules.fairness.holiday} min={0} onChange={(n) => setRule('fairness', { ...rules.fairness, holiday: n ?? 0 })} />
+          </div>
+        );
+      case 'maxContinuousHours':
+        return (
+          <div className="flex flex-col gap-1">
+            <NumberInput
+              label={t('setup.rules.maxContinuousHours.hours')}
+              value={rules.maxContinuousHours.hours}
+              min={1}
+              onChange={(n) => setRule('maxContinuousHours', { ...rules.maxContinuousHours, hours: n ?? 24 })}
+            />
+            <p className="text-xs text-muted">{t('setup.rules.maxContinuousHours.note')}</p>
+          </div>
+        );
+      default:
+        return null;
+    }
+  }
+
+  return (
+    <Card className="flex flex-col gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h4 className="font-medium">{t('setup.rules.heading')}</h4>
+        <Button variant="secondary" onClick={() => setResetOpen(true)}>
+          {t('setup.rules.reset')}
+        </Button>
+      </div>
+
+      {showCallout && (
+        <div role="note" className="rounded-md border border-strict/30 bg-strict/10 p-3 text-sm text-text">
+          {t('setup.rules.saudiCallout')}{' '}
+          <a href="#rule-academicPostCall" className="font-medium text-accent underline">
+            {RULES.academicPostCall.title}
+          </a>
+        </div>
+      )}
+
+      <Table>
+        <tbody>
+          {GROUPS.map((group) => (
+            <Fragment key={group.labelKey}>
+              <tr className="border-b border-surface-2">
+                <th colSpan={2} scope="colgroup" className="p-2 text-start text-sm font-semibold">
+                  {t(group.labelKey)}
+                </th>
+              </tr>
+              {group.rows
+                .filter((id) => !(id !== 'fairness' && id !== 'maxContinuousHours' && RULES[id].structural))
+                .map((id) => {
+                  const general = id === 'maxContinuousHours' ? undefined : rules[id];
+                  const weighted = id === 'fairness' || id === 'maxContinuousHours' ? undefined : rules[id];
+                  // fairness has no source in the engine; maxContinuousHours carries its own.
+                  const source =
+                    id === 'maxContinuousHours' ? rules.maxContinuousHours.source : id === 'fairness' ? undefined : rules[id].source;
+                  const onStrengthChange = (raw: string) => {
+                    if (id === 'fairness') {
+                      // The fairness select offers only Soft and Off, as its type says.
+                      const strength = raw as 'soft' | 'off';
+                      setRule('fairness', { ...rules.fairness, strength });
+                    } else if (id !== 'maxContinuousHours') {
+                      setRule(id, { ...rules[id], strength: raw as Strength });
+                    }
+                  };
+                  return (
+                    <tr key={id} id={`rule-${id}`} className="border-b border-surface-2 align-top">
+                      <td className="flex w-72 flex-col gap-1 p-2">
+                        <span className="font-medium">{ruleTitle(id)}</span>
+                        <span className="text-xs text-muted">{ruleDescription(id)}</span>
+                        <SourceNote source={source} />
+                      </td>
+                      <td className="flex flex-col gap-2 p-2">
+                        {general && (
+                          <div className="flex flex-wrap items-end gap-3">
+                            <label className="flex flex-col gap-1 text-start">
+                              <span className="text-sm font-medium text-text">{t('setup.rules.strength')}</span>
+                              <select
+                                aria-label={`${ruleTitle(id)} — ${t('setup.rules.strength')}`}
+                                value={general.strength}
+                                onChange={(e) => onStrengthChange(e.target.value)}
+                                className="rounded-md border border-surface-2 bg-surface px-3 py-2 text-sm text-text"
+                              >
+                                {(id === 'fairness' ? (['soft', 'off'] as Strength[]) : STRENGTHS).map((s) => (
+                                  <option key={s} value={s}>
+                                    {t(`setup.rules.strength.${s}` as 'setup.rules.strength.hard')}
+                                  </option>
+                                ))}
+                              </select>
+                              <span className="text-xs text-muted">
+                                {t(`setup.rules.strengthExplain.${general.strength}` as 'setup.rules.strengthExplain.hard')}
+                              </span>
+                            </label>
+                            {weighted && (
+                              <label className="flex flex-col gap-1 text-start">
+                                <span className="text-sm font-medium text-text">{t('setup.rules.weight')}</span>
+                                <input
+                                  type="number"
+                                  min={0}
+                                  value={weighted.weight}
+                                  onChange={(e) => setRule(id, { ...weighted, weight: e.target.value === '' ? 0 : Number(e.target.value) })}
+                                  className="w-24 rounded-md border border-surface-2 bg-surface px-3 py-2 text-sm text-text"
+                                />
+                                <span className="text-xs text-muted">{t('setup.rules.weight.note')}</span>
+                              </label>
+                            )}
+                          </div>
+                        )}
+                        {params(id)}
+                      </td>
+                    </tr>
+                  );
+                })}
+            </Fragment>
+          ))}
+        </tbody>
+      </Table>
+
+      <Dialog open={resetOpen} onClose={() => setResetOpen(false)}>
+        <div className="flex w-96 flex-col gap-3">
+          <h3 className="text-lg font-medium">{t('setup.rules.reset.title')}</h3>
+          <p className="text-sm text-muted">{t('setup.rules.reset.prompt', { preset: preset.name })}</p>
+          <div className="flex justify-end gap-2">
+            <Button variant="secondary" onClick={() => setResetOpen(false)}>
+              {t('setup.doctor.cancel')}
+            </Button>
+            <Button variant="danger" onClick={resetToPreset}>
+              {t('setup.rules.reset.confirm')}
+            </Button>
+          </div>
+        </div>
+      </Dialog>
+    </Card>
+  );
+}

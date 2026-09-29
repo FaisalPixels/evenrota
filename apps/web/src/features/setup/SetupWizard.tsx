@@ -7,12 +7,14 @@ import { SetupChecks } from './SetupChecks';
 import { DepartmentStep } from './DepartmentStep';
 import { PeopleStep } from './PeopleStep';
 import { ResidentsStep } from './ResidentsStep';
+import { SlotsStep } from './SlotsStep';
+import { RulesStep } from './RulesStep';
 
 /**
  * The set-up wizard: one step at a time, driven by the ?step= query
  * parameter, so a step can be linked to or bookmarked. Steps 1–3 belong to
- * plan 003; Slots, Rules (plan 004) and the Opening Balance (plan 006) are
- * placeholders for now.
+ * plan 003, Slots and Rules to plan 004; the Opening Balance (plan 006) is
+ * a placeholder for now.
  */
 const STEP_IDS = ['department', 'people', 'residents', 'slots', 'rules', 'opening'] as const;
 export type SetupStepId = (typeof STEP_IDS)[number];
@@ -88,7 +90,9 @@ export function SetupWizard() {
           {step === 'department' && <DepartmentStep />}
           {step === 'people' && <PeopleStep />}
           {step === 'residents' && <ResidentsStep />}
-          {(step === 'slots' || step === 'rules' || step === 'opening') && <StepPlaceholder />}
+          {step === 'slots' && <SlotsStep />}
+          {step === 'rules' && <RulesStep />}
+          {step === 'opening' && <StepPlaceholder />}
           <div className="flex justify-between">
             <Button variant="secondary" disabled={index === 0} onClick={() => goTo(STEP_IDS[index - 1]!)}>
               {t('setup.back')}

@@ -137,7 +137,13 @@ export function DoctorForm({
 }: DoctorFormProps) {
   const [name, setName] = useState(initial?.name ?? '');
   const [nameError, setNameError] = useState(false);
-  const [gradeId, setGradeId] = useState(initial?.gradeId ?? grades[0]?.id ?? '');
+  const knownGradeIds = new Set(grades.map((g) => g.id));
+  // A doctor whose Grade no longer exists starts with no Grade chosen and
+  // must be given one before saving.
+  const [gradeId, setGradeId] = useState(
+    initial ? (knownGradeIds.has(initial.gradeId) ? initial.gradeId : '') : grades[0]?.id ?? '',
+  );
+  const [gradeError, setGradeError] = useState(false);
   const [unitId, setUnitId] = useState(initial?.unitId ?? '');
   const [phone, setPhone] = useState(initial?.phone ?? '');
   const [activeFrom, setActiveFrom] = useState(initial?.activeFrom ?? '');
@@ -147,14 +153,22 @@ export function DoctorForm({
   const [attachmentDrafts, setAttachmentDrafts] = useState<AttachmentDraft[]>(
     attachments.map((a) => ({ consultantId: a.consultantId, from: a.from, to: a.to })),
   );
-  const [maxCalls, setMaxCalls] = useState(initial?.exception?.maxCallsPerMonth ? String(initial.exception.maxCallsPerMonth) : '');
-  const [maxWeekends, setMaxWeekends] = useState(initial?.exception?.maxWeekendsPerMonth ? String(initial.exception.maxWeekendsPerMonth) : '');
+  const [maxCalls, setMaxCalls] = useState(
+    initial?.exception?.maxCallsPerMonth !== undefined ? String(initial.exception.maxCallsPerMonth) : '',
+  );
+  const [maxWeekends, setMaxWeekends] = useState(
+    initial?.exception?.maxWeekendsPerMonth !== undefined ? String(initial.exception.maxWeekendsPerMonth) : '',
+  );
   const [blockedWeekdays, setBlockedWeekdays] = useState<Weekday[]>([...(initial?.exception?.blockedWeekdays ?? [])]);
   const [excludedSlotIds, setExcludedSlotIds] = useState<string[]>([...(initial?.exception?.excludedSlotIds ?? [])]);
 
   function save() {
     if (!name.trim()) {
       setNameError(true);
+      return;
+    }
+    if (!gradeId) {
+      setGradeError(true);
       return;
     }
     const cleanSessions: SessionPattern = {};
@@ -180,8 +194,9 @@ export function DoctorForm({
       activeFrom: activeFrom || undefined,
       activeTo: activeTo || undefined,
       ...(resident && trainingLevel ? { trainingLevel: Number(trainingLevel) } : resident ? { trainingLevel: undefined } : {}),
-      ...(Object.keys(cleanSessions).length ? { sessions: cleanSessions } : {}),
-      ...(Object.keys(exception).length ? { exception } : {}),
+      // Written unconditionally so emptied sessions/exception override the initial spread.
+      sessions: Object.keys(cleanSessions).length ? cleanSessions : undefined,
+      exception: Object.keys(exception).length ? exception : undefined,
     };
 
     const savedAttachments: Attachment[] = resident
@@ -216,12 +231,23 @@ export function DoctorForm({
       />
 
       <div className="flex flex-wrap gap-3">
-        <Select
-          label={t('setup.doctor.grade')}
-          value={gradeId}
-          onChange={(e) => setGradeId(e.target.value)}
-          options={grades.map((g) => ({ value: g.id, label: g.name }))}
-        />
+        <div className="flex flex-col gap-1">
+          <Select
+            label={t('setup.doctor.grade')}
+            value={gradeId}
+            onChange={(e) => {
+              setGradeId(e.target.value);
+              setGradeError(false);
+            }}
+            // No Grade matches '' (a missing Grade), so offer a placeholder
+            // until one is chosen; otherwise the select silently shows the first.
+            options={[
+              ...(gradeId === '' ? [{ value: '', label: t('setup.doctor.gradeChoose') }] : []),
+              ...grades.map((g) => ({ value: g.id, label: g.name })),
+            ]}
+          />
+          {gradeError && <p className="text-xs text-hard">{t('setup.doctor.gradeRequired')}</p>}
+        </div>
         <Select
           label={unitName}
           value={unitId}
