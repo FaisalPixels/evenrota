@@ -145,6 +145,7 @@ export const en = {
   'importRota.files': 'Choose one or more .xlsx rota files',
   'importRota.monthSummary': '{month}: {summary}',
   'importRota.duplicateMonth': '{name}: a file for {month} was already added. One file per month.',
+  'importRota.fileError': '{name} could not be read.',
   'importRota.cancel': 'Cancel',
   'importRota.close': 'Close',
   'importRota.back': 'Back',

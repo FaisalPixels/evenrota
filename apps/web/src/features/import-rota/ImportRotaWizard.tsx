@@ -4,7 +4,7 @@ import type { ISODate, MonthKey } from '@rota/engine';
 import { monthDates, monthOf } from '@rota/engine';
 import { t } from '../../i18n';
 import { Badge, Button, Card, Dialog, Select, Table } from '../../ui';
-import { readTableFile } from '../../import/table';
+import { readTableFile, type Sheet } from '../../import/table';
 import { nameKey } from '../../import/names';
 import { parseRotaGrid, type GradeHint, type ParsedRota } from '../../import/rota/parse';
 import { collectPeople, personKey, suggestMerges, type Person } from '../../import/rota/identity';
@@ -18,6 +18,12 @@ type Stage = 'files' | 'slots' | 'doctors' | 'units' | 'summary' | 'applied';
 interface FileState {
   fileName: string;
   rota: ParsedRota;
+}
+
+/** One failing file, never a library stack: the message names the file. */
+interface FileError {
+  fileName: string;
+  message: string;
 }
 
 interface SlotChoiceState extends Omit<ImportSlotChoice, 'col'> {
@@ -77,7 +83,8 @@ export function ImportRotaWizard({ onClose }: { onClose(): void }) {
 
   const [stage, setStage] = useState<Stage>('files');
   const [files, setFiles] = useState<FileState[]>([]);
-  const [error, setError] = useState<string | null>(null);
+  const [fileErrors, setFileErrors] = useState<FileError[]>([]);
+  const [reading, setReading] = useState(false);
   const [slotChoices, setSlotChoices] = useState<SlotChoiceState[]>([]);
   const [people, setPeople] = useState<(Person & { gradeId?: string; unitId?: string; restore?: boolean; mergedIntoKey?: string })[]>([]);
   const [restoreAll, setRestoreAll] = useState(false);
@@ -103,23 +110,36 @@ export function ImportRotaWizard({ onClose }: { onClose(): void }) {
   }
 
   async function loadFiles(list: FileList | null) {
-    if (!list) return;
-    const next: FileState[] = [];
-    for (const file of Array.from(list)) {
-      const sheets = await readTableFile(file);
-      sheets.forEach((sheet, index) => {
-        const rota = parseRotaGrid(sheet.grid);
-        if (rota.slotColumns.length === 0) return;
-        if (monthsFound.includes(rota.month) || next.some((f) => f.rota.month === rota.month)) {
-          setError(t('importRota.duplicateMonth', { month: rota.month, name: file.name }));
-          return;
+    if (!list || list.length === 0) return;
+    setReading(true);
+    try {
+      const next: FileState[] = [];
+      const errors: FileError[] = [];
+      for (const file of Array.from(list)) {
+        // Each file fails on its own: a good file can never clear a
+        // sibling's error, and a bad one never loses the good months.
+        let sheets: Sheet[];
+        try {
+          sheets = await readTableFile(file);
+        } catch {
+          errors.push({ fileName: file.name, message: t('importRota.fileError', { name: file.name }) });
+          continue;
         }
-        next.push({ fileName: sheets.length > 1 ? `${file.name} — ${sheet.sheetName ?? index + 1}` : file.name, rota });
-      });
-    }
-    if (next.length) {
-      setFiles((prev) => [...prev, ...next]);
-      setError(null);
+        sheets.forEach((sheet, index) => {
+          const rota = parseRotaGrid(sheet.grid);
+          if (rota.slotColumns.length === 0) return;
+          const fileName = sheets.length > 1 ? `${file.name} — ${sheet.sheetName ?? index + 1}` : file.name;
+          if (monthsFound.includes(rota.month) || next.some((f) => f.rota.month === rota.month)) {
+            errors.push({ fileName, message: t('importRota.duplicateMonth', { month: rota.month, name: fileName }) });
+            return;
+          }
+          next.push({ fileName, rota });
+        });
+      }
+      if (next.length) setFiles((prev) => [...prev, ...next]);
+      if (errors.length) setFileErrors((prev) => [...prev, ...errors]);
+    } finally {
+      setReading(false);
     }
   }
 
@@ -276,9 +296,24 @@ export function ImportRotaWizard({ onClose }: { onClose(): void }) {
           <div className="flex flex-col gap-3">
             <label className="flex flex-col gap-1 text-start">
               <span className="text-sm font-medium text-text">{t('importRota.files')}</span>
-              <input type="file" multiple accept=".xlsx" onChange={(e) => void loadFiles(e.target.files ?? new FileList())} className="text-sm" />
+              <input
+                type="file"
+                multiple
+                accept=".xlsx"
+                onChange={(e) => {
+                  void loadFiles(e.target.files);
+                  // Clear the input so choosing the same file again after a
+                  // failure still fires a change event.
+                  e.target.value = '';
+                }}
+                className="text-sm"
+              />
             </label>
-            {error && <p className="text-sm text-hard">{error}</p>}
+            {fileErrors.map((fileError, index) => (
+              <p key={`${fileError.fileName}-${index}`} className="text-sm text-hard">
+                {fileError.message}
+              </p>
+            ))}
             {files.length > 0 && (
               <Table>
                 <tbody>
@@ -302,7 +337,7 @@ export function ImportRotaWizard({ onClose }: { onClose(): void }) {
               <Button variant="secondary" onClick={onClose}>
                 {t('importRota.cancel')}
               </Button>
-              <Button disabled={files.length === 0} onClick={startReview}>
+              <Button disabled={reading || files.length === 0} onClick={startReview}>
                 {t('importRota.continue')}
               </Button>
             </div>

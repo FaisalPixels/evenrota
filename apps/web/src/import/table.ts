@@ -25,8 +25,11 @@ export async function readTableFile(file: File): Promise<Sheet[]> {
   }
   if (name.endsWith('.xlsx')) {
     const { default: ExcelJS } = await import('exceljs');
+    const { repairXlsxMerges } = await import('./xlsxMerges');
     const workbook = new ExcelJS.Workbook();
-    await workbook.xlsx.load(await file.arrayBuffer());
+    // Files edited by hand can repeat a merge range, which ExcelJS rejects;
+    // repair the merge table before ExcelJS sees the buffer (plan 017 F1).
+    await workbook.xlsx.load(await repairXlsxMerges(await file.arrayBuffer()));
     return workbook.worksheets.map((sheet) => ({ grid: sheetGrid(sheet), sheetName: sheet.name }));
   }
   throw new Error(t('import.unsupportedType'));
