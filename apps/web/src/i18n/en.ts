@@ -151,7 +151,6 @@ export const en = {
   'importRota.continue': 'Continue',
   'importRota.confirm': 'Confirm import',
   'importRota.applied': 'The import was applied.',
-  'importRota.importedCount': '{n} month(s) imported from {month}.',
   'importRota.continueToSlots': 'Check the Slots',
   'importRota.slotHoursWarning': 'Check the Call Hours — they decide every Post-call Day.',
   'importRota.col.include': 'Import',

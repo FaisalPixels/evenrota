@@ -252,8 +252,10 @@ export function ImportRotaWizard({ onClose }: { onClose(): void }) {
   }
 
   function defaultEnd(): ISODate {
-    if (!latestMonth) return `${latestMonth ?? '2026-01'}-01`;
-    return monthDates(nextMonth(nextMonth(latestMonth))).at(-1)!;
+    // The last day of the THIRD month after the latest import (April → 31 July).
+    // Only reachable once files are loaded, so latestMonth is set.
+    const thirdMonth = nextMonth(nextMonth(nextMonth(latestMonth!)));
+    return monthDates(thirdMonth).at(-1)!;
   }
 
   // The 'applied' stage renders the report and is not part of the nav.
@@ -534,11 +536,6 @@ export function ImportRotaWizard({ onClose }: { onClose(): void }) {
                 </li>
               ))}
             </ul>
-            {files.length > 0 && (
-              <p className="text-xs text-muted">
-                {t('importRota.importedCount', { n: files.length, month: files[0]!.rota.month })}
-              </p>
-            )}
             {files.some((file) => file.rota.header.organisation && file.rota.header.title) && (
               <Checkbox
                 label={t('importRota.useHeading', {

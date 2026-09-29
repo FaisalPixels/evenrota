@@ -40,7 +40,6 @@ test('an existing Excel rota imports through review into the store', async ({ pa
   // Summary: first month defaults to May 2026; confirm.
   await expect(page.getByLabel('Start scheduling in')).toHaveValue('2026-05');
   // April is shown as imported, stored as history before the first month.
-  await expect(page.getByText('1 month(s) imported from 2026-04.')).toBeVisible();
   await expect(page.getByText('2026-04: history (counts for Call Gap and fairness).')).toBeVisible();
   await page.getByRole('button', { name: 'Confirm import' }).click();
   await expect(page.getByText('The import was applied.')).toBeVisible();
