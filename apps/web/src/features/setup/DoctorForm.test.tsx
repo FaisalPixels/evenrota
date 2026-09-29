@@ -65,6 +65,30 @@ describe('DoctorForm', () => {
     expect(doctor.sessions).toBeUndefined();
   });
 
+  it('clearing the only Exception removes it entirely', () => {
+    const onSave = vi.fn();
+    render(
+      <DoctorForm
+        initial={{ id: 'dr-1', name: 'Test Consultant', gradeId: 'attending', exception: { maxCallsPerMonth: 5 } }}
+        grades={grades}
+        units={[]}
+        slots={[]}
+        unitName="Unit"
+        onSave={onSave}
+        onCancel={vi.fn()}
+      />,
+    );
+
+    const input = screen.getByLabelText('Maximum Calls per month') as HTMLInputElement;
+    expect(input.value).toBe('5');
+    fireEvent.change(input, { target: { value: '' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+    expect(onSave).toHaveBeenCalledTimes(1);
+    const doctor = onSave.mock.calls[0]![0] as Doctor;
+    expect(doctor.exception).toBeUndefined();
+  });
+
   it('an Exception of 0 survives re-editing', () => {
     const onSave = vi.fn();
     render(
