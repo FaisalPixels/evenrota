@@ -1,0 +1,50 @@
+/**
+ * Name and phone clean-up shared by the doctor import (plan 005) and the
+ * rota import (plan 007). No UI or store code: these run on raw strings.
+ */
+
+/** Header words that mark a table row as a header, not a doctor. */
+const HEADER_WORDS = new Set([
+  'name',
+  'mobile',
+  'phone',
+  'consultant',
+  'specialists',
+  'senior resident',
+  'junior resident',
+  'units',
+]);
+
+/** Strips a "Dr." prefix and collapses whitespace; keeps the rest as written. */
+export function cleanName(raw: string): string {
+  return raw
+    .replace(/^\s*dr\.?\s*/i, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+/** Lowercased cleaned name, letters only: "A. Kareem", "A. Kareem" and "A. Kareem" all give "A. Kareem". */
+export function nameKey(raw: string): string {
+  return cleanName(raw)
+    .toLowerCase()
+    .replace(/[^a-z]/g, '');
+}
+
+/** Keeps a leading + and the digits. A missing leading zero is not guessed. */
+export function normalisePhone(raw: string): string {
+  const digits = String(raw)
+    .trim()
+    .replace(/[^\d+]/g, '');
+  const plus = digits.startsWith('+');
+  return (plus ? '+' : '') + digits.replaceAll('+', '');
+}
+
+/** At least 2 letters, at most 5 words, and not a header word. */
+export function looksLikeName(raw: string): boolean {
+  const cleaned = cleanName(raw);
+  const letters = cleaned.match(/[a-z]/gi)?.length ?? 0;
+  if (letters < 2) return false;
+  const words = cleaned.split(' ').filter(Boolean);
+  if (words.length > 5) return false;
+  return !HEADER_WORDS.has(cleaned.toLowerCase());
+}
