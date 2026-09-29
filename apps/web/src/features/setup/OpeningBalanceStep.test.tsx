@@ -111,6 +111,15 @@ describe('OpeningBalanceStep', () => {
     expect(totals).toContainEqual({ doctorId: 'dr-j', total: 3, weekend: 0, holiday: 0 });
   });
 
+  it('names the Training Year start date in the totals hint', () => {
+    renderSetup();
+    // The generic Preset starts its Training Year in July; the first month is
+    // the current month, so the most recent start is July of this year or last.
+    const firstMonth = activeRecord().firstMonth!;
+    const expectedStart = Number(firstMonth.slice(5, 7)) >= 7 ? `${firstMonth.slice(0, 4)}-07-01` : `${Number(firstMonth.slice(0, 4)) - 1}-07-01`;
+    expect(screen.getByText(new RegExp(`started on ${expectedStart}`))).not.toBeNull();
+  });
+
   it('totals rows with all blanks are not saved', () => {
     renderSetup();
     const [date] = currentDates();

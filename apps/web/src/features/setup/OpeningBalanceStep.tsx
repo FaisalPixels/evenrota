@@ -7,7 +7,7 @@ import { Badge, Button, Card, Select, Table } from '../../ui';
 import { currentMonth } from '../../lib/month';
 import { latestCalls } from '../../state/selectors';
 import { useDepartmentEditor } from './useDepartment';
-import { lastDaysBefore, openingBalanceResolved, setHistoryForDates } from './openingBalance';
+import { lastDaysBefore, openingBalanceResolved, setHistoryForDates, trainingYearStart } from './openingBalance';
 import { Checkbox } from './WeekdayPicker';
 import { weekdayShortLabel } from './labels';
 
@@ -179,7 +179,9 @@ export function OpeningBalanceStep() {
           <h4 className="font-medium">{t('opening.totals')}</h4>
           <Badge variant={carryOver ? 'ok' : 'muted'}>{t(carryOver ? 'opening.carryOver.on' : 'opening.carryOver.off')}</Badge>
         </div>
-        <p className="text-xs text-muted">{t('opening.totals.hint')}</p>
+        <p className="text-xs text-muted">
+          {firstMonth ? t('opening.totals.hint', { date: trainingYearStart(firstMonth, dept.trainingYearStartMonth) }) : ''}
+        </p>
         <Table>
           <thead>
             <tr className="border-b border-surface-2">
