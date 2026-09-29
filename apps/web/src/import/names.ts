@@ -18,7 +18,8 @@ const HEADER_WORDS = new Set([
 /** Strips a "Dr." prefix and collapses whitespace; keeps the rest as written. */
 export function cleanName(raw: string): string {
   return raw
-    .replace(/^\s*dr\.?\s*/i, '')
+    // \b keeps names that merely start with "Dr" (Drew, Dragan) untouched.
+    .replace(/^\s*dr\b\.?\s*/i, '')
     .replace(/\s+/g, ' ')
     .trim();
 }
@@ -27,7 +28,7 @@ export function cleanName(raw: string): string {
 export function nameKey(raw: string): string {
   return cleanName(raw)
     .toLowerCase()
-    .replace(/[^a-z]/g, '');
+    .replace(/[^\p{L}]/gu, '');
 }
 
 /** Keeps a leading + and the digits. A missing leading zero is not guessed. */
@@ -42,7 +43,7 @@ export function normalisePhone(raw: string): string {
 /** At least 2 letters, at most 5 words, and not a header word. */
 export function looksLikeName(raw: string): boolean {
   const cleaned = cleanName(raw);
-  const letters = cleaned.match(/[a-z]/gi)?.length ?? 0;
+  const letters = cleaned.match(/\p{L}/gu)?.length ?? 0;
   if (letters < 2) return false;
   const words = cleaned.split(' ').filter(Boolean);
   if (words.length > 5) return false;

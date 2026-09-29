@@ -40,7 +40,7 @@ export function ImportDoctorsDialog({ onClose }: { onClose(): void }) {
   if (!record || !dept) return null;
   const grid = sheets.length > 0 ? sheets[Math.min(sheetIndex, sheets.length - 1)]!.grid : [];
 
-  function usePasted() {
+  function loadPasted() {
     const grid_ = readPastedText(pasteText);
     setSheets([{ grid: grid_ }]);
     setFileName(null);
@@ -48,7 +48,7 @@ export function ImportDoctorsDialog({ onClose }: { onClose(): void }) {
     prepareColumns(grid_);
   }
 
-  async function useFile(file: File) {
+  async function loadFile(file: File) {
     try {
       const parsed = await readTableFile(file);
       setSheets(parsed);
@@ -141,7 +141,7 @@ export function ImportDoctorsDialog({ onClose }: { onClose(): void }) {
                   accept=".csv,.txt,.xlsx"
                   onChange={(e) => {
                     const file = e.target.files?.[0];
-                    if (file) void useFile(file);
+                    if (file) void loadFile(file);
                   }}
                   className="text-sm"
                 />
@@ -169,7 +169,7 @@ export function ImportDoctorsDialog({ onClose }: { onClose(): void }) {
                 disabled={pasteText.trim() === '' && sheets.length === 0}
                 onClick={() => {
                   if (pasteText.trim()) {
-                    usePasted();
+                    loadPasted();
                     setStage('columns');
                     return;
                   }

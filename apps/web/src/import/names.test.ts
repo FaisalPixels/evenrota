@@ -5,6 +5,15 @@ describe('names', () => {
   it('cleanName strips the Dr. prefix and collapses whitespace', () => {
     expect(cleanName('Dr. Hamdi')).toBe('Hamdi');
     expect(cleanName('  Dr   Sami   Hathal ')).toBe('Sami Hathal');
+    // Names that merely start with "Dr" are not prefixes.
+    expect(cleanName('Drew Test')).toBe('Drew Test');
+  });
+
+  it('nameKey works for Arabic names, not only Latin ones', () => {
+    expect(nameKey('محمد أحمد')).not.toBe('');
+    expect(nameKey('محمد  أحمد')).toBe(nameKey('محمد أحمد'));
+    expect(looksLikeName('محمد أحمد')).toBe(true);
+    expect(looksLikeName('د. محمد')).toBe(true);
   });
 
   it('nameKey ignores punctuation, case and spaces', () => {

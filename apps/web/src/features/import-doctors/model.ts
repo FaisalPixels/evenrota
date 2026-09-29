@@ -96,6 +96,8 @@ export function buildRows(grid: Grid, columns: DetectedColumns, dept: Department
     const gradeCell = columns.grade !== undefined ? (cells[columns.grade] ?? '') : '';
     const { gradeId, confidence } = matchGrade(gradeCell, dept.grades);
     const levelCell = columns.level !== undefined ? (cells[columns.level] ?? '') : '';
+    // Resident lists often carry a single "R2" column: fall back to it.
+    const trainingLevel = matchLevel(levelCell) ?? matchLevel(gradeCell);
     const phoneCell = columns.phone !== undefined ? (cells[columns.phone] ?? '') : '';
     const unitName = columns.unit !== undefined ? (cells[columns.unit] ?? '').trim() || undefined : undefined;
 
@@ -109,7 +111,7 @@ export function buildRows(grid: Grid, columns: DetectedColumns, dept: Department
       name,
       gradeId,
       gradeConfidence: gradeId ? confidence : undefined,
-      trainingLevel: matchLevel(levelCell),
+      trainingLevel,
       phone: normalisePhone(phoneCell) || undefined,
       unitName,
       unitId: unitName ? unitIdsByName.get(unitName.toLowerCase()) : undefined,

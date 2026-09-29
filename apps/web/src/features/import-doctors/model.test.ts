@@ -71,6 +71,19 @@ describe('buildRows', () => {
     expect(rows[0]!.include).toBe(true);
   });
 
+  it('reads the Training Level from the Grade cell when there is no level column', () => {
+    const columns = detectColumns(['Name', 'Grade']);
+    const rows = buildRows(
+      [
+        ['Name', 'Grade'],
+        ['Dr. Test Four', 'R4'],
+      ],
+      columns,
+      dept,
+    );
+    expect(rows[0]).toMatchObject({ gradeId: 'senior', trainingLevel: 4 });
+  });
+
   it('maps units by name and reads levels and phones', () => {
     const columns = detectColumns(['Name', 'Grade', 'Level', 'Mobile', 'Unit']);
     const rows = buildRows(
