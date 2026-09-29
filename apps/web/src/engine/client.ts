@@ -21,13 +21,10 @@ interface Pending {
 }
 
 class WorkerEngineClient implements EngineClient {
-  private worker: Worker;
+  /** Null after a crash or cancel; send() spawns the replacement lazily. */
+  private worker: Worker | null = null;
   private nextId = 1;
   private readonly pending = new Map<number, Pending>();
-
-  constructor() {
-    this.worker = this.spawn();
-  }
 
   private spawn(): Worker {
     const worker = new Worker(new URL('./engine.worker.ts', import.meta.url), { type: 'module' });
@@ -43,10 +40,11 @@ class WorkerEngineClient implements EngineClient {
       const error = new Error(event.message || 'The engine worker failed to load or crashed.');
       for (const p of this.pending.values()) p.reject(error);
       this.pending.clear();
-      // A crashed worker never answers again: replace it so the next
-      // request gets a fresh one instead of hanging forever.
+      // A crashed worker never answers again. Null the slot so the next
+      // send() spawns a fresh one — but only if a newer worker has not
+      // already replaced this one, or every late error event would spawn.
       worker.terminate();
-      this.worker = this.spawn();
+      if (this.worker === worker) this.worker = null;
     };
     worker.onmessageerror = () => {
       const error = new Error('The engine worker sent a message that could not be read.');
@@ -58,8 +56,10 @@ class WorkerEngineClient implements EngineClient {
 
   private send<T>(req: EngineRequest): Promise<T> {
     return new Promise<T>((resolve, reject) => {
+      const worker = this.worker ?? this.spawn();
+      this.worker = worker;
       this.pending.set(req.id, { resolve: resolve as (result: unknown) => void, reject });
-      this.worker.postMessage(req);
+      worker.postMessage(req);
     });
   }
 
@@ -79,7 +79,8 @@ class WorkerEngineClient implements EngineClient {
     const error = new Error('cancelled');
     for (const p of this.pending.values()) p.reject(error);
     this.pending.clear();
-    this.worker.terminate();
+    // cancel() swaps in a fresh worker immediately; only onerror goes lazy.
+    this.worker?.terminate();
     this.worker = this.spawn();
   }
 }
