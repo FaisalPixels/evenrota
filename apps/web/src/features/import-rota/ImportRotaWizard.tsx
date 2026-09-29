@@ -8,7 +8,7 @@ import { readTableFile } from '../../import/table';
 import { nameKey } from '../../import/names';
 import { parseRotaGrid, type GradeHint, type ParsedRota } from '../../import/rota/parse';
 import { collectPeople, personKey, suggestMerges, type Person } from '../../import/rota/identity';
-import { applyRotaImport, type ImportPlan, type ImportSlotChoice, type SlotHours } from '../../import/rota/apply';
+import { applyRotaImport, thirdMonthEnd, type ImportPlan, type ImportSlotChoice, type SlotHours } from '../../import/rota/apply';
 import { mostWeekendsSingle } from './prefill';
 import { useAppStore } from '../../state/store';
 import { Checkbox } from '../setup/WeekdayPicker';
@@ -162,14 +162,14 @@ export function ImportRotaWizard({ onClose }: { onClose(): void }) {
     const lastImported = all.flatMap((rota) => rota.rows.map((row) => row.date)).sort().at(-1);
     if (lastImported) {
       // The last day of the THIRD month after the latest import (April → 31 July).
-      const thirdMonthEnd = monthDates(nextMonth(nextMonth(nextMonth(monthOf(lastImported))))).at(-1)!;
+      const end = thirdMonthEnd(monthOf(lastImported));
       for (const unit of all.flatMap((rota) => rota.units)) {
         const consultantKey = unit.consultant ? personKey(unit.consultant, 'consultant') : null;
         for (const senior of unit.seniors) {
-          if (consultantKey) ends[`${personKey(senior, 'senior')}|${consultantKey}`] = thirdMonthEnd;
+          if (consultantKey) ends[`${personKey(senior, 'senior')}|${consultantKey}`] = end;
         }
         for (const junior of unit.juniors) {
-          if (consultantKey) ends[`${personKey(junior, 'junior')}|${consultantKey}`] = thirdMonthEnd;
+          if (consultantKey) ends[`${personKey(junior, 'junior')}|${consultantKey}`] = end;
         }
       }
     }
@@ -254,8 +254,7 @@ export function ImportRotaWizard({ onClose }: { onClose(): void }) {
   function defaultEnd(): ISODate {
     // The last day of the THIRD month after the latest import (April → 31 July).
     // Only reachable once files are loaded, so latestMonth is set.
-    const thirdMonth = nextMonth(nextMonth(nextMonth(latestMonth!)));
-    return monthDates(thirdMonth).at(-1)!;
+    return thirdMonthEnd(latestMonth!);
   }
 
   // The 'applied' stage renders the report and is not part of the nav.

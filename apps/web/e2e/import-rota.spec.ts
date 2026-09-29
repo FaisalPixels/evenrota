@@ -66,8 +66,13 @@ test('an existing Excel rota imports through review into the store', async ({ pa
   await page.getByRole('navigation', { name: 'Set-up steps' }).getByRole('button', { name: 'Opening Balance' }).click();
   await expect(page).toHaveURL(/step=opening/);
   await expect(page.getByText('From the 2026-04 rota')).toBeVisible();
-  await expect(page.getByRole('row', { name: /Thu 2026-04-30/ })).toHaveText(/Dahban/);
-  await expect(page.getByRole('row', { name: /Thu 2026-04-30/ })).toHaveText(/Adel/);
-  await expect(page.getByRole('row', { name: /Thu 2026-04-30/ })).toHaveText(/Fawwaz/);
-  await expect(page.getByRole('row', { name: /Thu 2026-04-30/ })).toHaveText(/Zafar/);
+  // The whole row in order pins which doctor sat in which Slot on 30 April.
+  await expect(page.getByRole('row', { name: /Thu 2026-04-30/ }).getByRole('cell')).toHaveText([
+    'Thu 2026-04-30',
+    'Dahban',
+    'Adel',
+    'Hathal',
+    'Fawwaz',
+    'Zafar',
+  ]);
 });

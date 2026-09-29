@@ -224,3 +224,11 @@ export function applyRotaImport(record: DepartmentRecord, plan: ImportPlan, warn
 }
 
 
+
+/** The last day of the third month after `month` (April → 31 July). */
+export function thirdMonthEnd(month: MonthKey): ISODate {
+  const year = Number(month.slice(0, 4));
+  const shifted = Number(month.slice(5, 7)) + 3;
+  const endMonthKey = `${shifted > 12 ? year + 1 : year}-${String(shifted > 12 ? shifted - 12 : shifted).padStart(2, '0')}` as MonthKey;
+  return monthDates(endMonthKey).at(-1)!;
+}
