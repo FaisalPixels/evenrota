@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Dictionary } from './matcher';
 import type { Hit } from './matcher';
-import { HitCounter, METADATA_PATH, countAuthorMetadata, scanText } from './scan';
+import { HitCounter, METADATA_PATH, countAuthorMetadata, createStreamScanner, scanText } from './scan';
 import {
   buildIdEntries,
   buildNameEntries,
@@ -98,6 +98,59 @@ describe('hit classification (plan 017x)', () => {
   it('reports exempt metadata through the counter without charging hits', () => {
     const counter = new HitCounter();
     scanText('Author: Amal <amal@example>', METADATA_PATH, dict, counter);
+    expect(counter.total).toBe(0);
+  });
+
+  it('routes stream Author/AuthorDate lines to metadata, never to content (plan 017z)', () => {
+    const counter = new HitCounter();
+    const metadata = { count: 0 };
+    const scanner = createStreamScanner(dict, counter, metadata);
+    for (const line of [
+      'commit bcd234',
+      'Author: Amal <amal@example>',
+      'AuthorDate: Thu Sep 29 20:00:00 2026 +0300',
+      '    Amal touched the import logic',
+    ]) {
+      scanner.scan(line);
+    }
+    expect(metadata.count).toBe(1);
+    const messageHits = counter.list().filter((hit) => hit.path === '<commit message>');
+    expect(messageHits).toHaveLength(1);
+    expect(messageHits[0]!.count).toBe(1);
+  });
+
+  it('resets the file context at each commit boundary (plan 017z)', () => {
+    const counter = new HitCounter();
+    const metadata = { count: 0 };
+    const scanner = createStreamScanner(dict, counter, metadata);
+    for (const line of [
+      'diff --git a/old.md b/old.md',
+      '+++ b/old.md',
+      '+Amal worked here',
+      'commit efd567',
+      'Author: Amal <amal@example>',
+      '    Amal touched logic in another file',
+    ]) {
+      scanner.scan(line);
+    }
+    const byPath = new Map(counter.list().map((hit) => [hit.path, hit]));
+    expect(byPath.get('old.md')?.count).toBe(1);
+    // The message hit must be attributed to <commit message>, not old.md.
+    expect(byPath.get('<commit message>')?.count).toBe(1);
+    expect(byPath.size).toBe(2);
+  });
+
+  it('keeps the ownership-row exemption behind a diff marker (plan 017z)', () => {
+    const counter = new HitCounter();
+    const metadata = { count: 0 };
+    const scanner = createStreamScanner(dict, counter, metadata);
+    for (const line of [
+      'diff --git a/plans/MASTER-PLAN.md b/plans/MASTER-PLAN.md',
+      '+++ b/plans/MASTER-PLAN.md',
+      '+| Product owner | Amal | Decides product questions and answers §8 | — |',
+    ]) {
+      scanner.scan(line);
+    }
     expect(counter.total).toBe(0);
   });
 });

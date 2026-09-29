@@ -82,7 +82,10 @@ export function scanText(text: string, path: string, dictionary: Dictionary, cou
   // Author/committer metadata is exempt wherever it is routed from.
   if (path === METADATA_PATH) return;
   for (const line of text.split('\n')) {
-    const ownerRow = path === OWNER_ROW_FILE && line.trimStart().startsWith(OWNER_ROW_PREFIX);
+    // Patch lines carry a leading diff marker (+/-/space); strip it before
+    // the ownership-row test so an added master-plan row stays exempt.
+    const content = line.replace(/^[+\-\s]+/, '');
+    const ownerRow = path === OWNER_ROW_FILE && content.startsWith(OWNER_ROW_PREFIX);
     counter.add('name', path, ownerRow ? 0 : matchNames(line, dictionary.names).length);
     counter.add('phone', path, matchPhones(line, dictionary.phones).length);
     counter.add('id', path, matchIds(line, dictionary.ids).length);
@@ -120,17 +123,62 @@ function scanWorktree(root: string, dictionary: Dictionary, counter: HitCounter)
 }
 
 /**
- * Streams a `git log -p` patch feed. Content lines (blobs/diffs and commit
- * or tag messages) are hits attributed to the most recent `diff --git`
- * b-path or to `<commit message>`; `Author:`/`Commit:` metadata lines are
- * counted separately and never charged. Resolves with the number of lines
- * scanned; never echoes the stream.
+ * Per-line classifier for a `git log -p` feed (plan 017z). Exported so the
+ * routing is synthetically testable. Content lines (diffs and commit/tag
+ * messages) are hits attributed to the most recent `diff --git` b-path or
+ * to `<commit message>`; `Author:`/`Commit:`/`AuthorDate:`/`CommitDate:`
+ * and raw `author `/`committer ` metadata lines are counted separately and
+ * never charged. A `commit ` boundary resets the file context, so a message
+ * hit can never inherit a previous file's path.
  */
+export interface StreamScanner {
+  scan(line: string): void;
+  currentPath: string;
+}
+
+const STREAM_METADATA = /^(Author|Commit|AuthorDate|CommitDate): |^(author|committer) /;
+
+export function createStreamScanner(dictionary: Dictionary, counter: HitCounter, metadata: { count: number }): StreamScanner {
+  const scanner: StreamScanner = {
+    currentPath: MESSAGE_PATH,
+    scan(line: string): void {
+      if (STREAM_METADATA.test(line)) {
+        metadata.count += matchNames(line, dictionary.names).length;
+        metadata.count += matchIds(line, dictionary.ids).length;
+        scanner.currentPath = MESSAGE_PATH;
+        return;
+      }
+      if (line.startsWith('commit ') || line.startsWith('Merge: ')) {
+        // A new commit: its message belongs to <commit message>, never to
+        // the previous file's path.
+        scanner.currentPath = MESSAGE_PATH;
+        return;
+      }
+      const diff = /^diff --git a\/(.+) b\/(.+)$/.exec(line);
+      if (diff) {
+        scanner.currentPath = diff[2]!;
+        scanText(line, scanner.currentPath, dictionary, counter);
+        return;
+      }
+      if (line.startsWith('    ') && line.trim().length > 0) {
+        scanText(line, MESSAGE_PATH, dictionary, counter);
+        return;
+      }
+      if (inDiff(line)) {
+        if (scanner.currentPath === MESSAGE_PATH) scanner.currentPath = '<history>';
+        scanText(line, scanner.currentPath, dictionary, counter);
+        return;
+      }
+      scanText(line, scanner.currentPath, dictionary, counter);
+    },
+  };
+  return scanner;
+}
+
 function scanPatchStream(root: string, args: string[], dictionary: Dictionary, counter: HitCounter, metadata: { count: number }): Promise<number> {
   const { promise, resolve, reject } = Promise.withResolvers<number>();
   const child = spawn('git', args, { cwd: root });
-  let currentPath = MESSAGE_PATH;
-  let inMessage = false;
+  const scanner = createStreamScanner(dictionary, counter, metadata);
   let lines = 0;
   let buffered = '';
   child.stdout.setEncoding('utf8');
@@ -140,32 +188,7 @@ function scanPatchStream(root: string, args: string[], dictionary: Dictionary, c
     buffered = complete.pop() ?? '';
     for (const line of complete) {
       lines += 1;
-      if (/^(author|committer) /.test(line)) {
-        metadata.count += matchNames(line, dictionary.names).length;
-        continue;
-      }
-      if (line.startsWith('commit ') || line.startsWith('Merge: ') || line.startsWith('Date: ')) {
-        inMessage = false;
-        continue;
-      }
-      const diff = /^diff --git a\/(.+) b\/(.+)$/.exec(line);
-      if (diff) {
-        currentPath = diff[2]!;
-        inMessage = false;
-        scanText(line, currentPath, dictionary, counter);
-        continue;
-      }
-      if (line.startsWith('    ') && line.trim().length > 0 && !inDiff(line)) {
-        inMessage = true;
-        scanText(line, MESSAGE_PATH, dictionary, counter);
-        continue;
-      }
-      if (inDiff(line)) {
-        currentPath = currentPath === MESSAGE_PATH ? '<history>' : currentPath;
-        scanText(line, currentPath, dictionary, counter);
-        continue;
-      }
-      scanText(line, inMessage ? MESSAGE_PATH : currentPath, dictionary, counter);
+      scanner.scan(line);
     }
   });
   child.on('error', reject);
