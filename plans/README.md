@@ -20,7 +20,7 @@ Background every executor should know exists: `CONTEXT.md` (vocabulary), `docs/s
 | 001 | Web app scaffold; engine runs in a Web Worker in real browsers | P1 | M | — | DONE |
 | 002 | App state, IndexedDB autosave, backups, departments | P1 | M | 001 | DONE |
 | **016** | **Fix plan 001 review findings (run this next, before 003)** | P1 | S | 002 | DONE |
-| **017** | Fix plan 007 review findings F1–F8: import safety, fixture anonymisation, privacy gate (+017x–z follow-ups) | P1 | L | 007 | DONE |
+| **017** | Fix plan 007 review findings F1–F8 (+017x–z, 017w follow-ups) | P1 | L | 007 | DONE |
 | 003 | Setup: Department, Units, consultants, residents, sessions, Attachments | P1 | L | 002 | DONE |
 | 004 | Setup: Slots, Call Hours, Academic Day, rules editor | P1 | L | 003 | DONE |
 | 005 | Import Doctors (paste, CSV, Excel), plus shared table reader | P2 | M | 004 | DONE |
@@ -33,7 +33,7 @@ Background every executor should know exists: `CONTEXT.md` (vocabulary), `docs/s
 | 012 | Exports: PDF in the department's layout, editable Excel, read-only page file | P1 | L | 011, 007 | DONE |
 | 013 | Fairness view (per Grade, bands, Training Year) | P2 | M | 011 | DONE |
 | 014 | Compare a published or imported Rota with the engine's | P2 | M | 013, 008 | DONE |
-| 015 | Phase 1 acceptance: journey test, spec checklist, RTL, privacy and offline checks, README | P1 | M | 001–014 | TODO |
+| 015 | Phase 1 acceptance: journey test, spec checklist, RTL, privacy and offline checks, README | P1 | M | 001–014 | DONE (gaps G1–G3 documented) |
 
 Status values: TODO | IN PROGRESS | DONE | BLOCKED (with one-line reason) | REJECTED (with one-line rationale)
 
