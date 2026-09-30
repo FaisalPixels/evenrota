@@ -137,7 +137,7 @@ export default function FairnessScreen({ month }: { month: MonthKey }) {
         <Link to={`/fairness/${shiftMonth(month, -1)}`} aria-label={t('fairness.month.prev')} className="text-sm text-accent underline">
           ←
         </Link>
-        <h2 className="text-xl font-semibold">{monthTitle(month)}</h2>
+        <h2 className="text-xl font-semibold" data-testid="fairness-month-title">{monthTitle(month)}</h2>
         <Link to={`/fairness/${shiftMonth(month, 1)}`} aria-label={t('fairness.month.next')} className="text-sm text-accent underline">
           →
         </Link>
@@ -370,7 +370,8 @@ function YearTab({
     onShown();
   }, [onShown]);
 
-  if (!year || (year.record === record && year.base === month && !year.complete && Object.keys(year.rows).length === 0)) {
+  const yearCurrent = !!year && year.record === record && year.base === month;
+  if (!yearCurrent) {
     return (
       <p className="text-sm text-muted" data-testid="fairness-year-loading">
         {t('fairness.loading')}
