@@ -23,7 +23,7 @@ export function Dialog({ open, onClose, children, className = '' }: DialogProps)
     <dialog
       ref={ref}
       onClose={onClose}
-      className={`rounded-lg border border-surface-2 bg-surface p-4 text-text backdrop:bg-black/50 ${className}`}
+      className={`m-auto max-h-[88vh] max-w-[min(92vw,56rem)] overflow-y-auto rounded-2xl border border-line bg-surface p-6 text-text shadow-[var(--shadow-raised)] ${className}`}
     >
       {children}
     </dialog>

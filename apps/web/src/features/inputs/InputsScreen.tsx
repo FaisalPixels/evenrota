@@ -1,4 +1,5 @@
 import { Link, useParams } from 'react-router';
+import { MonthArrow, MONTH_TITLE_CLASSES } from '../../components/MonthNav';
 import { monthTitle, shiftMonth } from './months';
 import { t } from '../../i18n';
 import { Button, Tabs } from '../../ui';
@@ -24,15 +25,13 @@ export default function InputsScreen() {
   if (!record) return null;
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-5">
       <div className="flex flex-wrap items-center gap-3">
-        <Link to={`/inputs/${shiftMonth(mk, -1)}`} aria-label={t('inputs.month.prev')} className="text-sm text-accent underline">
-          ←
-        </Link>
-        <h2 className="text-xl font-semibold">{monthTitle(mk)}</h2>
-        <Link to={`/inputs/${shiftMonth(mk, 1)}`} aria-label={t('inputs.month.next')} className="text-sm text-accent underline">
-          →
-        </Link>
+        <div className="flex items-center gap-1">
+          <MonthArrow to={`/inputs/${shiftMonth(mk, -1)}`} label={t('inputs.month.prev')} direction="prev" />
+          <MonthArrow to={`/inputs/${shiftMonth(mk, 1)}`} label={t('inputs.month.next')} direction="next" />
+        </div>
+        <h2 className={MONTH_TITLE_CLASSES}>{monthTitle(mk)}</h2>
       </div>
 
       <Tabs

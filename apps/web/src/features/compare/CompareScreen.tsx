@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link } from 'react-router';
+import { MonthArrow, MONTH_TITLE_CLASSES } from '../../components/MonthNav';
 import type { Call, Department, GenerateResult, ISODate, MonthKey, RuleId, ValidationResult } from '@rota/engine';
 import { RULES } from '@rota/engine';
 import { en } from '../../i18n/en';
@@ -174,17 +174,15 @@ export default function CompareScreen({ month }: { month: MonthKey }) {
   };
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-5">
       <div className="flex flex-wrap items-center gap-3">
-        <Link to={`/compare/${shiftMonth(month, -1)}`} aria-label={t('compare.month.prev')} className="text-sm text-accent underline">
-          ←
-        </Link>
-        <h2 className="text-xl font-semibold" data-testid="compare-month-title">
+        <div className="flex items-center gap-1">
+          <MonthArrow to={`/compare/${shiftMonth(month, -1)}`} label={t('compare.month.prev')} direction="prev" />
+          <MonthArrow to={`/compare/${shiftMonth(month, 1)}`} label={t('compare.month.next')} direction="next" />
+        </div>
+        <h2 className={MONTH_TITLE_CLASSES} data-testid="compare-month-title">
           {monthTitle(month)}
         </h2>
-        <Link to={`/compare/${shiftMonth(month, 1)}`} aria-label={t('compare.month.next')} className="text-sm text-accent underline">
-          →
-        </Link>
         <span className="flex-1" />
         {eligible && (
           <span className="text-sm text-muted" data-testid="compare-using">

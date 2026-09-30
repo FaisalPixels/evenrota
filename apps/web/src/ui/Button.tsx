@@ -1,26 +1,43 @@
 import type { ButtonHTMLAttributes, ReactNode } from 'react';
 
 export type ButtonVariant = 'primary' | 'secondary' | 'danger' | 'ghost';
+export type ButtonSize = 'sm' | 'md';
 
 export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: ButtonVariant;
+  size?: ButtonSize;
+  /** An icon shown before the label (decorative; the label names the button). */
+  icon?: ReactNode;
   children: ReactNode;
 }
 
 const VARIANT_CLASSES: Record<ButtonVariant, string> = {
-  primary: 'bg-accent text-white hover:opacity-90',
-  secondary: 'bg-surface-2 text-text hover:opacity-90',
-  danger: 'bg-hard text-white hover:opacity-90',
+  primary:
+    'bg-accent text-on-accent shadow-[var(--shadow-card)] hover:bg-accent-strong active:translate-y-px disabled:hover:bg-accent',
+  secondary:
+    'border border-line bg-surface text-text shadow-[var(--shadow-card)] hover:border-muted/40 hover:bg-surface-2 active:translate-y-px',
+  danger:
+    'border border-hard/25 bg-hard/10 text-hard hover:border-hard hover:bg-hard hover:text-on-hard active:translate-y-px disabled:hover:bg-hard/10 disabled:hover:text-hard',
   ghost: 'bg-transparent text-text hover:bg-surface-2',
 };
 
-export function Button({ variant = 'primary', className = '', type = 'button', children, ...rest }: ButtonProps) {
+const SIZE_CLASSES: Record<ButtonSize, string> = {
+  sm: 'h-8 gap-1.5 px-2.5 text-xs',
+  md: 'h-9 gap-2 px-3.5 text-sm',
+};
+
+export function Button({ variant = 'primary', size = 'md', icon, className = '', type = 'button', children, ...rest }: ButtonProps) {
   return (
     <button
       type={type}
-      className={`inline-flex items-center justify-center rounded-md px-3 py-2 text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${VARIANT_CLASSES[variant]} ${className}`}
+      className={`inline-flex shrink-0 items-center justify-center rounded-lg font-medium whitespace-nowrap transition-[background-color,border-color,opacity,transform] duration-150 disabled:cursor-not-allowed disabled:opacity-45 ${SIZE_CLASSES[size]} ${VARIANT_CLASSES[variant]} ${className}`}
       {...rest}
     >
+      {icon && (
+        <span aria-hidden="true" className="-ms-0.5 inline-flex [&>svg]:h-4 [&>svg]:w-4">
+          {icon}
+        </span>
+      )}
       {children}
     </button>
   );

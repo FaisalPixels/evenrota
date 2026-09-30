@@ -1,4 +1,4 @@
-export { Button, type ButtonProps, type ButtonVariant } from './Button';
+export { Button, type ButtonProps, type ButtonVariant, type ButtonSize } from './Button';
 export { Field, type FieldProps } from './Field';
 export { Select, type SelectProps, type SelectOption } from './Select';
 export { Card, type CardProps } from './Card';
@@ -7,3 +7,4 @@ export { Table, type TableProps } from './Table';
 export { Dialog, type DialogProps } from './Dialog';
 export { Tabs, type TabsProps, type TabItem } from './Tabs';
 export { EmptyState, type EmptyStateProps } from './EmptyState';
+export { CONTROL_CLASSES, LABEL_CLASSES } from './styles';

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Link } from 'react-router';
+import { MonthArrow, MONTH_TITLE_CLASSES } from '../../components/MonthNav';
 import type { FairnessRow, MonthKey } from '@rota/engine';
 import { t } from '../../i18n';
 import { Badge, Card, EmptyState, Table, Tabs } from '../../ui';
@@ -132,15 +132,13 @@ export default function FairnessScreen({ month }: { month: MonthKey }) {
     : t('fairness.using.draft');
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-5">
       <div className="flex flex-wrap items-center gap-3">
-        <Link to={`/fairness/${shiftMonth(month, -1)}`} aria-label={t('fairness.month.prev')} className="text-sm text-accent underline">
-          ←
-        </Link>
-        <h2 className="text-xl font-semibold" data-testid="fairness-month-title">{monthTitle(month)}</h2>
-        <Link to={`/fairness/${shiftMonth(month, 1)}`} aria-label={t('fairness.month.next')} className="text-sm text-accent underline">
-          →
-        </Link>
+        <div className="flex items-center gap-1">
+          <MonthArrow to={`/fairness/${shiftMonth(month, -1)}`} label={t('fairness.month.prev')} direction="prev" />
+          <MonthArrow to={`/fairness/${shiftMonth(month, 1)}`} label={t('fairness.month.next')} direction="next" />
+        </div>
+        <h2 className={MONTH_TITLE_CLASSES} data-testid="fairness-month-title">{monthTitle(month)}</h2>
         <span className="flex-1" />
         <span className="text-sm text-muted" data-testid="fairness-using">
           {using}

@@ -1,4 +1,5 @@
 import type { SelectHTMLAttributes } from 'react';
+import { CONTROL_CLASSES, LABEL_CLASSES } from './styles';
 
 export interface SelectOption {
   value: string;
@@ -13,12 +14,7 @@ export interface SelectProps extends SelectHTMLAttributes<HTMLSelectElement> {
 export function Select({ options, label, id, name, className = '', ...rest }: SelectProps) {
   const selectId = id ?? name;
   const select = (
-    <select
-      id={selectId}
-      name={name}
-      className={`rounded-md border border-surface-2 bg-surface px-3 py-2 text-sm text-text ${className}`}
-      {...rest}
-    >
+    <select id={selectId} name={name} className={`${CONTROL_CLASSES} pe-8 ${className}`} {...rest}>
       {options.map((option) => (
         <option key={option.value} value={option.value}>
           {option.label}
@@ -28,8 +24,8 @@ export function Select({ options, label, id, name, className = '', ...rest }: Se
   );
   if (!label) return select;
   return (
-    <label htmlFor={selectId} className="flex flex-col gap-1 text-start">
-      <span className="text-sm font-medium text-text">{label}</span>
+    <label htmlFor={selectId} className="flex flex-col gap-1.5 text-start">
+      <span className={LABEL_CLASSES}>{label}</span>
       {select}
     </label>
   );

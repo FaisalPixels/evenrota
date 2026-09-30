@@ -6,6 +6,23 @@
  */
 export const en = {
   'app.title': 'Rota',
+  'app.tagline': 'Fair on-call, made simple',
+  'nav.main': 'Main',
+  'nav.department': 'Department',
+  'status.local': 'Stored on this device only',
+  'design.home.eyebrow': 'On-call scheduling for hospital departments',
+  'design.home.title': 'Fair rotas, made in minutes.',
+  'design.home.lead': 'Set up your department once. Each month, the engine builds the fairest rota your rules allow, explains every compromise, and hands out a PDF, an Excel file and a page for WhatsApp.',
+  'design.home.point.fair': 'Fair by Grade, across the Training Year',
+  'design.home.point.rules': 'Your rules, with Hard, Strict and Soft strengths',
+  'design.home.point.private': 'Private: everything stays on this device',
+  'design.home.stats.doctors': 'Doctors',
+  'design.home.stats.slots': 'Slots',
+  'design.home.stats.months': 'Months',
+  'design.home.newHint': 'Start from a Preset. You can change every value later.',
+  'design.home.sampleHint': 'A fully set-up department with made-up doctors, ready to generate.',
+  'design.home.sampleTitle': 'Just looking?',
+  'design.setup.stepOf': 'Step {n} of {total}',
 
   'nav.home': 'Home',
   'nav.setup': 'Setup',

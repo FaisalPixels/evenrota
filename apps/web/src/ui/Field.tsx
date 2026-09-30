@@ -1,5 +1,6 @@
 import { useId } from 'react';
 import type { InputHTMLAttributes } from 'react';
+import { CONTROL_CLASSES, LABEL_CLASSES } from './styles';
 
 export interface FieldProps extends InputHTMLAttributes<HTMLInputElement> {
   label: string;
@@ -19,8 +20,8 @@ export function Field({ label, hint, error, id, name, className = '', ...rest }:
   const errorId = `${inputId}-error`;
   const describedBy = error ? errorId : hint ? hintId : undefined;
   return (
-    <div className="flex flex-col gap-1 text-start">
-      <label htmlFor={inputId} className="text-sm font-medium text-text">
+    <div className="flex flex-col gap-1.5 text-start">
+      <label htmlFor={inputId} className={LABEL_CLASSES}>
         {label}
       </label>
       <input
@@ -28,7 +29,7 @@ export function Field({ label, hint, error, id, name, className = '', ...rest }:
         name={name}
         aria-describedby={describedBy}
         aria-invalid={error ? true : undefined}
-        className={`rounded-md border border-surface-2 bg-surface px-3 py-2 text-sm text-text ${className}`}
+        className={`${CONTROL_CLASSES} ${className}`}
         {...rest}
       />
       {hint && !error && (
