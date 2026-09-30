@@ -645,6 +645,7 @@ export const en = {
   'rota.warnings': 'Warnings',
   'rota.validationError': 'The rules could not be checked: {message}',
   'rota.generateError': 'Generation failed: {message}',
+  'rota.generate.draftKept': 'The Draft was left as it was.',
 
   'rota.grid.dateColumn': 'Date',
   'rota.grid.notRunning': '{slot} does not run on {date}',

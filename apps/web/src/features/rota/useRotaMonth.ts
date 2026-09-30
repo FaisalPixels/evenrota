@@ -184,6 +184,13 @@ export function useRotaMonth(month: MonthKey): RotaMonthState {
       const result = await getEngine().generate(input);
       if (generationEpoch.current !== epoch) return; // stale: cancelled or the month changed
       setLastResult(result);
+      // A failed solve returns only the fixed (Pinned or kept) Calls. It is a
+      // failure, not a new Draft: the Draft stays exactly as it was, and the
+      // status marker and the engine's warnings say why.
+      if (result.status === 'failed') {
+        setGenerateError(t('rota.generate.draftKept'));
+        return;
+      }
       // The generated Calls replace the Draft from the boundary (or the whole
       // month) onward, so any session change kinds there are stale.
       for (const key of [...kindOverrides.current.keys()]) {

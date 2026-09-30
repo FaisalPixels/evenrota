@@ -244,6 +244,35 @@ describe('useRotaMonth', () => {
     expect(monthRecordOf(id, MONTH).draft).toEqual([]);
   });
 
+  it('a generate the engine reports as failed never replaces the Draft, and says so', async () => {
+    const id = await seedDepartment();
+    const draft = [call('dr-1', '2026-04-01'), call('dr-2', '2026-04-02')];
+    useAppStore.getState().updateRecord(id, (r) => ({
+      ...r,
+      months: { ...r.months, [MONTH]: { month: MONTH, draft, pinned: [call('dr-1', '2026-04-01')], revisions: [] } },
+    }));
+    // The engine's failure shape: status 'failed' with only the fixed (Pinned) Calls.
+    setEngineForTests(
+      fakeEngine({
+        generate: vi.fn(async (input: { pinned?: Call[] }) => ({
+          ...generateResult(input.pinned ?? []),
+          status: 'failed' as const,
+          warnings: ['The solver could not produce a Rota (infeasible).'],
+        })),
+      }),
+    );
+    mount();
+    const rota = () => ref.current!;
+    await waitFor(() => expect(rota().calls).toHaveLength(2));
+
+    await rota().generate();
+    await waitFor(() => expect(rota().lastResult?.status).toBe('failed'));
+    expect(monthRecordOf(id, MONTH).draft).toEqual(draft);
+    expect(monthRecordOf(id, MONTH).lastGeneration).toBeUndefined();
+    expect(rota().generateError).toBe('The Draft was left as it was.');
+    expect(rota().generating).toBeNull();
+  });
+
   it('a published month rejects mutations until "Make changes", then edits the Draft', async () => {
     const id = await seedDepartment();
     useAppStore.getState().updateRecord(id, (r) => ({
