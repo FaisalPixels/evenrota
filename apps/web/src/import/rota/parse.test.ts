@@ -107,6 +107,48 @@ describe('parseRotaGrid', () => {
     expect(parsed.contacts.find((c) => c.name === 'Burhan')).toMatchObject({ section: 'junior' });
   });
 
+  it('reads the plural SPECIALISTS section as assistant, not as the Consultant label to its left', () => {
+    // The real workbooks label the second section "SPECIALISTS"; a singular
+    // "SPECIALIST" must keep working too. The section's own label, not the
+    // neighbouring Consultant column, decides the Grade hint (plan 017w).
+    const grid: Grid = [
+      ['Date', 'Day', 'Consultant', EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, 'NAME', 'MOBILE', 'NAME', 'MOBILE'],
+      [EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, 'CONSULTANT', EMPTY, 'SPECIALISTS', EMPTY],
+      ['46113', 'Wed', 'Dahban', EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, 'Dr. Hamdi', '5000000001', 'Dr. Qabbas', '5000000002'],
+      [EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, 'Units distribution', EMPTY, EMPTY, EMPTY],
+    ];
+    const result = parseRotaGrid(grid);
+    expect(result.contacts.find((c) => c.name === 'Hamdi')).toMatchObject({ section: 'consultant' });
+    expect(result.contacts.find((c) => c.name === 'Qabbas')).toMatchObject({ section: 'assistant' });
+  });
+
+  it('binds PDF-shifted section labels to their own pairs and switches at stacked labels', () => {
+    // The May PDF's text layer lands each section label one grid column to
+    // the right of the workbook positions (CONSULTANT on the first pair's
+    // MOBILE cell, SPECIALISTS on the unfound third pair's NAME cell — its
+    // MOBILE is not adjacent, so only two pairs are found), and a later
+    // single label (Senior/Junior Resident) switches every pair.
+    const pad = [EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY];
+    const lead = [EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY];
+    const grid: Grid = [
+      ['Date', 'Day', 'Consultant', ...pad, 'NAME', 'MOBILE', 'NAME', 'MOBILE', 'NAME', EMPTY, 'MOBILE'],
+      [...lead, EMPTY, 'CONSULTANT', EMPTY, EMPTY, 'SPECIALISTS', EMPTY, EMPTY],
+      ['46113', 'Wed', 'Dahban', ...pad, 'Dr. Hamdi', '5000000001', 'Dr. Qabbas', '5000000002', EMPTY, EMPTY, EMPTY],
+      [...lead, EMPTY, EMPTY, EMPTY, 'Senior Resident', EMPTY, EMPTY, EMPTY],
+      [...lead, 'Shibli', '5000000010', 'Masarra', '5000000011', EMPTY, EMPTY, EMPTY],
+      [...lead, EMPTY, EMPTY, EMPTY, 'Junior Resident', EMPTY, EMPTY, EMPTY],
+      [...lead, 'Burhan', '5000000020', 'Awwad', '5000000021', EMPTY, EMPTY, EMPTY],
+      [...lead, 'Units distribution', EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY],
+    ];
+    const result = parseRotaGrid(grid);
+    expect(result.contacts.find((c) => c.name === 'Hamdi')).toMatchObject({ section: 'consultant' });
+    expect(result.contacts.find((c) => c.name === 'Qabbas')).toMatchObject({ section: 'assistant' });
+    expect(result.contacts.find((c) => c.name === 'Shibli')).toMatchObject({ section: 'senior' });
+    expect(result.contacts.find((c) => c.name === 'Masarra')).toMatchObject({ section: 'senior' });
+    expect(result.contacts.find((c) => c.name === 'Burhan')).toMatchObject({ section: 'junior' });
+    expect(result.contacts.find((c) => c.name === 'Awwad')).toMatchObject({ section: 'junior' });
+  });
+
   it('reads the Units table with continuation rows, splits and OR notes', () => {
     expect(parsed.units).toHaveLength(2);
     expect(parsed.units[0]).toMatchObject({ unit: 'Unit 1', consultant: 'Hamdy', seniors: ['Hatal'], juniors: ['Fawwaz', 'Jumana', 'Zumar'] });
