@@ -244,7 +244,7 @@ describe('useRotaMonth', () => {
     expect(monthRecordOf(id, MONTH).draft).toEqual([]);
   });
 
-  it('a published month rejects every mutation', async () => {
+  it('a published month rejects mutations until "Make changes", then edits the Draft', async () => {
     const id = await seedDepartment();
     useAppStore.getState().updateRecord(id, (r) => ({
       ...r,
@@ -262,12 +262,58 @@ describe('useRotaMonth', () => {
     mount();
     const rota = () => ref.current!;
     await waitFor(() => expect(rota().published).toBe(true));
+    expect(rota().editing).toBe(false);
+    expect(rota().calls).toEqual([call('dr-1', '2026-04-01')]);
 
-    expect(() => rota().assign('2026-04-02', 'jr', 'dr-2')).toThrow(/read-only/);
-    expect(() => rota().togglePin('2026-04-01', 'jr')).toThrow(/read-only/);
-    expect(() => rota().applyCalls([])).toThrow(/read-only/);
-    expect(() => rota().undo()).toThrow(/read-only/);
-    await expect(rota().generate()).rejects.toThrow(/read-only/);
+    // Read-only: every mutation refuses, naming the "Make changes" way out.
+    expect(() => rota().assign('2026-04-02', 'jr', 'dr-2')).toThrow(/Make changes/);
+    expect(() => rota().togglePin('2026-04-01', 'jr')).toThrow(/Make changes/);
+    expect(() => rota().applyCalls([])).toThrow(/Make changes/);
+    expect(() => rota().undo()).toThrow(/Make changes/);
+    await expect(rota().generate()).rejects.toThrow(/Make changes/);
+    expect(monthRecordOf(id, MONTH).draft).toEqual([call('dr-1', '2026-04-01')]);
+
+    // "Make changes" enables the persisted Draft working copy.
+    rota().makeChanges();
+    await waitFor(() => expect(rota().editing).toBe(true));
+    rota().assign('2026-04-02', 'jr', 'dr-2');
+    await waitFor(() => expect(monthRecordOf(id, MONTH).draft).toEqual([call('dr-1', '2026-04-01'), call('dr-2', '2026-04-02')]));
+    // The published Revision is untouched; the change is unpublished.
+    expect(monthRecordOf(id, MONTH).revisions[0]!.calls).toEqual([call('dr-1', '2026-04-01')]);
+  });
+
+  it('a published month regenerates only from a date, never the whole month', async () => {
+    const id = await seedDepartment();
+    useAppStore.getState().updateRecord(id, (r) => ({
+      ...r,
+      months: {
+        ...r.months,
+        [MONTH]: {
+          month: MONTH,
+          draft: [call('dr-1', '2026-04-01')],
+          pinned: [],
+          revisions: [{ number: 0, publishedAt: '2026-04-01T00:00:00Z', calls: [call('dr-1', '2026-04-01')], changes: [] }],
+        },
+      },
+    }));
+    setEngineForTests(
+      fakeEngine({
+        generate: vi.fn(async (input: { keep?: Call[]; regenerateFrom?: string }) => {
+          expect(input.regenerateFrom).toBe('2026-04-02');
+          expect(input.keep).toEqual([call('dr-1', '2026-04-01')]);
+          return generateResult([...(input.keep ?? []), call('dr-2', '2026-04-16')]);
+        }),
+      }),
+    );
+    mount();
+    const rota = () => ref.current!;
+    await waitFor(() => expect(rota().published).toBe(true));
+    rota().makeChanges();
+    await waitFor(() => expect(rota().editing).toBe(true));
+
+    await expect(rota().generate()).rejects.toThrow(/only from a date/);
+    await rota().generate({ from: '2026-04-02' });
+    await waitFor(() => expect(monthRecordOf(id, MONTH).draft).toEqual([call('dr-1', '2026-04-01'), call('dr-2', '2026-04-16')]));
   });
 
   it('applyCalls replaces the Draft and keeps only Pins still present', async () => {

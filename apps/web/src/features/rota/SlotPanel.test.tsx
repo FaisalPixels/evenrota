@@ -44,6 +44,7 @@ function fakeRota(parts: Partial<RotaMonthState> = {}): RotaMonthState {
     record: null,
     monthRecord: { month: MONTH, draft: calls, pinned: [calls[0]!], revisions: [] },
     published: false,
+    editing: true,
     calls,
     pinned: [calls[0]!],
     validation: validation([strict('pre-existing Strict break')]),
@@ -59,6 +60,10 @@ function fakeRota(parts: Partial<RotaMonthState> = {}): RotaMonthState {
     applyCalls: vi.fn(),
     undo: vi.fn(),
     canUndo: true,
+    makeChanges: vi.fn(),
+    discardChanges: vi.fn(),
+    kindOverrides: new Map(),
+    commitSwap: vi.fn(),
     ...parts,
   };
 }
