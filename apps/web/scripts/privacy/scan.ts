@@ -21,6 +21,7 @@
  * are never echoed.
  */
 import { spawn, spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Dictionary, Hit, HitCategory } from './matcher';
@@ -110,6 +111,8 @@ function scanWorktree(root: string, dictionary: Dictionary, counter: HitCounter)
   const listed = spawnSync('git', ['ls-files', '-z'], { cwd: root, encoding: 'buffer', maxBuffer: 1 << 26 });
   if (listed.status !== 0) throw new Error('git ls-files failed');
   const paths = (listed.stdout as Buffer).toString('utf8').split('\u0000').filter(Boolean);
+  const checksums = recordedFontChecksums(root);
+  const flagged: string[] = [];
   for (const path of paths) {
     let buffer: Buffer;
     try {
@@ -117,19 +120,73 @@ function scanWorktree(root: string, dictionary: Dictionary, counter: HitCounter)
     } catch {
       continue; // deleted between listing and reading; the next run sees it
     }
-    // Binary assets (fonts, wasm, images) are machine data, not prose: a
-    // dictionary token inside them (a font's own licence credits, wasm
-    // symbols) is noise, not roster data. Structured personal-data files
-    // (.xlsx/.pdf) are covered by the extraction dictionary instead.
-    if (isBinaryBuffer(buffer)) continue;
-    scanText(buffer.toString('utf8'), path, dictionary, counter);
+    // A NUL byte in the head marks machine data, not prose. Only the
+    // explicitly vendored font binaries may be skipped (and only while
+    // they match their recorded checksums); every other binary is a scan
+    // failure — a committed binary the dictionary cannot see must stop
+    // the run, never pass silently.
+    const binary = buffer.subarray(0, 8192).includes(0);
+    if (!binary) {
+      scanText(buffer.toString('utf8'), path, dictionary, counter);
+    } else if (binaryPolicy(path, buffer, checksums) === 'flag') {
+      flagged.push(path);
+    }
   }
+  if (flagged.length > 0) throw new UnhandledBinaryError(flagged);
   return paths.length;
 }
 
-/** A NUL byte in the head marks machine data; prose never contains one. */
-export function isBinaryBuffer(buffer: Buffer): boolean {
-  return buffer.subarray(0, 8192).includes(0);
+/**
+ * Vendored font binaries are machine data whose bytes legitimately embed
+ * their authors' licence credits, which collide with roster name tokens.
+ * They are skippable only while byte-identical to the recorded checksums;
+ * any other binary (a committed .xlsx or .pdf, a stray asset) fails the
+ * scan loudly instead of being skipped unseen.
+ */
+const VENDORED_FONT_PATTERNS: RegExp[] = [
+  /^apps\/web\/src\/features\/export\/fonts\/DroidNaskhSerif-(Regular|Bold)\.ttf$/,
+  /^apps\/web\/public\/pdf-fonts\//,
+  /^apps\/web\/scripts\/privacy\/standard_fonts\//,
+];
+
+/** The checksum records each vendored-font directory ships next to its bytes. */
+const CHECKSUM_FILES = [
+  'apps/web/src/features/export/fonts/CHECKSUMS.txt',
+  'apps/web/public/pdf-fonts/checksums.txt',
+  'apps/web/scripts/privacy/standard_fonts/checksums.txt',
+];
+
+export function binaryPolicy(path: string, buffer: Buffer, recordedChecksums: Map<string, string>): 'skip' | 'flag' {
+  if (!VENDORED_FONT_PATTERNS.some((pattern) => pattern.test(path))) return 'flag';
+  const hash = createHash('sha256').update(buffer).digest('hex');
+  const base = path.split('/').pop()!;
+  return recordedChecksums.get(base) === hash ? 'skip' : 'flag';
+}
+
+/** `<sha256>␣␣<file name>` lines, exactly as every vendored-font directory records them. */
+export function recordedFontChecksums(root: string): Map<string, string> {
+  const checksums = new Map<string, string>();
+  for (const record of CHECKSUM_FILES) {
+    let text: string;
+    try {
+      text = readFileSync(join(root, record), 'utf8');
+    } catch {
+      continue; // no record: that directory's fonts then re-flag
+    }
+    for (const line of text.split('\n')) {
+      const match = /^([0-9a-f]{64})\s\s(.+)$/.exec(line.trimEnd());
+      if (match) checksums.set(match[2]!, match[1]!);
+    }
+  }
+  return checksums;
+}
+
+/** A committed binary outside the font allow-list: exit 2, never a silent pass. */
+export class UnhandledBinaryError extends Error {
+  constructor(paths: string[]) {
+    super(`scan failure: unhandled binary asset at ${paths.join(', ')}`);
+    this.name = 'UnhandledBinaryError';
+  }
 }
 
 /**
