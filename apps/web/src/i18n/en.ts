@@ -656,6 +656,9 @@ export const en = {
   'rota.cell.aria.breaks': '{n} {strength} break(s)',
 
   'rota.panel.holder': 'Holder',
+  'rota.panel.noSlot': 'This Slot is not part of the department any more.',
+  'rota.panel.close': 'Close',
+  'rota.panel.whatWouldItTakeTitle': 'Fill this cell',
   'rota.panel.empty': 'This cell is empty.',
   'rota.panel.pin': 'Pin',
   'rota.panel.unpin': 'Unpin',

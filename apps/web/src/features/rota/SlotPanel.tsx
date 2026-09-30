@@ -1,0 +1,347 @@
+import { useEffect, useRef, useState } from 'react';
+import type { Call, CandidateNote, ISODate, RuleBreak, ValidationResult, WhatWouldItTake } from '@rota/engine';
+import { formatDate } from '@rota/engine';
+import { t } from '../../i18n';
+import { Badge, Button, Card } from '../../ui';
+import { getEngine } from '../../engine/client';
+import { monthInput } from '../../state/selectors';
+import type { DepartmentRecord } from '../../state/types';
+import type { RotaMonthState } from './useRotaMonth';
+import type { SelectedCell } from './RotaGrid';
+
+/** A break concerns a cell when it touches its date and Slot, and is about its holder (or about nobody in particular). */
+function breaksConcerning(breaks: RuleBreak[], date: ISODate, slotId: string, holder: string | undefined): RuleBreak[] {
+  return breaks.filter((b) => b.dates.includes(date) && b.slotIds.includes(slotId) && (!b.doctorId || b.doctorId === holder));
+}
+
+function breakKey(b: RuleBreak): string {
+  return [b.ruleId, b.strength, b.cost, b.doctorId ?? '', b.dates.join(','), b.slotIds.join(','), b.message].join('|');
+}
+
+/** Multiset difference: breaks in `after` that `before` does not contain (with multiplicities). */
+function newBreaks(before: RuleBreak[], after: RuleBreak[]): RuleBreak[] {
+  const counts = new Map<string, number>();
+  for (const b of before) counts.set(breakKey(b), (counts.get(breakKey(b)) ?? 0) + 1);
+  return after.filter((b) => {
+    const key = breakKey(b);
+    const n = counts.get(key) ?? 0;
+    counts.set(key, n - 1);
+    return n <= 0;
+  });
+}
+
+/** Same set of (date, Slot, Doctor) cells — order-independent, so a hook that rebuilds the Draft still counts as unchanged. */
+function sameCalls(a: Call[], b: Call[]): boolean {
+  if (a.length !== b.length) return false;
+  const counts = new Map<string, number>();
+  for (const c of b) counts.set(`${c.date}|${c.slotId}|${c.doctorId}`, (counts.get(`${c.date}|${c.slotId}|${c.doctorId}`) ?? 0) + 1);
+  for (const c of a) {
+    const key = `${c.date}|${c.slotId}|${c.doctorId}`;
+    const n = counts.get(key) ?? 0;
+    if (n <= 0) return false;
+    counts.set(key, n - 1);
+  }
+  return true;
+}
+
+interface GuardOutcome {
+  kind: 'rejected' | 'trades';
+  messages: string[];
+  /** The Draft this outcome belongs to; an outcome survives only while that Draft is current. */
+  draft: Call[];
+}
+
+interface SlotPanelProps {
+  record: DepartmentRecord;
+  month: Parameters<typeof monthInput>[1];
+  rota: RotaMonthState;
+  selected: SelectedCell;
+  onClose: () => void;
+}
+
+/**
+ * The side panel for the selected cell: its holder with Pin/Clear, the
+ * breaks that concern it, who else could take it and why not, and — for an
+ * empty cell — what it would take to fill it.
+ *
+ * Aggregate Hard/Strict safety (plan 010, Step 4): per-cell candidate notes
+ * cannot see aggregate rules, so BEFORE committing any edit the panel runs
+ * the same worker validator on the proposed Calls and compares the
+ * before/after break multisets. Edits introducing a new Hard break are
+ * rejected; Strict trades are applied with their explanation shown. Rules
+ * are never reimplemented here — the engine is the only judge.
+ */
+export function SlotPanel({ record, month, rota, selected, onClose }: SlotPanelProps) {
+  const { calls, validation, published } = rota;
+  const dept = record.department;
+  const slot = dept.slots.find((s) => s.id === selected.slotId);
+  const date = selected.date;
+
+  const holder = calls.find((c) => c.date === date && c.slotId === selected.slotId);
+  const doctor = holder ? dept.doctors.find((d) => d.id === holder.doctorId) : undefined;
+  const isPinned = !!holder && rota.pinned.some((p) => p.date === date && p.slotId === selected.slotId);
+  const cellBreaks = breaksConcerning(validation?.breaks ?? [], date, selected.slotId, holder?.doctorId);
+  const emptyNote = validation?.empty.find((e) => e.date === date && e.slotId === selected.slotId);
+
+  const [candidates, setCandidates] = useState<CandidateNote[] | null>(null);
+  const [whatItTakes, setWhatItTakes] = useState<WhatWouldItTake | null>(null);
+  const [guard, setGuard] = useState<GuardOutcome | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  // Every engine answer belongs to exactly one (draft, cell): discard stale results.
+  const requestEpoch = useRef(0);
+
+  // A new cell (or month) starts with a clean slate.
+  useEffect(() => {
+    requestEpoch.current++;
+    setCandidates(null);
+    setWhatItTakes(null);
+    setGuard(null);
+  }, [month, date, selected.slotId]);
+
+  // Candidates for the current cell and current Draft; the latest answer wins.
+  useEffect(() => {
+    if (!slot) return;
+    const epoch = requestEpoch.current;
+    getEngine()
+      .candidates({ ...monthInput(record, month), calls: rota.calls }, date, selected.slotId)
+      .then((notes) => {
+        if (requestEpoch.current === epoch) setCandidates(notes);
+      })
+      .catch(() => {
+        /* a cancelled generate also rejects this request; the effect re-runs on the next change */
+      });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [record, month, rota.calls, date, selected.slotId]);
+
+  /** A guard outcome survives only while the Draft it judged (or produced) is still current. */
+  const activeGuard = guard && sameCalls(guard.draft, rota.calls) ? guard : null;
+
+  // The "before" half of the guard is the full validation of the current Draft,
+  // cached against exactly this Draft and discarded when it changes.
+  const beforeCache = useRef<{ draft: Call[]; result: ValidationResult } | null>(null);
+  async function beforeValidation(): Promise<ValidationResult> {
+    if (beforeCache.current?.draft === rota.calls) return beforeCache.current.result;
+    const result = await getEngine().validate({ ...monthInput(record, month), calls: rota.calls });
+    beforeCache.current = { draft: rota.calls, result };
+    return result;
+  }
+
+  /**
+   * Runs the aggregate guard on `proposed`, then commits it with `commit`
+   * when it adds no new Hard break. Returns whether it was applied.
+   */
+  async function guardedApply(proposed: Call[], commit: () => void): Promise<boolean> {
+    setBusy(true);
+    try {
+      const [before, after] = await Promise.all([
+        beforeValidation(),
+        getEngine().validate({ ...monthInput(record, month), calls: proposed }),
+      ]);
+      const added = newBreaks(before.breaks, after.breaks);
+      const newHard = added.filter((b) => b.strength === 'hard');
+      const newStrict = added.filter((b) => b.strength === 'strict');
+      if (newHard.length > 0) {
+        // Not applied: the note stays while the current Draft is still the one that was judged.
+        setGuard({ kind: 'rejected', messages: newHard.map((b) => b.message), draft: rota.calls });
+        return false;
+      }
+      commit();
+      setGuard(newStrict.length > 0 ? { kind: 'trades', messages: newStrict.map((b) => b.message), draft: proposed } : null);
+      return true;
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function chooseCandidate(note: CandidateNote): Promise<void> {
+    const proposed = [...rota.calls.filter((c) => !(c.date === date && c.slotId === selected.slotId)), { doctorId: note.doctorId, date, slotId: selected.slotId }];
+    await guardedApply(proposed, () => rota.assign(date, selected.slotId, note.doctorId));
+  }
+
+  async function applyWhatItTakes(): Promise<void> {
+    if (!whatItTakes?.calls) return;
+    await guardedApply(whatItTakes.calls, () => rota.applyCalls(whatItTakes.calls!));
+  }
+
+  async function askWhatItTakes(): Promise<void> {
+    const epoch = ++requestEpoch.current;
+    setWhatItTakes(null);
+    setGuard(null);
+    try {
+      const result = await getEngine().whatWouldItTake({ ...monthInput(record, month), pinned: rota.pinned }, rota.calls, date, selected.slotId);
+      if (requestEpoch.current === epoch) setWhatItTakes(result);
+    } catch {
+      /* cancellation is not an error */
+    }
+  }
+
+  if (!slot) {
+    return (
+      <Card className="text-sm text-muted">
+        {t('rota.panel.noSlot')}&nbsp;
+        <Button variant="secondary" onClick={onClose}>
+          {t('rota.cancel')}
+        </Button>
+      </Card>
+    );
+  }
+
+  const groups: CandidateNote['status'][] = ['free', 'would-break', 'busy', 'blocked'];
+  const byStatus = (status: CandidateNote['status']) => (candidates ?? []).filter((n) => n.status === status);
+
+  return (
+    <Card data-testid="slot-panel" className="flex w-full flex-col gap-3 text-sm lg:w-96">
+      <div className="flex items-start justify-between gap-2">
+        <h3 className="text-base font-semibold">
+          {slot.name}, {formatDate(date)}
+        </h3>
+        <Button variant="secondary" onClick={onClose} aria-label={t('rota.panel.close')}>
+          ×
+        </Button>
+      </div>
+
+      <div className="flex flex-col gap-1">
+        <h4 className="text-xs font-semibold text-muted">{t('rota.panel.holder')}</h4>
+        {holder ? (
+          <p>
+            {doctor?.name ?? holder.doctorId} {isPinned && <Badge variant="muted">{t('rota.cell.pinned')}</Badge>}
+          </p>
+        ) : (
+          <p className="text-muted">{t('rota.panel.empty')}</p>
+        )}
+        {!published && (
+          <div className="flex flex-wrap gap-2">
+            {holder && (
+              <Button variant="secondary" onClick={() => rota.togglePin(date, selected.slotId)} disabled={busy}>
+                {isPinned ? t('rota.panel.unpin') : t('rota.panel.pin')}
+              </Button>
+            )}
+            {holder && (
+              <Button variant="secondary" onClick={() => rota.assign(date, selected.slotId, null)} disabled={busy}>
+                {t('rota.panel.clear')}
+              </Button>
+            )}
+          </div>
+        )}
+      </div>
+
+      <div className="flex flex-col gap-1">
+        <h4 className="text-xs font-semibold text-muted">{t('rota.panel.breaks')}</h4>
+        {cellBreaks.length === 0 && <p className="text-muted">{t('rota.panel.breaksNone')}</p>}
+        {cellBreaks.map((b, i) => (
+          <div key={`${b.ruleId}-${i}`} className="flex flex-col gap-1 rounded bg-surface-2/50 p-2">
+            <Badge variant={b.strength}>{b.strength === 'hard' ? 'Hard' : b.strength === 'strict' ? 'Strict' : 'Soft'}</Badge>
+            <p>{b.message}</p>
+            {b.candidates && b.candidates.length > 0 && (
+              <details>
+                <summary className="cursor-pointer text-xs font-medium text-accent">{t('rota.panel.whyNotOthers')}</summary>
+                <ul className="ms-4 list-disc">
+                  {b.candidates.map((c) => (
+                    <li key={c.doctorId}>
+                      <span className="font-medium">{c.doctorName}</span> — {c.status}
+                      {c.reasons.length > 0 && `: ${c.reasons.join('; ')}`}
+                    </li>
+                  ))}
+                </ul>
+              </details>
+            )}
+          </div>
+        ))}
+      </div>
+
+      {!published && (
+        <div className="flex flex-col gap-1">
+          <h4 className="text-xs font-semibold text-muted">{t('rota.panel.chooseSomeone')}</h4>
+          {candidates === null && <p className="text-muted">{t('rota.status.validating')}</p>}
+          {groups.map((status) => {
+            const notes = byStatus(status);
+            if (notes.length === 0) return null;
+            const enabled = status === 'free' || status === 'would-break';
+            const label = status === 'free' ? t('rota.panel.group.free') : status === 'would-break' ? t('rota.panel.group.wouldBreak') : status === 'busy' ? t('rota.panel.group.busy') : t('rota.panel.group.blocked');
+            return (
+              <div key={status} className="flex flex-col gap-0.5">
+                <p className="text-xs font-medium">{label}</p>
+                {notes.map((n) => (
+                  <Button
+                    key={n.doctorId}
+                    variant={status === 'free' ? 'primary' : 'secondary'}
+                    disabled={!enabled || busy}
+                    onClick={() => void chooseCandidate(n)}
+                    aria-label={`${n.doctorName}, ${label}${n.reasons.length > 0 ? `: ${n.reasons.join('; ')}` : ''}`}
+                  >
+                    <span>{n.doctorName}</span>
+                    {n.reasons.length > 0 && <span className="text-xs font-normal opacity-80"> — {n.reasons.join('; ')}</span>}
+                  </Button>
+                ))}
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {!published && !holder && (
+        <div className="flex flex-col gap-1">
+          <h4 className="text-xs font-semibold text-muted">{t('rota.panel.whatWouldItTakeTitle')}</h4>
+          {emptyNote && <p className="text-muted">{emptyNote.message}</p>}
+          {whatItTakes === null ? (
+            <Button variant="secondary" onClick={() => void askWhatItTakes()} disabled={busy}>
+              {t('rota.panel.whatWouldItTake')}
+            </Button>
+          ) : (
+            <div className="flex flex-col gap-1 rounded bg-surface-2/50 p-2">
+              <p>{whatItTakes.message}</p>
+              {whatItTakes.addedBreaks.length > 0 && (
+                <div>
+                  <p className="text-xs font-semibold">{t('rota.panel.addedBreaks')}</p>
+                  <ul className="ms-4 list-disc">
+                    {whatItTakes.addedBreaks.map((b, i) => (
+                      <li key={i}>{b.message}</li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+              {whatItTakes.newlyEmpty.length > 0 && (
+                <div>
+                  <p className="text-xs font-semibold">{t('rota.panel.newlyEmpty')}</p>
+                  <ul className="ms-4 list-disc">
+                    {whatItTakes.newlyEmpty.map((e, i) => (
+                      <li key={i}>{e.message}</li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+              {whatItTakes.possible && whatItTakes.calls && (
+                <Button onClick={() => void applyWhatItTakes()} disabled={busy}>
+                  {busy ? t('rota.panel.guardChecking') : t('rota.panel.apply')}
+                </Button>
+              )}
+            </div>
+          )}
+        </div>
+      )}
+
+      {busy && <p className="text-xs text-muted">{t('rota.panel.guardChecking')}</p>}
+      {activeGuard?.kind === 'rejected' && (
+        <div role="alert" data-testid="guard-rejected" className="rounded border border-hard/30 bg-hard/10 p-2">
+          <p className="font-semibold text-hard">{t('rota.panel.rejected')}</p>
+          <ul className="ms-4 list-disc">
+            {activeGuard.messages.map((m, i) => (
+              <li key={i}>{m}</li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {activeGuard?.kind === 'trades' && (
+        <div role="note" data-testid="guard-trades" className="rounded border border-strict/30 bg-strict/10 p-2">
+          <p className="font-semibold">{t('rota.panel.strictTrade')}</p>
+          <ul className="ms-4 list-disc">
+            {activeGuard.messages.map((m, i) => (
+              <li key={i}>{m}</li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </Card>
+  );
+}

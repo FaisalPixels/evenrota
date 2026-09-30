@@ -1,0 +1,210 @@
+import { describe, expect, it, vi, afterEach } from 'vitest';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import type { Call, CandidateNote, ISODate, MonthKey, RuleBreak, ValidationResult, WhatWouldItTake } from '@rota/engine';
+import { setEngineForTests, type EngineClient } from '../../engine/client';
+import { newDepartmentRecord } from '../../state/factory';
+import type { DepartmentRecord } from '../../state/types';
+import type { RotaMonthState } from './useRotaMonth';
+import { SlotPanel } from './SlotPanel';
+import type { SelectedCell } from './RotaGrid';
+
+const MONTH = '2026-04' as MonthKey;
+const CELL: SelectedCell = { date: '2026-04-10' as ISODate, slotId: 'jr' };
+
+function department(): DepartmentRecord['department'] {
+  const record = newDepartmentRecord('Panel Test Department', 'saudi-scfhs');
+  return {
+    ...record.department,
+    weekendDays: [5, 6],
+    doctors: [
+      { id: 'dr-free', name: 'Free Doctor', gradeId: 'junior' },
+      { id: 'dr-trade', name: 'Trade Doctor', gradeId: 'junior' },
+      { id: 'dr-busy', name: 'Busy Doctor', gradeId: 'junior' },
+      { id: 'dr-blocked', name: 'Blocked Doctor', gradeId: 'junior' },
+      { id: 'dr-old', name: 'Holder Doctor', gradeId: 'junior' },
+    ],
+    slots: [{ id: 'jr', name: 'Junior Ward', gradeIds: ['junior'], hours: { weekday: { start: '07:00', hours: 24 } } }],
+  };
+}
+
+function note(id: string, status: CandidateNote['status'], reasons: string[] = [], name?: string): CandidateNote {
+  return { doctorId: id, doctorName: name ?? id.replace('dr-', '').replace(/^\w/, (c) => c.toUpperCase()), status, reasons };
+}
+
+function validation(breaks: RuleBreak[]): ValidationResult {
+  return { breaks, empty: [], fairness: [], strictCost: breaks.filter((b) => b.strength === 'strict').length, softCost: 0 };
+}
+
+const strict = (message: string): RuleBreak => ({ ruleId: 'callGap', strength: 'strict', cost: 1, dates: [CELL.date], slotIds: ['jr'], message });
+const hard = (message: string): RuleBreak => ({ ruleId: 'leave', strength: 'hard', cost: 0, dates: [CELL.date], slotIds: ['jr'], message });
+
+function fakeRota(parts: Partial<RotaMonthState> = {}): RotaMonthState {
+  const calls: Call[] = [{ date: '2026-04-01', slotId: 'jr', doctorId: 'dr-old' }];
+  return {
+    record: null,
+    monthRecord: { month: MONTH, draft: calls, pinned: [calls[0]!], revisions: [] },
+    published: false,
+    calls,
+    pinned: [calls[0]!],
+    validation: validation([strict('pre-existing Strict break')]),
+    validating: false,
+    validationError: null,
+    generating: null,
+    generateError: null,
+    lastResult: null,
+    generate: vi.fn(async () => {}),
+    cancel: vi.fn(),
+    assign: vi.fn(),
+    togglePin: vi.fn(),
+    applyCalls: vi.fn(),
+    undo: vi.fn(),
+    canUndo: true,
+    ...parts,
+  };
+}
+
+function engineWith(candidates: CandidateNote[], validate: EngineClient['validate'], whatItTakes?: WhatWouldItTake): EngineClient {
+  return {
+    generate: vi.fn(),
+    validate,
+    whatWouldItTake: vi.fn(async () => whatItTakes ?? { date: CELL.date, slotId: CELL.slotId, possible: false, message: '', addedBreaks: [], newlyEmpty: [] }),
+    candidates: vi.fn(async () => candidates),
+    cancel: vi.fn(),
+  };
+}
+
+/** The validator sees the current Draft (holder dr-old on 1 April); a proposed edit puts someone in the 10 April cell instead. */
+function validateByProposed(baseline: RuleBreak[], proposed: RuleBreak[]): EngineClient['validate'] {
+  return vi.fn(async (input: { calls: Call[] }) => validation(input.calls.some((c) => c.date === CELL.date && c.slotId === CELL.slotId) ? proposed : baseline));
+}
+
+describe('SlotPanel', () => {
+  afterEach(() => setEngineForTests(null));
+
+  it('renders candidate groups in order: Free, Would break, On call elsewhere that day, Blocked', async () => {
+    setEngineForTests(
+      engineWith(
+        [note('dr-blocked', 'blocked', ['on leave'], 'Blocked Doctor'), note('dr-free', 'free', [], 'Free Doctor'), note('dr-busy', 'busy', ['on call as Junior ER that day'], 'Busy Doctor'), note('dr-trade', 'would-break', ['2 days apart'], 'Trade Doctor')],
+        validateByProposed([], []),
+      ),
+    );
+    render(<SlotPanel record={{ ...newDepartmentRecord('D', 'saudi-scfhs'), department: department() } as DepartmentRecord} month={MONTH} rota={fakeRota()} selected={CELL} onClose={vi.fn()} />);
+
+    await screen.findByRole('button', { name: /^Free Doctor/ });
+    const headings = screen.getAllByRole('heading', { level: 4 });
+    expect(headings.map((h) => h.textContent)).toEqual(['Holder', 'Breaks concerning this cell', 'Choose someone else', 'Fill this cell']);
+    // The groups follow each other in order.
+    const groupLabels = ['Free', 'Would break', 'On call elsewhere that day', 'Blocked'].map((label) => screen.getByText(label, { selector: 'p' }));
+    for (let i = 1; i < groupLabels.length; i++) {
+      expect(groupLabels[i - 1]!.compareDocumentPosition(groupLabels[i]!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    }
+  });
+
+  it('disables blocked and busy candidates, enables free and would-break ones', async () => {
+    setEngineForTests(
+      engineWith(
+        [note('dr-free', 'free', [], 'Free Doctor'), note('dr-trade', 'would-break', [], 'Trade Doctor'), note('dr-busy', 'busy', [], 'Busy Doctor'), note('dr-blocked', 'blocked', ['on leave'], 'Blocked Doctor')],
+        validateByProposed([], []),
+      ),
+    );
+    const rota = fakeRota();
+    render(<SlotPanel record={{ ...newDepartmentRecord('D', 'saudi-scfhs'), department: department() } as DepartmentRecord} month={MONTH} rota={rota} selected={CELL} onClose={vi.fn()} />);
+
+    await waitFor(() => expect(screen.getByRole<HTMLButtonElement>('button', { name: /^Free Doctor/ }).disabled).toBe(false));
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: /^Trade Doctor/ }).disabled).toBe(false);
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: /^Busy Doctor/ }).disabled).toBe(true);
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: /^Blocked Doctor/ }).disabled).toBe(true);
+  });
+
+  it('rejects a candidate whose full validation introduces a new Hard break, without committing it', async () => {
+    setEngineForTests(
+      engineWith([note('dr-free', 'free', [], 'Free Doctor')], validateByProposed([strict('pre-existing Strict break')], [strict('pre-existing Strict break'), hard('Free Doctor is on call but on annual leave')])),
+    );
+    const rota = fakeRota();
+    render(<SlotPanel record={{ ...newDepartmentRecord('D', 'saudi-scfhs'), department: department() } as DepartmentRecord} month={MONTH} rota={rota} selected={CELL} onClose={vi.fn()} />);
+
+    fireEvent.click(await screen.findByRole('button', { name: /^Free Doctor/ }));
+    const rejected = await screen.findByTestId('guard-rejected');
+    expect(rejected.textContent).toContain('Free Doctor is on call but on annual leave');
+    expect(rota.assign).not.toHaveBeenCalled();
+  });
+
+  it('allows a Strict trade with its explanation, keeping pre-existing Hard violations out of the comparison', async () => {
+    // Before: one pre-existing Hard violation (imported/Pinned) and one Strict.
+    // After: the same Hard violation (preserved) plus one new Strict — the trade applies.
+    setEngineForTests(
+      engineWith(
+        [note('dr-trade', 'would-break', ['2 days apart (minimum 3)'], 'Trade Doctor')],
+        validateByProposed(
+          [hard('Holder Doctor is on call but on approved rest'), strict('pre-existing Strict break')],
+          [hard('Holder Doctor is on call but on approved rest'), strict('pre-existing Strict break'), strict('Trade Doctor has Calls 2 days apart (minimum 3)')],
+        ),
+      ),
+    );
+    const rota = fakeRota();
+    // Like the real hook, an assign rebuilds the Draft with the new cell.
+    rota.assign = vi.fn(((date: ISODate, slotId: string, doctorId: string | null) => {
+      if (!doctorId) return;
+      rota.calls = [...rota.calls.filter((c) => !(c.date === date && c.slotId === slotId)), { doctorId, date, slotId }];
+    }) as RotaMonthState['assign']);
+    render(<SlotPanel record={{ ...newDepartmentRecord('D', 'saudi-scfhs'), department: department() } as DepartmentRecord} month={MONTH} rota={rota} selected={CELL} onClose={vi.fn()} />);
+
+    fireEvent.click(await screen.findByRole('button', { name: /^Trade Doctor/ }));
+    await waitFor(() => expect(rota.assign).toHaveBeenCalledWith(CELL.date, CELL.slotId, 'dr-trade'));
+    const trades = await screen.findByTestId('guard-trades');
+    expect(trades.textContent).toContain('Trade Doctor has Calls 2 days apart (minimum 3)');
+  });
+
+  it('applies "What would it take?" through the guard, replacing the Draft', async () => {
+    const wwtCalls: Call[] = [
+      { date: '2026-04-01', slotId: 'jr', doctorId: 'dr-old' },
+      { date: '2026-04-10', slotId: 'jr', doctorId: 'dr-free' },
+    ];
+    setEngineForTests(
+      engineWith(
+        [],
+        validateByProposed([strict('pre-existing Strict break')], [strict('pre-existing Strict break')]),
+        { date: CELL.date, slotId: CELL.slotId, possible: true, message: 'Fill Junior Ward with Free Doctor.', addedBreaks: [], newlyEmpty: [], calls: wwtCalls },
+      ),
+    );
+    const rota = fakeRota();
+    render(<SlotPanel record={{ ...newDepartmentRecord('D', 'saudi-scfhs'), department: department() } as DepartmentRecord} month={MONTH} rota={rota} selected={CELL} onClose={vi.fn()} />);
+
+    fireEvent.click(await screen.findByRole('button', { name: 'What would it take?' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Apply this' }));
+    await waitFor(() => expect(rota.applyCalls).toHaveBeenCalledWith(wwtCalls));
+    expect(screen.queryByTestId('guard-rejected')).toBeNull();
+  });
+
+  it('shows the concerning breaks with their message and the why-not-others list', async () => {
+    const concerning: RuleBreak = {
+      ...strict('Holder Doctor has Calls on Thu 9 Apr and Fri 10 Apr, 1 day apart (minimum 3)'),
+      candidates: [note('dr-blocked', 'blocked', ['on leave'], 'Blocked Doctor'), note('dr-free', 'free', [], 'Free Doctor')],
+    };
+    const rota = fakeRota({ validation: validation([concerning]) });
+    setEngineForTests(engineWith([], validateByProposed([], [])));
+    render(<SlotPanel record={{ ...newDepartmentRecord('D', 'saudi-scfhs'), department: department() } as DepartmentRecord} month={MONTH} rota={rota} selected={CELL} onClose={vi.fn()} />);
+
+    expect(screen.getByText('Holder Doctor has Calls on Thu 9 Apr and Fri 10 Apr, 1 day apart (minimum 3)')).not.toBeNull();
+    fireEvent.click(screen.getByText('Why not someone else?'));
+    const list = screen.getByText('Why not someone else?').closest('details')!.textContent ?? '';
+    expect(list).toContain('Blocked Doctor');
+    expect(list).toContain('blocked: on leave');
+    expect(list).toContain('Free Doctor');
+    expect(list).toContain('free');
+  });
+
+  it('hides mutating controls for a published month', () => {
+    setEngineForTests(engineWith([], validateByProposed([], [])));
+    const concerning = strict('Holder Doctor has Calls on Thu 9 Apr and Fri 10 Apr, 1 day apart (minimum 3)');
+    const rota = fakeRota({ published: true, validation: validation([concerning]) });
+    render(<SlotPanel record={{ ...newDepartmentRecord('D', 'saudi-scfhs'), department: department() } as DepartmentRecord} month={MONTH} rota={rota} selected={CELL} onClose={vi.fn()} />);
+
+    expect(screen.queryByRole('button', { name: 'Clear' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Pin' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Unpin' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'What would it take?' })).toBeNull();
+    // Breaks stay visible.
+    expect(screen.getByText('Holder Doctor has Calls on Thu 9 Apr and Fri 10 Apr, 1 day apart (minimum 3)')).not.toBeNull();
+  });
+});
