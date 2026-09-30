@@ -2,7 +2,7 @@
 
 **Reviewer:** independent fresh-context checkpoint (owner-approved, `plans/DECISIONS.md` §5).
 **Scope:** plans 017, 008, 009, 010 against master §§2, 4–6, in the isolated worktree at
-`.claude/worktrees/checkpoint-010`, detached at the phase-1 tip `52e2651`.
+`.claude/worktrees/checkpoint-010`, detached at the phase-1 tip `12a412d`.
 **Date:** 2026-09-30. **No tracked file was modified**; every probe ran and was reverted in
 place; the only commit is this file on the branch `plan/checkpoint-010`.
 
@@ -15,7 +15,7 @@ place; the only commit is this file on the branch `plan/checkpoint-010`.
 - The git-ignored fixture mapping was copied in from the main checkout (untracked,
   `git check-ignore` verified) to strengthen the privacy scans, and removed afterwards.
 
-## Gate results (all run fresh at `52e2651`)
+## Gate results (all run fresh at `12a412d`)
 
 | Command | Result |
 |---|---|
@@ -57,7 +57,7 @@ accepted gate-e evidence; this re-run proves the journeys pass and Cancel/recove
 | Keyboard access | PASS | The keyboard-only E2E journey passed in both browsers (plain Tab in Chromium, Option+Tab under WebKit's full-keyboard-access, per report 010); native buttons/dialogs; aria labels carry date/Slot/Doctor/pin/breaks. |
 | Privacy (tip) | PASS | 0 hits / 245 files, exit 0; exit-2-on-missing-owner-input behaviour per report 017. |
 | Privacy (history) | **FINDING 1** | see below. |
-| Engine scope | PASS | `git log 67512f9..HEAD -- packages/engine` → only `3eed1c3` (pre-run engine baseline), `4bee40c` (plan-001 README fix), `d727fff` (017 sanitisation), `af88914` (010 seam). Spans: 009-base→010-base = **no** engine files; 010-base→HEAD = exactly `src/index.ts`, `src/validate.ts`, `test/rules.test.ts`; `d727fff`'s `explain.ts` change is one doc comment. No other engine src change exists. |
+| Engine scope | PASS | `git log 67512f9..HEAD -- packages/engine` → only `3eed1c3` (pre-run engine baseline), `4bee40c` (plan-001 README fix), `d727fff` (017 sanitisation), `679f242` (010 seam). Spans: 009-base→010-base = **no** engine files; 010-base→HEAD = exactly `src/index.ts`, `src/validate.ts`, `test/rules.test.ts`; `d727fff`'s `explain.ts` change is one doc comment. No other engine src change exists. |
 | Evidence discipline | PASS | All four reports carry counts-only real-file evidence; no personal values appear in any tracked text I read. `git status --short` clean at HEAD (0 lines) after all probes; the mapping and backup stay outside tracking. |
 
 ## Mutations (planner-style spot-checks, run and reverted in place)
@@ -77,10 +77,10 @@ accepted gate-e evidence; this re-run proves the journeys pass and Cancel/recove
 - `apps/web/src/import/rota/pdfGrid.test.ts` — 22
 
 Classification: the hits live in the **history blobs** of plan 008's intermediate commits —
-`--ref 442ff40` → 11 hits in 1 path; `--ref 99a529c` → 17 hits in 3 paths (matching the "17
-hits found first" record in report 008); `--ref 25d885b` (the rename commit) → 34, because its
+`--ref 64a4d06` → 11 hits in 1 path; `--ref 88c4f7b` → 17 hits in 3 paths (matching the "17
+hits found first" record in report 008); `--ref 47d8979` (the rename commit) → 34, because its
 diff re-lists every colliding literal on the minus lines. The working tree is clean from
-`25d885b` onward. The one sanctioned history rewrite (DECISIONS §7) predates plan 008, so these
+`47d8979` onward. The one sanctioned history rewrite (DECISIONS §7) predates plan 008, so these
 commits postdate it and nothing has sanitised them. Tip scans stay 0, and the tool never echoes
 matched terms — counts/paths only. This is not a product-code defect and does not affect app
 behavior, but the checkpoint contract's "0 hits expected" for history fails, and resolving it
@@ -106,7 +106,7 @@ deviation, not a functional one.
 ## FINDING 3 (LOW): report 010's "80/80 suite-wide" E2E count is unverifiable
 
 Report 010 states the planner "additionally confirms 80/80 suite-wide at this code". The actual
-suite at `52e2651` runs **52 tests** (26 × 2 browsers), all passing. No configuration produces
+suite at `12a412d` runs **52 tests** (26 × 2 browsers), all passing. No configuration produces
 80. The gates are unaffected (everything that runs, passes), but the recorded number does not
 correspond to any runnable count and should not be cited forward to FINAL.md.
 

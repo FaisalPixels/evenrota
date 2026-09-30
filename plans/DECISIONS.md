@@ -75,3 +75,12 @@ appended below with the same fields.
 - **Question:** plan 010's real-size acceptance measured worker-side solve medians of about 4.5 s warm / 4.0 s cold (range 2.4–6.8 s, both browsers, controlled single-worker runs) against the master's "about 3 s" target; the frozen engine's Node bench is 1.5–1.8 s optimal. Accept the measured medians as the recorded gate-e result?
 - **Answer:** Yes — accept the measured medians. Coverage (150/150), optimality, strictCost equality and Cancel recovery all pass; the master's ~3 s stands as the engine-level expectation; the UI-inclusive table is the recorded evidence. Any engine-side tuning is later work outside phase 1's frozen scope.
 - **Affected plans:** 010 (gate e), FINAL.md evidence table.
+
+## 9. Checkpoint FINDING 1 cleanup authorised and executed (planner record)
+
+- **Date:** 2026-09-30
+- **Question:** the checkpoint review (plans/reports/CHECKPOINT-010.md) found 34 history hits — invented test-fixture names from plan 008's intermediate commits colliding with real dictionary entries; the tip is clean and no real data is involved. The sanctioned sanitisation predated plan 008. Authorise a targeted cleanup of those intermediate blobs?
+- **Answer:** Yes — one restricted-purpose filter-repo pass over the whole repo with six whole-token rules (the colliding invented names → the renamed forms plan 008's fix commit introduced). No --path restriction (it would delete unrelated history); the rules cannot match anything outside those contexts, and the tip already uses the renamed forms.
+- **Execution:** mirrored-clone rehearsal first (real gate: 0 hits; tip tree identical), then one pass on this repository; commit-map retained at .git/filter-repo/ (179 commits) and the SHAs quoted in reports 008–010 and CHECKPOINT-010 refreshed through it.
+- **Proof:** check:privacy → 0 hits; check:privacy -- --history → 0 hits across 96,728 history lines; metadata occurrences (exempt): 534. Never pushed.
+- **Affected plans:** 008–010 report SHA references; the FINAL review's --history gate.
