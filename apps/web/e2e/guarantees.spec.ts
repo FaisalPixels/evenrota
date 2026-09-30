@@ -1,0 +1,276 @@
+import { expect, type Page, test } from '@playwright/test';
+import * as fs from 'node:fs/promises';
+import { makeRotaXlsx } from './fixtures/make-rota-xlsx';
+import { seedSample, waitForSaved } from './helpers/seed';
+import type { AppState } from '../src/state/types';
+
+/**
+ * Plan 015, Step 2: the cross-cutting guarantees (spec §1–§2, §7).
+ *
+ * - No network beyond the app's own bundled assets, recorded across load,
+ *   generate, import and export.
+ * - Offline generation recorded cold (first use) and warmed separately; a
+ *   warmed pass never stands in for a first-use claim.
+ * - The persisted model and backups carry no patient-data concepts — checked
+ *   field-aware over the stored document's keys, never by grepping page text.
+ * - Hygiene: the ?debugBackup=1 publish-dialog diagnostic is gone, and an
+ *   imported rota creates no phantom Doctors.
+ *
+ * Real names stay plan 017's business (`npm run check:privacy`); nothing here
+ * re-implements that scanner.
+ */
+
+const BASE = 'http://localhost:4173';
+
+/** Only the app's own bundled assets plus blob/data URLs may ever be requested. */
+function outsideAssets(requests: string[]): string[] {
+  return requests.filter((url) => !(url.startsWith(`${BASE}/`) || url.startsWith('blob:') || url.startsWith('data:')));
+}
+
+/** Reads the persisted app document straight out of the browser's IndexedDB. */
+async function readStoredState(page: Page): Promise<AppState> {
+  return page.evaluate(async () => {
+    const open = indexedDB.open('keyval-store');
+    const db = await new Promise<IDBDatabase>((resolve, reject) => {
+      open.onsuccess = () => resolve(open.result);
+      open.onerror = () => reject(open.error);
+    });
+    const tx = db.transaction('keyval', 'readonly');
+    const req = tx.objectStore('keyval').get('rota:state');
+    const value = await new Promise<unknown>((resolve, reject) => {
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+    });
+    db.close();
+    return value as AppState;
+  });
+}
+
+async function waitGenerated(page: Page): Promise<void> {
+  await expect(page.getByTestId('generating-indicator')).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByTestId('generating-indicator')).toHaveCount(0, { timeout: 90_000 });
+  await expect(page.getByTestId('rota-status')).toContainText(/Best possible|Good, not proven best/, { timeout: 15_000 });
+  await expect(page.getByTestId('status-counts')).toContainText('0 empty Slots', { timeout: 15_000 });
+}
+
+/** Key names of the stored document, every level, arrays included. */
+function collectKeys(value: unknown, into: string[] = []): string[] {
+  if (Array.isArray(value)) {
+    for (const item of value) collectKeys(item, into);
+  } else if (value instanceof Date) {
+    // ISO strings arrive parsed; nothing to walk.
+  } else if (value !== null && typeof value === 'object') {
+    for (const [key, nested] of Object.entries(value)) {
+      into.push(key);
+      collectKeys(nested, into);
+    }
+  }
+  return into;
+}
+
+test.describe('guarantees: no network beyond the app', () => {
+  test("load, generate, import and export request only the app's own assets", async ({ page }) => {
+    test.setTimeout(300_000);
+    const requests: string[] = [];
+    page.on('request', (request) => requests.push(request.url()));
+
+    // Load + generate.
+    await seedSample(page);
+    await page.getByTestId('generate').click();
+    await waitGenerated(page);
+
+    // Export: the three downloads of a generated Draft.
+    const pdf = page.waitForEvent('download');
+    await page.getByTestId('export-pdf').click();
+    expect((await pdf).suggestedFilename()).toMatch(/-2026-04-draft\.pdf$/);
+    const excel = page.waitForEvent('download');
+    await page.getByTestId('export-excel').click();
+    await excel;
+    const html = page.waitForEvent('download');
+    await page.getByTestId('export-html').click();
+    const htmlText = await fs.readFile(await (await html).path(), 'utf8');
+    expect(htmlText).toContain('Works offline.');
+
+    // Import: the plan 007 wizard on a fresh department.
+    await page.goto('/');
+    await page.getByLabel('Name').fill('Guarantee Import Surgery');
+    await page.getByLabel('Preset').selectOption({ label: 'Saudi Arabia (SCFHS)' });
+    await page.getByRole('button', { name: 'Create department' }).click();
+    await page.getByRole('button', { name: 'Start from an existing rota' }).click();
+    await page.getByLabel('Choose one or more .xlsx or .pdf rota files').setInputFiles({
+      name: 'april-2026.xlsx',
+      mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      buffer: await makeRotaXlsx(),
+    });
+    await expect(page.getByText('2026-04: 30 days, 150 Calls')).toBeVisible();
+    await page.getByRole('button', { name: 'Continue' }).click(); // Slots
+    await page.getByRole('button', { name: 'Continue' }).click(); // Doctors
+    await page.getByRole('button', { name: 'Continue' }).click(); // Units
+    await page.getByLabel(/Attachment end for/).first().waitFor({ state: 'visible' });
+    await page.getByRole('button', { name: 'Continue' }).click();
+    await page.getByRole('button', { name: 'Confirm import' }).click();
+    await expect(page.getByText('The import was applied.')).toBeVisible();
+
+    const outside = outsideAssets(requests);
+    expect(outside, "requests beyond the app's own assets").toEqual([]);
+  });
+});
+
+test.describe('guarantees: offline', () => {
+  test('generation works on first use, offline (cold)', async ({ page, context }) => {
+    test.setTimeout(180_000);
+    await seedSample(page);
+    await context.setOffline(true);
+    await page.getByTestId('generate').click();
+    await waitGenerated(page);
+  });
+
+  test('generation works offline after one online generation (warmed)', async ({ page, context }) => {
+    test.setTimeout(180_000);
+    await seedSample(page);
+    await page.getByTestId('generate').click();
+    await waitGenerated(page);
+    await context.setOffline(true);
+    await page.getByTestId('generate').click();
+    const confirm = page.getByRole('dialog').getByRole('button', { name: 'Replace the Draft' });
+    if ((await confirm.count()) > 0) await confirm.click();
+    await waitGenerated(page);
+  });
+
+  test('the downloaded page file works offline', async ({ page, context }) => {
+    test.setTimeout(180_000);
+    await seedSample(page);
+    await page.getByTestId('generate').click();
+    await waitGenerated(page);
+    const download = page.waitForEvent('download');
+    await page.getByTestId('export-html').click();
+    const file = await download;
+    const htmlPath = await file.path();
+    const html = await fs.readFile(htmlPath, 'utf8');
+    expect(html).toContain('Works offline.');
+
+    // WebKit cannot navigate file:// while the context is offline, so every
+    // http(s) request is aborted instead — the network is simply gone.
+    let networkRequests = 0;
+    await context.route(/^https?:\/\//, (route) => {
+      networkRequests += 1;
+      void route.abort();
+    });
+    await page.goto(`file://${htmlPath}`);
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+    // The month page really is the month we exported, and it still works.
+    await expect(page.locator('body')).toContainText('APRIL 2026');
+    await expect(page.getByText('Works offline.')).toBeVisible();
+    expect(networkRequests).toBe(0);
+  });
+});
+
+test.describe('guarantees: local data and no patient fields', () => {
+  test('storage persists, reloads, restores, and no stored field is a patient-data concept', async ({ page }) => {
+    test.setTimeout(180_000);
+    await seedSample(page);
+    await waitForSaved(page);
+    await page.reload();
+    await page.goto('/');
+    await expect(page.getByRole('main').getByText('Sample department', { exact: true })).toBeVisible();
+
+    // A manual backup is the whole document; its field names are the model.
+    await page.goto('/settings');
+    const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Download backup' }).click()]);
+    const backup = JSON.parse(await fs.readFile(await download.path(), 'utf8')) as Record<string, unknown>;
+    expect(backup['app']).toBe('rota');
+    const state = backup['state'] as AppState;
+    expect(state.departments.length).toBeGreaterThan(0);
+
+    // Field-aware check: the persisted model's keys (department/doctor/rota
+    // fields) must not carry patient-data concepts. The legitimate
+    // Diagnostics page is a route, not a stored field, so it cannot trip this.
+    const keys = collectKeys(backup);
+    expect(keys).toContain('departments');
+    expect(keys).toContain('doctors');
+    expect(keys).toContain('months');
+    const concept = /patient|diagnos|mrn|medical.?record|prescri|allerg|encounter|admission|clinical.?note/i;
+    const offenders = [...new Set(keys.filter((key) => concept.test(key)))];
+    expect(offenders, 'patient-data concepts in the stored model').toEqual([]);
+
+    // Gate c: date-only fields persist as ISO calendar strings, never instants.
+    const sample = state.departments.find((r) => r.department.name === 'Sample department');
+    if (!sample) throw new Error('Sample department missing from backup');
+    expect(Object.keys(sample.months)).toContain('2026-04');
+    for (const monthKey of Object.keys(sample.months)) expect(monthKey).toMatch(/^\d{4}-\d{2}$/);
+    for (const leave of sample.leaves) {
+      expect(leave.from).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+      expect(leave.to).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    }
+  });
+});
+
+test.describe('guarantees: hygiene', () => {
+  test('the publish dialog has no ?debugBackup diagnostic', async ({ page }) => {
+    test.setTimeout(180_000);
+    await seedSample(page);
+    await page.getByTestId('generate').click();
+    await waitGenerated(page);
+    await page.goto(`/rota/2026-04?debugBackup=1`);
+    await page.getByTestId('publish').click();
+    const dialog = page.getByTestId('publish-dialog');
+    await expect(dialog).toBeVisible();
+    await expect(dialog.getByTestId('publish-debug')).toHaveCount(0);
+    await expect(dialog.getByText('A backup file will be downloaded automatically.')).toHaveText(
+      'A backup file will be downloaded automatically.',
+    );
+    await page.getByRole('button', { name: 'Cancel' }).click();
+  });
+
+  test('an imported rota creates no phantom Doctors', async ({ page }) => {
+    test.setTimeout(300_000);
+    await page.goto('/');
+    await page.getByLabel('Name').fill('Phantom Check Surgery');
+    await page.getByLabel('Preset').selectOption({ label: 'Saudi Arabia (SCFHS)' });
+    await page.getByRole('button', { name: 'Create department' }).click();
+    await page.getByRole('button', { name: 'Start from an existing rota' }).click();
+    await page.getByLabel('Choose one or more .xlsx or .pdf rota files').setInputFiles({
+      name: 'april-2026.xlsx',
+      mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      buffer: await makeRotaXlsx(),
+    });
+    await expect(page.getByText('2026-04: 30 days, 150 Calls')).toBeVisible();
+    await page.getByRole('button', { name: 'Continue' }).click();
+    await page.getByRole('button', { name: 'Continue' }).click();
+
+    // The Doctors stage is the review surface: whatever it lists is what may
+    // be created, each with its reviewed Grade — nothing else.
+    const nameInputs = page.getByLabel(/Name of /);
+    await expect(nameInputs.first()).toBeVisible();
+    const people: { name: string; grade: string }[] = [];
+    const rows = page.getByRole('table').last().getByRole('row');
+    const rowCount = await rows.count();
+    for (let i = 1; i < rowCount; i++) {
+      const row = rows.nth(i);
+      const name = (await row.getByLabel(/Name of /).inputValue()).trim();
+      const grade = await row.locator('select').first().locator('option:checked').textContent();
+      people.push({ name, grade: (grade ?? '').trim() });
+    }
+    expect(people.length).toBeGreaterThan(0);
+    expect(people.every((person) => person.grade.length > 0)).toBe(true);
+
+    await page.getByRole('button', { name: 'Continue' }).click();
+    await page.getByLabel(/Attachment end for/).first().waitFor({ state: 'visible' });
+    await page.getByRole('button', { name: 'Continue' }).click();
+    await page.getByRole('button', { name: 'Confirm import' }).click();
+    await expect(page.getByText('The import was applied.')).toBeVisible();
+
+    // The store holds exactly the reviewed people with exactly their Grades.
+    const state = await readStoredState(page);
+    const record = state.departments.find((r) => r.department.name === 'Phantom Check Surgery');
+    if (!record) throw new Error('Phantom Check Surgery not persisted');
+    const gradeName = new Map(record.department.grades.map((grade) => [grade.id, grade.name]));
+    const stored = record.department.doctors.map((doctor) => ({ name: doctor.name, grade: gradeName.get(doctor.gradeId) ?? '<missing>' }));
+    const sort = (list: { name: string; grade: string }[]) => [...list].sort((a, b) => a.name.localeCompare(b.name) || a.grade.localeCompare(b.name));
+    expect(sort(stored)).toEqual(sort(people));
+    // Every grade is a real department Grade: no invented consultant-grade entries.
+    for (const doctor of record.department.doctors) {
+      expect(gradeName.has(doctor.gradeId)).toBe(true);
+    }
+  });
+});
