@@ -5,7 +5,7 @@
  */
 import type { Call, Department, HolidayWorked, ISODate, Leave, MonthKey, OpeningTotals, Preference, StageReport, Weekday } from '@rota/engine';
 
-export const SCHEMA_VERSION = 1;
+export const SCHEMA_VERSION = 2;
 
 /** Everything the app stores. One document, saved as a whole. */
 export interface AppState {
@@ -24,7 +24,11 @@ export interface ExportLayout {
   /** Second header line, e.g. "GENERAL SURGERY ROTA". */
   title: string;
   signatures: { name: string; title: string }[];
-  includePhonesInPdf: boolean;
+  /**
+   * The only phone toggle (plan 012): phones may appear in the self-contained
+   * HTML page file, opt-in and off by default. The PDF and Excel are always
+   * phone-free; the v1 `includePhonesInPdf` was removed with schema v2.
+   */
   includePhonesInHtml: boolean;
 }
 

@@ -6,7 +6,7 @@ import { get, set } from 'idb-keyval';
 import type { Department } from '@rota/engine';
 import { defaultDepartmentRecordFields } from './factory';
 import { SCHEMA_VERSION } from './types';
-import type { AppState, DepartmentRecord } from './types';
+import type { AppState, DepartmentRecord, ExportLayout } from './types';
 
 const STORAGE_KEY = 'rota:state';
 
@@ -20,6 +20,28 @@ export class StateVersionError extends Error {
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+/**
+ * Rebuilds the export layout field by field instead of spreading it (plan
+ * 012, schema v2): a v1 document carries the removed
+ * `includePhonesInPdf` toggle, and a spread would keep it in the stored
+ * and restored data forever. Everything else is kept; anything missing
+ * falls back to the factory defaults.
+ */
+function migrateExportLayout(raw: unknown, departmentName: string): ExportLayout {
+  const layout = isRecord(raw) ? raw : {};
+  const signatures = Array.isArray(layout.signatures)
+    ? layout.signatures
+        .filter((entry) => isRecord(entry) && typeof entry.name === 'string' && typeof entry.title === 'string')
+        .map((entry) => ({ name: entry.name as string, title: entry.title as string }))
+    : [];
+  return {
+    organisation: typeof layout.organisation === 'string' ? layout.organisation : '',
+    title: typeof layout.title === 'string' ? layout.title : departmentName.toUpperCase() + ' ROTA',
+    signatures,
+    includePhonesInHtml: layout.includePhonesInHtml === true,
+  };
 }
 
 /**
@@ -40,6 +62,7 @@ function migrateDepartmentRecord(raw: unknown): DepartmentRecord {
     ...raw,
     department,
     presetId,
+    exportLayout: migrateExportLayout(raw.exportLayout, name),
   } as unknown as DepartmentRecord;
 }
 

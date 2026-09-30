@@ -33,7 +33,6 @@ export function defaultDepartmentRecordFields(name: string): Omit<DepartmentReco
       organisation: '',
       title: name.toUpperCase() + ' ROTA',
       signatures: [],
-      includePhonesInPdf: true,
       includePhonesInHtml: false,
     },
   };
