@@ -9,6 +9,7 @@ import { OpeningBalanceBanner } from '../../components/OpeningBalanceBanner';
 import { getEngine } from '../../engine/client';
 import { monthTitle, shiftMonth } from '../inputs/months';
 import { PublishControls } from '../publish/PublishControls';
+import { ShareButtons } from '../export/ShareButtons';
 import { revisionLabel } from '../../state/selectors';
 import { BreaksPanel } from './BreaksPanel';
 import { RotaGrid, type SelectedCell } from './RotaGrid';
@@ -147,6 +148,8 @@ export default function RotaScreen({ month }: { month: MonthKey }) {
       )}
 
       <PublishControls record={record} month={month} rota={rota} viewingRevision={viewingRevision} onViewRevision={setViewingRevision} />
+
+      <ShareButtons month={month} />
 
       {viewed && (
         <div role="note" className="rounded-md border border-surface-2 bg-surface-2/50 p-3 text-sm" data-testid="viewing-banner">

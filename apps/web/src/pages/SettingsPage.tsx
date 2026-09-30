@@ -4,14 +4,78 @@ import { Link } from 'react-router';
 import { t } from '../i18n';
 import { downloadBackup, parseBackup } from '../state/backup';
 import { ImportRotaLink } from '../features/import-rota/ImportRotaLink';
-import { useAppStore } from '../state/store';
-import type { AppState } from '../state/types';
+import { useActiveRecord, useAppStore } from '../state/store';
+import type { AppState, ExportLayout } from '../state/types';
 import { Button, Card, Dialog, Field } from '../ui';
+import { Checkbox } from '../features/setup/WeekdayPicker';
 
 interface PendingRestore {
   state: AppState;
   /** The backup file's own export time, from its envelope — not `state.lastBackupAt`. */
   exportedAt: string | null;
+}
+
+/**
+ * The department's export layout (plan 012): heading lines, the signature
+ * blocks, and the single HTML phone toggle — the only toggle that exists,
+ * after schema v2 removed the PDF one.
+ */
+function ExportLayoutCard() {
+  const record = useActiveRecord();
+  const updateRecord = useAppStore((s) => s.updateRecord);
+  if (!record) return null;
+  const layout = record.exportLayout;
+  const patch = (change: Partial<ExportLayout>): void => {
+    updateRecord(record.department.id, (r) => ({ ...r, exportLayout: { ...r.exportLayout, ...change } }));
+  };
+  const moveSignature = (index: number, delta: -1 | 1): void => {
+    const signatures = [...layout.signatures];
+    const [moved] = signatures.splice(index, 1);
+    signatures.splice(index + delta, 0, moved!);
+    patch({ signatures });
+  };
+  return (
+    <Card className="flex flex-col gap-3" data-testid="export-layout">
+      <h3 className="text-lg font-medium">{t('settings.export.heading')}</h3>
+      <div className="flex flex-wrap gap-3">
+        <Field label={t('settings.export.organisation')} value={layout.organisation} data-testid="export-organisation" onChange={(e) => patch({ organisation: e.target.value })} />
+        <Field label={t('settings.export.title')} value={layout.title} data-testid="export-title" onChange={(e) => patch({ title: e.target.value })} />
+      </div>
+      <div className="flex flex-col gap-2">
+        <p className="text-sm font-medium text-text">{t('settings.export.signatures')}</p>
+        {layout.signatures.map((signature, index) => (
+          <div key={index} className="flex flex-wrap items-end gap-2" data-testid={`signature-${index}`}>
+            <Field label={t('settings.export.signatureName')} value={signature.name} data-testid={`signature-name-${index}`} onChange={(e) => patch({ signatures: layout.signatures.map((s, i) => (i === index ? { ...s, name: e.target.value } : s)) })} />
+            <Field label={t('settings.export.signatureTitle')} value={signature.title} data-testid={`signature-title-${index}`} onChange={(e) => patch({ signatures: layout.signatures.map((s, i) => (i === index ? { ...s, title: e.target.value } : s)) })} />
+            <Button variant="secondary" data-testid={`signature-up-${index}`} disabled={index === 0} aria-label={t('settings.export.moveUp')} onClick={() => moveSignature(index, -1)}>
+              ↑
+            </Button>
+            <Button variant="secondary" data-testid={`signature-down-${index}`} disabled={index === layout.signatures.length - 1} aria-label={t('settings.export.moveDown')} onClick={() => moveSignature(index, 1)}>
+              ↓
+            </Button>
+            <Button
+              variant="danger"
+              data-testid={`signature-remove-${index}`}
+              onClick={() => patch({ signatures: layout.signatures.filter((_, i) => i !== index) })}
+            >
+              {t('settings.export.remove')}
+            </Button>
+          </div>
+        ))}
+        <div>
+          <Button variant="secondary" data-testid="signature-add" onClick={() => patch({ signatures: [...layout.signatures, { name: '', title: '' }] })}>
+            {t('settings.export.addSignature')}
+          </Button>
+        </div>
+      </div>
+      <div className="flex flex-col gap-1">
+        <span data-testid="export-phones">
+          <Checkbox label={t('settings.export.phones')} checked={layout.includePhonesInHtml} onChange={(on) => patch({ includePhonesInHtml: on })} />
+        </span>
+        <p className="text-xs text-muted">{t('settings.export.phonesWarning')}</p>
+      </div>
+    </Card>
+  );
 }
 
 export function SettingsPage() {
@@ -56,6 +120,8 @@ export function SettingsPage() {
           {restoreError && <p className="text-sm text-hard">{t('settings.restore.error', { message: restoreError })}</p>}
         </div>
       </Card>
+
+      <ExportLayoutCard />
 
       <div className="flex flex-col gap-2">
         <ImportRotaLink />
