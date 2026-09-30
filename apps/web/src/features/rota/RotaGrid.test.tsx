@@ -35,7 +35,7 @@ function validationWith(breaks: RuleBreak[]): ValidationResult {
 
 function renderGrid(department: DepartmentRecord['department'], calls: Call[] = [], breaks: RuleBreak[] = [], onSelect = vi.fn(), pinned: Call[] = []) {
   const record = recordWith(department, { [MONTH]: { month: MONTH, draft: calls, pinned, revisions: [] } });
-  render(<RotaGrid record={record} month={MONTH} calls={calls} validation={validationWith(breaks)} selected={null} onSelect={onSelect} />);
+  render(<RotaGrid record={record} month={MONTH} calls={calls} pinned={pinned} validation={validationWith(breaks)} selected={null} onSelect={onSelect} />);
   return onSelect;
 }
 

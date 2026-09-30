@@ -13,6 +13,8 @@ interface RotaGridProps {
   record: DepartmentRecord;
   month: MonthKey;
   calls: Call[];
+  /** The Pins shown on cells (the working Draft's Pins; none on a read-only published month). */
+  pinned: Call[];
   /** The live ValidationResult; null while nothing has been checked yet. */
   validation: { breaks: RuleBreak[]; empty: EmptySlot[] } | null;
   selected: SelectedCell | null;
@@ -49,7 +51,7 @@ function breakLabelParts(breaks: RuleBreak[]): string[] {
  * break information in its accessible label; clicking selects the cell for
  * the side panel.
  */
-export function RotaGrid({ record, month, calls, validation, selected, onSelect }: RotaGridProps) {
+export function RotaGrid({ record, month, calls, pinned, validation, selected, onSelect }: RotaGridProps) {
   const dept = record.department;
   const dates = monthDates(month);
 
@@ -101,7 +103,7 @@ export function RotaGrid({ record, month, calls, validation, selected, onSelect 
                 }
                 const holder = calls.find((c) => c.date === date && c.slotId === slot.id);
                 const doctor = holder ? dept.doctors.find((d) => d.id === holder.doctorId) : undefined;
-                const isPinned = !!holder && record.months[month]?.pinned.some((p) => p.date === date && p.slotId === slot.id);
+                const isPinned = !!holder && pinned.some((p) => p.date === date && p.slotId === slot.id);
                 const cellBreaks = breaksConcerning(validation?.breaks ?? [], date, slot.id, holder?.doctorId);
                 const isSelected = selected?.date === date && selected.slotId === slot.id;
                 const label = [

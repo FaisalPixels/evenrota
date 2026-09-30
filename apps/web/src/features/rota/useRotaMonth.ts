@@ -3,7 +3,7 @@ import type { Call, GenerateResult, ISODate, MonthKey, MonthInput, ValidationRes
 import { getEngine } from '../../engine/client';
 import { t } from '../../i18n';
 import { emptyMonth } from '../../state/factory';
-import { isPublished, monthInput } from '../../state/selectors';
+import { isPublished, latestCalls, monthInput } from '../../state/selectors';
 import { useActiveDepartmentId, useActiveRecord, useAppStore } from '../../state/store';
 import type { DepartmentRecord, MonthRecord } from '../../state/types';
 
@@ -219,8 +219,12 @@ export function useRotaMonth(month: MonthKey): RotaMonthState {
     persistMonth((m) => ({ ...m, draft: snapshot.draft, pinned: snapshot.pinned }));
   }
 
+  // Live validation runs on the Calls the editor shows: the Draft while
+  // unpublished, the latest Revision once published (read-only until 011).
+  const shownCalls = published ? latestCalls(monthRecord) : monthRecord.draft;
+
   // Live validation: 150 ms after every Draft (or month) change, and on first load.
-  const draft = monthRecord.draft;
+  const draft = shownCalls;
   useEffect(() => {
     if (!record || !recordId) return;
     const epoch = ++validationEpoch.current;
@@ -259,8 +263,8 @@ export function useRotaMonth(month: MonthKey): RotaMonthState {
     record: record ?? null,
     monthRecord,
     published,
-    calls: monthRecord.draft,
-    pinned: monthRecord.pinned,
+    calls: shownCalls,
+    pinned: published ? [] : monthRecord.pinned,
     validation,
     validating,
     validationError,

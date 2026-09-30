@@ -615,6 +615,7 @@ export const en = {
 
   'rota.month.prev': 'Previous month',
   'rota.month.next': 'Next month',
+  'rota.loading': 'Loading the Rota editor…',
   'rota.publishedReadOnly': 'This month is published, so it is read-only.',
   'rota.publishedNotice': 'This Rota is published and read-only. Making changes and Revisions arrive with publishing.',
   'rota.goToInputs': 'Monthly Inputs',
