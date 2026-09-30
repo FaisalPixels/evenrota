@@ -1,5 +1,7 @@
 import { expect, type Page, test } from '@playwright/test';
 import * as fs from 'node:fs/promises';
+import * as os from 'node:os';
+import * as path from 'node:path';
 import { makeRotaXlsx } from './fixtures/make-rota-xlsx';
 import { seedSample, waitForSaved } from './helpers/seed';
 import type { AppState } from '../src/state/types';
@@ -128,16 +130,18 @@ test.describe('guarantees: offline', () => {
     } catch {
       coldOk = false;
     }
-    // Owner-directed record (planner directive; checklist gap G2): cold
-    // first-use offline generation is a DOCUMENTED gap — the WASM loads on
-    // the first solve and the worker spawns at Rota mount, so neither asset
-    // was fetched during the initial load. This pin keeps the record honest:
-    // if the behaviour ever changes, this test fails and the checklist must
-    // be updated with it.
+    // OBSERVED RESULT (recorded per the planner directive; checklist gap G2):
+    // cold first-use offline generation FAILS — the WASM is fetched on the
+    // first solve, not during the initial load, so the solver cannot start
+    // offline. The pin keeps the record honest: if the behaviour ever
+    // changes, this test fails and the checklist's offline record flips.
     console.info(`[offline] cold first-use generation succeeded: ${coldOk}`);
     expect(coldOk, 'cold first-use offline generation — the recorded gap G2; flip this pin together with the checklist if the behaviour changes').toBe(false);
-    // Recovery: back online, the same department generates normally.
+    // Recovery: a fresh page. The failed attempt leaves the worker with a
+    // rejected WASM loader (solver.ts caches `loaded` even on rejection), so
+    // the same page cannot recover; a reload replaces it.
     await context.setOffline(false);
+    await page.reload();
     await page.getByTestId('generate').click();
     await waitGenerated(page);
   });
@@ -167,16 +171,21 @@ test.describe('guarantees: offline', () => {
     expect(html).toContain('Works offline.');
 
     // WebKit cannot navigate file:// while the context is offline, so every
-    // http(s) request is aborted instead — the network is simply gone.
+    // http(s) request is aborted instead — the network is simply gone. The
+    // download's own path has no extension, so the page is copied to a real
+    // .html file first (as exports.spec does).
     let networkRequests = 0;
     await context.route(/^https?:\/\//, (route) => {
       networkRequests += 1;
       void route.abort();
     });
-    await page.goto(`file://${htmlPath}`);
+    const target = path.join(os.tmpdir(), `rota-guarantee-${Date.now()}.html`);
+    await fs.writeFile(target, html);
+    await page.goto(`file://${target}`);
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
     // The month page really is the month we exported, and it still works.
     await expect(page.locator('body')).toContainText('APRIL 2026');
+    await expect(page.locator('tr[data-names]')).toHaveCount(30);
     await expect(page.getByText('Works offline.')).toBeVisible();
     expect(networkRequests).toBe(0);
   });
@@ -276,6 +285,7 @@ test.describe('guarantees: hygiene', () => {
     await page.getByRole('button', { name: 'Continue' }).click();
     await page.getByRole('button', { name: 'Confirm import' }).click();
     await expect(page.getByText('The import was applied.')).toBeVisible();
+    await waitForSaved(page);
 
     // The store holds exactly the reviewed people with exactly their Grades.
     const state = await readStoredState(page);

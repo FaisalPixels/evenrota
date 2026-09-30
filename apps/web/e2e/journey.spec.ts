@@ -452,6 +452,7 @@ async function runJourney({ page }: { page: Page }): Promise<void> {
   expect(secondMonth.revisions[1]!.number).toBe(1);
   expect(secondMonth.revisions[1]!.changes.filter((c) => c.kind === 'cover')).toHaveLength(1);
   expect(secondMonth.draft).toEqual(secondMonth.revisions[1]!.calls);
+  await waitForSaved(page);
 
   // ── Step 14: Share — the three exports carry real content.
   // After the 1st revise, exports carry the revision label, not "published".
@@ -486,6 +487,7 @@ async function runJourney({ page }: { page: Page }): Promise<void> {
   const htmlText = (await readDownload(html)).toString('utf8');
   expect(htmlText).toContain(`${MONTH_UPPER} ${FY}`);
   expect(htmlText).toContain('Works offline.');
+  await waitForSaved(page);
 
   // ── Step 15: Fairness — no Calls cell is marked hard.
   await page.goto(`/fairness/${FIRST}`);
@@ -496,14 +498,17 @@ async function runJourney({ page }: { page: Page }): Promise<void> {
 
   // ── Step 16: Compare — the engine covers the month too.
   await page.goto(`/compare/${FIRST}`);
-  await expect(page.getByTestId('compare-using')).toHaveText('Real side: Published');
+  // The month is on its 1st revise, so the real side is that revision's Calls.
+  await expect(page.getByTestId('compare-using')).toHaveText('Real side: 1st revise');
   await expect(page.getByTestId('compare-real-empty')).toHaveText('0');
   await page.getByTestId('compare-run').click();
   await expect(page.getByTestId('compare-engine-meta')).toBeVisible({ timeout: 120_000 });
   await expect(page.getByTestId('compare-engine-empty')).toHaveText('0');
   await expect(page.getByTestId('compare-differences-summary')).toContainText(/cells are the same; \d+ differ/);
+  await waitForSaved(page);
 
   // ── Step 17: Settings — backup → delete → restore brings everything back.
+  await waitForSaved(page);
   await page.goto('/settings');
   const [backupDownload] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Download backup' }).click()]);
   const manualBackup = await readBackup(backupDownload);
@@ -520,6 +525,7 @@ async function runJourney({ page }: { page: Page }): Promise<void> {
   await page.getByLabel('Backup file').setInputFiles(await backupDownload.path());
   await page.getByRole('dialog').getByRole('button', { name: 'Restore' }).click();
   await waitForSaved(page);
+  await page.goto('/');
   await expect(page.getByRole('main').getByText(DEPARTMENT, { exact: true })).toHaveCount(1);
 
   // The department, its Calls and its "1st revise" Revision came back.
