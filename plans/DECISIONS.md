@@ -84,3 +84,10 @@ appended below with the same fields.
 - **Execution:** mirrored-clone rehearsal first (real gate: 0 hits; tip tree identical), then one pass on this repository; commit-map retained at .git/filter-repo/ (179 commits) and the SHAs quoted in reports 008–010 and CHECKPOINT-010 refreshed through it.
 - **Proof:** check:privacy → 0 hits; check:privacy -- --history → 0 hits across 96,728 history lines; metadata occurrences (exempt): 534. Never pushed.
 - **Affected plans:** 008–010 report SHA references; the FINAL review's --history gate.
+
+## 10. Plan 011 closed with the real-Safari sub-gate deferred (owner record)
+
+- **Date:** 2026-09-30
+- **Question:** plan 011's gate e requires a real Safari publish + backup download. Three owner-supervised attempts hit Safari Developer-toggle walls and the manual attempt exposed a real defect: the backup serialised an empty pre-hydration store (207-byte shell). Continue the run without further interactive rounds?
+- **Answer:** Yes — the owner directed the run to continue ("continue building everything, I will review the code after you finish"). The defect is root-caused and fixed on plan 011's branch (downloadBackup refuses pre-hydration/department-less stores; publish aborts with a clear alert before any state change; revocation window widened; failing-before unit tests; a cold-boot E2E journey reproduces the Safari condition; 60/60 Chromium+WebKit). The real-Safari sub-gate is recorded BLOCKED with the full evidence trail in plans/reports/011.md and is re-attempted at the final review per master §7. The ?debugBackup=1 readout stays for that review and is removed before it.
+- **Affected plans:** 011 (gate e), 015 (final review re-checks Safari), FINAL.md.
