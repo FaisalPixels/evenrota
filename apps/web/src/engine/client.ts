@@ -1,4 +1,4 @@
-import type { Call, GenerateInput, GenerateResult, ISODate, ValidateInput, ValidationResult, WhatWouldItTake } from '@rota/engine';
+import type { Call, CandidateNote, GenerateInput, GenerateResult, ISODate, ValidateInput, ValidationResult, WhatWouldItTake } from '@rota/engine';
 import type { EngineRequest, EngineResponse } from './protocol';
 
 /**
@@ -11,6 +11,7 @@ export interface EngineClient {
   generate(input: GenerateInput): Promise<GenerateResult>;
   validate(input: ValidateInput): Promise<ValidationResult>;
   whatWouldItTake(input: GenerateInput, current: Call[], date: ISODate, slotId: string): Promise<WhatWouldItTake>;
+  candidates(input: ValidateInput, date: ISODate, slotId: string): Promise<CandidateNote[]>;
   /** Stops any running solve: pending promises reject with Error('cancelled'); a fresh worker starts. */
   cancel(): void;
 }
@@ -76,6 +77,10 @@ class WorkerEngineClient implements EngineClient {
 
   whatWouldItTake(input: GenerateInput, current: Call[], date: ISODate, slotId: string): Promise<WhatWouldItTake> {
     return this.send({ id: this.nextId++, kind: 'whatWouldItTake', input, current, date, slotId });
+  }
+
+  candidates(input: ValidateInput, date: ISODate, slotId: string): Promise<CandidateNote[]> {
+    return this.send({ id: this.nextId++, kind: 'candidates', input, date, slotId });
   }
 
   cancel(): void {

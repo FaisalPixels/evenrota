@@ -3,7 +3,7 @@ export * from './dates';
 export { RULES, defaultRuleSettings, type RuleInfo } from './rules';
 export { saudiScfhsPreset, genericPreset, type Preset } from './presets';
 export { generate, whatWouldItTake } from './generate';
-export { validateRota } from './validate';
+export { validateRota, slotCandidates } from './validate';
 export { checkDepartment } from './check';
 export { createHighsSolver, defaultSolver, type Solver, type SolveOptions, type SolveOutcome, type HighsInit } from './solver';
 export { LinearModel, writeLP, type Term, type Row } from './lp';

@@ -39,6 +39,7 @@ function fakeEngine(baseline: ValidationResult, proposed: ValidationResult): Eng
     generate: vi.fn(),
     validate: vi.fn((input: ValidateInput) => Promise.resolve(input.dayOffRequests?.some((d) => d.status === 'approved') ? proposed : baseline)),
     whatWouldItTake: vi.fn(),
+    candidates: vi.fn(),
     cancel: vi.fn(),
   };
 }
