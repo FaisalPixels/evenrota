@@ -2,7 +2,7 @@ import { useState } from 'react';
 import type { MonthKey } from '@rota/engine';
 import { latestCalls, revisionLabel } from '../../state/selectors';
 import type { DepartmentRecord } from '../../state/types';
-import { downloadBackup } from '../../state/backup';
+import { downloadBackup, serialiseBackup } from '../../state/backup';
 import { useAppStore } from '../../state/store';
 import { t } from '../../i18n';
 import { Button, Dialog } from '../../ui';
@@ -36,6 +36,7 @@ export function PublishDialog({ record, month, rota, open, onClose }: PublishDia
   const [blocked, setBlocked] = useState(false);
   /** Owner-machine diagnostic for the Safari backup investigation: counts only, shown with ?debugBackup in the URL. */
   const debugReadout = typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('debugBackup');
+  const [debugResult, setDebugResult] = useState<string | null>(null);
 
   if (!open) return null;
   const m = rota.monthRecord;
@@ -56,24 +57,33 @@ export function PublishDialog({ record, month, rota, open, onClose }: PublishDia
    * click refuses with a clear message instead.
    */
   function confirm(): void {
-    const downloaded = safePublishDownload();
-    if (!downloaded) {
+    const result = safePublishDownload();
+    if (debugReadout) {
+      const { status, state } = useAppStore.getState();
+      setDebugResult(
+        `returned: ${result.ok ? 'true' : 'false'} · bytes: ${result.bytes} · status: ${status} · departments: ${state.departments.length}`,
+      );
+    }
+    if (!result.ok) {
       setBlocked(true);
       return;
     }
     rota.kindOverrides.clear();
     setNote('');
-    onClose();
+    // In a debug session the dialog stays open so the readout line stays readable.
+    if (!debugReadout) onClose();
   }
 
-  function safePublishDownload(): boolean {
-    if (useAppStore.getState().status !== 'ready') return false;
+  function safePublishDownload(): { ok: boolean; bytes: number } {
+    if (useAppStore.getState().status !== 'ready') return { ok: false, bytes: 0 };
     const now = new Date().toISOString();
     updateRecord(record.department.id, (r) => ({
       ...r,
       months: { ...r.months, [month]: publish(rota.monthRecord, now, note.trim() || undefined, rota.kindOverrides) },
     }));
-    return downloadBackup('publish', { expectDepartmentId: record.department.id });
+    // Debug measurement only: the payload exactly as downloadBackup serialises it.
+    const bytes = debugReadout ? new Blob([serialiseBackup(useAppStore.getState().state)]).size : 0;
+    return { ok: downloadBackup('publish', { expectDepartmentId: record.department.id }), bytes };
   }
 
   return (
@@ -119,6 +129,11 @@ export function PublishDialog({ record, month, rota, open, onClose }: PublishDia
         {blocked && (
           <p role="alert" className="rounded-md bg-hard/10 p-2 text-sm text-hard" data-testid="publish-blocked">
             {t('publish.dialog.blocked')}
+          </p>
+        )}
+        {debugReadout && (
+          <p className="rounded-md bg-surface-2/60 p-2 font-mono text-xs" data-testid="publish-debug">
+            {debugResult ?? 'waiting for Confirm — press Publish in this dialog'}
           </p>
         )}
 
