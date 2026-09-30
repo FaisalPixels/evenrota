@@ -1,6 +1,7 @@
 import { set } from 'idb-keyval';
 import { describe, expect, it } from 'vitest';
 import { newDepartmentRecord } from './factory';
+import { parseBackup } from './backup';
 import { loadState, migrate, saveState, StateVersionError } from './persistence';
 import { SCHEMA_VERSION } from './types';
 import type { AppState } from './types';
@@ -8,6 +9,12 @@ import type { AppState } from './types';
 function stateWith(...names: string[]): AppState {
   const departments = names.map((n) => newDepartmentRecord(n, 'saudi-scfhs'));
   return { schemaVersion: SCHEMA_VERSION, departments, activeDepartmentId: departments[0]?.department.id ?? null, lastBackupAt: null };
+}
+
+/** A v1-shaped department record: today's data plus whatever export layout an old document carried. */
+function v1Record(layout: Record<string, unknown>): { record: Record<string, unknown>; departmentId: string } {
+  const record = newDepartmentRecord('Surgery', 'generic');
+  return { record: { ...record, exportLayout: layout }, departmentId: record.department.id };
 }
 
 describe('IndexedDB persistence', () => {
@@ -37,6 +44,63 @@ describe('migrate', () => {
     const record = newDepartmentRecord('Surgery', 'generic');
     const migrated = migrate({ schemaVersion: 1, departments: [record], activeDepartmentId: null, lastBackupAt: null });
     expect(migrated.departments[0]!.department).toEqual(record.department);
+  });
+
+  // Schema v2 (plan 012): the removed `includePhonesInPdf` toggle must not
+  // survive in stored data, however it got there — a spread would keep it.
+  it('reconstructs a v1 export layout without the removed PDF toggle', () => {
+    const { record } = v1Record({
+      organisation: 'DAMMAM HEALTH NETWORK',
+      title: 'GENERAL SURGERY ROTA',
+      signatures: [{ name: 'Dr. A. B. Sample', title: 'Chairman' }, { not: 'a signature' }, 'junk'],
+      includePhonesInPdf: true,
+      includePhonesInHtml: true,
+    });
+    const migrated = migrate({ schemaVersion: 1, departments: [record], activeDepartmentId: null, lastBackupAt: null });
+    const layout = migrated.departments[0]!.exportLayout;
+    expect('includePhonesInPdf' in layout).toBe(false);
+    expect(layout.organisation).toBe('DAMMAM HEALTH NETWORK');
+    expect(layout.title).toBe('GENERAL SURGERY ROTA');
+    expect(layout.signatures).toEqual([{ name: 'Dr. A. B. Sample', title: 'Chairman' }]);
+    expect(layout.includePhonesInHtml).toBe(true);
+  });
+
+  it('reconstructs the export layout defaults when a v1 record has none', () => {
+    const { record } = v1Record({ includePhonesInPdf: true });
+    delete record.exportLayout;
+    const migrated = migrate({ schemaVersion: 1, departments: [record], activeDepartmentId: null, lastBackupAt: null });
+    expect(migrated.departments[0]!.exportLayout).toEqual({ organisation: '', title: 'SURGERY ROTA', signatures: [], includePhonesInHtml: false });
+  });
+
+  it('loads a v1 document from IndexedDB without the removed field', async () => {
+    const { record } = v1Record({ includePhonesInPdf: true });
+    await set('rota:state', { schemaVersion: 1, departments: [record], activeDepartmentId: null, lastBackupAt: null });
+    const loaded = await loadState();
+    expect(loaded!.schemaVersion).toBe(SCHEMA_VERSION);
+    expect('includePhonesInPdf' in loaded!.departments[0]!.exportLayout).toBe(false);
+    expect(loaded!.departments[0]!.exportLayout.title).toBe('SURGERY ROTA');
+  });
+
+  it('restores a v1 backup without the removed field, everything else preserved', () => {
+    const { record, departmentId } = v1Record({
+      organisation: 'DAMMAM HEALTH NETWORK',
+      title: 'GENERAL SURGERY ROTA',
+      signatures: [{ name: 'Dr. A. B. Sample', title: 'Chairman' }],
+      includePhonesInPdf: true,
+      includePhonesInHtml: true,
+    });
+    const backup = JSON.stringify({ app: 'rota', schemaVersion: 1, exportedAt: '2026-05-01T10:00:00Z', state: { schemaVersion: 1, departments: [record], activeDepartmentId: departmentId, lastBackupAt: null } });
+    const state = parseBackup(backup);
+    expect(state.schemaVersion).toBe(SCHEMA_VERSION);
+    expect('includePhonesInPdf' in state.departments[0]!.exportLayout).toBe(false);
+    expect(state.departments[0]!.exportLayout).toEqual({
+      organisation: 'DAMMAM HEALTH NETWORK',
+      title: 'GENERAL SURGERY ROTA',
+      signatures: [{ name: 'Dr. A. B. Sample', title: 'Chairman' }],
+      includePhonesInHtml: true,
+    });
+    expect(state.departments[0]!.months).toEqual({});
+    expect(state.activeDepartmentId).toBe(departmentId);
   });
 
   it('rejects things that are not app-state documents', () => {

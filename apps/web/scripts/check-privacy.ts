@@ -14,7 +14,7 @@
  */
 import { buildDictionary, MissingInputsError, type DictionaryWithProvenance } from './privacy/sources';
 import { formatReport } from './privacy/matcher';
-import { repoRoot, scanRepo, type ScanMode } from './privacy/scan';
+import { repoRoot, scanRepo, UnhandledBinaryError, type ScanMode } from './privacy/scan';
 
 function parseArgs(argv: string[]): { mode: ScanMode; ref?: string } {
   let mode: ScanMode = 'worktree';
@@ -71,6 +71,12 @@ async function main(): Promise<number> {
     console.log(`metadata occurrences (exempt): ${metadataOccurrences}`);
     return hits.length === 0 ? 0 : 1;
   } catch (error) {
+    if (error instanceof UnhandledBinaryError) {
+      // Loud and specific: a committed binary the dictionary cannot see is
+      // a hard stop (exit 2), never a silent pass.
+      console.error(`check:privacy cannot run: ${error.message}`);
+      return 2;
+    }
     console.error(`check:privacy cannot run: scan failed (${error instanceof Error ? error.message : error})`);
     return 2;
   }

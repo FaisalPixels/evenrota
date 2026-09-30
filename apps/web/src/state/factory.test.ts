@@ -11,7 +11,6 @@ describe('newDepartmentRecord', () => {
     expect(r.department.academicDay).toEqual({ weekday: 4, start: '12:00', end: '15:00' });
     expect(r.requestCapPerMonth).toBe(2);
     expect(r.exportLayout.includePhonesInHtml).toBe(false);
-    expect(r.exportLayout.includePhonesInPdf).toBe(true);
     expect(r.exportLayout.title).toBe('GENERAL SURGERY ROTA');
   });
 

@@ -1,0 +1,7 @@
+Droid Naskh+Serif regular/bold, vendored from
+https://github.com/lrkrol/Droid-Naskh-Serif at commit c14bc100f007d467433c643958ca58f83fbd4311
+(files DroidNaskhSerif-Regular.ttf, DroidNaskhSerif-Bold.ttf, docs/LICENSE.txt).
+Licence: Apache-2.0 (see LICENSE.txt).
+SHA-256:
+967f7812effe0cc3284effeef244fa14b0e9861c0c7e80176beafe809f92264c  DroidNaskhSerif-Regular.ttf
+f92a71d8062e259ec316fe9163ffaa7be84d52255b217f8eb5e35dacd8d543a3  DroidNaskhSerif-Bold.ttf
