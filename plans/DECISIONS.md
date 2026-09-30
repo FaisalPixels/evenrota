@@ -99,6 +99,18 @@ appended below with the same fields.
 - **Answer (planner, grounded in §6's intent):** binary assets are skipped ONLY when they are vendored font paths whose SHA-256 matches the checksum records those directories ship; ANY other tracked binary fails the scan with exit 2 naming the path (loud, never silent). The --history/--ref scans are unchanged and continue to cover everything. Recorded in plans/reports/012.md and tested in scripts/privacy/binary-policy.test.ts.
 - **Affected plans:** 012 (gate f), all later plans' gate f.
 
+## 12. Plan 014 placeholder-session entry STOP: the imported department holds consultant-grade people the fixture does not model as consultants (builder STOP, routed to the owner)
+
+- **Date:** 2026-09-30
+- **Question:** plan 014 Step 4.2 requires transferring the fixture's placeholder OR Days and OPD sessions to **every** consultant of the imported department, matched through the git-ignored mapping, with a STOP if any consultant is unmatched. The imported department has consultant-grade doctors the mapping cannot match — proceed how?
+- **Observed evidence (counts only, from the actual wizard import and the local development store):**
+  - The April–June import through the actual wizard ("Start scheduling in" April 2026) stores 455 Calls across 5 Slots (91 Calls per Slot), all three months as imported Published Rotas.
+  - The imported department holds **27 consultant-grade doctors**; the fixture models **12 consultants** (all present in the git-ignored mapping), 3 of whom are excluded from every Slot in the fixture.
+  - Exactly **9 consultants hold included Calls** in the imported months (455 Calls live entirely under those 9); **all 9 matched and received their placeholder sessions**. One further consultant identity resolves only through the mapping's recorded alias evidence (**10 updated** in total).
+  - **17 unmatched consultants** remain: **15 are fixture NON-consultants** (senior/junior residents in the fixture) who hold **zero** imported Calls — they appear in the files outside the included Call Slots — and **2 names appear nowhere in the mapping** (neither canonical nor recorded alias forms). No consultant was matched twice.
+- **Action taken:** the plan's STOP was honoured; **Step 4.3 (the comparisons) was NOT run**, because Step 4.3 is defined "using those placeholder sessions", and a comparison without them would not be the prescribed evidence. Plans/reports/014.md records STATUS STOPPED with Steps 1–3 complete.
+- **Question for the owner:** choose one — (a) narrow the Step 4.2 scope to consultants who hold included Calls (already 100% matched) and re-run the Step 4.3 comparisons; (b) extend the git-ignored mapping with the 2 unknown names and a consultant/non-consultant distinction for file-listed people; or (c) narrow the import wizard's People collection so file-listed non-Call people do not become consultant-grade Doctors (touches plans 007/017 scope).
+- **Affected plans:** 014 (gate e, Step 4), possibly 007/017 if (c) is chosen.
 ## 13. Plan 014 placeholder-session scope resolved (planner decision under the owner's standing directive)
 
 - **Date:** 2026-09-30

@@ -1,0 +1,166 @@
+import { describe, expect, it } from 'vitest';
+import type { Call, Department, EmptySlot, FairnessRow, RuleBreak, ValidationResult } from '@rota/engine';
+import { defaultRuleSettings } from '@rota/engine';
+import { rotaMetrics } from './metrics';
+
+const GRADES = [
+  { id: 'consultant', name: 'Consultant', isResident: false },
+  { id: 'junior', name: 'Junior', isResident: true },
+];
+
+const SLOTS = [
+  { id: 'cons', name: 'Consultant', gradeIds: ['consultant'], hours: { weekday: { start: '07:00', hours: 24 } } },
+  { id: 'ward', name: 'Junior Ward', gradeIds: ['junior'], hours: { weekday: { start: '07:00', hours: 24 } }, balanceGroup: 'jr' },
+  { id: 'er', name: 'Junior ER', gradeIds: ['junior'], hours: { weekday: { start: '07:00', hours: 24 } }, balanceGroup: 'jr' },
+  { id: 'nf', name: 'Night Float', gradeIds: ['junior'], hours: { weekday: { start: '21:00', hours: 12 } }, nightFloat: { blockLength: 7 } },
+  { id: 'helper', name: 'Day helper', gradeIds: ['junior'], hours: { weekday: { start: '08:00', hours: 4 } }, countsAsCall: false },
+];
+
+function dept(overrides: Partial<Department> = {}): Department {
+  return {
+    id: 'dept',
+    name: 'Metrics Test Department',
+    weekendDays: [5, 6],
+    trainingYearStartMonth: 10,
+    grades: GRADES,
+    units: [],
+    doctors: [],
+    attachments: [],
+    slots: SLOTS,
+    holidays: [],
+    rules: defaultRuleSettings(),
+    ...overrides,
+  };
+}
+
+function row(partial: Partial<FairnessRow> & { doctorId: string }): FairnessRow {
+  return {
+    doctorName: partial.doctorId,
+    gradeId: 'junior',
+    total: 0,
+    weekend: 0,
+    holiday: 0,
+    priorTotal: 0,
+    priorWeekend: 0,
+    priorHoliday: 0,
+    targetTotal: 7.5,
+    bySlot: {},
+    availableDays: 30,
+    ...partial,
+  };
+}
+
+function result(partial: Partial<ValidationResult> = {}): ValidationResult {
+  return { breaks: [], empty: [], fairness: [], strictCost: 0, softCost: 0, ...partial };
+}
+
+function breakOf(ruleId: RuleBreak['ruleId'], strength: RuleBreak['strength']): RuleBreak {
+  return { ruleId, strength, cost: 1, dates: ['2026-04-01'], slotIds: ['ward'], message: 'break' };
+}
+
+function emptySlot(date: string, slotId: string): EmptySlot {
+  return { date, slotId, message: 'empty', candidates: [] };
+}
+
+const call = (doctorId: string, date: string, slotId: string): Call => ({ doctorId, date, slotId });
+
+describe('rotaMetrics', () => {
+  it('gives one min–max range per Grade over eligible Doctors only (availableDays > 0)', () => {
+    const v = result({
+      fairness: [
+        row({ doctorId: 'c1', gradeId: 'consultant', total: 9, weekend: 2, availableDays: 26 }),
+        row({ doctorId: 'c2', gradeId: 'consultant', total: 4, weekend: 1, availableDays: 30 }),
+        // Junior Zero is not eligible: their counts must not enter the range.
+        row({ doctorId: 'j3', gradeId: 'junior', total: 12, weekend: 4, availableDays: 0 }),
+        row({ doctorId: 'j1', total: 8, weekend: 1 }),
+        row({ doctorId: 'j2', total: 7, weekend: 1 }),
+      ],
+    });
+    const m = rotaMetrics(dept(), v, []);
+    expect(m.callsRange.consultant).toEqual([4, 9]);
+    expect(m.callsRange.junior).toEqual([7, 8]);
+    expect(m.weekendsRange.consultant).toEqual([1, 2]);
+    expect(m.weekendsRange.junior).toEqual([1, 1]);
+  });
+
+  it('gives an empty eligible Grade no entry at all — a dash at presentation, never an invented 0–0', () => {
+    const v = result({
+      fairness: [
+        row({ doctorId: 'c1', gradeId: 'consultant', total: 5, weekend: 1 }),
+        // Every junior is out this month (Leave): no eligible doctor remains.
+        row({ doctorId: 'j1', total: 0, weekend: 0, availableDays: 0 }),
+      ],
+    });
+    const m = rotaMetrics(dept(), v, []);
+    expect(m.callsRange.consultant).toEqual([5, 5]);
+    expect(m.callsRange.junior).toBeUndefined();
+    expect(m.weekendsRange.junior).toBeUndefined();
+  });
+
+  it('computes each balance-group gap as the widest per-Doctor spread across the group’s Slots (5 vs 2 → 3)', () => {
+    const v = result({
+      fairness: [
+        // Junior Joe: Ward 5 vs ER 2 → spread 3, the widest.
+        row({ doctorId: 'j2', bySlot: { ward: 5, er: 2 } }),
+        // Junior Jade is even: 1 vs 1 → 0.
+        row({ doctorId: 'j1', bySlot: { ward: 1, er: 1 } }),
+        // A Slot the engine omitted from bySlot counts 0: Ward 2, ER 0 → 2.
+        row({ doctorId: 'j3', bySlot: { ward: 2 } }),
+      ],
+    });
+    const m = rotaMetrics(dept(), v, []);
+    expect(m.balanceGap.jr).toBe(3);
+  });
+
+  it('counts Hard and Strict breaks per rule and never Soft', () => {
+    const v = result({
+      breaks: [breakOf('orDay', 'hard'), breakOf('orDay', 'hard'), breakOf('callGap', 'strict'), breakOf('balance', 'soft')],
+      strictCost: 12.5,
+      empty: [emptySlot('2026-04-02', 'ward'), emptySlot('2026-04-03', 'ward')],
+    });
+    const m = rotaMetrics(dept(), v, []);
+    expect(m.breaksByRule).toEqual({ 'hard:orDay': 2, 'strict:callGap': 1 });
+    expect(m.empty).toBe(2);
+    // strictCost is the engine's authoritative value, passed through untouched.
+    expect(m.strictCost).toBe(12.5);
+  });
+
+  it('ignores Night Float and countsAsCall:false Slots when finding the shortest gap', () => {
+    const v = result();
+    const calls = [
+      call('d1', '2026-04-01', 'nf'),
+      call('d1', '2026-04-02', 'nf'), // would give a 1-day gap if Night Float counted
+      call('d1', '2026-04-10', 'helper'), // countsAsCall: false — ignored
+      call('d1', '2026-04-14', 'ward'),
+      call('d1', '2026-04-18', 'ward'),
+    ];
+    expect(rotaMetrics(dept(), v, calls).shortestGapDays).toBe(4);
+  });
+
+  it('counts Night Float Calls when the Slot opts in with countsAsCall: true', () => {
+    const d = dept({
+      slots: SLOTS.map((s) => (s.id === 'nf' ? { ...s, countsAsCall: true } : s)),
+    });
+    const calls = [call('d1', '2026-04-01', 'nf'), call('d1', '2026-04-02', 'nf'), call('d1', '2026-04-14', 'ward')];
+    expect(rotaMetrics(d, result(), calls).shortestGapDays).toBe(1);
+  });
+
+  it('never lets a gap cross a month boundary', () => {
+    const calls = [
+      // 31 March → 1 April is one day apart but in different months: not a gap.
+      call('d1', '2026-03-31', 'ward'),
+      call('d1', '2026-04-01', 'ward'),
+      // The shortest within-April gap of this doctor is 3 days.
+      call('d1', '2026-04-04', 'ward'),
+      // Another doctor with one single Call adds no gap.
+      call('d2', '2026-04-20', 'er'),
+    ];
+    expect(rotaMetrics(dept(), result(), calls).shortestGapDays).toBe(3);
+  });
+
+  it('returns null for the shortest gap when no Doctor has two counted Calls in a month', () => {
+    const calls = [call('d1', '2026-04-01', 'ward'), call('d2', '2026-04-02', 'ward'), call('d1', '2026-03-31', 'er')];
+    expect(rotaMetrics(dept(), result(), calls).shortestGapDays).toBeNull();
+    expect(rotaMetrics(dept(), result(), []).shortestGapDays).toBeNull();
+  });
+});
