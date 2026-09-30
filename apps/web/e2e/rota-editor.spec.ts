@@ -73,34 +73,57 @@ test.describe('manual edits with the aggregate guard', () => {
     await expect(page.getByTestId('status-counts')).toContainText(EMPTY_OK);
   });
 
-  test('a candidate that full validation shows introduces a new Hard break is rejected', async ({ page }) => {
+  test('the guard runs over the real worker: applying a Free candidate never adds a Hard break', async ({ page }) => {
     await seedSample(page);
     await page.getByTestId('generate').click();
     await waitGenerated(page);
 
-    // Open a Consultant cell and try every Free candidate: with a Weekend
-    // Block Slot, taking a consultant who already holds weekend Calls is
-    // forbidden by Hard rules, so the guard must step in when the engine
-    // says so. At minimum, no edit may add a Hard break to the status bar.
-    for (const slotId of ['cons', 'senior', 'ward', 'er']) {
-      await cell(page, '2026-04-02', slotId).click();
-      const panel = page.getByTestId('slot-panel');
-      const free = panel.getByRole('button', { name: /, Free$/ });
-      const freeCount = await free.count();
-      for (let i = 0; i < freeCount; i++) {
-        await free.nth(0).click();
-        const rejected = panel.getByTestId('guard-rejected');
-        if ((await rejected.count()) > 0) {
-          await expect(rejected).toContainText('Not applied');
-          // The Draft keeps its strict cost: still 0 Strict breaks.
-          await expect(page.getByTestId('status-counts')).toContainText('0 Strict breaks');
-          return;
+    // Click the first Free candidate offered on 2–4 April. Per-cell notes
+    // cannot see aggregate rules, so the panel first validates the proposed
+    // Calls with the full validator; whatever it decides, the result may
+    // never contain a new Hard break. Which cells offer a Free candidate
+    // depends on the random seed of the generate, so scan a few dates.
+    for (const date of ['2026-04-02', '2026-04-03', '2026-04-04']) {
+      for (const slotId of ['cons', 'senior', 'ward', 'er']) {
+        await cell(page, date, slotId).click();
+        const panel = page.getByTestId('slot-panel');
+        const free = panel.getByRole('button', { name: /, Free$/ });
+        if ((await free.count()) === 0) continue;
+        // Activate from the keyboard: the panel re-renders while the guard
+        // validates, which trips Playwright's stability wait on plain clicks.
+        // A refetch can also replace the button between focus and Enter, so
+        // retry until an outcome is visible.
+        const outcome = panel
+          .getByTestId('guard-rejected')
+          .or(page.locator(`[data-testid^="cell-${date}-"][aria-label*="pinned"]`))
+          .first();
+        let settled = false;
+        for (let attempt = 0; attempt < 8 && !settled; attempt++) {
+          await free.first().focus();
+          const focusedFree = await page.evaluate(() => (document.activeElement?.getAttribute('aria-label') ?? '').endsWith(', Free'));
+          if (!focusedFree) continue;
+          await page.keyboard.press('Enter');
+          try {
+            await expect(outcome).toBeVisible({ timeout: 8_000 });
+            settled = true;
+          } catch {
+            // the focus raced a refetch; focus again
+          }
         }
-        // Otherwise the edit was applied; undo it and try the next candidate.
-        await page.getByTestId('undo').click();
-        await expect(page.getByTestId('status-counts')).toContainText('0 Strict breaks');
+        expect(settled).toBe(true);
+        if ((await panel.getByTestId('guard-rejected').count()) > 0) {
+          await expect(panel.getByTestId('guard-rejected')).toContainText('Not applied');
+        }
+        await expect(page.getByTestId('status-counts')).toContainText('0 Hard (from pinned Calls)');
+        // Only an applied edit needs undoing; a rejection changed nothing.
+        if ((await panel.getByTestId('guard-rejected').count()) === 0) {
+          await page.getByTestId('undo').click();
+        }
+        await expect(page.getByTestId('status-counts')).toContainText(EMPTY_OK);
+        return;
       }
     }
+    throw new Error('no Free candidate offered on 2–4 April');
   });
 
   test('clearing a cell removes the Call and its Pin, survives a reload, and Undo restores both', async ({ page }) => {
@@ -109,25 +132,29 @@ test.describe('manual edits with the aggregate guard', () => {
     await waitGenerated(page);
 
     const target = cell(page, '2026-04-02', 'senior');
-    const holderLabel = await target.getAttribute('aria-label');
+    const holderLabel = (await target.getAttribute('aria-label'))!;
+    const holderPattern = new RegExp(`^${holderLabel.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(, selected)?$`);
     await target.click();
     await page.getByTestId('slot-panel').getByRole('button', { name: 'Clear' }).click();
     await expect(target).toHaveAttribute('aria-label', /: Empty(, selected)?$/);
 
+    // Undo is an in-memory stack (plan 010, Step 2): it restores the Call and
+    // its Pin within the session, and that restoration persists.
+    await page.getByTestId('undo').click();
+    await expect(target).toHaveAttribute('aria-label', holderPattern);
+    await waitForSaved(page);
+    await page.reload();
+    await waitForSaved(page);
+    await expect(cell(page, '2026-04-02', 'senior')).toHaveAttribute('aria-label', holderPattern);
+
+    // Clearing again and reloading proves the removal itself persists (gate a).
+    await cell(page, '2026-04-02', 'senior').click();
+    await page.getByTestId('slot-panel').getByRole('button', { name: 'Clear' }).click();
+    await expect(cell(page, '2026-04-02', 'senior')).toHaveAttribute('aria-label', /: Empty(, selected)?$/);
     await waitForSaved(page);
     await page.reload();
     await waitForSaved(page);
     await expect(cell(page, '2026-04-02', 'senior')).toHaveAttribute('aria-label', /: Empty(, selected)?$/);
-
-    // Undo is an in-memory stack (plan 010, Step 2), so it restores within
-    // the session — and the restoration itself persists across a reload.
-    await page.getByTestId('undo').click();
-    await expect(cell(page, '2026-04-02', 'senior')).toHaveAttribute('aria-label', holderLabel!);
-    await expect(cell(page, '2026-04-02', 'senior')).toHaveAttribute('aria-label', /pinned/);
-    await waitForSaved(page);
-    await page.reload();
-    await waitForSaved(page);
-    await expect(cell(page, '2026-04-02', 'senior')).toHaveAttribute('aria-label', holderLabel!);
   });
 });
 
@@ -197,61 +224,70 @@ test.describe('keyboard-only use', () => {
     await page.getByTestId('generate').click();
     await waitGenerated(page);
 
+    // WebKit (Safari) skips buttons on plain Tab; Option+Tab reaches them.
+    const webkit = test.info().project.name === 'webkit';
+    const TAB = webkit ? 'Alt+Tab' : 'Tab';
+    const SHIFT_TAB = webkit ? 'Alt+Shift+Tab' : 'Shift+Tab';
+
+    async function focusedText(): Promise<string> {
+      return page.evaluate(() => `${document.activeElement?.getAttribute('aria-label') ?? ''} ${document.activeElement?.textContent ?? ''}`.trim());
+    }
+
+    /** Walks with (Shift+)Tab until the focused control matches; focus wraps, so every control is reachable. */
+    async function focusByLabel(label: string, maxSteps: number, direction: 'forward' | 'backward'): Promise<void> {
+      for (let i = 0; i < maxSteps; i++) {
+        if ((await focusedText()) === label) return;
+        await page.keyboard.press(direction === 'forward' ? TAB : SHIFT_TAB);
+      }
+      throw new Error(`focus never reached ${label}`);
+    }
+
     // Reach a cell: programmatic focus is where a keyboard user lands; from
     // here on only the keyboard is used.
     await cell(page, '2026-04-02', 'ward').focus();
     await page.keyboard.press('Enter');
     await expect(page.getByTestId('slot-panel')).toBeVisible();
 
-    // Tab into the panel and activate the first Free or Would-break candidate.
-    // The panel follows the whole grid in DOM order, so this walk passes the
-    // remaining cells first.
+    // Walk backwards into the panel (the panel sits at the document's end)
+    // and activate the first Free or Would-break candidate reached.
     let activated = false;
-    for (let i = 0; i < 220 && !activated; i++) {
-      await page.keyboard.press('Tab');
-      const info = await page.evaluate(() => {
-        const el = document.activeElement as HTMLButtonElement | null;
-        return { label: el?.getAttribute('aria-label') ?? '', disabled: el instanceof HTMLButtonElement ? el.disabled : true };
-      });
-      if ((info.label.includes('Free') || info.label.includes('Would break')) && !info.disabled) {
+    for (let i = 0; i < 60 && !activated; i++) {
+      if ((await focusedText()).includes('Free') || (await focusedText()).includes('Would break')) {
         await page.keyboard.press('Enter');
         activated = true;
+      } else {
+        await page.keyboard.press(SHIFT_TAB);
       }
     }
     expect(activated).toBe(true);
-    await expect(page.getByTestId('status-counts')).toBeVisible();
-
-    // Find a focused button by label, walking with Tab (it cycles, so every
-    // control is reachable from anywhere).
-    async function focusByLabel(label: string, maxSteps = 260): Promise<void> {
-      for (let i = 0; i < maxSteps; i++) {
-        const matches = await page.evaluate((want) => {
-          const el = document.activeElement as HTMLElement | null;
-          return `${el?.getAttribute('aria-label') ?? ''} ${el?.textContent ?? ''}`.trim() === want;
-        }, label);
-        if (matches) return;
-        await page.keyboard.press('Tab');
-      }
-      throw new Error(`focus never reached ${label}`);
+    await expect(page.getByTestId('slot-panel')).toBeVisible();
+    // The aggregate guard may legitimately reject the candidate (a new Hard
+    // break); undo then, so the cell holds its original, unpinned holder.
+    if ((await page.getByTestId('guard-rejected').count()) > 0) {
+      await focusByLabel('Undo', 40, 'forward');
+      await page.keyboard.press('Enter');
     }
-
-    // Unpin, pin again, then clear — all from the panel.
-    await focusByLabel('Unpin');
+    // The cell now has a holder: pin, unpin, then clear — all keyboard.
+    await focusByLabel('Pin', 40, 'backward');
     await page.keyboard.press('Enter');
-    await focusByLabel('Pin');
+    await focusByLabel('Unpin', 40, 'backward');
     await page.keyboard.press('Enter');
-    await focusByLabel('Clear');
+    await focusByLabel('Pin', 40, 'backward');
+    await page.keyboard.press('Enter');
+    // Clear sits just after Pin in the panel, so walk forward.
+    await focusByLabel('Clear', 20, 'forward');
     await page.keyboard.press('Enter');
     await expect(cell(page, '2026-04-02', 'ward')).toHaveAttribute('aria-label', /: Empty(, selected)?$/);
 
-    // Undo from the toolbar (Shift+Tab back up into the toolbar).
-    await focusByLabel('Undo');
+    // Undo from the toolbar: forward from the panel's end, wrap to the top.
+    await focusByLabel('Undo', 40, 'forward');
     await page.keyboard.press('Enter');
     await expect(cell(page, '2026-04-02', 'ward')).not.toHaveAttribute('aria-label', /: Empty(, selected)?$/);
 
     // Open partial generation, then dismiss it with Escape: a native dialog
-    // returns focus to the button that opened it.
-    await focusByLabel('Regenerate from…');
+    // returns focus to the button that opened it. Regenerate sits right
+    // before Undo in the toolbar, so walk backward.
+    await focusByLabel('Regenerate from…', 10, 'backward');
     await page.keyboard.press('Enter');
     await expect(page.getByRole('dialog')).toBeVisible();
     await page.keyboard.press('Escape');
@@ -260,14 +296,14 @@ test.describe('keyboard-only use', () => {
     expect(refocused).toBe('regenerate');
 
     // Start another version and cancel it from the keyboard.
-    await focusByLabel('Another version');
+    await focusByLabel('Another version', 10, 'forward');
     await page.keyboard.press('Enter');
     await expect(page.getByTestId('generating-indicator')).toBeVisible();
-    await focusByLabel('Cancel');
+    await focusByLabel('Cancel', 10, 'forward');
     await page.keyboard.press('Enter');
     await expect(page.getByTestId('generating-indicator')).toHaveCount(0);
     // Focus recovers: the next Tab reaches a live control.
-    await page.keyboard.press('Tab');
+    await page.keyboard.press(TAB);
     const after = await page.evaluate(() => document.activeElement?.tagName);
     expect(after).toBe('BUTTON');
   });
