@@ -68,3 +68,10 @@ appended below with the same fields.
 - **Proof:** `npm run check:privacy` → 0 hits (195 tracked files); `npm run check:privacy -- --history` → 0 hits across 86,098 history lines; metadata occurrences (exempt): 414. Coverage was proven by a synthetic corruption test through the real tool (256/256 replacements, bounded-gap and Arabic-text survival) before every pass, plus a `--no-local` clone rehearsal before pass 1; passes 2–3 each ran the synthetic test beforehand and the real gate afterwards on this repository.
 - **Old→new evidence:** `.git/filter-repo/` holds pass 3's `commit-map`/`ref-map` and, under `pass-1/`, pass 1's maps plus the final per-reference tips (`final-ref-tips.txt`); pass 2's maps were overwritten by pass 3 — the FINAL report records ref-level old→new tips composed from the pass 1 and pass 3 maps. The sensitive recovery bundles, replacement specification and runtime dictionary were destroyed after the final proof, as planned. Never pushed.
 - **Affected plans:** all. Recorded SHAs in tracked text were intentionally left as their authors wrote them (an intermediate attempt to rewrite them produced never-existent intermediates and was reverted); `plans/README.md` carries a provenance note and the maps in `.git/filter-repo/` are the old→new record.
+
+## 8. Plan 010 real-size timing accepted (owner record)
+
+- **Date:** 2026-09-30
+- **Question:** plan 010's real-size acceptance measured worker-side solve medians of about 4.5 s warm / 4.0 s cold (range 2.4–6.8 s, both browsers, controlled single-worker runs) against the master's "about 3 s" target; the frozen engine's Node bench is 1.5–1.8 s optimal. Accept the measured medians as the recorded gate-e result?
+- **Answer:** Yes — accept the measured medians. Coverage (150/150), optimality, strictCost equality and Cancel recovery all pass; the master's ~3 s stands as the engine-level expectation; the UI-inclusive table is the recorded evidence. Any engine-side tuning is later work outside phase 1's frozen scope.
+- **Affected plans:** 010 (gate e), FINAL.md evidence table.
