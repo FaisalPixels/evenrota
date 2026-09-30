@@ -890,6 +890,7 @@ export const en = {
   'compare.useDraft.title': 'Use the engine\u2019s version as a new Draft',
   'compare.useDraft.confirmBody': 'This replaces the working copy. The Published Rota and its Revisions stay as they are.',
   'compare.useDraft.confirm': 'Replace the working copy',
+  'compare.useDraft.wrongMonth': 'Nothing was changed: the engine\u2019s version has Calls outside {month}. Run the engine again for this month.',
   'compare.month.prev': 'Previous month',
   'compare.month.next': 'Next month',
 

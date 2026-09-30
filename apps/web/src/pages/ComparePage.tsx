@@ -27,9 +27,12 @@ export function ComparePage() {
     );
   }
 
+  // Keyed by department and month: an engine result and every other piece of
+  // per-month state belong to the month they were made for, so a route change
+  // starts a fresh screen instead of carrying them into another month.
   return (
     <Suspense fallback={<p className="text-sm text-muted" data-testid="compare-page-loading">{t('compare.loading')}</p>}>
-      <CompareScreen month={month as MonthKey} />
+      <CompareScreen key={`${record.department.id}|${month}`} month={month as MonthKey} />
     </Suspense>
   );
 }
