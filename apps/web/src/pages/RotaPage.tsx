@@ -2,6 +2,7 @@ import { lazy, Suspense } from 'react';
 import { Link, useParams } from 'react-router';
 import type { MonthKey } from '@rota/engine';
 import { t } from '../i18n';
+import { isPublished } from '../state/selectors';
 import { useActiveRecord } from '../state/store';
 
 /**
@@ -27,9 +28,22 @@ export function RotaPage() {
     );
   }
 
+  // Comparison needs official Calls: the link appears for published and
+  // imported months only.
+  const comparable = isPublished(record.months[month as MonthKey]);
+
   return (
-    <Suspense fallback={<p className="text-sm text-muted" data-testid="rota-loading">{t('rota.loading')}</p>}>
-      <RotaScreen month={month as MonthKey} />
-    </Suspense>
+    <div className="flex flex-col gap-4">
+      {comparable && (
+        <div>
+          <Link to={`/compare/${month}`} data-testid="compare-link" className="text-sm font-medium text-accent underline">
+            {t('compare.link')}
+          </Link>
+        </div>
+      )}
+      <Suspense fallback={<p className="text-sm text-muted" data-testid="rota-loading">{t('rota.loading')}</p>}>
+        <RotaScreen month={month as MonthKey} />
+      </Suspense>
+    </div>
   );
 }
