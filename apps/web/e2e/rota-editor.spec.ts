@@ -332,6 +332,10 @@ test.describe('real-size fixture', () => {
     };
     const state = { schemaVersion: 1, departments: [record], activeDepartmentId: record.department.id, lastBackupAt: null };
     await page.addInitScript((s) => {
+      // Runs on every navigation; only seed the first time so a later
+      // page.reload() loads the app's own saved state, not a reset fixture.
+      if (window.sessionStorage.getItem('rota-fixture-seeded') === '1') return;
+      window.sessionStorage.setItem('rota-fixture-seeded', '1');
       return new Promise<void>((resolve, reject) => {
         const open = indexedDB.open('keyval-store', 1);
         open.onupgradeneeded = () => {
@@ -348,13 +352,30 @@ test.describe('real-size fixture', () => {
     }, state);
 
     await page.goto('/rota/2026-04');
-    const t0 = Date.now();
+
+    // Phase capture: the worker logs its solve time per generate; this test
+    // records cold (first generate of the fresh context), warm (second
+    // generate in the same session — same worker, wasm already compiled),
+    // and after-reload (a fresh worker: the worker does not survive a
+    // reload, so its wasm recompiles) wall times.
+    const solves: number[] = [];
+    page.on('console', (msg) => {
+      const m = msg.text().match(/^\[engine-timing\] generate solveMs=(\d+)$/);
+      if (m) solves.push(Number(m[1]));
+    });
+
+    const wall = async (): Promise<number> => {
+      const t0 = Date.now();
+      await expect(page.getByTestId('generating-indicator')).toBeVisible({ timeout: 15_000 });
+      await expect(page.getByTestId('generating-indicator')).toHaveCount(0, { timeout: 120_000 });
+      await expect(page.getByTestId('rota-status')).toContainText(/Best possible|Good, not proven best/, { timeout: 15_000 });
+      await expect(page.getByTestId('status-counts')).toContainText(EMPTY_OK, { timeout: 15_000 });
+      return (Date.now() - t0) / 1000;
+    };
+
+    // Cold: first generate of this fresh context.
     await page.getByTestId('generate').click();
-    await expect(page.getByTestId('generating-indicator')).toBeVisible({ timeout: 15_000 });
-    await expect(page.getByTestId('generating-indicator')).toHaveCount(0, { timeout: 120_000 });
-    const seconds = (Date.now() - t0) / 1000;
-    await expect(page.getByTestId('rota-status')).toContainText(/Best possible|Good, not proven best/, { timeout: 15_000 });
-    await expect(page.getByTestId('status-counts')).toContainText(EMPTY_OK, { timeout: 15_000 });
+    const cold = await wall();
 
     // Full April coverage: 150 cells, none empty.
     expect(await page.locator('[data-testid^="cell-2026-04-"]').count()).toBe(150);
@@ -364,6 +385,10 @@ test.describe('real-size fixture', () => {
     // internal-mismatch warning when they differ.
     await expect(page.getByTestId('warnings')).toHaveCount(0);
     await expect(page.getByText('Best possible')).toBeVisible();
+
+    // Warm: second generate in the same session (no reload).
+    await page.getByTestId('another-version').click();
+    const warm = await wall();
 
     // Cancel a follow-up run, then succeed afterwards.
     await page.getByTestId('another-version').click();
@@ -375,9 +400,33 @@ test.describe('real-size fixture', () => {
     await page.getByRole('button', { name: 'Replace the Draft' }).click();
     await waitGenerated(page);
 
-    console.log(`[timing] real-size fixture (43 doctors, 150 calls) generate: ${seconds.toFixed(1)} s`);
+    // After a reload the department comes back from IndexedDB, but the
+    // worker starts fresh (its wasm recompiles).
+    await page.reload();
+    await waitForSaved(page);
+    await page.getByTestId('generate').click();
+    await page.getByRole('button', { name: 'Replace the Draft' }).click();
+    const afterReload = await wall();
+
+    const solveFor = (i: number): number | null => solves[i] ?? null;
+    const phases = {
+      doctors: department.doctors.length,
+      slots: department.slots.length,
+      calls: 150,
+      coverage: 'full',
+      cancelRecovery: true,
+      coldWallS: Number(cold.toFixed(2)),
+      coldSolveMs: solveFor(0),
+      warmWallS: Number(warm.toFixed(2)),
+      warmSolveMs: solveFor(1),
+      afterReloadWallS: Number(afterReload.toFixed(2)),
+      afterReloadSolveMs: solveFor(3),
+      allSolvesMs: solves,
+      note: 'worker/wasm does not persist across reload; afterReload uses a fresh worker',
+    };
+    console.log(`[timing] real-size phases: cold ${cold.toFixed(1)} s (solve ${solveFor(0)} ms), warm ${warm.toFixed(1)} s (solve ${solveFor(1)} ms), after-reload ${afterReload.toFixed(1)} s (solve ${solveFor(3)} ms)`);
     await test.info().attach('real-size-timing.json', {
-      body: JSON.stringify({ doctors: department.doctors.length, slots: department.slots.length, calls: 150, seconds: Number(seconds.toFixed(2)), coverage: 'full', cancelRecovery: true }, null, 2),
+      body: JSON.stringify(phases, null, 2),
       contentType: 'application/json',
     });
   });

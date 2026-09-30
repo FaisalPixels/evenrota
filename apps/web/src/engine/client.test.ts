@@ -17,6 +17,7 @@ function fakeEngine(): EngineClient {
     candidates: vi.fn(async () => {
       throw new Error('not implemented in fake');
     }),
+    warmup: vi.fn(),
     cancel: vi.fn(),
   };
 }
@@ -201,5 +202,28 @@ describe('WorkerEngineClient against a stubbed Worker', () => {
     const next = engine.candidates(input, '2026-04-06', 'jr');
     FakeWorker.instances[1].respond(true, notes);
     await expect(next).resolves.toEqual(notes);
+  });
+
+  it('warmup() spawns the worker before the first request, and a cancelled eager worker is replaced exactly as usual', async () => {
+    stubWorker();
+    vi.resetModules();
+    const { getEngine, setEngineForTests } = await import('./client');
+    setEngineForTests(null);
+    const engine = getEngine();
+
+    expect(FakeWorker.instances).toHaveLength(0);
+    engine.warmup();
+    expect(FakeWorker.instances).toHaveLength(1);
+    engine.warmup(); // idempotent: no second worker
+    expect(FakeWorker.instances).toHaveLength(1);
+
+    // cancel() after a warmup replaces the eager worker like any other.
+    const pending = engine.candidates({} as ValidateInput, '2026-04-05', 'jr');
+    engine.cancel();
+    await expect(pending).rejects.toThrow('cancelled');
+    expect(FakeWorker.instances).toHaveLength(2);
+    const next = engine.candidates({} as ValidateInput, '2026-04-06', 'jr');
+    FakeWorker.instances[1].respond(true, []);
+    await expect(next).resolves.toEqual([]);
   });
 });

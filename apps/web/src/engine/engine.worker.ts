@@ -5,11 +5,19 @@ import type { EngineRequest, EngineResponse } from './protocol';
 
 const solver = createHighsSolver({ locateFile: () => wasmUrl });
 
+/** Console tally the E2E captures: phases of a generate, inside the worker. */
+async function timedGenerate(input: Parameters<typeof generate>[0]): Promise<ReturnType<typeof generate>> {
+  const start = performance.now();
+  const result = await generate(input, solver);
+  console.info(`[engine-timing] generate solveMs=${(performance.now() - start).toFixed(0)}`);
+  return result;
+}
+
 self.onmessage = async (event: MessageEvent<EngineRequest>) => {
   const req = event.data;
   try {
     const result =
-      req.kind === 'generate' ? await generate(req.input, solver)
+      req.kind === 'generate' ? await timedGenerate(req.input)
       : req.kind === 'validate' ? validateRota(req.input)
       : req.kind === 'whatWouldItTake' ? await whatWouldItTake(req.input, req.current, req.date, req.slotId, solver)
       : slotCandidates(req.input, req.date, req.slotId);

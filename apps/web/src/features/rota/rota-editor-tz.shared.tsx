@@ -72,6 +72,7 @@ export async function runEditorTzScenarios(): Promise<void> {
     }) as EngineClient['validate'],
     whatWouldItTake: (() => Promise.resolve({ date: '', slotId: '', possible: false, message: '', addedBreaks: [], newlyEmpty: [] })) as EngineClient['whatWouldItTake'],
     candidates: (() => Promise.resolve([])) as EngineClient['candidates'],
+    warmup: () => {},
     cancel: () => {},
   };
   setEngineForTests(engine);

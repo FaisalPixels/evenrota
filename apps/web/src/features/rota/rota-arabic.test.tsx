@@ -92,6 +92,7 @@ describe('Arabic text in the editor', () => {
         { doctorId: 'dr-1', doctorName: 'د. نورة العتيبي', status: 'free', reasons: [] },
         { doctorId: 'dr-2', doctorName: 'F. الغامدي', status: 'blocked', reasons: ['في إجازة'] },
       ]),
+      warmup: vi.fn(),
       cancel: vi.fn(),
     };
     setEngineForTests(engine);

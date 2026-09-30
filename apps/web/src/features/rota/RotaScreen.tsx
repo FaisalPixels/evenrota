@@ -6,6 +6,7 @@ import { t } from '../../i18n';
 import { Button, Card, Dialog } from '../../ui';
 import { DueDateBanner } from '../../components/DueDateBanner';
 import { OpeningBalanceBanner } from '../../components/OpeningBalanceBanner';
+import { getEngine } from '../../engine/client';
 import { monthTitle, shiftMonth } from '../inputs/months';
 import { BreaksPanel } from './BreaksPanel';
 import { RotaGrid, type SelectedCell } from './RotaGrid';
@@ -27,6 +28,12 @@ export default function RotaScreen({ month }: { month: MonthKey }) {
   const [elapsedMs, setElapsedMs] = useState(0);
 
   const generating = rota.generating !== null;
+
+  // Start the engine worker (and its WebAssembly compile) while the
+  // Scheduler is looking at the page, instead of on the first request.
+  useEffect(() => {
+    getEngine().warmup();
+  }, []);
 
   useEffect(() => {
     if (rota.generating === null) return;

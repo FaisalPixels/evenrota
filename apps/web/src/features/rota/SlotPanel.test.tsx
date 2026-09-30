@@ -69,6 +69,7 @@ function engineWith(candidates: CandidateNote[], validate: EngineClient['validat
     validate,
     whatWouldItTake: vi.fn(async () => whatItTakes ?? { date: CELL.date, slotId: CELL.slotId, possible: false, message: '', addedBreaks: [], newlyEmpty: [] }),
     candidates: vi.fn(async () => candidates),
+    warmup: vi.fn(),
     cancel: vi.fn(),
   };
 }

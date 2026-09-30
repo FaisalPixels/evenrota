@@ -58,6 +58,7 @@ function fakeEngine(overrides: Partial<EngineClient> = {}): EngineClient {
     validate: vi.fn(async () => emptyValidation()),
     whatWouldItTake: vi.fn(),
     candidates: vi.fn(async () => []),
+    warmup: vi.fn(),
     cancel: vi.fn(),
     ...overrides,
   };
