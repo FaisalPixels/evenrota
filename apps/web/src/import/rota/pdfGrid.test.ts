@@ -193,11 +193,12 @@ describe('itemsToGrid', () => {
     });
     expect(rota.contacts).toHaveLength(10);
     // The wide section labels straddle two side columns and join the mobile
-    // one, right of their pair's name column, so no section hint survives
-    // (cosmetic: the parser reads sections only from the name column or its
-    // left). The Excel import keeps them; the PDF's labels are drawn across
-    // the column gap.
-    expect(rota.contacts[0]).toEqual({ name: 'Testar', phone: '0500000001' });
+    // one, right of their pair's name column. Plan 017w showed this is the
+    // real May PDF's shape and that the pair under the first label is the
+    // section the label names: labels bind to pairs left-to-right by order,
+    // so the first pair's contact keeps its own section instead of losing
+    // the hint (which used to duplicate people under a wrong Grade).
+    expect(rota.contacts[0]).toEqual({ name: 'Testar', phone: '0500000001', section: 'consultant' });
     expect(rota.units.map((unit) => unit.unit)).toEqual(['Ward A', 'Ward B', 'PHC W']);
     expect(rota.units[1]!.juniors).toEqual(['F. Test', 'Jawad']);
     expect(rota.signatures).toEqual([
