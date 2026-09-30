@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
+import type { Grid } from '../table';
+import { parseRotaGrid } from './parse';
 import type { ParsedRota } from './parse';
 import { collectPeople, personKey, suggestMerges } from './identity';
+
+const EMPTY = '';
 
 describe('personKey', () => {
   it('separates two people who share a name across Grades', () => {
@@ -76,5 +80,37 @@ describe('collectPeople', () => {
     const may: ParsedRota = { ...base, month: '2026-05', rows: [{ date: '2026-05-01', names: ['Hamdi', 'Fawwaz'] }] };
     const hamdi = collectPeople([base, may]).find((p) => p.key === 'consultant:hamdi');
     expect(hamdi!.appearances).toBe(3);
+  });
+
+  it('gives a contact-table person their own section Grade — no phantom consultant twin', () => {
+    // Real-file shape (plan 017w): a Specialist listed in the contact table
+    // under "SPECIALISTS" who also holds included Calls in the Assitant
+    // Consultant column is ONE assistant-Grade person — not a second
+    // consultant-Grade Doctor.
+    const grid: Grid = [
+      ['Date', 'Day', 'Consultant', 'Assitant Consultant', EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, 'NAME', 'MOBILE', 'NAME', 'MOBILE'],
+      [EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, 'CONSULTANT', EMPTY, 'SPECIALISTS', EMPTY],
+      ['46113', 'Wed', 'Dahban', 'Qabbas', EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, 'Dr. Hamdi', '5000000001', 'Dr. Qabbas', '5000000002'],
+      [EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, 'Units distribution', EMPTY, EMPTY, EMPTY],
+    ];
+    const people = collectPeople([parseRotaGrid(grid)]);
+    expect(people.find((p) => p.key === 'assistant:qabbas')).toMatchObject({ appearances: 1, phone: '5000000002' });
+    expect(people.find((p) => p.key === 'consultant:qabbas')).toBeUndefined();
+  });
+
+  it('never collects people from Units rows alone', () => {
+    // A name that appears only in the Units table (outside the included Slot
+    // columns and the contact table) creates no Doctor (plan 017w).
+    const pad = [EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY];
+    const lead = [EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY];
+    const grid: Grid = [
+      ['Date', 'Day', 'Consultant', ...pad, 'NAME', 'MOBILE'],
+      ['46113', 'Wed', 'Dahban', ...pad, EMPTY, EMPTY],
+      [...lead, 'Units distribution', EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY],
+      [...lead, 'Units', 'Consultant', 'A.Consultant', 'Senior', 'Junior'],
+      [...lead, 'Unit 1', 'Hamdy', 'Qabbas', 'Hatal', 'Unitsbody'],
+    ];
+    const people = collectPeople([parseRotaGrid(grid)]);
+    expect(people.map((p) => p.key)).toEqual(['consultant:dahban']);
   });
 });

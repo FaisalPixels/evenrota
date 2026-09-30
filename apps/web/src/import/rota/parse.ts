@@ -79,7 +79,9 @@ export function spillRows(rota: ParsedRota): ParsedRota['rows'] {
 function sectionHint(cell: string): GradeHint | null {
   const text = cell.trim().toLowerCase();
   if (/^consultant$/.test(text)) return 'consultant';
-  if (/^specialist$/.test(text)) return 'assistant';
+  // The real files label the section "SPECIALISTS" (plan 017w): a section of
+  // its own, never the neighbouring Consultant column's Grade.
+  if (/^specialists?$/.test(text)) return 'assistant';
   if (/^senior resident$/.test(text)) return 'senior';
   if (/^junior resident$/.test(text)) return 'junior';
   return null;
@@ -121,24 +123,29 @@ function readContacts(grid: string[][], startRow: number, pairs: ContactPair[]):
     const row = grid[r]!;
     const blockText = row.slice(firstCol).join(' ');
     if (/units distribution/i.test(blockText)) break;
-    // Section labels: a pair's own cell wins; a merged-wide label left of the
-    // pair (blank slaves read empty) covers it too. Labels persist downward.
+    // Section labels (plan 017w). One label on a row is a stacked-section
+    // header — the workbooks put it in the first pair's name cell, the PDF
+    // text layer shifts it one grid column right — and switches every pair
+    // from here down. Several labels on one row are side-by-side sections:
+    // the k-th label (left to right) belongs to the k-th pair, by order, so
+    // a label landing on a neighbouring phone cell still binds to its own
+    // pair. Rows without labels keep the section they are under.
     const labelsInRow = new Map<number, GradeHint>();
     for (let c = firstCol; c < row.length; c++) {
       const hint = sectionHint(row[c] ?? '');
       if (hint) labelsInRow.set(c, hint);
     }
-    pairs.forEach((pair, i) => {
-      const own = labelsInRow.get(pair.nameCol);
-      if (own) {
-        sections[i] = own;
-        return;
-      }
-      const nearestLeft = [...labelsInRow.entries()]
-        .filter(([col]) => col < pair.nameCol)
-        .sort((a, b) => b[0] - a[0])[0];
-      if (nearestLeft) sections[i] = nearestLeft[1];
-    });
+    if (labelsInRow.size === 1) {
+      const hint = [...labelsInRow.values()][0]!;
+      pairs.forEach((_, i) => {
+        sections[i] = hint;
+      });
+    } else if (labelsInRow.size > 1) {
+      const hints = [...labelsInRow.entries()].sort((a, b) => a[0] - b[0]).map(([, hint]) => hint);
+      pairs.forEach((_, i) => {
+        if (i < hints.length) sections[i] = hints[i]!;
+      });
+    }
     pairs.forEach((pair, i) => {
       const rawName = (row[pair.nameCol] ?? '').trim();
       const rawPhone = (row[pair.phoneCol] ?? '').trim();
