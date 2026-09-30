@@ -71,11 +71,19 @@ const DAY_OFF_DATE = `${FIRST}-15`;
 const DEPARTMENT = 'Journey Surgery';
 
 function pasteText(): string {
-  const phone = (n: number) => `05000000${String(n).padStart(2, '0')}`;
+  /** Alternate digit families through the phone parser (gate b): consultants ASCII, seniors Eastern Arabic-Indic, juniors Arabic-Indic. */
+  const phone = (n: number, family: 'ascii' | 'arabic' | 'eastern') => {
+    const digits = `05000000${String(n).padStart(2, '0')}`;
+    if (family === 'ascii') return digits;
+    const zero = family === 'arabic' ? '٠' : '۰';
+    const toArabic = (text: string) => text.replace(/\d/g, (d) => String.fromCodePoint(d.charCodeAt(0) + (family === 'arabic' ? 0x0660 - 48 : 0x06f0 - 48)));
+    return zero + toArabic(digits.slice(1));
+  };
   const rows = [...CONSULTANTS, ...RESIDENTS].map((p, i) => {
     const grade = 'orDay' in p ? 'Consultant' : i < CONSULTANTS.length + SENIORS.length ? 'Senior Resident' : 'Junior Resident';
     const level = grade === 'Consultant' ? '' : grade === 'Senior Resident' ? 'R4' : 'R2';
-    return [p.name, grade, level, phone(i + 1), p.unit].join('\t');
+    const family = grade === 'Consultant' ? 'ascii' : grade === 'Senior Resident' ? 'eastern' : 'arabic';
+    return [p.name, grade, level, phone(i + 1, family), p.unit].join('\t');
   });
   return ['Name\tGrade\tLevel\tMobile\tUnit', ...rows].join('\n');
 }
@@ -158,7 +166,7 @@ async function publishAndDownload(page: Page, confirmTestId: string): Promise<Ba
 }
 
 function setupSteps(page: Page) {
-  return page.getByRole('navigation', { name: 'Set-up steps' }).getByRole('button');
+  return page.getByRole('navigation', { name: 'Set-up steps' });
 }
 
 async function runJourney({ page }: { page: Page }): Promise<void> {
@@ -174,7 +182,7 @@ async function runJourney({ page }: { page: Page }): Promise<void> {
   // ── Step 2: Setup — Department: weekend defaults, Unit label "Team".
   await expect(page.getByLabel('Department name')).toHaveValue(DEPARTMENT);
   // The select's label spells the current unit word: "Unit label", then "Team label".
-  await page.getByLabel(/^(Unit|Team) label$/).selectOption('Team');
+  await page.getByRole('combobox', { name: 'Unit label' }).selectOption('Team');
   await waitForSaved(page);
 
   // ── Step 3: Setup — People: paste 5 consultants, 6 seniors, 12 juniors.
@@ -204,6 +212,18 @@ async function runJourney({ page }: { page: Page }): Promise<void> {
     await expect(row).toContainText('Mon PM');
   }
 
+  // Gate b: the Arabic-digit mobiles were parsed, not stored as text — every
+  // phone lands as the same ASCII Saudi mobile shape, leading zero kept.
+  await waitForSaved(page);
+  const pasted = await journeyRecord(page);
+  for (const [name, expected] of [
+    ['Lena Qasim', '0500000006'],
+    ['Danah Asiri', '0500000012'],
+  ] as const) {
+    const doctor = pasted.department.doctors.find((doc) => doc.name === name);
+    expect(doctor?.phone, `${name} mobile`).toBe(expected);
+  }
+
   // ── Step 4: Setup — Residents: attach each resident to a consultant for the quarter (quick-fill).
   await setupSteps(page).getByRole('button', { name: 'Residents' }).click();
   for (const [index, resident] of RESIDENTS.entries()) {
@@ -212,7 +232,7 @@ async function runJourney({ page }: { page: Page }): Promise<void> {
     const dialog = page.getByRole('dialog');
     await expect(dialog).toBeVisible();
     await dialog.getByRole('button', { name: 'Add Attachment' }).click();
-    await dialog.getByLabel('Consultant', { exact: true }).selectOption({ label: consultant.name });
+    await dialog.getByRole('combobox', { name: 'Consultant' }).selectOption({ label: consultant.name });
     await dialog.getByRole('button', { name: 'This quarter' }).click();
     await dialog.getByRole('button', { name: 'Save' }).click();
     await expect(page.getByRole('row', { name: new RegExp(resident.name) })).toContainText(`Dr ${consultant.name}`);
@@ -220,13 +240,16 @@ async function runJourney({ page }: { page: Page }): Promise<void> {
 
   // ── Step 5: Setup — Slots: the three templates.
   await setupSteps(page).getByRole('button', { name: 'Slots and Call Hours' }).click();
-  await page.getByRole('button', { name: 'Start from a template' }).click();
-  await page.getByRole('button', { name: 'Consultant (24 h, Weekend Block)' }).click();
-  await page.getByRole('button', { name: 'Senior', exact: true }).click();
-  await page.getByRole('button', { name: 'Junior Ward + Junior ER (balanced)' }).click();
-  const slotsTable = page.getByRole('table');
-  for (const name of ['Consultant', 'Senior', 'Junior Ward', 'Junior ER']) {
-    await expect(slotsTable.getByText(name, { exact: true })).toBeVisible();
+  // "Start from a template" is a disclosure (<summary>): applying a template
+  // closes the menu, so reopen it before each pick.
+  for (const template of ['Consultant (24 h, Weekend Block)', 'Senior', 'Junior Ward + Junior ER (balanced)']) {
+    await page.getByText('Start from a template', { exact: true }).click();
+    await page.getByRole('button', { name: template }).click();
+  }
+  const slotRows = page.getByRole('table').getByRole('row');
+  await expect(slotRows).toHaveCount(5); // header + the four template Slots
+  for (const [index, name] of ['Consultant', 'Senior', 'Junior Ward', 'Junior ER'].entries()) {
+    await expect(slotRows.nth(index + 1).getByRole('cell').first()).toContainText(name);
   }
 
   // ── Step 6: Setup — Rules: Academic-Day Post-call ships Soft on the Saudi Preset; Call Gap 3.
@@ -259,6 +282,7 @@ async function runJourney({ page }: { page: Page }): Promise<void> {
   await page.getByRole('button', { name: 'Continue' }).click(); // Slots
   await expect(page.getByText('Check the Call Hours', { exact: false })).toBeVisible();
   await page.getByRole('button', { name: 'Continue' }).click(); // Doctors
+  await page.getByRole('button', { name: 'Continue' }).click(); // Units
   await page.getByLabel(/Attachment end for/).first().waitFor({ state: 'visible' });
   await expect(page.getByLabel(/Attachment end for/).first()).toHaveValue('2026-07-31');
   await page.getByRole('button', { name: 'Continue' }).click(); // Units
@@ -301,8 +325,8 @@ async function runJourney({ page }: { page: Page }): Promise<void> {
 
   await page.getByRole('tab', { name: 'Preferences' }).click();
   await page.getByRole('button', { name: 'Add preference' }).click();
-  await page.getByLabel('Kind', { exact: true }).selectOption({ label: 'Avoid a weekday' });
-  await page.getByLabel('Weekday', { exact: true }).selectOption({ label: 'Friday' });
+  await page.getByRole('combobox', { name: 'Kind' }).selectOption({ label: 'Avoid a weekday' });
+  await page.getByRole('combobox', { name: 'Weekday' }).selectOption({ label: 'Friday' });
   await page.getByRole('button', { name: 'Save' }).click();
   await expect(page.getByRole('row', { name: /Avoid a weekday/ })).toBeVisible();
   await waitForSaved(page);
@@ -317,6 +341,8 @@ async function runJourney({ page }: { page: Page }): Promise<void> {
   await page.goto(`/rota/${FIRST}`);
   await page.getByTestId('generate').click();
   await waitGenerated(page);
+  // The store read below must see the generated Draft: wait for autosave.
+  await waitForSaved(page);
   const ids = await slotIdsByName(page);
   const allCells = page.locator(`[data-testid^="cell-${FIRST}-"]`);
   expect(await allCells.count()).toBe(ids.size * DAYS);
@@ -356,10 +382,13 @@ async function runJourney({ page }: { page: Page }): Promise<void> {
     }
   }
   expect(assigned).toBe(true);
+  // Applying runs the panel's aggregate guard (a real worker validation)
+  // before committing, so poll for the change instead of reading once.
+  await expect(page.getByTestId('status-counts')).not.toHaveText(countsBefore, { timeout: 15_000 });
   const countsAfter = (await page.getByTestId('status-counts').textContent())!.trim();
   const strictAfter = Number(countsAfter.match(/(\d+) Strict/)?.[1] ?? '0');
   expect(strictAfter).toBeGreaterThan(strictBefore);
-  await expect(page.locator(`[data-testid^="cell-${FIRST}-"][aria-label*="pinned"][aria-label*="strict break"]`).first()).toBeVisible();
+  await expect(page.locator(`[data-testid^="cell-${FIRST}-"][aria-label*="pinned"][aria-label*="Strict break"]`).first()).toBeVisible();
   await page.getByTestId('undo').click();
   await expect(page.getByTestId('status-counts')).toHaveText(countsBefore);
 
@@ -425,17 +454,19 @@ async function runJourney({ page }: { page: Page }): Promise<void> {
   expect(secondMonth.draft).toEqual(secondMonth.revisions[1]!.calls);
 
   // ── Step 14: Share — the three exports carry real content.
+  // After the 1st revise, exports carry the revision label, not "published".
+  const revisionSuffix = new RegExp(`-${FIRST}-1st-revise\\.(pdf|xlsx|html)$`);
   const pdfDownload = page.waitForEvent('download');
   await page.getByTestId('export-pdf').click();
   const pdf = await pdfDownload;
-  expect(pdf.suggestedFilename()).toMatch(new RegExp(`-${FIRST}-published\\.pdf$`));
+  expect(pdf.suggestedFilename()).toMatch(revisionSuffix);
   const pdfBytes = await readDownload(pdf);
   expect(pdfBytes.subarray(0, 5).toString('latin1')).toBe('%PDF-');
 
   const excelDownload = page.waitForEvent('download');
   await page.getByTestId('export-excel').click();
   const excel = await excelDownload;
-  expect(excel.suggestedFilename()).toMatch(new RegExp(`-${FIRST}-published\\.xlsx$`));
+  expect(excel.suggestedFilename()).toMatch(revisionSuffix);
   const excelBytes = await readDownload(excel);
   expect(excelBytes.subarray(0, 2).toString('latin1')).toBe('PK'); // a real zip
   const workbook = new ExcelJS.Workbook();
@@ -451,7 +482,7 @@ async function runJourney({ page }: { page: Page }): Promise<void> {
   const htmlDownload = page.waitForEvent('download');
   await page.getByTestId('export-html').click();
   const html = await htmlDownload;
-  expect(html.suggestedFilename()).toMatch(new RegExp(`-${FIRST}-published\\.html$`));
+  expect(html.suggestedFilename()).toMatch(revisionSuffix);
   const htmlText = (await readDownload(html)).toString('utf8');
   expect(htmlText).toContain(`${MONTH_UPPER} ${FY}`);
   expect(htmlText).toContain('Works offline.');

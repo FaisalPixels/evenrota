@@ -6,7 +6,15 @@ import { direction } from './i18n';
 import { router } from './routes';
 import { useAppStore } from './state/store';
 
-document.documentElement.dir = direction;
+// English first: 'ltr' everywhere, with logical CSS only. The `?dir=rtl`
+// query parameter is a TEST HOOK for the Arabic phase (plan 015): it forces
+// right-to-left direction so E2E can smoke-test the layout before any
+// Arabic text exists.
+if (new URLSearchParams(location.search).get('dir') === 'rtl') {
+  document.documentElement.dir = 'rtl';
+} else {
+  document.documentElement.dir = direction;
+}
 document.documentElement.lang = 'en';
 
 const rootEl = document.getElementById('root');
