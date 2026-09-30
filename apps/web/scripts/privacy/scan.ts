@@ -111,15 +111,25 @@ function scanWorktree(root: string, dictionary: Dictionary, counter: HitCounter)
   if (listed.status !== 0) throw new Error('git ls-files failed');
   const paths = (listed.stdout as Buffer).toString('utf8').split('\u0000').filter(Boolean);
   for (const path of paths) {
-    let text: string;
+    let buffer: Buffer;
     try {
-      text = readFileSync(join(root, path), 'utf8');
+      buffer = readFileSync(join(root, path));
     } catch {
       continue; // deleted between listing and reading; the next run sees it
     }
-    scanText(text, path, dictionary, counter);
+    // Binary assets (fonts, wasm, images) are machine data, not prose: a
+    // dictionary token inside them (a font's own licence credits, wasm
+    // symbols) is noise, not roster data. Structured personal-data files
+    // (.xlsx/.pdf) are covered by the extraction dictionary instead.
+    if (isBinaryBuffer(buffer)) continue;
+    scanText(buffer.toString('utf8'), path, dictionary, counter);
   }
   return paths.length;
+}
+
+/** A NUL byte in the head marks machine data; prose never contains one. */
+export function isBinaryBuffer(buffer: Buffer): boolean {
+  return buffer.subarray(0, 8192).includes(0);
 }
 
 /**
