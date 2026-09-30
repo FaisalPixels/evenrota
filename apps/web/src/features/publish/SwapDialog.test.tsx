@@ -1,0 +1,201 @@
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import type { Call, ISODate, MonthKey, RuleBreak, ValidationResult } from '@rota/engine';
+import { setEngineForTests, type EngineClient } from '../../engine/client';
+import { newDepartmentRecord } from '../../state/factory';
+import type { DepartmentRecord } from '../../state/types';
+import type { RotaMonthState } from '../rota/useRotaMonth';
+import { SwapDialog } from './SwapDialog';
+
+beforeAll(() => {
+  if (!HTMLDialogElement.prototype.showModal) {
+    HTMLDialogElement.prototype.showModal = function () {
+      this.setAttribute('open', '');
+    };
+    HTMLDialogElement.prototype.close = function () {
+      this.removeAttribute('open');
+    };
+  }
+});
+
+const MONTH = '2026-04' as MonthKey;
+const FIRST = { date: '2026-04-01' as ISODate, slotId: 'jr' };
+const SECOND = { date: '2026-04-02' as ISODate, slotId: 'jr' };
+
+function department(): DepartmentRecord {
+  const record = newDepartmentRecord('Swap Test Department', 'saudi-scfhs');
+  return {
+    ...record,
+    department: {
+      ...record.department,
+      doctors: [
+        { id: 'dr-1', name: 'Alice One', gradeId: 'junior' },
+        { id: 'dr-2', name: 'Bob Two', gradeId: 'junior' },
+        { id: 'dr-3', name: 'Cara Three', gradeId: 'junior' },
+      ],
+      slots: [
+        { id: 'jr', name: 'Junior Ward', gradeIds: ['junior'], hours: { weekday: { start: '07:00', hours: 24 } } },
+        { id: 'er', name: 'Junior ER', gradeIds: ['junior'], hours: { weekday: { start: '07:00', hours: 12 } } },
+      ],
+    },
+  };
+}
+
+function calls(): Call[] {
+  return [
+    { doctorId: 'dr-1', date: FIRST.date, slotId: 'jr' },
+    { doctorId: 'dr-2', date: SECOND.date, slotId: 'jr' },
+    { doctorId: 'dr-3', date: '2026-04-03' as ISODate, slotId: 'er' },
+  ];
+}
+
+function validation(breaks: RuleBreak[]): ValidationResult {
+  return { breaks, empty: [], fairness: [], strictCost: breaks.filter((b) => b.strength === 'strict').length, softCost: 0 };
+}
+
+function breakOf(strength: RuleBreak['strength'], message: string): RuleBreak {
+  return { ruleId: 'callGap', strength, cost: 1, dates: [FIRST.date], slotIds: ['jr'], message };
+}
+
+function rotaWith(callsNow: Call[], overrides: Partial<RotaMonthState> = {}): RotaMonthState {
+  return {
+    record: null,
+    monthRecord: {
+      month: MONTH,
+      draft: callsNow,
+      pinned: [],
+      revisions: [{ number: 0, publishedAt: '2026-04-01T00:00:00Z', calls: calls(), changes: [] }],
+    },
+    published: true,
+    editing: true,
+    calls: callsNow,
+    pinned: [],
+    validation: validation([]),
+    validating: false,
+    validationError: null,
+    generating: null,
+    generateError: null,
+    lastResult: null,
+    generate: vi.fn(async () => {}),
+    cancel: vi.fn(),
+    assign: vi.fn(),
+    togglePin: vi.fn(),
+    applyCalls: vi.fn(),
+    undo: vi.fn(),
+    canUndo: false,
+    makeChanges: vi.fn(),
+    discardChanges: vi.fn(),
+    kindOverrides: new Map(),
+    commitSwap: vi.fn(),
+    ...overrides,
+  };
+}
+
+/** The validator distinguishes the current Calls from the swapped ones by who holds 1 and 2 April. */
+function validateSides(baseline: RuleBreak[], swappedSides: RuleBreak[]): EngineClient['validate'] {
+  return vi.fn(async (input: { calls: Call[] }) => {
+    const first = input.calls.find((c) => c.date === FIRST.date);
+    const swapped = first?.doctorId === 'dr-2';
+    return validation(swapped ? swappedSides : baseline);
+  });
+}
+
+function engine(validate: EngineClient['validate']): EngineClient {
+  return {
+    generate: vi.fn(),
+    validate,
+    whatWouldItTake: vi.fn(),
+    candidates: vi.fn(async () => []),
+    warmup: vi.fn(),
+    cancel: vi.fn(),
+  };
+}
+
+function renderDialog(rota: RotaMonthState): { commitSwap: ReturnType<typeof vi.fn>; onClose: ReturnType<typeof vi.fn> } {
+  const commitSwap = vi.fn();
+  const onClose = vi.fn();
+  render(<SwapDialog record={department()} month={MONTH} rota={{ ...rota, commitSwap }} first={FIRST} onClose={onClose} />);
+  return { commitSwap, onClose };
+}
+
+describe('SwapDialog', () => {
+  afterEach(() => setEngineForTests(null));
+
+  it('lists every other filled cell, excludes the selected cell, and filters by doctor name', () => {
+    setEngineForTests(engine(validateSides([], [])));
+    const rota = rotaWith(calls());
+    renderDialog(rota);
+
+    // The first cell itself is never offered (a same-cell swap cannot be picked).
+    expect(screen.queryByTestId(`swap-option-${FIRST.date}-jr`)).toBeNull();
+    expect(screen.getByTestId(`swap-option-${SECOND.date}-jr`)).toBeTruthy();
+    expect(screen.getByTestId('swap-option-2026-04-03-er')).toBeTruthy();
+
+    fireEvent.change(screen.getByTestId('swap-filter'), { target: { value: 'cara' } });
+    expect(screen.queryByTestId(`swap-option-${SECOND.date}-jr`)).toBeNull();
+    expect(screen.getByTestId('swap-option-2026-04-03-er')).toBeTruthy();
+  });
+
+  it('previews added and removed Strict breaks and applies a confirmed swap to both cells', async () => {
+    setEngineForTests(engine(validateSides([breakOf('strict', 'old gap stays here')], [breakOf('strict', 'new gap appears')])));
+    const rota = rotaWith(calls());
+    const { commitSwap, onClose } = renderDialog(rota);
+
+    fireEvent.click(screen.getByTestId(`swap-option-${SECOND.date}-jr`));
+
+    await waitFor(() => expect(screen.getByTestId('swap-preview')).toBeTruthy());
+    expect(screen.getByText('New breaks')).toBeTruthy();
+    expect(screen.getByText('new gap appears')).toBeTruthy();
+    expect(screen.getByText('Breaks removed')).toBeTruthy();
+    expect(screen.getByText('old gap stays here')).toBeTruthy();
+
+    const confirm = screen.getByTestId('swap-confirm');
+    expect((confirm as HTMLButtonElement).disabled).toBe(false);
+    fireEvent.click(confirm);
+
+    expect(commitSwap).toHaveBeenCalledTimes(1);
+    const [newCalls, swapCells] = commitSwap.mock.calls[0]!;
+    expect(newCalls).toEqual([
+      { doctorId: 'dr-2', date: FIRST.date, slotId: 'jr' },
+      { doctorId: 'dr-1', date: SECOND.date, slotId: 'jr' },
+      { doctorId: 'dr-3', date: '2026-04-03', slotId: 'er' },
+    ]);
+    expect(swapCells).toEqual([FIRST, SECOND]);
+    expect(onClose).toHaveBeenCalled();
+  });
+
+  it('rejects a swap that introduces a new Hard break, showing the engine message, and applies nothing', async () => {
+    setEngineForTests(engine(validateSides([], [breakOf('hard', 'Alice One is on Leave that day')])));
+    const rota = rotaWith(calls());
+    const { commitSwap } = renderDialog(rota);
+
+    fireEvent.click(screen.getByTestId(`swap-option-${SECOND.date}-jr`));
+    await waitFor(() => expect(screen.getByTestId('swap-preview')).toBeTruthy());
+
+    expect(screen.getByText('Not possible — it would add Hard breaks:')).toBeTruthy();
+    expect(screen.getByText('Alice One is on Leave that day')).toBeTruthy();
+    expect((screen.getByTestId('swap-confirm') as HTMLButtonElement).disabled).toBe(true);
+
+    fireEvent.click(screen.getByTestId('swap-confirm'));
+    expect(commitSwap).not.toHaveBeenCalled();
+  });
+
+  it('fails clearly when the chosen second cell no longer holds a Call', async () => {
+    setEngineForTests(engine(validateSides([], [])));
+    const rota = rotaWith(calls());
+    const commitSwap = vi.fn();
+    const onClose = vi.fn();
+    const view = render(<SwapDialog record={department()} month={MONTH} rota={{ ...rota, commitSwap }} first={FIRST} onClose={onClose} />);
+
+    fireEvent.click(screen.getByTestId(`swap-option-${SECOND.date}-jr`));
+    await waitFor(() => expect(screen.getByTestId('swap-preview')).toBeTruthy());
+
+    // The second cell emptied after the preview (a concurrent edit).
+    const emptied = calls().filter((c) => !(c.date === SECOND.date && c.slotId === 'jr'));
+    view.rerender(<SwapDialog record={department()} month={MONTH} rota={rotaWith(emptied, { commitSwap })} first={FIRST} onClose={onClose} />);
+
+    fireEvent.click(screen.getByTestId('swap-confirm'));
+    await waitFor(() => expect(screen.getByTestId('swap-error').textContent).toContain('That cell is empty, so there is nothing to swap with.'));
+    expect(commitSwap).not.toHaveBeenCalled();
+  });
+});
