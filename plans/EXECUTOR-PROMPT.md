@@ -59,7 +59,7 @@ port 4173 is yours alone while you run E2E.
 | **c — time zones** | Run date-sensitive checks separately under `TZ=America/New_York` and `TZ=Asia/Riyadh`; browser checks use matching context zones. Persist ISO calendar dates, not UTC instants, for date-only fields. |
 | **d — build** | `npm run build -w @rota/web` exits 0, no new warnings; record actual main-chunk raw/gzip sizes and lazy chunks. Never raise the warning limit to hide a regression. |
 | **e — real files** | On this machine, run every applicable read/write/import/export/generate/compare real-file scenario through the actual surface. **Counts only.** Missing local prerequisites is an owner STOP, not "optional", skip or pass. Portable checks skip explicitly when owner inputs are absent. |
-| **f — privacy** | `npm run check:privacy` exits 0 once plan 017 has added it. Covers code, test data, plan/report prose and docs. Never copy real names, numbers or file contents into commits, reports or command lines. |
+| **f — privacy** | `npm run check:privacy` exits 0 once plan 017 has added it, AND `npm run check:privacy -- --ref plan/NNN-slug` exits 0 for YOUR OWN branch (catches dictionary-colliding invented names in intermediate commits before the planner merges). Covers code, test data, plan/report prose and docs. Never copy real names, numbers or file contents into commits, reports or command lines. |
 
 Each plan gives a concrete pass or a justified non-applicability for each gate; no blanket
 "not relevant".
