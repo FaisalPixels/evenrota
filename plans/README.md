@@ -31,7 +31,7 @@ Background every executor should know exists: `CONTEXT.md` (vocabulary), `docs/s
 | 010 | Rota editor: generate, explanations, live checks, pins, partial regeneration, what-would-it-take | P1 | L | 009 | DONE |
 | 011 | Publish, Revisions, Swaps, Find cover, backup on publish | P1 | M | 010 | DONE (real-Safari sub-gate deferred to final review) |
 | 012 | Exports: PDF in the department's layout, editable Excel, read-only page file | P1 | L | 011, 007 | DONE |
-| 013 | Fairness view (per Grade, bands, Training Year) | P2 | M | 011 | TODO |
+| 013 | Fairness view (per Grade, bands, Training Year) | P2 | M | 011 | DONE |
 | 014 | Compare a published or imported Rota with the engine's | P2 | M | 013, 008 | TODO |
 | 015 | Phase 1 acceptance: journey test, spec checklist, RTL, privacy and offline checks, README | P1 | M | 001–014 | TODO |
 
