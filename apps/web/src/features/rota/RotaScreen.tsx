@@ -114,9 +114,10 @@ export default function RotaScreen({ month }: { month: MonthKey }) {
           {t('rota.status', { n: validation?.empty.length ?? 0, s: strictCount, f: softCount, h: hardCount })}
         </span>
         {rota.validating && <span className="text-muted">{t('rota.status.validating')}</span>}
-        {rota.lastResult?.status === 'optimal' && <span className="text-ok">{t('rota.status.optimal')}</span>}
-        {rota.lastResult?.status === 'time-limit' && <span className="text-strict">{t('rota.status.timeLimit')}</span>}
-        {rota.lastResult?.status === 'failed' && <span className="text-hard">{t('rota.status.failed')}</span>}
+        {/* While a generate runs, the last result's marker would be stale. */}
+        {rota.generating === null && rota.lastResult?.status === 'optimal' && <span className="text-ok">{t('rota.status.optimal')}</span>}
+        {rota.generating === null && rota.lastResult?.status === 'time-limit' && <span className="text-strict">{t('rota.status.timeLimit')}</span>}
+        {rota.generating === null && rota.lastResult?.status === 'failed' && <span className="text-hard">{t('rota.status.failed')}</span>}
       </div>
 
       {rota.generateError && (

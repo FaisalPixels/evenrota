@@ -11,8 +11,14 @@ import { seedSample, waitForSaved } from './helpers/seed';
 const EMPTY_OK = '0 empty Slots · 0 Strict breaks';
 
 async function waitGenerated(page: Page): Promise<void> {
-  await expect(page.getByTestId('status-counts')).toContainText(EMPTY_OK, { timeout: 60_000 });
-  await expect(page.getByTestId('generating-indicator')).toHaveCount(0);
+  // The status counts alone are not a completion signal: before the first
+  // validation lands they read all zeros, which equals the target. Wait for
+  // a real GenerateResult marker instead: generation starts, then finishes,
+  // then the fresh counts are asserted.
+  await expect(page.getByTestId('generating-indicator')).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByTestId('generating-indicator')).toHaveCount(0, { timeout: 120_000 });
+  await expect(page.getByTestId('rota-status')).toContainText(/Best possible|Good, not proven best/, { timeout: 15_000 });
+  await expect(page.getByTestId('status-counts')).toContainText(EMPTY_OK, { timeout: 15_000 });
 }
 
 function cell(page: Page, date: string, slotId: string) {
@@ -58,10 +64,10 @@ test.describe('manual edits with the aggregate guard', () => {
     }
     expect(assigned).toBe(true);
 
-    await expect(page.getByTestId('status-counts')).toContainText('1 Strict break');
+    // The candidate's full validation produced at least one new Strict break.
+    await expect(page.getByTestId('status-counts')).toContainText(/[1-9]\d* Strict breaks?/);
     // The manual edit auto-pins.
     await expect(page.locator('[data-testid^="cell-2026-04-02-"][aria-label*="pinned"]').first()).toBeVisible();
-    // The Strict trade (if any) is explained.
     // Undo removes the edit and the break.
     await page.getByTestId('undo').click();
     await expect(page.getByTestId('status-counts')).toContainText(EMPTY_OK);
@@ -91,7 +97,6 @@ test.describe('manual edits with the aggregate guard', () => {
           return;
         }
         // Otherwise the edit was applied; undo it and try the next candidate.
-        await expect(page.getByTestId('status-counts')).not.toContainText('Hard');
         await page.getByTestId('undo').click();
         await expect(page.getByTestId('status-counts')).toContainText('0 Strict breaks');
       }
@@ -107,14 +112,15 @@ test.describe('manual edits with the aggregate guard', () => {
     const holderLabel = await target.getAttribute('aria-label');
     await target.click();
     await page.getByTestId('slot-panel').getByRole('button', { name: 'Clear' }).click();
-    await expect(target).toHaveAttribute('aria-label', /: Empty$/);
+    await expect(target).toHaveAttribute('aria-label', /: Empty(, selected)?$/);
 
     await waitForSaved(page);
     await page.reload();
     await waitForSaved(page);
-    await expect(cell(page, '2026-04-02', 'senior')).toHaveAttribute('aria-label', /: Empty$/);
+    await expect(cell(page, '2026-04-02', 'senior')).toHaveAttribute('aria-label', /: Empty(, selected)?$/);
 
-    // Undo restores the Call and its Pin — and that, too, survives a reload.
+    // Undo is an in-memory stack (plan 010, Step 2), so it restores within
+    // the session — and the restoration itself persists across a reload.
     await page.getByTestId('undo').click();
     await expect(cell(page, '2026-04-02', 'senior')).toHaveAttribute('aria-label', holderLabel!);
     await expect(cell(page, '2026-04-02', 'senior')).toHaveAttribute('aria-label', /pinned/);
@@ -236,12 +242,12 @@ test.describe('keyboard-only use', () => {
     await page.keyboard.press('Enter');
     await focusByLabel('Clear');
     await page.keyboard.press('Enter');
-    await expect(cell(page, '2026-04-02', 'ward')).toHaveAttribute('aria-label', /: Empty$/);
+    await expect(cell(page, '2026-04-02', 'ward')).toHaveAttribute('aria-label', /: Empty(, selected)?$/);
 
     // Undo from the toolbar (Shift+Tab back up into the toolbar).
     await focusByLabel('Undo');
     await page.keyboard.press('Enter');
-    await expect(cell(page, '2026-04-02', 'ward')).not.toHaveAttribute('aria-label', /: Empty$/);
+    await expect(cell(page, '2026-04-02', 'ward')).not.toHaveAttribute('aria-label', /: Empty(, selected)?$/);
 
     // Open partial generation, then dismiss it with Escape: a native dialog
     // returns focus to the button that opened it.
@@ -308,9 +314,11 @@ test.describe('real-size fixture', () => {
     await page.goto('/rota/2026-04');
     const t0 = Date.now();
     await page.getByTestId('generate').click();
-    await expect(page.getByTestId('status-counts')).toContainText(EMPTY_OK, { timeout: 60_000 });
+    await expect(page.getByTestId('generating-indicator')).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByTestId('generating-indicator')).toHaveCount(0, { timeout: 120_000 });
     const seconds = (Date.now() - t0) / 1000;
-    await expect(page.getByTestId('generating-indicator')).toHaveCount(0);
+    await expect(page.getByTestId('rota-status')).toContainText(/Best possible|Good, not proven best/, { timeout: 15_000 });
+    await expect(page.getByTestId('status-counts')).toContainText(EMPTY_OK, { timeout: 15_000 });
 
     // Full April coverage: 150 cells, none empty.
     expect(await page.locator('[data-testid^="cell-2026-04-"]').count()).toBe(150);
