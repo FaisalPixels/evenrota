@@ -2,7 +2,7 @@ import { useState } from 'react';
 import type { MonthKey } from '@rota/engine';
 import { latestCalls, revisionLabel } from '../../state/selectors';
 import type { DepartmentRecord } from '../../state/types';
-import { downloadBackup, serialiseBackup } from '../../state/backup';
+import { downloadBackup } from '../../state/backup';
 import { useAppStore } from '../../state/store';
 import { t } from '../../i18n';
 import { Button, Dialog } from '../../ui';
@@ -34,9 +34,6 @@ export function PublishDialog({ record, month, rota, open, onClose }: PublishDia
   const updateRecord = useAppStore((s) => s.updateRecord);
   const [note, setNote] = useState('');
   const [blocked, setBlocked] = useState(false);
-  /** Owner-machine diagnostic for the Safari backup investigation: counts only, shown with ?debugBackup in the URL. */
-  const debugReadout = typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('debugBackup');
-  const [debugResult, setDebugResult] = useState<string | null>(null);
 
   if (!open) return null;
   const m = rota.monthRecord;
@@ -49,6 +46,17 @@ export function PublishDialog({ record, month, rota, open, onClose }: PublishDia
   const strictCount = rota.validation?.breaks.filter((b) => b.strength === 'strict').length ?? 0;
   const emptyCount = rota.validation?.empty.length ?? 0;
 
+  /** Publishes and downloads the backup; false means the click changed nothing. */
+  function confirm(): void {
+    if (!safePublishDownload()) {
+      setBlocked(true);
+      return;
+    }
+    rota.kindOverrides.clear();
+    setNote('');
+    onClose();
+  }
+
   /**
    * Synchronous by design (see above): the guard, the store update, then
    * the backup download — no `await` anywhere. The guard runs BEFORE the
@@ -56,34 +64,14 @@ export function PublishDialog({ record, month, rota, open, onClose }: PublishDia
    * would download an empty-shell backup (the real-Safari defect), so the
    * click refuses with a clear message instead.
    */
-  function confirm(): void {
-    const result = safePublishDownload();
-    if (debugReadout) {
-      const { status, state } = useAppStore.getState();
-      setDebugResult(
-        `returned: ${result.ok ? 'true' : 'false'} · bytes: ${result.bytes} · status: ${status} · departments: ${state.departments.length}`,
-      );
-    }
-    if (!result.ok) {
-      setBlocked(true);
-      return;
-    }
-    rota.kindOverrides.clear();
-    setNote('');
-    // In a debug session the dialog stays open so the readout line stays readable.
-    if (!debugReadout) onClose();
-  }
-
-  function safePublishDownload(): { ok: boolean; bytes: number } {
-    if (useAppStore.getState().status !== 'ready') return { ok: false, bytes: 0 };
+  function safePublishDownload(): boolean {
+    if (useAppStore.getState().status !== 'ready') return false;
     const now = new Date().toISOString();
     updateRecord(record.department.id, (r) => ({
       ...r,
       months: { ...r.months, [month]: publish(rota.monthRecord, now, note.trim() || undefined, rota.kindOverrides) },
     }));
-    // Debug measurement only: the payload exactly as downloadBackup serialises it.
-    const bytes = debugReadout ? new Blob([serialiseBackup(useAppStore.getState().state)]).size : 0;
-    return { ok: downloadBackup('publish', { expectDepartmentId: record.department.id }), bytes };
+    return downloadBackup('publish', { expectDepartmentId: record.department.id });
   }
 
   return (
@@ -122,18 +110,10 @@ export function PublishDialog({ record, month, rota, open, onClose }: PublishDia
           />
         </label>
 
-        <p className="text-sm font-medium">
-          {t('publish.dialog.backup')}
-          {debugReadout && ` [status: ${useAppStore.getState().status}; departments: ${record.department ? 1 : 0} active of ${useAppStore.getState().state.departments.length}]`}
-        </p>
+        <p className="text-sm font-medium">{t('publish.dialog.backup')}</p>
         {blocked && (
           <p role="alert" className="rounded-md bg-hard/10 p-2 text-sm text-hard" data-testid="publish-blocked">
             {t('publish.dialog.blocked')}
-          </p>
-        )}
-        {debugReadout && (
-          <p className="rounded-md bg-surface-2/60 p-2 font-mono text-xs" data-testid="publish-debug">
-            {debugResult ?? 'waiting for Confirm — press Publish in this dialog'}
           </p>
         )}
 
