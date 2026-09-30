@@ -1,0 +1,293 @@
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { render, waitFor } from '@testing-library/react';
+import type { Call, GenerateResult, MonthKey, ValidateInput, ValidationResult } from '@rota/engine';
+import { setEngineForTests, type EngineClient } from '../../engine/client';
+import { useAppStore } from '../../state/store';
+import type { MonthRecord } from '../../state/types';
+import { useRotaMonth, type RotaMonthState } from './useRotaMonth';
+
+const MONTH = '2026-04' as MonthKey;
+
+beforeAll(() => {
+  // jsdom may lack crypto.getRandomValues, which newSeed() uses.
+  if (!globalThis.crypto?.getRandomValues) {
+    Object.defineProperty(globalThis, 'crypto', { value: { getRandomValues: (b: Uint32Array) => b } });
+  }
+});
+
+function emptyValidation(): ValidationResult {
+  return { breaks: [], empty: [], fairness: [], strictCost: 0, softCost: 0 };
+}
+
+function generateResult(calls: Call[]): GenerateResult {
+  return { ...emptyValidation(), status: 'optimal', calls, stages: [], warnings: [] };
+}
+
+function call(doctorId: string, date: string): Call {
+  return { doctorId, date, slotId: 'jr' };
+}
+
+function monthRecordOf(id: string, month: MonthKey): MonthRecord {
+  const m = useAppStore.getState().state.departments.find((r) => r.department.id === id)!.months[month];
+  if (!m) throw new Error(`no MonthRecord for ${month}`);
+  return m;
+}
+
+/** Sets up one department with two junior doctors and one Slot; returns its record id. */
+async function seedDepartment(): Promise<string> {
+  await useAppStore.getState().load();
+  useAppStore.getState().createDepartment('Rota Hook Test Department', 'saudi-scfhs');
+  const id = useAppStore.getState().state.activeDepartmentId!;
+  useAppStore.getState().updateRecord(id, (r) => ({
+    ...r,
+    department: {
+      ...r.department,
+      doctors: [
+        { id: 'dr-1', name: 'Resident One', gradeId: 'junior' },
+        { id: 'dr-2', name: 'Resident Two', gradeId: 'junior' },
+      ],
+      slots: [{ id: 'jr', name: 'Junior Ward', gradeIds: ['junior'], hours: { weekday: { start: '07:00', hours: 24 } } }],
+    },
+  }));
+  return id;
+}
+
+function fakeEngine(overrides: Partial<EngineClient> = {}): EngineClient {
+  return {
+    generate: vi.fn(async (input: { pinned?: Call[] }) => generateResult(input.pinned ?? [])),
+    validate: vi.fn(async () => emptyValidation()),
+    whatWouldItTake: vi.fn(),
+    candidates: vi.fn(async () => []),
+    warmup: vi.fn(),
+    cancel: vi.fn(),
+    ...overrides,
+  };
+}
+
+describe('useRotaMonth', () => {
+  let ref: { current: RotaMonthState | null };
+  ref = { current: null };
+
+  function Harness({ month }: { month: MonthKey }) {
+    ref.current = useRotaMonth(month);
+    return null;
+  }
+
+  function mount(month: MonthKey = MONTH): void {
+    render(<Harness month={month} />);
+  }
+
+  afterEach(() => {
+    setEngineForTests(null);
+    useAppStore.getState().replaceState({ schemaVersion: 1, departments: [], activeDepartmentId: null, lastBackupAt: null });
+  });
+
+  it('creates the MonthRecord when missing, and validates the empty Draft on first load', async () => {
+    const id = await seedDepartment();
+    setEngineForTests(fakeEngine());
+    mount();
+    await waitFor(() => expect(useAppStore.getState().state.departments.find((r) => r.department.id === id)!.months[MONTH]).toBeDefined());
+    await waitFor(() => expect(ref.current!.validation).not.toBeNull());
+  });
+
+  it('generate saves the Draft and lastGeneration, and Pinned Calls survive it', async () => {
+    const id = await seedDepartment();
+    setEngineForTests(fakeEngine());
+    mount();
+    const rota = () => ref.current!;
+    await waitFor(() => expect(monthRecordOf(id, MONTH)).toBeDefined());
+
+    rota().assign('2026-04-02', 'jr', 'dr-1');
+    await waitFor(() => expect(monthRecordOf(id, MONTH).pinned).toHaveLength(1));
+
+    await rota().generate();
+    await waitFor(() => expect(monthRecordOf(id, MONTH).draft).toHaveLength(1));
+    expect(monthRecordOf(id, MONTH).lastGeneration).toMatchObject({ status: 'optimal', seed: expect.any(Number) });
+    // The generated result (the pinned Calls) became the Draft; the Pin survives.
+    expect(monthRecordOf(id, MONTH).pinned.map((c) => [c.date, c.doctorId])).toEqual([['2026-04-02', 'dr-1']]);
+  });
+
+  it('manual assign pins, clear removes the Call and its Pin, and undo restores both', async () => {
+    const id = await seedDepartment();
+    setEngineForTests(fakeEngine());
+    mount();
+    const rota = () => ref.current!;
+    await waitFor(() => expect(monthRecordOf(id, MONTH)).toBeDefined());
+
+    rota().assign('2026-04-05', 'jr', 'dr-2');
+    await waitFor(() => expect(monthRecordOf(id, MONTH).draft).toEqual([call('dr-2', '2026-04-05')]));
+    expect(monthRecordOf(id, MONTH).pinned).toEqual([call('dr-2', '2026-04-05')]);
+
+    rota().assign('2026-04-05', 'jr', null);
+    await waitFor(() => expect(monthRecordOf(id, MONTH).draft).toEqual([]));
+    expect(monthRecordOf(id, MONTH).pinned).toEqual([]);
+
+    await waitFor(() => expect(rota().canUndo).toBe(true));
+    rota().undo();
+    await waitFor(() => expect(monthRecordOf(id, MONTH).draft).toEqual([call('dr-2', '2026-04-05')]));
+    expect(monthRecordOf(id, MONTH).pinned).toEqual([call('dr-2', '2026-04-05')]);
+  });
+
+  it('partial regeneration passes keep and regenerateFrom, and the engine keeps the earlier cells', async () => {
+    const id = await seedDepartment();
+    useAppStore.getState().updateRecord(id, (r) => ({
+      ...r,
+      months: { ...r.months, [MONTH]: { month: MONTH, draft: [call('dr-2', '2026-04-05'), call('dr-1', '2026-04-10')], pinned: [], revisions: [] } },
+    }));
+    const generate = vi.fn(async (input: { keep?: Call[]; regenerateFrom?: string }) => {
+      expect(input.regenerateFrom).toBe('2026-04-15');
+      expect(input.keep!.map((c) => c.date)).toEqual(expect.arrayContaining(['2026-04-05', '2026-04-10']));
+      return generateResult([...(input.keep ?? []), call('dr-2', '2026-04-16')]);
+    });
+    setEngineForTests(fakeEngine({ generate }));
+
+    mount();
+    const rota = () => ref.current!;
+    await waitFor(() => expect(rota().calls).toHaveLength(2));
+    await rota().generate({ from: '2026-04-15' });
+    await waitFor(() => expect(monthRecordOf(id, MONTH).draft.map((c) => c.date)).toEqual(['2026-04-05', '2026-04-10', '2026-04-16']));
+  });
+
+  it('pins inside the regenerated interval survive only by being pinned; earlier cells are untouched', async () => {
+    const id = await seedDepartment();
+    useAppStore.getState().updateRecord(id, (r) => ({
+      ...r,
+      months: { ...r.months, [MONTH]: { month: MONTH, draft: [call('dr-1', '2026-04-10'), call('dr-2', '2026-04-20')], pinned: [call('dr-1', '2026-04-10')], revisions: [] } },
+    }));
+    // A partial generate keeps pinned Calls (wherever they fall) and Draft Calls before `from`.
+    const generate = vi.fn(async (input: { pinned?: Call[]; keep?: Call[]; regenerateFrom?: string }) => {
+      const from = input.regenerateFrom!;
+      const fixed = [...(input.pinned ?? [])];
+      for (const c of input.keep ?? []) {
+        if (c.date >= from) continue;
+        if (!fixed.some((p) => p.date === c.date && p.slotId === c.slotId)) fixed.push(c);
+      }
+      return generateResult([...fixed, call('dr-2', '2026-04-25')]);
+    });
+    setEngineForTests(fakeEngine({ generate }));
+
+    mount();
+    const rota = () => ref.current!;
+    await waitFor(() => expect(rota().calls).toHaveLength(2));
+    await rota().generate({ from: '2026-04-15' });
+    await waitFor(() => expect(monthRecordOf(id, MONTH).draft.map((c) => c.date)).toEqual(['2026-04-10', '2026-04-25']));
+    expect(monthRecordOf(id, MONTH).pinned.map((c) => c.date)).toEqual(['2026-04-10']);
+  });
+
+  it('ignores stale validation responses and keeps the latest', async () => {
+    const id = await seedDepartment();
+    const seen: number[] = [];
+    let releaseFirst!: (v: ValidationResult) => void;
+    setEngineForTests(
+      fakeEngine({
+        validate: vi.fn((input: ValidateInput) => {
+          seen.push(input.calls.length);
+          if (seen.length === 1) return new Promise<ValidationResult>((resolve) => (releaseFirst = resolve));
+          return Promise.resolve({ ...emptyValidation(), softCost: input.calls.length });
+        }),
+      }),
+    );
+    mount();
+    const rota = () => ref.current!;
+    await waitFor(() => expect(seen).toEqual([0]));
+
+    rota().assign('2026-04-05', 'jr', 'dr-1');
+    await waitFor(() => expect(seen).toEqual([0, 1]));
+    await waitFor(() => expect(rota().validation?.softCost).toBe(1));
+
+    // The first response (for the empty Draft) arrives late: it must be ignored.
+    releaseFirst(emptyValidation());
+    await waitFor(() => expect(monthRecordOf(id, MONTH).draft).toHaveLength(1));
+    expect(rota().validation?.softCost).toBe(1);
+  });
+
+  it('a cancelled solve leaves the Draft unchanged, and the next generate works', async () => {
+    const id = await seedDepartment();
+    let rejectFirst!: (e: Error) => void;
+    let calls = 0;
+    setEngineForTests(
+      fakeEngine({
+        generate: vi.fn(() => {
+          calls++;
+          if (calls === 1) return new Promise<GenerateResult>((_resolve, reject) => (rejectFirst = reject));
+          return Promise.resolve(generateResult([call('dr-2', '2026-04-08')]));
+        }),
+      }),
+    );
+    mount();
+    const rota = () => ref.current!;
+    await waitFor(() => expect(monthRecordOf(id, MONTH)).toBeDefined());
+
+    const running = rota().generate();
+    await waitFor(() => expect(rota().generating).not.toBeNull());
+    rota().cancel();
+    rejectFirst(new Error('cancelled'));
+    await running;
+    await waitFor(() => expect(rota().generating).toBeNull());
+    expect(rota().generateError).toBeNull();
+    expect(monthRecordOf(id, MONTH).draft).toEqual([]);
+
+    await rota().generate();
+    await waitFor(() => expect(monthRecordOf(id, MONTH).draft).toHaveLength(1));
+    expect(rota().lastResult?.status).toBe('optimal');
+  });
+
+  it('a failed generate shows the error and leaves the Draft unchanged', async () => {
+    const id = await seedDepartment();
+    setEngineForTests(fakeEngine({ generate: vi.fn(async () => { throw new Error('the solver failed'); }) }));
+    mount();
+    const rota = () => ref.current!;
+    await waitFor(() => expect(monthRecordOf(id, MONTH)).toBeDefined());
+    await rota().generate();
+    await waitFor(() => expect(rota().generateError).toBe('the solver failed'));
+    expect(rota().generating).toBeNull();
+    expect(monthRecordOf(id, MONTH).draft).toEqual([]);
+  });
+
+  it('a published month rejects every mutation', async () => {
+    const id = await seedDepartment();
+    useAppStore.getState().updateRecord(id, (r) => ({
+      ...r,
+      months: {
+        ...r.months,
+        [MONTH]: {
+          month: MONTH,
+          draft: [call('dr-1', '2026-04-01')],
+          pinned: [],
+          revisions: [{ number: 0, publishedAt: '2026-04-01T00:00:00Z', calls: [call('dr-1', '2026-04-01')], changes: [] }],
+        },
+      },
+    }));
+    setEngineForTests(fakeEngine());
+    mount();
+    const rota = () => ref.current!;
+    await waitFor(() => expect(rota().published).toBe(true));
+
+    expect(() => rota().assign('2026-04-02', 'jr', 'dr-2')).toThrow(/read-only/);
+    expect(() => rota().togglePin('2026-04-01', 'jr')).toThrow(/read-only/);
+    expect(() => rota().applyCalls([])).toThrow(/read-only/);
+    expect(() => rota().undo()).toThrow(/read-only/);
+    await expect(rota().generate()).rejects.toThrow(/read-only/);
+  });
+
+  it('applyCalls replaces the Draft and keeps only Pins still present', async () => {
+    const id = await seedDepartment();
+    useAppStore.getState().updateRecord(id, (r) => ({
+      ...r,
+      months: {
+        ...r.months,
+        [MONTH]: { month: MONTH, draft: [call('dr-1', '2026-04-01'), call('dr-2', '2026-04-02')], pinned: [call('dr-1', '2026-04-01'), call('dr-2', '2026-04-02')], revisions: [] },
+      },
+    }));
+    setEngineForTests(fakeEngine());
+    mount();
+    const rota = () => ref.current!;
+    await waitFor(() => expect(rota().pinned).toHaveLength(2));
+
+    rota().applyCalls([call('dr-1', '2026-04-01'), call('dr-2', '2026-04-05')]);
+    await waitFor(() => expect(monthRecordOf(id, MONTH).draft.map((c) => c.date)).toEqual(['2026-04-01', '2026-04-05']));
+    // The Pin on the replaced 2 April Call is gone; the 1 April Pin stays.
+    expect(monthRecordOf(id, MONTH).pinned.map((c) => c.date)).toEqual(['2026-04-01']);
+    expect(rota().canUndo).toBe(true);
+  });
+});

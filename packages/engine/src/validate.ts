@@ -9,7 +9,7 @@ import { MonthContext } from './context';
 import { callCosts, pairCosts, pairWindowDays, strengthOf, wantedDates, weightOf } from './evaluate';
 import { candidatesFor, emptySlotMessage, weekendsWorked } from './explain';
 import { fairnessPlan, fairnessRows } from './fairness';
-import type { Call, EmptySlot, Id, RuleBreak, RuleId, Slot, ValidateInput, ValidationResult } from './types';
+import type { Call, CandidateNote, EmptySlot, Id, RuleBreak, RuleId, Slot, ValidateInput, ValidationResult } from './types';
 
 export interface EvaluateOptions {
   /** Attach the other candidates to Strict breaks and empty Slots. Default true. */
@@ -22,6 +22,12 @@ export interface EvaluateOptions {
 
 export function validateRota(input: ValidateInput): ValidationResult {
   return evaluateMonth(new MonthContext(input), input.calls);
+}
+
+/** Who else could take this Slot on this date, and what stops each of them — for any cell, filled or not. */
+export function slotCandidates(input: ValidateInput, date: ISODate, slotId: Id): CandidateNote[] {
+  const ctx = new MonthContext(input);
+  return candidatesFor(ctx, input.calls.filter((c) => ctx.inMonth(c.date)), date, slotId);
 }
 
 export function evaluateMonth(ctx: MonthContext, calls: Call[], options: EvaluateOptions = {}): ValidationResult {

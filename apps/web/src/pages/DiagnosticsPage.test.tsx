@@ -8,6 +8,8 @@ function fakeEngine(generate: EngineClient['generate']): EngineClient {
     generate,
     validate: vi.fn(),
     whatWouldItTake: vi.fn(),
+    candidates: vi.fn(),
+    warmup: vi.fn(),
     cancel: vi.fn(),
   };
 }

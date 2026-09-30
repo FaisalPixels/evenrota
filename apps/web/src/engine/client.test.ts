@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { CandidateNote, ValidateInput } from '@rota/engine';
 import { getEngine, setEngineForTests, type EngineClient } from './client';
 import type { EngineRequest, EngineResponse } from './protocol';
 
@@ -13,6 +14,10 @@ function fakeEngine(): EngineClient {
     whatWouldItTake: vi.fn(async () => {
       throw new Error('not implemented in fake');
     }),
+    candidates: vi.fn(async () => {
+      throw new Error('not implemented in fake');
+    }),
+    warmup: vi.fn(),
     cancel: vi.fn(),
   };
 }
@@ -173,5 +178,52 @@ describe('WorkerEngineClient against a stubbed Worker', () => {
     // cancel() also swaps in a fresh worker, like a crash does.
     expect(FakeWorker.instances[0].terminated).toBe(true);
     expect(FakeWorker.instances).toHaveLength(2);
+  });
+
+  it('candidates() posts the candidates kind and a later request survives cancel() on the replacement worker', async () => {
+    stubWorker();
+    vi.resetModules();
+    const { getEngine, setEngineForTests } = await import('./client');
+    setEngineForTests(null);
+    const engine = getEngine();
+    const notes: CandidateNote[] = [{ doctorId: 'j1', doctorName: 'J1', status: 'free', reasons: [] }];
+
+    const input = {} as ValidateInput;
+    const pending = engine.candidates(input, '2026-04-05', 'jr');
+    const request = FakeWorker.instances[0].posted[0]!;
+    expect(request.kind).toBe('candidates');
+    expect(request).toMatchObject({ date: '2026-04-05', slotId: 'jr' });
+
+    // cancel() rejects the pending candidates request and replaces the worker…
+    engine.cancel();
+    await expect(pending).rejects.toThrow('cancelled');
+
+    // …and the replacement worker answers the next candidates request.
+    const next = engine.candidates(input, '2026-04-06', 'jr');
+    FakeWorker.instances[1].respond(true, notes);
+    await expect(next).resolves.toEqual(notes);
+  });
+
+  it('warmup() spawns the worker before the first request, and a cancelled eager worker is replaced exactly as usual', async () => {
+    stubWorker();
+    vi.resetModules();
+    const { getEngine, setEngineForTests } = await import('./client');
+    setEngineForTests(null);
+    const engine = getEngine();
+
+    expect(FakeWorker.instances).toHaveLength(0);
+    engine.warmup();
+    expect(FakeWorker.instances).toHaveLength(1);
+    engine.warmup(); // idempotent: no second worker
+    expect(FakeWorker.instances).toHaveLength(1);
+
+    // cancel() after a warmup replaces the eager worker like any other.
+    const pending = engine.candidates({} as ValidateInput, '2026-04-05', 'jr');
+    engine.cancel();
+    await expect(pending).rejects.toThrow('cancelled');
+    expect(FakeWorker.instances).toHaveLength(2);
+    const next = engine.candidates({} as ValidateInput, '2026-04-06', 'jr');
+    FakeWorker.instances[1].respond(true, []);
+    await expect(next).resolves.toEqual([]);
   });
 });

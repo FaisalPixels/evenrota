@@ -4,7 +4,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { MonthContext } from '../src/context';
-import { validateRota } from '../src/validate';
+import { validateRota, slotCandidates } from '../src/validate';
 import type { Call, ValidateInput } from '../src/types';
 import { department, doctor, slot } from './helpers';
 
@@ -358,5 +358,44 @@ describe('empty Slots', () => {
     expect(second.message).toContain('has Calls on Wed 1 Apr and Thu 2 Apr, 1 day apart (minimum 3)');
     expect(second.message).toMatch(/^Jr on Thu 2 Apr is empty\. J2 — /);
     expect(r.empty).toHaveLength(29);
+  });
+});
+
+describe('slotCandidates', () => {
+  it('omits the holder and forbidden Grades, and lists the rest free, would-break, blocked — in that order', () => {
+    const dept = department({
+      doctors: [doctor('c1', 'consultant'), doctor('j1', 'junior'), doctor('j2', 'junior'), doctor('j3', 'junior'), doctor('j4', 'junior')],
+      slots: [slot('jr', ['junior'])],
+    });
+    const input: ValidateInput = {
+      department: dept,
+      month,
+      leaves: [{ doctorId: 'j3', from: '2026-04-01', to: '2026-04-30', type: 'annual' }],
+      calls: [call('j1', '2026-04-05'), call('j4', '2026-04-03')],
+    };
+    const notes = slotCandidates(input, '2026-04-05', 'jr');
+    // The holder (j1) and the consultant, whose Grade cannot fill the Slot, are omitted entirely.
+    expect(notes.map((n) => n.doctorId)).not.toContain('j1');
+    expect(notes.map((n) => n.doctorId)).not.toContain('c1');
+    expect(notes.map((n) => [n.doctorName, n.status])).toEqual([
+      ['J2', 'free'],
+      ['J4', 'would-break'],
+      ['J3', 'blocked'],
+    ]);
+    expect(notes[0]!.reasons).toEqual([]);
+    expect(notes[1]!.reasons).toEqual(['has Calls on Fri 3 Apr and Sun 5 Apr, 2 days apart (minimum 3)']);
+    expect(notes[2]!.reasons).toEqual(['on annual leave']);
+  });
+
+  it('answers for a cell whether it is filled or not, without touching Calls outside the month', () => {
+    const dept = department({ doctors: [doctor('j1', 'junior'), doctor('j2', 'junior')], slots: [slot('jr', ['junior'])] });
+    const input: ValidateInput = {
+      department: dept,
+      month,
+      calls: [call('j2', '2026-03-31'), call('j2', '2026-04-05')],
+    };
+    // An empty cell: the holder check finds nobody, so every eligible doctor is listed.
+    const notes = slotCandidates(input, '2026-04-06', 'jr');
+    expect(notes.map((n) => [n.doctorName, n.status])).toEqual([['J1', 'free'], ['J2', 'would-break']]);
   });
 });
