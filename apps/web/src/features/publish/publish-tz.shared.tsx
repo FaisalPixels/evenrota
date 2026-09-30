@@ -4,7 +4,6 @@ import { expect, vi } from 'vitest';
 import type { Call, MonthKey } from '@rota/engine';
 import { setEngineForTests, type EngineClient } from '../../engine/client';
 import { useAppStore } from '../../state/store';
-import { newDepartmentRecord } from '../../state/factory';
 import type { DepartmentRecord } from '../../state/types';
 import { useRotaMonth, type RotaMonthState } from '../rota/useRotaMonth';
 import { hasUnpublishedChanges, publish } from './revisions';

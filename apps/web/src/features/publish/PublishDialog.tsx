@@ -39,7 +39,7 @@ export function PublishDialog({ record, month, rota, open, onClose }: PublishDia
   const first = !rota.published;
   const last = m.revisions.length > 0 ? m.revisions[m.revisions.length - 1]! : undefined;
   const label = first ? revisionLabel(0) : revisionLabel(last!.number + 1);
-  const changes = first ? [] : diffCalls(latestCalls(m), m.draft);
+  const changes = first ? [] : diffCalls(latestCalls(m), m.draft, 'assign', rota.kindOverrides);
 
   const hardCount = rota.validation?.breaks.filter((b) => b.strength === 'hard').length ?? 0;
   const strictCount = rota.validation?.breaks.filter((b) => b.strength === 'strict').length ?? 0;
