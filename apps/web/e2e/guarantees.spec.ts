@@ -22,11 +22,17 @@ import type { AppState } from '../src/state/types';
  * re-implements that scanner.
  */
 
-const BASE = 'http://localhost:4173';
+/** The app's origin, from the configured baseURL, so the suite runs on any port. */
+function appOrigin(): string {
+  const baseURL = test.info().project.use.baseURL;
+  if (!baseURL) throw new Error('the Playwright config must set use.baseURL');
+  return new URL(baseURL).origin;
+}
 
 /** Only the app's own bundled assets plus blob/data URLs may ever be requested. */
 function outsideAssets(requests: string[]): string[] {
-  return requests.filter((url) => !(url.startsWith(`${BASE}/`) || url.startsWith('blob:') || url.startsWith('data:')));
+  const base = appOrigin();
+  return requests.filter((url) => !(url.startsWith(`${base}/`) || url.startsWith('blob:') || url.startsWith('data:')));
 }
 
 /** Reads the persisted app document straight out of the browser's IndexedDB. */
