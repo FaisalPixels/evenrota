@@ -1,0 +1,107 @@
+import type { Call, Department, ValidationResult } from '@rota/engine';
+
+/**
+ * The numbers the Compare page shows (plan 014) for one validated rota —
+ * the real one or the engine's. Nothing here recomputes engine values:
+ * strictCost, breaks and fairness rows come straight from the engine's
+ * ValidationResult, so both sides of the comparison are judged by exactly
+ * the same validator.
+ */
+export interface RotaMetrics {
+  /** Slots the rota left uncovered. */
+  empty: number;
+  /** The engine's authoritative Strict cost — never recomputed here. */
+  strictCost: number;
+  /** Keyed `${strength}:${ruleId}`; Hard and Strict breaks only. */
+  breaksByRule: Record<string, number>;
+  /**
+   * Per Grade, the min–max counted Calls among eligible Doctors
+   * (availableDays > 0). A Grade with no eligible Doctor has no entry: the
+   * page shows a dash, never an invented 0–0 range.
+   */
+  callsRange: Record<string, [number, number]>;
+  /** The same spread over weekend Calls. */
+  weekendsRange: Record<string, [number, number]>;
+  /** Per balance-group name, the widest per-Doctor spread across the group's Slots. */
+  balanceGap: Record<string, number>;
+  /**
+   * Shortest gap, in days, between two counted Calls of the same Doctor
+   * within one calendar month; null when no Doctor has two. Night Float
+   * Slots count only with countsAsCall: true; any Slot with
+   * countsAsCall: false never counts.
+   */
+  shortestGapDays: number | null;
+}
+
+/** Whether a Call in this Slot counts toward gaps and fairness totals. */
+function slotCounts(dept: Department, slotId: string): boolean {
+  const slot = dept.slots.find((s) => s.id === slotId);
+  if (!slot) return false;
+  if (slot.nightFloat) return slot.countsAsCall === true;
+  return slot.countsAsCall !== false;
+}
+
+/** Summarises one validated rota for the Compare table. */
+export function rotaMetrics(dept: Department, v: ValidationResult, calls: Call[]): RotaMetrics {
+  const breaksByRule: Record<string, number> = {};
+  for (const b of v.breaks) {
+    if (b.strength !== 'hard' && b.strength !== 'strict') continue;
+    const key = `${b.strength}:${b.ruleId}`;
+    breaksByRule[key] = (breaksByRule[key] ?? 0) + 1;
+  }
+
+  // One range per Grade in the department's order; a Grade whose Doctors are
+  // all ineligible gets no entry, which the page renders as a dash.
+  const callsRange: Record<string, [number, number]> = {};
+  const weekendsRange: Record<string, [number, number]> = {};
+  for (const grade of dept.grades) {
+    const rows = v.fairness.filter((f) => f.gradeId === grade.id && f.availableDays > 0);
+    if (rows.length === 0) continue;
+    callsRange[grade.id] = [Math.min(...rows.map((f) => f.total)), Math.max(...rows.map((f) => f.total))];
+    weekendsRange[grade.id] = [Math.min(...rows.map((f) => f.weekend)), Math.max(...rows.map((f) => f.weekend))];
+  }
+
+  // Balance: for each Doctor, the spread between their highest and lowest
+  // count across the group's Slots; the group's gap is the widest spread.
+  // The engine's FairnessRow list is authoritative — a Doctor it did not
+  // return contributes nothing. Slots are visited in department order, so
+  // groups appear in first-appearance order.
+  const balanceGap: Record<string, number> = {};
+  for (const s of dept.slots) {
+    const group = s.balanceGroup;
+    if (group === undefined || balanceGap[group] !== undefined) continue;
+    const groupSlotIds = dept.slots.filter((x) => x.balanceGroup === group).map((x) => x.id);
+    let gap = 0;
+    for (const f of v.fairness) {
+      const counts = groupSlotIds.map((id) => f.bySlot[id] ?? 0);
+      gap = Math.max(gap, Math.max(...counts) - Math.min(...counts));
+    }
+    balanceGap[group] = gap;
+  }
+
+  // The shortest within-month gap: per Doctor and calendar month, the
+  // closest pair of counted Calls. Dates never bridge two months, so a
+  // 31 March → 1 April pair is not a 1-day gap. Both ISO dates parse as UTC
+  // midnight and the quotient is rounded, so the day count is exact in every
+  // time zone.
+  const byDoctor = new Map<string, Map<string, string[]>>();
+  for (const c of calls) {
+    if (!slotCounts(dept, c.slotId)) continue;
+    const perMonth = byDoctor.get(c.doctorId) ?? new Map<string, string[]>();
+    const month = c.date.slice(0, 7);
+    perMonth.set(month, [...(perMonth.get(month) ?? []), c.date]);
+    byDoctor.set(c.doctorId, perMonth);
+  }
+  let shortestGapDays: number | null = null;
+  for (const perMonth of byDoctor.values()) {
+    for (const dates of perMonth.values()) {
+      const sorted = [...dates].sort();
+      for (let i = 1; i < sorted.length; i++) {
+        const gap = Math.round((Date.parse(sorted[i]!) - Date.parse(sorted[i - 1]!)) / 86_400_000);
+        if (shortestGapDays === null || gap < shortestGapDays) shortestGapDays = gap;
+      }
+    }
+  }
+
+  return { empty: v.empty.length, strictCost: v.strictCost, breaksByRule, callsRange, weekendsRange, balanceGap, shortestGapDays };
+}
