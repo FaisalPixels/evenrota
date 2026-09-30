@@ -1,4 +1,4 @@
-import type { Call, EmptySlot, ISODate, MonthKey, RuleBreak, Slot, Weekday } from '@rota/engine';
+import type { Call, EmptySlot, ISODate, MonthKey, RuleBreak, Slot } from '@rota/engine';
 import { formatDate, monthDates, weekdayOf } from '@rota/engine';
 import { t } from '../../i18n';
 import { Badge, Table } from '../../ui';
