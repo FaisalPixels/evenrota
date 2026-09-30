@@ -136,18 +136,24 @@ export function rotaMetrics(dept: Department, v: ValidationResult, calls: Call[]
 
 1. Import April, May and June through the **actual wizard** (plans 007/008), "Start scheduling
    in" **April 2026**, so all three store as Published Rotas.
-2. Compare each month using the fixture's **placeholder sessions**.
-3. Report the **three-row counts table**:
+2. **Enter the fixture's placeholder sessions** so OR-Day/clinic comparisons are non-trivial: for
+   every consultant in the imported department, transfer that consultant's placeholder OR
+   weekdays and OPD sessions from the fixture (`dmcGeneralSurgery().department.doctors[*].sessions`)
+   into the UI department — via the Setup forms or a private, UNTRACKED store script run against
+   the local development store — matching each consultant through the git-ignored mapping
+   (real name in the imported department ↔ invented id in the fixture). Record the count of
+   consultants updated. **STOP** if any consultant is unmatched or matched twice.
+3. Compare each month using those placeholder sessions.
+4. Report the **three-row counts table**:
 
    | Month | Real empty | Engine empty | Real OR-Day breaks | Engine OR-Day breaks |
    |---|---|---|---|---|
 
    plus generation time, status and Strict breaks per month, for the final evidence.
-4. **Report what is observed.** The old expectation "engine 0 OR-Day breaks once the real OR
+5. **Report what is observed.** The old expectation "engine 0 OR-Day breaks once the real OR
    Days are entered" is **removed** — the fixture's sessions are placeholders by owner
-   decision, so differing OR-Day counts are an expected observation, not a failure. Never paste
-   names. Missing owner inputs on this machine = **STOP**, not a skip.
-
+   decision (DECISIONS §1), so differing OR-Day counts are an expected observation, not a
+   failure. Never paste names. Missing owner inputs on this machine = **STOP**, not a skip.
 ## Done criteria
 
 - [ ] `npm run typecheck && npm test` → exit 0.
