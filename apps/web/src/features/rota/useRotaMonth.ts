@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import type { Call, GenerateResult, ISODate, MonthKey, MonthInput, ValidationResult } from '@rota/engine';
 import { getEngine } from '../../engine/client';
 import { t } from '../../i18n';
+import type { ChangeKind } from '../publish/revisions';
+import { hasUnpublishedChanges } from '../publish/revisions';
 import { emptyMonth } from '../../state/factory';
 import { isPublished, latestCalls, monthInput } from '../../state/selectors';
 import { useActiveDepartmentId, useActiveRecord, useAppStore } from '../../state/store';
@@ -21,6 +23,8 @@ export interface RotaMonthState {
   record: DepartmentRecord | null;
   monthRecord: MonthRecord;
   published: boolean;
+  /** True while the editor can mutate the Draft: an unpublished month, or a published one being changed. */
+  editing: boolean;
   calls: Call[];
   pinned: Call[];
   validation: ValidationResult | null;
@@ -39,6 +43,18 @@ export interface RotaMonthState {
   applyCalls(calls: Call[]): void;
   undo(): void;
   canUndo: boolean;
+  /** "Make changes": enables the persisted Draft working copy of a published month. */
+  makeChanges(): void;
+  /** "Discard changes": the Draft goes back to the latest Revision exactly, and session change kinds are forgotten. */
+  discardChanges(): void;
+  /**
+   * Session change kinds for cells changed since the last publish (keyed
+   * `date|slotId`): Find cover marks its cell 'cover', Swap marks both cells
+   * 'swap'. A direct later edit of a cell clears its stale override.
+   */
+  kindOverrides: Map<string, ChangeKind>;
+  /** Applies a previewed Swap: the resulting Calls, with both swapped cells' Pins replaced and marked 'swap'. One undo snapshot. */
+  commitSwap(calls: Call[], cells: { date: ISODate; slotId: string }[]): void;
 }
 
 function newSeed(): number {
@@ -51,11 +67,13 @@ function newSeed(): number {
  *
  * The store stays the single source of truth: every mutation writes an
  * immutable new MonthRecord through updateRecord, and the values returned
- * here are read back from it. Only the undo stack (in-memory, max 50) and
- * the in-flight request guards live in refs.
+ * here are read back from it. Only the undo stack (in-memory, max 50), the
+ * in-flight request guards and the session change kinds live in refs.
  *
- * While the month is published every mutating function throws: a published
- * Rota is read-only until plan 011 adds working copies.
+ * A published month is read-only until the Scheduler chooses "Make changes"
+ * (plan 011): then the persisted Draft becomes the working copy for the next
+ * Revision, generation is partial-only ("Regenerate from…"), and "Discard
+ * changes" restores the latest Revision exactly.
  */
 export function useRotaMonth(month: MonthKey): RotaMonthState {
   const record = useActiveRecord();
@@ -72,6 +90,9 @@ export function useRotaMonth(month: MonthKey): RotaMonthState {
   const [generateError, setGenerateError] = useState<string | null>(null);
   const [lastResult, setLastResult] = useState<GenerateResult | null>(null);
   const [undoDepth, setUndoDepth] = useState(0);
+  /** "Make changes" on a published month; session-only, never persisted. */
+  const [editMode, setEditMode] = useState(false);
+  const kindOverrides = useRef(new Map<string, ChangeKind>());
 
   const undoStack = useRef<Snapshot[]>([]);
   const validationEpoch = useRef(0);
@@ -96,12 +117,14 @@ export function useRotaMonth(month: MonthKey): RotaMonthState {
     generationEpoch.current++;
     validationEpoch.current++;
     undoStack.current = [];
+    kindOverrides.current = new Map();
     if (alive.current) {
       setUndoDepth(0);
       setValidation(null);
       setLastResult(null);
       setGenerateError(null);
       setValidationError(null);
+      setEditMode(false);
     }
   }
 
@@ -113,8 +136,13 @@ export function useRotaMonth(month: MonthKey): RotaMonthState {
     updateRecord(recordId, (r) => (r.months[month] ? r : { ...r, months: { ...r.months, [month]: emptyMonth(month) } }));
   }, [record, recordId, month, updateRecord]);
 
+  // A published month is read-only until the Scheduler chooses to change it:
+  // "Make changes" (or any already-present unpublished change) enables the
+  // persisted Draft working copy.
+  const editing = !published || hasUnpublishedChanges(monthRecord) || editMode;
+
   function assertMutable(): void {
-    if (published) throw new Error(t('rota.publishedReadOnly'));
+    if (!editing) throw new Error(t('rota.publishedReadOnly'));
   }
 
   function pushUndo(): void {
@@ -136,6 +164,10 @@ export function useRotaMonth(month: MonthKey): RotaMonthState {
   async function generate(opts?: { from?: ISODate; seed?: number }): Promise<void> {
     if (!record) return;
     assertMutable();
+    // A published month regenerates only from a Scheduler-chosen date, so the
+    // official Calls before that boundary are protected; whole-month
+    // regeneration stays an unpublished-month tool.
+    if (published && !opts?.from) throw new Error(t('rota.publishedPartialOnly'));
     const input: MonthInput & { pinned: Call[]; keep?: Call[]; regenerateFrom?: ISODate; options: { seed: number } } = {
       ...monthInput(record, month),
       pinned: monthRecord.pinned,
@@ -152,6 +184,11 @@ export function useRotaMonth(month: MonthKey): RotaMonthState {
       const result = await getEngine().generate(input);
       if (generationEpoch.current !== epoch) return; // stale: cancelled or the month changed
       setLastResult(result);
+      // The generated Calls replace the Draft from the boundary (or the whole
+      // month) onward, so any session change kinds there are stale.
+      for (const key of [...kindOverrides.current.keys()]) {
+        if (!opts?.from || key >= `${opts.from}|`) kindOverrides.current.delete(key);
+      }
       persistMonth((m) => ({
         ...m,
         draft: result.calls,
@@ -175,9 +212,12 @@ export function useRotaMonth(month: MonthKey): RotaMonthState {
     setGenerating(null);
   }
 
-  /** Sets the cell's Call and pins it; `null` clears the cell and its Pin. */
+  /** Sets the cell's Call and pins it; `null` clears the Call and its Pin. */
   function assign(date: ISODate, slotId: string, doctorId: string | null): void {
     assertMutable();
+    // A direct edit supersedes how the cell was changed before (a stale Swap
+    // or Cover kind no longer describes it).
+    kindOverrides.current.delete(`${date}|${slotId}`);
     pushUndo();
     persistMonth((m) => ({
       ...m,
@@ -206,9 +246,37 @@ export function useRotaMonth(month: MonthKey): RotaMonthState {
   /** Replaces the whole Draft (from "What would it take?" → "Apply this"), keeping only Pins still present in `calls`. */
   function applyCalls(calls: Call[]): void {
     assertMutable();
+    // The whole Draft is replaced, so no session change kind describes it any more.
+    kindOverrides.current = new Map();
     pushUndo();
     const present = new Set(calls.map((c) => `${c.date}|${c.slotId}`));
     persistMonth((m) => ({ ...m, draft: calls, pinned: m.pinned.filter((p) => present.has(`${p.date}|${p.slotId}`)) }));
+  }
+
+  /** Applies a previewed Swap atomically: one undo snapshot, both cells' Pins replaced by the resulting Calls, both marked 'swap'. */
+  function commitSwap(calls: Call[], cells: { date: ISODate; slotId: string }[]): void {
+    assertMutable();
+    pushUndo();
+    const swappedKeys = new Set(cells.map((c) => `${c.date}|${c.slotId}`));
+    const newPins = cells.map((c) => calls.find((call) => call.date === c.date && call.slotId === c.slotId)).filter((c) => c !== undefined);
+    persistMonth((m) => ({
+      ...m,
+      draft: calls,
+      pinned: [...m.pinned.filter((p) => !swappedKeys.has(`${p.date}|${p.slotId}`)), ...newPins],
+    }));
+    for (const cell of cells) kindOverrides.current.set(`${cell.date}|${cell.slotId}`, 'swap');
+  }
+
+  /** "Make changes": a published month's persisted Draft becomes the working copy for the next Revision. */
+  function makeChanges(): void {
+    setEditMode(true);
+  }
+
+  /** "Discard changes": the Draft goes back to the latest Revision exactly; session change kinds are forgotten. */
+  function discardChanges(): void {
+    kindOverrides.current = new Map();
+    setEditMode(false);
+    persistMonth((m) => ({ ...m, draft: [...latestCalls(m)] }));
   }
 
   function undo(): void {
@@ -220,8 +288,8 @@ export function useRotaMonth(month: MonthKey): RotaMonthState {
   }
 
   // Live validation runs on the Calls the editor shows: the Draft while
-  // unpublished, the latest Revision once published (read-only until 011).
-  const shownCalls = published ? latestCalls(monthRecord) : monthRecord.draft;
+  // editing, the latest Revision while a published month is read-only.
+  const shownCalls = editing ? monthRecord.draft : latestCalls(monthRecord);
 
   // Live validation: 150 ms after every Draft (or month) change, and on first load.
   const draft = shownCalls;
@@ -263,8 +331,9 @@ export function useRotaMonth(month: MonthKey): RotaMonthState {
     record: record ?? null,
     monthRecord,
     published,
+    editing,
     calls: shownCalls,
-    pinned: published ? [] : monthRecord.pinned,
+    pinned: editing ? monthRecord.pinned : [],
     validation,
     validating,
     validationError,
@@ -278,5 +347,9 @@ export function useRotaMonth(month: MonthKey): RotaMonthState {
     applyCalls,
     undo,
     canUndo: undoDepth > 0,
+    makeChanges,
+    discardChanges,
+    kindOverrides: kindOverrides.current,
+    commitSwap,
   };
 }

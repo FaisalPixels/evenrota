@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
-import type { Call, CandidateNote, ISODate, RuleBreak, ValidationResult, WhatWouldItTake } from '@rota/engine';
+import type { Call, CandidateNote, FairnessRow, ISODate, RuleBreak, ValidationResult, WhatWouldItTake } from '@rota/engine';
 import { formatDate } from '@rota/engine';
 import { t } from '../../i18n';
 import { Badge, Button, Card } from '../../ui';
 import { getEngine } from '../../engine/client';
 import { monthInput } from '../../state/selectors';
 import type { DepartmentRecord } from '../../state/types';
+import { SwapDialog } from '../publish/SwapDialog';
 import type { RotaMonthState } from './useRotaMonth';
 import type { SelectedCell } from './RotaGrid';
 
@@ -42,6 +43,19 @@ function sameCalls(a: Call[], b: Call[]): boolean {
     counts.set(key, n - 1);
   }
   return true;
+}
+
+/**
+ * Find cover's order within a status group: the fairest recipient first —
+ * the doctor with the fewest fairness Calls so far, then name, then id.
+ * Equal totals keep a deterministic name order instead of the engine's
+ * internal order.
+ */
+function sortForCover(notes: CandidateNote[], fairness: FairnessRow[] | undefined): CandidateNote[] {
+  const totalOf = (doctorId: string): number => fairness?.find((f) => f.doctorId === doctorId)?.total ?? 0;
+  return [...notes].sort(
+    (a, b) => totalOf(a.doctorId) - totalOf(b.doctorId) || a.doctorName.localeCompare(b.doctorName) || a.doctorId.localeCompare(b.doctorId),
+  );
 }
 
 interface GuardOutcome {
@@ -87,6 +101,10 @@ export function SlotPanel({ record, month, rota, selected, onClose }: SlotPanelP
   const [whatItTakes, setWhatItTakes] = useState<WhatWouldItTake | null>(null);
   const [guard, setGuard] = useState<GuardOutcome | null>(null);
   const [busy, setBusy] = useState(false);
+  const [swapOpen, setSwapOpen] = useState(false);
+
+  /** Find cover: the candidate chooser of an edited, published month. */
+  const coverMode = published && rota.editing;
 
   // Every engine answer belongs to exactly one (draft, cell): discard stale results.
   const requestEpoch = useRef(0);
@@ -156,7 +174,12 @@ export function SlotPanel({ record, month, rota, selected, onClose }: SlotPanelP
 
   async function chooseCandidate(note: CandidateNote): Promise<void> {
     const proposed = [...rota.calls.filter((c) => !(c.date === date && c.slotId === selected.slotId)), { doctorId: note.doctorId, date, slotId: selected.slotId }];
-    await guardedApply(proposed, () => rota.assign(date, selected.slotId, note.doctorId));
+    await guardedApply(proposed, () => {
+      rota.assign(date, selected.slotId, note.doctorId);
+      // Find cover records how the cell came to change: the next Revision's
+      // change for this cell is a Cover, until a later direct edit supersedes it.
+      if (coverMode) rota.kindOverrides.set(`${date}|${selected.slotId}`, 'cover');
+    });
   }
 
   async function applyWhatItTakes(): Promise<void> {
@@ -224,6 +247,19 @@ export function SlotPanel({ record, month, rota, selected, onClose }: SlotPanelP
             )}
           </div>
         )}
+        {published && rota.editing && holder && (
+          <div className="flex flex-wrap gap-2">
+            <Button variant="secondary" onClick={() => rota.togglePin(date, selected.slotId)} disabled={busy}>
+              {isPinned ? t('rota.panel.unpin') : t('rota.panel.pin')}
+            </Button>
+            <Button variant="secondary" onClick={() => rota.assign(date, selected.slotId, null)} disabled={busy}>
+              {t('rota.panel.clear')}
+            </Button>
+            <Button variant="secondary" onClick={() => setSwapOpen(true)} disabled={busy} data-testid="swap-open">
+              {t('publish.swap.title')}
+            </Button>
+          </div>
+        )}
       </div>
 
       <div className="flex flex-col gap-1">
@@ -250,12 +286,14 @@ export function SlotPanel({ record, month, rota, selected, onClose }: SlotPanelP
         ))}
       </div>
 
-      {!published && (
+      {(coverMode || !published) && (
         <div className="flex flex-col gap-1">
-          <h4 className="text-xs font-semibold text-muted">{t('rota.panel.chooseSomeone')}</h4>
+          <h4 className="text-xs font-semibold text-muted">{coverMode ? t('publish.cover.title') : t('rota.panel.chooseSomeone')}</h4>
           {candidates === null && <p className="text-muted">{t('rota.status.validating')}</p>}
           {groups.map((status) => {
-            const notes = byStatus(status);
+            // Find cover presents the fairest recipient first; an unpublished
+            // Draft keeps the engine's own order.
+            const notes = coverMode ? sortForCover(byStatus(status), validation?.fairness) : byStatus(status);
             if (notes.length === 0) return null;
             const enabled = status === 'free' || status === 'would-break';
             const label = status === 'free' ? t('rota.panel.group.free') : status === 'would-break' ? t('rota.panel.group.wouldBreak') : status === 'busy' ? t('rota.panel.group.busy') : t('rota.panel.group.blocked');
@@ -342,6 +380,8 @@ export function SlotPanel({ record, month, rota, selected, onClose }: SlotPanelP
           </ul>
         </div>
       )}
+
+      {swapOpen && <SwapDialog record={record} month={month} rota={rota} first={{ date, slotId: selected.slotId }} onClose={() => setSwapOpen(false)} />}
     </Card>
   );
 }

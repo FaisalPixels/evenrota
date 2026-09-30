@@ -30,6 +30,7 @@ function rotaWith(calls: Call[], breaks: RuleBreak[]): RotaMonthState {
     record: null,
     monthRecord: { month: MONTH, draft: calls, pinned: [], revisions: [] },
     published: false,
+    editing: true,
     calls,
     pinned: [],
     validation: { breaks, empty: [], fairness: [], strictCost: 0, softCost: 0 },
@@ -45,6 +46,10 @@ function rotaWith(calls: Call[], breaks: RuleBreak[]): RotaMonthState {
     applyCalls: vi.fn(),
     undo: vi.fn(),
     canUndo: false,
+    makeChanges: vi.fn(),
+    discardChanges: vi.fn(),
+    kindOverrides: new Map(),
+    commitSwap: vi.fn(),
   };
 }
 
