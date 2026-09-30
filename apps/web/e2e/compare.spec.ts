@@ -88,9 +88,11 @@ test.describe('compare with the engine', () => {
     await page.reload();
     await waitForSaved(page);
 
-    // The month is still published — its Revisions survived the replacement.
+    // The month is still published — its Revisions survived the replacement —
+    // and its working copy is now the engine's version (unpublished changes).
     await page.goto('/rota/2026-04');
-    await expect(page.getByTestId('unpublished-banner').or(page.getByTestId('published-badge'))).toBeVisible();
+    await expect(page.getByTestId('published-badge')).toBeVisible();
+    await expect(page.getByTestId('unpublished-banner')).toBeVisible();
     await expect(page.getByTestId('compare-link')).toBeVisible();
 
     // And the comparison is still open for the month.
