@@ -91,3 +91,10 @@ appended below with the same fields.
 - **Question:** plan 011's gate e requires a real Safari publish + backup download. Three owner-supervised attempts hit Safari Developer-toggle walls and the manual attempt exposed a real defect: the backup serialised an empty pre-hydration store (207-byte shell). Continue the run without further interactive rounds?
 - **Answer:** Yes — the owner directed the run to continue ("continue building everything, I will review the code after you finish"). The defect is root-caused and fixed on plan 011's branch (downloadBackup refuses pre-hydration/department-less stores; publish aborts with a clear alert before any state change; revocation window widened; failing-before unit tests; a cold-boot E2E journey reproduces the Safari condition; 60/60 Chromium+WebKit). The real-Safari sub-gate is recorded BLOCKED with the full evidence trail in plans/reports/011.md and is re-attempted at the final review per master §7. The ?debugBackup=1 readout stays for that review and is removed before it.
 - **Affected plans:** 011 (gate e), 015 (final review re-checks Safari), FINAL.md.
+
+## 11. Worktree-scan binary policy refinement (planner record)
+
+- **Date:** 2026-09-30
+- **Question:** plan 012 vendored binary font files; the worktree scan's no-exclusions rule would either false-positive on their bytes or, worse, skip ALL binaries by a NUL-byte heuristic (the builder's first attempt) — which would silently skip a later-committed .xlsx/.pdf.
+- **Answer (planner, grounded in §6's intent):** binary assets are skipped ONLY when they are vendored font paths whose SHA-256 matches the checksum records those directories ship; ANY other tracked binary fails the scan with exit 2 naming the path (loud, never silent). The --history/--ref scans are unchanged and continue to cover everything. Recorded in plans/reports/012.md and tested in scripts/privacy/binary-policy.test.ts.
+- **Affected plans:** 012 (gate f), all later plans' gate f.
