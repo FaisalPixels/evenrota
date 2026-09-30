@@ -274,3 +274,24 @@ test.describe('guarantees: hygiene', () => {
     }
   });
 });
+
+test.describe('guarantees: right-to-left smoke', () => {
+  test('every route renders with ?dir=rtl and without horizontal overflow', async ({ page }) => {
+    test.setTimeout(180_000);
+    await seedSample(page);
+    for (const route of ['/', '/setup', '/inputs/2026-04', '/rota/2026-04', '/fairness/2026-04', '/compare/2026-04', '/settings']) {
+      await page.goto(`${route}?dir=rtl`);
+      const headerNav = page.locator('header nav');
+      await expect(headerNav).toBeVisible();
+      expect(await page.evaluate(() => document.documentElement.dir)).toBe('rtl');
+      // No horizontal page overflow anywhere.
+      const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+      expect(overflow, `${route} overflows horizontally by ${overflow}px`).toBeLessThanOrEqual(1);
+      // In RTL the header's navigation starts in the right half of the page
+      // (viewport.width / 2 = 640 on the default 1280-wide context).
+      const navBox = await headerNav.boundingBox();
+      expect(navBox, `${route} header navigation has no box`).toBeTruthy();
+      expect(navBox!.x, `${route} navigation is not on the right half`).toBeGreaterThan(640);
+    }
+  });
+});
