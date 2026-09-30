@@ -646,6 +646,9 @@ export const en = {
   'rota.generateError': 'Generation failed: {message}',
 
   'rota.grid.dateColumn': 'Date',
+  'rota.grid.notRunning': '{slot} does not run on {date}',
+  'rota.grid.academicDay': 'Academic Day',
+  'rota.grid.selected': 'selected',
   'rota.cell.empty': 'Empty',
   'rota.cell.pinned': 'pinned',
   'rota.cell.aria.empty': '{slot}, {date}: Empty',
