@@ -119,6 +119,9 @@ export function useRotaMonth(month: MonthKey): RotaMonthState {
     undoStack.current = [];
     kindOverrides.current = new Map();
     if (alive.current) {
+      // The previous month's job no longer belongs to this view: its result
+      // is dropped (the epoch moved on), and the new month is not generating.
+      setGenerating(null);
       setUndoDepth(0);
       setValidation(null);
       setLastResult(null);

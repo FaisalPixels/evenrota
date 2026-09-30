@@ -305,6 +305,29 @@ describe('useRotaMonth', () => {
     expect(rota().canUndo).toBe(false);
   });
 
+  it('switching month mid-generate: the new month is not stuck generating, and the old result never lands in it', async () => {
+    const id = await seedDepartment();
+    const MAY = '2026-05' as MonthKey;
+    let resolveApril!: (r: GenerateResult) => void;
+    setEngineForTests(fakeEngine({ generate: vi.fn(() => new Promise<GenerateResult>((resolve) => (resolveApril = resolve))) }));
+    const { rerender } = render(<Harness month={MONTH} />);
+    await waitFor(() => expect(monthRecordOf(id, MONTH)).toBeDefined());
+    const running = ref.current!.generate();
+    await waitFor(() => expect(ref.current!.generating).not.toBeNull());
+
+    rerender(<Harness month={MAY} />);
+    await waitFor(() => expect(monthRecordOf(id, MAY)).toBeDefined());
+    expect(ref.current!.generating).toBeNull();
+    ref.current!.assign('2026-05-03', 'jr', 'dr-1');
+    await waitFor(() => expect(monthRecordOf(id, MAY).draft).toEqual([{ doctorId: 'dr-1', date: '2026-05-03', slotId: 'jr' }]));
+
+    // April's job finishes while May is shown: its Calls never reach May.
+    resolveApril(generateResult([call('dr-2', '2026-04-09')]));
+    await running;
+    expect(monthRecordOf(id, MAY).draft).toEqual([{ doctorId: 'dr-1', date: '2026-05-03', slotId: 'jr' }]);
+    expect(ref.current!.generating).toBeNull();
+  });
+
   it('a generate the engine reports as failed never replaces the Draft, and says so', async () => {
     const id = await seedDepartment();
     const draft = [call('dr-1', '2026-04-01'), call('dr-2', '2026-04-02')];
