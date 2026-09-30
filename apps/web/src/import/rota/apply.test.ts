@@ -252,6 +252,40 @@ describe('applyRotaImport', () => {
     expect(() => applyRotaImport(record, plan({ people: unknownGrade }))).toThrow(/need a Grade/);
   });
 
+  it('keeps two Slots whose names differ only by a digit, and matches existing Slots by trimmed, case-folded name', () => {
+    const junior1: ImportSlotChoice = { col: 0, include: true, name: 'Junior 1', gradeHint: 'junior', gradeId: 'junior', hours: HOURS };
+    const junior2: ImportSlotChoice = { col: 1, include: true, name: 'Junior 2', gradeHint: 'junior', gradeId: 'junior', hours: HOURS };
+    const people = [
+      { key: 'junior:fawwaz', name: 'Fawwaz', hint: 'junior' as const, gradeId: 'junior' },
+      { key: 'junior:zumar', name: 'Zumar', hint: 'junior' as const, gradeId: 'junior' },
+    ];
+    const twoJuniors = (slots: ImportSlotChoice[]): ImportPlan => ({
+      slots,
+      people,
+      units: [],
+      months: [
+        {
+          month: '2026-04',
+          fileName: 'april.xlsx',
+          rows: [{ date: '2026-04-01', names: ['Fawwaz', 'Zumar'] }],
+          slotChoices: slots.map((slot, col) => ({ col, slot })),
+        },
+      ],
+      firstMonth: '2026-05',
+    });
+
+    const record = newDepartmentRecord('Apply Test', 'saudi-scfhs');
+    const applied = applyRotaImport(record, twoJuniors([junior1, junior2]));
+    const added = applied.department.slots.filter((slot) => !record.department.slots.some((old) => old.id === slot.id));
+    expect(added.map((slot) => slot.name)).toEqual(['Junior 1', 'Junior 2']);
+    expect(new Set(applied.months['2026-04']!.draft.map((call) => call.slotId)).size).toBe(2);
+
+    // Spacing and case still match an existing Slot; the digit does not vanish.
+    const respelled = twoJuniors([{ ...junior1, name: ' junior  1 ' }, { ...junior2, name: 'JUNIOR 2' }]);
+    const again = applyRotaImport(applied, { ...respelled, months: respelled.months.map((m) => ({ ...m, replaceExisting: true })) });
+    expect(again.department.slots.map((slot) => slot.name)).toEqual(applied.department.slots.map((slot) => slot.name));
+  });
+
   it('accepts a Grade-less merged source through its valid target', () => {
     const merged = PEOPLE.map((p) => (p.key === 'junior:zumar' ? { ...p, gradeId: undefined, mergedIntoKey: 'junior:fawwaz' } : p));
     const record = applyRotaImport(newDepartmentRecord('Apply Test', 'saudi-scfhs'), plan({ people: merged }));

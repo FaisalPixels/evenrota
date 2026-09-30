@@ -83,6 +83,14 @@ export interface ImportPlan {
 }
 
 /**
+ * The identity of a Slot name: trimmed, whitespace collapsed and
+ * case-folded, with digits and punctuation kept ("Junior 1" ≠ "Junior 2").
+ */
+export function slotNameKey(name: string): string {
+  return name.trim().replace(/\s+/g, ' ').toLowerCase();
+}
+
+/**
  * Applies the plan. Warnings (skipped attachments, unresolvable names) are
  * appended to the optional `warnings` array so the caller can show them.
  */
@@ -132,11 +140,13 @@ export function applyRotaImport(record: DepartmentRecord, plan: ImportPlan, warn
   }
 
   // Slots: append included ones in header order, skipping existing names.
+  // Slot names match on slotNameKey, never on the letters-only nameKey:
+  // "Junior 1" and "Junior 2" are two Slots.
   const slots = [...record.department.slots];
   const slotIds = new Map<ImportSlotChoice, string>();
   for (const slot of plan.slots) {
     if (!slot.include) continue;
-    const existing = slots.find((s) => nameKey(s.name) === nameKey(slot.name));
+    const existing = slots.find((s) => slotNameKey(s.name) === slotNameKey(slot.name));
     if (existing) {
       slotIds.set(slot, existing.id);
       continue;
