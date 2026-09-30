@@ -128,6 +128,7 @@ accept a nonzero file size as export proof. A broken step is a **follow-up plan*
   persisted model (department/doctor/rota fields), **not** a naive `diagnos` grep that would
   reject the legitimate Diagnostics page. **Reuse 017's privacy tooling; never add a competing
   scanner.**
+- **Hygiene checks.** The `?debugBackup=1` publish-dialog diagnostic added by plan 011 is REMOVED from app source (its removal is part of this plan; grep `debugBackup` → no matches in `apps/web/src`). The import of a real rota must not create phantom Doctors: after the journey's rota import, the department's doctor count and Grades match the imported file's included people (the plan 017w phantom-consultant defect is the regression this guards).
 - **RTL smoke.** With the Step 3 hook, open every changed route — `/`, `/setup`,
   `/inputs/<m>`, `/rota/<m>`, `/fairness/<m>`, `/compare/<m>`, `/settings` — with `?dir=rtl`:
   no horizontal page overflow
