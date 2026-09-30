@@ -244,6 +244,67 @@ describe('useRotaMonth', () => {
     expect(monthRecordOf(id, MONTH).draft).toEqual([]);
   });
 
+  it('every generate pushes an undo snapshot: Another version and partial regeneration can be undone', async () => {
+    const id = await seedDepartment();
+    const versions: Call[][] = [
+      [call('dr-1', '2026-04-01'), call('dr-2', '2026-04-20')],
+      [call('dr-2', '2026-04-01'), call('dr-1', '2026-04-20')],
+      [call('dr-2', '2026-04-01'), call('dr-2', '2026-04-20')],
+    ];
+    let n = 0;
+    setEngineForTests(fakeEngine({ generate: vi.fn(async () => generateResult(versions[n++]!)) }));
+    mount();
+    const rota = () => ref.current!;
+    await waitFor(() => expect(monthRecordOf(id, MONTH)).toBeDefined());
+    expect(rota().canUndo).toBe(false);
+
+    await rota().generate();
+    await waitFor(() => expect(monthRecordOf(id, MONTH).draft).toEqual(versions[0]));
+    await rota().generate(); // "Another version"
+    await waitFor(() => expect(monthRecordOf(id, MONTH).draft).toEqual(versions[1]));
+    await rota().generate({ from: '2026-04-15' }); // partial regeneration
+    await waitFor(() => expect(monthRecordOf(id, MONTH).draft).toEqual(versions[2]));
+
+    await waitFor(() => expect(rota().canUndo).toBe(true));
+    rota().undo();
+    await waitFor(() => expect(monthRecordOf(id, MONTH).draft).toEqual(versions[1]));
+    rota().undo();
+    await waitFor(() => expect(monthRecordOf(id, MONTH).draft).toEqual(versions[0]));
+    rota().undo();
+    await waitFor(() => expect(monthRecordOf(id, MONTH).draft).toEqual([]));
+    await waitFor(() => expect(rota().canUndo).toBe(false));
+  });
+
+  it('a cancelled or failed generate leaves no empty undo step behind', async () => {
+    const id = await seedDepartment();
+    let rejectFirst!: (e: Error) => void;
+    let n = 0;
+    setEngineForTests(
+      fakeEngine({
+        generate: vi.fn(() => {
+          n++;
+          if (n === 1) return new Promise<GenerateResult>((_resolve, reject) => (rejectFirst = reject));
+          return Promise.resolve({ ...generateResult([]), status: 'failed' as const });
+        }),
+      }),
+    );
+    mount();
+    const rota = () => ref.current!;
+    await waitFor(() => expect(monthRecordOf(id, MONTH)).toBeDefined());
+
+    const running = rota().generate();
+    await waitFor(() => expect(rota().generating).not.toBeNull());
+    rota().cancel();
+    rejectFirst(new Error('cancelled'));
+    await running;
+    await waitFor(() => expect(rota().generating).toBeNull());
+    expect(rota().canUndo).toBe(false);
+
+    await rota().generate(); // the engine reports 'failed'
+    await waitFor(() => expect(rota().lastResult?.status).toBe('failed'));
+    expect(rota().canUndo).toBe(false);
+  });
+
   it('a generate the engine reports as failed never replaces the Draft, and says so', async () => {
     const id = await seedDepartment();
     const draft = [call('dr-1', '2026-04-01'), call('dr-2', '2026-04-02')];

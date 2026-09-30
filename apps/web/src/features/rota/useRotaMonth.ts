@@ -145,11 +145,21 @@ export function useRotaMonth(month: MonthKey): RotaMonthState {
     if (!editing) throw new Error(t('rota.publishedReadOnly'));
   }
 
-  function pushUndo(): void {
+  function pushUndo(): Snapshot {
     const stack = undoStack.current;
-    stack.push({ draft: monthRecord.draft, pinned: monthRecord.pinned });
+    const snapshot = { draft: monthRecord.draft, pinned: monthRecord.pinned };
+    stack.push(snapshot);
     if (stack.length > UNDO_LIMIT) stack.shift();
     setUndoDepth(stack.length);
+    return snapshot;
+  }
+
+  /** Takes back an undo snapshot that turned out to guard nothing (a generate that did not change the Draft). */
+  function dropUndo(snapshot: Snapshot): void {
+    const stack = undoStack.current;
+    if (stack[stack.length - 1] !== snapshot) return;
+    stack.pop();
+    if (alive.current) setUndoDepth(stack.length);
   }
 
   function persistMonth(update: (m: MonthRecord) => MonthRecord): void {
@@ -178,6 +188,11 @@ export function useRotaMonth(month: MonthKey): RotaMonthState {
       input.regenerateFrom = opts.from;
     }
     const epoch = ++generationEpoch.current;
+    // Every generate — whole month, "Another version" or partial — can be
+    // undone (plan 010). The snapshot is taken back if the Draft ends up
+    // unchanged (cancelled, failed or stale), so undo never has a no-op step.
+    const snapshot = pushUndo();
+    let applied = false;
     setGenerateError(null);
     setGenerating({ startedAt: performance.now() });
     try {
@@ -201,6 +216,7 @@ export function useRotaMonth(month: MonthKey): RotaMonthState {
         draft: result.calls,
         lastGeneration: { at: new Date().toISOString(), seed: input.options.seed, status: result.status, stages: result.stages },
       }));
+      applied = true;
       setValidation(result);
     } catch (err) {
       if (!alive.current) return;
@@ -209,6 +225,7 @@ export function useRotaMonth(month: MonthKey): RotaMonthState {
       if (generationEpoch.current !== epoch) return;
       setGenerateError(err instanceof Error ? err.message : String(err));
     } finally {
+      if (!applied) dropUndo(snapshot);
       if (generationEpoch.current === epoch && alive.current) setGenerating(null);
     }
   }
