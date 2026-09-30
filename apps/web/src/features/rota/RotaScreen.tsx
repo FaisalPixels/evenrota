@@ -8,15 +8,18 @@ import { DueDateBanner } from '../../components/DueDateBanner';
 import { OpeningBalanceBanner } from '../../components/OpeningBalanceBanner';
 import { getEngine } from '../../engine/client';
 import { monthTitle, shiftMonth } from '../inputs/months';
+import { PublishControls } from '../publish/PublishControls';
+import { revisionLabel } from '../../state/selectors';
 import { BreaksPanel } from './BreaksPanel';
 import { RotaGrid, type SelectedCell } from './RotaGrid';
 import { SlotPanel } from './SlotPanel';
 import { useRotaMonth } from './useRotaMonth';
 
 /**
- * The Rota editor (spec §6): month header, banners, toolbar, status bar,
- * the semantic grid and the side panel, and the full break list. All engine
- * work runs through the worker client; the state lives in useRotaMonth.
+ * The Rota editor (spec §6): month header, banners, toolbar, publish
+ * controls, status bar, the semantic grid and the side panel, and the full
+ * break list. All engine work runs through the worker client; the state
+ * lives in useRotaMonth.
  */
 export default function RotaScreen({ month }: { month: MonthKey }) {
   const rota = useRotaMonth(month);
@@ -26,6 +29,8 @@ export default function RotaScreen({ month }: { month: MonthKey }) {
   const [regenerateFrom, setRegenerateFrom] = useState<ISODate | ''>('');
   const [regenerateAnother, setRegenerateAnother] = useState(false);
   const [elapsedMs, setElapsedMs] = useState(0);
+  /** A Revision viewed read-only in the grid, or null for the working view. */
+  const [viewingRevision, setViewingRevision] = useState<number | null>(null);
 
   const generating = rota.generating !== null;
 
@@ -34,6 +39,12 @@ export default function RotaScreen({ month }: { month: MonthKey }) {
   useEffect(() => {
     getEngine().warmup();
   }, []);
+
+  // Another month starts in its own working view.
+  useEffect(() => {
+    setViewingRevision(null);
+    setSelected(null);
+  }, [month]);
 
   useEffect(() => {
     if (rota.generating === null) return;
@@ -52,6 +63,20 @@ export default function RotaScreen({ month }: { month: MonthKey }) {
   const hardCount = validation?.breaks.filter((b) => b.strength === 'hard').length ?? 0;
   const strictCount = validation?.breaks.filter((b) => b.strength === 'strict').length ?? 0;
   const softCount = validation?.breaks.filter((b) => b.strength === 'soft').length ?? 0;
+
+  /** The Revision being viewed read-only, whose Calls the grid shows instead of the working view. */
+  const viewed = viewingRevision !== null ? (rota.monthRecord.revisions.find((r) => r.number === viewingRevision) ?? null) : null;
+
+  const generatingIndicator =
+    rota.generating !== null ? (
+      <span className="flex items-center gap-2 text-sm text-muted" data-testid="generating-indicator">
+        <span data-testid="elapsed">{t('rota.elapsed', { seconds: (elapsedMs / 1000).toFixed(0) })}</span>
+        <span>{t('rota.stage')}</span>
+        <Button variant="danger" onClick={rota.cancel} data-testid="cancel-generate">
+          {t('rota.cancel')}
+        </Button>
+      </span>
+    ) : null;
 
   function askGenerate(): void {
     if (rota.calls.length > 0) setConfirmGenerate(true);
@@ -86,11 +111,7 @@ export default function RotaScreen({ month }: { month: MonthKey }) {
       <OpeningBalanceBanner record={record} month={month} />
       <DueDateBanner month={month} monthRecord={rota.monthRecord} />
 
-      {rota.published ? (
-        <div role="note" className="rounded-md border border-surface-2 bg-surface-2/50 p-3 text-sm">
-          {t('rota.publishedNotice')}
-        </div>
-      ) : (
+      {!rota.published && !viewed && (
         <div className="flex flex-wrap items-center gap-2">
           <Button onClick={askGenerate} disabled={generating} data-testid="generate">
             {t('rota.generate')}
@@ -104,40 +125,62 @@ export default function RotaScreen({ month }: { month: MonthKey }) {
           <Button variant="secondary" onClick={rota.undo} disabled={!rota.canUndo || generating} data-testid="undo">
             {t('rota.undo')}
           </Button>
-          {rota.generating !== null && (
-            <span className="flex items-center gap-2 text-sm text-muted" data-testid="generating-indicator">
-              <span data-testid="elapsed">{t('rota.elapsed', { seconds: (elapsedMs / 1000).toFixed(0) })}</span>
-              <span>{t('rota.stage')}</span>
-              <Button variant="danger" onClick={rota.cancel} data-testid="cancel-generate">
-                {t('rota.cancel')}
-              </Button>
-            </span>
-          )}
+          {generatingIndicator}
         </div>
       )}
 
-      <div className="flex flex-wrap items-center gap-3 text-sm" data-testid="rota-status">
-        <span data-testid="status-counts">
-          {t('rota.status', { n: validation?.empty.length ?? 0, s: strictCount, f: softCount, h: hardCount })}
-        </span>
-        {rota.validating && <span className="text-muted">{t('rota.status.validating')}</span>}
-        {/* While a generate runs, the last result's marker would be stale. */}
-        {rota.generating === null && rota.lastResult?.status === 'optimal' && <span className="text-ok">{t('rota.status.optimal')}</span>}
-        {rota.generating === null && rota.lastResult?.status === 'time-limit' && <span className="text-strict">{t('rota.status.timeLimit')}</span>}
-        {rota.generating === null && rota.lastResult?.status === 'failed' && <span className="text-hard">{t('rota.status.failed')}</span>}
-      </div>
+      {/*
+        A published month offers only "Regenerate from…" while its working
+        copy is edited: the official Calls before the chosen boundary are
+        protected, and there is no whole-month regeneration after publishing.
+      */}
+      {rota.published && rota.editing && !viewed && (
+        <div className="flex flex-wrap items-center gap-2">
+          <Button variant="secondary" onClick={() => setRegenerateOpen(true)} disabled={generating} data-testid="regenerate">
+            {t('rota.regenerate')}
+          </Button>
+          <Button variant="secondary" onClick={rota.undo} disabled={!rota.canUndo || generating} data-testid="undo">
+            {t('rota.undo')}
+          </Button>
+          {generatingIndicator}
+        </div>
+      )}
 
-      {rota.generateError && (
+      <PublishControls record={record} month={month} rota={rota} viewingRevision={viewingRevision} onViewRevision={setViewingRevision} />
+
+      {viewed && (
+        <div role="note" className="rounded-md border border-surface-2 bg-surface-2/50 p-3 text-sm" data-testid="viewing-banner">
+          {t('publish.history.viewing', { label: revisionLabel(viewed.number) })}{' '}
+          <Button variant="secondary" onClick={() => setViewingRevision(null)} data-testid="viewing-back">
+            {t('publish.history.back')}
+          </Button>
+        </div>
+      )}
+
+      {!viewed && (
+        <div className="flex flex-wrap items-center gap-3 text-sm" data-testid="rota-status">
+          <span data-testid="status-counts">
+            {t('rota.status', { n: validation?.empty.length ?? 0, s: strictCount, f: softCount, h: hardCount })}
+          </span>
+          {rota.validating && <span className="text-muted">{t('rota.status.validating')}</span>}
+          {/* While a generate runs, the last result's marker would be stale. */}
+          {rota.generating === null && rota.lastResult?.status === 'optimal' && <span className="text-ok">{t('rota.status.optimal')}</span>}
+          {rota.generating === null && rota.lastResult?.status === 'time-limit' && <span className="text-strict">{t('rota.status.timeLimit')}</span>}
+          {rota.generating === null && rota.lastResult?.status === 'failed' && <span className="text-hard">{t('rota.status.failed')}</span>}
+        </div>
+      )}
+
+      {!viewed && rota.generateError && (
         <p role="alert" className="text-sm text-hard" data-testid="generate-error">
           {t('rota.generateError', { message: rota.generateError })}
         </p>
       )}
-      {rota.validationError && (
+      {!viewed && rota.validationError && (
         <p role="alert" className="text-sm text-hard">
           {t('rota.validationError', { message: rota.validationError })}
         </p>
       )}
-      {rota.lastResult && rota.lastResult.warnings.length > 0 && (
+      {!viewed && rota.lastResult && rota.lastResult.warnings.length > 0 && (
         <Card data-testid="warnings">
           <p className="mb-1 text-xs font-semibold text-muted">{t('rota.warnings')}</p>
           {rota.lastResult.warnings.map((w, i) => (
@@ -153,17 +196,17 @@ export default function RotaScreen({ month }: { month: MonthKey }) {
           <RotaGrid
             record={record}
             month={month}
-            calls={rota.calls}
-            pinned={rota.pinned}
-            validation={validation}
-            selected={selected}
-            onSelect={setSelected}
+            calls={viewed ? viewed.calls : rota.calls}
+            pinned={viewed ? [] : rota.pinned}
+            validation={viewed ? null : validation}
+            selected={viewed ? null : selected}
+            onSelect={viewed ? () => undefined : setSelected}
           />
         </div>
-        {selected && <SlotPanel record={record} month={month} rota={rota} selected={selected} onClose={() => setSelected(null)} />}
+        {!viewed && selected && <SlotPanel record={record} month={month} rota={rota} selected={selected} onClose={() => setSelected(null)} />}
       </div>
 
-      <BreaksPanel validation={validation} onSelect={setSelected} />
+      {!viewed && <BreaksPanel validation={validation} onSelect={setSelected} />}
 
       <Dialog open={confirmGenerate} onClose={() => setConfirmGenerate(false)}>
         <div className="flex flex-col gap-3">
