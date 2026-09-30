@@ -15,7 +15,7 @@ interface BackupPayload {
   app: string;
   state: {
     departments: {
-      department: { id: string };
+      department: { id: string; name: string };
       months: Record<string, { month: string; draft: { doctorId: string; date: string; slotId: string }[]; pinned: unknown[]; revisions: { number: number; publishedAt: string; calls: { doctorId: string; date: string; slotId: string }[]; changes: { date: string; slotId: string; from?: string; to?: string; kind: string }[]; note?: string }[] }>;
     }[];
   };
@@ -100,6 +100,10 @@ test.describe('publish and revisions', () => {
     await page.getByTestId('publish').click();
     const firstBackup = await publishAndDownload(page, 'publish-confirm');
     expect(monthOf(firstBackup).revisions).toHaveLength(1);
+    // The official Calls decide which swaps are net-visible: a pair the
+    // generated rota already holds "crossed" would swap back to official and
+    // vanish from the diff.
+    const official = new Map(monthOf(firstBackup).revisions[0]!.calls.map((c) => [`${c.date}|${c.slotId}`, c.doctorId] as const));
 
     await page.getByTestId('make-changes').click();
     // The published toolbar offers only partial regeneration, never a whole-month run.
@@ -116,22 +120,22 @@ test.describe('publish and revisions', () => {
         await expect(panel).toBeVisible();
         await expect(panel.getByText('Find cover')).toBeVisible();
         const holder = (await cell(page, date, slotId).getAttribute('aria-label'))!;
-        // The panel re-renders while the guard validates, which trips
-        // Playwright's stability wait on plain clicks; activate from the
-        // keyboard and retry, like the plan 010 journeys do. A refetch can
-        // replace the button between focus and Enter, so re-check each round.
-        for (let attempt = 0; attempt < 8 && !coverCell; attempt++) {
-          const current = panel.getByRole('button', { name: /, Free$/ });
-          if ((await current.count()) === 0) break;
-          await current.first().focus();
-          if (!(await page.evaluate(() => (document.activeElement?.getAttribute('aria-label') ?? '').endsWith(', Free')))) continue;
-          await page.keyboard.press('Enter');
+        // The panel refetches candidates after every applied edit, which can
+        // detach a button mid-click; use bounded click attempts and move on.
+        // Would-break candidates are enabled choices too (a Strict trade).
+        const candidate = /, (Free|Would break)$/;
+        for (let attempt = 0; attempt < 4 && !coverCell; attempt++) {
+          const current = panel.getByRole('button', { name: candidate }).first();
           try {
-            await expect(cell(page, date, slotId)).not.toHaveAttribute('aria-label', holder, { timeout: 8_000 });
+            await current.click({ timeout: 3_000 });
+          } catch {
+            continue; // detached by a refetch; re-resolve and retry
+          }
+          try {
+            await expect(cell(page, date, slotId)).not.toHaveAttribute('aria-label', holder, { timeout: 6_000 });
             coverCell = `${date}-${slotId}`;
           } catch {
-            // rejected by the guard (no aggregate Hard breaks may be added) or
-            // raced a refetch: retry, then move to the next cell.
+            // rejected by the guard (no aggregate Hard breaks may be added): next cell
             if ((await panel.getByTestId('guard-rejected').count()) > 0) break;
           }
         }
@@ -160,9 +164,15 @@ test.describe('publish and revisions', () => {
         // fairness, not violate Grade rules. Try options until the preview
         // yields an enabled confirm (no new Hard break).
         const options = dialog.locator(`[data-testid^="swap-option-"][data-testid$="-${slotId}"]`);
+        const firstOfficial = official.get(`${date}|${slotId}`);
         for (let i = 0; i < Math.min(await options.count(), 8); i++) {
           const option = options.nth(i);
           if ((await option.textContent())?.startsWith(holderName)) continue;
+          // A pair whose official holders are equal would swap straight back
+          // to official on both cells: a net no-op with nothing to record.
+          const optionTestId = (await option.getAttribute('data-testid'))!;
+          const m = optionTestId.match(/^swap-option-(\d{4}-\d{2}-\d{2})-/);
+          if (firstOfficial !== undefined && m && official.get(`${m[1]}|${slotId}`) === firstOfficial) continue;
           await option.click();
           const confirm = dialog.getByTestId('swap-confirm');
           try {
@@ -218,6 +228,30 @@ test.describe('publish and revisions', () => {
     await waitForSaved(page);
     await page.getByTestId('history').click();
     await expect(page.getByTestId('history-panel').getByTestId('history-revision-1')).toContainText('1st revise');
+  });
+
+  test('publishing after a cold boot (reload from IndexedDB) downloads the full payload, not an empty shell', async ({ page }) => {
+    await seedSample(page);
+    await page.getByTestId('generate').click();
+    await waitGenerated(page);
+    await waitForSaved(page);
+
+    // The Safari defect: the click hit a store that was not carrying the
+    // data (a fresh boot that failed to hydrate). A reload forces exactly
+    // that cold-boot path before publishing.
+    await page.reload();
+    await waitForSaved(page);
+    await expect(page.getByTestId('generate')).toBeVisible({ timeout: 15_000 });
+
+    await page.getByTestId('publish').click();
+    await expect(page.getByTestId('publish-dialog')).toBeVisible();
+
+    const payload = await publishAndDownload(page, 'publish-confirm');
+    const month = monthOf(payload);
+    expect(month.revisions).toHaveLength(1);
+    expect(month.revisions[0]!.number).toBe(0);
+    expect(month.revisions[0]!.calls).toHaveLength(120);
+    expect(payload.state.departments[0]!.department.name).toBeTruthy();
   });
 
   test('"Discard changes" restores the published Calls exactly, confirmed on reload (gate a)', async ({ page }) => {

@@ -33,6 +33,9 @@ interface PublishDialogProps {
 export function PublishDialog({ record, month, rota, open, onClose }: PublishDialogProps) {
   const updateRecord = useAppStore((s) => s.updateRecord);
   const [note, setNote] = useState('');
+  const [blocked, setBlocked] = useState(false);
+  /** Owner-machine diagnostic for the Safari backup investigation: counts only, shown with ?debugBackup in the URL. */
+  const debugReadout = typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('debugBackup');
 
   if (!open) return null;
   const m = rota.monthRecord;
@@ -45,17 +48,32 @@ export function PublishDialog({ record, month, rota, open, onClose }: PublishDia
   const strictCount = rota.validation?.breaks.filter((b) => b.strength === 'strict').length ?? 0;
   const emptyCount = rota.validation?.empty.length ?? 0;
 
-  /** Synchronous by design (see above): store update, then the backup download. */
+  /**
+   * Synchronous by design (see above): the guard, the store update, then
+   * the backup download — no `await` anywhere. The guard runs BEFORE the
+   * store update: serialising a pre-hydration or department-less store
+   * would download an empty-shell backup (the real-Safari defect), so the
+   * click refuses with a clear message instead.
+   */
   function confirm(): void {
+    const downloaded = safePublishDownload();
+    if (!downloaded) {
+      setBlocked(true);
+      return;
+    }
+    rota.kindOverrides.clear();
+    setNote('');
+    onClose();
+  }
+
+  function safePublishDownload(): boolean {
+    if (useAppStore.getState().status !== 'ready') return false;
     const now = new Date().toISOString();
     updateRecord(record.department.id, (r) => ({
       ...r,
       months: { ...r.months, [month]: publish(rota.monthRecord, now, note.trim() || undefined, rota.kindOverrides) },
     }));
-    downloadBackup('publish');
-    rota.kindOverrides.clear();
-    setNote('');
-    onClose();
+    return downloadBackup('publish', { expectDepartmentId: record.department.id });
   }
 
   return (
@@ -94,7 +112,15 @@ export function PublishDialog({ record, month, rota, open, onClose }: PublishDia
           />
         </label>
 
-        <p className="text-sm font-medium">{t('publish.dialog.backup')}</p>
+        <p className="text-sm font-medium">
+          {t('publish.dialog.backup')}
+          {debugReadout && ` [status: ${useAppStore.getState().status}; departments: ${record.department ? 1 : 0} active of ${useAppStore.getState().state.departments.length}]`}
+        </p>
+        {blocked && (
+          <p role="alert" className="rounded-md bg-hard/10 p-2 text-sm text-hard" data-testid="publish-blocked">
+            {t('publish.dialog.blocked')}
+          </p>
+        )}
 
         <div className="flex justify-end gap-2">
           <Button variant="secondary" onClick={onClose}>

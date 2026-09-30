@@ -695,6 +695,7 @@ export const en = {
   'publish.dialog.hardWarning': 'This Rota has {n} Hard rule break(s). Publishing records them in the official Rota.',
   'publish.dialog.note': 'Note (optional)',
   'publish.dialog.backup': 'A backup file will be downloaded automatically.',
+  'publish.dialog.blocked': 'The backup could not be written, so the Rota was not published. Nothing changed — wait a moment and press Publish again.',
   'publish.dialog.changesTitle': 'Changes',
   'publish.dialog.change': '{slot} on {date}: {from} → {to}',
   'publish.dialog.nobody': 'nobody',

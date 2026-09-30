@@ -40,9 +40,20 @@ export function parseBackup(text: string): AppState {
  * the header can show when the last backup was taken. `reason`
  * distinguishes a Scheduler's manual download from the automatic backup
  * plan 011 takes on every publish; both are saved the same way.
+ *
+ * The download is guarded: before the store has finished hydrating from
+ * IndexedDB (or when the state does not contain the department a publish
+ * names), serialising would produce an empty-shell backup — real Safari
+ * wrote exactly that (plan 011 gate e). The guard refuses instead:
+ * nothing is downloaded, the store is left untouched, and `false` tells
+ * the caller to surface the message. `opts.expectDepartmentId` is not
+ * needed for a manual download of a deliberately empty department, so it
+ * applies only when given.
  */
-export function downloadBackup(_reason: 'manual' | 'publish'): void {
-  const { state } = useAppStore.getState();
+export function downloadBackup(_reason: 'manual' | 'publish', opts: { expectDepartmentId?: string } = {}): boolean {
+  const { state, status } = useAppStore.getState();
+  if (status !== 'ready') return false;
+  if (opts.expectDepartmentId && !state.departments.some((d) => d.department.id === opts.expectDepartmentId)) return false;
   const blob = new Blob([serialiseBackup(state)], { type: 'application/json' });
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
@@ -51,7 +62,9 @@ export function downloadBackup(_reason: 'manual' | 'publish'): void {
   document.body.appendChild(link);
   link.click();
   link.remove();
-  // Revoking in the same tick can cancel the download in Safari; give it a moment.
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  // Revoking in the same tick can cancel the download in Safari; a longer
+  // window also covers a slow first-download pipeline there.
+  setTimeout(() => URL.revokeObjectURL(url), 10_000);
   useAppStore.getState().markBackup(new Date().toISOString());
+  return true;
 }
