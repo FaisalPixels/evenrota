@@ -173,7 +173,8 @@ async function runJourney({ page }: { page: Page }): Promise<void> {
 
   // ── Step 2: Setup — Department: weekend defaults, Unit label "Team".
   await expect(page.getByLabel('Department name')).toHaveValue(DEPARTMENT);
-  await page.getByLabel('Team label').selectOption('Team');
+  // The select's label spells the current unit word: "Unit label", then "Team label".
+  await page.getByLabel(/^(Unit|Team) label$/).selectOption('Team');
   await waitForSaved(page);
 
   // ── Step 3: Setup — People: paste 5 consultants, 6 seniors, 12 juniors.
