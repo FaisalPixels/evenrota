@@ -98,3 +98,10 @@ appended below with the same fields.
 - **Question:** plan 012 vendored binary font files; the worktree scan's no-exclusions rule would either false-positive on their bytes or, worse, skip ALL binaries by a NUL-byte heuristic (the builder's first attempt) — which would silently skip a later-committed .xlsx/.pdf.
 - **Answer (planner, grounded in §6's intent):** binary assets are skipped ONLY when they are vendored font paths whose SHA-256 matches the checksum records those directories ship; ANY other tracked binary fails the scan with exit 2 naming the path (loud, never silent). The --history/--ref scans are unchanged and continue to cover everything. Recorded in plans/reports/012.md and tested in scripts/privacy/binary-policy.test.ts.
 - **Affected plans:** 012 (gate f), all later plans' gate f.
+
+## 13. Plan 014 placeholder-session scope resolved (planner decision under the owner's standing directive)
+
+- **Date:** 2026-09-30
+- **Question:** entry 12's options (a)–(c): how to proceed when 17 of 27 consultant-grade imported doctors cannot be matched to fixture consultants?
+- **Answer:** **(a) — narrow Step 4.2 to consultants who hold included Calls.** Grounding: all 455 included Calls sit under the 9 canonical consultants (100% matched, 1 further via recorded alias, 0 double-matches), so OR-Day/clinic break counts on the included Slots are fully determined by those 10. The 17 unmatched hold zero imported Calls (15 are fixture residents listed outside included Slots — a wizard grading observation, not a 014 defect; 2 names have no fixture identity), so their sessions cannot change the comparison. The counts table carries a scope footnote; the wizard-grading observation is forwarded to the final review as an owner-review item (any People-collection change belongs to a later plan, not 014). Chosen under the owner's standing directive to continue without interactive rounds; (b)/(c) remain open options for the owner's code review.
+- **Affected plans:** 014 (Step 4.2/4.3 scope), final review observations.
