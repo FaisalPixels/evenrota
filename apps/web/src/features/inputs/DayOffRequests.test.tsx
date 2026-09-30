@@ -6,6 +6,7 @@ import { setEngineForTests, type EngineClient } from '../../engine/client';
 import { useAppStore } from '../../state/store';
 import { emptyMonth } from '../../state/factory';
 import type { CandidateNote, EmptySlot, ValidateInput, ValidationResult } from '@rota/engine';
+import type { DayOffRequestRecord } from '../../state/types';
 
 beforeAll(() => {
   if (!HTMLDialogElement.prototype.showModal) {
@@ -72,7 +73,7 @@ async function setup(options: { cap?: number; requestDeadline?: string; extraReq
   }));
   const router = createMemoryRouter(routes, { initialEntries: [`/inputs/${MONTH}`] });
   render(<RouterProvider router={router} />);
-  fireEvent.click(screen.getByRole('tab', { name: 'Day-off Requests' }));
+  fireEvent.click(await screen.findByRole('tab', { name: 'Day-off Requests' }));
   return id;
 }
 

@@ -488,6 +488,7 @@ export const en = {
 
   'inputs.month.prev': 'Previous month',
   'inputs.month.next': 'Next month',
+  'inputs.loading': 'Loading the monthly inputs…',
   'inputs.goToRota': 'Go to the Rota for {month}',
   'inputs.col.doctor': 'Doctor',
   'inputs.col.type': 'Type',

@@ -62,7 +62,7 @@ async function setup() {
 }
 
 async function clickTab(name: string) {
-  fireEvent.click(screen.getByRole('tab', { name }));
+  fireEvent.click(await screen.findByRole('tab', { name }));
   await waitFor(() => expect(screen.getByRole('tab', { selected: true }).textContent).toBe(name));
 }
 
@@ -76,6 +76,7 @@ describe('Inputs removal and persistence', () => {
     fireEvent.click(screen.getAllByRole('button', { name: 'Delete' })[0]!);
     await waitFor(() => expect(storedRecord().leaves).toHaveLength(1));
     await reload();
+    await clickTab('Leave');
     expect(storedRecord().leaves.map((l) => l.id)).toEqual(['l2']);
     expect(screen.queryByText('Resident One')).toBeNull();
   });
@@ -154,7 +155,7 @@ describe('Inputs removal and persistence', () => {
 
   it('a zero request cap saves and reloads as 0, not as the default', async () => {
     await clickTab('Deadlines');
-    const cap = await screen.findByTestId('request-cap');
+    const cap = (await screen.findByTestId('request-cap')) as HTMLInputElement;
     fireEvent.change(cap, { target: { value: '0' } });
     fireEvent.blur(cap);
     await waitFor(() => expect(storedRecord().requestCapPerMonth).toBe(0));
@@ -166,7 +167,7 @@ describe('Inputs removal and persistence', () => {
 
   it('accepts Arabic-Indic digits in the cap and keeps what was typed on screen', async () => {
     await clickTab('Deadlines');
-    const cap = await screen.findByTestId('request-cap');
+    const cap = (await screen.findByTestId('request-cap')) as HTMLInputElement;
     fireEvent.change(cap, { target: { value: '٤' } });
     expect(cap.value).toBe('٤');
     fireEvent.blur(cap);

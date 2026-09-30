@@ -1,22 +1,16 @@
-import { Link, useParams } from 'react-router';
+import { lazy, Suspense } from 'react';
+import { Link } from 'react-router';
 import { t } from '../i18n';
-import { Tabs, Button } from '../ui';
 import { useActiveRecord } from '../state/store';
-import type { MonthKey } from '@rota/engine';
-import { monthTitle, shiftMonth } from '../features/inputs/months';
-import { LeaveTab } from '../features/inputs/LeaveTab';
-import { DayOffRequests } from '../features/inputs/DayOffRequests';
-import { PreferencesTab } from '../features/inputs/PreferencesTab';
-import { HolidaysTab } from '../features/inputs/HolidaysTab';
-import { DeadlinesPanel } from '../features/inputs/DeadlinesPanel';
 
 /**
- * The monthly inputs (spec §4): Leave with SCFHS balances, Day-off Requests
- * with their cap and deadline, Preferences, Holidays and the month's
- * deadlines. Everything here persists through the store's updateRecord.
+ * The monthly inputs screen (spec §4). The five-tab screen itself is a lazy
+ * chunk: it is by far the heaviest main-navigation surface and the app's
+ * established pattern keeps heavy surfaces out of the initial bundle.
  */
+const InputsScreen = lazy(() => import('../features/inputs/InputsScreen'));
+
 export function InputsPage() {
-  const { month = '' } = useParams();
   const record = useActiveRecord();
 
   if (!record) {
@@ -31,35 +25,9 @@ export function InputsPage() {
     );
   }
 
-  const mk = month as MonthKey;
-
   return (
-    <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-center gap-3">
-        <Link to={`/inputs/${shiftMonth(mk, -1)}`} aria-label={t('inputs.month.prev')} className="text-sm text-accent underline">
-          ←
-        </Link>
-        <h2 className="text-xl font-semibold">{monthTitle(mk)}</h2>
-        <Link to={`/inputs/${shiftMonth(mk, 1)}`} aria-label={t('inputs.month.next')} className="text-sm text-accent underline">
-          →
-        </Link>
-      </div>
-
-      <Tabs
-        items={[
-          { id: 'leave', label: t('inputs.tab.leave'), content: <LeaveTab record={record} month={mk} /> },
-          { id: 'requests', label: t('inputs.tab.requests'), content: <DayOffRequests record={record} month={mk} /> },
-          { id: 'preferences', label: t('inputs.tab.preferences'), content: <PreferencesTab record={record} /> },
-          { id: 'holidays', label: t('inputs.tab.holidays'), content: <HolidaysTab record={record} month={mk} /> },
-          { id: 'deadlines', label: t('inputs.tab.deadlines'), content: <DeadlinesPanel record={record} month={mk} /> },
-        ]}
-      />
-
-      <div>
-        <Link to={`/rota/${mk}`}>
-          <Button>{t('inputs.goToRota', { month: monthTitle(mk) })}</Button>
-        </Link>
-      </div>
-    </div>
+    <Suspense fallback={<p className="text-sm text-muted" data-testid="inputs-loading">{t('inputs.loading')}</p>}>
+      <InputsScreen />
+    </Suspense>
   );
 }
