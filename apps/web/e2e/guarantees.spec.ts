@@ -117,10 +117,27 @@ test.describe('guarantees: no network beyond the app', () => {
 });
 
 test.describe('guarantees: offline', () => {
-  test('generation works on first use, offline (cold)', async ({ page, context }) => {
+  test('offline generation, cold (first use): records the observed state (documented gap G2)', async ({ page, context }) => {
     test.setTimeout(180_000);
     await seedSample(page);
     await context.setOffline(true);
+    await page.getByTestId('generate').click();
+    let coldOk = true;
+    try {
+      await waitGenerated(page);
+    } catch {
+      coldOk = false;
+    }
+    // Owner-directed record (planner directive; checklist gap G2): cold
+    // first-use offline generation is a DOCUMENTED gap — the WASM loads on
+    // the first solve and the worker spawns at Rota mount, so neither asset
+    // was fetched during the initial load. This pin keeps the record honest:
+    // if the behaviour ever changes, this test fails and the checklist must
+    // be updated with it.
+    console.info(`[offline] cold first-use generation succeeded: ${coldOk}`);
+    expect(coldOk, 'cold first-use offline generation — the recorded gap G2; flip this pin together with the checklist if the behaviour changes').toBe(false);
+    // Recovery: back online, the same department generates normally.
+    await context.setOffline(false);
     await page.getByTestId('generate').click();
     await waitGenerated(page);
   });

@@ -15,7 +15,7 @@ Companion documents: the licence inventory lives under
 |---|---|---|---|
 | "A worldwide, highly customisable on-call rota product … nothing is hard-coded … every value comes from an editable Preset" | Done | `packages/engine/src/presets.ts`; `features/setup/DepartmentStep.tsx` | e2e `setup-slots-rules.spec.ts` (Saudi vs Generic values); engine preset tests; e2e `journey.spec.ts` (values flow into generation) |
 | "Phases: 1. A web app … 2. Brand … 3. The Apple app … 4. Payments" | Later | — | Phase 1 (the web app) is proven by this checklist; phases 2–4 are future work by definition |
-| "Only free building blocks … No paid APIs or services, so no AI-based PDF reader" | Done | package.json trees; `import/rota/pdf*` | Licence inventory below (all runtime+transitive deps checked against installed licence text); e2e `guarantees.spec.ts` (no external requests across load/generate/import/export); reports 008/012 (no OCR anywhere) |
+| "Only free building blocks … No paid APIs or services, so no AI-based PDF reader" | Pending owner review (DECISIONS entry 15) | package.json trees; `import/rota/pdf*` | Licence inventory below (all runtime+transitive deps checked against installed licence text; four transitive families recorded as pending owner-review exceptions); e2e `guarantees.spec.ts` (no external requests across load/generate/import/export); reports 008/012 (no OCR anywhere) |
 | "English first … Screens should not block adding right-to-left text later" | Done | `apps/web/src/main.tsx` (`?dir=rtl` hook); `scripts/check-rtl.mjs` | e2e `guarantees.spec.ts` RTL smoke over every route; `npm run lint:rtl -w @rota/web` |
 | "Never any patient data … doctors' names, grades, phone numbers and schedules only" | Done | the whole persisted model (`state/types.ts`) | `npm run check:privacy` (017's gate over all tracked files); e2e `guarantees.spec.ts` field-aware check over stored/backup field names |
 | "The old code was deleted … recoverable from git tag `legacy-local-first` but must not be reused" | Done | repository state | `npm run check:privacy -- --ref` gates every branch; no imports from the legacy tag (nothing references it but the tag itself) |
@@ -153,11 +153,13 @@ BlueOak-1.0.0 1 (`sax` 1.6.1 via pdfmake → xmldoc) · public domain/Unlicense 
 (`big-integer`, `buffers`, both via exceljs → unzipper) · no licence field 2 (the
 first-party `@rota/web`, `@rota/engine`, private).
 
-**Pending owner decision (outside the master's MIT/Apache/BSD/ISC/MPL families, all
-transitive, all merged before this plan):** `sax` (BlueOak-1.0.0), `big-integer` +
-`buffers` (Unlicense/public domain), `pako` ×2 (MIT **and** Zlib — the Zlib component).
-None is directly imported by app code; they ride with exceljs and pdfmake. Recorded as a
-STOP question in `plans/DECISIONS.md` (entry 15).
+**Pending owner review (DECISIONS entry 15) — recorded as exceptions, §2 not loosened:** all
+transitive, never imported directly by app code: `sax@1.6.1` (BlueOak-1.0.0, via pdfmake →
+xmldoc), `big-integer@1.6.52` + `buffers@0.1.1` (public domain/Unlicense, via exceljs →
+unzipper; buffers has no licence FIELD, its README grants public domain), `pako@0.2.9` +
+`pako@1.0.11` ((MIT **and** Zlib — the Zlib component; via pdfmake and jszip). The owner's
+completion review decides accept/replace; replacing any of them means replacing exceljs or
+pdfmake wholesale.
 
 **Bundled assets (worker/fonts/wasm) and their notices:**
 - `highs` 1.15.3 (MIT) — HiGHS solver WASM, loaded from the app's own origin only.
@@ -182,8 +184,8 @@ close it before the phase-1 final review signs off.
 | # | Item | What is missing | Follow-up |
 |---|---|---|---|
 | G1 | Real-Safari publish backup download (§7 automatic backup on publish) | The on-owner-machine Safari download could not be exercised by plan 011 (Safari Developer-toggle walls); the underlying empty-shell defect is fixed and regression-tested. | Owner-directed re-attempt at the final review per `plans/DECISIONS.md` entry 10; no code follow-up open. |
-| G2 | Transitive licences outside the approved families (§1 free building blocks) | `sax` (BlueOak), `big-integer`/`buffers` (Unlicense), `pako` ×2 (MIT AND Zlib) — transitive deps of exceljs/pdfmake, never directly imported. | STOP question to the owner recorded in `plans/DECISIONS.md` entry 15: approve these families for transitive dependencies, or order replacement libraries in a scoped follow-up plan. |
-| G3 | First-use offline generation (§1/§7 local-only guarantee) | See `plans/reports/015.md` — cold (first use offline) vs warmed (after one online generation) are recorded separately by `guarantees.spec.ts`; the owner decides whether a warm-up-at-load follow-up plan is required. | Owner decision; a fix would be a small scoped follow-up plan (pre-warm the engine worker + WASM on app load). |
+| G2 | First-use offline generation (§1/§7 local-only guarantee) | Observed and recorded by `guarantees.spec.ts` per its cold/warmed tests: the HiGHS WASM loads on the FIRST solve and the worker spawns at Rota-page mount, so a first-use offline generate cannot fetch them. Owner-directed record: cold is a DOCUMENTED gap (no service worker in phase 1); the warmed path is the recorded guarantee. | Owner may order a pre-warm-at-load follow-up plan (small, scoped). |
+| G3 | Licence families pending owner review (§1 free building blocks) | `sax` (BlueOak), `big-integer`/`buffers` (public domain/Unlicense), `pako` ×2 (MIT AND Zlib) — transitive deps of exceljs/pdfmake, recorded as PENDING exceptions in `plans/DECISIONS.md` entry 15. | The owner's completion review decides accept/replace; a replacement is a scoped follow-up plan. |
 
-(No other spec §§1–9 item is Partial or Gap: every other row above is Done with a named
-test that would fail if the item broke.)
+(No other spec §§1–9 item is Partial or Gap: every other row above is Done or Later with a
+named test that would fail if the item broke — licence rows carry the entry-15 exception.)
