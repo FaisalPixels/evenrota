@@ -373,6 +373,8 @@ async function runJourney({ page }: { page: Page }): Promise<void> {
       await cell(page, date, slotId).click();
       const panel = page.getByTestId('slot-panel');
       await expect(panel).toBeVisible();
+      // The candidate list loads asynchronously; read it only once it has.
+      await expect(panel.getByText('Checking rules…')).toHaveCount(0, { timeout: 20_000 });
       const wouldBreak = panel.getByText('Would break', { exact: true });
       if ((await wouldBreak.count()) > 0) {
         await wouldBreak.locator('xpath=following-sibling::button[1]').first().click();
