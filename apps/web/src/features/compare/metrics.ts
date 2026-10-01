@@ -1,3 +1,4 @@
+import { datesBetween, diffDays, weekdayOf } from '@rota/engine';
 import type { Call, Department, ValidationResult } from '@rota/engine';
 
 /**
@@ -28,7 +29,8 @@ export interface RotaMetrics {
    * Shortest gap, in days, between two counted Calls of the same Doctor
    * within one calendar month; null when no Doctor has two. Night Float
    * Slots count only with countsAsCall: true; any Slot with
-   * countsAsCall: false never counts.
+   * countsAsCall: false never counts. The Calls of one Weekend Block are one
+   * stretch, not a gap — the engine's Call Gap rule (evaluate.ts pairCosts).
    */
   shortestGapDays: number | null;
 }
@@ -39,6 +41,18 @@ function slotCounts(dept: Department, slotId: string): boolean {
   if (!slot) return false;
   if (slot.nightFloat) return slot.countsAsCall === true;
   return slot.countsAsCall !== false;
+}
+
+/**
+ * The engine's Weekend Block exemption from the Call Gap (evaluate.ts
+ * `pairCosts`: `sameBlock`): two Calls in the same Weekend Block Slot whose
+ * dates lie in one unbroken run of weekend days are one stretch.
+ */
+function sameWeekendBlock(dept: Department, a: Call, b: Call): boolean {
+  if (a.slotId !== b.slotId) return false;
+  if (!dept.slots.find((s) => s.id === a.slotId)?.weekendBlock) return false;
+  const [from, to] = a.date <= b.date ? [a.date, b.date] : [b.date, a.date];
+  return datesBetween(from, to).every((d) => dept.weekendDays.includes(weekdayOf(d)));
 }
 
 /** Summarises one validated rota for the Compare table. */
@@ -80,25 +94,28 @@ export function rotaMetrics(dept: Department, v: ValidationResult, calls: Call[]
   }
 
   // The shortest within-month gap: per Doctor and calendar month, the
-  // closest pair of counted Calls. Dates never bridge two months, so a
-  // 31 March → 1 April pair is not a 1-day gap. Both ISO dates parse as UTC
-  // midnight and the quotient is rounded, so the day count is exact in every
-  // time zone.
-  const byDoctor = new Map<string, Map<string, string[]>>();
+  // closest pair of counted Calls on different days, by the engine's Call
+  // Gap rule — the Calls of one Weekend Block are one stretch, not a gap.
+  // Dates never bridge two months, so a 31 March → 1 April pair is not a
+  // 1-day gap. Day counts come from the engine's UTC day arithmetic, so they
+  // are exact in every time zone.
+  const byDoctor = new Map<string, Map<string, Call[]>>();
   for (const c of calls) {
     if (!slotCounts(dept, c.slotId)) continue;
-    const perMonth = byDoctor.get(c.doctorId) ?? new Map<string, string[]>();
+    const perMonth = byDoctor.get(c.doctorId) ?? new Map<string, Call[]>();
     const month = c.date.slice(0, 7);
-    perMonth.set(month, [...(perMonth.get(month) ?? []), c.date]);
+    perMonth.set(month, [...(perMonth.get(month) ?? []), c]);
     byDoctor.set(c.doctorId, perMonth);
   }
   let shortestGapDays: number | null = null;
   for (const perMonth of byDoctor.values()) {
-    for (const dates of perMonth.values()) {
-      const sorted = [...dates].sort();
-      for (let i = 1; i < sorted.length; i++) {
-        const gap = Math.round((Date.parse(sorted[i]!) - Date.parse(sorted[i - 1]!)) / 86_400_000);
-        if (shortestGapDays === null || gap < shortestGapDays) shortestGapDays = gap;
+    for (const own of perMonth.values()) {
+      for (let i = 0; i < own.length; i++) {
+        for (let j = i + 1; j < own.length; j++) {
+          const gap = Math.abs(diffDays(own[i]!.date, own[j]!.date));
+          if (gap === 0 || sameWeekendBlock(dept, own[i]!, own[j]!)) continue;
+          if (shortestGapDays === null || gap < shortestGapDays) shortestGapDays = gap;
+        }
       }
     }
   }
