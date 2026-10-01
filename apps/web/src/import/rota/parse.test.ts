@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Grid } from '../table';
-import { parseRotaGrid } from './parse';
+import { parseDateCell, parseRotaGrid, SIGNATURES_LABEL } from './parse';
 
 const EMPTY = '';
 /** A DMC-shaped sheet, structure preserved, all names and numbers made up. */
@@ -199,6 +199,110 @@ describe('parseRotaGrid', () => {
     // The day/month interpretation itself is retained.
     expect(result.rows.map((r) => r.date)).toEqual(['2026-04-03', '2026-05-04', '2026-06-05']);
     expect(result.warnings.filter((w) => /day\/month/i.test(w))).toHaveLength(1);
+  });
+
+  it('rejects impossible calendar dates with one warning and no row, leap years included', () => {
+    const scratch: string[] = [];
+    expect(parseDateCell('31/04/2026', scratch)).toBeNull();
+    expect(parseDateCell('4/13/2026', scratch)).toBeNull();
+    expect(parseDateCell('29/02/2027', scratch)).toBeNull();
+    expect(parseDateCell('2026-02-30', scratch)).toBeNull();
+    expect(parseDateCell('31-Jun-26', scratch)).toBeNull();
+    expect(parseDateCell('0/05/2026', scratch)).toBeNull();
+    // Real days stay valid, including 29 February in a leap year.
+    expect(parseDateCell('29/02/2028', [])).toBe('2028-02-29');
+    expect(parseDateCell('2028-02-29', [])).toBe('2028-02-29');
+    expect(parseDateCell('30-Apr-26', [])).toBe('2026-04-30');
+    expect(parseDateCell('31/12/2026', [])).toBe('2026-12-31');
+
+    const result = parseRotaGrid([
+      ['Date', 'Day', 'Consultant '],
+      ['30/04/2026', 'Thu', 'Dr Test'],
+      ['31/04/2026', 'Fri', 'Dr Other'],
+      ['31-Apr-26', 'Fri', 'Dr Other'],
+    ]);
+    expect(result.rows.map((row) => row.date)).toEqual(['2026-04-30']);
+    const invalid = result.warnings.filter((w) => w.includes('not real calendar dates'));
+    expect(invalid).toHaveLength(1);
+    expect(invalid[0]).toContain('31/04/2026');
+    expect(invalid[0]).toContain('31-Apr-26');
+  });
+
+  it('labels the 11th to 13th revisions with "th" and reads Arabic-Indic revision dates', () => {
+    const label = (line: string): string | undefined => parseRotaGrid([['Date', 'Day', 'Consultant']], { top: [line], bottom: [] }).header.revisionLabel;
+    expect(label('11th revise')).toBe('11th revise');
+    expect(label('12th revise')).toBe('12th revise');
+    expect(label('13th revise')).toBe('13th revise');
+    expect(label('111th revise')).toBe('111th revise');
+    expect(label('21st revise')).toBe('21st revise');
+    expect(label('22nd revise')).toBe('22nd revise');
+    expect(label('3rd revise')).toBe('3rd revise');
+
+    const rota = parseRotaGrid([['1st revise'], ['٠٤/٠٥/٢٠٢٦'], ['Date', 'Day', 'Consultant'], ['٠١/٠٤/٢٠٢٦', 'Wed', 'Dr Test']]);
+    expect(rota.rows[0]!.date).toBe('2026-04-01');
+    expect(rota.header.revisionDate).toBe('2026-05-04');
+    // On the label line itself, in either Arabic digit family.
+    expect(parseRotaGrid([['Date', 'Day', 'Consultant']], { top: ['2nd revise ۰۶/۰۵/۲۰۲۶'], bottom: [] }).header).toMatchObject({
+      revisionLabel: '2nd revise',
+      revisionDate: '2026-05-06',
+    });
+    // An impossible revision date is not stored.
+    expect(parseRotaGrid([['Date', 'Day', 'Consultant']], { top: ['1st revise', '31/04/2026'], bottom: [] }).header.revisionDate).toBeUndefined();
+  });
+
+  it('skips one blank spacer column between Slot headers and stops at two blanks or NAME', () => {
+    const afterDay = parseRotaGrid([
+      ['Date', 'Day', EMPTY, 'Consultant', 'Senior', EMPTY, 'Junior ER'],
+      ['46113', 'Wed', EMPTY, 'Dr Test', 'Dr Third', EMPTY, 'Dr Fourth'],
+    ]);
+    expect(afterDay.slotColumns.map((slot) => slot.header)).toEqual(['Consultant', 'Senior', 'Junior ER']);
+    expect(afterDay.rows[0]!.names).toEqual(['Dr Test', 'Dr Third', 'Dr Fourth']);
+
+    const twoBlanks = parseRotaGrid([
+      ['Date', 'Day', 'Consultant', EMPTY, EMPTY, 'Notes'],
+      ['46113', 'Wed', 'Dr Test', EMPTY, EMPTY, 'Remark'],
+    ]);
+    expect(twoBlanks.slotColumns.map((slot) => slot.header)).toEqual(['Consultant']);
+
+    const contactList = parseRotaGrid([
+      ['Date', 'Day', 'Consultant', EMPTY, 'NAME', 'MOBILE'],
+      ['46113', 'Wed', 'Dr Test', EMPTY, 'Dr. Hamdi', '0500000001'],
+    ]);
+    expect(contactList.slotColumns.map((slot) => slot.header)).toEqual(['Consultant']);
+  });
+
+  it('never reads a section label as a contact, singular or plural, Generic Preset included', () => {
+    const grid: Grid = [
+      ['Date', 'Day', 'Consultant', EMPTY, EMPTY, 'NAME', 'MOBILE'],
+      ['46113', 'Wed', 'Dr Test', EMPTY, EMPTY, 'Consultant', EMPTY],
+      [EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, 'Dr Test', EMPTY],
+      [EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, 'Specialist', EMPTY],
+      [EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, 'Qabbas', EMPTY],
+      [EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, 'Attending', EMPTY],
+      [EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, 'Oakes', EMPTY],
+    ];
+    expect(parseRotaGrid(grid).contacts.map((c) => [c.name, c.section])).toEqual([
+      ['Test', 'consultant'],
+      ['Qabbas', 'assistant'],
+      ['Oakes', 'unknown'],
+    ]);
+  });
+
+  it('reads the labelled signature block exactly as written, "Dr." or not', () => {
+    const grid: Grid = [
+      ['Date', 'Day', 'Consultant'],
+      ['46113', 'Wed', 'Dr Test'],
+      [EMPTY, EMPTY, EMPTY],
+      [SIGNATURES_LABEL, EMPTY, EMPTY],
+      ['A. B. Sample', 'Chairman', EMPTY],
+      ['Dr. C. D. Sample', 'Executive Director', EMPTY],
+      [EMPTY, EMPTY, EMPTY],
+      ['Exported from Rota.', EMPTY, EMPTY],
+    ];
+    expect(parseRotaGrid(grid).signatures).toEqual([
+      { name: 'A. B. Sample', title: 'Chairman' },
+      { name: 'Dr. C. D. Sample', title: 'Executive Director' },
+    ]);
   });
 
   it('reads header lines and signatures from extraLines', () => {

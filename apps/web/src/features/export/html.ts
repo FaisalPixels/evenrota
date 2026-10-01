@@ -63,10 +63,12 @@ h2 { font-size: 1.05rem; }
 .revision, .draft-banner { font-size: 0.9rem; }
 .draft-banner { font-weight: 600; }
 #find { margin-block: 0.75rem; padding: 0.4rem; inline-size: min(20rem, 100%); }
-.scroll { overflow-x: auto; border: 1px solid; margin-block-end: 1rem; }
+.scroll { overflow: auto; max-block-size: 80vh; border: 1px solid; margin-block-end: 1rem; }
 table { border-collapse: collapse; font-size: 0.85rem; }
 th, td { border: 1px solid; padding: 0.2rem 0.45rem; text-align: start; white-space: nowrap; }
-thead th { position: sticky; inset-inline-start: 0; background: canvas; }
+thead th { position: sticky; inset-block-start: 0; z-index: 1; background: canvas; }
+tbody th { position: sticky; inset-inline-start: 0; background: canvas; }
+thead th:first-child { inset-inline-start: 0; z-index: 2; }
 .weekend { background: light-dark(#eceff3, #262a31); }
 .holiday { background: light-dark(#fcf3e3, #33302a); }
 mark { background: light-dark(#ffe9a8, #6b5b1e); }
@@ -120,20 +122,16 @@ ${contactSection}
     rows.forEach(function (row) {
       row.hidden = q !== '' && row.getAttribute('data-names').toLowerCase().indexOf(q) === -1;
     });
-    names.forEach(function (span) {
-      var hit = q !== '' && span.textContent.toLowerCase().indexOf(q) !== -1;
-      if (hit) {
-        var mark = document.createElement('mark');
-        mark.textContent = span.textContent;
-        span.replaceWith(mark);
-        names[names.indexOf(span)] = mark;
-      } else if (span.parentNode && span.parentNode.nodeName === 'MARK') {
-        var plain = document.createElement('span');
-        plain.className = 'n';
-        plain.textContent = span.textContent;
-        span.replaceWith(plain);
-        names[names.indexOf(span)] = plain;
-      }
+    // Each name is a span.n, swapped for a <mark> while it matches; the list
+    // keeps whichever element is in the page, so clearing finds the mark.
+    names.forEach(function (name, index) {
+      var hit = q !== '' && name.textContent.toLowerCase().indexOf(q) !== -1;
+      if (hit === (name.nodeName === 'MARK')) return;
+      var next = document.createElement(hit ? 'mark' : 'span');
+      if (!hit) next.className = 'n';
+      next.textContent = name.textContent;
+      name.replaceWith(next);
+      names[index] = next;
     });
   });
 })();

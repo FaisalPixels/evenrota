@@ -158,6 +158,23 @@ describe('applyRotaImport', () => {
     expect(warnings.some((w) => w.includes('Attachment was skipped'))).toBe(false);
   });
 
+  it('starts each Attachment on its own from date, so consecutive months with different consultants both land', () => {
+    const record = newDepartmentRecord('Apply Test', 'saudi-scfhs');
+    const warnings: string[] = [];
+    const units = [
+      {
+        name: 'Unit 1',
+        attachments: [
+          { residentKey: 'junior:fawwaz', consultantKey: 'consultant:dahban', from: '2026-04-01' as const, end: '2026-04-30' as const },
+          { residentKey: 'junior:fawwaz', consultantKey: 'senior:hatal', from: '2026-05-01' as const, end: '2026-08-31' as const },
+        ],
+      },
+    ];
+    const applied = applyRotaImport(record, plan({ units }), warnings);
+    expect(applied.department.attachments.map((a) => `${a.from}..${a.to}`)).toEqual(['2026-04-01..2026-04-30', '2026-05-01..2026-08-31']);
+    expect(warnings.some((w) => w.includes('Attachment was skipped'))).toBe(false);
+  });
+
   it('keeps an existing month byte-identical unless the plan replaces it explicitly', () => {
     const record = newDepartmentRecord('Apply Test', 'saudi-scfhs');
     record.months['2026-04'] = {
@@ -250,6 +267,50 @@ describe('applyRotaImport', () => {
     const unknownGrade = PEOPLE.map((p) => (p.key === 'junior:fawwaz' ? { ...p, gradeId: 'no-such-grade' } : p));
     const record = newDepartmentRecord('Apply Test', 'saudi-scfhs');
     expect(() => applyRotaImport(record, plan({ people: unknownGrade }))).toThrow(/need a Grade/);
+  });
+
+  it('keeps two Slots whose names differ only by a digit, and matches existing Slots by trimmed, case-folded name', () => {
+    const junior1: ImportSlotChoice = { col: 0, include: true, name: 'Junior 1', gradeHint: 'junior', gradeId: 'junior', hours: HOURS };
+    const junior2: ImportSlotChoice = { col: 1, include: true, name: 'Junior 2', gradeHint: 'junior', gradeId: 'junior', hours: HOURS };
+    const people = [
+      { key: 'junior:fawwaz', name: 'Fawwaz', hint: 'junior' as const, gradeId: 'junior' },
+      { key: 'junior:zumar', name: 'Zumar', hint: 'junior' as const, gradeId: 'junior' },
+    ];
+    const twoJuniors = (slots: ImportSlotChoice[]): ImportPlan => ({
+      slots,
+      people,
+      units: [],
+      months: [
+        {
+          month: '2026-04',
+          fileName: 'april.xlsx',
+          rows: [{ date: '2026-04-01', names: ['Fawwaz', 'Zumar'] }],
+          slotChoices: slots.map((slot, col) => ({ col, slot })),
+        },
+      ],
+      firstMonth: '2026-05',
+    });
+
+    const record = newDepartmentRecord('Apply Test', 'saudi-scfhs');
+    const applied = applyRotaImport(record, twoJuniors([junior1, junior2]));
+    const added = applied.department.slots.filter((slot) => !record.department.slots.some((old) => old.id === slot.id));
+    expect(added.map((slot) => slot.name)).toEqual(['Junior 1', 'Junior 2']);
+    expect(new Set(applied.months['2026-04']!.draft.map((call) => call.slotId)).size).toBe(2);
+
+    // Spacing and case still match an existing Slot; the digit does not vanish.
+    const respelled = twoJuniors([{ ...junior1, name: ' junior  1 ' }, { ...junior2, name: 'JUNIOR 2' }]);
+    const again = applyRotaImport(applied, { ...respelled, months: respelled.months.map((m) => ({ ...m, replaceExisting: true })) });
+    expect(again.department.slots.map((slot) => slot.name)).toEqual(applied.department.slots.map((slot) => slot.name));
+  });
+
+  it('applies signatures on their own, without an export heading', () => {
+    const record = newDepartmentRecord('Apply Test', 'saudi-scfhs');
+    const signatures = [{ name: 'Signer One', title: 'Chairman' }];
+    const applied = applyRotaImport(record, plan({ signatures }));
+    expect(applied.exportLayout.signatures).toEqual(signatures);
+    // The heading stays as it was when the plan carries none.
+    expect(applied.exportLayout.organisation).toBe(record.exportLayout.organisation);
+    expect(applied.exportLayout.title).toBe(record.exportLayout.title);
   });
 
   it('accepts a Grade-less merged source through its valid target', () => {

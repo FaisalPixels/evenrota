@@ -220,6 +220,51 @@ describe('itemsToGrid', () => {
     expect(bottom).toEqual([]);
   });
 
+  it('keeps a row with an impossible date as its own row so the parser can drop it with a warning', () => {
+    const items = [
+      item('Date', 32.4, 62.9, 14),
+      item('Day', 83.6, 62.9, 11.8),
+      item('Consultant', 121, 62.9, 31.7),
+      item('30-Apr-26', 24, 84.6, 31.5),
+      item('Caron', 127.7, 84.7, 18.3),
+      item('31-Apr-26', 24, 97.6, 31.5),
+      item('Dalia', 127.7, 97.7, 18.3),
+    ];
+    const { grid } = itemsToGrid(items, 792);
+    expect(grid.slice(1).map((row) => [row[0], row[2]])).toEqual([
+      ['30-Apr-26', 'Caron'],
+      ['31-Apr-26', 'Dalia'],
+    ]);
+    const rota = parseRotaGrid(grid, { top: [], bottom: [] });
+    expect(rota.rows).toEqual([{ date: '2026-04-30', names: ['Caron'] }]);
+    expect(rota.warnings.some((w) => w.includes('31-Apr-26'))).toBe(true);
+  });
+
+  it('keeps a wrapped name on its own date row, whether its first line sits above the date or its second below', () => {
+    const h = 7;
+    const centred = (text: string, centre: number, y: number): TextItem => item(text, centre - text.length * 1.7, y, text.length * 3.4, h);
+    const items: TextItem[] = [centred('Date', 40, 60), centred('Day', 90, 60), centred('Consultant', 150, 60), centred('Senior', 220, 60)];
+    // Tall rows: one wrapped cell makes every row two lines high.
+    const pitch = 2.3 * h;
+    for (let day = 1; day <= 5; day++) {
+      const y = 80 + day * pitch;
+      items.push(centred(`${day}-Apr-26`, 40, y), centred('Wed', 90, y), centred('Cccc', 220, y));
+      // Bottom-aligned cell: the first line sits one line above the date.
+      if (day === 3) items.push(centred('Abdulrahman', 150, y - 1.1 * h), centred('Alqahtani', 150, y));
+      // Top-aligned cell: the second line sits one line below the date.
+      else if (day === 4) items.push(centred('Mohammed', 150, y), centred('Alshehri', 150, y + 1.1 * h));
+      else items.push(centred(`Name${day}`, 150, y));
+    }
+    const rota = parseRotaGrid(itemsToGrid(items, 842).grid);
+    expect(rota.rows.map((row) => `${row.date} ${row.names[0]}`)).toEqual([
+      '2026-04-01 Name1',
+      '2026-04-02 Name2',
+      '2026-04-03 Abdulrahman Alqahtani',
+      '2026-04-04 Mohammed Alshehri',
+      '2026-04-05 Name5',
+    ]);
+  });
+
   it('passes Arabic-digit dates and phones through untouched for the parser to normalise', () => {
     // The gridifier never rewrites cell text: the parser's asciiDigits sees
     // both digit families exactly as the PDF drew them (gate b).

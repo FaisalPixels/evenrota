@@ -66,6 +66,20 @@ function slashDate(date: ISODate): string {
   return `${date.slice(8, 10)}/${date.slice(5, 7)}/${date.slice(0, 4)}`;
 }
 
+/**
+ * The Revision's publication day as DD/MM/YYYY: the LOCAL calendar day of
+ * the stored instant, the same day the app's badge shows. Slicing the
+ * stored ISO string would print the UTC day (publishing at 01:30 on 6 May
+ * in Riyadh is 22:30 UTC on 5 May). An imported Revision stores its date
+ * at local noon, which reads back as that same date in any zone.
+ */
+function publicationDate(publishedAt: string): string {
+  const instant = new Date(publishedAt);
+  if (Number.isNaN(instant.getTime())) return slashDate(publishedAt.slice(0, 10) as ISODate);
+  const pad = (n: number): string => String(n).padStart(2, '0');
+  return `${pad(instant.getDate())}/${pad(instant.getMonth() + 1)}/${instant.getFullYear()}`;
+}
+
 /** Inclusive overlap between the doctor's stay and the month. */
 function activeIn(doctor: Doctor, monthStart: ISODate, monthEnd: ISODate): boolean {
   if (doctor.activeFrom && doctor.activeFrom > monthEnd) return false;
@@ -187,7 +201,7 @@ export function buildExportModel(record: DepartmentRecord, month: MonthKey): Exp
   return {
     draft: !published,
     revisionLabel: published && last ? revisionLabel(last.number) : undefined,
-    revisionDate: published && last ? slashDate(last.publishedAt.slice(0, 10)) : undefined,
+    revisionDate: published && last ? publicationDate(last.publishedAt) : undefined,
     organisation: record.exportLayout.organisation,
     title: record.exportLayout.title,
     monthTitle: `${MONTH_UPPER[monthNumber - 1]} ${year}`,

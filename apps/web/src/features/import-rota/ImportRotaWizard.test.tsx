@@ -66,6 +66,21 @@ async function headerOnlyFile(name: string): Promise<File> {
   return new File([buffer], name, { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
 }
 
+/** A workbook with one sheet per entry, rows as given. */
+async function workbookFile(name: string, sheets: Record<string, unknown[][]>): Promise<File> {
+  const workbook = new ExcelJS.Workbook();
+  for (const [sheetName, rows] of Object.entries(sheets)) {
+    const sheet = workbook.addWorksheet(sheetName);
+    for (const row of rows) sheet.addRow(row);
+  }
+  const buffer = (await workbook.xlsx.writeBuffer()) as ArrayBuffer;
+  return new File([buffer], name, { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+}
+
+function aprilRows(header: unknown[], cells: (day: number) => unknown[]): unknown[][] {
+  return [header, ...Array.from({ length: 30 }, (_, i) => cells(i + 1))];
+}
+
 describe('ImportRotaWizard file loading', () => {
   it('names a corrupt file and its error instead of failing silently', async () => {
     await openWizard();
@@ -99,6 +114,238 @@ describe('ImportRotaWizard file loading', () => {
     chooseFiles([await goodFile('april.xlsx')]);
     expect(await screen.findByText(/2026-04:/)).not.toBeNull();
     expect(screen.getByText(/no dated rows/)).not.toBeNull();
+  });
+
+  it('reads a sheet with a spacer column and names every skipped sheet with its file and reason', async () => {
+    await openWizard();
+    chooseFiles([
+      await workbookFile('mixed.xlsx', {
+        'Spacer April': aprilRows(['Date', 'Day', '', 'Consultant'], (day) => [`2026-04-${String(day).padStart(2, '0')}`, 'Wed', '', 'Dr Test']),
+        Notes: [['Please swap with a colleague before the 20th.']],
+        'No Slots': aprilRows(['Date', 'Day'], (day) => [`2026-05-${String(day).padStart(2, '0')}`, 'Fri']),
+      }),
+    ]);
+    expect(await screen.findByText(/2026-04:/)).not.toBeNull();
+    expect(screen.getByText('mixed.xlsx, sheet "Notes", was skipped: no header row with Date followed by Day was found.')).not.toBeNull();
+    expect(screen.getByText('mixed.xlsx, sheet "No Slots", was skipped: no Slot columns were found after the Day column.')).not.toBeNull();
+  });
+
+  it('names a single-sheet file whose sheet has no dated rows', async () => {
+    await openWizard();
+    chooseFiles([await headerOnlyFile('empty.xlsx')]);
+    expect(await screen.findByText('empty.xlsx, sheet "EMPTY 2026", was skipped: it has a Date header but no dated rows.')).not.toBeNull();
+  });
+
+  for (const withHeading of [true, false]) {
+    it(`stores a signature block shared by two files once (heading lines: ${withHeading})`, async () => {
+      await openWizard();
+      const monthFile = (name: string, month: '04' | '05') => {
+        const top = withHeading ? [['TEST HEALTH NETWORK'], ['GENERAL SURGERY ROTA']] : [];
+        const days = Array.from({ length: 28 }, (_, i) => [`2026-${month}-${String(i + 1).padStart(2, '0')}`, 'Wed', 'Dr Test']);
+        return workbookFile(name, {
+          Rota: [...top, ['Date', 'Day', 'Consultant'], ...days, [], ['Units', 'Consultant'], ['Unit A', 'Dr Test'], [], ['Dr. Signer One'], ['Chairman']],
+        });
+      };
+      chooseFiles([await monthFile('apr.xlsx', '04'), await monthFile('may.xlsx', '05')]);
+      await screen.findByText(/2026-05:/);
+      fireEvent.click(dialogButton('Continue')); // files → slots
+      await within(screen.getByRole('dialog')).findByText(/Check the Call Hours/);
+      fireEvent.click(dialogButton('Continue')); // slots → doctors
+      fireEvent.click(dialogButton('Continue')); // doctors → units
+      fireEvent.click(dialogButton('Continue')); // units → summary
+      await screen.findByLabelText('Start scheduling in');
+      expect(screen.getByText('Use this signature on exports')).not.toBeNull();
+      fireEvent.click(dialogButton('Confirm import'));
+      await screen.findByText('The import was applied.');
+      const state = useAppStore.getState().state;
+      const record = state.departments.find((r) => r.department.id === state.activeDepartmentId)!;
+      expect(record.exportLayout.signatures).toEqual([{ name: 'Signer One', title: 'Chairman' }]);
+    });
+  }
+
+  /** Puts an April 2026 MonthRecord with a Draft, a Pin and a Revision into the active department. */
+  function seedExistingApril(): string {
+    const store = useAppStore.getState();
+    const id = store.state.activeDepartmentId!;
+    store.updateRecord(id, (record) => ({
+      ...record,
+      months: {
+        ...record.months,
+        '2026-04': {
+          month: '2026-04',
+          draft: [{ date: '2026-04-01', slotId: 'kept-slot', doctorId: 'kept-doctor' }],
+          pinned: [{ date: '2026-04-01', slotId: 'kept-slot', doctorId: 'kept-doctor' }],
+          requestDeadline: '2026-03-20',
+          revisions: [{ number: 1, publishedAt: '2026-03-28T12:00:00', calls: [], changes: [] }],
+        },
+      },
+    }));
+    const record = useAppStore.getState().state.departments.find((r) => r.department.id === id)!;
+    return JSON.stringify(record.months['2026-04']);
+  }
+
+  function activeMonths() {
+    const state = useAppStore.getState().state;
+    return state.departments.find((r) => r.department.id === state.activeDepartmentId)!.months;
+  }
+
+  async function toSummary() {
+    fireEvent.click(dialogButton('Continue')); // files → slots
+    await within(screen.getByRole('dialog')).findByText(/Check the Call Hours/);
+    fireEvent.click(dialogButton('Continue')); // slots → doctors
+    fireEvent.click(dialogButton('Continue')); // doctors → units
+    fireEvent.click(dialogButton('Continue')); // units → summary
+    await screen.findByLabelText('Start scheduling in');
+  }
+
+  it('imports the other months while an unticked existing month stays exactly as it is', async () => {
+    await openWizard();
+    const before = seedExistingApril();
+    chooseFiles([await goodFile('april.xlsx'), await goodFile('may.xlsx', false, 'may')]);
+    await screen.findByText(/2026-05:/);
+    await toSummary();
+    const replaceApril = screen.getByLabelText(/^Replace 2026-04:/) as HTMLInputElement;
+    expect(replaceApril.checked).toBe(false);
+    expect(screen.getByText('2026-04: already in the department; it stays as it is unless you tick it below.')).not.toBeNull();
+    // The note says unticked months stay as they are; Confirm agrees.
+    expect(dialogButton('Confirm import').disabled).toBe(false);
+    fireEvent.click(dialogButton('Confirm import'));
+    await screen.findByText('The import was applied.');
+    expect(screen.getByText('2026-04 already exists and was left unchanged.')).not.toBeNull();
+    expect(JSON.stringify(activeMonths()['2026-04'])).toBe(before);
+    expect(activeMonths()['2026-05']!.draft).toHaveLength(62); // 31 days × 2 Slots
+  });
+
+  it('locks Confirm while every chosen month exists and none is ticked, and replaces a ticked one', async () => {
+    await openWizard();
+    seedExistingApril();
+    chooseFiles([await goodFile('april.xlsx')]);
+    await screen.findByText(/2026-04:/);
+    await toSummary();
+    const replaceApril = screen.getByLabelText(/^Replace 2026-04:/);
+    expect(dialogButton('Confirm import').disabled).toBe(true);
+    fireEvent.click(replaceApril);
+    expect(dialogButton('Confirm import').disabled).toBe(false);
+    fireEvent.click(replaceApril);
+    expect(dialogButton('Confirm import').disabled).toBe(true);
+    fireEvent.click(replaceApril);
+    fireEvent.click(dialogButton('Confirm import'));
+    await screen.findByText('The import was applied.');
+    const april = activeMonths()['2026-04']!;
+    expect(april.draft).toHaveLength(60); // replaced: 30 days × 2 Slots
+    expect(april.pinned).toEqual([]);
+    expect(april.requestDeadline).toBeUndefined();
+  });
+
+  /** April with a Units table whose consultants are spelt differently from the rota (or missing from it). */
+  async function unitsSpellingFile(): Promise<File> {
+    const days = Array.from({ length: 30 }, (_, i) => [`2026-04-${String(i + 1).padStart(2, '0')}`, 'Wed', 'Hamdi', i % 2 ? 'Fawwaz' : 'Zumar']);
+    return workbookFile('april.xlsx', {
+      April: [
+        ['Date', 'Day', 'Consultant', 'Junior'],
+        ...days,
+        [],
+        ['Units', 'Consultant', 'Senior', 'Junior'],
+        ['Unit 1', 'Hamdy', '', 'Fawwaz'],
+        ['Unit 2', 'Zaid', '', 'Zumar'],
+      ],
+    });
+  }
+
+  function attachmentPairs(): string[] {
+    const state = useAppStore.getState().state;
+    const record = state.departments.find((r) => r.department.id === state.activeDepartmentId)!;
+    const name = (id: string) => record.department.doctors.find((doctor) => doctor.id === id)?.name;
+    return record.department.attachments.map((a) => `${name(a.residentId)} → ${name(a.consultantId)}`).sort();
+  }
+
+  async function toUnits() {
+    fireEvent.click(dialogButton('Continue')); // files → slots
+    await within(screen.getByRole('dialog')).findByText(/Check the Call Hours/);
+    fireEvent.click(dialogButton('Continue')); // slots → doctors
+    fireEvent.click(dialogButton('Continue')); // doctors → units
+  }
+
+  it('lists Units-table names that match no imported person, pre-selecting a close spelling', async () => {
+    await openWizard();
+    chooseFiles([await unitsSpellingFile()]);
+    await screen.findByText(/2026-04:/);
+    await toUnits();
+    const hamdy = screen.getByLabelText('Imported person for "Hamdy"') as HTMLSelectElement;
+    const zaid = screen.getByLabelText('Imported person for "Zaid"') as HTMLSelectElement;
+    // One edit from the rota's "Hamdi": pre-selected. No close consultant for "Zaid": not mapped.
+    expect(hamdy.value).toBe('consultant:hamdi');
+    expect(zaid.value).toBe('');
+    expect([...zaid.options].map((option) => option.textContent)).toEqual(['Not mapped', 'Hamdi']);
+    fireEvent.click(dialogButton('Continue')); // units → summary
+    await screen.findByLabelText('Start scheduling in');
+    fireEvent.click(dialogButton('Confirm import'));
+    await screen.findByText('The import was applied.');
+    expect(attachmentPairs()).toEqual(['Fawwaz → Hamdi']);
+  });
+
+  it('forms Attachments for names mapped by hand and none for names left unmapped', async () => {
+    await openWizard();
+    chooseFiles([await unitsSpellingFile()]);
+    await screen.findByText(/2026-04:/);
+    await toUnits();
+    fireEvent.change(screen.getByLabelText('Imported person for "Hamdy"'), { target: { value: '' } });
+    fireEvent.change(screen.getByLabelText('Imported person for "Zaid"'), { target: { value: 'consultant:hamdi' } });
+    fireEvent.click(dialogButton('Continue')); // units → summary
+    await screen.findByLabelText('Start scheduling in');
+    fireEvent.click(dialogButton('Confirm import'));
+    await screen.findByText('The import was applied.');
+    expect(attachmentPairs()).toEqual(['Zumar → Hamdi']);
+  });
+
+  /** One month's workbook whose Units table attaches the junior Fawwaz to the given consultant. */
+  async function monthWithUnits(name: string, month: '04' | '05', consultant: string): Promise<File> {
+    const length = month === '04' ? 30 : 31;
+    const days = Array.from({ length }, (_, i) => [`2026-${month}-${String(i + 1).padStart(2, '0')}`, 'Wed', i % 2 ? 'Hamdi' : 'Qabbas', 'Fawwaz']);
+    return workbookFile(name, {
+      Rota: [['Date', 'Day', 'Consultant', 'Junior'], ...days, [], ['Units', 'Consultant', 'Senior', 'Junior'], ['Unit 1', consultant, '', 'Fawwaz']],
+    });
+  }
+
+  function attachmentRanges(): string[] {
+    const state = useAppStore.getState().state;
+    const record = state.departments.find((r) => r.department.id === state.activeDepartmentId)!;
+    const name = (id: string) => record.department.doctors.find((doctor) => doctor.id === id)?.name;
+    return record.department.attachments.map((a) => `${name(a.residentId)} → ${name(a.consultantId)} ${a.from}..${a.to}`);
+  }
+
+  it('reads each month’s Units table for its own month: a resident who moves consultant keeps both Attachments', async () => {
+    await openWizard();
+    chooseFiles([await monthWithUnits('april.xlsx', '04', 'Hamdi'), await monthWithUnits('may.xlsx', '05', 'Qabbas')]);
+    await screen.findByText(/2026-05:/);
+    await toUnits();
+    // The Units stage shows each Attachment's resulting range.
+    const ends = screen.getAllByLabelText(/Attachment end for Fawwaz/) as HTMLInputElement[];
+    expect(ends.map((input) => input.value)).toEqual(['2026-04-30', '2026-08-31']);
+    expect(screen.getByText('from 2026-04-01 to')).not.toBeNull();
+    expect(screen.getByText('from 2026-05-01 to')).not.toBeNull();
+    fireEvent.click(dialogButton('Continue')); // units → summary
+    await screen.findByLabelText('Start scheduling in');
+    fireEvent.click(dialogButton('Confirm import'));
+    await screen.findByText('The import was applied.');
+    expect(screen.queryByText(/Attachment was skipped/)).toBeNull();
+    expect(attachmentRanges()).toEqual(['Fawwaz → Hamdi 2026-04-01..2026-04-30', 'Fawwaz → Qabbas 2026-05-01..2026-08-31']);
+  });
+
+  it('merges the same consultant over consecutive months into one Attachment to the chosen end', async () => {
+    await openWizard();
+    chooseFiles([await monthWithUnits('april.xlsx', '04', 'Hamdi'), await monthWithUnits('may.xlsx', '05', 'Hamdi')]);
+    await screen.findByText(/2026-05:/);
+    await toUnits();
+    const end = screen.getByLabelText(/Attachment end for Fawwaz/) as HTMLInputElement;
+    expect(end.value).toBe('2026-08-31');
+    fireEvent.change(end, { target: { value: '2026-09-30' } });
+    fireEvent.click(dialogButton('Continue')); // units → summary
+    await screen.findByLabelText('Start scheduling in');
+    fireEvent.click(dialogButton('Confirm import'));
+    await screen.findByText('The import was applied.');
+    expect(screen.queryByText(/Attachment was skipped/)).toBeNull();
+    expect(attachmentRanges()).toEqual(['Fawwaz → Hamdi 2026-04-01..2026-09-30']);
   });
 
   it('blocks Confirm while a person has no Grade and succeeds once one is chosen', async () => {

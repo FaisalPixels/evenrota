@@ -32,6 +32,8 @@ const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', '
 
 /** Internal marker parseDateCell pushes per ambiguous cell; collapsed to one warning per file. */
 const AMBIGUOUS_DAY_MONTH = 'ambiguous-day-month';
+/** Internal marker prefix parseDateCell pushes per impossible date cell, followed by the cell text. */
+const INVALID_DATE = 'invalid-date:';
 
 function gradeHintOf(header: string): GradeHint {
   const text = header.toLowerCase();
@@ -43,31 +45,78 @@ function gradeHintOf(header: string): GradeHint {
   return 'unknown';
 }
 
-/** Dates the parser accepts, per the plan. Unknown shapes give null. */
-export function parseDateCell(cell: string, warnings: string[]): ISODate | null {
-  const text = asciiDigits(cell.trim());
-  if (!text) return null;
-  if (/^\d{4}-\d{2}-\d{2}$/.test(text)) return text as ISODate;
+interface DateParts {
+  year: number;
+  month: number;
+  day: number;
+  /** D/M/YYYY with both parts at most 12: read as day/month, with a warning. */
+  ambiguous: boolean;
+}
+
+/**
+ * The date SHAPES the parser accepts, per the plan, without judging whether
+ * the day exists: YYYY-MM-DD, an Excel serial, D-Mon-YY / DD-Mon-YYYY and
+ * D/M/YYYY (read as day/month). Unknown shapes give null.
+ */
+function readDateParts(text: string): DateParts | null {
+  const iso = text.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (iso) return { year: Number(iso[1]), month: Number(iso[2]), day: Number(iso[3]), ambiguous: false };
   if (/^\d{4,5}$/.test(text)) {
     const serial = Number(text);
-    if (serial >= 20000 && serial <= 80000) return fromDayNumber(toDayNumber('1899-12-30') + serial);
+    if (serial >= 20000 && serial <= 80000) {
+      const date = fromDayNumber(toDayNumber('1899-12-30') + serial);
+      return { year: Number(date.slice(0, 4)), month: Number(date.slice(5, 7)), day: Number(date.slice(8, 10)), ambiguous: false };
+    }
   }
   const dMonY = text.match(/^(\d{1,2})-([A-Za-z]{3,})-(\d{2}|\d{4})$/);
   if (dMonY) {
     const month = MONTHS.findIndex((m) => m === dMonY[2]!.slice(0, 3).toLowerCase()) + 1;
     if (month > 0) {
       const year = Number(dMonY[3]) < 100 ? 2000 + Number(dMonY[3]) : Number(dMonY[3]);
-      return `${year}-${String(month).padStart(2, '0')}-${String(Number(dMonY[1])).padStart(2, '0')}`;
+      return { year, month, day: Number(dMonY[1]), ambiguous: false };
     }
   }
   const dmy = text.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
   if (dmy) {
     const day = Number(dmy[1]);
     const month = Number(dmy[2]);
-    if (day <= 12 && month <= 12) warnings.push(AMBIGUOUS_DAY_MONTH);
-    return `${dmy[3]}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+    return { year: Number(dmy[3]), month, day, ambiguous: day <= 12 && month <= 12 };
   }
   return null;
+}
+
+/** Whether the day exists: months 1–12, days within the month, 29 February in leap years only. */
+export function isRealDate(year: number, month: number, day: number): boolean {
+  if (!Number.isInteger(year) || month < 1 || month > 12 || day < 1) return false;
+  return day <= new Date(Date.UTC(year, month, 0)).getUTCDate();
+}
+
+/**
+ * Whether a cell is shaped like a date the parser reads, real or not. The PDF
+ * gridifier anchors rows on it, so a row with an impossible date still forms
+ * its own row (and the parser then drops it with a warning) instead of
+ * lending its names to a neighbour.
+ */
+export function looksLikeDateCell(cell: string): boolean {
+  return readDateParts(asciiDigits(cell.trim())) !== null;
+}
+
+/**
+ * Dates the parser accepts, per the plan. Unknown shapes give null; an
+ * impossible day (31/04/2026, month 13, 29 February outside a leap year)
+ * also gives null and records the cell for the file's one warning.
+ */
+export function parseDateCell(cell: string, warnings: string[]): ISODate | null {
+  const text = asciiDigits(cell.trim());
+  if (!text) return null;
+  const parts = readDateParts(text);
+  if (!parts) return null;
+  if (!isRealDate(parts.year, parts.month, parts.day)) {
+    warnings.push(`${INVALID_DATE}${cell.trim()}`);
+    return null;
+  }
+  if (parts.ambiguous) warnings.push(AMBIGUOUS_DAY_MONTH);
+  return `${String(parts.year).padStart(4, '0')}-${String(parts.month).padStart(2, '0')}-${String(parts.day).padStart(2, '0')}`;
 }
 
 /** Rows dated outside the parsed rota's own month (plan 017 F5). */
@@ -84,8 +133,19 @@ function sectionHint(cell: string): GradeHint | null {
   if (/^specialists?$/.test(text)) return 'assistant';
   if (/^senior resident$/.test(text)) return 'senior';
   if (/^junior resident$/.test(text)) return 'junior';
+  // The Generic Preset's top Grade, as the Excel export writes it: a label,
+  // whose people keep the 'unknown' hint its Slot column gives them.
+  if (/^attendings?$/.test(text)) return 'unknown';
   return null;
 }
+
+/**
+ * The label the Excel export writes above its signature block. Pairs below
+ * it are read back exactly as written ("Dr." kept or absent as stored), so
+ * signatures round-trip whatever their form; without the label the parser
+ * reads the department's own "Dr …" name/title pairs.
+ */
+export const SIGNATURES_LABEL = 'Signatures';
 
 interface ContactPair {
   nameCol: number;
@@ -100,6 +160,11 @@ function findHeader(grid: string[][]): { row: number; dateCol: number } {
     if (grid[row]!.slice(dateCol + 1).some((cell) => /^day$/i.test(cell.trim()))) return { row, dateCol };
   }
   return { row: -1, dateCol: -1 };
+}
+
+/** Whether the grid has the rota header row (Date, then Day to its right). */
+export function hasRotaHeader(grid: string[][]): boolean {
+  return findHeader(grid).row >= 0;
 }
 
 function findContactPairs(grid: string[][]): { row: number; pairs: ContactPair[] } {
@@ -150,7 +215,10 @@ function readContacts(grid: string[][], startRow: number, pairs: ContactPair[]):
       const rawName = (row[pair.nameCol] ?? '').trim();
       const rawPhone = (row[pair.phoneCol] ?? '').trim();
       if (!rawName && !rawPhone) return;
-      if (!looksLikeName(rawName)) return; // header words and section labels
+      // Section labels ("Specialist", "Senior Resident" …) head a section;
+      // they are never people, whatever looksLikeName thinks of them.
+      if (sectionHint(rawName) !== null) return;
+      if (!looksLikeName(rawName)) return; // header words
       contacts.push({ name: cleanName(rawName), phone: normalisePhone(rawPhone) || undefined, section: sections[i] ?? undefined });
     });
   }
@@ -223,22 +291,41 @@ function isAllCapsText(line: string): boolean {
   return text.length >= 4 && text === text.toUpperCase() && !/\d/.test(text) && /\p{L}/u.test(text);
 }
 
+/** "1st", "2nd", "3rd", "4th" … with 11, 12 and 13 (and 111, 112 …) taking "th". */
+function ordinal(n: number): string {
+  const lastTwo = n % 100;
+  if (lastTwo >= 11 && lastTwo <= 13) return `${n}th`;
+  const last = n % 10;
+  return `${n}${last === 1 ? 'st' : last === 2 ? 'nd' : last === 3 ? 'rd' : 'th'}`;
+}
+
+/** A DD/MM/YYYY revision date as ISO, or undefined when the day does not exist. */
+function revisionDateOf(match: RegExpMatchArray): ISODate | undefined {
+  const [day, month, year] = [Number(match[1]), Number(match[2]), Number(match[3])];
+  return isRealDate(year, month, day) ? `${match[3]}-${match[2]}-${match[1]}` : undefined;
+}
+
 function readHeaderLines(lines: string[]): ParsedRota['header'] {
   const header: ParsedRota['header'] = {};
   let seenTitle = false;
   for (const line of lines) {
     const text = line.trim();
     if (!text) continue;
-    const revision = text.match(/(\d+)(?:st|nd|rd|th)\s+revis/i);
+    // Revision label and date are matched on ASCII digits, so a date written
+    // in Arabic-Indic digits reads too; titles keep the text as written.
+    const digits = asciiDigits(text);
+    const revision = digits.match(/(\d+)(?:st|nd|rd|th)\s+revis/i);
     if (revision) {
-      header.revisionLabel = `${revision[1]}${/1$/.test(revision[1]!) ? 'st' : /2$/.test(revision[1]!) ? 'nd' : /3$/.test(revision[1]!) ? 'rd' : 'th'} revise`;
-      const nearby = text.match(/(\d{2})\/(\d{2})\/(\d{4})/);
-      if (nearby) header.revisionDate = `${nearby[3]}-${nearby[2]}-${nearby[1]}`;
+      header.revisionLabel = `${ordinal(Number(revision[1]))} revise`;
+      const nearby = digits.match(/(\d{2})\/(\d{2})\/(\d{4})/);
+      const nearbyDate = nearby ? revisionDateOf(nearby) : undefined;
+      if (nearbyDate) header.revisionDate = nearbyDate;
       continue;
     }
-    const date = text.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+    const date = digits.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
     if (date && header.revisionLabel && !header.revisionDate) {
-      header.revisionDate = `${date[3]}-${date[2]}-${date[1]}`;
+      const revisionDate = revisionDateOf(date);
+      if (revisionDate) header.revisionDate = revisionDate;
       continue;
     }
     if (!seenTitle && /rota/i.test(text)) {
@@ -251,6 +338,27 @@ function readHeaderLines(lines: string[]): ParsedRota['header'] {
     }
   }
   return header;
+}
+
+/**
+ * The export's labelled signature block: name/title pairs in the two cells
+ * under the SIGNATURES_LABEL cell, one pair per row, until a row without
+ * both. Null when the grid has no such label below the header row.
+ */
+function readLabelledSignatures(grid: string[][], headerRow: number): ParsedRota['signatures'] | null {
+  for (let r = headerRow + 1; r < grid.length; r++) {
+    const col = grid[r]!.findIndex((cell) => cell.trim().toLowerCase() === SIGNATURES_LABEL.toLowerCase());
+    if (col === -1) continue;
+    const signatures: ParsedRota['signatures'] = [];
+    for (let next = r + 1; next < grid.length; next++) {
+      const name = (grid[next]![col] ?? '').trim();
+      const title = (grid[next]![col + 1] ?? '').trim();
+      if (!name || !title) break;
+      signatures.push({ name, title });
+    }
+    return signatures;
+  }
+  return null;
 }
 
 function readSignatures(lines: string[]): ParsedRota['signatures'] {
@@ -284,7 +392,13 @@ export function parseRotaGrid(grid: string[][], extraLines: { top: string[]; bot
     let col = dayCol + 1;
     while (col < headerCells.length) {
       const text = (headerCells[col] ?? '').trim();
-      if (!text) break; // first fully empty column
+      if (!text) {
+        // One blank spacer column between Slot headers is skipped; two
+        // consecutive blank columns end the main table.
+        if (!(headerCells[col + 1] ?? '').trim()) break;
+        col += 1;
+        continue;
+      }
       if (/^name$/i.test(text)) break; // contact list starts
       slotColumns.push({ col, header: text, gradeHint: gradeHintOf(text), empty: true });
       col += 1;
@@ -320,7 +434,8 @@ export function parseRotaGrid(grid: string[][], extraLines: { top: string[]; bot
     ...extraLines.top,
   ];
   const header = readHeaderLines(topLines);
-  const signatures = readSignatures([...belowTables, ...extraLines.bottom]);
+  const labelled = headerRow >= 0 ? readLabelledSignatures(grid, headerRow) : null;
+  const signatures = labelled ? [...labelled, ...readSignatures(extraLines.bottom)] : readSignatures([...belowTables, ...extraLines.bottom]);
 
   const counts = new Map<MonthKey, number>();
   for (const row of rows) counts.set(monthOf(row.date), (counts.get(monthOf(row.date)) ?? 0) + 1);
@@ -330,8 +445,15 @@ export function parseRotaGrid(grid: string[][], extraLines: { top: string[]; bot
   // One generic ambiguous-day/month warning per file, however many cells
   // were ambiguous; the day/month interpretation itself is retained.
   const ambiguous = warnings.filter((warning) => warning === AMBIGUOUS_DAY_MONTH).length;
-  const finalWarnings = warnings.filter((warning) => warning !== AMBIGUOUS_DAY_MONTH);
+  // Impossible dates: one warning per file naming the cells; their rows
+  // were never added.
+  const invalidCells = [...new Set(warnings.filter((warning) => warning.startsWith(INVALID_DATE)).map((warning) => warning.slice(INVALID_DATE.length)))];
+  const finalWarnings = warnings.filter((warning) => warning !== AMBIGUOUS_DAY_MONTH && !warning.startsWith(INVALID_DATE));
   if (ambiguous > 0) finalWarnings.push(t('importRota.warning.ambiguousDate'));
+  if (invalidCells.length > 0) {
+    const shown = invalidCells.slice(0, 5).join(', ');
+    finalWarnings.push(t('importRota.warning.invalidDate', { cells: invalidCells.length > 5 ? `${shown}, …` : shown }));
+  }
 
   return { month, slotColumns, rows, contacts, units, header, signatures, warnings: finalWarnings };
 }

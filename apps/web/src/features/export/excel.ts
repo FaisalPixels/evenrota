@@ -5,6 +5,7 @@
  * carries no phone field, and the MOBILE columns are written empty.
  */
 import type { Workbook } from 'exceljs';
+import { SIGNATURES_LABEL } from '../../import/rota/parse';
 import { modelFileName, type ExportModel } from './model';
 
 const WEEKEND_FILL = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFECEFF3' } } as const;
@@ -135,8 +136,15 @@ export async function buildWorkbook(model: ExportModel): Promise<Workbook> {
     });
   }
 
-  // Signatures: bold name over its title, in the recognised Dr. + title form.
+  // Signatures: under the "Signatures" label the importer reads back as
+  // written, one name / title pair per row — "Dr." or not, a signature
+  // round-trips exactly as stored.
   row += 2;
+  if (model.signatures.length > 0) {
+    sheet.getCell(row, 1).value = SIGNATURES_LABEL;
+    sheet.getCell(row, 1).font = { bold: true };
+    row += 1;
+  }
   for (const signature of model.signatures) {
     const name = sheet.getCell(row, 1);
     name.value = signature.name;

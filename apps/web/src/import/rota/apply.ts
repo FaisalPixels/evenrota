@@ -47,6 +47,12 @@ export interface ImportPersonChoice {
 export interface ImportAttachmentChoice {
   residentKey: string;
   consultantKey: string;
+  /**
+   * The first day. The wizard reads each file's Units table for its own
+   * month (finding 17); without it the Attachment starts on the first day
+   * of the earliest imported month.
+   */
+  from?: ISODate;
   end: ISODate;
 }
 
@@ -80,6 +86,14 @@ export interface ImportPlan {
   firstMonth: MonthKey;
   heading?: { organisation: string; title: string };
   signatures?: { name: string; title: string }[];
+}
+
+/**
+ * The identity of a Slot name: trimmed, whitespace collapsed and
+ * case-folded, with digits and punctuation kept ("Junior 1" ≠ "Junior 2").
+ */
+export function slotNameKey(name: string): string {
+  return name.trim().replace(/\s+/g, ' ').toLowerCase();
 }
 
 /**
@@ -132,11 +146,13 @@ export function applyRotaImport(record: DepartmentRecord, plan: ImportPlan, warn
   }
 
   // Slots: append included ones in header order, skipping existing names.
+  // Slot names match on slotNameKey, never on the letters-only nameKey:
+  // "Junior 1" and "Junior 2" are two Slots.
   const slots = [...record.department.slots];
   const slotIds = new Map<ImportSlotChoice, string>();
   for (const slot of plan.slots) {
     if (!slot.include) continue;
-    const existing = slots.find((s) => nameKey(s.name) === nameKey(slot.name));
+    const existing = slots.find((s) => slotNameKey(s.name) === slotNameKey(slot.name));
     if (existing) {
       slotIds.set(slot, existing.id);
       continue;
@@ -163,11 +179,12 @@ export function applyRotaImport(record: DepartmentRecord, plan: ImportPlan, warn
     units.push({ id, name: unit.name });
   }
 
-  // Attachments: from the first day of the earliest imported month to the
-  // chosen end. Skip overlaps and unknown people, with a warning each. An
-  // overlap is per RESIDENT, whichever consultant they are attached to.
+  // Attachments: from their own first day (else the first day of the
+  // earliest imported month) to the chosen end. Skip overlaps and unknown
+  // people, with a warning each. An overlap is per RESIDENT, whichever
+  // consultant they are attached to.
   const attachments = [...record.department.attachments];
-  const from = plan.months.length
+  const earliest = plan.months.length
     ? plan.months.flatMap((m) => monthDates(m.month)).sort()[0]!
     : (plan.firstMonth + '-01' as ISODate);
   for (const unit of plan.units) {
@@ -178,6 +195,7 @@ export function applyRotaImport(record: DepartmentRecord, plan: ImportPlan, warn
         warnings.push(t('importRota.warning.attachmentUnknown'));
         continue;
       }
+      const from = attachment.from ?? earliest;
       const overlaps = attachments.some(
         (existing) => existing.residentId === residentId && existing.from <= attachment.end && existing.to >= from,
       );
@@ -194,7 +212,10 @@ export function applyRotaImport(record: DepartmentRecord, plan: ImportPlan, warn
   // A row dated outside the month is spill (plan 017 F5) and never lands here.
   const months = { ...record.months };
   for (const month of plan.months) {
-    if (record.months[month.month] && month.replaceExisting !== true) continue;
+    if (record.months[month.month] && month.replaceExisting !== true) {
+      warnings.push(t('importRota.warning.monthKept', { month: month.month }));
+      continue;
+    }
     const keptRows = month.rows.filter((row) => monthOf(row.date) === month.month);
     if (keptRows.length !== month.rows.length) {
       warnings.push(t('importRota.rowsOutside', { n: month.rows.length - keptRows.length, month: month.month }));
@@ -231,15 +252,30 @@ export function applyRotaImport(record: DepartmentRecord, plan: ImportPlan, warn
     department: { ...record.department, slots, doctors, units, attachments },
     months,
     firstMonth: plan.firstMonth,
-    exportLayout: plan.heading
-      ? {
-          ...record.exportLayout,
-          organisation: plan.heading.organisation,
-          title: plan.heading.title,
-          ...(plan.signatures ? { signatures: plan.signatures } : {}),
-        }
-      : record.exportLayout,
+    // The heading and the signatures are separate choices: either applies
+    // on its own tick.
+    exportLayout: {
+      ...record.exportLayout,
+      ...(plan.heading ? { organisation: plan.heading.organisation, title: plan.heading.title } : {}),
+      ...(plan.signatures ? { signatures: plan.signatures } : {}),
+    },
   };
+}
+
+/**
+ * Signature pairs without repeats: several months' files usually carry the
+ * same signature block, which must be stored once. Pairs match on name and
+ * title with whitespace collapsed and case folded; the first spelling wins.
+ */
+export function uniqueSignatures(signatures: { name: string; title: string }[]): { name: string; title: string }[] {
+  const seen = new Set<string>();
+  const key = (text: string): string => text.trim().replace(/\s+/g, ' ').toLowerCase();
+  return signatures.filter((signature) => {
+    const id = `${key(signature.name)}\u0000${key(signature.title)}`;
+    if (seen.has(id)) return false;
+    seen.add(id);
+    return true;
+  });
 }
 
 

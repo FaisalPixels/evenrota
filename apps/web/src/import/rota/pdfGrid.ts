@@ -15,8 +15,12 @@
  * - the contact/Units tables sit right of the main table and share its row
  *   pitch; a slash-ending cell continues on the next line;
  * - signature name/title pairs trail below the tables after a blank gap.
+ *
+ * A month table can run onto further pages. A page without its own header
+ * continues the previous page's table: its rows are placed in that page's
+ * columns by x-position, and the reader appends them to the same table.
  */
-import { parseDateCell } from './parse';
+import { looksLikeDateCell } from './parse';
 
 export interface TextItem {
   text: string;
@@ -33,10 +37,11 @@ const LINE_TOLERANCE = 0.35;
 const MERGE_GAP = 0.9;
 /** Header band: lines within this many median heights of the Date line. */
 const BAND_HEIGHTS = 1.6;
-/** A logical row owns cells from half a height above its date … */
-const ROW_BEFORE = 0.5;
-/** … and the last row reaches this many heights below its date. */
-const ROW_AFTER_LAST = 2.5;
+/**
+ * Main-table text joins the date row whose vertical centre is nearest; the
+ * first and last rows reach this many heights beyond their own centre.
+ */
+const ROW_REACH = 2.5;
 /** Side columns split when centre gaps exceed this many median heights. */
 const SIDE_COLUMN_GAP = 3;
 /** A slash-continuation may come this many median heights below. */
@@ -55,6 +60,8 @@ interface Cell {
   centre: number;
   /** The item's own y, not the line's: row ownership uses it. */
   y: number;
+  /** The item's height; with y it gives the vertical centre rows are matched on. */
+  h: number;
 }
 
 interface Line {
@@ -68,11 +75,47 @@ function median(values: number[]): number {
   return sorted.length % 2 === 1 ? sorted[mid]! : (sorted[mid - 1]! + sorted[mid]!) / 2;
 }
 
-export function itemsToGrid(items: TextItem[], pageWidth: number): { grid: string[][]; top: string[]; bottom: string[] } {
+/**
+ * A page's table geometry, handed to the next page: a page without its own
+ * header continues this table, its text placed into these columns by
+ * x-position.
+ */
+export interface GridLayout {
+  /** Main-table column centres, left to right (Date, Day, Slots …). */
+  columns: number[];
+  /** Cells centred at or right of this x belong to the side tables. */
+  sideBound: number;
+  /** Side-table column centres, left to right. */
+  sideColumns: number[];
+}
+
+export interface PageGrid {
+  /** The header row first (own-header pages only), then one row per line. */
+  grid: string[][];
+  top: string[];
+  bottom: string[];
+  /** The page has its own Date/Day header row. */
+  hasHeader: boolean;
+  /** The layout this page's table used (its own, or the continued one); null when the page has no table. */
+  layout: GridLayout | null;
+  /**
+   * Text cells that landed nowhere: not in the header, a date row, a side
+   * table, the top lines or the signatures. The reader warns about them.
+   */
+  unplaced: number;
+}
+
+/**
+ * Turns one page's text items into grid rows. With its own Date/Day header
+ * the page starts a table; without one, `previous` (the last page's layout)
+ * makes it a continuation of that table — its rows use the same columns and
+ * carry no header row. A page with neither has no table.
+ */
+export function itemsToGrid(items: TextItem[], pageWidth: number, previous?: GridLayout): PageGrid {
   // Whitespace-only items are Excel merge artifacts with huge widths; they
   // would fuse unrelated cells. Real text never is whitespace-only.
   const textItems = items.filter((item) => item.text.trim() !== '');
-  if (textItems.length === 0) return { grid: [], top: [], bottom: [] };
+  if (textItems.length === 0) return { grid: [], top: [], bottom: [], hasHeader: false, layout: null, unplaced: 0 };
   const h = median(textItems.map((item) => item.height));
 
   // 1. Lines and cells.
@@ -81,7 +124,7 @@ export function itemsToGrid(items: TextItem[], pageWidth: number): { grid: strin
     const line = lines.at(-1);
     if (!line || item.y - line.y > LINE_TOLERANCE * h) lines.push({ y: item.y, cells: [] });
     const x1 = item.x + item.width;
-    lines.at(-1)!.cells.push({ text: item.text.trim(), x0: item.x, x1, centre: (item.x + x1) / 2, y: item.y });
+    lines.at(-1)!.cells.push({ text: item.text.trim(), x0: item.x, x1, centre: (item.x + x1) / 2, y: item.y, h: item.height });
   }
   for (const line of lines) {
     const merged: Cell[] = [];
@@ -91,6 +134,7 @@ export function itemsToGrid(items: TextItem[], pageWidth: number): { grid: strin
         prev.text = `${prev.text} ${cell.text}`;
         prev.x1 = Math.max(prev.x1, cell.x1);
         prev.centre = (prev.x0 + prev.x1) / 2;
+        prev.h = Math.max(prev.h, cell.h);
       } else {
         merged.push({ ...cell });
       }
@@ -98,31 +142,37 @@ export function itemsToGrid(items: TextItem[], pageWidth: number): { grid: strin
     line.cells = merged;
   }
 
-  // 2. Header line and regions.
+  // 2. Header line and regions — the page's own, or the continued layout.
   const headerIndex = lines.findIndex((line) => {
     const dateCell = line.cells.find((cell) => /^date$/i.test(cell.text));
     return dateCell !== undefined && line.cells.slice(line.cells.indexOf(dateCell) + 1).some((cell) => /^day$/i.test(cell.text));
   });
-  if (headerIndex === -1) return { grid: [], top: [], bottom: [] };
-  const headerLine = lines[headerIndex]!;
-  const yH = headerLine.y;
+  const cellCount = lines.reduce((sum, line) => sum + line.cells.length, 0);
+  if (headerIndex === -1 && !previous) return { grid: [], top: [], bottom: [], hasHeader: false, layout: null, unplaced: cellCount };
+  const headerLine = headerIndex === -1 ? undefined : lines[headerIndex]!;
+  // A continuation page has no header: every line is table content.
+  const yH = headerLine ? headerLine.y : -Infinity;
 
   // The first NAME header in the band marks where the side tables begin; the
   // boundary sits a few heights to its left, inside the gap after the main
   // table (main data centres end ~46 pt short of the first side column).
-  const firstNameCentre = Math.min(
-    ...lines
-      .filter((line) => Math.abs(line.y - yH) <= 2 * h)
-      .flatMap((line) => line.cells.filter((cell) => /^name$/i.test(cell.text)).map((cell) => cell.centre)),
-  );
-  const sideBound = Number.isFinite(firstNameCentre) ? firstNameCentre - SIDE_BOUNDARY_HEIGHTS * h : pageWidth;
+  let sideBound = previous?.sideBound ?? pageWidth;
+  if (headerLine) {
+    const firstNameCentre = Math.min(
+      ...lines
+        .filter((line) => Math.abs(line.y - yH) <= 2 * h)
+        .flatMap((line) => line.cells.filter((cell) => /^name$/i.test(cell.text)).map((cell) => cell.centre)),
+    );
+    sideBound = Number.isFinite(firstNameCentre) ? firstNameCentre - SIDE_BOUNDARY_HEIGHTS * h : pageWidth;
+  }
   const isMain = (cell: Cell): boolean => cell.centre < sideBound;
   const isSide = (cell: Cell): boolean => cell.centre >= sideBound;
 
   // Header anchors: the main cells on the Date line, with band cells above
   // and below folded in — line above first. The fold matches by x-range: a
   // wrapped header fragment ("Assitant") overlaps no Date-line anchor and
-  // becomes one, so "Assitant" + "Consultant" build their merged cell.
+  // becomes one, so "Assitant" + "Consultant" build their merged cell. A
+  // continuation page takes the previous page's columns instead.
   interface Anchor {
     above: string;
     onLine: string;
@@ -131,9 +181,9 @@ export function itemsToGrid(items: TextItem[], pageWidth: number): { grid: strin
     x1: number;
     centre: number;
   }
-  const anchors: Anchor[] = headerLine.cells
-    .filter(isMain)
-    .map((cell) => ({ above: '', onLine: cell.text, below: '', x0: cell.x0, x1: cell.x1, centre: cell.centre }));
+  const anchors: Anchor[] = headerLine
+    ? headerLine.cells.filter(isMain).map((cell) => ({ above: '', onLine: cell.text, below: '', x0: cell.x0, x1: cell.x1, centre: cell.centre }))
+    : previous!.columns.map((centre) => ({ above: '', onLine: '', below: '', x0: centre, x1: centre, centre }));
   const foldBandLine = (line: Line, part: 'above' | 'below'): void => {
     for (const cell of line.cells.filter(isMain)) {
       const target = anchors.find((anchor) => cell.x0 < anchor.x1 && cell.x1 > anchor.x0);
@@ -145,14 +195,15 @@ export function itemsToGrid(items: TextItem[], pageWidth: number): { grid: strin
       }
     }
   };
-  lines.filter((line) => line.y < yH && yH - line.y <= BAND_HEIGHTS * h).forEach((line) => foldBandLine(line, 'above'));
-  lines.filter((line) => line.y > yH && line.y - yH <= BAND_HEIGHTS * h).forEach((line) => foldBandLine(line, 'below'));
+  const bandAboveLines = headerLine ? lines.filter((line) => line.y < yH && yH - line.y <= BAND_HEIGHTS * h) : [];
+  const bandBelowLines = headerLine ? lines.filter((line) => line.y > yH && line.y - yH <= BAND_HEIGHTS * h) : [];
+  bandAboveLines.forEach((line) => foldBandLine(line, 'above'));
+  bandBelowLines.forEach((line) => foldBandLine(line, 'below'));
   const headerTexts = anchors.map((anchor) => [anchor.above, anchor.onLine, anchor.below].filter((text) => text !== '').join(' '));
 
   // The signature region trails the tables after a blank gap; its lines hold
   // side cells too, so it must be cut out before the side rows are built.
   // Grouping splits at gaps; only a trailing group with a "Dr" line counts.
-  const anchorWarnings: string[] = [];
   const candidateLines = lines.filter((line) => line.y > yH && line.cells.some((cell) => isMain(cell) || isSide(cell)));
   const pitch = median(
     candidateLines.slice(1).map((line, index) => line.y - candidateLines[index]!.y).filter((delta) => delta > 0),
@@ -169,7 +220,9 @@ export function itemsToGrid(items: TextItem[], pageWidth: number): { grid: strin
   // stay a table row).
   const firstMainIsDate = (line: Line): boolean => {
     const first = line.cells.find(isMain);
-    return first !== undefined && parseDateCell(first.text, anchorWarnings) !== null;
+    // Date-shaped, real or not: an impossible date still owns its row and
+    // the parser drops that row with a warning.
+    return first !== undefined && looksLikeDateCell(first.text);
   };
   const signatureLines =
     lastGroup.some((line) => line.cells.some((cell) => /^dr/i.test(cell.text))) && !lastGroup.some(firstMainIsDate)
@@ -178,9 +231,33 @@ export function itemsToGrid(items: TextItem[], pageWidth: number): { grid: strin
   const signatureLineSet = new Set(signatureLines);
   const tableLines = candidateLines.filter((line) => !signatureLineSet.has(line));
 
-  // 3. Date rows: date-anchored logical rows.
+  // 3. Date rows: date-anchored logical rows. Every main-table cell below
+  // the header band joins the date row whose vertical centre is nearest:
+  // a wrapped name's first line drawn above its (bottom-aligned) date, or
+  // its second line below a top-aligned one, stays with that date, and the
+  // names drawn ~4 pt below their date still land on it. Cells in one
+  // column of one row join in reading order — one wrapped name.
   const anchorLines = tableLines.filter(firstMainIsDate);
-  const mainCellsBelow = tableLines.flatMap((line) => line.cells.filter(isMain));
+  const vCentre = (cell: Cell): number => cell.y + cell.h / 2;
+  const rowCentres = anchorLines.map((line) => vCentre(line.cells.find(isMain)!));
+  const bandBelowSet = new Set(bandBelowLines);
+  const mainCellsBelow = tableLines.filter((line) => !bandBelowSet.has(line)).flatMap((line) => line.cells.filter(isMain));
+  /** The nearest date row by vertical centre, or -1 beyond the first or last row's reach. */
+  const nearestRow = (cell: Cell): number => {
+    const centre = vCentre(cell);
+    let best = -1;
+    let bestDist = Infinity;
+    rowCentres.forEach((rowCentre, k) => {
+      const dist = Math.abs(centre - rowCentre);
+      if (dist < bestDist) {
+        bestDist = dist;
+        best = k;
+      }
+    });
+    if (best === -1) return -1;
+    if (centre < rowCentres[0]! - ROW_REACH * h || centre > rowCentres.at(-1)! + ROW_REACH * h) return -1;
+    return best;
+  };
   const nearestAnchor = (cell: Cell): number => {
     let best = 0;
     let bestDist = Infinity;
@@ -193,31 +270,38 @@ export function itemsToGrid(items: TextItem[], pageWidth: number): { grid: strin
     });
     return best;
   };
-  const rowValues = anchorLines.map((line, k) => {
-    const from = line.y - ROW_BEFORE * h;
-    const to = k + 1 < anchorLines.length ? anchorLines[k + 1]!.y - ROW_BEFORE * h : line.y + ROW_AFTER_LAST * h;
-    const cols: string[] = anchors.map(() => '');
-    for (const cell of mainCellsBelow.filter((cell) => cell.y >= from && cell.y < to).sort((a, b) => a.y - b.y || a.x0 - b.x0)) {
-      const col = nearestAnchor(cell);
-      cols[col] = cols[col] === '' ? cell.text : `${cols[col]} ${cell.text}`;
+  const rowValues = anchorLines.map(() => anchors.map(() => ''));
+  let unplaced = 0;
+  for (const cell of [...mainCellsBelow].sort((a, b) => a.y - b.y || a.x0 - b.x0)) {
+    const k = nearestRow(cell);
+    if (k === -1) {
+      // Main-table text no date row reaches: counted, never guessed at.
+      unplaced += 1;
+      continue;
     }
-    return cols;
-  });
+    const cols = rowValues[k]!;
+    const col = nearestAnchor(cell);
+    cols[col] = cols[col] === '' ? cell.text : `${cols[col]} ${cell.text}`;
+  }
   const anchorIndexByLine = new Map<Line, number>();
   anchorLines.forEach((line, k) => anchorIndexByLine.set(line, k));
 
   // 4. Side region: columns from cell centres (the tables are centre-
   // aligned), then per-line rows with slash continuation. The header band's
-  // side cells seed the columns so headers alone still form them.
-  const bandAboveLines = lines.filter((line) => line.y < yH && yH - line.y <= BAND_HEIGHTS * h);
-  const sideByLine = [...bandAboveLines, headerLine, ...tableLines]
+  // side cells seed the columns so headers alone still form them; a
+  // continuation page keeps the previous page's side columns.
+  const sideByLine = [...bandAboveLines, ...(headerLine ? [headerLine] : []), ...tableLines]
     .map((line) => ({ line, cells: line.cells.filter(isSide).sort((a, b) => a.centre - b.centre) }))
     .filter((entry) => entry.cells.length > 0);
   const columnReps: number[] = [];
-  for (const centre of sideByLine
-    .flatMap((entry) => entry.cells.filter((cell) => cell.x1 - cell.x0 <= WIDE_SEED_HEIGHTS * h).map((cell) => cell.centre))
-    .sort((a, b) => a - b)) {
-    if (columnReps.length === 0 || centre - columnReps.at(-1)! > SIDE_COLUMN_GAP * h) columnReps.push(centre);
+  if (headerLine || !previous) {
+    for (const centre of sideByLine
+      .flatMap((entry) => entry.cells.filter((cell) => cell.x1 - cell.x0 <= WIDE_SEED_HEIGHTS * h).map((cell) => cell.centre))
+      .sort((a, b) => a - b)) {
+      if (columnReps.length === 0 || centre - columnReps.at(-1)! > SIDE_COLUMN_GAP * h) columnReps.push(centre);
+    }
+  } else {
+    columnReps.push(...previous.sideColumns);
   }
   const sideColumn = (cell: Cell): number => {
     let best = 0;
@@ -236,6 +320,12 @@ export function itemsToGrid(items: TextItem[], pageWidth: number): { grid: strin
   for (const { line, cells } of sideByLine) {
     const row = columnReps.map(() => '');
     for (const cell of cells) {
+      if (columnReps.length === 0) {
+        // Side text with no side table to hold it (a continued page whose
+        // first page had none).
+        unplaced += 1;
+        continue;
+      }
       const col = sideColumn(cell);
       const open = openContinuations.find((entry) => entry.col === col);
       if (open && cell.y - open.y <= CONTINUATION_HEIGHTS * h) {
@@ -257,16 +347,18 @@ export function itemsToGrid(items: TextItem[], pageWidth: number): { grid: strin
   // 5. Assemble. The header row carries the merged header texts plus the
   // side headers from the band above it (Excel keeps NAME/MOBILE on the
   // header row itself); band cells below keep their own row, like the
-  // spreadsheet's section-label row.
+  // spreadsheet's section-label row. A continuation page has no header row.
   const grid: string[][] = [];
-  const headerSide = columnReps.map(() => '');
-  for (const line of [...bandAboveLines, headerLine]) {
-    for (const cell of line.cells.filter(isSide)) {
-      const col = sideColumn(cell);
-      headerSide[col] = headerSide[col] === '' ? cell.text : `${headerSide[col]} ${cell.text}`;
+  if (headerLine) {
+    const headerSide = columnReps.map(() => '');
+    for (const line of [...bandAboveLines, headerLine]) {
+      for (const cell of line.cells.filter(isSide)) {
+        const col = sideColumn(cell);
+        headerSide[col] = headerSide[col] === '' ? cell.text : `${headerSide[col]} ${cell.text}`;
+      }
     }
+    grid.push([...headerTexts, '', ...headerSide]);
   }
-  grid.push([...headerTexts, '', ...headerSide]);
   for (const line of tableLines) {
     if (line.y <= yH) continue; // top matter, band above, the header line itself
     const k = anchorIndexByLine.get(line);
@@ -304,5 +396,12 @@ export function itemsToGrid(items: TextItem[], pageWidth: number): { grid: strin
     }
   }
 
-  return { grid, top, bottom };
+  return {
+    grid,
+    top,
+    bottom,
+    hasHeader: headerLine !== undefined,
+    layout: { columns: anchors.map((anchor) => anchor.centre), sideBound, sideColumns: columnReps },
+    unplaced,
+  };
 }
