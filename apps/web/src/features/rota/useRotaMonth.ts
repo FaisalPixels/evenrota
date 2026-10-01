@@ -112,13 +112,16 @@ export function useRotaMonth(month: MonthKey): RotaMonthState {
   const generating = job?.job ? { startedAt: job.job.startedAt } : null;
   useEffect(() => showMonth(routeKey), [routeKey]);
 
-  useEffect(
-    () => () => {
+  // Set on every mount, not only the first: development builds (StrictMode)
+  // mount, unmount and mount again, and a flag left false by that rehearsal
+  // would drop every validation result ("Checking rules…" forever).
+  useEffect(() => {
+    alive.current = true;
+    return () => {
       alive.current = false;
       clearTimeout(validationTimer.current);
-    },
-    [],
-  );
+    };
+  }, []);
 
   // Navigating to another month or department makes every in-flight
   // validation stale: drop them, and with them the undo stack of the previous
