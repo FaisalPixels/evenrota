@@ -1,9 +1,11 @@
 /**
  * Year-to-date fairness bookkeeping (plan 018c): what carry-over counts for
- * a doctor who changed Grade.
+ * a doctor who changed Grade, and a Weekend Block that crosses a month
+ * boundary.
  */
 import { describe, expect, it } from 'vitest';
-import { datesBetween } from '../src/dates';
+import { addDays, datesBetween, weekdayOf } from '../src/dates';
+import { generate } from '../src/generate';
 import { validateRota } from '../src/validate';
 import type { Call, FairnessRow } from '../src/types';
 import { department, doctor, juniors, seniors, slot } from './helpers';
@@ -64,5 +66,69 @@ describe('a doctor who changed Grade (finding 6)', () => {
     const history = every('2026-03-01', '2026-03-31', 2).map((d, i) => call(`j${(i % 3) + 1}`, d, 'jr'));
     const r = validateRota({ department: dept, month: '2026-04', history, calls: [] });
     expect(r.fairness.reduce((sum, f) => sum + f.priorTotal, 0)).toBe(history.length);
+  });
+});
+
+describe('a Weekend Block crossing a month boundary (finding 7)', () => {
+  // Friday 31 July and Saturday 1 August 2026 are one Friday–Saturday weekend.
+  function setup(carryOver: boolean) {
+    expect(weekdayOf('2026-07-31')).toBe(5);
+    expect(weekdayOf('2026-08-01')).toBe(6);
+    const dept = department({
+      doctors: [doctor('c1', 'consultant'), doctor('c2', 'consultant')],
+      slots: [slot('cons', ['consultant'], { weekendBlock: true })],
+    });
+    dept.rules.fairness.carryOver = carryOver;
+    const july = [call('c2', '2026-07-24', 'cons'), call('c1', '2026-07-31', 'cons')];
+    const august = [call('c1', '2026-08-01', 'cons'), call('c2', '2026-08-07', 'cons')];
+    const julyRows = validateRota({ department: dept, month: '2026-07', calls: july }).fairness;
+    const augustRows = validateRota({ department: dept, month: '2026-08', history: july, calls: august }).fairness;
+    return { julyRows, augustRows };
+  }
+
+  it('is one weekend year-to-date with carry-over on', () => {
+    const { augustRows } = setup(true);
+    const c1 = row(augustRows, 'c1');
+    expect(c1.priorWeekend + c1.weekend).toBe(1);
+    // A weekend that is wholly in August still counts in August.
+    const c2 = row(augustRows, 'c2');
+    expect(c2.priorWeekend + c2.weekend).toBe(2);
+  });
+
+  it('is one weekend across the months with carry-over off', () => {
+    const { julyRows, augustRows } = setup(false);
+    expect(row(julyRows, 'c1').weekend + row(augustRows, 'c1').weekend).toBe(1);
+    expect(row(julyRows, 'c2').weekend + row(augustRows, 'c2').weekend).toBe(2);
+  });
+
+  it('the optimiser keeps the crossing Block with its holder and agrees with the validator', async () => {
+    const dept = department({
+      doctors: [doctor('c1', 'consultant'), doctor('c2', 'consultant'), doctor('c3', 'consultant'), doctor('c4', 'consultant')],
+      slots: [slot('cons', ['consultant'], { weekendBlock: true })],
+    });
+    dept.rules.fairness.carryOver = true;
+    const history = [call('c2', '2026-07-28', 'cons'), call('c1', '2026-07-31', 'cons')];
+    const r = await generate({ department: dept, month: '2026-08', history });
+    expect(r.calls.find((c) => c.date === '2026-08-01')?.doctorId).toBe('c1');
+    const again = validateRota({ department: dept, month: '2026-08', history, calls: r.calls });
+    expect(again.strictCost).toBeCloseTo(r.strictCost, 6);
+    expect(again.fairness).toEqual(r.fairness);
+    // Year-to-date weekends equal the distinct Friday–Saturday weekends c1 worked across both months.
+    const c1Weekends = new Set(
+      [...history, ...r.calls]
+        .filter((c) => c.doctorId === 'c1' && weekdayOf(c.date) >= 5)
+        .map((c) => (weekdayOf(c.date) === 6 ? addDays(c.date, -1) : c.date)),
+    );
+    expect(row(r.fairness, 'c1').priorWeekend + row(r.fairness, 'c1').weekend).toBe(c1Weekends.size);
+  }, 60_000);
+
+  it('still counts the weekend in August for whoever only worked its August days', () => {
+    const dept = department({
+      doctors: [doctor('c1', 'consultant'), doctor('c2', 'consultant')],
+      slots: [slot('cons', ['consultant'], { weekendBlock: true })],
+    });
+    const july = [call('c2', '2026-07-31', 'cons')];
+    const r = validateRota({ department: dept, month: '2026-08', history: july, calls: [call('c1', '2026-08-01', 'cons')] });
+    expect(row(r.fairness, 'c1').weekend).toBe(1);
   });
 });

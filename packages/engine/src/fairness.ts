@@ -7,6 +7,13 @@
  * Three measures: total Calls, weekends worked (a Friday–Saturday Weekend
  * Block is one weekend, not two), and Calls on Holidays.
  *
+ * A weekend that crosses a month boundary (Friday 31 July, Saturday 1
+ * August) is still one weekend: it counts in the month in which the doctor
+ * first worked it, and a later month's count leaves out any weekend the
+ * doctor already worked in the history earlier in the same Training Year.
+ * So year-to-date weekends come out the same with carry-over on (prior +
+ * this month) and off (the sum of the months).
+ *
  * A doctor who changed Grade during the Training Year (e.g. promoted from
  * Junior to Senior) is compared with their current Grade only for their time
  * in it. Their time in the Grade starts the day after their last
@@ -39,6 +46,12 @@ export interface FairnessPlan {
   prior: Map<Id, Counts>;
   /** With carry-over on: the first date of each doctor's time in their current Grade this Training Year. */
   gradeSince: Map<Id, ISODate>;
+  /**
+   * Weekends (by `weekendKey`) each doctor already worked earlier in the
+   * Training Year, in the current Grade: a weekend that runs on into this
+   * month was counted then, so this month's count leaves it out.
+   */
+  earlierWeekends: Map<Id, Set<ISODate>>;
   /** share[doctorId][measure]: fraction of the group's total that is this doctor's fair share. */
   share: Map<Id, Record<Measure, number>>;
   available: Map<Id, number>;
@@ -87,23 +100,26 @@ export function fairnessPlan(ctx: MonthContext): FairnessPlan {
 
   const prior = new Map<Id, Counts>();
   const gradeSince = new Map<Id, ISODate>();
-  for (const d of ctx.doctors) prior.set(d.id, { total: 0, weekend: 0, holiday: 0, bySlot: {} });
-  if (carryOver) {
-    const inYear = ctx.history.filter((c) => c.date >= yearStart);
-    for (const d of ctx.doctors) {
-      const own = inYear.filter((c) => c.doctorId === d.id);
-      const since = timeInGradeStart(ctx, d, own, yearStart);
-      gradeSince.set(d.id, since);
-      const counted = own.filter((c) => c.date >= since);
-      const p = prior.get(d.id)!;
-      for (const c of counted) {
-        const m = measuresOf(ctx, c);
-        p.total += m.total;
-        p.holiday += m.holiday;
-        p.bySlot[c.slotId] = (p.bySlot[c.slotId] ?? 0) + 1;
-      }
-      p.weekend += weekendsOf(ctx, counted).size;
+  const earlierWeekends = new Map<Id, Set<ISODate>>();
+  const inYear = ctx.history.filter((c) => c.date >= yearStart);
+  for (const d of ctx.doctors) {
+    const own = inYear.filter((c) => c.doctorId === d.id);
+    const since = timeInGradeStart(ctx, d, own, yearStart);
+    const counted = own.filter((c) => c.date >= since);
+    earlierWeekends.set(d.id, weekendsOf(ctx, counted));
+    const p: Counts = { total: 0, weekend: 0, holiday: 0, bySlot: {} };
+    prior.set(d.id, p);
+    if (!carryOver) continue;
+    gradeSince.set(d.id, since);
+    for (const c of counted) {
+      const m = measuresOf(ctx, c);
+      p.total += m.total;
+      p.holiday += m.holiday;
+      p.bySlot[c.slotId] = (p.bySlot[c.slotId] ?? 0) + 1;
     }
+    p.weekend += earlierWeekends.get(d.id)!.size;
+  }
+  if (carryOver) {
     for (const o of ctx.input.openingTotals ?? []) {
       const p = prior.get(o.doctorId);
       if (!p) continue;
@@ -151,7 +167,13 @@ export function fairnessPlan(ctx: MonthContext): FairnessPlan {
       });
     });
   }
-  return { groups, prior, gradeSince, share, available };
+  return { groups, prior, gradeSince, earlierWeekends, share, available };
+}
+
+/** Weekends worked in `calls`, leaving out any the doctor already worked earlier in the year (see the module comment). */
+export function newWeekendsOf(plan: FairnessPlan, doctorId: Id, keys: Iterable<ISODate>): ISODate[] {
+  const earlier = plan.earlierWeekends.get(doctorId);
+  return [...keys].filter((k) => !earlier?.has(k));
 }
 
 /**
@@ -183,7 +205,7 @@ export function fairnessRows(ctx: MonthContext, plan: FairnessPlan, calls: Call[
     k.bySlot[c.slotId] = (k.bySlot[c.slotId] ?? 0) + 1;
     counts.set(c.doctorId, k);
   }
-  for (const [id, k] of counts) k.weekend = weekendsOf(ctx, month.filter((c) => c.doctorId === id)).size;
+  for (const [id, k] of counts) k.weekend = newWeekendsOf(plan, id, weekendsOf(ctx, month.filter((c) => c.doctorId === id))).length;
   const rows: FairnessRow[] = [];
   for (const members of plan.groups.values()) {
     let groupTotal = 0;
