@@ -93,6 +93,10 @@ The 018b builder rewrote three of its own commits, b59ebc1, 05a82f0 and 4ab1d30,
   - The first run flagged 21 elements: low-contrast muted text and links on tinted fills.
   - Three token tweaks (light `accent`, `muted`, `ok`) and one class change took it to **0 violations**.
 - **Right-to-left:** with `dir="rtl"` set on the Rota page, the sidebar, the grid, the icons and the month arrows all mirror correctly.
+- **Test timing fixes:** a full run after `phase-1.1` showed intermittent failures in the journey and rota-editor E2E tests (WebKit, about 1 run in 3).
+  - The cause was a race in the tests: they read the side panel's candidate list before it had loaded. Since 018a, candidate checks queue behind the engine's live validation, so the gap widened.
+  - The tests now wait for "Checking rules…" to clear.
+  - Repeated runs: journey 6/6, rota-editor 48/48. Two consecutive full suites: 104/104 each.
 - Tagged as `phase-1.2`. `phase-1.1` stays where it was.
 
 ## 7. Open items for the owner
