@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import { formatShortDate } from '@rota/engine';
 import type { ISODate, Weekday } from '@rota/engine';
 import { t } from '../../i18n';
 import { Badge, Button, Card, Field, Select, Table } from '../../ui';
@@ -7,6 +6,7 @@ import { useDepartmentEditor } from '../setup/useDepartment';
 import { WEEKDAY_NAMES } from '@rota/engine';
 import type { PreferenceRecord } from '../../state/types';
 import type { DepartmentRecord } from '../../state/types';
+import { isValidDate, shortDateOrNull } from '../../lib/validDates';
 
 type Kind = 'want-date' | 'avoid-date' | 'avoid-weekday';
 
@@ -31,16 +31,26 @@ function kindLabel(kind: Kind): string {
   return t('inputs.preferences.kind.avoidWeekday');
 }
 
-function describe(p: PreferenceRecord): string {
-  if (p.kind === 'avoid-weekday') return WEEKDAY_NAMES[p.weekday];
-  return formatShortDate(p.date);
+/** The weekday or short date, or null when the stored value is not valid (shown as invalid, never a crash). */
+function describe(p: PreferenceRecord): string | null {
+  if (p.kind === 'avoid-weekday') return WEEKDAY_NAMES[p.weekday] ?? null;
+  return shortDateOrNull(p.date);
 }
 
 /** The Preferences tab: Soft wishes only; a Day-off Request is how a day off is guaranteed. */
 export function PreferencesTab({ record }: { record: DepartmentRecord }) {
   const { updateRecord } = useDepartmentEditor();
   const [draft, setDraft] = useState<PreferenceDraft | null>(null);
+  // Field errors show once the date was edited or a save was attempted.
+  const [showErrors, setShowErrors] = useState(false);
   const dept = record.department;
+  const dateError = draft && draft.kind !== 'avoid-weekday' && !isValidDate(draft.date) ? t('inputs.error.date') : undefined;
+
+  /** Opens (or closes, with null) the form with fresh error state. */
+  function openDraft(next: PreferenceDraft | null) {
+    setShowErrors(false);
+    setDraft(next);
+  }
   const doctorName = (id: string) => dept.doctors.find((d) => d.id === id)?.name ?? id;
 
   function toDraft(p: PreferenceRecord): PreferenceDraft {
@@ -50,6 +60,10 @@ export function PreferencesTab({ record }: { record: DepartmentRecord }) {
 
   function save() {
     if (!draft || !draft.doctorId) return;
+    if (dateError) {
+      setShowErrors(true);
+      return;
+    }
     const base = { id: draft.id ?? crypto.randomUUID(), doctorId: draft.doctorId, weight: draft.weight };
     const saved: PreferenceRecord =
       draft.kind === 'want-date'
@@ -61,7 +75,7 @@ export function PreferencesTab({ record }: { record: DepartmentRecord }) {
       ...r,
       preferences: draft.id ? r.preferences.map((p) => (p.id === saved.id ? saved : p)) : [...r.preferences, saved],
     }));
-    setDraft(null);
+    openDraft(null);
   }
 
   function remove(id: string) {
@@ -74,7 +88,7 @@ export function PreferencesTab({ record }: { record: DepartmentRecord }) {
       <div className="flex justify-end">
         <Button
           onClick={() =>
-            setDraft({ id: null, doctorId: dept.doctors[0]?.id ?? '', kind: 'avoid-date', date: '', weekday: 0, weight: 2 })
+            openDraft({ id: null, doctorId: dept.doctors[0]?.id ?? '', kind: 'avoid-date', date: '', weekday: 0, weight: 2 })
           }
         >
           {t('inputs.preferences.add')}
@@ -99,13 +113,13 @@ export function PreferencesTab({ record }: { record: DepartmentRecord }) {
               <tr key={p.id}>
                 <td>{doctorName(p.doctorId)}</td>
                 <td>{kindLabel(p.kind)}</td>
-                <td>{describe(p)}</td>
+                <td>{describe(p) ?? <Badge variant="hard">{t('inputs.invalidDate')}</Badge>}</td>
                 <td>
                   <Badge variant="soft">{t(WEIGHT_LABEL[(p.weight ?? 2) as 1 | 2 | 3])}</Badge>
                 </td>
                 <td>
                   <div className="flex gap-2">
-                    <Button variant="ghost" onClick={() => setDraft(toDraft(p))}>
+                    <Button variant="ghost" onClick={() => openDraft(toDraft(p))}>
                       {t('inputs.edit')}
                     </Button>
                     <Button variant="ghost" onClick={() => remove(p.id)}>
@@ -147,7 +161,16 @@ export function PreferencesTab({ record }: { record: DepartmentRecord }) {
                 options={WEEKDAY_NAMES.map((name, index) => ({ value: String(index), label: name }))}
               />
             ) : (
-              <Field label={t('inputs.col.date')} type="date" value={draft.date} onChange={(e) => setDraft({ ...draft, date: e.target.value })} />
+              <Field
+                label={t('inputs.col.date')}
+                type="date"
+                value={draft.date}
+                error={showErrors ? dateError : undefined}
+                onChange={(e) => {
+                  setShowErrors(true);
+                  setDraft({ ...draft, date: e.target.value });
+                }}
+              />
             )}
             <Select
               label={t('inputs.preferences.strength')}
@@ -158,7 +181,7 @@ export function PreferencesTab({ record }: { record: DepartmentRecord }) {
           </div>
           <div className="flex gap-2">
             <Button onClick={save}>{t('inputs.save')}</Button>
-            <Button variant="secondary" onClick={() => setDraft(null)}>
+            <Button variant="secondary" onClick={() => openDraft(null)}>
               {t('inputs.cancel')}
             </Button>
           </div>

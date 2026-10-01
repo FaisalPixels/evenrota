@@ -10,9 +10,10 @@
  */
 import { get, update } from 'idb-keyval';
 import type { Department } from '@rota/engine';
-import { defaultDepartmentRecordFields } from './factory';
+import { validDated, validHolidays, validLeaves, validPreferences } from '../lib/validDates';
+import { defaultDepartmentRecordFields, presetLeaveEntitlements } from './factory';
 import { SCHEMA_VERSION } from './types';
-import type { AppState, DepartmentRecord, ExportLayout } from './types';
+import type { AppState, DepartmentRecord, ExportLayout, LeaveEntitlement } from './types';
 
 const STORAGE_KEY = 'rota:state';
 
@@ -79,13 +80,42 @@ function migrateDepartmentRecord(raw: unknown): DepartmentRecord {
   const name = typeof raw.department.name === 'string' ? raw.department.name : '';
   const presetId = typeof raw.presetId === 'string' ? raw.presetId : 'generic';
   const department = raw.department as unknown as Department;
-  return {
+  return repairInputDates({
     ...defaultDepartmentRecordFields(name),
     ...raw,
     department,
     presetId,
     exportLayout: migrateExportLayout(raw.exportLayout, name),
-  } as unknown as DepartmentRecord;
+    leaveEntitlements: migrateLeaveEntitlements(raw.leaveEntitlements, presetId),
+  } as unknown as DepartmentRecord);
+}
+
+/**
+ * The department's Leave entitlements (plan 018c finding 13): a document
+ * saved before they were stored on the record gets its Preset's values;
+ * stored ones are kept, minus any entry that is not a type with whole days.
+ */
+function migrateLeaveEntitlements(raw: unknown, presetId: string): LeaveEntitlement[] {
+  if (!Array.isArray(raw)) return presetLeaveEntitlements(presetId);
+  return raw
+    .filter((e) => isRecord(e) && typeof e.type === 'string' && Number.isInteger(e.days) && (e.days as number) >= 0)
+    .map((e) => ({ type: e.type as string, days: e.days as number, source: typeof e.source === 'string' ? e.source : '' }));
+}
+
+/**
+ * Monthly inputs whose dates are not real calendar dates are dropped, and a
+ * reversed From–To is put in order (plan 018c finding 2): a stored Leave with
+ * a blank From would otherwise read as Hard Leave from the beginning of time.
+ */
+function repairInputDates(r: DepartmentRecord): DepartmentRecord {
+  const holidays = validHolidays(r.department.holidays);
+  return {
+    ...r,
+    department: holidays === r.department.holidays ? r.department : { ...r.department, holidays },
+    leaves: validLeaves(r.leaves),
+    dayOffRequests: validDated(r.dayOffRequests),
+    preferences: validPreferences(r.preferences),
+  };
 }
 
 /**

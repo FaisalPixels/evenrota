@@ -111,6 +111,12 @@ describe('OpeningBalanceStep', () => {
     expect(totals).toContainEqual({ doctorId: 'dr-j', total: 3, weekend: 0, holiday: 0 });
   });
 
+  it('says the totals include the days entered above, each Call counted once (plan 018c finding 10)', () => {
+    renderSetup();
+    expect(screen.getByText('Totals so far this Training Year, including the days entered above (optional)')).not.toBeNull();
+    expect(screen.getByText(/each Call counts once/)).not.toBeNull();
+  });
+
   it('names the Training Year start date in the totals hint', () => {
     renderSetup();
     // The generic Preset starts its Training Year in July; the first month is

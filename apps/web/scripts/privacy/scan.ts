@@ -3,8 +3,13 @@
  * Scans the repository for the owner's personal data (plan 017 F2, hit
  * classification per plan 017x). Three modes: the working tree (default),
  * one ref's reachable content and history (--ref <ref>), and everything
- * (--history, adds `git log -p --all`, annotated tag messages, ref names
- * and author/committer metadata).
+ * (--history). The history modes read every OBJECT a ref, stash or reflog
+ * entry reaches (`git rev-list --objects` + `git cat-file --batch`, plan
+ * 018c finding 3): every version of every file whole — binary ones included,
+ * merge resolutions and stash commits included — and every commit and tag
+ * message. `git log -p` was not enough: it prints a binary file as "Binary
+ * files differ", shows no diff for a merge or a stash's working-tree commit,
+ * and never visits a commit only the reflog remembers.
  *
  * Classification contract (DECISIONS.md, grounded in master §8.3):
  *   - blob/diff content and commit/tag MESSAGE lines are HITS;
@@ -20,12 +25,13 @@
  * category and repo-relative path only — raw history and matched terms
  * are never echoed.
  */
-import { spawn, spawnSync } from 'node:child_process';
+import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import JSZip from 'jszip';
 import type { Dictionary, Hit, HitCategory } from './matcher';
-import { matchIds, matchNames, matchPhones } from './matcher';
+import { matchIds, matchNames, matchNameSpans, matchPhones } from './matcher';
 
 export type ScanMode = 'worktree' | 'ref' | 'history';
 
@@ -42,6 +48,13 @@ export interface ScanResult {
   scannedLabel: string;
   /** Exempt author/committer metadata occurrences, reported separately. */
   metadataOccurrences: number;
+  /**
+   * Binary files (in the working tree, or anywhere in history) outside the
+   * vendored-font checksum allow-list: the scan cannot vouch for them, so the
+   * gate fails (exit 2) naming each path. Their readable text (a workbook's
+   * XML, a PDF's text) is still scanned and counted in `hits`.
+   */
+  unhandledBinaries: string[];
 }
 
 export function repoRoot(): string {
@@ -82,12 +95,15 @@ export class HitCounter {
 export function scanText(text: string, path: string, dictionary: Dictionary, counter: HitCounter): void {
   // Author/committer metadata is exempt wherever it is routed from.
   if (path === METADATA_PATH) return;
-  for (const line of text.split('\n')) {
-    // Patch lines carry a leading diff marker (+/-/space); strip it before
-    // the ownership-row test so an added master-plan row stays exempt.
-    const content = line.replace(/^[+\-\s]+/, '');
-    const ownerRow = path === OWNER_ROW_FILE && content.startsWith(OWNER_ROW_PREFIX);
-    counter.add('name', path, ownerRow ? 0 : matchNames(line, dictionary.names).length);
+  const lines = text.split('\n');
+  // Patch lines carry a leading diff marker (+/-/space); strip it before
+  // the ownership-row test so an added master-plan row stays exempt.
+  const ownerRow = (line: number): boolean =>
+    path === OWNER_ROW_FILE && lines[line]!.replace(/^[+\-\s]+/, '').startsWith(OWNER_ROW_PREFIX);
+  // Names are matched over the whole text, so a name split across a line
+  // break is found too (plan 018c finding 5); counted once per name per line.
+  counter.add('name', path, matchNameSpans(text, dictionary.names, ownerRow).length);
+  for (const line of lines) {
     counter.add('phone', path, matchPhones(line, dictionary.phones).length);
     counter.add('id', path, matchIds(line, dictionary.ids).length);
   }
@@ -107,12 +123,11 @@ export function countAuthorMetadata(text: string, dictionary: Dictionary): numbe
   return occurrences;
 }
 
-function scanWorktree(root: string, dictionary: Dictionary, counter: HitCounter): number {
+function scanWorktree(root: string, dictionary: Dictionary, counter: HitCounter, flagged: string[]): number {
   const listed = spawnSync('git', ['ls-files', '-z'], { cwd: root, encoding: 'buffer', maxBuffer: 1 << 26 });
   if (listed.status !== 0) throw new Error('git ls-files failed');
   const paths = (listed.stdout as Buffer).toString('utf8').split('\u0000').filter(Boolean);
   const checksums = recordedFontChecksums(root);
-  const flagged: string[] = [];
   for (const path of paths) {
     let buffer: Buffer;
     try {
@@ -125,15 +140,26 @@ function scanWorktree(root: string, dictionary: Dictionary, counter: HitCounter)
     // they match their recorded checksums); every other binary is a scan
     // failure — a committed binary the dictionary cannot see must stop
     // the run, never pass silently.
-    const binary = buffer.subarray(0, 8192).includes(0);
+    const binary = isBinary(path, buffer);
     if (!binary) {
       scanText(buffer.toString('utf8'), path, dictionary, counter);
     } else if (binaryPolicy(path, buffer, checksums) === 'flag') {
       flagged.push(path);
     }
   }
-  if (flagged.length > 0) throw new UnhandledBinaryError(flagged);
   return paths.length;
+}
+
+/**
+ * Machine data, not prose: a NUL byte in the head, or a document format
+ * whose text is compressed (a zip such as .xlsx/.docx, or a PDF) even when
+ * its head happens to have no NUL.
+ */
+export function isBinary(path: string, buffer: Buffer): boolean {
+  if (buffer.subarray(0, 8192).includes(0)) return true;
+  if (buffer.subarray(0, 4).equals(Buffer.from([0x50, 0x4b, 0x03, 0x04]))) return true;
+  if (buffer.subarray(0, 5).toString('latin1') === '%PDF-') return true;
+  return /\.(xlsx|xlsm|xls|ods|numbers|docx|doc|pdf|zip)$/i.test(path);
 }
 
 /**
@@ -163,6 +189,56 @@ export function binaryPolicy(path: string, buffer: Buffer, recordedChecksums: Ma
   return recordedChecksums.get(base) === hash ? 'skip' : 'flag';
 }
 
+/**
+ * History blobs: `git rev-list --objects` names each blob by ONE of its
+ * paths (the first seen), so a vendored font's bytes may arrive under any
+ * of its copies' paths. A history blob is skipped only when its bytes match
+ * a recorded vendored-font checksum exactly; anything else binary is flagged.
+ */
+export function historyBinaryPolicy(buffer: Buffer, recordedChecksums: Map<string, string>): 'skip' | 'flag' {
+  const hash = createHash('sha256').update(buffer).digest('hex');
+  return [...recordedChecksums.values()].includes(hash) ? 'skip' : 'flag';
+}
+
+/**
+ * The text a binary document carries, best effort: every entry of a zip
+ * (an .xlsx's shared strings and sheets, a .docx's body) and a PDF's text
+ * layer. Whatever is found is scanned like any text; the file is flagged
+ * regardless, because a compressed format can hide what this cannot read.
+ */
+export async function binaryText(buffer: Buffer): Promise<string> {
+  if (buffer.subarray(0, 4).equals(Buffer.from([0x50, 0x4b, 0x03, 0x04]))) {
+    try {
+      const zip = await JSZip.loadAsync(buffer);
+      const parts: string[] = [];
+      for (const entry of Object.values(zip.files)) {
+        if (entry.dir) continue;
+        const text = await entry.async('string');
+        // XML markup glues words to their neighbours; keep the text nodes apart.
+        parts.push(text.replace(/<[^>]*>/g, '\n'));
+      }
+      return parts.join('\n');
+    } catch {
+      return '';
+    }
+  }
+  if (buffer.subarray(0, 5).toString('latin1') === '%PDF-') {
+    try {
+      const pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs');
+      const doc = await pdfjs.getDocument({ data: new Uint8Array(buffer), useSystemFonts: false, verbosity: 0 }).promise;
+      const lines: string[] = [];
+      for (let pageNumber = 1; pageNumber <= doc.numPages; pageNumber++) {
+        const content = await (await doc.getPage(pageNumber)).getTextContent();
+        for (const item of content.items) if ('str' in item && item.str) lines.push(item.str);
+      }
+      return lines.join('\n');
+    } catch {
+      return '';
+    }
+  }
+  return '';
+}
+
 /** `<sha256>␣␣<file name>` lines, exactly as every vendored-font directory records them. */
 export function recordedFontChecksums(root: string): Map<string, string> {
   const checksums = new Map<string, string>();
@@ -189,85 +265,86 @@ export class UnhandledBinaryError extends Error {
   }
 }
 
+const TAG_MESSAGE_PATH = '<refs and tag messages>';
+
 /**
- * Per-line classifier for a `git log -p` feed (plan 017z). Exported so the
- * routing is synthetically testable. Content lines (diffs and commit/tag
- * messages) are hits attributed to the most recent `diff --git` b-path or
- * to `<commit message>`; `Author:`/`Commit:`/`AuthorDate:`/`CommitDate:`
- * and raw `author `/`committer ` metadata lines are counted separately and
- * never charged. A `commit ` boundary resets the file context, so a message
- * hit can never inherit a previous file's path.
+ * One commit or annotated-tag object as `git cat-file` prints it: the
+ * header up to the first blank line, then the message. author/committer/
+ * tagger header lines are owner identity — counted as exempt metadata,
+ * never charged; the message is content and every hit in it is charged
+ * to `<commit message>` (never to a file path). Other header lines (tree,
+ * parent, encoding, signatures) carry no names. Exported for synthetic tests.
  */
-export interface StreamScanner {
-  scan(line: string): void;
-  currentPath: string;
+export function scanCommitOrTag(text: string, kind: 'commit' | 'tag', dictionary: Dictionary, counter: HitCounter, metadata: { count: number }): void {
+  const split = text.indexOf('\n\n');
+  const header = split < 0 ? text : text.slice(0, split);
+  const message = split < 0 ? '' : text.slice(split + 2);
+  for (const line of header.split('\n')) {
+    if (/^(author|committer|tagger) /.test(line)) metadata.count += countAuthorMetadata(line, dictionary);
+  }
+  scanText(message, kind === 'commit' ? MESSAGE_PATH : TAG_MESSAGE_PATH, dictionary, counter);
 }
 
-const STREAM_METADATA = /^(Author|Commit|AuthorDate|CommitDate): |^(author|committer) /;
-
-export function createStreamScanner(dictionary: Dictionary, counter: HitCounter, metadata: { count: number }): StreamScanner {
-  const scanner: StreamScanner = {
-    currentPath: MESSAGE_PATH,
-    scan(line: string): void {
-      if (STREAM_METADATA.test(line)) {
-        metadata.count += matchNames(line, dictionary.names).length;
-        metadata.count += matchIds(line, dictionary.ids).length;
-        scanner.currentPath = MESSAGE_PATH;
-        return;
-      }
-      if (line.startsWith('commit ') || line.startsWith('Merge: ')) {
-        // A new commit: its message belongs to <commit message>, never to
-        // the previous file's path.
-        scanner.currentPath = MESSAGE_PATH;
-        return;
-      }
-      const diff = /^diff --git a\/(.+) b\/(.+)$/.exec(line);
-      if (diff) {
-        scanner.currentPath = diff[2]!;
-        scanText(line, scanner.currentPath, dictionary, counter);
-        return;
-      }
-      if (line.startsWith('    ') && line.trim().length > 0) {
-        scanText(line, MESSAGE_PATH, dictionary, counter);
-        return;
-      }
-      if (inDiff(line)) {
-        if (scanner.currentPath === MESSAGE_PATH) scanner.currentPath = '<history>';
-        scanText(line, scanner.currentPath, dictionary, counter);
-        return;
-      }
-      scanText(line, scanner.currentPath, dictionary, counter);
-    },
-  };
-  return scanner;
+interface ObjectScanStats {
+  blobs: number;
+  commits: number;
 }
 
-function scanPatchStream(root: string, args: string[], dictionary: Dictionary, counter: HitCounter, metadata: { count: number }): Promise<number> {
-  const { promise, resolve, reject } = Promise.withResolvers<number>();
-  const child = spawn('git', args, { cwd: root });
-  const scanner = createStreamScanner(dictionary, counter, metadata);
-  let lines = 0;
-  let buffered = '';
-  child.stdout.setEncoding('utf8');
-  child.stdout.on('data', (chunk: string) => {
-    buffered += chunk;
-    const complete = buffered.split('\n');
-    buffered = complete.pop() ?? '';
-    for (const line of complete) {
-      lines += 1;
-      scanner.scan(line);
+/**
+ * Reads every object `git rev-list --objects <revisions>` reaches with one
+ * `git cat-file --batch` pass: text blobs are scanned whole under their
+ * path, binary blobs are skipped only when they are a recorded vendored font
+ * (else their readable text is scanned and the path flagged), commit and tag
+ * messages are scanned, and their identity lines counted as metadata.
+ */
+async function scanObjects(
+  root: string,
+  revisions: string[],
+  dictionary: Dictionary,
+  counter: HitCounter,
+  metadata: { count: number },
+  flagged: string[],
+): Promise<ObjectScanStats> {
+  const listed = spawnSync('git', ['rev-list', '--objects', ...revisions], { cwd: root, encoding: 'utf8', maxBuffer: 1 << 30 });
+  if (listed.status !== 0) throw new Error(`git rev-list ${revisions.join(' ')} failed`);
+  const pathOf = new Map<string, string>();
+  for (const line of listed.stdout.split('\n')) {
+    if (!line) continue;
+    const space = line.indexOf(' ');
+    const id = space < 0 ? line : line.slice(0, space);
+    if (!pathOf.has(id)) pathOf.set(id, space < 0 ? '' : line.slice(space + 1));
+  }
+  // File names are content too: a file named after a doctor is a hit.
+  scanText([...new Set(pathOf.values())].filter(Boolean).join('\n'), '<file names>', dictionary, counter);
+
+  const batch = spawnSync('git', ['cat-file', '--batch'], { cwd: root, input: [...pathOf.keys()].join('\n') + '\n', maxBuffer: 1 << 30 });
+  if (batch.status !== 0) throw new Error('git cat-file --batch failed');
+  const out = batch.stdout as Buffer;
+  const checksums = recordedFontChecksums(root);
+  const stats: ObjectScanStats = { blobs: 0, commits: 0 };
+  let pos = 0;
+  while (pos < out.length) {
+    const eol = out.indexOf(0x0a, pos);
+    if (eol < 0) break;
+    const [id, type, size] = out.subarray(pos, eol).toString('utf8').split(' ');
+    if (!id || type === undefined || size === undefined) throw new Error('git cat-file could not read an object');
+    const body = out.subarray(eol + 1, eol + 1 + Number(size));
+    pos = eol + 1 + Number(size) + 1;
+    if (type === 'commit' || type === 'tag') {
+      if (type === 'commit') stats.commits += 1;
+      scanCommitOrTag(body.toString('utf8'), type, dictionary, counter, metadata);
+    } else if (type === 'blob') {
+      stats.blobs += 1;
+      const path = pathOf.get(id) || '<history>';
+      if (!isBinary(path, body)) {
+        scanText(body.toString('utf8'), path, dictionary, counter);
+      } else if (historyBinaryPolicy(body, checksums) === 'flag') {
+        scanText(await binaryText(body), path, dictionary, counter);
+        if (!flagged.includes(path)) flagged.push(path);
+      }
     }
-  });
-  child.on('error', reject);
-  child.on('close', (code) => {
-    if (code !== 0) reject(new Error(`git ${args.join(' ')} exited ${code}`));
-    else resolve(lines);
-  });
-  return promise;
-}
-
-function inDiff(line: string): boolean {
-  return /^(--- a\/|\+\+\+ b\/|@@|index |old mode|new mode|deleted file|new file|similarity|rename |Binary files|\+\+\+ \/)/.test(line) || line.startsWith('+') || line.startsWith('-');
+  }
+  return stats;
 }
 
 /** Ref names and annotated tag message contents are content: hits. */
@@ -281,51 +358,32 @@ function scanRefNames(root: string, dictionary: Dictionary, counter: HitCounter)
   scanText(listed.stdout, '<refs and tag messages>', dictionary, counter);
 }
 
-/**
- * --history only: every author/committer identity across all refs, counted
- * as exempt metadata, never charged as hits.
- */
-function countAllAuthorMetadata(root: string, dictionary: Dictionary): number {
-  const log = spawnSync('git', ['log', '--all', '--format=%an%n%ae%n%cn%n%ce'], {
-    cwd: root,
-    encoding: 'utf8',
-    maxBuffer: 1 << 26,
-  });
-  if (log.status !== 0) throw new Error('git log failed');
-  return countAuthorMetadata(log.stdout, dictionary);
-}
-
 /** Everything one scan run needs beyond the dictionary. */
 export interface ScanRun {
   ref?: string;
+  root?: string;
 }
 
 export async function scanRepo(mode: ScanMode, dictionary: Dictionary, run: ScanRun = {}): Promise<ScanResult> {
-  const root = repoRoot();
+  const root = run.root ?? repoRoot();
   const counter = new HitCounter();
   const metadata = { count: 0 };
+  const flagged: string[] = [];
+  const files = scanWorktree(root, dictionary, counter, flagged);
   if (mode === 'worktree') {
-    const files = scanWorktree(root, dictionary, counter);
-    return { hits: counter.list(), scannedLabel: `${files} tracked files`, metadataOccurrences: 0 };
+    return { hits: counter.list(), scannedLabel: `${files} tracked files`, metadataOccurrences: 0, unhandledBinaries: flagged };
   }
-  if (mode === 'ref') {
-    if (!run.ref) throw new Error('--ref needs a ref name');
-    const files = scanWorktree(root, dictionary, counter);
-    const lines = await scanPatchStream(root, ['log', '-p', '--full-history', run.ref], dictionary, counter, metadata);
-    scanRefNames(root, dictionary, counter);
-    return {
-      hits: counter.list(),
-      scannedLabel: `${files} tracked files plus ${lines} history lines of ${run.ref}`,
-      metadataOccurrences: metadata.count,
-    };
-  }
-  const files = scanWorktree(root, dictionary, counter);
-  const lines = await scanPatchStream(root, ['log', '-p', '--all'], dictionary, counter, metadata);
+  if (mode === 'ref' && !run.ref) throw new Error('--ref needs a ref name');
+  // --history: every ref (branches, tags, refs/stash), every worktree's HEAD,
+  // and every reflog entry — older stashes and reset-away commits included.
+  const revisions = mode === 'ref' ? [run.ref!] : ['--all', '--reflog'];
+  const { blobs, commits } = await scanObjects(root, revisions, dictionary, counter, metadata, flagged);
   scanRefNames(root, dictionary, counter);
-  const metadataOccurrences = metadata.count + countAllAuthorMetadata(root, dictionary);
+  const reach = mode === 'ref' ? `reachable from ${run.ref}` : 'reachable from every ref, stash and reflog entry';
   return {
     hits: counter.list(),
-    scannedLabel: `${files} tracked files plus ${lines} history lines across all refs`,
-    metadataOccurrences,
+    scannedLabel: `${files} tracked files plus ${blobs} blobs and ${commits} commits ${reach}`,
+    metadataOccurrences: metadata.count,
+    unhandledBinaries: flagged,
   };
 }

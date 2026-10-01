@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Call, Department, EmptySlot, FairnessRow, RuleBreak, ValidationResult } from '@rota/engine';
-import { defaultRuleSettings } from '@rota/engine';
+import { defaultRuleSettings, validateRota } from '@rota/engine';
 import { rotaMetrics } from './metrics';
 
 const GRADES = [
@@ -162,5 +162,32 @@ describe('rotaMetrics', () => {
     const calls = [call('d1', '2026-04-01', 'ward'), call('d2', '2026-04-02', 'ward'), call('d1', '2026-03-31', 'er')];
     expect(rotaMetrics(dept(), result(), calls).shortestGapDays).toBeNull();
     expect(rotaMetrics(dept(), result(), []).shortestGapDays).toBeNull();
+  });
+
+  it('exempts the Calls of one Weekend Block, exactly as the engine\u2019s Call Gap does (plan 018c finding 8)', () => {
+    // 3–4 April 2026 is one Friday–Saturday weekend; Consultant keeps Weekend Blocks.
+    const d = dept({
+      slots: SLOTS.map((s) => (s.id === 'cons' ? { ...s, weekendBlock: true } : s)),
+      doctors: [
+        { id: 'c1', name: 'Consultant One', gradeId: 'consultant' },
+        { id: 'j1', name: 'Junior One', gradeId: 'junior' },
+      ],
+    });
+    const calls = [
+      call('c1', '2026-04-03', 'cons'),
+      call('c1', '2026-04-04', 'cons'), // the same Weekend Block: one stretch, not a 1-day gap
+      call('c1', '2026-04-10', 'cons'),
+      // A Friday then Saturday in different Slots is not a Block: a real 1-day gap.
+      call('j1', '2026-04-17', 'ward'),
+      call('j1', '2026-04-24', 'ward'),
+    ];
+    expect(rotaMetrics(d, result(), calls).shortestGapDays).toBe(6);
+
+    // The engine agrees: no Call Gap break for the Block, one for a split pair.
+    const engine = validateRota({ department: d, month: '2026-04', calls });
+    expect(engine.breaks.filter((b) => b.ruleId === 'callGap')).toEqual([]);
+    const split = [...calls, call('j1', '2026-04-18', 'er')];
+    expect(validateRota({ department: d, month: '2026-04', calls: split }).breaks.filter((b) => b.ruleId === 'callGap')).toHaveLength(1);
+    expect(rotaMetrics(d, result(), split).shortestGapDays).toBe(1);
   });
 });

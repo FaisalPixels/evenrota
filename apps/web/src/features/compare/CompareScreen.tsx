@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { GitCompareArrows } from 'lucide-react';
 import { MonthArrow, MONTH_TITLE_CLASSES } from '../../components/MonthNav';
 import type { Call, Department, GenerateResult, ISODate, MonthKey, RuleId, ValidationResult } from '@rota/engine';
-import { RULES } from '@rota/engine';
+import { monthOf, RULES } from '@rota/engine';
 import { en } from '../../i18n/en';
 import { t, type TextKey } from '../../i18n';
 import { Button, Card, Dialog, EmptyState, Table } from '../../ui';
@@ -17,6 +17,8 @@ type RealState = 'loading' | 'ready' | 'error';
 type EngineState = 'idle' | 'running' | 'ready' | 'error';
 
 interface EngineRun {
+  /** The month the engine ran for; "Use as Draft" writes only into this month. */
+  month: MonthKey;
   result: ValidationResult;
   calls: Call[];
   seconds: number;
@@ -67,6 +69,7 @@ export default function CompareScreen({ month }: { month: MonthKey }) {
   const engineEpoch = useRef(0);
 
   const [useDraftOpen, setUseDraftOpen] = useState(false);
+  const [useDraftRefused, setUseDraftRefused] = useState(false);
 
   // The real side is validated on arrival, like the Fairness page; the epoch
   // guard drops a stale answer after the route or the department changed.
@@ -113,7 +116,7 @@ export default function CompareScreen({ month }: { month: MonthKey }) {
         const seconds = (performance.now() - started) / 1000;
         const result = await getEngine().validate({ ...input, calls: gen.calls });
         if (engineEpoch.current !== epoch) return;
-        setEngineRun({ result, calls: gen.calls, seconds, status: gen.status });
+        setEngineRun({ month, result, calls: gen.calls, seconds, status: gen.status });
         setEngineState('ready');
       } catch (err) {
         if (engineEpoch.current !== epoch) return;
@@ -138,12 +141,18 @@ export default function CompareScreen({ month }: { month: MonthKey }) {
   /**
    * The confirmed cutover: the working copy becomes the engine's Calls, the
    * now-obsolete Pins are cleared, and every Revision and official Call
-   * stays byte-identical until a later publish.
+   * stays byte-identical until a later publish. Calls made for another month,
+   * or dated outside the shown month, are refused: nothing is written.
    */
   function confirmUseDraft(): void {
     setUseDraftOpen(false);
     if (!recordId || !engineRun) return;
     const calls = engineRun.calls;
+    if (engineRun.month !== month || calls.some((c) => monthOf(c.date) !== month)) {
+      setUseDraftRefused(true);
+      return;
+    }
+    setUseDraftRefused(false);
     updateRecord(recordId, (r) => {
       const m = r.months[month];
       if (!m) return r;
@@ -242,6 +251,12 @@ export default function CompareScreen({ month }: { month: MonthKey }) {
                   </Button>
                 )}
               </div>
+
+              {useDraftRefused && (
+                <p className="text-sm text-hard" role="alert" data-testid="compare-use-draft-refused">
+                  {t('compare.useDraft.wrongMonth', { month: monthTitle(month) })}
+                </p>
+              )}
 
               {engineState === 'error' && engineError && (
                 <p className="text-sm text-hard" role="alert" data-testid="compare-engine-error">

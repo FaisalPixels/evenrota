@@ -11,6 +11,7 @@
 import { addDays } from '@rota/engine';
 import type { Holiday, ISODate } from '@rota/engine';
 import type { DepartmentRecord } from '../../state/types';
+import { isValidDate } from '../../lib/validDates';
 
 const hijriFormatter = new Intl.DateTimeFormat('en-u-ca-islamic-umalqura', {
   day: 'numeric',
@@ -37,14 +38,25 @@ export function hijriParts(date: ISODate): { year: number; month: number; day: n
  * the year.
  */
 export function findHijri(gregorianYear: number, hMonth: number, hDay: number): ISODate | undefined {
+  return findHijriAll(gregorianYear, hMonth, hDay)[0];
+}
+
+/**
+ * Every Gregorian date of a Hijri (month, day) in the given Gregorian year,
+ * in order. The Hijri year is about 11 days shorter, so roughly every 33
+ * years one Hijri date falls twice in one Gregorian year (e.g. 1 Shawwal on
+ * 3 Jan and 23 Dec 2033).
+ */
+export function findHijriAll(gregorianYear: number, hMonth: number, hDay: number): ISODate[] {
+  const found: ISODate[] = [];
   let date: ISODate = `${gregorianYear}-01-01`;
   const end = `${gregorianYear}-12-31`;
   while (date <= end) {
     const p = hijriParts(date);
-    if (p.month === hMonth && p.day === hDay) return date;
+    if (p.month === hMonth && p.day === hDay) found.push(date);
     date = addDays(date, 1);
   }
-  return undefined;
+  return found;
 }
 
 export interface DatedHoliday {
@@ -56,19 +68,24 @@ export interface DatedHoliday {
 /**
  * Saudi Arabia's public holidays for a Gregorian year: Founding Day (22 Feb)
  * and National Day (23 Sep) are fixed; Eid al-Fitr is estimated as 1–3
- * Shawwal and Eid al-Adha as 9–12 Dhu al-Hijjah. Acceptance oracles live in
- * holidays.test.ts; if `Intl` ever disagrees with them, that is a STOP, not
- * something to hard-code around.
+ * Shawwal and Eid al-Adha as 9–12 Dhu al-Hijjah — every one that starts in
+ * the year, so a year with two (Eid al-Fitr in 2033, Eid al-Adha in 2039)
+ * gets both. Acceptance oracles live in holidays.test.ts; if `Intl` ever
+ * disagrees with them, that is a STOP, not something to hard-code around.
  */
 export function saudiHolidays(year: number): DatedHoliday[] {
   const rows: DatedHoliday[] = [
     { holiday: { name: 'Founding Day', from: `${year}-02-22`, to: `${year}-02-22` }, estimated: false },
     { holiday: { name: 'National Day', from: `${year}-09-23`, to: `${year}-09-23` }, estimated: false },
   ];
-  const fitr = findHijri(year, 10, 1); // 1 Shawwal
-  if (fitr) rows.push({ holiday: { name: 'Eid al-Fitr', from: fitr, to: addDays(fitr, 2) }, estimated: true });
-  const adha = findHijri(year, 12, 9); // 9 Dhu al-Hijjah (Arafah)
-  if (adha) rows.push({ holiday: { name: 'Eid al-Adha', from: adha, to: addDays(adha, 3) }, estimated: true });
+  for (const fitr of findHijriAll(year, 10, 1)) {
+    // 1 Shawwal
+    rows.push({ holiday: { name: 'Eid al-Fitr', from: fitr, to: addDays(fitr, 2) }, estimated: true });
+  }
+  for (const adha of findHijriAll(year, 12, 9)) {
+    // 9 Dhu al-Hijjah (Arafah)
+    rows.push({ holiday: { name: 'Eid al-Adha', from: adha, to: addDays(adha, 3) }, estimated: true });
+  }
   return rows;
 }
 
@@ -82,17 +99,27 @@ export function holidayYear(holiday: Holiday): number {
   return Number(holiday.from.slice(0, 4));
 }
 
+/** The Umm al-Qura year a holiday starts in, or undefined when its start is not a real date. */
+function hijriYearOf(holiday: Holiday): number | undefined {
+  return isValidDate(holiday.from) ? hijriParts(holiday.from).year : undefined;
+}
+
 /**
- * Adds `saudiHolidays(year)` to the department, skipping any whose name and
- * year already exist, and marks only the Eid estimates. Saudi Preset only:
- * the caller checks `presetId`.
+ * Adds `saudiHolidays(year)` to the department, skipping any already there,
+ * and marks only the Eid estimates. A fixed holiday is "already there" when
+ * its name exists in that Gregorian year; an Eid when its name exists in that
+ * Hijri year, so both Eids of one name in a Gregorian year are added while a
+ * date the Scheduler corrected after the announcement is never duplicated.
+ * Saudi Preset only: the caller checks `presetId`.
  */
 export function addSaudiHolidays(record: DepartmentRecord, year: number): DepartmentRecord {
   const dept = record.department;
   const holidays = [...dept.holidays];
   const estimatedHolidays = { ...record.estimatedHolidays };
   for (const { holiday, estimated } of saudiHolidays(year)) {
-    const exists = holidays.some((h) => h.name === holiday.name && holidayYear(h) === year);
+    const exists = estimated
+      ? holidays.some((h) => h.name === holiday.name && hijriYearOf(h) === hijriYearOf(holiday))
+      : holidays.some((h) => h.name === holiday.name && holidayYear(h) === year);
     if (exists) continue;
     holidays.push(holiday);
     if (estimated) estimatedHolidays[estimateKey(holiday.name, holiday.from)] = true;

@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { act, render, screen, within } from '@testing-library/react';
+import { clear } from 'idb-keyval';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { routes } from './routes';
 import { useAppStore } from './state/store';
@@ -43,5 +44,19 @@ describe('the app shell', () => {
     } finally {
       useAppStore.setState({ conflict: false } as Partial<ReturnType<typeof useAppStore.getState>>);
     }
+  });
+
+  it('the header says when the last backup was taken, and that none was before the first (plan 018c finding 9)', async () => {
+    await clear();
+    await useAppStore.getState().load();
+    const router = createMemoryRouter(routes, { initialEntries: ['/'] });
+    render(<RouterProvider router={router} />);
+    const banner = within(screen.getByRole('banner'));
+    expect(banner.getByText('No backup taken yet')).not.toBeNull();
+
+    const at = '2026-04-02T09:30:00.000Z';
+    act(() => useAppStore.getState().markBackup(at));
+    expect(await banner.findByText(`Last backup: ${new Date(at).toLocaleString()}`)).not.toBeNull();
+    expect(banner.queryByText('No backup taken yet')).toBeNull();
   });
 });

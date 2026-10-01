@@ -79,16 +79,23 @@ export function DeadlinesPanel({ record, month }: { record: DepartmentRecord; mo
 /**
  * The monthly request cap as an editable local draft: what the user types
  * stays in the draft until it parses, so typing a 0 (in any digit family)
- * saves a real 0 instead of falling back to the default.
+ * saves a real 0 instead of falling back to the default, and clearing the
+ * field saves "no cap" (null) — never 0, which would block every approval.
  */
 function RequestCap({ record }: { record: DepartmentRecord }) {
   const { updateRecord } = useDepartmentEditor();
   const [capDraft, setCapDraft] = useState<string | null>(null);
-  const shown = capDraft ?? String(record.requestCapPerMonth);
+  const shown = capDraft ?? (record.requestCapPerMonth === null ? '' : String(record.requestCapPerMonth));
 
   function commit() {
     if (capDraft === null) return;
-    const parsed = Number(asciiDigits(capDraft).trim());
+    const typed = asciiDigits(capDraft).trim();
+    if (typed === '') {
+      updateRecord((r) => ({ ...r, requestCapPerMonth: null }));
+      setCapDraft(null);
+      return;
+    }
+    const parsed = Number(typed);
     if (Number.isInteger(parsed) && parsed >= 0) {
       updateRecord((r) => ({ ...r, requestCapPerMonth: parsed }));
     }

@@ -12,7 +12,7 @@
  * matched term, no excerpt, no sensitive stack, no owner value in any
  * command argument (the dictionary is built in memory at runtime).
  */
-import { buildDictionary, MissingInputsError, type DictionaryWithProvenance } from './privacy/sources';
+import { buildDictionary, MissingInputsError, MissingMappingError, type DictionaryWithProvenance } from './privacy/sources';
 import { formatReport } from './privacy/matcher';
 import { repoRoot, scanRepo, UnhandledBinaryError, type ScanMode } from './privacy/scan';
 
@@ -52,6 +52,18 @@ async function main(): Promise<number> {
     if (error instanceof MissingInputsError) {
       // Naming the missing input path is required; it is not sensitive.
       for (const path of error.missing) console.error(`check:privacy cannot run: owner input absent: ${path}`);
+      console.error(
+        'check:privacy cannot run: the real rota files are not on this machine (expected anywhere but the owner\'s machine), ' +
+          'so neither the scan nor the fixture-mapping check can run here; nothing was reported clean.',
+      );
+      return 2;
+    }
+    if (error instanceof MissingMappingError) {
+      // The real files are here, so a scan without the mapping would miss every name only it knows.
+      console.error(
+        `check:privacy cannot run: the real rota files are on this machine but ${error.message}. ` +
+          'Copy the git-ignored mapping into this checkout (it is never committed) and run again.',
+      );
       return 2;
     }
     console.error(`check:privacy cannot run: dictionary extraction failed (${error instanceof Error ? error.message : error})`);
@@ -59,7 +71,7 @@ async function main(): Promise<number> {
   }
 
   try {
-    const { hits, scannedLabel, metadataOccurrences } = await scanRepo(mode, dictionary, { ref });
+    const { hits, scannedLabel, metadataOccurrences, unhandledBinaries } = await scanRepo(mode, dictionary, { ref });
     const provenance = dictionary.provenance;
     console.log(
       `privacy scan (${mode}); dictionary: ${provenance.xlsxNames} xlsx + ${provenance.pdfNames} pdf names ` +
@@ -69,14 +81,14 @@ async function main(): Promise<number> {
     console.log(formatReport(hits, scannedLabel));
     // Exempt author/committer metadata is reported, never silently dropped.
     console.log(`metadata occurrences (exempt): ${metadataOccurrences}`);
-    return hits.length === 0 ? 0 : 1;
-  } catch (error) {
-    if (error instanceof UnhandledBinaryError) {
-      // Loud and specific: a committed binary the dictionary cannot see is
-      // a hard stop (exit 2), never a silent pass.
-      console.error(`check:privacy cannot run: ${error.message}`);
+    if (unhandledBinaries.length > 0) {
+      // Loud and specific: a committed binary (in the tree or anywhere in
+      // history) the dictionary cannot fully see is a hard stop, never a pass.
+      console.error(`check:privacy cannot run: ${new UnhandledBinaryError(unhandledBinaries).message}`);
       return 2;
     }
+    return hits.length === 0 ? 0 : 1;
+  } catch (error) {
     console.error(`check:privacy cannot run: scan failed (${error instanceof Error ? error.message : error})`);
     return 2;
   }

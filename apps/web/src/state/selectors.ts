@@ -3,8 +3,10 @@
  * Calls", how a Revision is labelled, and the engine input for a month.
  * Used by the rota editor, fairness, exports and comparison.
  */
-import type { Call, MonthInput, MonthKey } from '@rota/engine';
+import { addDays } from '@rota/engine';
+import type { Call, ISODate, MonthInput, MonthKey } from '@rota/engine';
 import { t } from '../i18n';
+import { validCalls, validDated, validHolidays, validLeaves, validPreferences } from '../lib/validDates';
 import type { DepartmentRecord, MonthRecord } from './types';
 
 /** The Calls that count for a month: the latest Revision if published, else the Draft. */
@@ -44,24 +46,37 @@ export function revisionLabel(n: number): string {
  * Everything the engine needs for `month`: this department, its Leave,
  * approved-or-not Day-off Requests, Preferences, Opening Balance totals,
  * holiday history, and as history every Call before the month —
- * record.history plus latestCalls() of each earlier month.
+ * record.history plus latestCalls() of each earlier month. Nothing with a
+ * blank or impossible date ever reaches the engine (plan 018c finding 2).
  */
 export function monthInput(r: DepartmentRecord, month: MonthKey): MonthInput {
   const priorMonthsAscending = Object.values(r.months)
     .filter((m) => m.month < month)
     .sort((a, b) => (a.month < b.month ? -1 : a.month > b.month ? 1 : 0));
   const priorCalls = priorMonthsAscending.flatMap((m) => latestCalls(m));
+  const holidays = validHolidays(r.department.holidays);
 
   return {
-    department: r.department,
+    department: holidays === r.department.holidays ? r.department : { ...r.department, holidays },
     month,
-    leaves: r.leaves.map((l) => ({ doctorId: l.doctorId, from: l.from, to: l.to, type: l.type })),
-    dayOffRequests: r.dayOffRequests.map((d) => ({ doctorId: d.doctorId, date: d.date, status: d.status })),
-    preferences: r.preferences.map((p) => stripId(p)),
-    history: [...r.history, ...priorCalls],
+    leaves: validLeaves(r.leaves).map((l) => ({ doctorId: l.doctorId, from: l.from, to: l.to, type: l.type })),
+    dayOffRequests: validDated(r.dayOffRequests).map((d) => ({ doctorId: d.doctorId, date: d.date, status: d.status })),
+    preferences: validPreferences(r.preferences).map((p) => stripId(p)),
+    history: validCalls([...r.history, ...priorCalls]),
     openingTotals: r.openingTotals,
+    openingTotalsThrough: openingTotalsThrough(r),
     holidayHistory: r.holidayHistory,
   };
+}
+
+/**
+ * The last date the Opening Balance totals cover: the day before the first
+ * month scheduled in the app. The engine counts the history Calls up to it
+ * once, inside the totals (plan 018c finding 10).
+ */
+function openingTotalsThrough(r: DepartmentRecord): ISODate | undefined {
+  if (!r.firstMonth || !/^\d{4}-\d{2}$/.test(r.firstMonth)) return undefined;
+  return addDays(`${r.firstMonth}-01`, -1);
 }
 
 /** Distributes over a union (unlike a plain Omit<T, 'id'>), so a discriminated union such as Preference keeps its per-variant fields. */

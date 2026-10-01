@@ -50,7 +50,9 @@ test('a text PDF imports through review with app-local PDF.js assets only', asyn
 
   // Every request stayed on the app origin (blob/data allowed, no CDN, no
   // service), and the lazy PDF.js assets really were fetched from it.
-  const external = requests.filter((url) => /^https?:/i.test(url) && new URL(url).origin !== 'http://localhost:4173');
+  // The app origin comes from the configured baseURL, so the suite runs on any port.
+  const appOrigin = new URL(test.info().project.use.baseURL ?? page.url()).origin;
+  const external = requests.filter((url) => /^https?:/i.test(url) && new URL(url).origin !== appOrigin);
   expect(external).toEqual([]);
   expect(requests.some((url) => url.includes('pdf.worker'))).toBe(true);
   expect(requests.some((url) => url.includes('/pdf-fonts/FoxitSans'))).toBe(true);

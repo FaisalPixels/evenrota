@@ -51,6 +51,23 @@ describe('saudiHolidays', () => {
     expect(fitr2027?.holiday.from).toBe('2027-03-09');
   });
 
+  it('adds every Eid that falls in the Gregorian year: two Eid al-Fitr in 2033 (plan 018c finding 14)', () => {
+    const fitr = saudiHolidays(2033).filter((r) => r.holiday.name === 'Eid al-Fitr');
+    expect(fitr.map((r) => [r.holiday.from, r.holiday.to, r.estimated])).toEqual([
+      ['2033-01-03', '2033-01-05', true],
+      ['2033-12-23', '2033-12-25', true],
+    ]);
+    expect(saudiHolidays(2033).filter((r) => r.holiday.name === 'Eid al-Adha').map((r) => r.holiday.from)).toEqual(['2033-03-11']);
+  });
+
+  it('adds both Eid al-Adha of 2039 (plan 018c finding 14)', () => {
+    const adha = saudiHolidays(2039).filter((r) => r.holiday.name === 'Eid al-Adha');
+    expect(adha.map((r) => [r.holiday.from, r.holiday.to])).toEqual([
+      ['2039-01-04', '2039-01-07'],
+      ['2039-12-25', '2039-12-28'],
+    ]);
+  });
+
   it('keeps holiday names identical across years (holiday equity compares by name)', () => {
     for (const year of [2025, 2026, 2027]) {
       expect(
@@ -80,6 +97,16 @@ describe('estimate-key hygiene on the department', () => {
     const twice = addSaudiHolidays(once, 2026);
     expect(twice.department.holidays).toHaveLength(4);
     expect(twice.estimatedHolidays).toEqual(once.estimatedHolidays);
+  });
+
+  it('adds both same-name Eids of one Gregorian year, each with its estimate key, idempotently (plan 018c finding 14)', () => {
+    const once = addSaudiHolidays(dept(), 2033);
+    expect(once.department.holidays.filter((h) => h.name === 'Eid al-Fitr').map((h) => h.from)).toEqual(['2033-01-03', '2033-12-23']);
+    expect(Object.keys(once.estimatedHolidays).sort()).toEqual(['Eid al-Adha|2033-03-11', 'Eid al-Fitr|2033-01-03', 'Eid al-Fitr|2033-12-23']);
+    const twice = addSaudiHolidays(once, 2033);
+    expect(twice.department.holidays).toHaveLength(5);
+    // A neighbouring year never re-adds an Eid that is already there.
+    expect(addSaudiHolidays(twice, 2034).department.holidays.filter((h) => h.from === '2033-12-23')).toHaveLength(1);
   });
 
   it('keeps a same-name holiday from a different year', () => {

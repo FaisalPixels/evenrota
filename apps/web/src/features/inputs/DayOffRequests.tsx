@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { formatDate, formatShortDate, monthDates, monthOf } from '@rota/engine';
+import { formatDate, monthDates, monthOf } from '@rota/engine';
 import type { ISODate, MonthKey } from '@rota/engine';
 import { t } from '../../i18n';
 import { Badge, Button, Card, Dialog, Field, Select, Table } from '../../ui';
@@ -7,6 +7,7 @@ import { getEngine } from '../../engine/client';
 import { monthInput } from '../../state/selectors';
 import { useDepartmentEditor } from '../setup/useDepartment';
 import type { DayOffRequestRecord, DepartmentRecord } from '../../state/types';
+import { shortDateOrNull } from '../../lib/validDates';
 import { canApprove, deadlinePassed, newlyUnfillableSlots } from './requests';
 import type { UnfillableSlot } from './requests';
 import { todayISO } from './months';
@@ -94,7 +95,8 @@ export function DayOffRequests({ record, month }: { record: DepartmentRecord; mo
         t('inputs.requests.capReached', {
           name: doctorName(request.doctorId),
           count: approvedCountSafe(record, request),
-          cap: record.requestCapPerMonth,
+          // Only reached under a cap: canApprove never blocks without one.
+          cap: record.requestCapPerMonth ?? 0,
         }),
       );
       return;
@@ -141,7 +143,7 @@ export function DayOffRequests({ record, month }: { record: DepartmentRecord; mo
             {requests.map((r) => (
               <tr key={r.id}>
                 <td>{doctorName(r.doctorId)}</td>
-                <td>{formatShortDate(r.date)}</td>
+                <td>{shortDateOrNull(r.date) ?? <Badge variant="hard">{t('inputs.invalidDate')}</Badge>}</td>
                 <td>{r.note}</td>
                 <td>
                   <Badge variant={r.status === 'approved' ? 'ok' : r.status === 'declined' ? 'hard' : 'muted'}>

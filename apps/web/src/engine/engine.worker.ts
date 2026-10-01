@@ -2,8 +2,11 @@
 import { createHighsSolver, generate, validateRota, whatWouldItTake, slotCandidates } from '@rota/engine';
 import wasmUrl from 'highs/runtime?url';
 import type { EngineRequest, EngineResponse } from './protocol';
+import { warmSolver } from './warmSolver';
 
-const solver = createHighsSolver({ locateFile: () => wasmUrl });
+// One solver per worker, loaded early by a 'warmup' request and replaced by
+// a fresh one whenever loading fails, so a failed load never sticks.
+const solver = warmSolver(() => createHighsSolver({ locateFile: () => wasmUrl }));
 
 /** Console tally the E2E captures: phases of a generate, inside the worker. */
 async function timedGenerate(input: Parameters<typeof generate>[0]): Promise<ReturnType<typeof generate>> {
@@ -20,6 +23,7 @@ self.onmessage = async (event: MessageEvent<EngineRequest>) => {
       req.kind === 'generate' ? await timedGenerate(req.input)
       : req.kind === 'validate' ? validateRota(req.input)
       : req.kind === 'whatWouldItTake' ? await whatWouldItTake(req.input, req.current, req.date, req.slotId, solver)
+      : req.kind === 'warmup' ? await solver.warm().then(() => true)
       : slotCandidates(req.input, req.date, req.slotId);
     self.postMessage({ id: req.id, ok: true, result } satisfies EngineResponse);
   } catch (err) {

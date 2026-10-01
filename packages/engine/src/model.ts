@@ -7,7 +7,7 @@
 import { addDays, diffDays, type ISODate } from './dates';
 import type { MonthContext } from './context';
 import { callCosts, pairCosts, pairWindowDays, strengthOf, wantedDates, weightOf } from './evaluate';
-import { fairnessPlan, MEASURES, measuresOf, weekendKey } from './fairness';
+import { fairnessPlan, MEASURES, measuresOf, weekendKey, type FairnessPlan } from './fairness';
 import { LinearModel, type Term } from './lp';
 import type { Call, Doctor, Id, RuleId, Slot, Strength } from './types';
 
@@ -374,10 +374,13 @@ export function addFairnessTerms(ctx: MonthContext, model: BuiltModel, values: A
           return { terms, value: terms.reduce((a, t) => a + t.c * valueOf(t.v), 0) };
         }
         // Weekends worked: one indicator per weekend, 1 exactly when there is a Call in it.
+        // A weekend the doctor already worked last month (a Block crossing the month
+        // boundary) was counted then, exactly as the validator's fairness rows count it.
+        const earlier = plan.earlierWeekends.get(d.id);
         const byWeekend = new Map<ISODate, XVar[]>();
         for (const x of xs) {
           const k = weekendKey(ctx, x.date);
-          if (k) push(byWeekend, k, x);
+          if (k && !earlier?.has(k)) push(byWeekend, k, x);
         }
         const terms: Term[] = [];
         let value = 0;
@@ -400,7 +403,7 @@ export function addFairnessTerms(ctx: MonthContext, model: BuiltModel, values: A
       // splits Weekend Blocks freely, because those only cost in this stage.)
       const monthTotal =
         measure === 'weekend'
-          ? expectedWeekends(ctx, members[0]!.gradeId)
+          ? expectedWeekends(ctx, plan, members[0]!.gradeId)
           : expectedCalls(ctx, model, valueOf, members[0]!.gradeId, measure === 'holiday');
       const groupTotal = priorTotal + monthTotal;
       const z = lm.addVar('continuous');
@@ -449,16 +452,25 @@ function expectedCalls(
 /**
  * Weekends a Grade will work this month if every Weekend Block is kept: one per
  * weekend for a Weekend Block Slot, one per day otherwise (the Call Gap stops
- * anyone taking two separate weekend days of one weekend).
+ * anyone taking two separate weekend days of one weekend). A kept Block that
+ * began last month adds no new weekend: its holder already worked it then.
  */
-function expectedWeekends(ctx: MonthContext, gradeId: Id): number {
+function expectedWeekends(ctx: MonthContext, plan: FairnessPlan, gradeId: Id): number {
   let n = 0;
   for (const run of ctx.weekendRuns()) {
     const dates = run.filter((d) => ctx.inMonth(d));
     for (const slot of ctx.slots) {
       if (slot.gradeIds[0] !== gradeId || !ctx.countsAsCall(slot)) continue;
       const running = dates.filter((d) => ctx.slotRuns(slot, d)).length;
-      if (running) n += slot.weekendBlock ? 1 : running;
+      if (!running) continue;
+      if (!slot.weekendBlock) {
+        n += running;
+        continue;
+      }
+      const continued = ctx.history.some(
+        (c) => c.slotId === slot.id && run.includes(c.date) && plan.earlierWeekends.get(c.doctorId)?.has(run[0]!),
+      );
+      if (!continued) n += 1;
     }
   }
   return n;

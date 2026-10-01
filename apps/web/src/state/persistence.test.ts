@@ -116,6 +116,67 @@ describe('migrate', () => {
     expect(state.activeDepartmentId).toBe(departmentId);
   });
 
+  it('drops or repairs monthly inputs with invalid dates when loading (plan 018c finding 2)', async () => {
+    const record = newDepartmentRecord('Surgery', 'generic');
+    const raw = {
+      ...record,
+      department: {
+        ...record.department,
+        holidays: [
+          { name: 'Good Day', from: '2026-04-02', to: '2026-04-02' },
+          { name: 'Blank Day', from: '', to: '2026-04-03' },
+          { name: 'Backwards Day', from: '2026-04-09', to: '2026-04-08' },
+        ],
+      },
+      leaves: [
+        { id: 'ok', doctorId: 'd1', from: '2026-04-01', to: '2026-04-03', type: 'annual' },
+        { id: 'blank-from', doctorId: 'd1', from: '', to: '2026-04-03', type: 'annual' },
+        { id: 'nonsense', doctorId: 'd1', from: '2026-02-30', to: '2026-03-02', type: 'annual' },
+        { id: 'reversed', doctorId: 'd2', from: '2026-04-10', to: '2026-04-07', type: 'sick' },
+      ],
+      dayOffRequests: [
+        { id: 'r-ok', doctorId: 'd1', date: '2026-04-05', status: 'pending', createdAt: '2026-03-01T00:00:00Z' },
+        { id: 'r-blank', doctorId: 'd1', date: '', status: 'approved', createdAt: '2026-03-01T00:00:00Z' },
+      ],
+      preferences: [
+        { id: 'p-ok', doctorId: 'd1', kind: 'avoid-date', date: '2026-04-20' },
+        { id: 'p-blank', doctorId: 'd1', kind: 'want-date', date: '' },
+        { id: 'p-weekday', doctorId: 'd1', kind: 'avoid-weekday', weekday: 5 },
+        { id: 'p-bad-weekday', doctorId: 'd1', kind: 'avoid-weekday', weekday: 9 },
+      ],
+    };
+    await set('rota:state', { schemaVersion: SCHEMA_VERSION, departments: [raw], activeDepartmentId: null, lastBackupAt: null });
+    const loaded = (await loadState())!.departments[0]!;
+    expect(loaded.leaves).toEqual([
+      { id: 'ok', doctorId: 'd1', from: '2026-04-01', to: '2026-04-03', type: 'annual' },
+      { id: 'reversed', doctorId: 'd2', from: '2026-04-07', to: '2026-04-10', type: 'sick' },
+    ]);
+    expect(loaded.dayOffRequests.map((r) => r.id)).toEqual(['r-ok']);
+    expect(loaded.preferences.map((p) => p.id)).toEqual(['p-ok', 'p-weekday']);
+    expect(loaded.department.holidays).toEqual([
+      { name: 'Good Day', from: '2026-04-02', to: '2026-04-02' },
+      { name: 'Backwards Day', from: '2026-04-08', to: '2026-04-09' },
+    ]);
+  });
+
+  it('seeds missing Leave entitlements from the Preset, and keeps edited ones (plan 018c finding 13)', () => {
+    const saudi = newDepartmentRecord('Surgery', 'saudi-scfhs') as Partial<ReturnType<typeof newDepartmentRecord>>;
+    delete saudi.leaveEntitlements;
+    const generic = newDepartmentRecord('Medicine', 'generic') as Partial<ReturnType<typeof newDepartmentRecord>>;
+    delete generic.leaveEntitlements;
+    const edited = { ...newDepartmentRecord('Edited', 'saudi-scfhs'), leaveEntitlements: [{ type: 'annual', days: 30, source: '' }] };
+    const migrated = migrate({ schemaVersion: 2, departments: [saudi, generic, edited], activeDepartmentId: null, lastBackupAt: null });
+    expect(migrated.departments[0]!.leaveEntitlements!.map((e) => [e.type, e.days])).toEqual([
+      ['annual', 28],
+      ['eid', 0],
+      ['conference', 7],
+      ['emergency', 4],
+    ]);
+    expect(migrated.departments[0]!.leaveEntitlements![0]!.source).toContain('SCFHS');
+    expect(migrated.departments[1]!.leaveEntitlements).toEqual([]);
+    expect(migrated.departments[2]!.leaveEntitlements).toEqual([{ type: 'annual', days: 30, source: '' }]);
+  });
+
   it('rejects things that are not app-state documents', () => {
     expect(() => migrate(null)).toThrow();
     expect(() => migrate({ departments: [] })).toThrow();

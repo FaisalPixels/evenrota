@@ -33,6 +33,13 @@ export interface ExportLayout {
 }
 
 export interface LeaveRecord extends Leave { id: string }
+/** Days of one Leave type a resident is entitled to per Training Year; 0 means "set by the hospital: do not warn". */
+export interface LeaveEntitlement {
+  type: string;
+  days: number;
+  /** Where the figure comes from (the Preset's citation); empty once the department edits it. */
+  source: string;
+}
 export interface DayOffRequestRecord { id: string; doctorId: string; date: ISODate; status: 'pending' | 'approved' | 'declined'; note?: string; createdAt: string }
 export type PreferenceRecord = Preference & { id: string };
 
@@ -77,9 +84,15 @@ export interface DepartmentRecord {
   /** First month this department schedules in the app; months before it come from the Opening Balance or imports. */
   firstMonth: MonthKey | null;
   leaves: LeaveRecord[];
+  /**
+   * The department's own, editable Leave entitlements (plan 018c finding 13),
+   * seeded from the Preset. Optional only for documents saved before it
+   * existed: loading seeds a missing list from the record's Preset.
+   */
+  leaveEntitlements?: LeaveEntitlement[];
   dayOffRequests: DayOffRequestRecord[];
-  /** Maximum approved Day-off Requests per doctor per month. Default 2. */
-  requestCapPerMonth: number;
+  /** Maximum approved Day-off Requests per doctor per month. Default 2; null means no cap. */
+  requestCapPerMonth: number | null;
   preferences: PreferenceRecord[];
   /** Calls from before the app was used: the Opening Balance and imported history. */
   history: Call[];

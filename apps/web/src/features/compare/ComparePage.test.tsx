@@ -311,6 +311,52 @@ describe('ComparePage', () => {
     expect({ ...recordOf(id), months: undefined }).toEqual({ ...before, months: undefined });
   });
 
+  it('changing month drops the engine result, so "Use as Draft" cannot write it into the new month', async () => {
+    const id = await setupStore();
+    // May is published too, so both months are eligible for comparison.
+    const MAY_CALLS: Call[] = [call('c2', '2026-05-04', 'cons')];
+    useAppStore.getState().updateRecord(id, (r) => ({
+      ...r,
+      months: {
+        ...r.months,
+        [MAY]: { month: MAY, draft: MAY_CALLS, pinned: [], revisions: [{ number: 0, publishedAt: '2026-05-01T10:00:00.000Z', calls: MAY_CALLS, changes: [] }] },
+      },
+    }));
+    const router = renderCompare();
+    await runEngine();
+    expect(screen.getByTestId('compare-use-draft')).toBeTruthy();
+
+    await router.navigate(`/compare/${MAY}`);
+    await waitFor(() => expect(screen.getByTestId('compare-month-title').textContent).toBe('May 2026'));
+    await screen.findByTestId('compare-table');
+    // April's engine run belongs to April: May starts with an empty engine column.
+    expect(screen.queryByTestId('compare-engine-meta')).toBeNull();
+    expect(screen.queryByTestId('compare-use-draft')).toBeNull();
+    expect(screen.queryByTestId('compare-differences')).toBeNull();
+    expect(screen.getByTestId('compare-engine-empty').textContent).toBe('—');
+    expect(recordOf(id).months[MAY]!.draft).toEqual(MAY_CALLS);
+  });
+
+  it('"Use as Draft" refuses Calls whose dates are outside the shown month', async () => {
+    const id = await setupStore();
+    const before = structuredClone(recordOf(id));
+    // An engine answer that strays outside April must never become April's Draft.
+    const stray: Call[] = [...ENGINE_CALLS, call('j2', '2026-05-01', 'ward')];
+    setEngineForTests(
+      fakeEngine({
+        generate: async () => ({ ...generated(), calls: stray }),
+        validate: async (input) => (input.calls === stray ? ENGINE_RESULT : REAL_RESULT),
+      }),
+    );
+    renderCompare();
+    await runEngine();
+    fireEvent.click(screen.getByTestId('compare-use-draft'));
+    fireEvent.click(screen.getByTestId('compare-use-draft-confirm'));
+
+    expect((await screen.findByTestId('compare-use-draft-refused')).textContent).toContain('outside April 2026');
+    expect(recordOf(id)).toEqual(before);
+  });
+
   it('the Rota page links to Compare for published months only', async () => {
     await setupStore();
     const router = createMemoryRouter(routes, { initialEntries: ['/rota/2026-04'] });

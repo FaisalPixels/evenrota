@@ -5,6 +5,7 @@ import { clear } from 'idb-keyval';
 import { routes } from '../../routes';
 import { useAppStore } from '../../state/store';
 import { addSaudiHolidays } from './holidays';
+import { monthInput } from '../../state/selectors';
 import type { DepartmentRecord, DayOffRequestRecord, LeaveRecord, PreferenceRecord } from '../../state/types';
 
 const MONTH = '2026-04';
@@ -165,6 +166,19 @@ describe('Inputs removal and persistence', () => {
     expect(((await screen.findByTestId('request-cap')) as HTMLInputElement).value).toBe('0');
   });
 
+  it('clearing the request cap means no cap, not 0, and survives a reload', async () => {
+    await clickTab('Deadlines');
+    const cap = (await screen.findByTestId('request-cap')) as HTMLInputElement;
+    expect(cap.value).toBe('2');
+    fireEvent.change(cap, { target: { value: '' } });
+    fireEvent.blur(cap);
+    await waitFor(() => expect(storedRecord().requestCapPerMonth).toBeNull());
+    await reload();
+    expect(storedRecord().requestCapPerMonth).toBeNull();
+    await clickTab('Deadlines');
+    expect(((await screen.findByTestId('request-cap')) as HTMLInputElement).value).toBe('');
+  });
+
   it('accepts Arabic-Indic digits in the cap and keeps what was typed on screen', async () => {
     await clickTab('Deadlines');
     const cap = (await screen.findByTestId('request-cap')) as HTMLInputElement;
@@ -186,6 +200,30 @@ describe('Inputs removal and persistence', () => {
     expect(storedRecord().requestCapPerMonth).toBe(0);
   });
 
+  it('edits a Leave entitlement per department, and the balances use it (plan 018c finding 13)', async () => {
+    await clickTab('Leave');
+    fireEvent.click(screen.getByRole('button', { name: 'Balances' }));
+    const annual = (await screen.findByLabelText('Annual days per Training Year')) as HTMLInputElement;
+    expect(annual.value).toBe('28');
+    fireEvent.change(annual, { target: { value: '40' } });
+    fireEvent.blur(annual);
+    await waitFor(() => expect(storedRecord().leaveEntitlements!.find((e) => e.type === 'annual')!.days).toBe(40));
+    // A zero saves as 0 ("set by the hospital: do not warn"), not as the Preset value.
+    const conference = screen.getByLabelText('Conference days per Training Year') as HTMLInputElement;
+    fireEvent.change(conference, { target: { value: '0' } });
+    fireEvent.blur(conference);
+    await waitFor(() => expect(storedRecord().leaveEntitlements!.find((e) => e.type === 'conference')!.days).toBe(0));
+    await reload();
+    expect(storedRecord().leaveEntitlements!.find((e) => e.type === 'annual')).toMatchObject({ days: 40 });
+
+    // The default new Leave is 1–30 Apr: with the 3 days already taken, 33 of the
+    // edited 40 — within the balance, so no warning (28 would have warned).
+    await clickTab('Leave');
+    fireEvent.click(screen.getByRole('button', { name: 'Add Leave' }));
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.getByRole('row', { name: /Annual 40 33 7/ })).not.toBeNull();
+  });
+
   it('warns about the balance overrun but still saves the Leave', async () => {
     await clickTab('Leave');
     fireEvent.click(screen.getByRole('button', { name: 'Add Leave' }));
@@ -197,6 +235,105 @@ describe('Inputs removal and persistence', () => {
     await waitFor(() => expect(storedRecord().leaves).toHaveLength(3));
     await reload();
     expect(storedRecord().leaves).toHaveLength(3);
+  });
+
+  it('a new Preference saved before a date is chosen is blocked with a field error, never stored blank', async () => {
+    await clickTab('Preferences');
+    fireEvent.click(screen.getByRole('button', { name: 'Add preference' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    const dateInput = screen.getByLabelText('Date');
+    expect(dateInput.getAttribute('aria-invalid')).toBe('true');
+    expect(screen.getByText('Enter a valid date.')).not.toBeNull();
+    // Nothing new was stored, and the tab still renders the existing Preference.
+    expect(storedRecord().preferences).toEqual([PREFERENCE]);
+    await reload();
+    await clickTab('Preferences');
+    expect(storedRecord().preferences).toEqual([PREFERENCE]);
+    expect(screen.getByRole('row', { name: /Resident One/ })).not.toBeNull();
+  });
+
+  it('"avoid a weekday" saves the chosen weekday, not Sunday, and hands it to the engine (plan 018c finding 9)', async () => {
+    await clickTab('Preferences');
+    fireEvent.click(screen.getByRole('button', { name: 'Add preference' }));
+    fireEvent.change(screen.getByLabelText('Kind'), { target: { value: 'avoid-weekday' } });
+    fireEvent.change(screen.getByLabelText('Weekday'), { target: { value: '5' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(storedRecord().preferences).toHaveLength(2));
+    const saved = storedRecord().preferences.find((p) => p.kind === 'avoid-weekday')!;
+    expect(saved).toMatchObject({ doctorId: 'dr-1', kind: 'avoid-weekday', weekday: 5 });
+    expect(screen.getByRole('row', { name: /Avoid a weekday Friday/ })).not.toBeNull();
+    await reload();
+    expect(monthInput(storedRecord(), MONTH).preferences).toContainEqual({ doctorId: 'dr-1', kind: 'avoid-weekday', weekday: 5, weight: 2 });
+  });
+
+  it('a stored Preference with a blank date shows as invalid with Delete, and the tab never crashes', async () => {
+    const id = useAppStore.getState().state.activeDepartmentId!;
+    useAppStore.getState().updateRecord(id, (r) => ({
+      ...r,
+      preferences: [...r.preferences, { id: 'bad', doctorId: 'dr-1', kind: 'want-date', date: '' }],
+    }));
+    await clickTab('Preferences');
+    const row = screen.getByRole('row', { name: /Invalid date/ });
+    fireEvent.click(within(row).getByRole('button', { name: 'Delete' }));
+    await waitFor(() => expect(storedRecord().preferences).toEqual([PREFERENCE]));
+  });
+
+  it('clearing From while editing a resident’s Leave shows a field error and never crashes', async () => {
+    await clickTab('Leave');
+    const row = screen.getByRole('row', { name: /1 Apr/ });
+    fireEvent.click(within(row).getByRole('button', { name: 'Edit' }));
+    fireEvent.change(screen.getByLabelText('From'), { target: { value: '' } });
+    expect(screen.getByLabelText('From').getAttribute('aria-invalid')).toBe('true');
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    // The stored Leave is untouched.
+    expect(storedRecord().leaves.find((l) => l.id === 'l1')).toEqual(LEAVE_1);
+    expect(screen.getByText('Enter a valid date.')).not.toBeNull();
+  });
+
+  it('a consultant’s Leave cannot be saved with a blank From, so it never becomes Leave from the beginning of time', async () => {
+    await clickTab('Leave');
+    const row = screen.getByRole('row', { name: /Consultant One/ });
+    fireEvent.click(within(row).getByRole('button', { name: 'Edit' }));
+    fireEvent.change(screen.getByLabelText('From'), { target: { value: '' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(storedRecord().leaves.find((l) => l.id === 'l2')).toEqual(LEAVE_2);
+    // From after To is blocked too.
+    fireEvent.change(screen.getByLabelText('From'), { target: { value: '2026-04-12' } });
+    fireEvent.change(screen.getByLabelText('To'), { target: { value: '2026-04-11' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(screen.getByText('The end date must be on or after the start date.')).not.toBeNull();
+    expect(storedRecord().leaves.find((l) => l.id === 'l2')).toEqual(LEAVE_2);
+  });
+
+  it('a stored Leave with a blank date shows as invalid with Delete, in the list and the balances', async () => {
+    const id = useAppStore.getState().state.activeDepartmentId!;
+    useAppStore.getState().updateRecord(id, (r) => ({
+      ...r,
+      leaves: [...r.leaves, { id: 'bad', doctorId: 'dr-1', from: '', to: '2026-04-20', type: 'annual' }],
+    }));
+    await clickTab('Leave');
+    fireEvent.click(screen.getByRole('button', { name: 'Balances' }));
+    expect(await screen.findByText(/Balances for the Training Year/)).not.toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Leaves' }));
+    const row = screen.getByRole('row', { name: /Invalid date/ });
+    fireEvent.click(within(row).getByRole('button', { name: 'Delete' }));
+    await waitFor(() => expect(storedRecord().leaves.map((l) => l.id)).toEqual(['l1', 'l2']));
+  });
+
+  it('saves a Holiday edit to that Holiday even after another row is deleted meanwhile (plan 018c finding 15)', async () => {
+    await clickTab('Holidays');
+    fireEvent.click(within(screen.getByRole('row', { name: /National Day/ })).getByRole('button', { name: 'Edit' }));
+    fireEvent.change(screen.getByLabelText('To'), { target: { value: '2026-09-24' } });
+    // While the form is open, delete a row stored before it.
+    fireEvent.click(within(screen.getByRole('row', { name: /Founding Day/ })).getByRole('button', { name: 'Delete' }));
+    await waitFor(() => expect(storedRecord().department.holidays).toHaveLength(3));
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(storedRecord().department.holidays.find((h) => h.name === 'National Day')!.to).toBe('2026-09-24'));
+    expect(storedRecord().department.holidays).toEqual([
+      { name: 'National Day', from: '2026-09-23', to: '2026-09-24' },
+      { name: 'Eid al-Fitr', from: '2026-03-20', to: '2026-03-22' },
+      { name: 'Eid al-Adha', from: '2026-05-26', to: '2026-05-29' },
+    ]);
   });
 
   it('drops the estimate key when an estimated holiday is moved, and keeps the badge off', async () => {

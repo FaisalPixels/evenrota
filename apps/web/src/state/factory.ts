@@ -6,7 +6,13 @@
 import { genericPreset, saudiScfhsPreset } from '@rota/engine';
 import type { MonthKey } from '@rota/engine';
 import { SCHEMA_VERSION } from './types';
-import type { AppState, DepartmentRecord, MonthRecord } from './types';
+import type { AppState, DepartmentRecord, LeaveEntitlement, MonthRecord } from './types';
+
+/** The Preset's Leave entitlements, copied: the starting values a department then edits. */
+export function presetLeaveEntitlements(presetId: string): LeaveEntitlement[] {
+  const preset = presetId === 'saudi-scfhs' ? saudiScfhsPreset() : genericPreset();
+  return preset.leaveEntitlements.map((e) => ({ type: e.type, days: e.days, source: e.source }));
+}
 
 /**
  * Defaults for every DepartmentRecord field except `department` and
@@ -58,6 +64,7 @@ export function newDepartmentRecord(name: string, presetId: 'saudi-scfhs' | 'gen
     },
     presetId,
     ...defaultDepartmentRecordFields(name),
+    leaveEntitlements: presetLeaveEntitlements(presetId),
   };
 }
 

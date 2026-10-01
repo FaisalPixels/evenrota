@@ -18,9 +18,10 @@ export function approvedCount(record: DepartmentRecord, doctorId: string, month:
 
 /**
  * Whether the request may be approved under the department's monthly cap.
- * Cap 0 means zero requests can be approved.
+ * Cap 0 means zero requests can be approved; no cap (null) never blocks.
  */
 export function canApprove(record: DepartmentRecord, request: DayOffRequestRecord): { ok: boolean; reason?: 'cap' } {
+  if (record.requestCapPerMonth === null) return { ok: true };
   const next = approvedCount(record, request.doctorId, monthOf(request.date)) + 1;
   return next > record.requestCapPerMonth ? { ok: false, reason: 'cap' } : { ok: true };
 }

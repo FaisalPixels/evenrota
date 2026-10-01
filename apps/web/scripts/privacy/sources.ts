@@ -31,6 +31,28 @@ export class MissingInputsError extends Error {
   }
 }
 
+/**
+ * The owner's real files are on this machine but the git-ignored fixture
+ * mapping is not (plan 018c finding 4). Every name only the mapping knows
+ * would be missed, so the scan must not run — never a silent pass.
+ */
+export class MissingMappingError extends Error {
+  constructor(readonly path: string) {
+    super(`the private fixture mapping is missing: ${MAPPING_RELATIVE}`);
+  }
+}
+
+/** Where the owner's files live: ~/Downloads (ROTA_PRIVACY_DOWNLOADS overrides it for the gate's own tests). */
+export function defaultDownloadsDir(): string {
+  return process.env.ROTA_PRIVACY_DOWNLOADS ?? join(homedir(), 'Downloads');
+}
+
+/** The git-ignored mapping in this checkout (ROTA_PRIVACY_MAPPING overrides it for the gate's own tests). */
+export function defaultMappingPath(): string {
+  // sources.ts sits four levels below the repo root (apps/web/scripts/privacy).
+  return process.env.ROTA_PRIVACY_MAPPING ?? fileURLToPath(new URL(`../../../../${MAPPING_RELATIVE}`, import.meta.url));
+}
+
 /** Counts for the one-line provenance note; never values. */
 export interface DictionaryProvenance {
   xlsxNames: number;
@@ -144,10 +166,7 @@ interface MappingModule {
   aliasBySpelling?: Record<string, string>;
 }
 
-async function loadMapping(): Promise<MappingModule | null> {
-  // sources.ts sits four levels below the repo root (apps/web/scripts/privacy).
-  const mappingPath = fileURLToPath(new URL(`../../../../${MAPPING_RELATIVE}`, import.meta.url));
-  if (!existsSync(mappingPath)) return null;
+async function loadMapping(mappingPath: string): Promise<MappingModule> {
   // Runtime-selected module: the git-ignored mapping exists only on the
   // owner's machine, so a static import would break portable runs.
   return (await import(mappingPath)) as MappingModule;
@@ -157,10 +176,17 @@ export type DictionaryWithProvenance = Dictionary & { provenance: DictionaryProv
 
 class ExtractionError extends Error {}
 
-export async function buildDictionary(downloadsDir = join(homedir(), 'Downloads')): Promise<DictionaryWithProvenance> {
+/**
+ * Without the owner's files (any machine but the owner's) this throws
+ * MissingInputsError — the gate cannot run there, as before. With them, the
+ * fixture mapping is required too: MissingMappingError, checked before any
+ * file is read.
+ */
+export async function buildDictionary(downloadsDir = defaultDownloadsDir(), mappingPath = defaultMappingPath()): Promise<DictionaryWithProvenance> {
   const paths = OWNER_FILES.map((name) => join(downloadsDir, name));
   const missing = paths.filter((path) => !existsSync(path));
   if (missing.length > 0) throw new MissingInputsError(missing);
+  if (!existsSync(mappingPath)) throw new MissingMappingError(mappingPath);
 
   const rawNames: string[] = [];
   const rawPhones: string[] = [];
@@ -179,12 +205,10 @@ export async function buildDictionary(downloadsDir = join(homedir(), 'Downloads'
     rawPhones.push(...extracted.phones);
   }
 
-  const mapping = await loadMapping();
-  const mappingNames = mapping ? Object.values(mapping.realNameByDoctorId) : [];
-  if (mapping) {
-    rawNames.push(...mappingNames, ...Object.keys(mapping.aliasBySpelling ?? {}));
-  }
-  const oldIds = mapping ? Object.keys(mapping.idSubstitutions) : [];
+  const mapping = await loadMapping(mappingPath);
+  const mappingNames = Object.values(mapping.realNameByDoctorId);
+  rawNames.push(...mappingNames, ...Object.keys(mapping.aliasBySpelling ?? {}));
+  const oldIds = Object.keys(mapping.idSubstitutions);
 
   const names = buildNameEntries(rawNames);
   const phones = buildPhoneEntries(rawPhones);
@@ -192,7 +216,8 @@ export async function buildDictionary(downloadsDir = join(homedir(), 'Downloads'
 
   // How much the PDF sources add that the XLSX and the mapping do not have
   // (expected: signatures and similar). Counts only, never values.
-  const keysOf = (raw: string[]): Set<string> => new Set(buildNameEntries(raw).map((entry) => entry.key));
+  // Real names only: the derived surname and "Surname, Given" forms are not extra people.
+  const keysOf = (raw: string[]): Set<string> => new Set(buildNameEntries(raw).filter((entry) => !entry.derived).map((entry) => entry.key));
   const xlsxKeys = keysOf(xlsxNames);
   const mappingKeys = keysOf(mappingNames);
   const pdfOnlyNames = [...keysOf(pdfNames)].filter((key) => !xlsxKeys.has(key) && !mappingKeys.has(key)).length;
@@ -208,7 +233,7 @@ export async function buildDictionary(downloadsDir = join(homedir(), 'Downloads'
       mappingNames: mappingNames.length,
       phones: phones.length,
       ids: ids.length,
-      mappingPresent: mapping !== null,
+      mappingPresent: true,
     },
   };
 }

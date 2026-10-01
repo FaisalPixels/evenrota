@@ -1,7 +1,8 @@
-import { expect, type Page, test } from '@playwright/test';
+import { expect, type BrowserContext, type Page, test } from '@playwright/test';
 import * as fs from 'node:fs/promises';
 import * as os from 'node:os';
 import * as path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { makeRotaXlsx } from './fixtures/make-rota-xlsx';
 import { seedSample, waitForSaved } from './helpers/seed';
 import type { AppState } from '../src/state/types';
@@ -9,12 +10,16 @@ import type { AppState } from '../src/state/types';
 /**
  * Plan 015, Step 2: the cross-cutting guarantees (spec §1–§2, §7).
  *
- * - No network beyond the app's own bundled assets, recorded across load,
- *   generate, import and export.
- * - Offline generation recorded cold (first use) and warmed separately; a
- *   warmed pass never stands in for a first-use claim.
+ * - No network beyond the app's own built assets, recorded across load,
+ *   generate, import and export — from the page, the context (workers
+ *   included) and WebSockets — and no service worker ever registers.
+ * - Offline generation on first use once the app has loaded online (the
+ *   engine is pre-warmed at start), after one online generation, and a failed
+ *   engine load retried without a reload.
  * - The persisted model and backups carry no patient-data concepts — checked
- *   field-aware over the stored document's keys, never by grepping page text.
+ *   over the stored document's keys AND every stored string value (notes
+ *   included), plus localStorage and sessionStorage; never by grepping page
+ *   text. The backup also restores.
  * - Hygiene: the ?debugBackup=1 publish-dialog diagnostic is gone, and an
  *   imported rota creates no phantom Doctors.
  *
@@ -22,11 +27,70 @@ import type { AppState } from '../src/state/types';
  * re-implements that scanner.
  */
 
-const BASE = 'http://localhost:4173';
+/** The app's origin, from the configured baseURL, so the suite runs on any port. */
+function appOrigin(): string {
+  const baseURL = test.info().project.use.baseURL;
+  if (!baseURL) throw new Error('the Playwright config must set use.baseURL');
+  return new URL(baseURL).origin;
+}
 
-/** Only the app's own bundled assets plus blob/data URLs may ever be requested. */
-function outsideAssets(requests: string[]): string[] {
-  return requests.filter((url) => !(url.startsWith(`${BASE}/`) || url.startsWith('blob:') || url.startsWith('data:')));
+/** Every file the build produced (`dist/`), as URL paths: the only same-origin files the app may fetch. */
+async function builtAssetPaths(): Promise<Set<string>> {
+  const dist = fileURLToPath(new URL('../dist/', import.meta.url));
+  const paths = new Set<string>();
+  async function walk(dir: string, prefix: string): Promise<void> {
+    for (const entry of await fs.readdir(dir, { withFileTypes: true })) {
+      if (entry.isDirectory()) await walk(path.join(dir, entry.name), `${prefix}${entry.name}/`);
+      else paths.add(`/${prefix}${entry.name}`);
+    }
+  }
+  await walk(dist, '');
+  return paths;
+}
+
+/** The app's own routes: a same-origin page load must be one of these (the server answers each with index.html). */
+const APP_ROUTE = /^\/(setup|settings|settings\/diagnostics|(inputs|rota|fairness|compare)\/\d{4}-\d{2})?$/;
+
+interface SeenRequest {
+  url: string;
+  type: string;
+}
+
+/**
+ * Requests outside the app: anything not same-origin (blob: and data: aside),
+ * a same-origin file the build did not produce, or a page load that is not
+ * one of the app's routes.
+ */
+function outsideAssets(requests: SeenRequest[], built: Set<string>): string[] {
+  const origin = appOrigin();
+  return requests
+    .filter(({ url, type }) => {
+      if (url.startsWith('blob:') || url.startsWith('data:')) return false;
+      if (!url.startsWith(`${origin}/`)) return true;
+      const pathname = decodeURIComponent(new URL(url).pathname);
+      if (type === 'document') return !APP_ROUTE.test(pathname);
+      return !built.has(pathname);
+    })
+    .map(({ url }) => url);
+}
+
+/** Records every request the page and its context (workers included) make, every WebSocket and every service worker. */
+function recordNetwork(page: Page, context: BrowserContext) {
+  const requests: SeenRequest[] = [];
+  const seen = new Set<string>();
+  const record = (url: string, type: string) => {
+    const key = `${type} ${url}`;
+    if (seen.has(key)) return;
+    seen.add(key);
+    requests.push({ url, type });
+  };
+  page.on('request', (request) => record(request.url(), request.resourceType()));
+  context.on('request', (request) => record(request.url(), request.resourceType()));
+  const sockets: string[] = [];
+  page.on('websocket', (socket) => sockets.push(socket.url()));
+  const serviceWorkers: string[] = [];
+  context.on('serviceworker', (worker) => serviceWorkers.push(worker.url()));
+  return { requests, sockets, serviceWorkers };
 }
 
 /** Reads the persisted app document straight out of the browser's IndexedDB. */
@@ -71,10 +135,11 @@ function collectKeys(value: unknown, into: string[] = []): string[] {
 }
 
 test.describe('guarantees: no network beyond the app', () => {
-  test("load, generate, import and export request only the app's own assets", async ({ page }) => {
+  test("load, generate, import and export request only the app's own assets", async ({ page, context }) => {
     test.setTimeout(300_000);
-    const requests: string[] = [];
-    page.on('request', (request) => requests.push(request.url()));
+    const built = await builtAssetPaths();
+    expect(built.has('/index.html')).toBe(true);
+    const { requests, sockets, serviceWorkers } = recordNetwork(page, context);
 
     // Load + generate.
     await seedSample(page);
@@ -113,35 +178,59 @@ test.describe('guarantees: no network beyond the app', () => {
     await page.getByRole('button', { name: 'Confirm import' }).click();
     await expect(page.getByText('The import was applied.')).toBeVisible();
 
-    const outside = outsideAssets(requests);
+    const outside = outsideAssets(requests, built);
     expect(outside, "requests beyond the app's own assets").toEqual([]);
+    // The engine's worker and WebAssembly were among them, and came from the build.
+    expect(requests.some(({ url }) => /\/assets\/engine\.worker-[^/]+\.js$/.test(url))).toBe(true);
+    expect(requests.some(({ url }) => /\/assets\/highs-[^/]+\.wasm$/.test(url))).toBe(true);
+    expect(sockets, 'WebSockets opened').toEqual([]);
+    expect(serviceWorkers, 'service workers started').toEqual([]);
+    expect(context.serviceWorkers()).toEqual([]);
+    expect(await page.evaluate(async () => (await navigator.serviceWorker?.getRegistrations?.())?.length ?? 0)).toBe(0);
+  });
+
+  test('the request filter rejects other origins, unbuilt same-origin files and unknown page loads', async () => {
+    const origin = appOrigin();
+    const built = new Set(['/index.html', '/assets/app.js']);
+    expect(
+      outsideAssets(
+        [
+          { url: `${origin}/assets/app.js`, type: 'script' },
+          { url: `${origin}/rota/2026-04`, type: 'document' },
+          { url: 'blob:whatever', type: 'other' },
+          { url: `${origin}/api/telemetry`, type: 'fetch' },
+          { url: `${origin}/collect`, type: 'document' },
+          { url: 'https://cdn.example.invalid/lib.js', type: 'script' },
+        ],
+        built,
+      ),
+    ).toEqual([`${origin}/api/telemetry`, `${origin}/collect`, 'https://cdn.example.invalid/lib.js']);
   });
 });
 
 test.describe('guarantees: offline', () => {
-  test('offline generation, cold (first use): records the observed state (documented gap G2)', async ({ page, context }) => {
+  test('offline generation on first use, once the app has loaded online (pre-warmed engine, gap G2)', async ({ page, context }) => {
     test.setTimeout(180_000);
     await seedSample(page);
+    // The app pre-warms the engine soon after it starts: the worker spawns and
+    // the solver's WebAssembly loads while the network is still there.
+    await expect(page.locator('html')).toHaveAttribute('data-engine', 'ready', { timeout: 60_000 });
     await context.setOffline(true);
+    // First use: nothing has been generated in this page yet.
     await page.getByTestId('generate').click();
-    let coldOk = true;
-    try {
-      await waitGenerated(page);
-    } catch {
-      coldOk = false;
-    }
-    // OBSERVED RESULT (recorded per the planner directive; checklist gap G2):
-    // cold first-use offline generation FAILS — the WASM is fetched on the
-    // first solve, not during the initial load, so the solver cannot start
-    // offline. The pin keeps the record honest: if the behaviour ever
-    // changes, this test fails and the checklist's offline record flips.
-    console.info(`[offline] cold first-use generation succeeded: ${coldOk}`);
-    expect(coldOk, 'cold first-use offline generation — the recorded gap G2; flip this pin together with the checklist if the behaviour changes').toBe(false);
-    // Recovery: a fresh page. The failed attempt leaves the worker with a
-    // rejected WASM loader (solver.ts caches `loaded` even on rejection), so
-    // the same page cannot recover; a reload replaces it.
-    await context.setOffline(false);
-    await page.reload();
+    await waitGenerated(page);
+  });
+
+  test('a failed engine load is retried by the next Generate, with no reload', async ({ page, context }) => {
+    test.setTimeout(180_000);
+    // The solver's WebAssembly cannot load at first (as when the network drops).
+    await context.route(/\.wasm(\?|$)/, (route) => route.abort());
+    await seedSample(page);
+    await expect(page.locator('html')).toHaveAttribute('data-engine', 'error', { timeout: 60_000 });
+    await page.getByTestId('generate').click();
+    await expect(page.getByTestId('generate-error')).toBeVisible({ timeout: 60_000 });
+    // The network is back: the same page, the same worker, and Generate now works.
+    await context.unroute(/\.wasm(\?|$)/);
     await page.getByTestId('generate').click();
     await waitGenerated(page);
   });
@@ -191,10 +280,36 @@ test.describe('guarantees: offline', () => {
   });
 });
 
+/** Every string value in a document, at every level. */
+function collectStrings(value: unknown, into: string[] = []): string[] {
+  if (typeof value === 'string') into.push(value);
+  else if (Array.isArray(value)) for (const item of value) collectStrings(item, into);
+  else if (value !== null && typeof value === 'object') for (const nested of Object.values(value)) collectStrings(nested, into);
+  return into;
+}
+
+/** Patient-data concepts, as a field name or anywhere in a stored value. */
+const PATIENT_CONCEPT = /patient|diagnos|\bmrn\b|medical.?record|prescri|allerg|encounter|admission|clinical.?note|\bbed\s?\d|\bward\s?round/i;
+
+/** Both Web Storage areas, keys and values. */
+async function readWebStorage(page: Page): Promise<string[]> {
+  return page.evaluate(() =>
+    [localStorage, sessionStorage].flatMap((store) => Object.keys(store).flatMap((key) => [key, store.getItem(key) ?? ''])),
+  );
+}
+
 test.describe('guarantees: local data and no patient fields', () => {
-  test('storage persists, reloads, restores, and no stored field is a patient-data concept', async ({ page }) => {
+  test('storage persists, reloads and restores, and nothing stored is a patient-data concept', async ({ page }) => {
     test.setTimeout(180_000);
     await seedSample(page);
+    // A free-text note is where patient data could slip in: store one, so the value scan covers notes.
+    await page.goto('/inputs/2026-04');
+    await page.getByRole('tab', { name: 'Day-off Requests' }).click();
+    await page.getByRole('button', { name: 'Add request' }).click();
+    await page.getByLabel('Date').fill('2026-04-21');
+    await page.getByLabel('Note').fill('Family wedding');
+    await page.getByRole('button', { name: 'Save' }).click();
+    await expect(page.getByText('Family wedding')).toBeVisible();
     await waitForSaved(page);
     await page.reload();
     await page.goto('/');
@@ -203,7 +318,8 @@ test.describe('guarantees: local data and no patient fields', () => {
     // A manual backup is the whole document; its field names are the model.
     await page.goto('/settings');
     const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Download backup' }).click()]);
-    const backup = JSON.parse(await fs.readFile(await download.path(), 'utf8')) as Record<string, unknown>;
+    const backupPath = await download.path();
+    const backup = JSON.parse(await fs.readFile(backupPath, 'utf8')) as Record<string, unknown>;
     expect(backup['app']).toBe('rota');
     const state = backup['state'] as AppState;
     expect(state.departments.length).toBeGreaterThan(0);
@@ -215,9 +331,20 @@ test.describe('guarantees: local data and no patient fields', () => {
     expect(keys).toContain('departments');
     expect(keys).toContain('doctors');
     expect(keys).toContain('months');
-    const concept = /patient|diagnos|mrn|medical.?record|prescri|allerg|encounter|admission|clinical.?note/i;
-    const offenders = [...new Set(keys.filter((key) => concept.test(key)))];
+    expect(keys).toContain('note');
+    const offenders = [...new Set(keys.filter((key) => PATIENT_CONCEPT.test(key)))];
     expect(offenders, 'patient-data concepts in the stored model').toEqual([]);
+
+    // Value-aware check: every stored string — names, notes, sources — in the
+    // backup and in IndexedDB itself, and everything in Web Storage.
+    const stored = await readStoredState(page);
+    const values = [...collectStrings(backup), ...collectStrings(stored)];
+    expect(values).toContain('Family wedding');
+    const valueOffenders = [...new Set(values.filter((value) => PATIENT_CONCEPT.test(value)))];
+    expect(valueOffenders, 'patient-data concepts in stored values').toEqual([]);
+    const webStorage = await readWebStorage(page);
+    expect(webStorage.filter((entry) => PATIENT_CONCEPT.test(entry)), 'patient-data concepts in Web Storage').toEqual([]);
+    expect(PATIENT_CONCEPT.test('MRN 004512'), 'the concept check itself').toBe(true);
 
     // Gate c: date-only fields persist as ISO calendar strings, never instants.
     const sample = state.departments.find((r) => r.department.name === 'Sample department');
@@ -228,6 +355,25 @@ test.describe('guarantees: local data and no patient fields', () => {
       expect(leave.from).toMatch(/^\d{4}-\d{2}-\d{2}$/);
       expect(leave.to).toMatch(/^\d{4}-\d{2}-\d{2}$/);
     }
+
+    // Restore: delete the department, restore the backup, and it is all back.
+    await page.goto('/');
+    await page.getByRole('button', { name: 'Delete' }).first().click();
+    await page.getByLabel('Department name').fill('Sample department');
+    await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click();
+    await expect(page.getByRole('main').getByText('Sample department', { exact: true })).toHaveCount(0);
+    await waitForSaved(page);
+    await page.goto('/settings');
+    await page.getByLabel('Backup file').setInputFiles(backupPath);
+    await page.getByRole('dialog').getByRole('button', { name: 'Restore' }).click();
+    await waitForSaved(page);
+    await page.reload();
+    await page.goto('/');
+    await expect(page.getByRole('main').getByText('Sample department', { exact: true })).toBeVisible();
+    const restored = (await readStoredState(page)).departments.find((r) => r.department.name === 'Sample department');
+    expect(restored?.dayOffRequests.map((r) => r.note)).toContain('Family wedding');
+    expect(restored?.department.doctors).toEqual(sample.department.doctors);
+    expect(Object.keys(restored?.months ?? {})).toEqual(Object.keys(sample.months));
   });
 });
 
