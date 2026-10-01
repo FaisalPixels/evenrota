@@ -405,7 +405,7 @@ async function runJourney({ page }: { page: Page }): Promise<void> {
   expect(firstMonth.revisions[0]!.calls).toHaveLength(ids.size * DAYS);
   expect(firstMonth.revisions[0]!.changes).toEqual([]);
   expect(firstMonth.pinned).toEqual([]);
-  await expect(page.getByTestId('published-badge')).toContainText(new RegExp(`^Published · Published · `));
+  await expect(page.getByTestId('published-badge')).toContainText(/^Published · \d{1,2} [A-Z][a-z]{2} \d{4}$/);
   await expect(page.getByTestId('make-changes')).toBeVisible();
   await expect(page.getByTestId('generate')).toHaveCount(0);
   await waitForSaved(page);

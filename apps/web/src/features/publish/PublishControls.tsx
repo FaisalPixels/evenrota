@@ -64,7 +64,9 @@ export function PublishControls({ record, month, rota, viewingRevision, onViewRe
         )}
         {published && (
           <Badge variant="ok" data-testid="published-badge">
-            {t('publish.badge', { label: revisionLabel(last!.number), date: new Date(last!.publishedAt).toLocaleDateString() })}
+            {last!.number === 0
+              ? t('publish.badge.first', { date: publishedDateLabel(last!.publishedAt) })
+              : t('publish.badge', { label: revisionLabel(last!.number), date: publishedDateLabel(last!.publishedAt) })}
           </Badge>
         )}
         {published && !rota.editing && (
@@ -120,3 +122,16 @@ export function PublishControls({ record, month, rota, viewingRevision, onViewRe
   );
 }
 
+const MONTH_KEYS = [
+  'month.january', 'month.february', 'month.march', 'month.april', 'month.may', 'month.june',
+  'month.july', 'month.august', 'month.september', 'month.october', 'month.november', 'month.december',
+] as const;
+
+/**
+ * "1 Oct 2026": the day a Revision was published on the Scheduler's own
+ * clock, day first, never the browser's US-style default.
+ */
+export function publishedDateLabel(publishedAt: string): string {
+  const d = new Date(publishedAt);
+  return `${d.getDate()} ${t(MONTH_KEYS[d.getMonth()]!).slice(0, 3)} ${d.getFullYear()}`;
+}

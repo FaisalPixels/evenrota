@@ -729,6 +729,7 @@ export const en = {
   'publish.dialog.nobody': 'nobody',
   'publish.dialog.confirm': 'Publish',
   'publish.badge': 'Published · {label} · {date}',
+  'publish.badge.first': 'Published · {date}',
   'publish.makeChanges': 'Make changes',
   'publish.unpublishedBanner': 'Unpublished changes: {n} Call(s) changed, affecting {names}',
   'publish.changeSummary': '{n} Call(s) changed, affecting {names}',
