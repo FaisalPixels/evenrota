@@ -158,12 +158,73 @@ dialog[open] {
   }
 }
 
+/*
+ * Printing the Rota page gives a clean month: no app frame, toolbar, share,
+ * status or side panels, and the whole grid instead of a scrolling window.
+ * (The PDF export remains the department's official layout.)
+ */
+@page {
+  size: A4 landscape;
+  margin: 10mm;
+}
+
 @media print {
+  :root {
+    color-scheme: light;
+  }
   body {
     background: #ffffff;
+    color: #000000;
   }
-  [data-print='hide'] {
+  [data-print='hide'],
+  [data-testid='share'],
+  [data-testid='rota-status'],
+  [data-testid='breaks-panel'],
+  [data-testid='slot-panel'],
+  [data-testid='generate-error'],
+  [role='note'],
+  div:has(> [data-testid='generate']),
+  div:has(> [data-testid='regenerate']),
+  div:has(> [data-testid='publish']),
+  a[aria-label*='month'] {
     display: none !important;
+  }
+  #root > div {
+    display: block !important;
+    background: #ffffff !important;
+  }
+  main {
+    max-width: none !important;
+    padding: 0 !important;
+  }
+  main a[href^='/inputs/'],
+  main a[href^='/fairness/'] {
+    display: none !important;
+  }
+  div:has(> [data-testid='rota-grid']) {
+    max-height: none !important;
+    overflow: visible !important;
+    box-shadow: none !important;
+  }
+  [data-testid='rota-grid'] {
+    font-size: 10px !important;
+  }
+  [data-testid='rota-grid'] th,
+  [data-testid='rota-grid'] td {
+    position: static !important;
+    padding-block: 0 !important;
+  }
+  [data-testid='rota-grid'] th span.grid {
+    height: 15px !important;
+    font-size: 11px !important;
+  }
+  [data-testid='rota-grid'] button {
+    border-color: #d4d4d4 !important;
+    padding-block: 1px !important;
+    font-size: 10px !important;
+  }
+  .animate-rise {
+    animation: none !important;
   }
 }
 
