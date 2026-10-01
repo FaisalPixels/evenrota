@@ -1,7 +1,9 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router';
+import { validateRota } from '@rota/engine';
 import { routes } from '../../routes';
+import { monthInput } from '../../state/selectors';
 import { useAppStore } from '../../state/store';
 
 function renderSetup(step: string) {
@@ -41,5 +43,40 @@ describe('DepartmentStep', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Next' }));
     expect(await screen.findByRole('heading', { name: 'Teams and consultants' })).not.toBeNull();
+  });
+
+  it('changing the weekend days changes which days count as weekends (plan 018c finding 9)', () => {
+    // A doctor on call on Friday 3 April and Sunday 5 April 2026.
+    useAppStore.getState().updateRecord(activeRecord().department.id, (r) => ({
+      ...r,
+      department: {
+        ...r.department,
+        doctors: [{ id: 'dr-1', name: 'Dr Weekend', gradeId: 'attending' }],
+        slots: [{ id: 'att', name: 'Attending', gradeIds: ['attending'], hours: { weekday: { start: '07:00', hours: 24 } } }],
+      },
+    }));
+    const calls = [
+      { doctorId: 'dr-1', date: '2026-04-03', slotId: 'att' },
+      { doctorId: 'dr-1', date: '2026-04-05', slotId: 'att' },
+    ];
+    const weekendDates = () => {
+      const input = monthInput(activeRecord(), '2026-04');
+      const row = validateRota({ ...input, calls }).fairness.find((f) => f.doctorId === 'dr-1')!;
+      return { days: [...input.department.weekendDays].sort(), weekends: row.weekend };
+    };
+    renderSetup('department');
+    const picker = within(screen.getByRole('group', { name: 'Weekend days' }));
+
+    // The Generic Preset's weekend is Saturday–Sunday: only Sunday 5 April counts.
+    expect(weekendDates()).toEqual({ days: [0, 6], weekends: 1 });
+    // Make it Friday–Saturday: now only Friday 3 April counts.
+    fireEvent.click(picker.getByLabelText('Friday'));
+    fireEvent.click(picker.getByLabelText('Sunday'));
+    expect(weekendDates()).toEqual({ days: [5, 6], weekends: 1 });
+    expect(validateRota({ ...monthInput(activeRecord(), '2026-04'), calls: [calls[1]!] }).fairness[0]!.weekend).toBe(0);
+    // Friday, Saturday and Sunday: both Calls fall in one weekend.
+    fireEvent.click(picker.getByLabelText('Sunday'));
+    expect(weekendDates()).toEqual({ days: [0, 5, 6], weekends: 1 });
+    expect(validateRota({ ...monthInput(activeRecord(), '2026-04'), calls: [calls[0]!] }).fairness[0]!.weekend).toBe(1);
   });
 });

@@ -5,6 +5,7 @@ import { clear } from 'idb-keyval';
 import { routes } from '../../routes';
 import { useAppStore } from '../../state/store';
 import { addSaudiHolidays } from './holidays';
+import { monthInput } from '../../state/selectors';
 import type { DepartmentRecord, DayOffRequestRecord, LeaveRecord, PreferenceRecord } from '../../state/types';
 
 const MONTH = '2026-04';
@@ -249,6 +250,20 @@ describe('Inputs removal and persistence', () => {
     await clickTab('Preferences');
     expect(storedRecord().preferences).toEqual([PREFERENCE]);
     expect(screen.getByRole('row', { name: /Resident One/ })).not.toBeNull();
+  });
+
+  it('"avoid a weekday" saves the chosen weekday, not Sunday, and hands it to the engine (plan 018c finding 9)', async () => {
+    await clickTab('Preferences');
+    fireEvent.click(screen.getByRole('button', { name: 'Add preference' }));
+    fireEvent.change(screen.getByLabelText('Kind'), { target: { value: 'avoid-weekday' } });
+    fireEvent.change(screen.getByLabelText('Weekday'), { target: { value: '5' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(storedRecord().preferences).toHaveLength(2));
+    const saved = storedRecord().preferences.find((p) => p.kind === 'avoid-weekday')!;
+    expect(saved).toMatchObject({ doctorId: 'dr-1', kind: 'avoid-weekday', weekday: 5 });
+    expect(screen.getByRole('row', { name: /Avoid a weekday Friday/ })).not.toBeNull();
+    await reload();
+    expect(monthInput(storedRecord(), MONTH).preferences).toContainEqual({ doctorId: 'dr-1', kind: 'avoid-weekday', weekday: 5, weight: 2 });
   });
 
   it('a stored Preference with a blank date shows as invalid with Delete, and the tab never crashes', async () => {

@@ -41,7 +41,7 @@ Companion documents: the licence inventory lives under
 | — "Year-to-date totals are optional" | Done | `OpeningBalanceStep.tsx` (Totals card) | e2e `opening-balance.spec.ts` (finish without totals) |
 | — "A 'Skip for now' button skips the step and warns that the gap checks and fairness start from zero" | Done | `OpeningBalanceStep.tsx` (skip + banner) | e2e `opening-balance.spec.ts` (skip journey asserts the warning) |
 | "Holidays are named periods … The name stays the same every year … Saudi preset fills in Founding Day … National Day … estimated Eid al-Fitr and Eid al-Adha" | Done | `features/inputs/{HolidaysTab,holidays}.ts`; engine preset holidays | e2e `inputs.spec.ts` (Eid rows marked Estimated; duplicate add adds nothing); unit `holidays.test.ts`; engine holiday-equity tests |
-| "Weekend days are set per department. The Saudi preset uses Friday and Saturday" | Done | `DepartmentStep.tsx` (WeekdayPicker); `presets.ts` | unit `DepartmentStep.test.tsx`; engine preset tests; e2e `journey.spec.ts` (Friday preference respected) |
+| "Weekend days are set per department. The Saudi preset uses Friday and Saturday" | Done | `DepartmentStep.tsx` (WeekdayPicker); `presets.ts` | unit `DepartmentStep.test.tsx` ("changing the weekend days changes which days count as weekends": ticking days in the picker changes `monthInput(…).department.weekendDays` and the validator's weekends worked; plan 018c); engine preset tests; e2e `journey.spec.ts` (Friday preference respected) |
 
 ## 3. Slots and Calls
 
@@ -70,7 +70,7 @@ Companion documents: the licence inventory lives under
 | "Leave Balances apply to residents only. Going over the balance shows a warning and never blocks" | Done | `features/inputs/leaveBalance.ts`, `LeaveTab.tsx` | unit `leaveBalance.test.ts`; e2e `inputs.spec.ts` (balances table) |
 | "Day-off Requests count only once the Scheduler approves them. There is a cap of 2 per doctor per month by default, and a Request Deadline" | Done | `features/inputs/{DayOffRequests,requests}.ts`, `DeadlinesPanel.tsx` | unit `DayOffRequests.test.ts`, `requests.test.ts`; e2e `inputs.spec.ts` (cap + deadline journeys); e2e `journey.spec.ts` (approval respected by generation) |
 | "Fairness carry-over across the Training Year is optional … Holiday equity carries across years" | Done | engine fairness/holiday equity; `OpeningBalanceStep.tsx` totals; `rules.fairness.carryOver` | engine tests; e2e `fairness.spec.ts` (Training Year tab, YTD columns); e2e `opening-balance.spec.ts` |
-| "Preferences are Soft wishes: wanting a date, avoiding a date, or avoiding a weekday" | Done | `features/inputs/PreferencesTab.tsx`; engine preferences rule | unit tests of the tab; e2e `journey.spec.ts` (avoid-Friday preference saved) |
+| "Preferences are Soft wishes: wanting a date, avoiding a date, or avoiding a weekday" | Done | `features/inputs/PreferencesTab.tsx`; engine preferences rule | unit `InputsPage.test.tsx` ("\"avoid a weekday\" saves the chosen weekday, not Sunday…": Friday saved as weekday 5 and passed by `monthInput`); unit `preferences-generate.test.ts` (real solver: the doctor who had a Friday gets none once the Preference is added); e2e `journey.spec.ts` (avoid-Friday preference saved) |
 
 ## 5. Engine
 
@@ -105,7 +105,7 @@ Companion documents: the licence inventory lives under
 | "Autosave" | Done | `state/store.ts` (debounced whole-state save) | e2e `waitForSaved` gate used by every spec; e2e `persistence.spec.ts` |
 | "An automatic backup file on every publish" | Done | `features/publish/PublishDialog.tsx` → `state/backup.ts` | e2e `publish.spec.ts` (backup payload parsed, contains the new Revision); e2e `journey.spec.ts` (both publishes) |
 | "Manual export and import of backups" | Done | `pages/SettingsPage.tsx`, `state/backup.ts` | e2e `persistence.spec.ts`; e2e `journey.spec.ts` (delete → restore returns Calls + "1st revise") |
-| "The header shows when the last backup was taken" | Done | `App.tsx` (header text from `lastBackupAt`) | unit `store.test.ts` / `backup-download.test.ts` (markBackup persisted); rendered from the persisted field |
+| "The header shows when the last backup was taken" | Done | `App.tsx` (header text from `lastBackupAt`) | unit `App.test.tsx` ("the header says when the last backup was taken…": the banner reads "No backup taken yet", then "Last backup: <time>" after `markBackup`, found by text; plan 018c); unit `store.test.ts` / `backup-download.test.ts` (markBackup persisted) |
 
 ## 8. How we will know it works
 
