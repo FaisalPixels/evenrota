@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router';
 import type { ISODate, MonthKey } from '@rota/engine';
-import { monthDates, monthOf } from '@rota/engine';
+import { monthDates } from '@rota/engine';
 import { t } from '../../i18n';
 import { Badge, Button, Card, Dialog, Select, Table } from '../../ui';
 import { readTableFile, type Sheet } from '../../import/table';
@@ -10,6 +10,7 @@ import { hasRotaHeader, parseRotaGrid, spillRows, type GradeHint, type ParsedRot
 import { readRotaPdf, ScannedPdfError } from '../../import/rota/pdf';
 import { collectPeople, personKey, suggestMerges, suggestPerson, type Person } from '../../import/rota/identity';
 import { applyRotaImport, thirdMonthEnd, uniqueSignatures, type ImportPlan, type ImportSlotChoice, type SlotHours } from '../../import/rota/apply';
+import { attachmentRanges, type MonthPairing } from '../../import/rota/attachments';
 import { mostWeekendsSingle } from './prefill';
 import { useAppStore } from '../../state/store';
 import { Checkbox } from '../setup/WeekdayPicker';
@@ -111,6 +112,11 @@ function unitTableNames(rotas: ParsedRota[]): UnitTableName[] {
     }
   }
   return [...byKey.values()];
+}
+
+/** An Attachment's identity in the review: resident, consultant and first day. */
+function attachmentId(attachment: { residentKey: string; consultantKey: string; from: ISODate }): string {
+  return `${attachment.residentKey}|${attachment.consultantKey}|${attachment.from}`;
 }
 
 /** The rota's spill rows as a set, so the filters stay cheap and consistent. */
@@ -284,27 +290,9 @@ export function ImportRotaWizard({ onClose }: { onClose(): void }) {
     }
     setUnitNameMap(defaults);
 
-    const ends: Record<string, ISODate> = {};
-    // A spill date must not extend an Attachment default: the last day comes
-    // from the month's own rows only (plan 017 F5).
-    const lastImported = all
-      .flatMap((rota) => rota.rows.filter((row) => !spillSet(rota).has(row)).map((row) => row.date))
-      .sort()
-      .at(-1);
-    if (lastImported) {
-      // The last day of the THIRD month after the latest import (April → 31 July).
-      const end = thirdMonthEnd(monthOf(lastImported));
-      for (const unit of all.flatMap((rota) => rota.units)) {
-        const consultantKey = unit.consultant ? personKey(unit.consultant, 'consultant') : null;
-        for (const senior of unit.seniors) {
-          if (consultantKey) ends[`${personKey(senior, 'senior')}|${consultantKey}`] = end;
-        }
-        for (const junior of unit.juniors) {
-          if (consultantKey) ends[`${personKey(junior, 'junior')}|${consultantKey}`] = end;
-        }
-      }
-    }
-    setAttachmentEnds(ends);
+    // Attachment ends start at their defaults (see buildUnitPlan); edits
+    // are kept per Attachment.
+    setAttachmentEnds({});
     setFirstMonth(suggestedFirstMonth);
     setUseHeading(!!all.some((rota) => rota.header.organisation && rota.header.title));
     setUseSignatures(all.some((rota) => rota.signatures.length > 0));
@@ -341,7 +329,7 @@ export function ImportRotaWizard({ onClose }: { onClose(): void }) {
         unitId: p.unitId,
         mergedIntoKey: p.mergedIntoKey,
       })),
-      units: buildUnitPlan(all),
+      units: buildUnitPlan(),
       months: files.map((file) => ({
         month: file.rota.month,
         fileName: file.fileName,
@@ -377,26 +365,35 @@ export function ImportRotaWizard({ onClose }: { onClose(): void }) {
     return mapped ? people.find((p) => p.key === mapped) : undefined;
   }
 
-  function buildUnitPlan(all: ParsedRota[]): ImportPlan['units'] {
+  /**
+   * Units and Attachments (finding 17). Each file's Units table describes
+   * its own month, so a pairing read from month M covers M; the same
+   * pairing in consecutive months is one Attachment, and a pairing in the
+   * latest imported month runs to the editable end (default: the last day
+   * of the third month after it).
+   */
+  function buildUnitPlan(): ImportPlan['units'] {
     const byName = new Map<string, ImportPlan['units'][number]>();
-    for (const file of all) {
-      for (const unit of file.units) {
-        const entry = byName.get(unit.unit) ?? { name: unit.unit, attachments: [] };
+    const pairings: MonthPairing[] = [];
+    for (const file of files) {
+      for (const unit of file.rota.units) {
+        if (!byName.has(unit.unit)) byName.set(unit.unit, { name: unit.unit, attachments: [] });
         const consultantPerson = unit.consultant ? unitPerson(unit.consultant, 'consultant') : undefined;
-        for (const junior of unit.juniors) {
-          const resident = unitPerson(junior, 'junior');
-          if (!resident || !consultantPerson) continue;
-          const key = `${resident.key}|${consultantPerson.key}`;
-          entry.attachments.push({ residentKey: resident.key, consultantKey: consultantPerson.key, end: attachmentEnds[key] ?? defaultEnd() });
+        if (!consultantPerson) continue;
+        const residents = [...unit.juniors.map((name) => unitPerson(name, 'junior')), ...unit.seniors.map((name) => unitPerson(name, 'senior'))];
+        for (const resident of residents) {
+          if (resident) pairings.push({ month: file.rota.month, unit: unit.unit, residentKey: resident.key, consultantKey: consultantPerson.key });
         }
-        for (const senior of unit.seniors) {
-          const resident = unitPerson(senior, 'senior');
-          if (!resident || !consultantPerson) continue;
-          const key = `${resident.key}|${consultantPerson.key}`;
-          entry.attachments.push({ residentKey: resident.key, consultantKey: consultantPerson.key, end: attachmentEnds[key] ?? defaultEnd() });
-        }
-        byName.set(unit.unit, entry);
       }
+    }
+    if (!latestMonth) return [...byName.values()];
+    for (const range of attachmentRanges(pairings, latestMonth, defaultEnd())) {
+      byName.get(range.unit)!.attachments.push({
+        residentKey: range.residentKey,
+        consultantKey: range.consultantKey,
+        from: range.from,
+        end: attachmentEnds[attachmentId(range)] ?? range.to,
+      });
     }
     return [...byName.values()];
   }
@@ -675,7 +672,7 @@ export function ImportRotaWizard({ onClose }: { onClose(): void }) {
                 ))}
               </div>
             )}
-            {buildUnitPlan(files.map((f) => f.rota)).map((unit) => (
+            {buildUnitPlan().map((unit) => (
               <Card key={unit.name} className="flex flex-col gap-2">
                 <h4 className="font-medium">{unit.name}</h4>
                 {unit.attachments.length === 0 ? (
@@ -684,7 +681,7 @@ export function ImportRotaWizard({ onClose }: { onClose(): void }) {
                   unit.attachments.map((attachment) => {
                     const resident = people.find((p) => p.key === attachment.residentKey);
                     const consultant = people.find((p) => p.key === attachment.consultantKey);
-                    const key = `${attachment.residentKey}|${attachment.consultantKey}`;
+                    const key = attachmentId({ ...attachment, from: attachment.from! });
                     const notes = files
                       .flatMap((f) => f.rota.units)
                       .filter((unit2) => unit2.unit === unit.name)
@@ -694,10 +691,11 @@ export function ImportRotaWizard({ onClose }: { onClose(): void }) {
                         <span>
                           {resident?.name} → {consultant?.name}
                         </span>
+                        <span>{t('importRota.attachmentFrom', { from: attachment.from ?? '' })}</span>
                         <input
                           type="date"
                           value={attachment.end}
-                          aria-label={t('importRota.endOf', { resident: resident?.name ?? '' })}
+                          aria-label={t('importRota.endOf', { resident: resident?.name ?? '', consultant: consultant?.name ?? '', from: attachment.from ?? '' })}
                           onChange={(e) => setAttachmentEnds((prev) => ({ ...prev, [key]: e.target.value as ISODate }))}
                           className="rounded-md border border-surface-2 bg-surface px-2 py-1 text-sm text-text"
                         />

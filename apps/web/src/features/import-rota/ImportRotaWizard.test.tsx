@@ -298,6 +298,56 @@ describe('ImportRotaWizard file loading', () => {
     expect(attachmentPairs()).toEqual(['Zumar → Hamdi']);
   });
 
+  /** One month's workbook whose Units table attaches the junior Fawwaz to the given consultant. */
+  async function monthWithUnits(name: string, month: '04' | '05', consultant: string): Promise<File> {
+    const length = month === '04' ? 30 : 31;
+    const days = Array.from({ length }, (_, i) => [`2026-${month}-${String(i + 1).padStart(2, '0')}`, 'Wed', i % 2 ? 'Hamdi' : 'Qabbas', 'Fawwaz']);
+    return workbookFile(name, {
+      Rota: [['Date', 'Day', 'Consultant', 'Junior'], ...days, [], ['Units', 'Consultant', 'Senior', 'Junior'], ['Unit 1', consultant, '', 'Fawwaz']],
+    });
+  }
+
+  function attachmentRanges(): string[] {
+    const state = useAppStore.getState().state;
+    const record = state.departments.find((r) => r.department.id === state.activeDepartmentId)!;
+    const name = (id: string) => record.department.doctors.find((doctor) => doctor.id === id)?.name;
+    return record.department.attachments.map((a) => `${name(a.residentId)} → ${name(a.consultantId)} ${a.from}..${a.to}`);
+  }
+
+  it('reads each month’s Units table for its own month: a resident who moves consultant keeps both Attachments', async () => {
+    await openWizard();
+    chooseFiles([await monthWithUnits('april.xlsx', '04', 'Hamdi'), await monthWithUnits('may.xlsx', '05', 'Qabbas')]);
+    await screen.findByText(/2026-05:/);
+    await toUnits();
+    // The Units stage shows each Attachment's resulting range.
+    const ends = screen.getAllByLabelText(/Attachment end for Fawwaz/) as HTMLInputElement[];
+    expect(ends.map((input) => input.value)).toEqual(['2026-04-30', '2026-08-31']);
+    expect(screen.getByText('from 2026-04-01 to')).not.toBeNull();
+    expect(screen.getByText('from 2026-05-01 to')).not.toBeNull();
+    fireEvent.click(dialogButton('Continue')); // units → summary
+    await screen.findByLabelText('Start scheduling in');
+    fireEvent.click(dialogButton('Confirm import'));
+    await screen.findByText('The import was applied.');
+    expect(screen.queryByText(/Attachment was skipped/)).toBeNull();
+    expect(attachmentRanges()).toEqual(['Fawwaz → Hamdi 2026-04-01..2026-04-30', 'Fawwaz → Qabbas 2026-05-01..2026-08-31']);
+  });
+
+  it('merges the same consultant over consecutive months into one Attachment to the chosen end', async () => {
+    await openWizard();
+    chooseFiles([await monthWithUnits('april.xlsx', '04', 'Hamdi'), await monthWithUnits('may.xlsx', '05', 'Hamdi')]);
+    await screen.findByText(/2026-05:/);
+    await toUnits();
+    const end = screen.getByLabelText(/Attachment end for Fawwaz/) as HTMLInputElement;
+    expect(end.value).toBe('2026-08-31');
+    fireEvent.change(end, { target: { value: '2026-09-30' } });
+    fireEvent.click(dialogButton('Continue')); // units → summary
+    await screen.findByLabelText('Start scheduling in');
+    fireEvent.click(dialogButton('Confirm import'));
+    await screen.findByText('The import was applied.');
+    expect(screen.queryByText(/Attachment was skipped/)).toBeNull();
+    expect(attachmentRanges()).toEqual(['Fawwaz → Hamdi 2026-04-01..2026-09-30']);
+  });
+
   it('blocks Confirm while a person has no Grade and succeeds once one is chosen', async () => {
     await openWizard();
     chooseFiles([await goodFile('april.xlsx')]);

@@ -47,6 +47,12 @@ export interface ImportPersonChoice {
 export interface ImportAttachmentChoice {
   residentKey: string;
   consultantKey: string;
+  /**
+   * The first day. The wizard reads each file's Units table for its own
+   * month (finding 17); without it the Attachment starts on the first day
+   * of the earliest imported month.
+   */
+  from?: ISODate;
   end: ISODate;
 }
 
@@ -173,11 +179,12 @@ export function applyRotaImport(record: DepartmentRecord, plan: ImportPlan, warn
     units.push({ id, name: unit.name });
   }
 
-  // Attachments: from the first day of the earliest imported month to the
-  // chosen end. Skip overlaps and unknown people, with a warning each. An
-  // overlap is per RESIDENT, whichever consultant they are attached to.
+  // Attachments: from their own first day (else the first day of the
+  // earliest imported month) to the chosen end. Skip overlaps and unknown
+  // people, with a warning each. An overlap is per RESIDENT, whichever
+  // consultant they are attached to.
   const attachments = [...record.department.attachments];
-  const from = plan.months.length
+  const earliest = plan.months.length
     ? plan.months.flatMap((m) => monthDates(m.month)).sort()[0]!
     : (plan.firstMonth + '-01' as ISODate);
   for (const unit of plan.units) {
@@ -188,6 +195,7 @@ export function applyRotaImport(record: DepartmentRecord, plan: ImportPlan, warn
         warnings.push(t('importRota.warning.attachmentUnknown'));
         continue;
       }
+      const from = attachment.from ?? earliest;
       const overlaps = attachments.some(
         (existing) => existing.residentId === residentId && existing.from <= attachment.end && existing.to >= from,
       );

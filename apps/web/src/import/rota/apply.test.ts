@@ -158,6 +158,23 @@ describe('applyRotaImport', () => {
     expect(warnings.some((w) => w.includes('Attachment was skipped'))).toBe(false);
   });
 
+  it('starts each Attachment on its own from date, so consecutive months with different consultants both land', () => {
+    const record = newDepartmentRecord('Apply Test', 'saudi-scfhs');
+    const warnings: string[] = [];
+    const units = [
+      {
+        name: 'Unit 1',
+        attachments: [
+          { residentKey: 'junior:fawwaz', consultantKey: 'consultant:dahban', from: '2026-04-01' as const, end: '2026-04-30' as const },
+          { residentKey: 'junior:fawwaz', consultantKey: 'senior:hatal', from: '2026-05-01' as const, end: '2026-08-31' as const },
+        ],
+      },
+    ];
+    const applied = applyRotaImport(record, plan({ units }), warnings);
+    expect(applied.department.attachments.map((a) => `${a.from}..${a.to}`)).toEqual(['2026-04-01..2026-04-30', '2026-05-01..2026-08-31']);
+    expect(warnings.some((w) => w.includes('Attachment was skipped'))).toBe(false);
+  });
+
   it('keeps an existing month byte-identical unless the plan replaces it explicitly', () => {
     const record = newDepartmentRecord('Apply Test', 'saudi-scfhs');
     record.months['2026-04'] = {
