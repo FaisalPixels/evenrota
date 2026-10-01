@@ -573,6 +573,31 @@ describe('useRotaMonth', () => {
     expect(rota().canUndo).toBe(true);
   });
 
+  it('publishing clears the undo stack, so undo never reaches back across a publish (review finding 7)', async () => {
+    const id = await seedDepartment();
+    setEngineForTests(fakeEngine());
+    mount();
+    const rota = () => ref.current!;
+    await waitFor(() => expect(monthRecordOf(id, MONTH)).toBeDefined());
+
+    rota().assign('2026-04-05', 'jr', 'dr-1');
+    rota().assign('2026-04-06', 'jr', 'dr-2');
+    await waitFor(() => expect(monthRecordOf(id, MONTH).pinned).toHaveLength(2));
+    await waitFor(() => expect(rota().canUndo).toBe(true));
+
+    // Publish (what PublishDialog's Confirm does): the Pins are cleared.
+    useAppStore.getState().updateRecord(id, (r) => ({ ...r, months: { ...r.months, [MONTH]: publish(r.months[MONTH]!, '2026-04-02T08:00:00Z') } }));
+    await waitFor(() => expect(rota().published).toBe(true));
+    await waitFor(() => expect(rota().canUndo).toBe(false));
+
+    rota().makeChanges();
+    await waitFor(() => expect(rota().editing).toBe(true));
+    rota().undo();
+    const m = monthRecordOf(id, MONTH);
+    expect(m.pinned).toEqual([]);
+    expect(m.draft).toEqual(m.revisions[0]!.calls);
+  });
+
   describe('after publishing (plan 011)', () => {
     /** Seeds a published month whose Revision 0 holds dr-1 on 1 April, and mounts the hook in edit mode. */
     async function seedPublishedAndEdit(): Promise<string> {

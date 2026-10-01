@@ -137,6 +137,17 @@ export function useRotaMonth(month: MonthKey): RotaMonthState {
     }
   }
 
+  // Publishing (any new Revision, from wherever it comes) closes the undo
+  // history: a snapshot from before it would bring back pre-publish Calls and
+  // Pins into the working copy of the Published Rota (review finding 7).
+  const revisionCount = monthRecord.revisions.length;
+  const lastRevisionCount = useRef(revisionCount);
+  if (lastRevisionCount.current !== revisionCount) {
+    lastRevisionCount.current = revisionCount;
+    undoStack.current = [];
+    if (alive.current) setUndoDepth(0);
+  }
+
   // A month with no MonthRecord yet gets an empty one, so the editor always
   // edits a persisted record and never an invisible local copy.
   useEffect(() => {
