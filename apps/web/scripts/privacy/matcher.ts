@@ -15,6 +15,12 @@ export interface NameEntry {
   key: string;
   /** How many whitespace-separated words the raw name had. */
   words: number;
+  /**
+   * Set on entries derived from a real multi-word name (plan 018c finding 5):
+   * its surname alone (5+ letters and distinctive), or "Surname, Given".
+   * A derived surname never counts again inside a span a full (or reversed) name matched.
+   */
+  derived?: 'surname' | 'reversed';
 }
 
 export interface PhoneEntry {
@@ -42,24 +48,70 @@ export interface Dictionary {
   ids: IdEntry[];
 }
 
+/** Surname particles that belong with the surname: "Al Harbi", "Bin Saad". */
+const PARTICLES = new Set(['al', 'el', 'bin', 'ibn', 'bint', 'abu', 'ben', 'van', 'von', 'de', 'da', 'del']);
+
+/**
+ * Words that are never evidence on their own, even if a real surname is
+ * spelled the same: rota and table vocabulary the repository uses freely.
+ */
+const COMMON_WORDS = new Set(
+  [
+    'consultant', 'consultants', 'assistant', 'specialist', 'specialists', 'senior', 'junior', 'resident', 'residents',
+    'doctor', 'doctors', 'surgery', 'surgical', 'general', 'medical', 'medicine', 'hospital', 'health', 'network',
+    'clinic', 'clinics', 'rotation', 'saudi', 'arabia', 'arabic', 'english', 'department', 'section', 'friday',
+    'saturday', 'sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'january', 'february', 'march', 'april',
+    'august', 'september', 'october', 'november', 'december', 'weekend', 'holiday', 'leave', 'month', 'rotas',
+    'signature', 'chairman', 'director', 'program', 'programme', 'training', 'emergency', 'ward', 'night', 'float',
+  ].map((w) => nameKey(w)),
+);
+
+/** The minimum length of a surname matched on its own. */
+const SURNAME_MIN_LETTERS = 5;
+
 export function buildNameEntries(rawNames: Iterable<string>): NameEntry[] {
   const out: NameEntry[] = [];
   const indexByKey = new Map<string, number>();
-  for (const raw of rawNames) {
-    const key = nameKey(raw);
+  const multiWord: string[][] = [];
+  const add = (key: string, words: number, derived?: NameEntry['derived']): void => {
     // Single letters and empty keys match too much to ever be evidence.
-    if (key.length < 2) continue;
-    const words = raw.trim().split(/\s+/).filter(Boolean).length || 1;
+    if (key.length < 2) return;
     const existing = indexByKey.get(key);
     if (existing !== undefined) {
       // The same identity spells with different word splits ("A.X" vs
       // "A. X"): the entry must match over the most-split spelling, or the
-      // split spelling escapes the gate entirely (plan 017y).
-      out[existing]!.words = Math.max(out[existing]!.words, words);
-      continue;
+      // split spelling escapes the gate entirely (plan 017y). A real name
+      // always outranks a derived form with the same letters.
+      const entry = out[existing]!;
+      entry.words = Math.max(entry.words, words);
+      if (!derived) delete entry.derived;
+      return;
     }
     indexByKey.set(key, out.length);
-    out.push({ kind: 'name', key, words });
+    out.push(derived ? { kind: 'name', key, words, derived } : { kind: 'name', key, words });
+  };
+  for (const raw of rawNames) {
+    const tokens = raw.trim().split(/\s+/).filter(Boolean);
+    add(nameKey(raw), tokens.length || 1);
+    const keys = tokens.map((t) => nameKey(t)).filter((k) => k.length > 0);
+    if (keys.length >= 2) multiWord.push(keys);
+  }
+
+  // Derived forms (plan 018c finding 5). A surname is the last word, with a
+  // particle before it kept ("Al Harbi"). It is matched alone only when it
+  // has 5+ letters and is distinctive: never a given or middle name of any
+  // dictionary name, and never common rota vocabulary.
+  const givenWords = new Set(multiWord.flatMap((keys) => keys.slice(0, -1).filter((k) => !PARTICLES.has(k))));
+  for (const keys of multiWord) {
+    const last = keys[keys.length - 1]!;
+    const particle = keys.length >= 3 && PARTICLES.has(keys[keys.length - 2]!);
+    const surnameKeys = particle ? keys.slice(-2) : [last];
+    const givenKeys = keys.slice(0, keys.length - surnameKeys.length);
+    // "Surname, Given" (and "Surname Given"): the same words, surname first.
+    add([...surnameKeys, ...givenKeys].join(''), keys.length, 'reversed');
+    if (last.length < SURNAME_MIN_LETTERS || givenWords.has(last) || COMMON_WORDS.has(last)) continue;
+    add(last, 1, 'surname');
+    if (particle) add(surnameKeys.join(''), 2, 'surname');
   }
   return out;
 }
@@ -100,6 +152,28 @@ function words(line: string): Word[] {
   return out;
 }
 
+interface NameIndex {
+  byKey: Map<string, number>;
+  longest: number;
+}
+
+const indexCache = new WeakMap<NameEntry[], NameIndex>();
+
+function nameIndex(entries: NameEntry[]): NameIndex {
+  let index = indexCache.get(entries);
+  if (!index) {
+    index = { byKey: new Map(entries.map((e, i) => [e.key, i] as const)), longest: Math.max(1, ...entries.map((e) => e.words)) };
+    indexCache.set(entries, index);
+  }
+  return index;
+}
+
+/** One name found in a text: which entry, and on which line its first word sits. */
+export interface NameMatch {
+  entry: number;
+  line: number;
+}
+
 /**
  * True when the word sits in a local home-directory segment (`/Users/<name>/…`).
  * The machine's own user name is not rota personal data; tracked plans quote
@@ -110,39 +184,66 @@ export function inHomePath(line: string, start: number): boolean {
 }
 
 /**
- * A name matches only over exactly its own words: single-word names need one
- * whole word, multi-word names (initials, "A. Kareem") concatenate exactly
- * their word count — so "has an" can never synthesise a name. Content is
- * classified without any name-based carve-out: the owner-name/roster-name
- * collision is handled by stream location and the single ownership row
- * (plan 017x; see DECISIONS.md).
+ * Every name in a text, line-aware. A name of N words matches over 1 to N
+ * consecutive words whose letters, joined, are its letters: its own split
+ * ("A. Kareem"), a joined spelling ("AKareem", "a.kareem") — never MORE
+ * words than it has, so "has an" can never synthesise a one-word name. A
+ * match may run over one line break ("Hisham" at the end of a line,
+ * "Albalawi" at the start of the next) but never over a blank line. A
+ * derived surname is not counted again inside a full name's span. Words in a
+ * /Users/<name>/ home path and on `skipLine` lines are never matched.
+ * Content is classified without any name-based carve-out otherwise: the
+ * owner-name/roster-name collision is handled by location and the single
+ * ownership row (plan 017x; see DECISIONS.md).
  */
-export function matchNames(line: string, entries: NameEntry[]): number[] {
-  const single = new Map<string, number>();
-  const multi = new Map<number, { key: string; index: number }[]>();
-  entries.forEach((entry, index) => {
-    if (entry.words <= 1) single.set(entry.key, index);
-    else {
-      const group = multi.get(entry.words) ?? [];
-      group.push({ key: entry.key, index });
-      multi.set(entry.words, group);
+export function matchNameSpans(text: string, entries: NameEntry[], skipLine: (line: number) => boolean = () => false): NameMatch[] {
+  const { byKey, longest } = nameIndex(entries);
+  const tokens: { key: string; line: number }[] = [];
+  text.split('\n').forEach((line, lineNo) => {
+    if (skipLine(lineNo)) {
+      // A skipped line also breaks any span across it.
+      tokens.push({ key: '', line: -1 });
+      return;
+    }
+    for (const w of words(line)) {
+      if (inHomePath(line, w.start)) continue;
+      const key = nameKey(w.text);
+      if (key) tokens.push({ key, line: lineNo });
     }
   });
-  const ws = words(line);
-  const keys = ws.map((w) => nameKey(w.text));
-  const hits = new Set<number>();
-  for (let i = 0; i < ws.length; i++) {
-    if (inHomePath(line, ws[i]!.start)) continue;
-    const one = single.get(keys[i]!);
-    if (one !== undefined) hits.add(one);
-    for (const [count, group] of multi) {
-      if (i + count > ws.length) continue;
-      let acc = '';
-      for (let j = i; j < i + count; j++) acc += keys[j];
-      for (const entry of group) if (acc === entry.key) hits.add(entry.index);
+  const found: { entry: number; from: number; to: number; line: number }[] = [];
+  for (let i = 0; i < tokens.length; i++) {
+    if (tokens[i]!.line < 0) continue;
+    let acc = '';
+    for (let n = 1; n <= longest && i + n <= tokens.length; n++) {
+      const token = tokens[i + n - 1]!;
+      // Stay within one line break: the next line, never past a blank or skipped line.
+      if (token.line < 0 || token.line - tokens[i]!.line > 1) break;
+      acc += token.key;
+      const entry = byKey.get(acc);
+      if (entry !== undefined && entries[entry]!.words >= n) found.push({ entry, from: i, to: i + n, line: tokens[i]!.line });
     }
   }
-  return [...hits].sort((a, b) => a - b);
+  // Longest first: a full name claims its words, so its surname is not counted twice.
+  found.sort((a, b) => b.to - b.from - (a.to - a.from));
+  const claimed = new Set<number>();
+  const out: NameMatch[] = [];
+  const seen = new Set<string>();
+  for (const m of found) {
+    const span = Array.from({ length: m.to - m.from }, (_, k) => m.from + k);
+    if (entries[m.entry]!.derived === 'surname' && span.some((k) => claimed.has(k))) continue;
+    if (entries[m.entry]!.derived !== 'surname') for (const k of span) claimed.add(k);
+    const id = `${m.entry}:${m.line}`;
+    if (seen.has(id)) continue;
+    seen.add(id);
+    out.push({ entry: m.entry, line: m.line });
+  }
+  return out;
+}
+
+/** The entries found on one line (see matchNameSpans), each once, in index order. */
+export function matchNames(line: string, entries: NameEntry[]): number[] {
+  return [...new Set(matchNameSpans(line, entries).map((m) => m.entry))].sort((a, b) => a - b);
 }
 
 function withoutLeadingZeros(digits: string): string {

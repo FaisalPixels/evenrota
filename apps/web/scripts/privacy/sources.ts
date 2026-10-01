@@ -216,7 +216,8 @@ export async function buildDictionary(downloadsDir = defaultDownloadsDir(), mapp
 
   // How much the PDF sources add that the XLSX and the mapping do not have
   // (expected: signatures and similar). Counts only, never values.
-  const keysOf = (raw: string[]): Set<string> => new Set(buildNameEntries(raw).map((entry) => entry.key));
+  // Real names only: the derived surname and "Surname, Given" forms are not extra people.
+  const keysOf = (raw: string[]): Set<string> => new Set(buildNameEntries(raw).filter((entry) => !entry.derived).map((entry) => entry.key));
   const xlsxKeys = keysOf(xlsxNames);
   const mappingKeys = keysOf(mappingNames);
   const pdfOnlyNames = [...keysOf(pdfNames)].filter((key) => !xlsxKeys.has(key) && !mappingKeys.has(key)).length;

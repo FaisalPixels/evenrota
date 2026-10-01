@@ -49,20 +49,76 @@ describe('name matching', () => {
     expect(matchNames('Amal reviewed the plan', NAMES)).toEqual([2]);
   });
 
-  it('matches a multi-word name over exactly its own words', () => {
+  it('matches a multi-word name over its own words, or fewer when they are joined', () => {
     expect(matchNames('initials, "F. Qasemi") concatenate', NAMES)).toEqual([1]);
-    // A joined spelling of the same identity still needs both words as
-    // separate words: it is a different split, matched by its own entry.
-    expect(matchNames('the F.Qasemi spelling', NAMES)).toEqual([]);
+    // A joined spelling of the same identity is the same name (plan 018c
+    // finding 5) — but never MORE words than the name has.
+    expect(matchNames('the F.Qasemi spelling', NAMES)).toEqual([1]);
   });
 
   it('keeps the most-split word count when one identity spells several ways', () => {
     // "Nadia S" (2 words) and "NadiaS" (1 word) share a key: the entry must
     // match the split spelling too (plan 017y gate-gap fix).
     const entries = buildNameEntries(['NadiaS', 'Nadia S']);
-    expect(entries).toHaveLength(1);
+    expect(entries.filter((e) => !e.derived)).toHaveLength(1);
     expect(entries[0]!.words).toBe(2);
     expect(matchNames('signed: Nadia S', entries)).toEqual([0]);
+  });
+});
+
+describe('ordinary spellings of a real name (plan 018c finding 5)', () => {
+  // Invented names only.
+  const entries = buildNameEntries(['Xanthe Quillfeather', 'Orrin Brin', 'Zarek Mirelle', 'Mirelle Dovanne', 'Lior Senior', 'Tamsin Al Vorrek']);
+  const dict: Dictionary = { names: entries, phones: [], ids: [] };
+  const count = (text: string, path = 'docs/notes.md'): number => {
+    const counter = new HitCounter();
+    scanText(text, path, dict, counter);
+    return counter.total;
+  };
+
+  it('matches a distinctive surname of 5+ letters on its own', () => {
+    expect(count('Dr Quillfeather covers Friday')).toBe(1);
+    expect(count('QUILLFEATHER is on leave')).toBe(1);
+    expect(count('Dovanne swapped with someone')).toBe(1);
+  });
+
+  it('never matches a short, shared or common-word surname on its own', () => {
+    expect(count('Brin is short for nothing here')).toBe(0); // 4 letters
+    expect(count('Mirelle alone is also a given name')).toBe(0); // a given name in the dictionary
+    expect(count('the senior on call')).toBe(0); // rota vocabulary
+    expect(count('Ola Brin and Orrin Brin')).toBe(1);
+    expect(count('Lior Senior signed')).toBe(1);
+  });
+
+  it('matches "Surname, Given" order', () => {
+    expect(count('Quillfeather, Xanthe (consultant)')).toBe(1);
+    expect(count('BRIN, Orrin')).toBe(1);
+    expect(count('Al Vorrek, Tamsin')).toBe(1);
+  });
+
+  it('matches joined forms', () => {
+    expect(count('XantheQuillfeather was paged')).toBe(1);
+    expect(count('xanthe.quillfeather@example.invalid')).toBe(1);
+    expect(count('file orrin_brin_rota.txt')).toBe(1);
+    expect(count('Al-Vorrek and AlVorrek')).toBe(1);
+  });
+
+  it('matches a name split across a line break, but not across a blank line', () => {
+    expect(count('on call tonight: Orrin\nBrin, then nobody')).toBe(1);
+    expect(count('signed by Xanthe\nQuillfeather on Monday')).toBe(1);
+    expect(count('Orrin\n\nBrin')).toBe(0);
+  });
+
+  it('counts one occurrence once: a full name does not also count its surname', () => {
+    expect(count('Xanthe Quillfeather')).toBe(1);
+    expect(count('Tamsin Al Vorrek')).toBe(1);
+  });
+
+  it('keeps the existing exemptions and false-positive guards', () => {
+    expect(count('see /Users/quillfeather/notes.txt')).toBe(0);
+    expect(count('| Product owner | Quillfeather | Decides | — |', 'plans/MASTER-PLAN.md')).toBe(0);
+    expect(count('every doctor has an operating list')).toBe(0);
+    expect(count('the Quillfeathers family and Quill alone')).toBe(0);
   });
 });
 

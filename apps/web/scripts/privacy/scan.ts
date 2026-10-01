@@ -31,7 +31,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import JSZip from 'jszip';
 import type { Dictionary, Hit, HitCategory } from './matcher';
-import { matchIds, matchNames, matchPhones } from './matcher';
+import { matchIds, matchNames, matchNameSpans, matchPhones } from './matcher';
 
 export type ScanMode = 'worktree' | 'ref' | 'history';
 
@@ -95,12 +95,15 @@ export class HitCounter {
 export function scanText(text: string, path: string, dictionary: Dictionary, counter: HitCounter): void {
   // Author/committer metadata is exempt wherever it is routed from.
   if (path === METADATA_PATH) return;
-  for (const line of text.split('\n')) {
-    // Patch lines carry a leading diff marker (+/-/space); strip it before
-    // the ownership-row test so an added master-plan row stays exempt.
-    const content = line.replace(/^[+\-\s]+/, '');
-    const ownerRow = path === OWNER_ROW_FILE && content.startsWith(OWNER_ROW_PREFIX);
-    counter.add('name', path, ownerRow ? 0 : matchNames(line, dictionary.names).length);
+  const lines = text.split('\n');
+  // Patch lines carry a leading diff marker (+/-/space); strip it before
+  // the ownership-row test so an added master-plan row stays exempt.
+  const ownerRow = (line: number): boolean =>
+    path === OWNER_ROW_FILE && lines[line]!.replace(/^[+\-\s]+/, '').startsWith(OWNER_ROW_PREFIX);
+  // Names are matched over the whole text, so a name split across a line
+  // break is found too (plan 018c finding 5); counted once per name per line.
+  counter.add('name', path, matchNameSpans(text, dictionary.names, ownerRow).length);
+  for (const line of lines) {
     counter.add('phone', path, matchPhones(line, dictionary.phones).length);
     counter.add('id', path, matchIds(line, dictionary.ids).length);
   }
