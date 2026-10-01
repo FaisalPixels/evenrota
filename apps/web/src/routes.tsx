@@ -8,6 +8,7 @@ import { FairnessPage } from './pages/FairnessPage';
 import { ComparePage } from './pages/ComparePage';
 import { SettingsPage } from './pages/SettingsPage';
 import { DiagnosticsPage } from './pages/DiagnosticsPage';
+import { ErrorPage, NotFoundPage } from './pages/ErrorPage';
 
 /**
  * Exported separately from `router` so tests can build their own router
@@ -18,15 +19,24 @@ export const routes: RouteObject[] = [
   {
     path: '/',
     element: <App />,
+    errorElement: <ErrorPage />,
     children: [
-      { index: true, element: <HomePage /> },
-      { path: 'setup', element: <SetupPage /> },
-      { path: 'inputs/:month', element: <InputsPage /> },
-      { path: 'rota/:month', element: <RotaPage /> },
-      { path: 'fairness/:month', element: <FairnessPage /> },
-      { path: 'compare/:month', element: <ComparePage /> },
-      { path: 'settings', element: <SettingsPage /> },
-      { path: 'settings/diagnostics', element: <DiagnosticsPage /> },
+      {
+        // A pathless wrapper: a page that throws is replaced inside the app
+        // frame, so the sidebar, save status and Settings stay reachable.
+        errorElement: <ErrorPage inShell />,
+        children: [
+          { index: true, element: <HomePage /> },
+          { path: 'setup', element: <SetupPage /> },
+          { path: 'inputs/:month', element: <InputsPage /> },
+          { path: 'rota/:month', element: <RotaPage /> },
+          { path: 'fairness/:month', element: <FairnessPage /> },
+          { path: 'compare/:month', element: <ComparePage /> },
+          { path: 'settings', element: <SettingsPage /> },
+          { path: 'settings/diagnostics', element: <DiagnosticsPage /> },
+          { path: '*', element: <NotFoundPage /> },
+        ],
+      },
     ],
   },
 ];

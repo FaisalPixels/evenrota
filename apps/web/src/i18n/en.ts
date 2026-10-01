@@ -27,6 +27,13 @@ export const en = {
   'design.today.none': 'No rota covers today ({date}) yet.',
   'design.today.open': 'Open the Rota',
   'design.today.call': 'Call {name}',
+  'design.error.title': 'This screen ran into a problem',
+  'design.error.body': 'Your departments and rotas are safe: they are stored on this device, and reloading does not remove them. If this keeps happening, download a backup from Settings.',
+  'design.error.reload': 'Reload',
+  'design.error.home': 'Go to Home',
+  'design.error.settings': 'Settings and backups',
+  'design.notFound.title': 'There is no page here',
+  'design.notFound.body': 'The link may be out of date. Everything you have made is still on Home.',
 
   'nav.home': 'Home',
   'nav.setup': 'Setup',
