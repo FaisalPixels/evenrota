@@ -2,7 +2,7 @@ import { set } from 'idb-keyval';
 import { describe, expect, it } from 'vitest';
 import { newDepartmentRecord } from './factory';
 import { parseBackup } from './backup';
-import { loadState, migrate, saveState, StateVersionError } from './persistence';
+import { loadDocument, loadState, migrate, readSaveVersion, SaveConflictError, saveState, StateVersionError } from './persistence';
 import { SCHEMA_VERSION } from './types';
 import type { AppState } from './types';
 
@@ -20,8 +20,21 @@ function v1Record(layout: Record<string, unknown>): { record: Record<string, unk
 describe('IndexedDB persistence', () => {
   it('saves and loads the same document', async () => {
     const state = stateWith('Surgery', 'Medicine');
-    await saveState(state);
+    const version = await readSaveVersion();
+    await saveState(state, version);
     expect(await loadState()).toEqual(state);
+  });
+
+  it('stores a save version that grows by one, and refuses a save based on an older version (review finding 3)', async () => {
+    const before = await readSaveVersion();
+    const first = await saveState(stateWith('Surgery'), before);
+    expect(first).toBe(before + 1);
+    expect((await loadDocument()).saveVersion).toBe(first);
+
+    // A second tab still based on `before` tries to save: refused, nothing written.
+    await expect(saveState(stateWith('Medicine'), before)).rejects.toBeInstanceOf(SaveConflictError);
+    expect((await loadState())!.departments.map((r) => r.department.name)).toEqual(['Surgery']);
+    expect(await readSaveVersion()).toBe(first);
   });
 
   it('refuses a document written by a newer version', async () => {

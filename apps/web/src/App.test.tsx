@@ -27,4 +27,19 @@ describe('the app shell', () => {
     expect(heading.textContent).toBe('Settings');
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Rota');
   });
+
+  it('blocks the app with a Reload banner when another tab saved a newer version (review finding 3)', async () => {
+    useAppStore.setState({ conflict: true } as Partial<ReturnType<typeof useAppStore.getState>>);
+    try {
+      const router = createMemoryRouter(routes, { initialEntries: ['/settings'] });
+      render(<RouterProvider router={router} />);
+      const banner = await screen.findByRole('alert');
+      expect(banner.textContent).toContain('This Rota was changed in another tab. Reload to see the latest version.');
+      expect(screen.getByRole('button', { name: 'Reload' })).toBeTruthy();
+      // Blocking: the page itself is not offered for editing.
+      expect(screen.queryByRole('heading', { level: 2 })).toBeNull();
+    } finally {
+      useAppStore.setState({ conflict: false } as Partial<ReturnType<typeof useAppStore.getState>>);
+    }
+  });
 });

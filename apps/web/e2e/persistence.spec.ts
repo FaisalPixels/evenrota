@@ -54,3 +54,32 @@ test('a backup can be downloaded and restored', async ({ page }) => {
   await page.goto('/');
   await expect(page.getByRole('main').getByText('Sample department', { exact: true })).toHaveCount(1);
 });
+
+test('a tab that falls behind another tab is blocked and asked to reload; the newest tab keeps working', async ({ context, page }) => {
+  await seedSample(page);
+  const other = await context.newPage();
+  await other.goto('/');
+  await expect(other.getByRole('main').getByText('Sample department', { exact: true })).toBeVisible();
+
+  // The first tab saves a change: the second tab's copy is now older than storage.
+  await page.goto('/');
+  await page.getByLabel('Name').fill('Second Tab Surgery');
+  await page.getByRole('button', { name: 'Create department' }).click();
+  await waitForSaved(page);
+
+  const banner = other.getByTestId('tab-conflict');
+  await expect(banner).toContainText('This Rota was changed in another tab. Reload to see the latest version.');
+  await expect(other.getByRole('main').getByText('Sample department', { exact: true })).toHaveCount(0);
+
+  // The newest tab keeps working.
+  await page.goto('/');
+  await page.getByLabel('Name').fill('Third Tab Surgery');
+  await page.getByRole('button', { name: 'Create department' }).click();
+  await waitForSaved(page);
+  await expect(page.getByTestId('tab-conflict')).toHaveCount(0);
+
+  // Reload brings the stale tab up to date.
+  await banner.getByRole('button', { name: 'Reload' }).click();
+  await expect(other.getByRole('main').getByText('Third Tab Surgery', { exact: true })).toBeVisible();
+  await expect(other.getByTestId('tab-conflict')).toHaveCount(0);
+});

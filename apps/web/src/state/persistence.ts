@@ -1,8 +1,14 @@
 /**
  * Loads and saves the one AppState document to IndexedDB (via idb-keyval),
  * and migrates a document written by an older, but not newer, schema.
+ *
+ * The stored document carries a save version that grows by one on every
+ * save (review finding 3). A save names the version it builds on and is
+ * written only if storage still holds that version — checked and written in
+ * one IndexedDB transaction — so a tab holding an older copy can never
+ * silently overwrite another tab's newer save.
  */
-import { get, set } from 'idb-keyval';
+import { get, update } from 'idb-keyval';
 import type { Department } from '@rota/engine';
 import { defaultDepartmentRecordFields } from './factory';
 import { SCHEMA_VERSION } from './types';
@@ -18,8 +24,24 @@ export class StateVersionError extends Error {
   }
 }
 
+/** Thrown, with nothing written, when storage holds a newer save than the one this tab's copy is based on. */
+export class SaveConflictError extends Error {
+  constructor(
+    public readonly storedVersion: number,
+    public readonly expectedVersion: number,
+  ) {
+    super(`Another tab saved version ${storedVersion}; this copy is based on version ${expectedVersion}.`);
+    this.name = 'SaveConflictError';
+  }
+}
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+/** The save version stored with a document; 0 for nothing saved, or for a document saved before versions existed. */
+function versionOf(raw: unknown): number {
+  return isRecord(raw) && typeof raw.saveVersion === 'number' ? raw.saveVersion : 0;
 }
 
 /**
@@ -84,23 +106,52 @@ export function migrate(raw: unknown): AppState {
   };
 }
 
+/** A loaded document and the save version it was stored with. */
+export interface StoredDocument {
+  state: AppState | null;
+  saveVersion: number;
+}
+
 /**
- * Loads the saved document, or null when nothing has been saved yet.
- * Throws StateVersionError when the stored schema is newer than
- * SCHEMA_VERSION — that document must not be overwritten by this build.
+ * Loads the saved document (null when nothing has been saved yet) with its
+ * save version. Throws StateVersionError when the stored schema is newer
+ * than SCHEMA_VERSION — that document must not be overwritten by this build.
  */
-export async function loadState(): Promise<AppState | null> {
+export async function loadDocument(): Promise<StoredDocument> {
   const raw = await get(STORAGE_KEY);
-  if (raw === undefined) return null;
+  if (raw === undefined) return { state: null, saveVersion: 0 };
   if (isRecord(raw) && typeof raw.schemaVersion === 'number' && raw.schemaVersion > SCHEMA_VERSION) {
     throw new StateVersionError(raw.schemaVersion);
   }
-  return migrate(raw);
+  return { state: migrate(raw), saveVersion: versionOf(raw) };
 }
 
-/** Saves the whole document, overwriting whatever was there before. */
-export async function saveState(state: AppState): Promise<void> {
-  await set(STORAGE_KEY, state);
+/** Loads the saved document, or null when nothing has been saved yet. */
+export async function loadState(): Promise<AppState | null> {
+  return (await loadDocument()).state;
+}
+
+/** The save version storage holds now. */
+export async function readSaveVersion(): Promise<number> {
+  return versionOf(await get(STORAGE_KEY));
+}
+
+/**
+ * Saves the whole document as the next version after `expectedVersion`, and
+ * returns that new version. Storage must still hold `expectedVersion`: the
+ * check and the write happen in one IndexedDB transaction, so another tab's
+ * newer save can never be silently overwritten — SaveConflictError instead,
+ * and nothing is written.
+ */
+export async function saveState(state: AppState, expectedVersion: number): Promise<number> {
+  let saved = expectedVersion;
+  await update(STORAGE_KEY, (raw: unknown) => {
+    const stored = versionOf(raw);
+    if (stored !== expectedVersion) throw new SaveConflictError(stored, expectedVersion);
+    saved = stored + 1;
+    return { ...state, saveVersion: saved };
+  });
+  return saved;
 }
 
 /**

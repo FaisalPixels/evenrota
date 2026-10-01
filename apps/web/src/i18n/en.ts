@@ -43,6 +43,8 @@ export const en = {
   'state.saving': 'Saving…',
   'state.saved': 'All changes saved',
   'state.saveFailed': 'Your changes could not be saved. Keep this tab open, or download a backup before closing it.',
+  'state.otherTab': 'This Rota was changed in another tab. Reload to see the latest version.',
+  'state.reload': 'Reload',
   'state.loadFailed': 'Could not load your saved data: {message}',
   'state.versionTooNew': 'This data was saved by a newer version of Rota (version {stored}; this app understands up to version {current}). Update the app, or restore an older backup.',
 
