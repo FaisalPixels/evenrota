@@ -24,7 +24,7 @@ export function DueDateBanner({ month, monthRecord }: { month: MonthKey; monthRe
         role="note"
         data-testid="due-banner"
         data-month={month}
-        className="rounded-md border border-hard/30 bg-hard/10 p-3 text-sm font-medium text-hard"
+        className="rounded-xl border border-hard/30 bg-hard/10 px-4 py-3 text-sm font-medium text-hard"
       >
         {t('dueBanner.overdue', { n: -days })}
       </div>
@@ -35,7 +35,7 @@ export function DueDateBanner({ month, monthRecord }: { month: MonthKey; monthRe
       role="note"
       data-testid="due-banner"
       data-month={month}
-      className={`rounded-md border p-3 text-sm text-text ${
+      className={`rounded-xl border px-4 py-3 text-sm text-text ${
         days <= 3 ? 'border-strict/30 bg-strict/10 font-medium text-strict' : 'border-surface-2 bg-surface'
       }`}
     >

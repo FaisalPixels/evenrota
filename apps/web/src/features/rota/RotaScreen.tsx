@@ -3,6 +3,7 @@ import { Link } from 'react-router';
 import type { ISODate, MonthKey } from '@rota/engine';
 import { monthDates } from '@rota/engine';
 import { t } from '../../i18n';
+import { ChevronLeft, ChevronRight, ClipboardList, RotateCcw, Scale, Sparkles, Undo2, WandSparkles } from 'lucide-react';
 import { Button, Card, Dialog } from '../../ui';
 import { DueDateBanner } from '../../components/DueDateBanner';
 import { OpeningBalanceBanner } from '../../components/OpeningBalanceBanner';
@@ -70,10 +71,16 @@ export default function RotaScreen({ month }: { month: MonthKey }) {
 
   const generatingIndicator =
     rota.generating !== null ? (
-      <span className="flex items-center gap-2 text-sm text-muted" data-testid="generating-indicator">
-        <span data-testid="elapsed">{t('rota.elapsed', { seconds: (elapsedMs / 1000).toFixed(0) })}</span>
-        <span>{t('rota.stage')}</span>
-        <Button variant="danger" onClick={rota.cancel} data-testid="cancel-generate">
+      <span
+        className="flex min-w-0 flex-1 basis-72 items-center gap-3 rounded-lg border border-accent/30 bg-accent-soft/60 px-3 py-1.5 text-sm"
+        data-testid="generating-indicator"
+      >
+        <span aria-hidden="true" className="shimmer h-1.5 w-16 shrink-0 rounded-full" />
+        <span className="tabular font-semibold text-accent-strong" data-testid="elapsed">
+          {t('rota.elapsed', { seconds: (elapsedMs / 1000).toFixed(0) })}
+        </span>
+        <span className="min-w-0 flex-1 truncate text-muted">{t('rota.stage')}</span>
+        <Button variant="danger" size="sm" onClick={rota.cancel} data-testid="cancel-generate">
           {t('rota.cancel')}
         </Button>
       </span>
@@ -91,20 +98,41 @@ export default function RotaScreen({ month }: { month: MonthKey }) {
   }
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-5">
       <div className="flex flex-wrap items-center gap-3">
-        <Link to={`/rota/${shiftMonth(month, -1)}`} aria-label={t('rota.month.prev')} className="text-sm text-accent underline">
-          ←
-        </Link>
-        <h2 className="text-xl font-semibold">{monthTitle(month)}</h2>
-        <Link to={`/rota/${shiftMonth(month, 1)}`} aria-label={t('rota.month.next')} className="text-sm text-accent underline">
-          →
-        </Link>
+        <div className="flex items-center gap-1">
+          <Link
+            to={`/rota/${shiftMonth(month, -1)}`}
+            aria-label={t('rota.month.prev')}
+            className="grid h-9 w-9 place-items-center rounded-lg border border-line bg-surface text-muted shadow-[var(--shadow-card)] hover:bg-surface-2 hover:text-text"
+          >
+            <ChevronLeft aria-hidden="true" className="h-4 w-4 rtl:-scale-x-100" />
+          </Link>
+          <Link
+            to={`/rota/${shiftMonth(month, 1)}`}
+            aria-label={t('rota.month.next')}
+            className="grid h-9 w-9 place-items-center rounded-lg border border-line bg-surface text-muted shadow-[var(--shadow-card)] hover:bg-surface-2 hover:text-text"
+          >
+            <ChevronRight aria-hidden="true" className="h-4 w-4 rtl:-scale-x-100" />
+          </Link>
+        </div>
+        <div className="flex min-w-0 flex-col">
+          <h2 className="font-display text-2xl leading-tight font-semibold tracking-tight">{monthTitle(month)}</h2>
+          <p className="truncate text-xs text-muted">{record.department.name}</p>
+        </div>
         <span className="flex-1" />
-        <Link to={`/inputs/${month}`} className="text-sm text-accent underline">
+        <Link
+          to={`/inputs/${month}`}
+          className="inline-flex h-9 items-center gap-2 rounded-lg px-3 text-sm font-medium text-muted hover:bg-surface-2 hover:text-text"
+        >
+          <ClipboardList aria-hidden="true" className="h-4 w-4" />
           {t('rota.goToInputs')}
         </Link>
-        <Link to={`/fairness/${month}`} className="text-sm text-accent underline">
+        <Link
+          to={`/fairness/${month}`}
+          className="inline-flex h-9 items-center gap-2 rounded-lg px-3 text-sm font-medium text-muted hover:bg-surface-2 hover:text-text"
+        >
+          <Scale aria-hidden="true" className="h-4 w-4" />
           {t('rota.goToFairness')}
         </Link>
       </div>
@@ -113,17 +141,17 @@ export default function RotaScreen({ month }: { month: MonthKey }) {
       <DueDateBanner month={month} monthRecord={rota.monthRecord} />
 
       {!rota.published && !viewed && (
-        <div className="flex flex-wrap items-center gap-2">
-          <Button onClick={askGenerate} disabled={generating} data-testid="generate">
+        <div className="flex flex-wrap items-center gap-2 rounded-xl border border-line bg-surface p-2 shadow-[var(--shadow-card)]">
+          <Button onClick={askGenerate} disabled={generating} data-testid="generate" icon={<WandSparkles />}>
             {t('rota.generate')}
           </Button>
-          <Button variant="secondary" onClick={() => setRegenerateOpen(true)} disabled={generating} data-testid="regenerate">
+          <Button variant="secondary" onClick={() => setRegenerateOpen(true)} disabled={generating} data-testid="regenerate" icon={<RotateCcw />}>
             {t('rota.regenerate')}
           </Button>
-          <Button variant="secondary" onClick={() => void rota.generate()} disabled={generating} data-testid="another-version">
+          <Button variant="secondary" onClick={() => void rota.generate()} disabled={generating} data-testid="another-version" icon={<Sparkles />}>
             {t('rota.anotherVersion')}
           </Button>
-          <Button variant="secondary" onClick={rota.undo} disabled={!rota.canUndo || generating} data-testid="undo">
+          <Button variant="ghost" onClick={rota.undo} disabled={!rota.canUndo || generating} data-testid="undo" icon={<Undo2 className="rtl:-scale-x-100" />}>
             {t('rota.undo')}
           </Button>
           {generatingIndicator}
@@ -136,11 +164,11 @@ export default function RotaScreen({ month }: { month: MonthKey }) {
         protected, and there is no whole-month regeneration after publishing.
       */}
       {rota.published && rota.editing && !viewed && (
-        <div className="flex flex-wrap items-center gap-2">
-          <Button variant="secondary" onClick={() => setRegenerateOpen(true)} disabled={generating} data-testid="regenerate">
+        <div className="flex flex-wrap items-center gap-2 rounded-xl border border-line bg-surface p-2 shadow-[var(--shadow-card)]">
+          <Button variant="secondary" onClick={() => setRegenerateOpen(true)} disabled={generating} data-testid="regenerate" icon={<RotateCcw />}>
             {t('rota.regenerate')}
           </Button>
-          <Button variant="secondary" onClick={rota.undo} disabled={!rota.canUndo || generating} data-testid="undo">
+          <Button variant="ghost" onClick={rota.undo} disabled={!rota.canUndo || generating} data-testid="undo" icon={<Undo2 className="rtl:-scale-x-100" />}>
             {t('rota.undo')}
           </Button>
           {generatingIndicator}
@@ -161,14 +189,24 @@ export default function RotaScreen({ month }: { month: MonthKey }) {
       )}
 
       {!viewed && (
-        <div className="flex flex-wrap items-center gap-3 text-sm" data-testid="rota-status">
-          <span data-testid="status-counts">
+        <div className="flex flex-wrap items-center gap-2 text-sm" data-testid="rota-status">
+          <span data-testid="status-counts" className="tabular rounded-full border border-line bg-surface px-3 py-1 text-xs font-medium shadow-[var(--shadow-card)]">
             {t('rota.status', { n: validation?.empty.length ?? 0, s: strictCount, f: softCount, h: hardCount })}
           </span>
-          {rota.validating && <span className="text-muted">{t('rota.status.validating')}</span>}
+          {rota.validating && <span className="text-xs text-muted">{t('rota.status.validating')}</span>}
           {/* While a generate runs, the last result's marker would be stale. */}
-          {rota.generating === null && rota.lastResult?.status === 'optimal' && <span className="text-ok">{t('rota.status.optimal')}</span>}
-          {rota.generating === null && rota.lastResult?.status === 'time-limit' && <span className="text-strict">{t('rota.status.timeLimit')}</span>}
+          {rota.generating === null && rota.lastResult?.status === 'optimal' && (
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-ok/12 px-3 py-1 text-xs font-semibold text-ok">
+              <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-ok" />
+              {t('rota.status.optimal')}
+            </span>
+          )}
+          {rota.generating === null && rota.lastResult?.status === 'time-limit' && (
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-strict/12 px-3 py-1 text-xs font-semibold text-strict">
+              <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-strict" />
+              {t('rota.status.timeLimit')}
+            </span>
+          )}
           {rota.generating === null && rota.lastResult?.status === 'failed' && <span className="text-hard">{t('rota.status.failed')}</span>}
         </div>
       )}

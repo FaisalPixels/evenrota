@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Link } from 'react-router';
+import { doctorColor } from '../../components/doctorColor';
+import { Scale } from 'lucide-react';
+import { MonthArrow, MONTH_TITLE_CLASSES } from '../../components/MonthNav';
 import type { FairnessRow, MonthKey } from '@rota/engine';
 import { t } from '../../i18n';
 import { Badge, Card, EmptyState, Table, Tabs } from '../../ui';
@@ -132,15 +134,13 @@ export default function FairnessScreen({ month }: { month: MonthKey }) {
     : t('fairness.using.draft');
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-5">
       <div className="flex flex-wrap items-center gap-3">
-        <Link to={`/fairness/${shiftMonth(month, -1)}`} aria-label={t('fairness.month.prev')} className="text-sm text-accent underline">
-          ←
-        </Link>
-        <h2 className="text-xl font-semibold" data-testid="fairness-month-title">{monthTitle(month)}</h2>
-        <Link to={`/fairness/${shiftMonth(month, 1)}`} aria-label={t('fairness.month.next')} className="text-sm text-accent underline">
-          →
-        </Link>
+        <div className="flex items-center gap-1">
+          <MonthArrow to={`/fairness/${shiftMonth(month, -1)}`} label={t('fairness.month.prev')} direction="prev" />
+          <MonthArrow to={`/fairness/${shiftMonth(month, 1)}`} label={t('fairness.month.next')} direction="next" />
+        </div>
+        <h2 className={MONTH_TITLE_CLASSES} data-testid="fairness-month-title">{monthTitle(month)}</h2>
         <span className="flex-1" />
         <span className="text-sm text-muted" data-testid="fairness-using">
           {using}
@@ -209,7 +209,7 @@ function MonthTab({
   if (state === 'empty' || !rows) {
     return (
       <div data-testid="fairness-empty">
-        <EmptyState title={t('fairness.empty.title')} description={t('fairness.empty.description')} />
+        <EmptyState icon={<Scale />} title={t('fairness.empty.title')} description={t('fairness.empty.description')} />
       </div>
     );
   }
@@ -265,7 +265,12 @@ function MonthTab({
                   const ytd = carryOver ? ytdOf(row.doctorId) : null;
                   return (
                     <tr key={row.doctorId} className="border-t border-surface-2">
-                      <td className="py-1 pe-3">{row.doctorName}</td>
+                      <td className="py-1 pe-3">
+                        <span className="inline-flex items-center gap-2">
+                          <span aria-hidden="true" className="h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: doctorColor(row.doctorId) }} />
+                          {row.doctorName}
+                        </span>
+                      </td>
                       <td
                         data-testid={`fairness-calls-${row.doctorId}`}
                         data-status={status}
@@ -395,7 +400,7 @@ function YearTab({
   if (doctorIds.length === 0) {
     return (
       <div data-testid="fairness-year-empty">
-        <EmptyState title={t('fairness.year.empty.title')} description={t('fairness.year.empty.description')} />
+        <EmptyState icon={<Scale />} title={t('fairness.year.empty.title')} description={t('fairness.year.empty.description')} />
       </div>
     );
   }

@@ -7,7 +7,7 @@ import { useAppStore } from '../../state/store';
 import type { DepartmentRecord } from '../../state/types';
 import { useRotaMonth, type RotaMonthState } from '../rota/useRotaMonth';
 import { hasUnpublishedChanges, publish } from './revisions';
-import { PublishControls } from './PublishControls';
+import { PublishControls, publishedDateLabel } from './PublishControls';
 
 /**
  * The plan 011 gate-c scenarios, run once per pinned time zone by the two
@@ -91,7 +91,7 @@ export async function runPublishTzScenarios(): Promise<void> {
   };
   render(<PublishControls record={stored} month={MONTH} rota={badgeRota} viewingRevision={null} onViewRevision={() => {}} />);
   const badge = screen.getByTestId('published-badge');
-  expect(badge.textContent).toContain(new Date('2026-04-01T00:00:00Z').toLocaleDateString());
+  expect(badge.textContent).toBe(`Published · ${publishedDateLabel('2026-04-01T00:00:00Z')}`);
   setEngineForTests(null);
   useAppStore.getState().replaceState({ schemaVersion: 1, departments: [], activeDepartmentId: null, lastBackupAt: null });
 }

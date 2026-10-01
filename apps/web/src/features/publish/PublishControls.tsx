@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Send } from 'lucide-react';
 import type { MonthKey } from '@rota/engine';
 import { revisionLabel } from '../../state/selectors';
 import type { DepartmentRecord } from '../../state/types';
@@ -51,7 +52,7 @@ export function PublishControls({ record, month, rota, viewingRevision, onViewRe
   return (
     <>
       {published && changed && (
-        <div role="note" className="rounded-md border border-strict/30 bg-strict/10 p-3 text-sm" data-testid="unpublished-banner">
+        <div role="note" className="rounded-xl border border-strict/30 bg-strict/10 px-4 py-3 text-sm" data-testid="unpublished-banner">
           {t('publish.unpublishedBanner', {
             n: changes.length,
             names: affectedDoctors(changes).map(doctorName).join(', ') || '—',
@@ -60,13 +61,15 @@ export function PublishControls({ record, month, rota, viewingRevision, onViewRe
       )}
       <div className="flex flex-wrap items-center gap-2">
         {!published && (
-          <Button onClick={() => setPublishOpen(true)} disabled={generating} data-testid="publish">
+          <Button onClick={() => setPublishOpen(true)} disabled={generating} data-testid="publish" icon={<Send />}>
             {t('publish.action')}
           </Button>
         )}
         {published && (
-          <Badge variant="ok" data-testid="published-badge">
-            {t('publish.badge', { label: revisionLabel(last!.number), date: new Date(last!.publishedAt).toLocaleDateString() })}
+          <Badge variant="ok" dot data-testid="published-badge">
+            {last!.number === 0
+              ? t('publish.badge.first', { date: publishedDateLabel(last!.publishedAt) })
+              : t('publish.badge', { label: revisionLabel(last!.number), date: publishedDateLabel(last!.publishedAt) })}
           </Badge>
         )}
         {published && !rota.editing && (
@@ -76,7 +79,7 @@ export function PublishControls({ record, month, rota, viewingRevision, onViewRe
         )}
         {published && changed && (
           <>
-            <Button onClick={() => setPublishOpen(true)} disabled={generating} data-testid="publish-next">
+            <Button onClick={() => setPublishOpen(true)} disabled={generating} data-testid="publish-next" icon={<Send />}>
               {t('publish.publishNext', { label: nextLabel })}
             </Button>
             <Button variant="secondary" onClick={() => setDiscardOpen(true)} disabled={generating} data-testid="discard">
@@ -123,3 +126,16 @@ export function PublishControls({ record, month, rota, viewingRevision, onViewRe
   );
 }
 
+const MONTH_KEYS = [
+  'month.january', 'month.february', 'month.march', 'month.april', 'month.may', 'month.june',
+  'month.july', 'month.august', 'month.september', 'month.october', 'month.november', 'month.december',
+] as const;
+
+/**
+ * "1 Oct 2026": the day a Revision was published on the Scheduler's own
+ * clock, day first, never the browser's US-style default.
+ */
+export function publishedDateLabel(publishedAt: string): string {
+  const d = new Date(publishedAt);
+  return `${d.getDate()} ${t(MONTH_KEYS[d.getMonth()]!).slice(0, 3)} ${d.getFullYear()}`;
+}

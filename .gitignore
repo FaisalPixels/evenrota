@@ -23,3 +23,6 @@ rota-backup-*.json
 
 # Agent worktrees
 .claude/worktrees/
+
+# Local preview-pane launch config
+.claude/launch.json

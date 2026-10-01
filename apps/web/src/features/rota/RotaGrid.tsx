@@ -1,7 +1,9 @@
 import type { Call, EmptySlot, ISODate, MonthKey, RuleBreak, Slot } from '@rota/engine';
 import { formatDate, monthDates, weekdayOf } from '@rota/engine';
 import { t } from '../../i18n';
-import { Badge, Table } from '../../ui';
+import { Pin } from 'lucide-react';
+import { Badge } from '../../ui';
+import { doctorColor } from '../../components/doctorColor';
 import type { DepartmentRecord } from '../../state/types';
 
 export interface SelectedCell {
@@ -55,105 +57,154 @@ export function RotaGrid({ record, month, calls, pinned, validation, selected, o
   const dept = record.department;
   const dates = monthDates(month);
 
+  const today = localToday();
+
   return (
-    <Table data-testid="rota-grid">
-      <thead>
-        <tr>
-          <th scope="col" className="p-1 text-start text-xs font-semibold text-muted">
-            {t('rota.grid.dateColumn')}
-          </th>
-          {dept.slots.map((s) => (
-            <th key={s.id} scope="col" className="p-1 text-start text-xs font-semibold text-muted">
-              {s.name}
+    <div className="w-full overflow-auto rounded-xl border border-line bg-surface shadow-[var(--shadow-card)] lg:max-h-[calc(100vh-11rem)]">
+      <table data-testid="rota-grid" className="w-full border-separate border-spacing-0 text-start text-sm">
+        <thead>
+          <tr>
+            <th
+              scope="col"
+              className="sticky top-0 start-0 z-20 border-b border-line bg-surface px-3 py-2.5 text-start text-[11px] font-semibold tracking-wide text-muted uppercase"
+            >
+              {t('rota.grid.dateColumn')}
             </th>
-          ))}
-        </tr>
-      </thead>
-      <tbody>
-        {dates.map((date) => {
-          const weekday = weekdayOf(date);
-          const isWeekend = dept.weekendDays.includes(weekday);
-          const holiday = dept.holidays.find((h) => h.from <= date && date <= h.to);
-          const isAcademicDay = dept.academicDay?.weekday === weekday;
-          return (
-            <tr key={date} className={isWeekend ? 'bg-surface-2/60' : undefined}>
-              <th scope="row" className="p-1 text-start text-xs font-medium whitespace-nowrap">
-                {formatDate(date)}
-                {holiday && <span className="ms-1 text-hard"> {holiday.name}</span>}
-                {isAcademicDay && (
-                  <span
-                    aria-label={t('rota.grid.academicDay')}
-                    title={t('rota.grid.academicDay')}
-                    className="ms-1 inline-block h-1.5 w-1.5 rounded-full bg-accent align-middle"
-                  />
-                )}
+            {dept.slots.map((s) => (
+              <th
+                key={s.id}
+                scope="col"
+                className="sticky top-0 z-10 min-w-36 border-b border-line bg-surface px-2 py-2.5 text-start text-[11px] font-semibold tracking-wide text-muted uppercase"
+              >
+                {s.name}
               </th>
-              {dept.slots.map((slot) => {
-                if (!slotRunsOn(slot, date)) {
-                  return (
-                    <td
-                      key={slot.id}
-                      data-testid={`cell-${date}-${slot.id}`}
-                      className="bg-surface-2/40 p-1 text-center text-xs text-muted"
-                      aria-label={t('rota.grid.notRunning', { slot: slot.name, date: formatDate(date) })}
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {dates.map((date) => {
+            const weekday = weekdayOf(date);
+            const isWeekend = dept.weekendDays.includes(weekday);
+            const holiday = dept.holidays.find((h) => h.from <= date && date <= h.to);
+            const isAcademicDay = dept.academicDay?.weekday === weekday;
+            const isToday = date === today;
+            const [dayName, dayNumber, monthName] = formatDate(date).split(' ');
+            return (
+              <tr key={date} className={isWeekend ? 'bg-surface-2/60' : undefined}>
+                <th
+                  scope="row"
+                  className={`sticky start-0 z-[5] border-b border-line/70 px-3 py-1 text-start text-xs font-medium whitespace-nowrap ${
+                    isWeekend ? 'bg-surface-2' : 'bg-surface'
+                  } ${isToday ? 'shadow-[inset_3px_0_0_var(--color-accent)] rtl:shadow-[inset_-3px_0_0_var(--color-accent)]' : ''}`}
+                >
+                  <span className="flex items-center gap-2">
+                    <span className={`w-8 text-[11px] ${isWeekend ? 'font-semibold text-accent' : 'text-muted'}`}>{dayName}</span>{' '}
+                    <span
+                      className={`tabular grid h-7 w-7 place-items-center rounded-lg text-sm font-semibold ${
+                        isToday ? 'bg-accent text-on-accent' : 'text-text'
+                      }`}
                     >
-                      –
+                      {dayNumber}
+                    </span>{' '}
+                    <span className="sr-only">{monthName}</span>
+                    {isAcademicDay && (
+                      <span
+                        aria-label={t('rota.grid.academicDay')}
+                        title={t('rota.grid.academicDay')}
+                        className="inline-block h-1.5 w-1.5 rounded-full bg-accent"
+                      />
+                    )}
+                  </span>
+                  {holiday && (
+                    <span className="mt-0.5 block max-w-40 truncate text-[10px] font-semibold text-hard"> {holiday.name}</span>
+                  )}
+                </th>
+                {dept.slots.map((slot) => {
+                  if (!slotRunsOn(slot, date)) {
+                    return (
+                      <td
+                        key={slot.id}
+                        data-testid={`cell-${date}-${slot.id}`}
+                        className="border-b border-line/70 bg-[repeating-linear-gradient(135deg,transparent_0_6px,var(--color-surface-2)_6px_7px)] p-1 text-center text-xs text-muted"
+                        aria-label={t('rota.grid.notRunning', { slot: slot.name, date: formatDate(date) })}
+                      >
+                        –
+                      </td>
+                    );
+                  }
+                  const holder = calls.find((c) => c.date === date && c.slotId === slot.id);
+                  const doctor = holder ? dept.doctors.find((d) => d.id === holder.doctorId) : undefined;
+                  const isPinned = !!holder && pinned.some((p) => p.date === date && p.slotId === slot.id);
+                  const cellBreaks = breaksConcerning(validation?.breaks ?? [], date, slot.id, holder?.doctorId);
+                  const worst = cellBreaks.length > 0 ? worstStrength(cellBreaks) : null;
+                  const isSelected = selected?.date === date && selected.slotId === slot.id;
+                  const label = [
+                    holder
+                      ? t('rota.cell.aria.held', { slot: slot.name, date: formatDate(date), doctor: doctor?.name ?? holder.doctorId })
+                      : t('rota.cell.aria.empty', { slot: slot.name, date: formatDate(date) }),
+                    ...(isPinned ? [t('rota.cell.pinned')] : []),
+                    ...breakLabelParts(cellBreaks),
+                    ...(isSelected ? [t('rota.grid.selected')] : []),
+                  ].join(', ');
+                  const tone = !holder
+                    ? 'border-dashed border-hard/50 bg-hard/6'
+                    : worst === 'hard'
+                      ? 'border-hard/60 bg-hard/8'
+                      : worst === 'strict'
+                        ? 'border-strict/60 bg-strict/8'
+                        : 'border-line bg-surface hover:border-muted/40';
+                  return (
+                    <td key={slot.id} className="border-b border-line/70 px-1 py-1">
+                      <button
+                        type="button"
+                        onClick={() => onSelect({ date, slotId: slot.id })}
+                        aria-label={label}
+                        aria-pressed={isSelected}
+                        data-testid={`cell-${date}-${slot.id}`}
+                        className={`group w-full rounded-lg border px-2 py-1.5 text-xs transition-[border-color,box-shadow,background-color] ${tone} ${
+                          isSelected ? 'ring-2 ring-accent ring-offset-1 ring-offset-surface' : ''
+                        }`}
+                      >
+                        <span className="flex items-center justify-between gap-1.5">
+                          {holder && (
+                            <span
+                              aria-hidden="true"
+                              className="h-2 w-2 shrink-0 rounded-full"
+                              style={{ backgroundColor: doctorColor(holder.doctorId) }}
+                            />
+                          )}
+                          <span className={`min-w-0 flex-1 truncate text-start ${holder ? 'font-medium' : 'font-semibold text-hard'}`}>
+                            {holder ? doctor?.name ?? holder.doctorId : t('rota.cell.empty')}
+                          </span>
+                          <span className="flex shrink-0 items-center gap-0.5">
+                            {isPinned && <PinMarker />}
+                            {cellBreaks.length > 0 && (
+                              <Badge variant={worstStrength(cellBreaks)} aria-hidden="true" className="px-1.5 py-0 text-[10px]">
+                                {cellBreaks.length}
+                              </Badge>
+                            )}
+                          </span>
+                        </span>
+                      </button>
                     </td>
                   );
-                }
-                const holder = calls.find((c) => c.date === date && c.slotId === slot.id);
-                const doctor = holder ? dept.doctors.find((d) => d.id === holder.doctorId) : undefined;
-                const isPinned = !!holder && pinned.some((p) => p.date === date && p.slotId === slot.id);
-                const cellBreaks = breaksConcerning(validation?.breaks ?? [], date, slot.id, holder?.doctorId);
-                const isSelected = selected?.date === date && selected.slotId === slot.id;
-                const label = [
-                  holder
-                    ? t('rota.cell.aria.held', { slot: slot.name, date: formatDate(date), doctor: doctor?.name ?? holder.doctorId })
-                    : t('rota.cell.aria.empty', { slot: slot.name, date: formatDate(date) }),
-                  ...(isPinned ? [t('rota.cell.pinned')] : []),
-                  ...breakLabelParts(cellBreaks),
-                  ...(isSelected ? [t('rota.grid.selected')] : []),
-                ].join(', ');
-                return (
-                  <td key={slot.id} className="p-0.5">
-                    <button
-                      type="button"
-                      onClick={() => onSelect({ date, slotId: slot.id })}
-                      aria-label={label}
-                      aria-pressed={isSelected}
-                      data-testid={`cell-${date}-${slot.id}`}
-                      className={`w-full rounded p-1 text-xs ${isSelected ? 'ring-2 ring-accent' : 'hover:bg-surface-2'} ${isWeekend ? 'bg-surface-2/80' : 'bg-surface'}`}
-                    >
-                      <span className="flex items-center justify-between gap-1">
-                        <span className={`truncate ${holder ? '' : 'font-semibold text-hard'}`}>
-                          {holder ? doctor?.name ?? holder.doctorId : t('rota.cell.empty')}
-                        </span>
-                        <span className="flex items-center gap-0.5">
-                          {isPinned && <PinMarker />}
-                          {cellBreaks.length > 0 && (
-                            <Badge variant={worstStrength(cellBreaks)} aria-hidden="true">
-                              {cellBreaks.length}
-                            </Badge>
-                          )}
-                        </span>
-                      </span>
-                    </button>
-                  </td>
-                );
-              })}
-            </tr>
-          );
-        })}
-      </tbody>
-    </Table>
+                })}
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
   );
 }
 
-/** A small pushpin, drawn as SVG (never an emoji). */
+/** Today's date on the Scheduler's own clock, as an ISO date. */
+function localToday(): string {
+  const now = new Date();
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+}
+
+/** A small pushpin (an icon, never an emoji). */
 function PinMarker() {
-  return (
-    <svg viewBox="0 0 12 12" className="h-3 w-3 shrink-0 fill-muted" aria-hidden="true">
-      <path d="M6 1a3 3 0 0 1 3 3c0 1.4-.9 2.4-1.9 2.9L7 9h1.2v1.2H3.8V9H5l-.1-2.1C3.9 6.4 3 5.4 3 4a3 3 0 0 1 3-3Z" />
-    </svg>
-  );
+  return <Pin aria-hidden="true" className="h-3 w-3 shrink-0 fill-current text-accent" />;
 }

@@ -1,11 +1,19 @@
 import { Link, NavLink, Outlet, useLocation } from 'react-router';
+import { CalendarDays, ClipboardList, GitCompareArrows, House, Scale, Settings, SlidersHorizontal } from 'lucide-react';
+import type { ReactNode } from 'react';
 import { t } from './i18n';
 import { currentMonth } from './lib/month';
 import { useAppStore } from './state/store';
 import { downloadBackup } from './state/backup';
-import { Badge, Button, Card, Select } from './ui';
+import { Button } from './ui';
+import { Logo } from './components/Logo';
 
-/** The layout route: header with the app title, nav, department switcher and backup status, and the active page below it. */
+/**
+ * The layout route. One responsive frame: on wide screens a calm sidebar
+ * (brand, department switcher, navigation, save and backup status); on
+ * narrow screens the same elements become a top bar. Rendering one DOM for
+ * both keeps every landmark, label and test id unique.
+ */
 export function App() {
   const month = currentMonth();
   const status = useAppStore((s) => s.status);
@@ -19,101 +27,163 @@ export function App() {
   const lastBackupAt = useAppStore((s) => s.state.lastBackupAt);
   const setActiveDepartment = useAppStore((s) => s.setActiveDepartment);
 
-  const navItems = [
-    { to: '/', label: t('nav.home'), end: true },
-    { to: '/setup', label: t('nav.setup'), end: false },
-    { to: `/inputs/${month}`, label: t('nav.inputs'), end: false },
-    { to: `/rota/${month}`, label: t('nav.rota'), end: false },
-    { to: `/fairness/${month}`, label: t('nav.fairness'), end: false },
-    { to: `/compare/${month}`, label: t('nav.compare'), end: false },
-    { to: '/settings', label: t('nav.settings'), end: false },
+  const navItems: { to: string; label: string; end: boolean; icon: ReactNode }[] = [
+    { to: '/', label: t('nav.home'), end: true, icon: <House /> },
+    { to: '/setup', label: t('nav.setup'), end: false, icon: <SlidersHorizontal /> },
+    { to: `/inputs/${month}`, label: t('nav.inputs'), end: false, icon: <ClipboardList /> },
+    { to: `/rota/${month}`, label: t('nav.rota'), end: false, icon: <CalendarDays /> },
+    { to: `/fairness/${month}`, label: t('nav.fairness'), end: false, icon: <Scale /> },
+    { to: `/compare/${month}`, label: t('nav.compare'), end: false, icon: <GitCompareArrows /> },
+    { to: '/settings', label: t('nav.settings'), end: false, icon: <Settings /> },
   ];
 
-  const switcherOptions = [
-    { value: '', label: t('header.noDepartment') },
-    ...departments.map((r) => ({ value: r.department.id, label: r.department.name })),
-  ];
+  // Section links match on their first path segment, so /rota/2026-05 keeps "Rota" lit.
+  const pathname = useLocation().pathname;
+  const isActive = (to: string, end: boolean) => {
+    if (end) return pathname === to;
+    const section = to.split('/')[1];
+    return pathname.split('/')[1] === section;
+  };
 
   return (
-    <div className="flex min-h-screen flex-col bg-surface text-text">
-      <header className="flex flex-wrap items-center gap-4 border-b border-surface-2 px-4 py-3">
-        <h1 className="text-lg font-semibold">{t('app.title')}</h1>
-        <nav className="flex flex-wrap gap-3">
-          {navItems.map((item) => (
-            <NavLink
-              key={item.to}
-              to={item.to}
-              end={item.end}
-              className={({ isActive }) =>
-                `text-sm ${isActive ? 'font-semibold text-accent' : 'text-muted hover:text-text'}`
-              }
+    <div className="min-h-screen bg-canvas text-text lg:grid lg:grid-cols-[16rem_minmax(0,1fr)]">
+      <header
+        data-print="hide"
+        className="z-30 flex flex-col gap-3 bg-sidebar px-4 py-3 text-sidebar-text lg:sticky lg:top-0 lg:h-screen lg:gap-6 lg:px-4 lg:py-6"
+      >
+        <div className="flex items-center gap-3 lg:px-2">
+          <Logo className="h-8 w-8 shrink-0" onDark />
+          <div className="flex min-w-0 flex-col leading-tight">
+            <h1 className="font-display text-lg font-semibold tracking-tight text-white">{t('app.title')}</h1>
+            <span className="hidden text-xs text-sidebar-muted lg:block">{t('app.tagline')}</span>
+          </div>
+        </div>
+
+        <div className="flex flex-col gap-1.5 lg:px-2">
+          <span className="hidden text-[11px] font-semibold tracking-[0.08em] text-sidebar-muted uppercase lg:block">
+            {t('nav.department')}
+          </span>
+          <div className="flex items-center gap-2">
+            <select
+              aria-label={t('header.switcherLabel')}
+              value={activeDepartmentId ?? ''}
+              onChange={(e) => {
+                if (e.target.value) setActiveDepartment(e.target.value);
+              }}
+              className="h-9 min-w-0 flex-1 truncate rounded-lg border border-white/10 bg-white/8 px-2.5 text-sm text-white hover:bg-white/12 focus:border-white/30 focus:outline-none [&>option]:text-black"
             >
-              {item.label}
-            </NavLink>
-          ))}
+              <option value="">{t('header.noDepartment')}</option>
+              {departments.map((r) => (
+                <option key={r.department.id} value={r.department.id}>
+                  {r.department.name}
+                </option>
+              ))}
+            </select>
+            <Link to="/" className="shrink-0 rounded-md px-1.5 py-1 text-xs font-medium text-sidebar-muted underline-offset-2 hover:text-white hover:underline">
+              {t('header.manage')}
+            </Link>
+          </div>
+        </div>
+
+        <nav aria-label={t('nav.main')} className="-mx-1 overflow-x-auto [scrollbar-width:none] lg:mx-0 lg:overflow-visible">
+          <ul className="flex gap-1 lg:flex-col">
+            {navItems.map((item) => {
+              const active = isActive(item.to, item.end);
+              return (
+                <li key={item.to}>
+                  <NavLink
+                    to={item.to}
+                    end={item.end}
+                    aria-current={active ? 'page' : undefined}
+                    className={`group flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm whitespace-nowrap transition-colors [&_svg]:h-[18px] [&_svg]:w-[18px] ${
+                      active
+                        ? 'bg-white/12 font-semibold text-white'
+                        : 'text-sidebar-text/80 hover:bg-white/6 hover:text-white'
+                    }`}
+                  >
+                    <span aria-hidden="true" className={active ? 'text-sidebar-accent' : 'text-sidebar-muted group-hover:text-sidebar-text'}>
+                      {item.icon}
+                    </span>
+                    {item.label}
+                  </NavLink>
+                </li>
+              );
+            })}
+          </ul>
         </nav>
-        <div className="ms-auto flex flex-wrap items-center gap-3">
-          <Select
-            aria-label={t('header.switcherLabel')}
-            options={switcherOptions}
-            value={activeDepartmentId ?? ''}
-            onChange={(e) => {
-              if (e.target.value) setActiveDepartment(e.target.value);
-            }}
-          />
-          <Link to="/" className="text-sm font-medium text-accent underline">
-            {t('header.manage')}
-          </Link>
-          {status === 'ready' && (
-            <span data-testid="save-status" className="text-xs text-muted" aria-live="polite">
-              {pendingSave ? t('state.saving') : t('state.saved')}
+
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs lg:mt-auto lg:flex-col lg:items-start lg:gap-2 lg:rounded-xl lg:border lg:border-white/8 lg:bg-white/4 lg:p-3">
+          <SaveStatus status={status} pendingSave={pendingSave} />
+          {lastBackupAt ? (
+            <span className="text-sidebar-muted">{t('backup.last', { when: new Date(lastBackupAt).toLocaleString() })}</span>
+          ) : (
+            <span className="inline-flex items-center gap-1.5 font-medium text-sidebar-warn">
+              <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-sidebar-warn" />
+              {t('backup.none')}
             </span>
           )}
-          {lastBackupAt ? (
-            <span className="text-xs text-muted">{t('backup.last', { when: new Date(lastBackupAt).toLocaleString() })}</span>
-          ) : (
-            <Badge variant="strict">{t('backup.none')}</Badge>
-          )}
+          <span className="hidden text-sidebar-muted/80 lg:inline">{t('status.local')}</span>
         </div>
       </header>
-      {saveError && (
-        <p role="alert" className="border-b border-surface-2 bg-hard/10 px-4 py-2 text-sm text-hard">
-          {saveError}
-        </p>
-      )}
-      <main className="flex-1 p-4">
-        {/*
-          Another tab saved a newer version (review finding 3): this tab
-          refuses to save, and nothing here can be edited until it reloads.
-        */}
-        {conflict && (
-          <Card role="alert" className="flex flex-col items-start gap-3" data-testid="tab-conflict">
-            <p className="text-sm">{t('state.otherTab')}</p>
-            <p className="text-sm text-muted">{t('state.otherTab.keepCopy')}</p>
-            <div className="flex flex-wrap gap-2">
-              <Button onClick={() => window.location.reload()}>{t('state.reload')}</Button>
-              <Button variant="secondary" onClick={() => downloadBackup('manual')} data-testid="tab-conflict-backup">
-                {t('state.otherTab.download')}
-              </Button>
+      <div className="flex min-w-0 flex-col">
+        {saveError && (
+          <p role="alert" className="border-b border-hard/20 bg-hard/10 px-6 py-2.5 text-sm font-medium text-hard">
+            {saveError}
+          </p>
+        )}
+        <main className="mx-auto w-full max-w-[1480px] flex-1 px-4 py-6 sm:px-6 lg:px-10 lg:py-9">
+          {/*
+            Another tab saved a newer version (review finding 3): this tab
+            refuses to save, and nothing here can be edited until it reloads.
+          */}
+          {conflict && (
+            <div
+              role="alert"
+              data-testid="tab-conflict"
+              className="mx-auto flex max-w-xl flex-col items-start gap-3 rounded-2xl border border-strict/30 bg-surface p-6 shadow-[var(--shadow-card)]"
+            >
+              <p className="text-sm font-semibold">{t('state.otherTab')}</p>
+              <p className="text-sm text-muted">{t('state.otherTab.keepCopy')}</p>
+              <div className="flex flex-wrap gap-2">
+                <Button onClick={() => window.location.reload()}>{t('state.reload')}</Button>
+                <Button variant="secondary" onClick={() => downloadBackup('manual')} data-testid="tab-conflict-backup">
+                  {t('state.otherTab.download')}
+                </Button>
+              </div>
             </div>
-          </Card>
-        )}
-        {!conflict && status === 'loading' && <p className="text-sm text-muted">{t('header.loading')}</p>}
-        {!conflict && status === 'error' && (
-          <div className="mb-4 flex flex-col items-start gap-2">
-            <p role="alert" className="text-sm text-hard">
-              {error}
-            </p>
-            {!onSettings && (
-              <Link to="/settings" className="text-sm font-medium text-accent underline">
-                {t('header.goToSettings')}
-              </Link>
-            )}
-          </div>
-        )}
-        {/* Settings stays usable after a failed load, so the Scheduler can restore a backup. */}
-        {!conflict && (status === 'ready' || (status === 'error' && onSettings)) && <Outlet />}
-      </main>
+          )}
+          {!conflict && status === 'loading' && <p className="text-sm text-muted">{t('header.loading')}</p>}
+          {!conflict && status === 'error' && (
+            <div className="mb-4 flex flex-col items-start gap-2 rounded-xl border border-hard/20 bg-hard/8 p-4">
+              <p role="alert" className="text-sm text-hard">
+                {error}
+              </p>
+              {!onSettings && (
+                <Link to="/settings" className="text-sm font-medium text-accent underline">
+                  {t('header.goToSettings')}
+                </Link>
+              )}
+            </div>
+          )}
+          {/* Settings stays usable after a failed load, so the Scheduler can restore a backup. */}
+          {!conflict && (status === 'ready' || (status === 'error' && onSettings)) && (
+            <div className="animate-rise">
+              <Outlet />
+            </div>
+          )}
+        </main>
+      </div>
     </div>
+  );
+}
+
+/** "Saving…" / "All changes saved", with a coloured dot. */
+function SaveStatus({ status, pendingSave }: { status: string; pendingSave: boolean }) {
+  if (status !== 'ready') return null;
+  return (
+    <span data-testid="save-status" aria-live="polite" className="inline-flex items-center gap-1.5 text-xs text-sidebar-text">
+      <span aria-hidden="true" className={`h-1.5 w-1.5 rounded-full ${pendingSave ? 'bg-sidebar-warn' : 'bg-sidebar-accent'}`} />
+      {pendingSave ? t('state.saving') : t('state.saved')}
+    </span>
   );
 }

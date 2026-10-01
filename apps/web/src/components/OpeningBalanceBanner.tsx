@@ -14,7 +14,7 @@ export function OpeningBalanceBanner({ record, month }: { record: DepartmentReco
   return (
     <div
       role="note"
-      className="flex flex-wrap items-center gap-2 rounded-md border border-strict/30 bg-strict/10 p-3 text-sm text-text"
+      className="flex flex-wrap items-center gap-2 rounded-xl border border-strict/30 bg-strict/10 px-4 py-3 text-sm text-text"
     >
       <span>{t(state === 'skipped' ? 'opening.banner.skipped' : 'opening.banner.missing', { month })}</span>
       <Link to="/setup?step=opening" className="font-medium text-accent underline">

@@ -245,7 +245,7 @@ export function SlotPanel({ record, month, rota, selected, onClose }: SlotPanelP
   const byStatus = (status: CandidateNote['status']) => (candidates ?? []).filter((n) => n.status === status);
 
   return (
-    <Card data-testid="slot-panel" className="flex w-full flex-col gap-3 text-sm lg:w-96">
+    <Card data-testid="slot-panel" className="flex w-full flex-col gap-3 text-sm lg:sticky lg:top-6 lg:max-h-[calc(100vh-3rem)] lg:w-96 lg:shrink-0 lg:overflow-y-auto">
       <div className="flex items-start justify-between gap-2">
         <h3 className="text-base font-semibold">
           {slot.name}, {formatDate(date)}
@@ -338,9 +338,10 @@ export function SlotPanel({ record, month, rota, selected, onClose }: SlotPanelP
                     disabled={!enabled || locked}
                     onClick={() => void chooseCandidate(n)}
                     aria-label={`${n.doctorName}, ${label}${n.reasons.length > 0 ? `: ${n.reasons.join('; ')}` : ''}`}
+                    className="w-full flex-col !items-start gap-0.5"
                   >
                     <span>{n.doctorName}</span>
-                    {n.reasons.length > 0 && <span className="text-xs font-normal opacity-80"> — {n.reasons.join('; ')}</span>}
+                    {n.reasons.length > 0 && <span className="text-xs font-normal opacity-80">{n.reasons.join('; ')}</span>}
                   </Button>
                 ))}
               </div>

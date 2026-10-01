@@ -79,14 +79,14 @@ test.describe('publish and revisions', () => {
     expect(month.pinned).toEqual([]);
 
     // The published month is read-only until "Make changes".
-    await expect(page.getByTestId('published-badge')).toContainText(/^Published · Published · /);
+    await expect(page.getByTestId('published-badge')).toContainText(/^Published · \d{1,2} [A-Z][a-z]{2} \d{4}$/);
     await expect(page.getByTestId('make-changes')).toBeVisible();
     await expect(page.getByTestId('generate')).toHaveCount(0);
 
     await waitForSaved(page);
     await page.reload();
     await waitForSaved(page);
-    await expect(page.getByTestId('published-badge')).toContainText(/^Published · Published · /);
+    await expect(page.getByTestId('published-badge')).toContainText(/^Published · \d{1,2} [A-Z][a-z]{2} \d{4}$/);
     await expect(page.getByTestId('make-changes')).toBeVisible();
   });
 

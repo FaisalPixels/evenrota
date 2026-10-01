@@ -1,46 +1,231 @@
 @import "tailwindcss";
 
 /*
- * Design tokens. Keep every colour here so light/dark and future theming
- * only ever touch this block, never individual components.
+ * Design tokens: "theatre calm". A warm paper canvas, deep ink text and a
+ * surgical-teal accent. Status colours keep their meaning everywhere:
+ * hard = red, strict = amber, soft = blue, ok = green.
+ *
+ * Every colour lives here, so light/dark and future theming only ever touch
+ * this block, never individual components.
  */
 @theme {
+  --font-sans: ui-sans-serif, -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', 'Noto Sans',
+    'Noto Sans Arabic', 'Geeza Pro', system-ui, sans-serif;
+  --font-display: ui-rounded, 'SF Pro Rounded', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans',
+    'Noto Sans Arabic', system-ui, sans-serif;
+
+  --color-canvas: #f6f5f1;
   --color-surface: #ffffff;
-  --color-surface-2: #f3f4f6;
-  --color-text: #111827;
-  --color-muted: #6b7280;
-  --color-accent: #2563eb;
-  --color-hard: #dc2626;
-  --color-strict: #d97706;
-  --color-soft: #2563eb;
-  --color-ok: #16a34a;
+  --color-surface-2: #ecebe5;
+  --color-line: #e2e0d8;
+  --color-text: #1a1f1e;
+  --color-muted: #666d6a;
+  --color-accent: #0c7a69;
+  --color-accent-strong: #095c50;
+  --color-accent-soft: #dcefe9;
+  --color-on-accent: #ffffff;
+  --color-hard: #c1352a;
+  --color-on-hard: #ffffff;
+  --color-strict: #a86400;
+  --color-soft: #3a5fc4;
+  --color-ok: #1b7f45;
+  --color-sidebar: #10302b;
+  --color-sidebar-text: #d9ebe6;
+  --color-sidebar-muted: #8fb1a9;
+  --color-sidebar-accent: #6fdcc8;
+  --color-sidebar-warn: #f2b85a;
+
+  --shadow-card: 0 1px 2px rgb(16 24 22 / 0.04), 0 1px 1px rgb(16 24 22 / 0.03);
+  --shadow-raised: 0 12px 32px -12px rgb(16 24 22 / 0.25), 0 2px 6px rgb(16 24 22 / 0.06);
+
+  --animate-rise: rise 0.35s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  --animate-shimmer: shimmer 1.6s linear infinite;
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes shimmer {
+  from {
+    background-position: 200% 0;
+  }
+  to {
+    background-position: -200% 0;
+  }
 }
 
 /*
  * Dark-mode overrides. Tailwind v4 only reads @theme at the top level (a
  * nested @theme inside a media query is hoisted and merges with the
  * top-level one, so its values would win everywhere, in light mode too).
- * Overriding the same custom properties on :root instead keeps the
- * light values as the default and only swaps them under the dark media
- * query; bg-surface etc. still read var(--color-surface) either way.
+ * Overriding the same custom properties on :root instead keeps the light
+ * values as the default and only swaps them under the dark media query.
  */
 @media (prefers-color-scheme: dark) {
   :root {
-    --color-surface: #111827;
-    --color-surface-2: #1f2937;
-    --color-text: #f3f4f6;
-    --color-muted: #9ca3af;
-    --color-accent: #60a5fa;
-    --color-hard: #f87171;
-    --color-strict: #fbbf24;
-    --color-soft: #60a5fa;
-    --color-ok: #4ade80;
+    --color-canvas: #0b1012;
+    --color-surface: #121a1c;
+    --color-surface-2: #1b2629;
+    --color-line: #243236;
+    --color-text: #e6eeec;
+    --color-muted: #93a4a0;
+    --color-accent: #3cc7ae;
+    --color-accent-strong: #6fdcc8;
+    --color-accent-soft: #123a34;
+    --color-on-accent: #052520;
+    --color-hard: #f07a70;
+    --color-on-hard: #2b0805;
+    --color-strict: #f0b44f;
+    --color-soft: #8aa8ff;
+    --color-ok: #57cc88;
+    --color-sidebar: #0a1416;
+    --color-sidebar-text: #d4e6e1;
+    --color-sidebar-muted: #7f9a94;
+    --color-sidebar-accent: #3cc7ae;
+    --color-sidebar-warn: #f0b44f;
+
+    --shadow-card: 0 1px 2px rgb(0 0 0 / 0.4);
+    --shadow-raised: 0 16px 40px -12px rgb(0 0 0 / 0.7), 0 2px 6px rgb(0 0 0 / 0.4);
+    color-scheme: dark;
   }
 }
 
+html {
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
 body {
-  background-color: var(--color-surface);
+  background-color: var(--color-canvas);
   color: var(--color-text);
+}
+
+::selection {
+  background-color: var(--color-accent-soft);
+  color: var(--color-text);
+}
+
+/* One visible, consistent keyboard focus ring everywhere. */
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+
+/* Dates, counts and times line up in columns. */
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+/* The native dialog: a soft, blurred backdrop and a gentle entrance. */
+dialog::backdrop {
+  background: rgb(8 16 14 / 0.45);
+  backdrop-filter: blur(3px);
+}
+
+dialog[open] {
+  animation: var(--animate-rise);
+}
+
+/* A quiet loading shimmer used by the generating indicator. */
+.shimmer {
+  background-image: linear-gradient(
+    90deg,
+    var(--color-accent-soft) 0%,
+    var(--color-accent) 50%,
+    var(--color-accent-soft) 100%
+  );
+  background-size: 200% 100%;
+  animation: var(--animate-shimmer);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/*
+ * Printing the Rota page gives a clean month: no app frame, toolbar, share,
+ * status or side panels, and the whole grid instead of a scrolling window.
+ * (The PDF export remains the department's official layout.)
+ */
+@page {
+  size: A4 landscape;
+  margin: 10mm;
+}
+
+@media print {
+  :root {
+    color-scheme: light;
+  }
+  body {
+    background: #ffffff;
+    color: #000000;
+  }
+  [data-print='hide'],
+  [data-testid='share'],
+  [data-testid='rota-status'],
+  [data-testid='breaks-panel'],
+  [data-testid='slot-panel'],
+  [data-testid='generate-error'],
+  [role='note'],
+  div:has(> [data-testid='generate']),
+  div:has(> [data-testid='regenerate']),
+  div:has(> [data-testid='publish']),
+  a[aria-label*='month'] {
+    display: none !important;
+  }
+  #root > div {
+    display: block !important;
+    background: #ffffff !important;
+  }
+  main {
+    max-width: none !important;
+    padding: 0 !important;
+  }
+  main a[href^='/inputs/'],
+  main a[href^='/fairness/'] {
+    display: none !important;
+  }
+  div:has(> [data-testid='rota-grid']) {
+    max-height: none !important;
+    overflow: visible !important;
+    box-shadow: none !important;
+  }
+  [data-testid='rota-grid'] {
+    font-size: 10px !important;
+  }
+  [data-testid='rota-grid'] th,
+  [data-testid='rota-grid'] td {
+    position: static !important;
+    padding-block: 0 !important;
+  }
+  [data-testid='rota-grid'] th span.grid {
+    height: 15px !important;
+    font-size: 11px !important;
+  }
+  [data-testid='rota-grid'] button {
+    border-color: #d4d4d4 !important;
+    padding-block: 1px !important;
+    font-size: 10px !important;
+  }
+  .animate-rise {
+    animation: none !important;
+  }
 }
 
 /*

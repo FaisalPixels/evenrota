@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { MonthKey } from '@rota/engine';
 import { t } from '../../i18n';
+import { FileDown, FileSpreadsheet, Share2 } from 'lucide-react';
 import { Button, Card } from '../../ui';
 import { useActiveRecord } from '../../state/store';
 import { buildExportModel, buildHtmlExportModel } from './model';
@@ -29,16 +30,20 @@ export function ShareButtons({ month }: { month: MonthKey }) {
   }
 
   return (
-    <Card className="flex flex-col gap-2" data-testid="share">
-      <h3 className="text-lg font-medium">{t('export.heading')}</h3>
-      {!published && (
-        <p className="text-sm text-muted" data-testid="share-draft-note">
-          {t('export.draftNote')}
-        </p>
-      )}
+    <Card className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3" data-testid="share">
+      <div className="flex min-w-0 flex-1 flex-col">
+        <h3 className="text-sm font-semibold">{t('export.heading')}</h3>
+        {!published && (
+          <p className="text-xs text-muted" data-testid="share-draft-note">
+            {t('export.draftNote')}
+          </p>
+        )}
+      </div>
       <div className="flex flex-wrap gap-2">
         <Button
           variant="secondary"
+          size="sm"
+          icon={<FileDown />}
           data-testid="export-pdf"
           onClick={() => void run(() => exportPdf(buildExportModel(record, month)))}
         >
@@ -46,6 +51,8 @@ export function ShareButtons({ month }: { month: MonthKey }) {
         </Button>
         <Button
           variant="secondary"
+          size="sm"
+          icon={<FileSpreadsheet />}
           data-testid="export-excel"
           onClick={() => void run(() => exportExcel(buildExportModel(record, month)))}
         >
@@ -53,6 +60,8 @@ export function ShareButtons({ month }: { month: MonthKey }) {
         </Button>
         <Button
           variant="secondary"
+          size="sm"
+          icon={<Share2 />}
           data-testid="export-html"
           onClick={() => void run(() => exportHtml(buildHtmlExportModel(record, month, { includePhones: record.exportLayout.includePhonesInHtml })))}
         >
@@ -60,7 +69,7 @@ export function ShareButtons({ month }: { month: MonthKey }) {
         </Button>
       </div>
       {error && (
-        <p role="alert" className="text-sm text-hard" data-testid="share-error">
+        <p role="alert" className="w-full text-sm text-hard" data-testid="share-error">
           {error}
         </p>
       )}

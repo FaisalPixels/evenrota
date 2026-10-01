@@ -47,7 +47,7 @@ export function Tabs({ items, defaultTabId }: TabsProps) {
 
   return (
     <div>
-      <div role="tablist" className="flex gap-1 border-b border-surface-2">
+      <div role="tablist" className="inline-flex max-w-full gap-1 overflow-x-auto rounded-xl border border-line bg-surface-2/60 p-1">
         {items.map((item) => (
           <button
             key={item.id}
@@ -62,8 +62,10 @@ export function Tabs({ items, defaultTabId }: TabsProps) {
             tabIndex={item.id === active?.id ? 0 : -1}
             onClick={() => setActiveId(item.id)}
             onKeyDown={onKeyDown}
-            className={`px-3 py-2 text-sm font-medium ${
-              item.id === active?.id ? 'border-b-2 border-accent text-accent' : 'text-muted'
+            className={`rounded-lg px-3 py-1.5 text-sm font-medium whitespace-nowrap transition-colors ${
+              item.id === active?.id
+                ? 'bg-surface text-text shadow-[var(--shadow-card)]'
+                : 'text-muted hover:text-text'
             }`}
           >
             {item.label}
@@ -74,7 +76,7 @@ export function Tabs({ items, defaultTabId }: TabsProps) {
         role="tabpanel"
         id={`${uid}-panel-${active?.id}`}
         aria-labelledby={`${uid}-tab-${active?.id}`}
-        className="pt-4"
+        className="pt-5"
       >
         {active?.content}
       </div>
