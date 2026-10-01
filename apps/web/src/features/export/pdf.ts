@@ -5,7 +5,8 @@
  * lazily, from local bytes, never from a CDN, and with pdfmake's own
  * default-font payload left out of the bundle entirely.
  */
-import type { Content, TCreatedPdf, TDocumentDefinitions } from 'pdfmake/interfaces';
+import type { Content, TableCell, TCreatedPdf, TDocumentDefinitions } from 'pdfmake/interfaces';
+import { ELLIPSIS, textWidth } from './fontMetrics';
 import { modelFileName, type ExportModel } from './model';
 
 /** The sheet's colours: weekend shading and a holiday tint. */
@@ -16,6 +17,25 @@ const GRID_LINE = '#9aa2ad';
 /** Beyond six Slots the text drops to the 6 pt minimum, or nothing fits. */
 export const MIN_FONT_SIZE = 6;
 export const BODY_FONT_SIZE = 7;
+/**
+ * A name too long for its column shrinks, never wraps (a wrapped name
+ * makes its row taller and pushes the month onto a second page). It stops
+ * at this size; only a name that still does not fit is cut with "…".
+ */
+export const NAME_FLOOR_SIZE = 4;
+
+/** A4 landscape (841.89 pt) less the 12 pt side margins. */
+const CONTENT_WIDTH = 841.89 - 2 * 12;
+/** pdfmake's default table layout (the body and rail tables): 4 pt padding, 1 pt rules. */
+const DEFAULT_PADDING = 4;
+const DEFAULT_RULE = 1;
+/** GRID_LAYOUT's padding and rules (below). */
+const GRID_PADDING = 2;
+const GRID_RULE = 0.5;
+/** The Date and Day columns' fixed width. */
+const DATE_COLUMN_WIDTH = 36;
+/** Points left free beyond the measured text, for kerning and rounding. */
+const FIT_SLACK = 1;
 
 /**
  * pdfmake's default cell padding (5 pt on every side) makes a 31-row table
@@ -98,12 +118,61 @@ export function tableFontSize(slotCount: number): number {
   return slotCount > 6 ? MIN_FONT_SIZE : BODY_FONT_SIZE;
 }
 
+/**
+ * One font size for a column's texts: `base`, shrunk just enough for the
+ * longest to fit `width` on one line, never below NAME_FLOOR_SIZE.
+ */
+export function columnFontSize(texts: string[], width: number, base: number, bold = false): number {
+  const room = width - FIT_SLACK;
+  const longest = Math.max(0, ...texts.map((text) => textWidth(text, base, bold)));
+  if (longest <= room) return base;
+  return Math.max(NAME_FLOOR_SIZE, Math.floor(((base * room) / longest) * 10) / 10);
+}
+
+/** The text as is when it fits `width` at `fontSize`; otherwise cut with an ellipsis until it does. */
+export function fitText(text: string, width: number, fontSize: number, bold = false): string {
+  const room = width - FIT_SLACK;
+  if (textWidth(text, fontSize, bold) <= room) return text;
+  const chars = [...text];
+  const cut = (n: number): string => chars.slice(0, n).join('').trimEnd() + ELLIPSIS;
+  let keep = chars.length;
+  while (keep > 0 && textWidth(cut(keep), fontSize, bold) > room) keep -= 1;
+  return cut(keep);
+}
+
+/** A table cell holding a name: shrunk to the column's size, cut only below the floor. */
+function nameCell(text: string, width: number, fontSize: number, base: number, extra: { bold?: boolean; fill?: string } = {}): TableCell {
+  const fitted = fitText(text, width, fontSize, extra.bold === true);
+  return { text: fitted || ' ', ...(fontSize !== base ? { fontSize } : {}), ...extra };
+}
+
+/** The rail's share of the page: wider when contacts flow into more sub-columns. */
+function railShare(model: ExportModel): number {
+  const columns = contactColumns(model);
+  return columns === 1 ? 0.2 : columns === 2 ? 0.25 : 0.3;
+}
+
+/** The content width of a body-table cell taking `share` of the page (pdfmake's % columns less padding and rules). */
+function bodyCellWidth(share: number): number {
+  return share * CONTENT_WIDTH - (2 * DEFAULT_PADDING + 1.5 * DEFAULT_RULE);
+}
+
+/** The width each Slot column's text gets in the month table. */
+function slotColumnWidth(model: ExportModel): number {
+  const columns = 2 + model.slotNames.length;
+  const offsets = columns * 2 * GRID_PADDING + (columns + 1) * GRID_RULE;
+  return (bodyCellWidth(1 - railShare(model)) - offsets - 2 * DATE_COLUMN_WIDTH) / model.slotNames.length;
+}
+
 /** The month table: Date / Day (holiday name after the day) / one column per Slot. */
 function monthTable(model: ExportModel, fontSize: number): Content {
   // Column widths from the Droid metrics at 6 pt: "31-May-26" is 29.4 pt,
-  // "Wednesday" 32.9 pt at 5 pt, and the widest realistic name must stay on
-  // one line or the 31-day table cannot hold one page.
-  const widths: (number | string)[] = [36, 36, ...model.slotNames.map(() => '*')];
+  // "Wednesday" 32.9 pt at 5 pt. Every name stays on one line or the 31-day
+  // table cannot hold one page: each Slot column's names share one size,
+  // shrunk from the table's size until the longest fits its column.
+  const widths: (number | string)[] = [DATE_COLUMN_WIDTH, DATE_COLUMN_WIDTH, ...model.slotNames.map(() => '*')];
+  const slotWidth = slotColumnWidth(model);
+  const sizes = model.slotNames.map((_, slot) => columnFontSize(model.rows.map((row) => row.cells[slot] ?? ''), slotWidth, fontSize));
   return {
     // pdfmake reads `layout` on the table content node, not inside `table`.
     layout: GRID_LAYOUT,
@@ -114,7 +183,9 @@ function monthTable(model: ExportModel, fontSize: number): Content {
         [
           { text: 'Date', bold: true, fill: HEADER_FILL },
           { text: 'Day', bold: true, fill: HEADER_FILL },
-          ...model.slotNames.map((name) => ({ text: name, bold: true, fill: HEADER_FILL })),
+          ...model.slotNames.map((name) =>
+            nameCell(name, slotWidth, columnFontSize([name], slotWidth, fontSize, true), fontSize, { bold: true, fill: HEADER_FILL }),
+          ),
         ],
         ...model.rows.map((row) => {
           const fill = row.holiday ? HOLIDAY_FILL : row.weekend ? WEEKEND_FILL : undefined;
@@ -126,7 +197,7 @@ function monthTable(model: ExportModel, fontSize: number): Content {
           return [
             { text: row.dateLabel, fill },
             { ...dayCell, fill },
-            ...row.cells.map((name) => ({ text: name || ' ', fill })),
+            ...row.cells.map((name, slot) => nameCell(name, slotWidth, sizes[slot]!, fontSize, { fill })),
           ];
         }),
       ],
@@ -139,23 +210,36 @@ function monthTable(model: ExportModel, fontSize: number): Content {
   };
 }
 
+/** The width a contact name gets in the rail (its sub-column, less the grid's padding and rules). */
+function contactNameWidth(model: ExportModel): number {
+  const columns = contactColumns(model);
+  const rail = bodyCellWidth(railShare(model));
+  const subColumn = columns === 1 ? rail : rail / columns - (2 * DEFAULT_PADDING + 1.5 * DEFAULT_RULE);
+  return subColumn - 2 * GRID_PADDING - 2 * GRID_RULE;
+}
+
 /** One contact table per Grade, in Grade order: heading row, then names. */
 function contactTables(model: ExportModel, fontSize: number): Content[] {
-  return model.contacts.flatMap((group) => [
+  const width = contactNameWidth(model);
+  return model.contacts.flatMap((group) => {
+    const size = columnFontSize(group.people.map((person) => person.name), width, fontSize);
+    const headingSize = columnFontSize([group.heading], width, fontSize, true);
+    return [
     {
       layout: GRID_LAYOUT,
       table: {
         widths: ['*'],
         body: [
-          [{ text: group.heading, bold: true, fill: HEADER_FILL }],
-          ...group.people.map((person) => [{ text: person.name }]),
+          [nameCell(group.heading, width, headingSize, fontSize, { bold: true, fill: HEADER_FILL })],
+          ...group.people.map((person) => [nameCell(person.name, width, size, fontSize)]),
         ],
       },
       fontSize,
       lineHeight: 1,
       margin: [0, 0, 0, 4],
     } as Content,
-  ]);
+    ];
+  });
 }
 
 /**
@@ -218,14 +302,22 @@ function contactRail(model: ExportModel, fontSize: number): Content {
 
 /** The Units distribution, full width: the Unit label, then one column per Grade. */
 function unitsTable(model: ExportModel, fontSize: number): Content {
+  const unitWidth = 70;
+  const columns = model.units.header.length;
+  const offsets = columns * 2 * GRID_PADDING + (columns + 1) * GRID_RULE;
+  const gradeWidth = (CONTENT_WIDTH - offsets - unitWidth) / Math.max(1, columns - 1);
+  const widthOf = (col: number): number => (col === 0 ? unitWidth : gradeWidth);
+  const sizes = model.units.header.map((_, col) => columnFontSize(model.units.rows.map((row) => row[col] ?? ''), widthOf(col), fontSize));
   return {
     layout: GRID_LAYOUT,
     table: {
-      widths: [70, ...model.units.header.slice(1).map(() => '*')],
+      widths: [unitWidth, ...model.units.header.slice(1).map(() => '*')],
       headerRows: 1,
       body: [
-        model.units.header.map((heading) => ({ text: heading, bold: true, fill: HEADER_FILL })),
-        ...model.units.rows.map((row) => row.map((cell) => ({ text: cell || ' ' }))),
+        model.units.header.map((heading, col) =>
+          nameCell(heading, widthOf(col), columnFontSize([heading], widthOf(col), fontSize, true), fontSize, { bold: true, fill: HEADER_FILL }),
+        ),
+        ...model.units.rows.map((row) => row.map((cell, col) => nameCell(cell, widthOf(col), sizes[col]!, fontSize))),
       ],
     },
     fontSize,
@@ -259,8 +351,8 @@ function signatureRow(model: ExportModel): Content {
  * within the remaining 75%.
  */
 function contactRailWidths(model: ExportModel): string[] {
-  const columns = contactColumns(model);
-  return columns === 1 ? ['80%', '20%'] : columns === 2 ? ['75%', '25%'] : ['70%', '30%'];
+  const share = railShare(model);
+  return [`${Math.round((1 - share) * 100)}%`, `${Math.round(share * 100)}%`];
 }
 
 /**
