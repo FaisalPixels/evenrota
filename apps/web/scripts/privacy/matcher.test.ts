@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Dictionary } from './matcher';
 import type { Hit } from './matcher';
-import { HitCounter, METADATA_PATH, countAuthorMetadata, createStreamScanner, scanText } from './scan';
+import { HitCounter, METADATA_PATH, countAuthorMetadata, scanCommitOrTag, scanText } from './scan';
 import {
   buildIdEntries,
   buildNameEntries,
@@ -101,57 +101,50 @@ describe('hit classification (plan 017x)', () => {
     expect(counter.total).toBe(0);
   });
 
-  it('routes stream Author/AuthorDate lines to metadata, never to content (plan 017z)', () => {
+  // Plan 018c finding 3: history is read object by object, so commit and tag
+  // objects are classified whole (these replace plan 017z's git-log stream cases).
+  it('routes a commit object\'s author and committer lines to metadata, its message to <commit message>', () => {
     const counter = new HitCounter();
     const metadata = { count: 0 };
-    const scanner = createStreamScanner(dict, counter, metadata);
-    for (const line of [
-      'commit bcd234',
-      'Author: Amal <amal@example>',
-      'AuthorDate: Thu Sep 29 20:00:00 2026 +0300',
-      '    Amal touched the import logic',
-    ]) {
-      scanner.scan(line);
-    }
+    scanCommitOrTag(
+      [
+        'tree 4b825dc642cb6eb9a060e54bf8d69288fbee4904',
+        'parent 1111111111111111111111111111111111111111',
+        'author Amal <amal@example> 1759168800 +0300',
+        'committer Amal <amal@example> 1759168800 +0300',
+        '',
+        'Amal touched the import logic',
+      ].join('\n'),
+      'commit',
+      dict,
+      counter,
+      metadata,
+    );
+    expect(metadata.count).toBe(2);
+    expect(counter.list()).toEqual([{ category: 'name', path: '<commit message>', count: 1 }]);
+  });
+
+  it('charges an annotated tag\'s message and exempts its tagger', () => {
+    const counter = new HitCounter();
+    const metadata = { count: 0 };
+    scanCommitOrTag(
+      ['object 1111111111111111111111111111111111111111', 'type commit', 'tag v1', 'tagger Amal <amal@example> 1759168800 +0300', '', 'Release for Amal'].join('\n'),
+      'tag',
+      dict,
+      counter,
+      metadata,
+    );
     expect(metadata.count).toBe(1);
-    const messageHits = counter.list().filter((hit) => hit.path === '<commit message>');
-    expect(messageHits).toHaveLength(1);
-    expect(messageHits[0]!.count).toBe(1);
+    expect(counter.list()).toEqual([{ category: 'name', path: '<refs and tag messages>', count: 1 }]);
   });
 
-  it('resets the file context at each commit boundary (plan 017z)', () => {
+  it('keeps the ownership-row exemption for the master plan\'s blob, at that path only', () => {
+    const row = '| Product owner | Amal | Decides product questions and answers §8 | — |';
     const counter = new HitCounter();
-    const metadata = { count: 0 };
-    const scanner = createStreamScanner(dict, counter, metadata);
-    for (const line of [
-      'diff --git a/old.md b/old.md',
-      '+++ b/old.md',
-      '+Amal worked here',
-      'commit efd567',
-      'Author: Amal <amal@example>',
-      '    Amal touched logic in another file',
-    ]) {
-      scanner.scan(line);
-    }
-    const byPath = new Map(counter.list().map((hit) => [hit.path, hit]));
-    expect(byPath.get('old.md')?.count).toBe(1);
-    // The message hit must be attributed to <commit message>, not old.md.
-    expect(byPath.get('<commit message>')?.count).toBe(1);
-    expect(byPath.size).toBe(2);
-  });
-
-  it('keeps the ownership-row exemption behind a diff marker (plan 017z)', () => {
-    const counter = new HitCounter();
-    const metadata = { count: 0 };
-    const scanner = createStreamScanner(dict, counter, metadata);
-    for (const line of [
-      'diff --git a/plans/MASTER-PLAN.md b/plans/MASTER-PLAN.md',
-      '+++ b/plans/MASTER-PLAN.md',
-      '+| Product owner | Amal | Decides product questions and answers §8 | — |',
-    ]) {
-      scanner.scan(line);
-    }
+    scanText(`# Plan\n${row}\n`, 'plans/MASTER-PLAN.md', dict, counter);
     expect(counter.total).toBe(0);
+    scanText(`# Plan\n${row}\n`, 'plans/OTHER.md', dict, counter);
+    expect(counter.total).toBe(1);
   });
 });
 

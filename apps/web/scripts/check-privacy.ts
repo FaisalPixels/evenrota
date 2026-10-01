@@ -71,7 +71,7 @@ async function main(): Promise<number> {
   }
 
   try {
-    const { hits, scannedLabel, metadataOccurrences } = await scanRepo(mode, dictionary, { ref });
+    const { hits, scannedLabel, metadataOccurrences, unhandledBinaries } = await scanRepo(mode, dictionary, { ref });
     const provenance = dictionary.provenance;
     console.log(
       `privacy scan (${mode}); dictionary: ${provenance.xlsxNames} xlsx + ${provenance.pdfNames} pdf names ` +
@@ -81,14 +81,14 @@ async function main(): Promise<number> {
     console.log(formatReport(hits, scannedLabel));
     // Exempt author/committer metadata is reported, never silently dropped.
     console.log(`metadata occurrences (exempt): ${metadataOccurrences}`);
-    return hits.length === 0 ? 0 : 1;
-  } catch (error) {
-    if (error instanceof UnhandledBinaryError) {
-      // Loud and specific: a committed binary the dictionary cannot see is
-      // a hard stop (exit 2), never a silent pass.
-      console.error(`check:privacy cannot run: ${error.message}`);
+    if (unhandledBinaries.length > 0) {
+      // Loud and specific: a committed binary (in the tree or anywhere in
+      // history) the dictionary cannot fully see is a hard stop, never a pass.
+      console.error(`check:privacy cannot run: ${new UnhandledBinaryError(unhandledBinaries).message}`);
       return 2;
     }
+    return hits.length === 0 ? 0 : 1;
+  } catch (error) {
     console.error(`check:privacy cannot run: scan failed (${error instanceof Error ? error.message : error})`);
     return 2;
   }
