@@ -5,6 +5,7 @@ import { setEngineForTests, type EngineClient } from '../../engine/client';
 import { useAppStore } from '../../state/store';
 import type { MonthRecord } from '../../state/types';
 import { useRotaMonth, type RotaMonthState } from './useRotaMonth';
+import { useGenerationJobs } from './generationJobs';
 
 const MONTH = '2026-04' as MonthKey;
 
@@ -80,6 +81,7 @@ describe('useRotaMonth', () => {
   afterEach(() => {
     setEngineForTests(null);
     useAppStore.getState().replaceState({ schemaVersion: 1, departments: [], activeDepartmentId: null, lastBackupAt: null });
+    useGenerationJobs.setState({ months: {}, viewers: {} });
   });
 
   it('creates the MonthRecord when missing, and validates the empty Draft on first load', async () => {
@@ -326,6 +328,105 @@ describe('useRotaMonth', () => {
     await running;
     expect(monthRecordOf(id, MAY).draft).toEqual([{ doctorId: 'dr-1', date: '2026-05-03', slotId: 'jr' }]);
     expect(ref.current!.generating).toBeNull();
+  });
+
+  describe('a generate and edits made while it runs (review finding 1)', () => {
+    const DISCARDED = 'The Draft changed while generating, so the result was not applied. Generate again.';
+
+    /** Seeds a Draft holding dr-1 on 1 April and an engine whose generate waits to be released. */
+    async function seedWithPendingGenerate(): Promise<{ id: string; release: (calls: Call[]) => void }> {
+      const id = await seedDepartment();
+      useAppStore.getState().updateRecord(id, (r) => ({
+        ...r,
+        months: { ...r.months, [MONTH]: { month: MONTH, draft: [call('dr-1', '2026-04-01')], pinned: [], revisions: [] } },
+      }));
+      let resolve!: (r: GenerateResult) => void;
+      setEngineForTests(fakeEngine({ generate: vi.fn(() => new Promise<GenerateResult>((r) => (resolve = r))) }));
+      return { id, release: (calls) => resolve(generateResult(calls)) };
+    }
+
+    it('refuses every editing action while generating, and a Draft edited meanwhile is kept, with a notice', async () => {
+      const { id, release } = await seedWithPendingGenerate();
+      mount();
+      const rota = () => ref.current!;
+      await waitFor(() => expect(rota().calls).toHaveLength(1));
+
+      const running = rota().generate();
+      await waitFor(() => expect(rota().generating).not.toBeNull());
+      // Every editing action is refused while the generate runs.
+      expect(() => rota().assign('2026-04-02', 'jr', 'dr-2')).toThrow(/being generated/);
+      expect(() => rota().togglePin('2026-04-01', 'jr')).toThrow(/being generated/);
+      expect(() => rota().applyCalls([])).toThrow(/being generated/);
+      expect(() => rota().commitSwap([], [])).toThrow(/being generated/);
+      expect(() => rota().undo()).toThrow(/being generated/);
+      await expect(rota().generate()).rejects.toThrow(/being generated/);
+
+      // The Draft changes anyway (any path that reaches the store) while the solve runs.
+      useAppStore.getState().updateRecord(id, (r) => ({ ...r, months: { ...r.months, [MONTH]: { ...r.months[MONTH]!, draft: [call('dr-2', '2026-04-03')] } } }));
+      release([call('dr-1', '2026-04-10'), call('dr-2', '2026-04-11')]);
+      await running;
+
+      await waitFor(() => expect(rota().generating).toBeNull());
+      expect(monthRecordOf(id, MONTH).draft).toEqual([call('dr-2', '2026-04-03')]);
+      expect(monthRecordOf(id, MONTH).lastGeneration).toBeUndefined();
+      expect(rota().generateNotice).toBe(DISCARDED);
+    });
+
+    it('coming back to the month while it generates shows it running, and an edit made meanwhile is kept', async () => {
+      const { id, release } = await seedWithPendingGenerate();
+      const first = render(<Harness month={MONTH} />);
+      await waitFor(() => expect(ref.current!.calls).toHaveLength(1));
+      const running = ref.current!.generate();
+      await waitFor(() => expect(ref.current!.generating).not.toBeNull());
+
+      // Navigate away (the editor unmounts), the Draft is edited, and the Scheduler comes back.
+      first.unmount();
+      useAppStore.getState().updateRecord(id, (r) => ({ ...r, months: { ...r.months, [MONTH]: { ...r.months[MONTH]!, draft: [call('dr-2', '2026-04-03')] } } }));
+      mount();
+      await waitFor(() => expect(ref.current!.calls).toEqual([call('dr-2', '2026-04-03')]));
+      expect(ref.current!.generating).not.toBeNull();
+      expect(() => ref.current!.assign('2026-04-04', 'jr', 'dr-1')).toThrow(/being generated/);
+
+      release([call('dr-1', '2026-04-10')]);
+      await running;
+      await waitFor(() => expect(ref.current!.generating).toBeNull());
+      expect(monthRecordOf(id, MONTH).draft).toEqual([call('dr-2', '2026-04-03')]);
+      expect(ref.current!.generateNotice).toBe(DISCARDED);
+    });
+
+    it('a result for a month that is no longer shown is not applied, and says so on return', async () => {
+      const { id, release } = await seedWithPendingGenerate();
+      const first = render(<Harness month={MONTH} />);
+      await waitFor(() => expect(ref.current!.calls).toHaveLength(1));
+      const running = ref.current!.generate();
+      await waitFor(() => expect(ref.current!.generating).not.toBeNull());
+
+      first.unmount();
+      release([call('dr-1', '2026-04-10')]);
+      await running;
+      expect(monthRecordOf(id, MONTH).draft).toEqual([call('dr-1', '2026-04-01')]);
+
+      mount();
+      await waitFor(() => expect(ref.current!.generateNotice).toBe('This month was not open when generating finished, so the result was not applied. Generate again.'));
+      expect(ref.current!.generating).toBeNull();
+    });
+
+    it('coming back while it generates, with the Draft untouched, applies the result', async () => {
+      const { id, release } = await seedWithPendingGenerate();
+      const first = render(<Harness month={MONTH} />);
+      await waitFor(() => expect(ref.current!.calls).toHaveLength(1));
+      const running = ref.current!.generate();
+      await waitFor(() => expect(ref.current!.generating).not.toBeNull());
+
+      first.unmount();
+      mount();
+      await waitFor(() => expect(ref.current!.generating).not.toBeNull());
+      release([call('dr-2', '2026-04-10')]);
+      await running;
+      await waitFor(() => expect(monthRecordOf(id, MONTH).draft).toEqual([call('dr-2', '2026-04-10')]));
+      await waitFor(() => expect(ref.current!.generating).toBeNull());
+      expect(ref.current!.generateNotice).toBeNull();
+    });
   });
 
   it('a generate the engine reports as failed never replaces the Draft, and says so', async () => {

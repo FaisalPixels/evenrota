@@ -73,6 +73,7 @@ function rotaWithChanges(): RotaMonthState {
     validationError: null,
     generating: null,
     generateError: null,
+    generateNotice: null,
     lastResult: null,
     generate: vi.fn(async () => {}),
     cancel: vi.fn(),

@@ -16,7 +16,7 @@ function byCell(calls: Call[]): Map<string, Call> {
 }
 
 /** Same set of (date, Slot, Doctor) cells, in any order. */
-function sameCells(a: Call[], b: Call[]): boolean {
+export function sameCells(a: Call[], b: Call[]): boolean {
   if (a.length !== b.length) return false;
   const counts = new Map<string, number>();
   for (const c of b) {

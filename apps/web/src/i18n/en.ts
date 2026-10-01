@@ -646,6 +646,9 @@ export const en = {
   'rota.validationError': 'The rules could not be checked: {message}',
   'rota.generateError': 'Generation failed: {message}',
   'rota.generate.draftKept': 'The Draft was left as it was.',
+  'rota.generatingLocked': 'A Draft is being generated. Wait for it to finish, or cancel it, before changing the Rota.',
+  'rota.generate.discardedChanged': 'The Draft changed while generating, so the result was not applied. Generate again.',
+  'rota.generate.discardedNotShown': 'This month was not open when generating finished, so the result was not applied. Generate again.',
 
   'rota.grid.dateColumn': 'Date',
   'rota.grid.notRunning': '{slot} does not run on {date}',

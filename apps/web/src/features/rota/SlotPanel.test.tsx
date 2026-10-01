@@ -52,6 +52,7 @@ function fakeRota(parts: Partial<RotaMonthState> = {}): RotaMonthState {
     validationError: null,
     generating: null,
     generateError: null,
+    generateNotice: null,
     lastResult: null,
     generate: vi.fn(async () => {}),
     cancel: vi.fn(),
@@ -198,6 +199,47 @@ describe('SlotPanel', () => {
     expect(list).toContain('blocked: on leave');
     expect(list).toContain('Free Doctor');
     expect(list).toContain('free');
+  });
+
+  it('disables every editing action while a generate runs', async () => {
+    setEngineForTests(
+      engineWith([note('dr-free', 'free', [], 'Free Doctor'), note('dr-trade', 'would-break', ['2 days apart'], 'Trade Doctor')], validateByProposed([], [])),
+    );
+    const dept = { ...newDepartmentRecord('D', 'saudi-scfhs'), department: department() } as DepartmentRecord;
+    const holderCell: SelectedCell = { date: '2026-04-01' as ISODate, slotId: 'jr' };
+
+    // Unpublished Draft: the held cell's Pin/Clear and the candidates.
+    const { unmount } = render(<SlotPanel record={dept} month={MONTH} rota={fakeRota({ generating: { startedAt: 0 } })} selected={holderCell} onClose={vi.fn()} />);
+    await screen.findByRole('button', { name: /^Free Doctor/ });
+    for (const name of [/^Free Doctor/, /^Trade Doctor/, /^Unpin$/, /^Clear$/]) {
+      expect(screen.getByRole<HTMLButtonElement>('button', { name }).disabled, String(name)).toBe(true);
+    }
+    unmount();
+
+    // An empty cell: "What would it take?".
+    const empty = render(<SlotPanel record={dept} month={MONTH} rota={fakeRota({ generating: { startedAt: 0 } })} selected={CELL} onClose={vi.fn()} />);
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'What would it take?' }).disabled).toBe(true);
+    empty.unmount();
+
+    // A published month being changed: Swap and Find cover too.
+    render(<SlotPanel record={dept} month={MONTH} rota={fakeRota({ published: true, editing: true, generating: { startedAt: 0 } })} selected={holderCell} onClose={vi.fn()} />);
+    await screen.findByRole('button', { name: /^Free Doctor/ });
+    for (const name of [/^Free Doctor/, /^Unpin$/, /^Clear$/, /^Swap with/]) {
+      expect(screen.getByRole<HTMLButtonElement>('button', { name }).disabled, String(name)).toBe(true);
+    }
+  });
+
+  it('an edit whose commit is refused (a generate started during the check) shows why instead of failing silently', async () => {
+    setEngineForTests(engineWith([note('dr-free', 'free', [], 'Free Doctor')], validateByProposed([], [])));
+    const rota = fakeRota();
+    rota.assign = vi.fn(() => {
+      throw new Error('A Draft is being generated. Wait for it to finish, or cancel it, before changing the Rota.');
+    });
+    render(<SlotPanel record={{ ...newDepartmentRecord('D', 'saudi-scfhs'), department: department() } as DepartmentRecord} month={MONTH} rota={rota} selected={CELL} onClose={vi.fn()} />);
+
+    fireEvent.click(await screen.findByRole('button', { name: /^Free Doctor/ }));
+    const aborted = await screen.findByTestId('guard-aborted');
+    expect(aborted.textContent).toContain('A Draft is being generated.');
   });
 
   it('hides mutating controls for a published month', () => {

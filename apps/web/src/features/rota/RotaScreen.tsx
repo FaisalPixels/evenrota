@@ -178,6 +178,11 @@ export default function RotaScreen({ month }: { month: MonthKey }) {
           {t('rota.generateError', { message: rota.generateError })}
         </p>
       )}
+      {!viewed && rota.generateNotice && (
+        <p role="alert" className="text-sm text-hard" data-testid="generate-notice">
+          {rota.generateNotice}
+        </p>
+      )}
       {!viewed && rota.validationError && (
         <p role="alert" className="text-sm text-hard">
           {t('rota.validationError', { message: rota.validationError })}

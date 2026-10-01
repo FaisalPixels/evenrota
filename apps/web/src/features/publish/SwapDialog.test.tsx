@@ -75,6 +75,7 @@ function rotaWith(callsNow: Call[], overrides: Partial<RotaMonthState> = {}): Ro
     validationError: null,
     generating: null,
     generateError: null,
+    generateNotice: null,
     lastResult: null,
     generate: vi.fn(async () => {}),
     cancel: vi.fn(),
