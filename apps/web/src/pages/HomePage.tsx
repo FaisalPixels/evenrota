@@ -10,6 +10,7 @@ import { useAppStore } from '../state/store';
 import type { DepartmentRecord } from '../state/types';
 import { Badge, Button, Card, Dialog, EmptyState, Field, Select } from '../ui';
 import { doctorHue } from '../components/doctorColor';
+import { OnCallToday } from '../components/OnCallToday';
 
 const PRESET_OPTIONS = [
   { value: 'saudi-scfhs', label: t('preset.saudiScfhs') },
@@ -53,6 +54,7 @@ export function HomePage() {
   const [newPreset, setNewPreset] = useState<'saudi-scfhs' | 'generic'>('generic');
   const [deleteTarget, setDeleteTarget] = useState<DepartmentRecord | null>(null);
   const [confirmName, setConfirmName] = useState('');
+  const activeRecord = state.departments.find((r) => r.department.id === state.activeDepartmentId);
 
   function trySample() {
     addDepartment(sampleDepartmentRecord());
@@ -109,6 +111,8 @@ export function HomePage() {
           <MiniRota />
         </div>
       </section>
+
+      {activeRecord && <OnCallToday record={activeRecord} />}
 
       <section className="flex flex-col gap-4">
         <div className="flex flex-wrap items-end justify-between gap-3">

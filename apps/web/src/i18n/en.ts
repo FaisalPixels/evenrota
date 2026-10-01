@@ -23,6 +23,10 @@ export const en = {
   'design.home.sampleHint': 'A fully set-up department with made-up doctors, ready to generate.',
   'design.home.sampleTitle': 'Just looking?',
   'design.setup.stepOf': 'Step {n} of {total}',
+  'design.today.title': 'On call today',
+  'design.today.none': 'No rota covers today ({date}) yet.',
+  'design.today.open': 'Open the Rota',
+  'design.today.call': 'Call {name}',
 
   'nav.home': 'Home',
   'nav.setup': 'Setup',

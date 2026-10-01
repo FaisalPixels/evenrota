@@ -22,15 +22,15 @@ const VARIANT_CLASSES: Record<ButtonVariant, string> = {
 };
 
 const SIZE_CLASSES: Record<ButtonSize, string> = {
-  sm: 'h-8 gap-1.5 px-2.5 text-xs',
-  md: 'h-9 gap-2 px-3.5 text-sm',
+  sm: 'min-h-8 gap-1.5 px-2.5 py-1 text-xs',
+  md: 'min-h-9 gap-2 px-3.5 py-1.5 text-sm',
 };
 
 export function Button({ variant = 'primary', size = 'md', icon, className = '', type = 'button', children, ...rest }: ButtonProps) {
   return (
     <button
       type={type}
-      className={`inline-flex shrink-0 items-center justify-center rounded-lg font-medium whitespace-nowrap transition-[background-color,border-color,opacity,transform] duration-150 disabled:cursor-not-allowed disabled:opacity-45 ${SIZE_CLASSES[size]} ${VARIANT_CLASSES[variant]} ${className}`}
+      className={`inline-flex max-w-full items-center justify-center rounded-lg text-start font-medium transition-[background-color,border-color,opacity,transform] duration-150 disabled:cursor-not-allowed disabled:opacity-45 ${SIZE_CLASSES[size]} ${VARIANT_CLASSES[variant]} ${className}`}
       {...rest}
     >
       {icon && (
