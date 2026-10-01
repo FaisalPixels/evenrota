@@ -242,6 +242,32 @@ describe('SlotPanel', () => {
     expect(aborted.textContent).toContain('A Draft is being generated.');
   });
 
+  it('never commits a Find cover checked against a Draft that changed before the commit (review finding 11)', async () => {
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    const validate = vi.fn(async () => {
+      await gate;
+      return validation([]);
+    });
+    setEngineForTests(engineWith([note('dr-free', 'free', [], 'Free Doctor')], validate));
+    const dept = { ...newDepartmentRecord('D', 'saudi-scfhs'), department: department() } as DepartmentRecord;
+    const assign = vi.fn();
+    const before = fakeRota({ published: true, editing: true, assign });
+    const view = render(<SlotPanel record={dept} month={MONTH} rota={before} selected={CELL} onClose={vi.fn()} />);
+
+    fireEvent.click(await screen.findByRole('button', { name: /^Free Doctor/ }));
+    await waitFor(() => expect(validate).toHaveBeenCalledTimes(2));
+
+    // While the whole-month check runs, the Draft changes elsewhere (another cell).
+    const changedCalls: Call[] = [...before.calls, { date: '2026-04-20', slotId: 'jr', doctorId: 'dr-trade' }];
+    view.rerender(<SlotPanel record={dept} month={MONTH} rota={fakeRota({ published: true, editing: true, assign, calls: changedCalls })} selected={CELL} onClose={vi.fn()} />);
+    release();
+    await waitFor(() => expect(screen.queryByText('Checking the whole month…')).toBeNull());
+
+    expect(assign).not.toHaveBeenCalled();
+    expect(screen.getByTestId('guard-aborted').textContent).toContain('The Draft changed while this change was being checked');
+  });
+
   it('hides mutating controls for a published month', () => {
     setEngineForTests(engineWith([], validateByProposed([], [])));
     const concerning = strict('Holder Doctor has Calls on Thu 9 Apr and Fri 10 Apr, 1 day apart (minimum 3)');

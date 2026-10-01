@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { Call, CandidateNote, FairnessRow, ISODate, RuleBreak, ValidationResult, WhatWouldItTake } from '@rota/engine';
 import { formatDate } from '@rota/engine';
 import { t } from '../../i18n';
@@ -112,6 +112,14 @@ export function SlotPanel({ record, month, rota, selected, onClose }: SlotPanelP
   // Every engine answer belongs to exactly one (draft, cell): discard stale results.
   const requestEpoch = useRef(0);
 
+  // The editor state as of the latest render: an async action compares its
+  // checked Calls with it before committing, and commits through its
+  // functions, never through the click-time closure (review finding 11).
+  const latest = useRef(rota);
+  useLayoutEffect(() => {
+    latest.current = rota;
+  });
+
   // A new cell (or month) starts with a clean slate.
   useEffect(() => {
     requestEpoch.current++;
@@ -151,8 +159,15 @@ export function SlotPanel({ record, month, rota, selected, onClose }: SlotPanelP
   /**
    * Runs the aggregate guard on `proposed`, then commits it with `commit`
    * when it adds no new Hard break. Returns whether it was applied.
+   *
+   * The check judged the Draft as it was at the click. If the Draft changed
+   * before the answer came back (another edit, a Swap, a generate), the
+   * judgement no longer describes the change being committed: nothing is
+   * committed, and the Scheduler is asked to choose again. An unchecked
+   * change is never committed.
    */
-  async function guardedApply(proposed: Call[], commit: () => void): Promise<boolean> {
+  async function guardedApply(proposed: Call[], commit: (current: RotaMonthState) => void): Promise<boolean> {
+    const checked = rota.calls;
     setBusy(true);
     try {
       const [before, after] = await Promise.all([
@@ -167,12 +182,17 @@ export function SlotPanel({ record, month, rota, selected, onClose }: SlotPanelP
         setGuard({ kind: 'rejected', messages: newHard.map((b) => b.message), draft: rota.calls });
         return false;
       }
+      const current = latest.current;
+      if (!sameCalls(checked, current.calls)) {
+        setGuard({ kind: 'aborted', messages: [t('rota.panel.staleDraft')], draft: current.calls });
+        return false;
+      }
       try {
-        commit();
+        commit(current);
       } catch (err) {
         // The hook refused the edit (e.g. a generate started while the check
         // ran): nothing changed, and the Scheduler is told why.
-        setGuard({ kind: 'aborted', messages: [err instanceof Error ? err.message : String(err)], draft: rota.calls });
+        setGuard({ kind: 'aborted', messages: [err instanceof Error ? err.message : String(err)], draft: current.calls });
         return false;
       }
       setGuard(newStrict.length > 0 ? { kind: 'trades', messages: newStrict.map((b) => b.message), draft: proposed } : null);
@@ -184,17 +204,18 @@ export function SlotPanel({ record, month, rota, selected, onClose }: SlotPanelP
 
   async function chooseCandidate(note: CandidateNote): Promise<void> {
     const proposed = [...rota.calls.filter((c) => !(c.date === date && c.slotId === selected.slotId)), { doctorId: note.doctorId, date, slotId: selected.slotId }];
-    await guardedApply(proposed, () => {
-      rota.assign(date, selected.slotId, note.doctorId);
+    await guardedApply(proposed, (current) => {
+      current.assign(date, selected.slotId, note.doctorId);
       // Find cover records how the cell came to change: the next Revision's
       // change for this cell is a Cover, until a later direct edit supersedes it.
-      if (coverMode) rota.kindOverrides.set(`${date}|${selected.slotId}`, 'cover');
+      if (coverMode) current.kindOverrides.set(`${date}|${selected.slotId}`, 'cover');
     });
   }
 
   async function applyWhatItTakes(): Promise<void> {
     if (!whatItTakes?.calls) return;
-    await guardedApply(whatItTakes.calls, () => rota.applyCalls(whatItTakes.calls!));
+    const calls = whatItTakes.calls;
+    await guardedApply(calls, (current) => current.applyCalls(calls));
   }
 
   async function askWhatItTakes(): Promise<void> {

@@ -199,4 +199,23 @@ describe('SwapDialog', () => {
     await waitFor(() => expect(screen.getByTestId('swap-error').textContent).toContain('That cell is empty, so there is nothing to swap with.'));
     expect(commitSwap).not.toHaveBeenCalled();
   });
+
+  it('never commits a swap previewed against a Draft that changed before Confirm (review finding 11)', async () => {
+    setEngineForTests(engine(validateSides([], [])));
+    const commitSwap = vi.fn();
+    const onClose = vi.fn();
+    const view = render(<SwapDialog record={department()} month={MONTH} rota={rotaWith(calls(), { commitSwap })} first={FIRST} onClose={onClose} />);
+
+    fireEvent.click(screen.getByTestId(`swap-option-${SECOND.date}-jr`));
+    await waitFor(() => expect(screen.getByTestId('swap-preview')).toBeTruthy());
+
+    // Another cell changed after the preview: the checked Calls are not the current Draft.
+    const changed = calls().map((c) => (c.slotId === 'er' ? { ...c, doctorId: 'dr-1' } : c));
+    view.rerender(<SwapDialog record={department()} month={MONTH} rota={rotaWith(changed, { commitSwap })} first={FIRST} onClose={onClose} />);
+
+    fireEvent.click(screen.getByTestId('swap-confirm'));
+    expect(commitSwap).not.toHaveBeenCalled();
+    await waitFor(() => expect(screen.getByTestId('swap-error').textContent).toContain('The Draft changed while this swap was being checked'));
+    expect(onClose).not.toHaveBeenCalled();
+  });
 });

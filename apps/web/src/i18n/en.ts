@@ -684,6 +684,7 @@ export const en = {
   'rota.panel.rejected': 'Not applied — it would add Hard breaks:',
   'rota.panel.strictTrade': 'Applied with Strict trades:',
   'rota.panel.guardChecking': 'Checking the whole month…',
+  'rota.panel.staleDraft': 'The Draft changed while this change was being checked, so it was not applied. Choose again.',
 
   'rota.breaks.title': 'Breaks',
   'rota.breaks.none': 'Nothing is broken.',
@@ -735,6 +736,7 @@ export const en = {
   'publish.swap.confirm': 'Swap',
   'publish.swap.checking': 'Checking the whole month…',
   'publish.swap.emptyCell': 'That cell is empty, so there is nothing to swap with.',
+  'publish.swap.staleDraft': 'The Draft changed while this swap was being checked, so it was not applied. Choose the second Call again.',
 
   'fairness.loading': 'Computing fairness…',
   'fairness.error': 'The fairness numbers could not be computed.',
