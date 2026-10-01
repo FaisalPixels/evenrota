@@ -9,7 +9,7 @@ import { nameKey } from '../../import/names';
 import { hasRotaHeader, parseRotaGrid, spillRows, type GradeHint, type ParsedRota } from '../../import/rota/parse';
 import { readRotaPdf, ScannedPdfError } from '../../import/rota/pdf';
 import { collectPeople, personKey, suggestMerges, type Person } from '../../import/rota/identity';
-import { applyRotaImport, thirdMonthEnd, type ImportPlan, type ImportSlotChoice, type SlotHours } from '../../import/rota/apply';
+import { applyRotaImport, thirdMonthEnd, uniqueSignatures, type ImportPlan, type ImportSlotChoice, type SlotHours } from '../../import/rota/apply';
 import { mostWeekendsSingle } from './prefill';
 import { useAppStore } from '../../state/store';
 import { Checkbox } from '../setup/WeekdayPicker';
@@ -322,7 +322,8 @@ export function ImportRotaWizard({ onClose }: { onClose(): void }) {
             title: all.map((rota) => rota.header.title).find(Boolean) ?? record!.exportLayout.title,
           }
         : undefined,
-      signatures: useSignatures ? all.flatMap((rota) => rota.signatures) : undefined,
+      // Several months' files usually repeat one signature block: store it once.
+      signatures: useSignatures ? uniqueSignatures(all.flatMap((rota) => rota.signatures)) : undefined,
     };
   }
 
@@ -355,6 +356,8 @@ export function ImportRotaWizard({ onClose }: { onClose(): void }) {
     // Only reachable once files are loaded, so latestMonth is set.
     return thirdMonthEnd(latestMonth!);
   }
+
+  const signatureCount = uniqueSignatures(files.flatMap((file) => file.rota.signatures)).length;
 
   // The 'applied' stage renders the report and is not part of the nav.
   const navStages: ('files' | 'slots' | 'doctors' | 'units' | 'summary')[] = ['files', 'slots', 'doctors', 'units', 'summary'];
@@ -699,11 +702,9 @@ export function ImportRotaWizard({ onClose }: { onClose(): void }) {
                 onChange={setUseHeading}
               />
             )}
-            {files.some((file) => file.rota.signatures.length > 0) && (
+            {signatureCount > 0 && (
               <Checkbox
-                label={t('importRota.useSignatures', {
-                  n: files.reduce((sum, f) => sum + f.rota.signatures.length, 0),
-                })}
+                label={signatureCount === 1 ? t('importRota.useSignature') : t('importRota.useSignatures', { n: signatureCount })}
                 checked={useSignatures}
                 onChange={setUseSignatures}
               />

@@ -241,15 +241,30 @@ export function applyRotaImport(record: DepartmentRecord, plan: ImportPlan, warn
     department: { ...record.department, slots, doctors, units, attachments },
     months,
     firstMonth: plan.firstMonth,
-    exportLayout: plan.heading
-      ? {
-          ...record.exportLayout,
-          organisation: plan.heading.organisation,
-          title: plan.heading.title,
-          ...(plan.signatures ? { signatures: plan.signatures } : {}),
-        }
-      : record.exportLayout,
+    // The heading and the signatures are separate choices: either applies
+    // on its own tick.
+    exportLayout: {
+      ...record.exportLayout,
+      ...(plan.heading ? { organisation: plan.heading.organisation, title: plan.heading.title } : {}),
+      ...(plan.signatures ? { signatures: plan.signatures } : {}),
+    },
   };
+}
+
+/**
+ * Signature pairs without repeats: several months' files usually carry the
+ * same signature block, which must be stored once. Pairs match on name and
+ * title with whitespace collapsed and case folded; the first spelling wins.
+ */
+export function uniqueSignatures(signatures: { name: string; title: string }[]): { name: string; title: string }[] {
+  const seen = new Set<string>();
+  const key = (text: string): string => text.trim().replace(/\s+/g, ' ').toLowerCase();
+  return signatures.filter((signature) => {
+    const id = `${key(signature.name)}\u0000${key(signature.title)}`;
+    if (seen.has(id)) return false;
+    seen.add(id);
+    return true;
+  });
 }
 
 

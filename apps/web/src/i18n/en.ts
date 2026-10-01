@@ -204,6 +204,7 @@ export const en = {
   'importRota.replacementNote': 'Unticked months stay exactly as they are. The reviewed Doctors, Slots, Units and Attachments are shared department setup and still apply once.',
   'importRota.useHeading': 'Use "{organisation}" / "{title}" as the export heading',
   'importRota.useSignatures': 'Use these {n} signatures on exports',
+  'importRota.useSignature': 'Use this signature on exports',
 
   'import.unsupportedType': 'Please save the file as .xlsx, .csv or .txt — the old .xls format is not supported.',
   'importDoctors.problem.duplicate': 'Already in the department',

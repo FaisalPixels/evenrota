@@ -286,6 +286,16 @@ describe('applyRotaImport', () => {
     expect(again.department.slots.map((slot) => slot.name)).toEqual(applied.department.slots.map((slot) => slot.name));
   });
 
+  it('applies signatures on their own, without an export heading', () => {
+    const record = newDepartmentRecord('Apply Test', 'saudi-scfhs');
+    const signatures = [{ name: 'Signer One', title: 'Chairman' }];
+    const applied = applyRotaImport(record, plan({ signatures }));
+    expect(applied.exportLayout.signatures).toEqual(signatures);
+    // The heading stays as it was when the plan carries none.
+    expect(applied.exportLayout.organisation).toBe(record.exportLayout.organisation);
+    expect(applied.exportLayout.title).toBe(record.exportLayout.title);
+  });
+
   it('accepts a Grade-less merged source through its valid target', () => {
     const merged = PEOPLE.map((p) => (p.key === 'junior:zumar' ? { ...p, gradeId: undefined, mergedIntoKey: 'junior:fawwaz' } : p));
     const record = applyRotaImport(newDepartmentRecord('Apply Test', 'saudi-scfhs'), plan({ people: merged }));

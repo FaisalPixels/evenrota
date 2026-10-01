@@ -136,6 +136,33 @@ describe('ImportRotaWizard file loading', () => {
     expect(await screen.findByText('empty.xlsx, sheet "EMPTY 2026", was skipped: it has a Date header but no dated rows.')).not.toBeNull();
   });
 
+  for (const withHeading of [true, false]) {
+    it(`stores a signature block shared by two files once (heading lines: ${withHeading})`, async () => {
+      await openWizard();
+      const monthFile = (name: string, month: '04' | '05') => {
+        const top = withHeading ? [['TEST HEALTH NETWORK'], ['GENERAL SURGERY ROTA']] : [];
+        const days = Array.from({ length: 28 }, (_, i) => [`2026-${month}-${String(i + 1).padStart(2, '0')}`, 'Wed', 'Dr Test']);
+        return workbookFile(name, {
+          Rota: [...top, ['Date', 'Day', 'Consultant'], ...days, [], ['Units', 'Consultant'], ['Unit A', 'Dr Test'], [], ['Dr. Signer One'], ['Chairman']],
+        });
+      };
+      chooseFiles([await monthFile('apr.xlsx', '04'), await monthFile('may.xlsx', '05')]);
+      await screen.findByText(/2026-05:/);
+      fireEvent.click(dialogButton('Continue')); // files → slots
+      await within(screen.getByRole('dialog')).findByText(/Check the Call Hours/);
+      fireEvent.click(dialogButton('Continue')); // slots → doctors
+      fireEvent.click(dialogButton('Continue')); // doctors → units
+      fireEvent.click(dialogButton('Continue')); // units → summary
+      await screen.findByLabelText('Start scheduling in');
+      expect(screen.getByText('Use this signature on exports')).not.toBeNull();
+      fireEvent.click(dialogButton('Confirm import'));
+      await screen.findByText('The import was applied.');
+      const state = useAppStore.getState().state;
+      const record = state.departments.find((r) => r.department.id === state.activeDepartmentId)!;
+      expect(record.exportLayout.signatures).toEqual([{ name: 'Signer One', title: 'Chairman' }]);
+    });
+  }
+
   it('blocks Confirm while a person has no Grade and succeeds once one is chosen', async () => {
     await openWizard();
     chooseFiles([await goodFile('april.xlsx')]);
