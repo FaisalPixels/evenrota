@@ -204,7 +204,10 @@ export function applyRotaImport(record: DepartmentRecord, plan: ImportPlan, warn
   // A row dated outside the month is spill (plan 017 F5) and never lands here.
   const months = { ...record.months };
   for (const month of plan.months) {
-    if (record.months[month.month] && month.replaceExisting !== true) continue;
+    if (record.months[month.month] && month.replaceExisting !== true) {
+      warnings.push(t('importRota.warning.monthKept', { month: month.month }));
+      continue;
+    }
     const keptRows = month.rows.filter((row) => monthOf(row.date) === month.month);
     if (keptRows.length !== month.rows.length) {
       warnings.push(t('importRota.rowsOutside', { n: month.rows.length - keptRows.length, month: month.month }));

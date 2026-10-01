@@ -660,9 +660,11 @@ export function ImportRotaWizard({ onClose }: { onClose(): void }) {
             <ul className="flex list-disc flex-col gap-1 ps-5 text-sm">
               {files.map((file) => (
                 <li key={file.fileName}>
-                  {firstMonth && file.rota.month < firstMonth
-                    ? t('importRota.storedAsHistory', { month: file.rota.month })
-                    : t('importRota.storedAsPublished', { month: file.rota.month })}
+                  {record.months[file.rota.month] && !replaceMonths[file.rota.month]
+                    ? t('importRota.storedAsKept', { month: file.rota.month })
+                    : firstMonth && file.rota.month < firstMonth
+                      ? t('importRota.storedAsHistory', { month: file.rota.month })
+                      : t('importRota.storedAsPublished', { month: file.rota.month })}
                 </li>
               ))}
             </ul>
@@ -722,7 +724,10 @@ export function ImportRotaWizard({ onClose }: { onClose(): void }) {
                 disabled={
                   !firstMonth ||
                   gradeless.length > 0 ||
-                  !files.every((file) => !record.months[file.rota.month] || replaceMonths[file.rota.month])
+                  // An unticked existing month is skipped and the others import
+                  // (as the note says); only a choice with no eligible month at
+                  // all — every month exists and none is ticked — is locked.
+                  files.every((file) => record.months[file.rota.month] && !replaceMonths[file.rota.month])
                 }
                 onClick={() => {
                   const converted = new Map(

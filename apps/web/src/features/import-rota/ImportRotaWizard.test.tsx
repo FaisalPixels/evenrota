@@ -163,6 +163,80 @@ describe('ImportRotaWizard file loading', () => {
     });
   }
 
+  /** Puts an April 2026 MonthRecord with a Draft, a Pin and a Revision into the active department. */
+  function seedExistingApril(): string {
+    const store = useAppStore.getState();
+    const id = store.state.activeDepartmentId!;
+    store.updateRecord(id, (record) => ({
+      ...record,
+      months: {
+        ...record.months,
+        '2026-04': {
+          month: '2026-04',
+          draft: [{ date: '2026-04-01', slotId: 'kept-slot', doctorId: 'kept-doctor' }],
+          pinned: [{ date: '2026-04-01', slotId: 'kept-slot', doctorId: 'kept-doctor' }],
+          requestDeadline: '2026-03-20',
+          revisions: [{ number: 1, publishedAt: '2026-03-28T12:00:00', calls: [], changes: [] }],
+        },
+      },
+    }));
+    const record = useAppStore.getState().state.departments.find((r) => r.department.id === id)!;
+    return JSON.stringify(record.months['2026-04']);
+  }
+
+  function activeMonths() {
+    const state = useAppStore.getState().state;
+    return state.departments.find((r) => r.department.id === state.activeDepartmentId)!.months;
+  }
+
+  async function toSummary() {
+    fireEvent.click(dialogButton('Continue')); // files → slots
+    await within(screen.getByRole('dialog')).findByText(/Check the Call Hours/);
+    fireEvent.click(dialogButton('Continue')); // slots → doctors
+    fireEvent.click(dialogButton('Continue')); // doctors → units
+    fireEvent.click(dialogButton('Continue')); // units → summary
+    await screen.findByLabelText('Start scheduling in');
+  }
+
+  it('imports the other months while an unticked existing month stays exactly as it is', async () => {
+    await openWizard();
+    const before = seedExistingApril();
+    chooseFiles([await goodFile('april.xlsx'), await goodFile('may.xlsx', false, 'may')]);
+    await screen.findByText(/2026-05:/);
+    await toSummary();
+    const replaceApril = screen.getByLabelText(/^Replace 2026-04:/) as HTMLInputElement;
+    expect(replaceApril.checked).toBe(false);
+    expect(screen.getByText('2026-04: already in the department; it stays as it is unless you tick it below.')).not.toBeNull();
+    // The note says unticked months stay as they are; Confirm agrees.
+    expect(dialogButton('Confirm import').disabled).toBe(false);
+    fireEvent.click(dialogButton('Confirm import'));
+    await screen.findByText('The import was applied.');
+    expect(screen.getByText('2026-04 already exists and was left unchanged.')).not.toBeNull();
+    expect(JSON.stringify(activeMonths()['2026-04'])).toBe(before);
+    expect(activeMonths()['2026-05']!.draft).toHaveLength(62); // 31 days × 2 Slots
+  });
+
+  it('locks Confirm while every chosen month exists and none is ticked, and replaces a ticked one', async () => {
+    await openWizard();
+    seedExistingApril();
+    chooseFiles([await goodFile('april.xlsx')]);
+    await screen.findByText(/2026-04:/);
+    await toSummary();
+    const replaceApril = screen.getByLabelText(/^Replace 2026-04:/);
+    expect(dialogButton('Confirm import').disabled).toBe(true);
+    fireEvent.click(replaceApril);
+    expect(dialogButton('Confirm import').disabled).toBe(false);
+    fireEvent.click(replaceApril);
+    expect(dialogButton('Confirm import').disabled).toBe(true);
+    fireEvent.click(replaceApril);
+    fireEvent.click(dialogButton('Confirm import'));
+    await screen.findByText('The import was applied.');
+    const april = activeMonths()['2026-04']!;
+    expect(april.draft).toHaveLength(60); // replaced: 30 days × 2 Slots
+    expect(april.pinned).toEqual([]);
+    expect(april.requestDeadline).toBeUndefined();
+  });
+
   it('blocks Confirm while a person has no Grade and succeeds once one is chosen', async () => {
     await openWizard();
     chooseFiles([await goodFile('april.xlsx')]);

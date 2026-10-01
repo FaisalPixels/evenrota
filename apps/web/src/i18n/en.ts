@@ -198,6 +198,8 @@ export const en = {
   'importRota.startScheduling': 'Start scheduling in',
   'importRota.storedAsHistory': '{month}: history (counts for Call Gap and fairness).',
   'importRota.storedAsPublished': '{month}: published rota (read-only; can be compared with the engine).',
+  'importRota.storedAsKept': '{month}: already in the department; it stays as it is unless you tick it below.',
+  'importRota.warning.monthKept': '{month} already exists and was left unchanged.',
   'importRota.existingMonths': 'These months already exist. Replacing one needs its tick:',
   'importRota.replaceMonth': 'Replace {month}: {draft} Draft Calls, {pinned} Pinned, Revisions {revisions}, deadlines: {deadlines}.',
   'importRota.noDeadlines': 'none',
