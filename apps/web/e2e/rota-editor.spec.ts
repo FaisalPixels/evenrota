@@ -54,6 +54,8 @@ test.describe('manual edits with the aggregate guard', () => {
       await cell(page, '2026-04-02', slotId).click();
       const panel = page.getByTestId('slot-panel');
       await expect(panel).toBeVisible();
+      // The candidate list loads asynchronously; read it only once it has.
+      await expect(page.getByTestId('slot-panel').getByText('Checking rules…')).toHaveCount(0, { timeout: 20_000 });
       const wouldBreak = panel.getByText('Would break', { exact: true });
       if ((await wouldBreak.count()) > 0) {
         const group = wouldBreak.locator('xpath=following-sibling::button[1]');
@@ -87,6 +89,8 @@ test.describe('manual edits with the aggregate guard', () => {
       for (const slotId of ['cons', 'senior', 'ward', 'er']) {
         await cell(page, date, slotId).click();
         const panel = page.getByTestId('slot-panel');
+        await expect(panel).toBeVisible();
+        await expect(page.getByTestId('slot-panel').getByText('Checking rules…')).toHaveCount(0, { timeout: 20_000 });
         const free = panel.getByRole('button', { name: /, Free$/ });
         if ((await free.count()) === 0) continue;
         // Activate from the keyboard: the panel re-renders while the guard
@@ -247,6 +251,7 @@ test.describe('keyboard-only use', () => {
     await cell(page, '2026-04-02', 'ward').focus();
     await page.keyboard.press('Enter');
     await expect(page.getByTestId('slot-panel')).toBeVisible();
+    await expect(page.getByTestId('slot-panel').getByText('Checking rules…')).toHaveCount(0, { timeout: 20_000 });
 
     // Walk backwards into the panel (the panel sits at the document's end)
     // and activate the first Free or Would-break candidate reached.
