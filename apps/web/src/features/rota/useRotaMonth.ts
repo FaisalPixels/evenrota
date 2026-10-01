@@ -49,7 +49,7 @@ export interface RotaMonthState {
   canUndo: boolean;
   /** "Make changes": enables the persisted Draft working copy of a published month. */
   makeChanges(): void;
-  /** "Discard changes": the Draft goes back to the latest Revision exactly, and session change kinds are forgotten. */
+  /** "Discard changes": the whole working state goes back to the latest Revision — its Calls, no Pins, no undo history — and session change kinds are forgotten. */
   discardChanges(): void;
   /**
    * Session change kinds for cells changed since the last publish (keyed
@@ -290,12 +290,19 @@ export function useRotaMonth(month: MonthKey): RotaMonthState {
     setEditMode(true);
   }
 
-  /** "Discard changes": the Draft goes back to the latest Revision exactly; session change kinds are forgotten. */
+  /** "Discard changes": the Draft goes back to the latest Revision exactly, with no Pins and no undo history; session change kinds are forgotten. */
   function discardChanges(): void {
     if (isGenerating(routeKey)) throw new Error(t('rota.generatingLocked'));
     kindOverrides.current = new Map();
     setEditMode(false);
-    persistMonth((m) => ({ ...m, draft: [...latestCalls(m)] }));
+    // The whole working state goes back to the last official Revision: its
+    // Calls, and the Pins as they were right after publishing (none — publish
+    // clears them). Keeping the discarded edits' Pins would let a later
+    // "Regenerate from…" bring a discarded cover back. The undo stack goes
+    // too, so undo cannot restore what was discarded.
+    undoStack.current = [];
+    setUndoDepth(0);
+    persistMonth((m) => ({ ...m, draft: [...latestCalls(m)], pinned: [] }));
   }
 
   function undo(): void {

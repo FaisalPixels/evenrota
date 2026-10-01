@@ -615,6 +615,29 @@ describe('useRotaMonth', () => {
       expect(monthRecordOf(id, MONTH).revisions).toHaveLength(1);
     });
 
+    it('"Discard changes" restores the whole working state: no Pins, no undo, and Regenerate from a date cannot bring a discarded cover back (review finding 4)', async () => {
+      const id = await seedPublishedAndEdit();
+      const rota = () => ref.current!;
+
+      // A cover (a manual edit pins its Call), then Discard.
+      rota().assign('2026-04-20', 'jr', 'dr-2');
+      await waitFor(() => expect(monthRecordOf(id, MONTH).pinned).toEqual([call('dr-2', '2026-04-20')]));
+      rota().discardChanges();
+      await waitFor(() => expect(monthRecordOf(id, MONTH).draft).toEqual(monthRecordOf(id, MONTH).revisions[0]!.calls));
+      expect(monthRecordOf(id, MONTH).pinned).toEqual([]);
+      await waitFor(() => expect(rota().canUndo).toBe(false));
+
+      // Make changes again and regenerate from the 15th: the discarded cover is not a Pin any more.
+      const generate = vi.fn(async (input: { pinned?: Call[]; keep?: Call[] }) => generateResult([...(input.keep ?? []), ...(input.pinned ?? [])]));
+      setEngineForTests(fakeEngine({ generate }));
+      rota().makeChanges();
+      await waitFor(() => expect(rota().editing).toBe(true));
+      await rota().generate({ from: '2026-04-15' });
+      expect(generate).toHaveBeenCalledTimes(1);
+      expect(generate.mock.calls[0]![0].pinned).toEqual([]);
+      expect(monthRecordOf(id, MONTH).draft.some((c) => c.date === '2026-04-20' && c.doctorId === 'dr-2')).toBe(false);
+    });
+
     it('a direct later edit clears a cell’s stale change kind, and commitSwap marks both cells', async () => {
       const id = await seedPublishedAndEdit();
       const rota = () => ref.current!;
