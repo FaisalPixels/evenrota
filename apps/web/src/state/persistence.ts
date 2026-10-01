@@ -11,9 +11,9 @@
 import { get, update } from 'idb-keyval';
 import type { Department } from '@rota/engine';
 import { validDated, validHolidays, validLeaves, validPreferences } from '../lib/validDates';
-import { defaultDepartmentRecordFields } from './factory';
+import { defaultDepartmentRecordFields, presetLeaveEntitlements } from './factory';
 import { SCHEMA_VERSION } from './types';
-import type { AppState, DepartmentRecord, ExportLayout } from './types';
+import type { AppState, DepartmentRecord, ExportLayout, LeaveEntitlement } from './types';
 
 const STORAGE_KEY = 'rota:state';
 
@@ -86,7 +86,20 @@ function migrateDepartmentRecord(raw: unknown): DepartmentRecord {
     department,
     presetId,
     exportLayout: migrateExportLayout(raw.exportLayout, name),
+    leaveEntitlements: migrateLeaveEntitlements(raw.leaveEntitlements, presetId),
   } as unknown as DepartmentRecord);
+}
+
+/**
+ * The department's Leave entitlements (plan 018c finding 13): a document
+ * saved before they were stored on the record gets its Preset's values;
+ * stored ones are kept, minus any entry that is not a type with whole days.
+ */
+function migrateLeaveEntitlements(raw: unknown, presetId: string): LeaveEntitlement[] {
+  if (!Array.isArray(raw)) return presetLeaveEntitlements(presetId);
+  return raw
+    .filter((e) => isRecord(e) && typeof e.type === 'string' && Number.isInteger(e.days) && (e.days as number) >= 0)
+    .map((e) => ({ type: e.type as string, days: e.days as number, source: typeof e.source === 'string' ? e.source : '' }));
 }
 
 /**

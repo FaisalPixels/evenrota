@@ -5,7 +5,9 @@ import { t, type TextKey } from '../../i18n';
 import { Badge, Button, Card, Field, Select, Table } from '../../ui';
 import { useDepartmentEditor } from '../setup/useDepartment';
 import { dateRange } from '../setup/dates';
-import type { DepartmentRecord, LeaveRecord } from '../../state/types';
+import type { DepartmentRecord, LeaveEntitlement, LeaveRecord } from '../../state/types';
+import { presetLeaveEntitlements } from '../../state/factory';
+import { asciiDigits } from '../../import/names';
 import { isValidDate, rangeErrors, shortDateOrNull } from '../../lib/validDates';
 import { leaveBalances, residentDoctors, trainingYearBounds } from './leaveBalance';
 import type { LeaveBalanceRow } from './leaveBalance';
@@ -227,12 +229,17 @@ function BalancePreview({ name, rows }: { name: string; rows: LeaveBalanceRow[] 
       <h5 className="text-sm font-medium">{t('inputs.leave.balancesOf', { name })}</h5>
       {over.map((r) => (
         <p key={r.type} role="alert" className="rounded-md border border-strict/30 bg-strict/10 p-2 text-sm text-strict">
-          {t('inputs.leave.overWarning', { name, type: typeLabel(r.type), n: r.used, entitled: r.entitled, source: r.source })}
+          {t('inputs.leave.overWarning', { name, type: typeLabel(r.type), n: r.used, entitled: r.entitled, source: sourceLabel(r.source) })}
         </p>
       ))}
       <BalanceTable rows={rows.map((r) => ({ doctor: undefined, ...r }))} showDoctor={false} />
     </div>
   );
+}
+
+/** A department-set entitlement has no Preset citation: say so instead. */
+function sourceLabel(source: string): string {
+  return source || t('inputs.leave.entitlement.department');
 }
 
 function BalancesSubView({ record, month }: { record: DepartmentRecord; month: MonthKey }) {
@@ -243,14 +250,76 @@ function BalancesSubView({ record, month }: { record: DepartmentRecord; month: M
     leaveBalances(record, doc.id, `${month}-01`).map((r) => ({ doctor: doc.name as string | undefined, ...r })),
   );
   return (
+    <>
+      <Card className="flex flex-col gap-2">
+        <h4 className="font-medium">{t('inputs.leave.balancesHeading', { range: dateRange(from, to) })}</h4>
+        {rows.length === 0 ? (
+          <p className="text-sm text-muted">{t('inputs.leave.balancesNone')}</p>
+        ) : (
+          <BalanceTable rows={rows} showDoctor />
+        )}
+      </Card>
+      <EntitlementsEditor record={record} />
+    </>
+  );
+}
+
+/**
+ * The department's Leave entitlements, editable per department (spec §1:
+ * every value comes from an editable Preset). Seeded from the Preset; an
+ * edited value loses the Preset's citation. 0 means "set by the hospital:
+ * no balance warning".
+ */
+function EntitlementsEditor({ record }: { record: DepartmentRecord }) {
+  const entitlements = record.leaveEntitlements ?? presetLeaveEntitlements(record.presetId);
+  const types = LEAVE_TYPES.filter((ty) => ty !== 'other');
+  return (
     <Card className="flex flex-col gap-2">
-      <h4 className="font-medium">{t('inputs.leave.balancesHeading', { range: dateRange(from, to) })}</h4>
-      {rows.length === 0 ? (
-        <p className="text-sm text-muted">{t('inputs.leave.balancesNone')}</p>
-      ) : (
-        <BalanceTable rows={rows} showDoctor />
-      )}
+      <h4 className="font-medium">{t('inputs.leave.entitlements.heading')}</h4>
+      <p className="text-sm text-muted">{t('inputs.leave.entitlements.explain')}</p>
+      <div className="flex flex-wrap items-start gap-3">
+        {types.map((ty) => (
+          <EntitlementField key={ty} type={ty} entitlement={entitlements.find((e) => e.type === ty)} presetId={record.presetId} />
+        ))}
+      </div>
     </Card>
+  );
+}
+
+function EntitlementField({ type, entitlement, presetId }: { type: LeaveType; entitlement: LeaveEntitlement | undefined; presetId: string }) {
+  const { updateRecord } = useDepartmentEditor();
+  const [typed, setTyped] = useState<string | null>(null);
+  const days = entitlement?.days ?? 0;
+
+  function commit() {
+    if (typed === null) return;
+    const parsed = Number(asciiDigits(typed).trim());
+    setTyped(null);
+    // An empty or unreadable value keeps what was there.
+    if (asciiDigits(typed).trim() === '' || !Number.isInteger(parsed) || parsed < 0 || parsed === days) return;
+    updateRecord((r) => {
+      const current = r.leaveEntitlements ?? presetLeaveEntitlements(presetId);
+      const next: LeaveEntitlement = { type, days: parsed, source: '' };
+      const exists = current.some((e) => e.type === type);
+      return { ...r, leaveEntitlements: exists ? current.map((e) => (e.type === type ? next : e)) : [...current, next] };
+    });
+  }
+
+  return (
+    <div className="w-48">
+      <Field
+        label={t('inputs.leave.entitlement.label', { type: typeLabel(type) })}
+        hint={sourceLabel(entitlement?.source ?? '')}
+        type="text"
+        inputMode="numeric"
+        value={typed ?? String(days)}
+        onChange={(e) => setTyped(e.target.value)}
+        onBlur={commit}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') commit();
+        }}
+      />
+    </div>
   );
 }
 
@@ -277,7 +346,7 @@ function BalanceTable({ rows, showDoctor }: { rows: (LeaveBalanceRow & { doctor?
             <td>
               {r.remaining} {r.over && <Badge variant="strict">{t('inputs.leave.overBadge', { n: r.used - r.entitled })}</Badge>}
             </td>
-            <td className="text-xs text-muted">{r.source}</td>
+            <td className="text-xs text-muted">{sourceLabel(r.source)}</td>
           </tr>
         ))}
       </tbody>

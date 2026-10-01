@@ -596,6 +596,10 @@ export const en = {
   'inputs.leave.overBadge': 'Over by {n}',
   'inputs.leave.overWarning': '{name} would be over the {type} balance ({n} days used of {entitled}). Leave over a balance is allowed: it warns and never blocks. {source}',
   'inputs.leave.balancesOf': 'Balances for {name}',
+  'inputs.leave.entitlements.heading': 'Leave entitlements per Training Year',
+  'inputs.leave.entitlements.explain': 'Started from the Preset; change any value for this department. 0 means set by the hospital, with no balance warning.',
+  'inputs.leave.entitlement.label': '{type} days per Training Year',
+  'inputs.leave.entitlement.department': 'Set by this department',
 
   'inputs.requests.add': 'Add request',
   'inputs.requests.addTitle': 'Add Day-off Request',

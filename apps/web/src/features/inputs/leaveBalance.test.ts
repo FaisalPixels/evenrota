@@ -47,6 +47,19 @@ describe('leaveDays', () => {
 });
 
 describe('leaveBalances', () => {
+  it('reads the department\'s own, editable entitlements rather than the Preset by id (plan 018c finding 13)', () => {
+    const d = dept();
+    d.leaves = [leave('dr-res', '2026-03-01', '2026-03-30')];
+    d.leaveEntitlements = [
+      { type: 'annual', days: 30, source: '' },
+      { type: 'conference', days: 0, source: '' },
+      { type: 'sick', days: 5, source: '' },
+    ];
+    const rows = leaveBalances(d, 'dr-res', '2026-04-15');
+    expect(rows.map((r) => r.type)).toEqual(['annual', 'sick']);
+    expect(rows[0]).toMatchObject({ entitled: 30, used: 30, remaining: 0, over: false });
+  });
+
   it('sums a resident\'s annual leave: 10 days used, 18 of 28 remaining', () => {
     const d = dept();
     d.leaves = [leave('dr-res', '2026-03-01', '2026-03-10')];

@@ -159,6 +159,24 @@ describe('migrate', () => {
     ]);
   });
 
+  it('seeds missing Leave entitlements from the Preset, and keeps edited ones (plan 018c finding 13)', () => {
+    const saudi = newDepartmentRecord('Surgery', 'saudi-scfhs') as Partial<ReturnType<typeof newDepartmentRecord>>;
+    delete saudi.leaveEntitlements;
+    const generic = newDepartmentRecord('Medicine', 'generic') as Partial<ReturnType<typeof newDepartmentRecord>>;
+    delete generic.leaveEntitlements;
+    const edited = { ...newDepartmentRecord('Edited', 'saudi-scfhs'), leaveEntitlements: [{ type: 'annual', days: 30, source: '' }] };
+    const migrated = migrate({ schemaVersion: 2, departments: [saudi, generic, edited], activeDepartmentId: null, lastBackupAt: null });
+    expect(migrated.departments[0]!.leaveEntitlements!.map((e) => [e.type, e.days])).toEqual([
+      ['annual', 28],
+      ['eid', 0],
+      ['conference', 7],
+      ['emergency', 4],
+    ]);
+    expect(migrated.departments[0]!.leaveEntitlements![0]!.source).toContain('SCFHS');
+    expect(migrated.departments[1]!.leaveEntitlements).toEqual([]);
+    expect(migrated.departments[2]!.leaveEntitlements).toEqual([{ type: 'annual', days: 30, source: '' }]);
+  });
+
   it('rejects things that are not app-state documents', () => {
     expect(() => migrate(null)).toThrow();
     expect(() => migrate({ departments: [] })).toThrow();

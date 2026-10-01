@@ -199,6 +199,30 @@ describe('Inputs removal and persistence', () => {
     expect(storedRecord().requestCapPerMonth).toBe(0);
   });
 
+  it('edits a Leave entitlement per department, and the balances use it (plan 018c finding 13)', async () => {
+    await clickTab('Leave');
+    fireEvent.click(screen.getByRole('button', { name: 'Balances' }));
+    const annual = (await screen.findByLabelText('Annual days per Training Year')) as HTMLInputElement;
+    expect(annual.value).toBe('28');
+    fireEvent.change(annual, { target: { value: '40' } });
+    fireEvent.blur(annual);
+    await waitFor(() => expect(storedRecord().leaveEntitlements!.find((e) => e.type === 'annual')!.days).toBe(40));
+    // A zero saves as 0 ("set by the hospital: do not warn"), not as the Preset value.
+    const conference = screen.getByLabelText('Conference days per Training Year') as HTMLInputElement;
+    fireEvent.change(conference, { target: { value: '0' } });
+    fireEvent.blur(conference);
+    await waitFor(() => expect(storedRecord().leaveEntitlements!.find((e) => e.type === 'conference')!.days).toBe(0));
+    await reload();
+    expect(storedRecord().leaveEntitlements!.find((e) => e.type === 'annual')).toMatchObject({ days: 40 });
+
+    // The default new Leave is 1–30 Apr: with the 3 days already taken, 33 of the
+    // edited 40 — within the balance, so no warning (28 would have warned).
+    await clickTab('Leave');
+    fireEvent.click(screen.getByRole('button', { name: 'Add Leave' }));
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.getByRole('row', { name: /Annual 40 33 7/ })).not.toBeNull();
+  });
+
   it('warns about the balance overrun but still saves the Leave', async () => {
     await clickTab('Leave');
     fireEvent.click(screen.getByRole('button', { name: 'Add Leave' }));
