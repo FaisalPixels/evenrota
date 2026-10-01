@@ -6,7 +6,7 @@ import { t } from '../../i18n';
 import { Badge, Button, Card, Dialog, Select, Table } from '../../ui';
 import { readTableFile, type Sheet } from '../../import/table';
 import { nameKey } from '../../import/names';
-import { parseRotaGrid, spillRows, type GradeHint, type ParsedRota } from '../../import/rota/parse';
+import { hasRotaHeader, parseRotaGrid, spillRows, type GradeHint, type ParsedRota } from '../../import/rota/parse';
 import { readRotaPdf, ScannedPdfError } from '../../import/rota/pdf';
 import { collectPeople, personKey, suggestMerges, type Person } from '../../import/rota/identity';
 import { applyRotaImport, thirdMonthEnd, type ImportPlan, type ImportSlotChoice, type SlotHours } from '../../import/rota/apply';
@@ -70,6 +70,20 @@ function nextMonth(month: MonthKey): MonthKey {
   const year = Number(month.slice(0, 4));
   const m = Number(month.slice(5, 7));
   return m === 12 ? `${year + 1}-01` : `${year}-${String(m + 1).padStart(2, '0')}`;
+}
+
+/**
+ * Why a parsed sheet or PDF table cannot be imported, or null when it can.
+ * Every skip is shown with its file (and sheet) name: nothing is dropped
+ * silently. `grid` is passed for spreadsheet sheets, whose header row may be
+ * missing altogether.
+ */
+function skipReason(rota: ParsedRota, grid?: string[][]): string | null {
+  if (grid && !hasRotaHeader(grid)) return t('importRota.reason.noHeader');
+  if (rota.rows.length === 0) return t('importRota.reason.noDatedRows');
+  if (rota.slotColumns.length === 0) return t('importRota.reason.noSlots');
+  if (rota.month === null) return t('importRota.reason.noMonth');
+  return null;
 }
 
 /** The rota's spill rows as a set, so the filters stay cheap and consistent. */
@@ -148,11 +162,11 @@ export function ImportRotaWizard({ onClose }: { onClose(): void }) {
           }
           rotas.forEach((rota, index) => {
             const fileName = rotas.length > 1 ? `${file.name} — page ${index + 1}` : file.name;
-            if (rota.rows.length === 0) {
-              errors.push({ fileName, message: t('importRota.warning.noDatedRows') });
+            const reason = skipReason(rota);
+            if (reason !== null || rota.month === null) {
+              errors.push({ fileName, message: t('importRota.skippedFile', { file: fileName, reason: reason ?? t('importRota.reason.noMonth') }) });
               return;
             }
-            if (rota.slotColumns.length === 0 || rota.month === null) return;
             if (monthsFound.includes(rota.month) || next.some((f) => f.rota.month === rota.month)) {
               errors.push({ fileName, message: t('importRota.duplicateMonth', { month: rota.month, name: fileName }) });
               return;
@@ -170,15 +184,16 @@ export function ImportRotaWizard({ onClose }: { onClose(): void }) {
         }
         sheets.forEach((sheet, index) => {
           const rota = parseRotaGrid(sheet.grid);
-          const fileName = sheets.length > 1 ? `${file.name} — ${sheet.sheetName ?? index + 1}` : file.name;
-          // A sheet with a Date header but no dated rows is unusable: reject
-          // it with the parser's warning before any date arithmetic (F6),
-          // while valid sibling sheets still load.
-          if (rota.rows.length === 0) {
-            errors.push({ fileName, message: t('importRota.warning.noDatedRows') });
+          const sheetLabel = sheet.sheetName ?? String(index + 1);
+          const fileName = sheets.length > 1 ? `${file.name} — ${sheetLabel}` : file.name;
+          // An unusable sheet (no header, no dated rows, no Slot columns) is
+          // rejected before any date arithmetic (F6) with a message naming
+          // the file, the sheet and the reason; valid sibling sheets still load.
+          const reason = skipReason(rota, sheet.grid);
+          if (reason !== null || rota.month === null) {
+            errors.push({ fileName, message: t('importRota.skippedSheet', { file: file.name, sheet: sheetLabel, reason: reason ?? t('importRota.reason.noMonth') }) });
             return;
           }
-          if (rota.slotColumns.length === 0 || rota.month === null) return;
           if (monthsFound.includes(rota.month) || next.some((f) => f.rota.month === rota.month)) {
             errors.push({ fileName, message: t('importRota.duplicateMonth', { month: rota.month, name: fileName }) });
             return;

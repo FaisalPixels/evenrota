@@ -151,6 +151,11 @@ function findHeader(grid: string[][]): { row: number; dateCol: number } {
   return { row: -1, dateCol: -1 };
 }
 
+/** Whether the grid has the rota header row (Date, then Day to its right). */
+export function hasRotaHeader(grid: string[][]): boolean {
+  return findHeader(grid).row >= 0;
+}
+
 function findContactPairs(grid: string[][]): { row: number; pairs: ContactPair[] } {
   for (let r = 0; r < grid.length; r++) {
     const pairs: ContactPair[] = [];
@@ -352,7 +357,13 @@ export function parseRotaGrid(grid: string[][], extraLines: { top: string[]; bot
     let col = dayCol + 1;
     while (col < headerCells.length) {
       const text = (headerCells[col] ?? '').trim();
-      if (!text) break; // first fully empty column
+      if (!text) {
+        // One blank spacer column between Slot headers is skipped; two
+        // consecutive blank columns end the main table.
+        if (!(headerCells[col + 1] ?? '').trim()) break;
+        col += 1;
+        continue;
+      }
       if (/^name$/i.test(text)) break; // contact list starts
       slotColumns.push({ col, header: text, gradeHint: gradeHintOf(text), empty: true });
       col += 1;

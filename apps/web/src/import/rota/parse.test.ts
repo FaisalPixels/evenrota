@@ -250,6 +250,27 @@ describe('parseRotaGrid', () => {
     expect(parseRotaGrid([['Date', 'Day', 'Consultant']], { top: ['1st revise', '31/04/2026'], bottom: [] }).header.revisionDate).toBeUndefined();
   });
 
+  it('skips one blank spacer column between Slot headers and stops at two blanks or NAME', () => {
+    const afterDay = parseRotaGrid([
+      ['Date', 'Day', EMPTY, 'Consultant', 'Senior', EMPTY, 'Junior ER'],
+      ['46113', 'Wed', EMPTY, 'Dr Test', 'Dr Third', EMPTY, 'Dr Fourth'],
+    ]);
+    expect(afterDay.slotColumns.map((slot) => slot.header)).toEqual(['Consultant', 'Senior', 'Junior ER']);
+    expect(afterDay.rows[0]!.names).toEqual(['Dr Test', 'Dr Third', 'Dr Fourth']);
+
+    const twoBlanks = parseRotaGrid([
+      ['Date', 'Day', 'Consultant', EMPTY, EMPTY, 'Notes'],
+      ['46113', 'Wed', 'Dr Test', EMPTY, EMPTY, 'Remark'],
+    ]);
+    expect(twoBlanks.slotColumns.map((slot) => slot.header)).toEqual(['Consultant']);
+
+    const contactList = parseRotaGrid([
+      ['Date', 'Day', 'Consultant', EMPTY, 'NAME', 'MOBILE'],
+      ['46113', 'Wed', 'Dr Test', EMPTY, 'Dr. Hamdi', '0500000001'],
+    ]);
+    expect(contactList.slotColumns.map((slot) => slot.header)).toEqual(['Consultant']);
+  });
+
   it('reads header lines and signatures from extraLines', () => {
     expect(parsed.header).toEqual({ organisation: 'DAMMAM HEALTH NETWORK', title: 'GENERAL SURGERY ROTA', revisionLabel: '1st revise', revisionDate: '2026-05-04' });
     expect(parsed.signatures).toEqual([

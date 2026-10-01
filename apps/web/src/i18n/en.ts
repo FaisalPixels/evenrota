@@ -146,6 +146,12 @@ export const en = {
   'importRota.monthSummary': '{month}: {summary}',
   'importRota.duplicateMonth': '{name}: a file for {month} was already added. One file per month.',
   'importRota.fileError': '{name} could not be read.',
+  'importRota.skippedSheet': '{file}, sheet "{sheet}", was skipped: {reason}',
+  'importRota.skippedFile': '{file} was skipped: {reason}',
+  'importRota.reason.noHeader': 'no header row with Date followed by Day was found.',
+  'importRota.reason.noDatedRows': 'it has a Date header but no dated rows.',
+  'importRota.reason.noSlots': 'no Slot columns were found after the Day column.',
+  'importRota.reason.noMonth': 'no month could be read from its dates.',
   'importRota.scannedPdf':
     'This PDF has no readable text — it looks like a scan or photo. The app reads text PDFs only and refuses scans rather than guessing.',
   'importRota.warning.attachmentUnknown': 'An Attachment was skipped because its resident or consultant is not among the imported Doctors.',

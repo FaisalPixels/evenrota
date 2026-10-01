@@ -66,6 +66,21 @@ async function headerOnlyFile(name: string): Promise<File> {
   return new File([buffer], name, { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
 }
 
+/** A workbook with one sheet per entry, rows as given. */
+async function workbookFile(name: string, sheets: Record<string, unknown[][]>): Promise<File> {
+  const workbook = new ExcelJS.Workbook();
+  for (const [sheetName, rows] of Object.entries(sheets)) {
+    const sheet = workbook.addWorksheet(sheetName);
+    for (const row of rows) sheet.addRow(row);
+  }
+  const buffer = (await workbook.xlsx.writeBuffer()) as ArrayBuffer;
+  return new File([buffer], name, { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+}
+
+function aprilRows(header: unknown[], cells: (day: number) => unknown[]): unknown[][] {
+  return [header, ...Array.from({ length: 30 }, (_, i) => cells(i + 1))];
+}
+
 describe('ImportRotaWizard file loading', () => {
   it('names a corrupt file and its error instead of failing silently', async () => {
     await openWizard();
@@ -99,6 +114,26 @@ describe('ImportRotaWizard file loading', () => {
     chooseFiles([await goodFile('april.xlsx')]);
     expect(await screen.findByText(/2026-04:/)).not.toBeNull();
     expect(screen.getByText(/no dated rows/)).not.toBeNull();
+  });
+
+  it('reads a sheet with a spacer column and names every skipped sheet with its file and reason', async () => {
+    await openWizard();
+    chooseFiles([
+      await workbookFile('mixed.xlsx', {
+        'Spacer April': aprilRows(['Date', 'Day', '', 'Consultant'], (day) => [`2026-04-${String(day).padStart(2, '0')}`, 'Wed', '', 'Dr Test']),
+        Notes: [['Please swap with a colleague before the 20th.']],
+        'No Slots': aprilRows(['Date', 'Day'], (day) => [`2026-05-${String(day).padStart(2, '0')}`, 'Fri']),
+      }),
+    ]);
+    expect(await screen.findByText(/2026-04:/)).not.toBeNull();
+    expect(screen.getByText('mixed.xlsx, sheet "Notes", was skipped: no header row with Date followed by Day was found.')).not.toBeNull();
+    expect(screen.getByText('mixed.xlsx, sheet "No Slots", was skipped: no Slot columns were found after the Day column.')).not.toBeNull();
+  });
+
+  it('names a single-sheet file whose sheet has no dated rows', async () => {
+    await openWizard();
+    chooseFiles([await headerOnlyFile('empty.xlsx')]);
+    expect(await screen.findByText('empty.xlsx, sheet "EMPTY 2026", was skipped: it has a Date header but no dated rows.')).not.toBeNull();
   });
 
   it('blocks Confirm while a person has no Grade and succeeds once one is chosen', async () => {
