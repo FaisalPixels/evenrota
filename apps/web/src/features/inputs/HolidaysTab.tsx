@@ -8,7 +8,13 @@ import { shortDateOrNull } from '../../lib/validDates';
 import { addSaudiHolidays, deleteHolidayAt, estimateKey, replaceHolidayAt } from './holidays';
 
 interface HolidayDraft {
-  index: number | null;
+  /**
+   * The Holiday being edited, as it was when Edit was pressed — null when
+   * adding. Its name and start (the same `${name}|${from}` identity the
+   * estimate keys use) find it again at save time, so deleting or adding
+   * other rows while the form is open can never redirect the save.
+   */
+  original: Holiday | null;
   name: string;
   from: ISODate;
   to: ISODate;
@@ -28,7 +34,7 @@ export function HolidaysTab({ record, month }: { record: DepartmentRecord; month
   const isSaudi = record.presetId === 'saudi-scfhs';
   const thisYear = Number(month.slice(0, 4));
 
-  /** Resolves the row again inside the update, so a stale index cannot hit the wrong holiday. */
+  /** Resolves the row again inside the update, by its identity, so a stale index cannot hit the wrong holiday. */
   function indexOf(record: DepartmentRecord, holiday: Holiday): number {
     return record.department.holidays.findIndex((h) => h.name === holiday.name && h.from === holiday.from);
   }
@@ -36,11 +42,13 @@ export function HolidaysTab({ record, month }: { record: DepartmentRecord; month
   function save() {
     if (!draft || draft.name.trim() === '' || draft.from === '' || draft.to === '' || draft.from > draft.to) return;
     const next: Holiday = { name: draft.name.trim(), from: draft.from, to: draft.to };
-    updateRecord((r) =>
-      draft.index === null
-        ? { ...r, department: { ...r.department, holidays: [...r.department.holidays, next] } }
-        : replaceHolidayAt(r, draft.index, next),
-    );
+    const original = draft.original;
+    updateRecord((r) => {
+      if (original === null) return { ...r, department: { ...r.department, holidays: [...r.department.holidays, next] } };
+      // A Holiday deleted while its form was open stays deleted.
+      const index = indexOf(r, original);
+      return index < 0 ? r : replaceHolidayAt(r, index, next);
+    });
     setDraft(null);
   }
 
@@ -66,7 +74,7 @@ export function HolidaysTab({ record, month }: { record: DepartmentRecord; month
             </Button>
           </div>
         )}
-        <Button onClick={() => setDraft({ index: null, name: '', from: `${month}-01`, to: `${month}-01` })}>
+        <Button onClick={() => setDraft({ original: null, name: '', from: `${month}-01`, to: `${month}-01` })}>
           {t('inputs.holidays.add')}
         </Button>
       </div>
@@ -101,7 +109,7 @@ export function HolidaysTab({ record, month }: { record: DepartmentRecord; month
                   <td>{shortDateOrNull(h.to) ?? <Badge variant="hard">{t('inputs.invalidDate')}</Badge>}</td>
                   <td>
                     <div className="flex gap-2">
-                      <Button variant="ghost" onClick={() => setDraft({ index: i, name: h.name, from: h.from, to: h.to })}>
+                      <Button variant="ghost" onClick={() => setDraft({ original: h, name: h.name, from: h.from, to: h.to })}>
                         {t('inputs.edit')}
                       </Button>
                       <Button variant="ghost" onClick={() => remove(h)}>
@@ -116,8 +124,8 @@ export function HolidaysTab({ record, month }: { record: DepartmentRecord; month
       )}
 
       {draft && (
-        <Card className="flex flex-col gap-3" aria-label={t(draft.index === null ? 'inputs.holidays.addTitle' : 'inputs.holidays.editTitle')}>
-          <h4 className="font-medium">{t(draft.index === null ? 'inputs.holidays.addTitle' : 'inputs.holidays.editTitle')}</h4>
+        <Card className="flex flex-col gap-3" aria-label={t(draft.original === null ? 'inputs.holidays.addTitle' : 'inputs.holidays.editTitle')}>
+          <h4 className="font-medium">{t(draft.original === null ? 'inputs.holidays.addTitle' : 'inputs.holidays.editTitle')}</h4>
           <div className="flex flex-wrap items-start gap-3">
             <Field
               label={t('inputs.holidays.name')}

@@ -305,6 +305,22 @@ describe('Inputs removal and persistence', () => {
     await waitFor(() => expect(storedRecord().leaves.map((l) => l.id)).toEqual(['l1', 'l2']));
   });
 
+  it('saves a Holiday edit to that Holiday even after another row is deleted meanwhile (plan 018c finding 15)', async () => {
+    await clickTab('Holidays');
+    fireEvent.click(within(screen.getByRole('row', { name: /National Day/ })).getByRole('button', { name: 'Edit' }));
+    fireEvent.change(screen.getByLabelText('To'), { target: { value: '2026-09-24' } });
+    // While the form is open, delete a row stored before it.
+    fireEvent.click(within(screen.getByRole('row', { name: /Founding Day/ })).getByRole('button', { name: 'Delete' }));
+    await waitFor(() => expect(storedRecord().department.holidays).toHaveLength(3));
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(storedRecord().department.holidays.find((h) => h.name === 'National Day')!.to).toBe('2026-09-24'));
+    expect(storedRecord().department.holidays).toEqual([
+      { name: 'National Day', from: '2026-09-23', to: '2026-09-24' },
+      { name: 'Eid al-Fitr', from: '2026-03-20', to: '2026-03-22' },
+      { name: 'Eid al-Adha', from: '2026-05-26', to: '2026-05-29' },
+    ]);
+  });
+
   it('drops the estimate key when an estimated holiday is moved, and keeps the badge off', async () => {
     await clickTab('Holidays');
     const row = screen.getByRole('row', { name: /Eid al-Adha/ });
