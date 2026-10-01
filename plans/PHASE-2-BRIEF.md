@@ -131,7 +131,7 @@ The engine is TypeScript plus HiGHS in WebAssembly, and it must give **identical
 ## 4. How to run it: the phase 1 loop, plus Apple gates
 
 - **Branches and plans:**
-  - Work on a new branch `phase-2` from tag `phase-1.3`. Never push.
+  - Work on a new branch `phase-2` from the tip of `phase-1` (tag `phase-1.3` plus this brief). Never push.
   - Each plan gets a `plan/2NN-slug` branch, merged `--no-ff` after its gates pass.
   - Number new plans from 201 and record status in `plans/README.md`.
 - **The builder:** follows `plans/EXECUTOR-PROMPT.md`, including the pre-merge self-review: removals and zeros, Arabic, time zones, build warnings, real files, privacy.
