@@ -20,8 +20,9 @@ test('the engine self-test runs inside a real browser Web Worker', async ({ page
 test('light and dark colour tokens stay separate (regression: a nested @theme in the dark media query previously made dark win everywhere)', async ({ page }) => {
   await page.emulateMedia({ colorScheme: 'light' });
   await page.goto('/');
-  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+  // The canvas tokens from src/index.css: light #f6f5f1, dark #0b1012.
+  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(246, 245, 241)');
 
   await page.emulateMedia({ colorScheme: 'dark' });
-  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(17, 24, 39)');
+  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(11, 16, 18)');
 });
