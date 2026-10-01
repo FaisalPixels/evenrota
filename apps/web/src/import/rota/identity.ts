@@ -40,6 +40,17 @@ export interface MergeSuggestion {
   reason: string;
 }
 
+/**
+ * The spelling rule shared by merge suggestions and Units-table matching:
+ * two name keys are close when 1 edit apart, or 2 when both are 6+ letters.
+ * Returns the distance when close, otherwise null (identical keys too).
+ */
+function closeDistance(keyA: string, keyB: string): number | null {
+  const distance = levenshtein(keyA, keyB);
+  const allowed = keyA.length >= 6 && keyB.length >= 6 ? 2 : 1;
+  return distance >= 1 && distance <= allowed ? distance : null;
+}
+
 /** Same hint, and the name keys are 1 edit apart (2 when both are 6+ letters). */
 export function suggestMerges(people: { key: string; name: string; hint: GradeHint }[]): MergeSuggestion[] {
   const suggestions: MergeSuggestion[] = [];
@@ -48,16 +59,33 @@ export function suggestMerges(people: { key: string; name: string; hint: GradeHi
       const a = people[i]!;
       const b = people[j]!;
       if (a.hint !== b.hint || a.key === b.key) continue;
-      const keyA = a.key.slice(a.hint.length + 1);
-      const keyB = b.key.slice(b.hint.length + 1);
-      const distance = levenshtein(keyA, keyB);
-      const allowed = keyA.length >= 6 && keyB.length >= 6 ? 2 : 1;
-      if (distance >= 1 && distance <= allowed) {
+      const distance = closeDistance(a.key.slice(a.hint.length + 1), b.key.slice(b.hint.length + 1));
+      if (distance !== null) {
         suggestions.push({ keep: a.key, merge: b.key, reason: `"${a.name}" and "${b.name}" are ${distance} edit${distance > 1 ? 's' : ''} apart` });
       }
     }
   }
   return suggestions;
+}
+
+/**
+ * The imported person a differently spelt name most likely means: the
+ * closest person of the SAME hint under the merge rule above, or nobody.
+ * Used for Units-table names that match no imported person exactly.
+ */
+export function suggestPerson<P extends { key: string; hint: GradeHint }>(name: string, hint: GradeHint, people: P[]): P | undefined {
+  const wanted = nameKey(name);
+  let best: P | undefined;
+  let bestDistance = Infinity;
+  for (const person of people) {
+    if (person.hint !== hint) continue;
+    const distance = closeDistance(wanted, person.key.slice(person.hint.length + 1));
+    if (distance !== null && distance < bestDistance) {
+      best = person;
+      bestDistance = distance;
+    }
+  }
+  return best;
 }
 
 /**

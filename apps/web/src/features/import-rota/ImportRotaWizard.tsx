@@ -8,7 +8,7 @@ import { readTableFile, type Sheet } from '../../import/table';
 import { nameKey } from '../../import/names';
 import { hasRotaHeader, parseRotaGrid, spillRows, type GradeHint, type ParsedRota } from '../../import/rota/parse';
 import { readRotaPdf, ScannedPdfError } from '../../import/rota/pdf';
-import { collectPeople, personKey, suggestMerges, type Person } from '../../import/rota/identity';
+import { collectPeople, personKey, suggestMerges, suggestPerson, type Person } from '../../import/rota/identity';
 import { applyRotaImport, thirdMonthEnd, uniqueSignatures, type ImportPlan, type ImportSlotChoice, type SlotHours } from '../../import/rota/apply';
 import { mostWeekendsSingle } from './prefill';
 import { useAppStore } from '../../state/store';
@@ -86,6 +86,33 @@ function skipReason(rota: ParsedRota, grid?: string[][]): string | null {
   return null;
 }
 
+/** A name the Units tables give for a consultant or a resident, keyed like a person. */
+interface UnitTableName {
+  key: string;
+  name: string;
+  hint: 'consultant' | 'senior' | 'junior';
+  units: string[];
+}
+
+/** Every consultant, senior and junior named in the files' Units tables, once per person key. */
+function unitTableNames(rotas: ParsedRota[]): UnitTableName[] {
+  const byKey = new Map<string, UnitTableName>();
+  const add = (name: string, hint: UnitTableName['hint'], unit: string): void => {
+    const key = personKey(name, hint);
+    const entry = byKey.get(key) ?? { key, name, hint, units: [] };
+    if (!entry.units.includes(unit)) entry.units.push(unit);
+    byKey.set(key, entry);
+  };
+  for (const rota of rotas) {
+    for (const unit of rota.units) {
+      if (unit.consultant) add(unit.consultant, 'consultant', unit.unit);
+      unit.seniors.forEach((name) => add(name, 'senior', unit.unit));
+      unit.juniors.forEach((name) => add(name, 'junior', unit.unit));
+    }
+  }
+  return [...byKey.values()];
+}
+
 /** The rota's spill rows as a set, so the filters stay cheap and consistent. */
 function spillSet(rota: ParsedRota): Set<ParsedRota['rows'][number]> {
   return new Set(spillRows(rota));
@@ -115,6 +142,12 @@ export function ImportRotaWizard({ onClose }: { onClose(): void }) {
   const [useSignatures, setUseSignatures] = useState(false);
   /** Explicit per-month authorisation to replace an existing MonthRecord (F4). */
   const [replaceMonths, setReplaceMonths] = useState<Record<string, boolean>>({});
+  /**
+   * Units-table names that match no imported person, mapped by the
+   * Scheduler to the person they mean ('' = not mapped). Keyed by the
+   * name's own person key; only mapped names form Attachments.
+   */
+  const [unitNameMap, setUnitNameMap] = useState<Record<string, string>>({});
   const [appliedReports, setAppliedReports] = useState<string[] | null>(null);
 
   const dept = record?.department;
@@ -242,6 +275,14 @@ export function ImportRotaWizard({ onClose }: { onClose(): void }) {
     const isSaudi = record!.presetId === 'saudi-scfhs';
     setPeople(collected.map((p) => ({ ...p, gradeId: gradeForHint(p.hint, dept!.grades), restore: isSaudi })));
     setRestoreAll(isSaudi);
+    // A Units-table spelling that matches nobody starts mapped to the close
+    // spelling the merge rule suggests, if any; otherwise it stays unmapped.
+    const defaults: Record<string, string> = {};
+    for (const entry of unitTableNames(all)) {
+      if (collected.some((person) => person.key === entry.key)) continue;
+      defaults[entry.key] = suggestPerson(entry.name, entry.hint, collected)?.key ?? '';
+    }
+    setUnitNameMap(defaults);
 
     const ends: Record<string, ISODate> = {};
     // A spill date must not extend an Attachment default: the last day comes
@@ -327,20 +368,29 @@ export function ImportRotaWizard({ onClose }: { onClose(): void }) {
     };
   }
 
+  /** The imported person a Units-table name means: the same person key, else the Scheduler's mapping. */
+  function unitPerson(name: string, hint: UnitTableName['hint']): (typeof people)[number] | undefined {
+    const key = personKey(name, hint);
+    const exact = people.find((p) => p.key === key);
+    if (exact) return exact;
+    const mapped = unitNameMap[key];
+    return mapped ? people.find((p) => p.key === mapped) : undefined;
+  }
+
   function buildUnitPlan(all: ParsedRota[]): ImportPlan['units'] {
     const byName = new Map<string, ImportPlan['units'][number]>();
     for (const file of all) {
       for (const unit of file.units) {
         const entry = byName.get(unit.unit) ?? { name: unit.unit, attachments: [] };
-        const consultantPerson = people.find((p) => unit.consultant && nameKey(p.name) === nameKey(unit.consultant) && p.hint === 'consultant');
+        const consultantPerson = unit.consultant ? unitPerson(unit.consultant, 'consultant') : undefined;
         for (const junior of unit.juniors) {
-          const resident = people.find((p) => nameKey(p.name) === nameKey(junior) && p.hint === 'junior');
+          const resident = unitPerson(junior, 'junior');
           if (!resident || !consultantPerson) continue;
           const key = `${resident.key}|${consultantPerson.key}`;
           entry.attachments.push({ residentKey: resident.key, consultantKey: consultantPerson.key, end: attachmentEnds[key] ?? defaultEnd() });
         }
         for (const senior of unit.seniors) {
-          const resident = people.find((p) => nameKey(p.name) === nameKey(senior) && p.hint === 'senior');
+          const resident = unitPerson(senior, 'senior');
           if (!resident || !consultantPerson) continue;
           const key = `${resident.key}|${consultantPerson.key}`;
           entry.attachments.push({ residentKey: resident.key, consultantKey: consultantPerson.key, end: attachmentEnds[key] ?? defaultEnd() });
@@ -358,6 +408,7 @@ export function ImportRotaWizard({ onClose }: { onClose(): void }) {
   }
 
   const signatureCount = uniqueSignatures(files.flatMap((file) => file.rota.signatures)).length;
+  const unmatchedUnitNames = unitTableNames(files.map((file) => file.rota)).filter((entry) => !people.some((p) => p.key === entry.key));
 
   // The 'applied' stage renders the report and is not part of the nav.
   const navStages: ('files' | 'slots' | 'doctors' | 'units' | 'summary')[] = ['files', 'slots', 'doctors', 'units', 'summary'];
@@ -604,6 +655,26 @@ export function ImportRotaWizard({ onClose }: { onClose(): void }) {
 
         {stage === 'units' && (
           <div className="flex flex-col gap-3">
+            {unmatchedUnitNames.length > 0 && (
+              <div className="flex flex-col gap-2">
+                <h4 className="text-sm font-medium">{t('importRota.unmatched.heading')}</h4>
+                <p className="text-xs text-muted">{t('importRota.unmatched.help')}</p>
+                {unmatchedUnitNames.map((entry) => (
+                  <div key={entry.key} className="flex flex-wrap items-center gap-2 text-sm">
+                    <span>{t('importRota.unmatched.name', { name: entry.name, role: t(`importRota.role.${entry.hint}`), units: entry.units.join(', ') })}</span>
+                    <Select
+                      aria-label={t('importRota.unmatched.select', { name: entry.name })}
+                      value={unitNameMap[entry.key] ?? ''}
+                      onChange={(e) => setUnitNameMap((prev) => ({ ...prev, [entry.key]: e.target.value }))}
+                      options={[
+                        { value: '', label: t('importRota.unmatched.none') },
+                        ...people.filter((p) => p.hint === entry.hint && !p.mergedIntoKey).map((p) => ({ value: p.key, label: p.name })),
+                      ]}
+                    />
+                  </div>
+                ))}
+              </div>
+            )}
             {buildUnitPlan(files.map((f) => f.rota)).map((unit) => (
               <Card key={unit.name} className="flex flex-col gap-2">
                 <h4 className="font-medium">{unit.name}</h4>

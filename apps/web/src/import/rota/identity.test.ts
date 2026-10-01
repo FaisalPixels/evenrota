@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Grid } from '../table';
 import { parseRotaGrid } from './parse';
 import type { ParsedRota } from './parse';
-import { collectPeople, personKey, suggestMerges } from './identity';
+import { collectPeople, personKey, suggestMerges, suggestPerson } from './identity';
 
 const EMPTY = '';
 
@@ -112,5 +112,24 @@ describe('collectPeople', () => {
     ];
     const people = collectPeople([parseRotaGrid(grid)]);
     expect(people.map((p) => p.key)).toEqual(['consultant:dahban']);
+  });
+});
+
+describe('suggestPerson', () => {
+  const people = [
+    { key: 'consultant:hamdi', name: 'Hamdi', hint: 'consultant' as const },
+    { key: 'consultant:gharbi', name: 'Gharbi', hint: 'consultant' as const },
+    { key: 'junior:hamdy', name: 'Hamdy', hint: 'junior' as const },
+  ];
+
+  it('suggests the closest person of the same hint under the merge rule', () => {
+    expect(suggestPerson('Hamdy', 'consultant', people)?.key).toBe('consultant:hamdi');
+    expect(suggestPerson('Ghrbii', 'consultant', people)?.key).toBe('consultant:gharbi');
+  });
+
+  it('suggests nobody across hints, for distant names, or for the same name', () => {
+    expect(suggestPerson('Hamdi', 'senior', people)).toBeUndefined();
+    expect(suggestPerson('Zaid', 'consultant', people)).toBeUndefined();
+    expect(suggestPerson('Hamdi', 'consultant', people)).toBeUndefined();
   });
 });

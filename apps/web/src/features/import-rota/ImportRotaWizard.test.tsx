@@ -237,6 +237,67 @@ describe('ImportRotaWizard file loading', () => {
     expect(april.requestDeadline).toBeUndefined();
   });
 
+  /** April with a Units table whose consultants are spelt differently from the rota (or missing from it). */
+  async function unitsSpellingFile(): Promise<File> {
+    const days = Array.from({ length: 30 }, (_, i) => [`2026-04-${String(i + 1).padStart(2, '0')}`, 'Wed', 'Hamdi', i % 2 ? 'Fawwaz' : 'Zumar']);
+    return workbookFile('april.xlsx', {
+      April: [
+        ['Date', 'Day', 'Consultant', 'Junior'],
+        ...days,
+        [],
+        ['Units', 'Consultant', 'Senior', 'Junior'],
+        ['Unit 1', 'Hamdy', '', 'Fawwaz'],
+        ['Unit 2', 'Zaid', '', 'Zumar'],
+      ],
+    });
+  }
+
+  function attachmentPairs(): string[] {
+    const state = useAppStore.getState().state;
+    const record = state.departments.find((r) => r.department.id === state.activeDepartmentId)!;
+    const name = (id: string) => record.department.doctors.find((doctor) => doctor.id === id)?.name;
+    return record.department.attachments.map((a) => `${name(a.residentId)} → ${name(a.consultantId)}`).sort();
+  }
+
+  async function toUnits() {
+    fireEvent.click(dialogButton('Continue')); // files → slots
+    await within(screen.getByRole('dialog')).findByText(/Check the Call Hours/);
+    fireEvent.click(dialogButton('Continue')); // slots → doctors
+    fireEvent.click(dialogButton('Continue')); // doctors → units
+  }
+
+  it('lists Units-table names that match no imported person, pre-selecting a close spelling', async () => {
+    await openWizard();
+    chooseFiles([await unitsSpellingFile()]);
+    await screen.findByText(/2026-04:/);
+    await toUnits();
+    const hamdy = screen.getByLabelText('Imported person for "Hamdy"') as HTMLSelectElement;
+    const zaid = screen.getByLabelText('Imported person for "Zaid"') as HTMLSelectElement;
+    // One edit from the rota's "Hamdi": pre-selected. No close consultant for "Zaid": not mapped.
+    expect(hamdy.value).toBe('consultant:hamdi');
+    expect(zaid.value).toBe('');
+    expect([...zaid.options].map((option) => option.textContent)).toEqual(['Not mapped', 'Hamdi']);
+    fireEvent.click(dialogButton('Continue')); // units → summary
+    await screen.findByLabelText('Start scheduling in');
+    fireEvent.click(dialogButton('Confirm import'));
+    await screen.findByText('The import was applied.');
+    expect(attachmentPairs()).toEqual(['Fawwaz → Hamdi']);
+  });
+
+  it('forms Attachments for names mapped by hand and none for names left unmapped', async () => {
+    await openWizard();
+    chooseFiles([await unitsSpellingFile()]);
+    await screen.findByText(/2026-04:/);
+    await toUnits();
+    fireEvent.change(screen.getByLabelText('Imported person for "Hamdy"'), { target: { value: '' } });
+    fireEvent.change(screen.getByLabelText('Imported person for "Zaid"'), { target: { value: 'consultant:hamdi' } });
+    fireEvent.click(dialogButton('Continue')); // units → summary
+    await screen.findByLabelText('Start scheduling in');
+    fireEvent.click(dialogButton('Confirm import'));
+    await screen.findByText('The import was applied.');
+    expect(attachmentPairs()).toEqual(['Zumar → Hamdi']);
+  });
+
   it('blocks Confirm while a person has no Grade and succeeds once one is chosen', async () => {
     await openWizard();
     chooseFiles([await goodFile('april.xlsx')]);
