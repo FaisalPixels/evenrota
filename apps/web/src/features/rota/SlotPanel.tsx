@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { Call, CandidateNote, FairnessRow, ISODate, RuleBreak, ValidationResult, WhatWouldItTake } from '@rota/engine';
 import { formatDate } from '@rota/engine';
 import { t } from '../../i18n';
@@ -59,7 +59,8 @@ function sortForCover(notes: CandidateNote[], fairness: FairnessRow[] | undefine
 }
 
 interface GuardOutcome {
-  kind: 'rejected' | 'trades';
+  /** 'aborted': the edit was not committed for a reason other than a new Hard break (e.g. a generate started meanwhile). */
+  kind: 'rejected' | 'trades' | 'aborted';
   messages: string[];
   /** The Draft this outcome belongs to; an outcome survives only while that Draft is current. */
   draft: Call[];
@@ -105,9 +106,19 @@ export function SlotPanel({ record, month, rota, selected, onClose }: SlotPanelP
 
   /** Find cover: the candidate chooser of an edited, published month. */
   const coverMode = published && rota.editing;
+  /** While a generate runs, every editing action waits (review finding 1). */
+  const locked = busy || rota.generating !== null;
 
   // Every engine answer belongs to exactly one (draft, cell): discard stale results.
   const requestEpoch = useRef(0);
+
+  // The editor state as of the latest render: an async action compares its
+  // checked Calls with it before committing, and commits through its
+  // functions, never through the click-time closure (review finding 11).
+  const latest = useRef(rota);
+  useLayoutEffect(() => {
+    latest.current = rota;
+  });
 
   // A new cell (or month) starts with a clean slate.
   useEffect(() => {
@@ -148,8 +159,15 @@ export function SlotPanel({ record, month, rota, selected, onClose }: SlotPanelP
   /**
    * Runs the aggregate guard on `proposed`, then commits it with `commit`
    * when it adds no new Hard break. Returns whether it was applied.
+   *
+   * The check judged the Draft as it was at the click. If the Draft changed
+   * before the answer came back (another edit, a Swap, a generate), the
+   * judgement no longer describes the change being committed: nothing is
+   * committed, and the Scheduler is asked to choose again. An unchecked
+   * change is never committed.
    */
-  async function guardedApply(proposed: Call[], commit: () => void): Promise<boolean> {
+  async function guardedApply(proposed: Call[], commit: (current: RotaMonthState) => void): Promise<boolean> {
+    const checked = rota.calls;
     setBusy(true);
     try {
       const [before, after] = await Promise.all([
@@ -164,7 +182,19 @@ export function SlotPanel({ record, month, rota, selected, onClose }: SlotPanelP
         setGuard({ kind: 'rejected', messages: newHard.map((b) => b.message), draft: rota.calls });
         return false;
       }
-      commit();
+      const current = latest.current;
+      if (!sameCalls(checked, current.calls)) {
+        setGuard({ kind: 'aborted', messages: [t('rota.panel.staleDraft')], draft: current.calls });
+        return false;
+      }
+      try {
+        commit(current);
+      } catch (err) {
+        // The hook refused the edit (e.g. a generate started while the check
+        // ran): nothing changed, and the Scheduler is told why.
+        setGuard({ kind: 'aborted', messages: [err instanceof Error ? err.message : String(err)], draft: current.calls });
+        return false;
+      }
       setGuard(newStrict.length > 0 ? { kind: 'trades', messages: newStrict.map((b) => b.message), draft: proposed } : null);
       return true;
     } finally {
@@ -174,17 +204,18 @@ export function SlotPanel({ record, month, rota, selected, onClose }: SlotPanelP
 
   async function chooseCandidate(note: CandidateNote): Promise<void> {
     const proposed = [...rota.calls.filter((c) => !(c.date === date && c.slotId === selected.slotId)), { doctorId: note.doctorId, date, slotId: selected.slotId }];
-    await guardedApply(proposed, () => {
-      rota.assign(date, selected.slotId, note.doctorId);
+    await guardedApply(proposed, (current) => {
+      current.assign(date, selected.slotId, note.doctorId);
       // Find cover records how the cell came to change: the next Revision's
       // change for this cell is a Cover, until a later direct edit supersedes it.
-      if (coverMode) rota.kindOverrides.set(`${date}|${selected.slotId}`, 'cover');
+      if (coverMode) current.kindOverrides.set(`${date}|${selected.slotId}`, 'cover');
     });
   }
 
   async function applyWhatItTakes(): Promise<void> {
     if (!whatItTakes?.calls) return;
-    await guardedApply(whatItTakes.calls, () => rota.applyCalls(whatItTakes.calls!));
+    const calls = whatItTakes.calls;
+    await guardedApply(calls, (current) => current.applyCalls(calls));
   }
 
   async function askWhatItTakes(): Promise<void> {
@@ -236,12 +267,12 @@ export function SlotPanel({ record, month, rota, selected, onClose }: SlotPanelP
         {!published && (
           <div className="flex flex-wrap gap-2">
             {holder && (
-              <Button variant="secondary" onClick={() => rota.togglePin(date, selected.slotId)} disabled={busy}>
+              <Button variant="secondary" onClick={() => rota.togglePin(date, selected.slotId)} disabled={locked}>
                 {isPinned ? t('rota.panel.unpin') : t('rota.panel.pin')}
               </Button>
             )}
             {holder && (
-              <Button variant="secondary" onClick={() => rota.assign(date, selected.slotId, null)} disabled={busy}>
+              <Button variant="secondary" onClick={() => rota.assign(date, selected.slotId, null)} disabled={locked}>
                 {t('rota.panel.clear')}
               </Button>
             )}
@@ -249,13 +280,13 @@ export function SlotPanel({ record, month, rota, selected, onClose }: SlotPanelP
         )}
         {published && rota.editing && holder && (
           <div className="flex flex-wrap gap-2">
-            <Button variant="secondary" onClick={() => rota.togglePin(date, selected.slotId)} disabled={busy}>
+            <Button variant="secondary" onClick={() => rota.togglePin(date, selected.slotId)} disabled={locked}>
               {isPinned ? t('rota.panel.unpin') : t('rota.panel.pin')}
             </Button>
-            <Button variant="secondary" onClick={() => rota.assign(date, selected.slotId, null)} disabled={busy}>
+            <Button variant="secondary" onClick={() => rota.assign(date, selected.slotId, null)} disabled={locked}>
               {t('rota.panel.clear')}
             </Button>
-            <Button variant="secondary" onClick={() => setSwapOpen(true)} disabled={busy} data-testid="swap-open">
+            <Button variant="secondary" onClick={() => setSwapOpen(true)} disabled={locked} data-testid="swap-open">
               {t('publish.swap.title')}
             </Button>
           </div>
@@ -304,7 +335,7 @@ export function SlotPanel({ record, month, rota, selected, onClose }: SlotPanelP
                   <Button
                     key={n.doctorId}
                     variant={status === 'free' ? 'primary' : 'secondary'}
-                    disabled={!enabled || busy}
+                    disabled={!enabled || locked}
                     onClick={() => void chooseCandidate(n)}
                     aria-label={`${n.doctorName}, ${label}${n.reasons.length > 0 ? `: ${n.reasons.join('; ')}` : ''}`}
                   >
@@ -323,7 +354,7 @@ export function SlotPanel({ record, month, rota, selected, onClose }: SlotPanelP
           <h4 className="text-xs font-semibold text-muted">{t('rota.panel.whatWouldItTakeTitle')}</h4>
           {emptyNote && <p className="text-muted">{emptyNote.message}</p>}
           {whatItTakes === null ? (
-            <Button variant="secondary" onClick={() => void askWhatItTakes()} disabled={busy}>
+            <Button variant="secondary" onClick={() => void askWhatItTakes()} disabled={locked}>
               {t('rota.panel.whatWouldItTake')}
             </Button>
           ) : (
@@ -350,7 +381,7 @@ export function SlotPanel({ record, month, rota, selected, onClose }: SlotPanelP
                 </div>
               )}
               {whatItTakes.possible && whatItTakes.calls && (
-                <Button onClick={() => void applyWhatItTakes()} disabled={busy}>
+                <Button onClick={() => void applyWhatItTakes()} disabled={locked}>
                   {busy ? t('rota.panel.guardChecking') : t('rota.panel.apply')}
                 </Button>
               )}
@@ -369,6 +400,11 @@ export function SlotPanel({ record, month, rota, selected, onClose }: SlotPanelP
             ))}
           </ul>
         </div>
+      )}
+      {activeGuard?.kind === 'aborted' && (
+        <p role="alert" data-testid="guard-aborted" className="rounded border border-hard/30 bg-hard/10 p-2 text-hard">
+          {activeGuard.messages.join(' ')}
+        </p>
       )}
       {activeGuard?.kind === 'trades' && (
         <div role="note" data-testid="guard-trades" className="rounded border border-strict/30 bg-strict/10 p-2">

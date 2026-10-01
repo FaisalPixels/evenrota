@@ -43,6 +43,10 @@ export const en = {
   'state.saving': 'Saving…',
   'state.saved': 'All changes saved',
   'state.saveFailed': 'Your changes could not be saved. Keep this tab open, or download a backup before closing it.',
+  'state.otherTab': 'This Rota was changed in another tab. Reload to see the latest version.',
+  'state.reload': 'Reload',
+  'state.otherTab.keepCopy': 'Changes made in this tab since then were not saved. To keep them, download this tab\u2019s copy as a backup before reloading; you can restore it from Settings.',
+  'state.otherTab.download': 'Download this tab\u2019s copy',
   'state.loadFailed': 'Could not load your saved data: {message}',
   'state.versionTooNew': 'This data was saved by a newer version of Rota (version {stored}; this app understands up to version {current}). Update the app, or restore an older backup.',
 
@@ -84,6 +88,7 @@ export const en = {
 
   'settings.backup.heading': 'Backups',
   'settings.download.button': 'Download backup',
+  'settings.download.failed': 'No backup file was created. If your data is still loading, wait a moment and try again; otherwise your browser may be blocking the download.',
   'settings.restore.heading': 'Restore from backup',
   'settings.restore.fileLabel': 'Backup file',
   'settings.restore.summary': 'This replaces everything on this computer: {count} departments, last saved {when}.',
@@ -645,6 +650,11 @@ export const en = {
   'rota.warnings': 'Warnings',
   'rota.validationError': 'The rules could not be checked: {message}',
   'rota.generateError': 'Generation failed: {message}',
+  'rota.generate.draftKept': 'The Draft was left as it was.',
+  'rota.generatingLocked': 'A Draft is being generated. Wait for it to finish, or cancel it, before changing the Rota.',
+  'rota.generate.discardedChanged': 'The Draft changed while generating, so the result was not applied. Generate again.',
+  'rota.generate.discardedNotShown': 'The department was removed while generating, so the result was not applied.',
+  'rota.generate.discardedPublished': 'This month was published while generating, so the result was not applied.',
 
   'rota.grid.dateColumn': 'Date',
   'rota.grid.notRunning': '{slot} does not run on {date}',
@@ -679,6 +689,7 @@ export const en = {
   'rota.panel.rejected': 'Not applied — it would add Hard breaks:',
   'rota.panel.strictTrade': 'Applied with Strict trades:',
   'rota.panel.guardChecking': 'Checking the whole month…',
+  'rota.panel.staleDraft': 'The Draft changed while this change was being checked, so it was not applied. Choose again.',
 
   'rota.breaks.title': 'Breaks',
   'rota.breaks.none': 'Nothing is broken.',
@@ -696,6 +707,9 @@ export const en = {
   'publish.dialog.note': 'Note (optional)',
   'publish.dialog.backup': 'A backup file will be downloaded automatically.',
   'publish.dialog.blocked': 'The backup could not be written, so the Rota was not published. Nothing changed — wait a moment and press Publish again.',
+  'publish.dialog.backupFailed': 'The Rota is published, but the backup file could not be created. Use "Download backup again" to save it now.',
+  'publish.dialog.downloadAgain': 'Download backup again',
+  'publish.dialog.close': 'Close',
   'publish.dialog.changesTitle': 'Changes',
   'publish.dialog.change': '{slot} on {date}: {from} → {to}',
   'publish.dialog.nobody': 'nobody',
@@ -730,6 +744,7 @@ export const en = {
   'publish.swap.confirm': 'Swap',
   'publish.swap.checking': 'Checking the whole month…',
   'publish.swap.emptyCell': 'That cell is empty, so there is nothing to swap with.',
+  'publish.swap.staleDraft': 'The Draft changed while this swap was being checked, so it was not applied. Choose the second Call again.',
 
   'fairness.loading': 'Computing fairness…',
   'fairness.error': 'The fairness numbers could not be computed.',

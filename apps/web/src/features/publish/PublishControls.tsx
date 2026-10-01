@@ -36,6 +36,8 @@ export function PublishControls({ record, month, rota, viewingRevision, onViewRe
   const [historyOpen, setHistoryOpen] = useState(false);
 
   const published = rota.published;
+  /** While a generate runs every editing action waits (review finding 1). */
+  const generating = rota.generating !== null;
   const last = rota.monthRecord.revisions[rota.monthRecord.revisions.length - 1];
   const changed = hasUnpublishedChanges(rota.monthRecord);
   const nextLabel = revisionLabel((last?.number ?? -1) + 1);
@@ -58,7 +60,7 @@ export function PublishControls({ record, month, rota, viewingRevision, onViewRe
       )}
       <div className="flex flex-wrap items-center gap-2">
         {!published && (
-          <Button onClick={() => setPublishOpen(true)} data-testid="publish">
+          <Button onClick={() => setPublishOpen(true)} disabled={generating} data-testid="publish">
             {t('publish.action')}
           </Button>
         )}
@@ -68,16 +70,16 @@ export function PublishControls({ record, month, rota, viewingRevision, onViewRe
           </Badge>
         )}
         {published && !rota.editing && (
-          <Button onClick={rota.makeChanges} data-testid="make-changes">
+          <Button onClick={rota.makeChanges} disabled={generating} data-testid="make-changes">
             {t('publish.makeChanges')}
           </Button>
         )}
         {published && changed && (
           <>
-            <Button onClick={() => setPublishOpen(true)} data-testid="publish-next">
+            <Button onClick={() => setPublishOpen(true)} disabled={generating} data-testid="publish-next">
               {t('publish.publishNext', { label: nextLabel })}
             </Button>
-            <Button variant="secondary" onClick={() => setDiscardOpen(true)} data-testid="discard">
+            <Button variant="secondary" onClick={() => setDiscardOpen(true)} disabled={generating} data-testid="discard">
               {t('publish.discard')}
             </Button>
           </>
@@ -105,6 +107,7 @@ export function PublishControls({ record, month, rota, viewingRevision, onViewRe
             </Button>
             <Button
               variant="danger"
+              disabled={generating}
               onClick={() => {
                 rota.discardChanges();
                 setDiscardOpen(false);

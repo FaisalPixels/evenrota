@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { Call, GenerateResult, ISODate, MonthKey, MonthInput, ValidationResult } from '@rota/engine';
 import { getEngine } from '../../engine/client';
 import { t } from '../../i18n';
+import { cancelGenerate, generationKey, isGenerating, noticeText, runGenerate, showMonth, useGenerationJobs } from './generationJobs';
 import type { ChangeKind } from '../publish/revisions';
 import { hasUnpublishedChanges } from '../publish/revisions';
 import { emptyMonth } from '../../state/factory';
@@ -30,8 +31,11 @@ export interface RotaMonthState {
   validation: ValidationResult | null;
   validating: boolean;
   validationError: string | null;
+  /** The running generate of this department and month — also after leaving the page and coming back. Every editing action is refused meanwhile. */
   generating: { startedAt: number } | null;
   generateError: string | null;
+  /** Why the last finished generate was not applied (the Draft changed meanwhile, or the month was not open), or null. */
+  generateNotice: string | null;
   lastResult: GenerateResult | null;
   /** Full generation, or partial from `from` (inclusive) with `seed` to replay or vary a version. */
   generate(opts?: { from?: ISODate; seed?: number }): Promise<void>;
@@ -45,7 +49,7 @@ export interface RotaMonthState {
   canUndo: boolean;
   /** "Make changes": enables the persisted Draft working copy of a published month. */
   makeChanges(): void;
-  /** "Discard changes": the Draft goes back to the latest Revision exactly, and session change kinds are forgotten. */
+  /** "Discard changes": the whole working state goes back to the latest Revision — its Calls, no Pins, no undo history — and session change kinds are forgotten. */
   discardChanges(): void;
   /**
    * Session change kinds for cells changed since the last publish (keyed
@@ -69,6 +73,9 @@ function newSeed(): number {
  * immutable new MonthRecord through updateRecord, and the values returned
  * here are read back from it. Only the undo stack (in-memory, max 50), the
  * in-flight request guards and the session change kinds live in refs.
+ * Generation runs in generationJobs.ts, keyed by department and month, so a
+ * running generate survives leaving the page; while it runs every editing
+ * action is refused, and its result lands only on an unchanged, shown Draft.
  *
  * A published month is read-only until the Scheduler chooses "Make changes"
  * (plan 011): then the persisted Draft becomes the working copy for the next
@@ -86,9 +93,6 @@ export function useRotaMonth(month: MonthKey): RotaMonthState {
   const [validation, setValidation] = useState<ValidationResult | null>(null);
   const [validating, setValidating] = useState(false);
   const [validationError, setValidationError] = useState<string | null>(null);
-  const [generating, setGenerating] = useState<{ startedAt: number } | null>(null);
-  const [generateError, setGenerateError] = useState<string | null>(null);
-  const [lastResult, setLastResult] = useState<GenerateResult | null>(null);
   const [undoDepth, setUndoDepth] = useState(0);
   /** "Make changes" on a published month; session-only, never persisted. */
   const [editMode, setEditMode] = useState(false);
@@ -96,11 +100,17 @@ export function useRotaMonth(month: MonthKey): RotaMonthState {
 
   const undoStack = useRef<Snapshot[]>([]);
   const validationEpoch = useRef(0);
-  const generationEpoch = useRef(0);
   const validationTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const alive = useRef(true);
-  const routeKey = `${recordId ?? ''}|${month}`;
+  const routeKey = generationKey(recordId ?? '', month);
   const lastRouteKey = useRef(routeKey);
+
+  // Generation lives outside this component, keyed by department and month
+  // (generationJobs.ts): a job outlives the editor that started it, and its
+  // result is applied only while this month is shown and its Draft unchanged.
+  const job = useGenerationJobs((s) => s.months[routeKey]);
+  const generating = job?.job ? { startedAt: job.job.startedAt } : null;
+  useEffect(() => showMonth(routeKey), [routeKey]);
 
   useEffect(
     () => () => {
@@ -110,22 +120,32 @@ export function useRotaMonth(month: MonthKey): RotaMonthState {
     [],
   );
 
-  // Navigating to another month or department makes every in-flight result
-  // stale: drop them, and with them the undo stack of the previous month.
+  // Navigating to another month or department makes every in-flight
+  // validation stale: drop them, and with them the undo stack of the previous
+  // month. Generation state is per month already: the new month shows its
+  // own (usually none), and the old month's job never touches it.
   if (lastRouteKey.current !== routeKey) {
     lastRouteKey.current = routeKey;
-    generationEpoch.current++;
     validationEpoch.current++;
     undoStack.current = [];
     kindOverrides.current = new Map();
     if (alive.current) {
       setUndoDepth(0);
       setValidation(null);
-      setLastResult(null);
-      setGenerateError(null);
       setValidationError(null);
       setEditMode(false);
     }
+  }
+
+  // Publishing (any new Revision, from wherever it comes) closes the undo
+  // history: a snapshot from before it would bring back pre-publish Calls and
+  // Pins into the working copy of the Published Rota (review finding 7).
+  const revisionCount = monthRecord.revisions.length;
+  const lastRevisionCount = useRef(revisionCount);
+  if (lastRevisionCount.current !== revisionCount) {
+    lastRevisionCount.current = revisionCount;
+    undoStack.current = [];
+    if (alive.current) setUndoDepth(0);
   }
 
   // A month with no MonthRecord yet gets an empty one, so the editor always
@@ -143,13 +163,26 @@ export function useRotaMonth(month: MonthKey): RotaMonthState {
 
   function assertMutable(): void {
     if (!editing) throw new Error(t('rota.publishedReadOnly'));
+    // Read from the job store, not this render: a stale closure (an async
+    // panel action finishing late) must not slip an edit under a generate.
+    if (isGenerating(routeKey)) throw new Error(t('rota.generatingLocked'));
   }
 
-  function pushUndo(): void {
+  function pushUndo(): Snapshot {
     const stack = undoStack.current;
-    stack.push({ draft: monthRecord.draft, pinned: monthRecord.pinned });
+    const snapshot = { draft: monthRecord.draft, pinned: monthRecord.pinned };
+    stack.push(snapshot);
     if (stack.length > UNDO_LIMIT) stack.shift();
     setUndoDepth(stack.length);
+    return snapshot;
+  }
+
+  /** Takes back an undo snapshot that turned out to guard nothing (a generate that did not change the Draft). */
+  function dropUndo(snapshot: Snapshot): void {
+    const stack = undoStack.current;
+    if (stack[stack.length - 1] !== snapshot) return;
+    stack.pop();
+    if (alive.current) setUndoDepth(stack.length);
   }
 
   function persistMonth(update: (m: MonthRecord) => MonthRecord): void {
@@ -162,7 +195,7 @@ export function useRotaMonth(month: MonthKey): RotaMonthState {
 
   /** Full or partial generation. `from` regenerates that date onward (inclusive), keeping the earlier Draft; `seed` replays or varies a version. */
   async function generate(opts?: { from?: ISODate; seed?: number }): Promise<void> {
-    if (!record) return;
+    if (!record || !recordId) return;
     assertMutable();
     // A published month regenerates only from a Scheduler-chosen date, so the
     // official Calls before that boundary are protected; whole-month
@@ -177,39 +210,34 @@ export function useRotaMonth(month: MonthKey): RotaMonthState {
       input.keep = monthRecord.draft;
       input.regenerateFrom = opts.from;
     }
-    const epoch = ++generationEpoch.current;
-    setGenerateError(null);
-    setGenerating({ startedAt: performance.now() });
-    try {
-      const result = await getEngine().generate(input);
-      if (generationEpoch.current !== epoch) return; // stale: cancelled or the month changed
-      setLastResult(result);
-      // The generated Calls replace the Draft from the boundary (or the whole
-      // month) onward, so any session change kinds there are stale.
-      for (const key of [...kindOverrides.current.keys()]) {
-        if (!opts?.from || key >= `${opts.from}|`) kindOverrides.current.delete(key);
-      }
-      persistMonth((m) => ({
-        ...m,
-        draft: result.calls,
-        lastGeneration: { at: new Date().toISOString(), seed: input.options.seed, status: result.status, stages: result.stages },
-      }));
-      setValidation(result);
-    } catch (err) {
-      if (!alive.current) return;
-      // cancel() is not an error: the Draft stays exactly as it was.
-      if (err instanceof Error && err.message === 'cancelled') return;
-      if (generationEpoch.current !== epoch) return;
-      setGenerateError(err instanceof Error ? err.message : String(err));
-    } finally {
-      if (generationEpoch.current === epoch && alive.current) setGenerating(null);
+    const key = routeKey;
+    // Every generate — whole month, "Another version" or partial — can be
+    // undone (plan 010). The snapshot is taken back if the Draft ends up
+    // unchanged (cancelled, failed, discarded), so undo never has a no-op step.
+    const snapshot = pushUndo();
+    const { outcome, result } = await runGenerate({
+      recordId,
+      month,
+      input,
+      seed: input.options.seed,
+      base: { draft: monthRecord.draft, pinned: monthRecord.pinned, revisions: monthRecord.revisions.length },
+      from: opts?.from,
+    });
+    if (outcome !== 'applied' || !result) {
+      dropUndo(snapshot);
+      return;
     }
+    if (!alive.current || lastRouteKey.current !== key) return;
+    // The generated Calls replace the Draft from the boundary (or the whole
+    // month) onward, so any session change kinds there are stale.
+    for (const cell of [...kindOverrides.current.keys()]) {
+      if (!opts?.from || cell >= `${opts.from}|`) kindOverrides.current.delete(cell);
+    }
+    setValidation(result);
   }
 
   function cancel(): void {
-    generationEpoch.current++;
-    getEngine().cancel();
-    setGenerating(null);
+    cancelGenerate(routeKey);
   }
 
   /** Sets the cell's Call and pins it; `null` clears the Call and its Pin. */
@@ -269,14 +297,23 @@ export function useRotaMonth(month: MonthKey): RotaMonthState {
 
   /** "Make changes": a published month's persisted Draft becomes the working copy for the next Revision. */
   function makeChanges(): void {
+    if (isGenerating(routeKey)) throw new Error(t('rota.generatingLocked'));
     setEditMode(true);
   }
 
-  /** "Discard changes": the Draft goes back to the latest Revision exactly; session change kinds are forgotten. */
+  /** "Discard changes": the Draft goes back to the latest Revision exactly, with no Pins and no undo history; session change kinds are forgotten. */
   function discardChanges(): void {
+    if (isGenerating(routeKey)) throw new Error(t('rota.generatingLocked'));
     kindOverrides.current = new Map();
     setEditMode(false);
-    persistMonth((m) => ({ ...m, draft: [...latestCalls(m)] }));
+    // The whole working state goes back to the last official Revision: its
+    // Calls, and the Pins as they were right after publishing (none — publish
+    // clears them). Keeping the discarded edits' Pins would let a later
+    // "Regenerate from…" bring a discarded cover back. The undo stack goes
+    // too, so undo cannot restore what was discarded.
+    undoStack.current = [];
+    setUndoDepth(0);
+    persistMonth((m) => ({ ...m, draft: [...latestCalls(m)], pinned: [] }));
   }
 
   function undo(): void {
@@ -338,8 +375,9 @@ export function useRotaMonth(month: MonthKey): RotaMonthState {
     validating,
     validationError,
     generating,
-    generateError,
-    lastResult,
+    generateError: job?.error ?? null,
+    generateNotice: noticeText(job?.notice ?? null),
+    lastResult: job?.lastResult ?? null,
     generate,
     cancel,
     assign,

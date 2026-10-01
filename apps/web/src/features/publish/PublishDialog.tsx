@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import type { MonthKey } from '@rota/engine';
 import { latestCalls, revisionLabel } from '../../state/selectors';
 import type { DepartmentRecord } from '../../state/types';
@@ -29,11 +29,29 @@ interface PublishDialogProps {
  * followed immediately by `downloadBackup('publish')`, with no `await` in
  * between. An asynchronous gap would lose Safari's user activation and the
  * download would be blocked.
+ *
+ * Once this opening of the dialog has published, it can never publish again
+ * (review finding 9). If the backup step then fails — refused, or the
+ * browser throws while creating the file — the dialog says plainly that
+ * the Rota IS published but has no backup file, and offers "Download
+ * backup again".
  */
 export function PublishDialog({ record, month, rota, open, onClose }: PublishDialogProps) {
   const updateRecord = useAppStore((s) => s.updateRecord);
   const [note, setNote] = useState('');
   const [blocked, setBlocked] = useState(false);
+  /** Published, but the backup file could not be created. */
+  const [backupFailed, setBackupFailed] = useState(false);
+  /** Set synchronously the moment this opening publishes, so no second click can publish again. */
+  const publishedRef = useRef(false);
+
+  /** Closes the dialog; the next opening starts fresh. */
+  function close(): void {
+    publishedRef.current = false;
+    setBackupFailed(false);
+    setBlocked(false);
+    onClose();
+  }
 
   if (!open) return null;
   const m = rota.monthRecord;
@@ -46,36 +64,72 @@ export function PublishDialog({ record, month, rota, open, onClose }: PublishDia
   const strictCount = rota.validation?.breaks.filter((b) => b.strength === 'strict').length ?? 0;
   const emptyCount = rota.validation?.empty.length ?? 0;
 
-  /** Publishes and downloads the backup; false means the click changed nothing. */
-  function confirm(): void {
-    if (!safePublishDownload()) {
-      setBlocked(true);
-      return;
-    }
-    rota.kindOverrides.clear();
-    setNote('');
-    onClose();
-  }
-
   /**
    * Synchronous by design (see above): the guard, the store update, then
    * the backup download — no `await` anywhere. The guard runs BEFORE the
    * store update: serialising a pre-hydration or department-less store
    * would download an empty-shell backup (the real-Safari defect), so the
-   * click refuses with a clear message instead.
+   * click refuses with a clear message instead and nothing changes.
    */
-  function safePublishDownload(): boolean {
-    if (useAppStore.getState().status !== 'ready') return false;
+  function confirm(): void {
+    if (publishedRef.current) return;
+    // A running generate must finish (or be cancelled) first: publishing
+    // under it would let its result land on the Published Rota.
+    if (rota.generating !== null) return;
+    if (useAppStore.getState().status !== 'ready') {
+      setBlocked(true);
+      return;
+    }
     const now = new Date().toISOString();
     updateRecord(record.department.id, (r) => ({
       ...r,
-      months: { ...r.months, [month]: publish(rota.monthRecord, now, note.trim() || undefined, rota.kindOverrides) },
+      months: { ...r.months, [month]: publish(r.months[month] ?? rota.monthRecord, now, note.trim() || undefined, rota.kindOverrides) },
     }));
-    return downloadBackup('publish', { expectDepartmentId: record.department.id });
+    publishedRef.current = true;
+    rota.kindOverrides.clear();
+    setNote('');
+    if (!saveBackup()) {
+      setBackupFailed(true);
+      return;
+    }
+    close();
+  }
+
+  /** Downloads the publish backup; false when no file was produced (refused, or the browser threw). */
+  function saveBackup(): boolean {
+    try {
+      return downloadBackup('publish', { expectDepartmentId: record.department.id });
+    } catch {
+      return false;
+    }
+  }
+
+  function downloadAgain(): void {
+    if (saveBackup()) close();
+  }
+
+  if (backupFailed) {
+    return (
+      <Dialog open={open} onClose={close}>
+        <div className="flex flex-col gap-3" data-testid="publish-dialog">
+          <p role="alert" className="rounded-md bg-hard/10 p-2 text-sm text-hard" data-testid="publish-backup-failed">
+            {t('publish.dialog.backupFailed')}
+          </p>
+          <div className="flex justify-end gap-2">
+            <Button variant="secondary" onClick={close}>
+              {t('publish.dialog.close')}
+            </Button>
+            <Button onClick={downloadAgain} data-testid="publish-download-again">
+              {t('publish.dialog.downloadAgain')}
+            </Button>
+          </div>
+        </div>
+      </Dialog>
+    );
   }
 
   return (
-    <Dialog open={open} onClose={onClose}>
+    <Dialog open={open} onClose={close}>
       <div className="flex flex-col gap-3" data-testid="publish-dialog">
         <h3 className="text-base font-semibold">{first ? t('publish.dialog.title') : t('publish.dialog.revisionTitle', { label })}</h3>
 
@@ -118,10 +172,10 @@ export function PublishDialog({ record, month, rota, open, onClose }: PublishDia
         )}
 
         <div className="flex justify-end gap-2">
-          <Button variant="secondary" onClick={onClose}>
+          <Button variant="secondary" onClick={close}>
             {t('rota.cancel')}
           </Button>
-          <Button onClick={confirm} data-testid="publish-confirm">
+          <Button onClick={confirm} disabled={rota.generating !== null} data-testid="publish-confirm">
             {t('publish.dialog.confirm')}
           </Button>
         </div>

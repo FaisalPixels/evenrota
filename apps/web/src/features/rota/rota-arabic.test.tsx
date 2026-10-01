@@ -38,6 +38,7 @@ function rotaWith(calls: Call[], breaks: RuleBreak[]): RotaMonthState {
     validationError: null,
     generating: null,
     generateError: null,
+    generateNotice: null,
     lastResult: null,
     generate: vi.fn(async () => {}),
     cancel: vi.fn(),

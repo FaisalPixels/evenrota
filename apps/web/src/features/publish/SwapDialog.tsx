@@ -7,7 +7,7 @@ import { getEngine } from '../../engine/client';
 import { monthInput } from '../../state/selectors';
 import type { DepartmentRecord } from '../../state/types';
 import type { RotaMonthState } from '../rota/useRotaMonth';
-import { swapCalls } from './revisions';
+import { sameCells, swapCalls } from './revisions';
 
 interface SwapDialogProps {
   record: DepartmentRecord;
@@ -23,6 +23,8 @@ interface SwapPreview {
   removedBreaks: RuleBreak[];
   /** The Calls the swap produces, kept for the confirmed commit. */
   swapped: Call[];
+  /** The Draft the preview checked; Confirm commits only while it is still the current Draft. */
+  checked: Call[];
 }
 
 /** Which break a Swap preview compares: rule, doctor, dates and message (plan 011, Step 4). */
@@ -31,7 +33,7 @@ function swapBreakKey(b: RuleBreak): string {
 }
 
 /** Multiset difference between two validations, both directions: what the swap adds and what it removes. */
-function previewDiff(before: RuleBreak[], after: RuleBreak[]): Omit<SwapPreview, 'swapped'> {
+function previewDiff(before: RuleBreak[], after: RuleBreak[]): Omit<SwapPreview, 'swapped' | 'checked'> {
   const beforeCounts = new Map<string, number>();
   for (const b of before) beforeCounts.set(swapBreakKey(b), (beforeCounts.get(swapBreakKey(b)) ?? 0) + 1);
   const newBreaks = after.filter((b) => {
@@ -88,8 +90,9 @@ export function SwapDialog({ record, month, rota, first, onClose }: SwapDialogPr
     if (cell.date === first.date && cell.slotId === first.slotId) return; // a same-cell swap is a no-op
     const run = ++epoch.current;
     let swapped: Call[];
+    const checked = rota.calls;
     try {
-      swapped = swapCalls(rota.calls, first, cell);
+      swapped = swapCalls(checked, first, cell);
     } catch {
       // The listed cell holds no Call: nothing to exchange.
       setError(t('publish.swap.emptyCell'));
@@ -98,11 +101,11 @@ export function SwapDialog({ record, month, rota, first, onClose }: SwapDialogPr
     setChecking(true);
     try {
       const [before, after] = await Promise.all([
-        getEngine().validate({ ...monthInput(record, month), calls: rota.calls }),
+        getEngine().validate({ ...monthInput(record, month), calls: checked }),
         getEngine().validate({ ...monthInput(record, month), calls: swapped }),
       ]);
       if (epoch.current !== run) return; // a newer selection superseded this preview
-      setPreview({ ...previewDiff(before.breaks, after.breaks), swapped });
+      setPreview({ ...previewDiff(before.breaks, after.breaks), swapped, checked });
     } catch {
       // A cancelled generate also rejects these requests; the preview can be asked again.
     } finally {
@@ -110,14 +113,34 @@ export function SwapDialog({ record, month, rota, first, onClose }: SwapDialogPr
     }
   }
 
-  /** Applies the previewed swap atomically; a second cell that has emptied in the meantime fails clearly. */
+  /**
+   * Applies the previewed swap atomically; a second cell that has emptied in
+   * the meantime fails clearly. The preview judged the Draft as it was then:
+   * if the Draft has changed since, nothing is committed and the swap must
+   * be checked again — an unchecked change is never committed.
+   */
   function confirm(): void {
     if (!second || !preview) return;
+    let swapped: Call[];
     try {
-      rota.commitSwap(swapCalls(rota.calls, first, second), [first, second]);
-      onClose();
+      swapped = swapCalls(rota.calls, first, second);
     } catch {
       setError(t('publish.swap.emptyCell'));
+      setPreview(null);
+      setSecond(null);
+      return;
+    }
+    if (!sameCells(preview.checked, rota.calls)) {
+      setError(t('publish.swap.staleDraft'));
+      setPreview(null);
+      setSecond(null);
+      return;
+    }
+    try {
+      rota.commitSwap(swapped, [first, second]);
+      onClose();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
       setPreview(null);
       setSecond(null);
     }

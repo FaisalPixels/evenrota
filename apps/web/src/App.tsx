@@ -2,7 +2,8 @@ import { Link, NavLink, Outlet, useLocation } from 'react-router';
 import { t } from './i18n';
 import { currentMonth } from './lib/month';
 import { useAppStore } from './state/store';
-import { Badge, Select } from './ui';
+import { downloadBackup } from './state/backup';
+import { Badge, Button, Card, Select } from './ui';
 
 /** The layout route: header with the app title, nav, department switcher and backup status, and the active page below it. */
 export function App() {
@@ -11,6 +12,7 @@ export function App() {
   const error = useAppStore((s) => s.error);
   const saveError = useAppStore((s) => s.saveError);
   const pendingSave = useAppStore((s) => s.pendingSave);
+  const conflict = useAppStore((s) => s.conflict);
   const onSettings = useLocation().pathname.startsWith('/settings');
   const departments = useAppStore((s) => s.state.departments);
   const activeDepartmentId = useAppStore((s) => s.state.activeDepartmentId);
@@ -80,8 +82,24 @@ export function App() {
         </p>
       )}
       <main className="flex-1 p-4">
-        {status === 'loading' && <p className="text-sm text-muted">{t('header.loading')}</p>}
-        {status === 'error' && (
+        {/*
+          Another tab saved a newer version (review finding 3): this tab
+          refuses to save, and nothing here can be edited until it reloads.
+        */}
+        {conflict && (
+          <Card role="alert" className="flex flex-col items-start gap-3" data-testid="tab-conflict">
+            <p className="text-sm">{t('state.otherTab')}</p>
+            <p className="text-sm text-muted">{t('state.otherTab.keepCopy')}</p>
+            <div className="flex flex-wrap gap-2">
+              <Button onClick={() => window.location.reload()}>{t('state.reload')}</Button>
+              <Button variant="secondary" onClick={() => downloadBackup('manual')} data-testid="tab-conflict-backup">
+                {t('state.otherTab.download')}
+              </Button>
+            </div>
+          </Card>
+        )}
+        {!conflict && status === 'loading' && <p className="text-sm text-muted">{t('header.loading')}</p>}
+        {!conflict && status === 'error' && (
           <div className="mb-4 flex flex-col items-start gap-2">
             <p role="alert" className="text-sm text-hard">
               {error}
@@ -94,7 +112,7 @@ export function App() {
           </div>
         )}
         {/* Settings stays usable after a failed load, so the Scheduler can restore a backup. */}
-        {(status === 'ready' || (status === 'error' && onSettings)) && <Outlet />}
+        {!conflict && (status === 'ready' || (status === 'error' && onSettings)) && <Outlet />}
       </main>
     </div>
   );
