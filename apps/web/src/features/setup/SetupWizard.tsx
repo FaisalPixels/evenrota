@@ -1,5 +1,5 @@
 import { Link, useSearchParams } from 'react-router';
-import { ArrowLeft, ArrowRight, Check } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Building2, Check } from 'lucide-react';
 import { t } from '../../i18n';
 import { Button, EmptyState } from '../../ui';
 import { useDepartmentEditor } from './useDepartment';
@@ -41,6 +41,7 @@ export function SetupWizard() {
       <div className="flex flex-col gap-4">
         <h2 className="text-xl font-semibold">{t('page.setup.title')}</h2>
         <EmptyState
+          icon={<Building2 />}
           title={t('setup.noDepartment.title')}
           description={t('setup.noDepartment.description')}
           action={

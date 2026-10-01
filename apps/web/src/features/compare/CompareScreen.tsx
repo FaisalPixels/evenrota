@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { GitCompareArrows } from 'lucide-react';
 import { MonthArrow, MONTH_TITLE_CLASSES } from '../../components/MonthNav';
 import type { Call, Department, GenerateResult, ISODate, MonthKey, RuleId, ValidationResult } from '@rota/engine';
 import { RULES } from '@rota/engine';
@@ -193,7 +194,7 @@ export default function CompareScreen({ month }: { month: MonthKey }) {
 
       {!eligible ? (
         <div data-testid="compare-not-eligible">
-          <EmptyState title={t('compare.notEligible.title')} description={t('compare.notEligible.description')} />
+          <EmptyState icon={<GitCompareArrows />} title={t('compare.notEligible.title')} description={t('compare.notEligible.description')} />
         </div>
       ) : (
         <>

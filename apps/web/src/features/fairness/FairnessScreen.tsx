@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { doctorColor } from '../../components/doctorColor';
+import { Scale } from 'lucide-react';
 import { MonthArrow, MONTH_TITLE_CLASSES } from '../../components/MonthNav';
 import type { FairnessRow, MonthKey } from '@rota/engine';
 import { t } from '../../i18n';
@@ -207,7 +209,7 @@ function MonthTab({
   if (state === 'empty' || !rows) {
     return (
       <div data-testid="fairness-empty">
-        <EmptyState title={t('fairness.empty.title')} description={t('fairness.empty.description')} />
+        <EmptyState icon={<Scale />} title={t('fairness.empty.title')} description={t('fairness.empty.description')} />
       </div>
     );
   }
@@ -263,7 +265,12 @@ function MonthTab({
                   const ytd = carryOver ? ytdOf(row.doctorId) : null;
                   return (
                     <tr key={row.doctorId} className="border-t border-surface-2">
-                      <td className="py-1 pe-3">{row.doctorName}</td>
+                      <td className="py-1 pe-3">
+                        <span className="inline-flex items-center gap-2">
+                          <span aria-hidden="true" className="h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: doctorColor(row.doctorId) }} />
+                          {row.doctorName}
+                        </span>
+                      </td>
                       <td
                         data-testid={`fairness-calls-${row.doctorId}`}
                         data-status={status}
@@ -393,7 +400,7 @@ function YearTab({
   if (doctorIds.length === 0) {
     return (
       <div data-testid="fairness-year-empty">
-        <EmptyState title={t('fairness.year.empty.title')} description={t('fairness.year.empty.description')} />
+        <EmptyState icon={<Scale />} title={t('fairness.year.empty.title')} description={t('fairness.year.empty.description')} />
       </div>
     );
   }
