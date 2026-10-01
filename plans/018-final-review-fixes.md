@@ -88,6 +88,11 @@ See `plans/reports/018c.md` for the per-finding table. In short:
 
 Engine changes were allowed for findings 6, 7 and 10 only. The strictCost guard and every engine test still pass.
 
+### Found afterwards, with real data (fixed 2026-10-01 morning)
+
+- In development builds (StrictMode), the rota editor's live checks never finished, showing "Checking rules…" forever (e3b3ae6).
+- The Units table attached all of a Unit's residents to the Unit's last consultant (b960094). Each row now pairs its own consultant with its own residents. With real data, 20 of 20 Attachments match the reference.
+
 ## Decisions the reviewer took (recorded in `plans/DECISIONS.md` §16–§21)
 
 - G1, the Safari publish backup: verified in Playwright's WebKit engine with the real files. Owner action is optional.

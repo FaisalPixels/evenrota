@@ -99,8 +99,24 @@ The 018b builder rewrote three of its own commits, b59ebc1, 05a82f0 and 4ab1d30,
   - Repeated runs: journey 6/6, rota-editor 48/48. Two consecutive full suites: 104/104 each.
 - Tagged as `phase-1.2`. `phase-1.1` stays where it was.
 
-## 7. Open items for the owner
+## 7. Morning follow-up (2026-10-01): the owner's "do all"
 
-1. Map the remaining alias Units-table names in the import's Units step, if the full Attachment set matters for the April–June history.
-2. Optional: one manual publish in the Safari app.
-3. Say whether to delete the `/private/tmp` leftovers listed in §1.
+The owner asked for all three open items to be done:
+- **Clean-up:** the 18 old-history copies in `/private/tmp` (the pre-cleanup bundle, clone, name map, test folders and logs) were moved to the macOS Trash, in "Rota old-history leftovers (2026-10-01)". They were not permanently deleted; emptying the Trash is the owner's call.
+- **Tour:** done in the preview pane. It exposed a development-only bug: under React StrictMode, which `npm run dev` uses, the rota editor's live checks never finished, so "Checking rules…" stayed forever and no breaks showed. **Fixed** (e3b3ae6) with a StrictMode test that fails before the fix.
+- **Attachments:** importing the real files exposed a real import bug that every earlier check had missed.
+  - **The bug:** every Units-table row of a Unit was folded into one entry, keeping only the last consultant, so all of a Unit's residents were attached to one consultant. This, not alias spelling, was the root cause of G4's "7 vs 20".
+  - **The fix** (b960094): rows are kept, residents attach to their own row's consultant, a merged consultant cell takes the one above, and date-like or non-name cells are no longer read as people. Both new tests fail before the fix.
+  - **The re-import into a department "DMC General Surgery"** (in the preview pane's own browser storage):
+    - 17 of 17 proposed Attachments were correct, with 0 wrong.
+    - Two spelling variants were pre-mapped correctly.
+    - One suggested duplicate (same Grade; one entry with Calls, one with the phone) was merged, keeping the phone.
+  - **The two consultants not in the import** (no Calls and no contact entry) were added in their Units. They are excluded from every Slot, matching April–June, in which they took no Calls. Their 3 residents were attached by hand.
+  - **Result:** **20 Attachments, 20 of 20 matching the reference, 0 wrong**, and "No problems found" in the set-up checks. July generates as "Best possible" (0 empty Slots, 0 Strict breaks).
+- **Checks after both fixes:** typecheck 0; engine 52, web 588; RTL lint clean; build OK; privacy 0 hits; E2E 104/104. Tagged `phase-1.3`.
+
+## 8. Open items for the owner
+
+1. Optional: one manual publish in the Safari app.
+2. Empty the macOS Trash when you are happy (§7).
+3. Enter each consultant's real OR Days and clinics. They are left to each department (DECISIONS §1), and the real department has none yet.
