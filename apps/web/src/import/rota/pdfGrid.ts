@@ -33,10 +33,11 @@ const LINE_TOLERANCE = 0.35;
 const MERGE_GAP = 0.9;
 /** Header band: lines within this many median heights of the Date line. */
 const BAND_HEIGHTS = 1.6;
-/** A logical row owns cells from half a height above its date … */
-const ROW_BEFORE = 0.5;
-/** … and the last row reaches this many heights below its date. */
-const ROW_AFTER_LAST = 2.5;
+/**
+ * Main-table text joins the date row whose vertical centre is nearest; the
+ * first and last rows reach this many heights beyond their own centre.
+ */
+const ROW_REACH = 2.5;
 /** Side columns split when centre gaps exceed this many median heights. */
 const SIDE_COLUMN_GAP = 3;
 /** A slash-continuation may come this many median heights below. */
@@ -55,6 +56,8 @@ interface Cell {
   centre: number;
   /** The item's own y, not the line's: row ownership uses it. */
   y: number;
+  /** The item's height; with y it gives the vertical centre rows are matched on. */
+  h: number;
 }
 
 interface Line {
@@ -81,7 +84,7 @@ export function itemsToGrid(items: TextItem[], pageWidth: number): { grid: strin
     const line = lines.at(-1);
     if (!line || item.y - line.y > LINE_TOLERANCE * h) lines.push({ y: item.y, cells: [] });
     const x1 = item.x + item.width;
-    lines.at(-1)!.cells.push({ text: item.text.trim(), x0: item.x, x1, centre: (item.x + x1) / 2, y: item.y });
+    lines.at(-1)!.cells.push({ text: item.text.trim(), x0: item.x, x1, centre: (item.x + x1) / 2, y: item.y, h: item.height });
   }
   for (const line of lines) {
     const merged: Cell[] = [];
@@ -91,6 +94,7 @@ export function itemsToGrid(items: TextItem[], pageWidth: number): { grid: strin
         prev.text = `${prev.text} ${cell.text}`;
         prev.x1 = Math.max(prev.x1, cell.x1);
         prev.centre = (prev.x0 + prev.x1) / 2;
+        prev.h = Math.max(prev.h, cell.h);
       } else {
         merged.push({ ...cell });
       }
@@ -179,9 +183,32 @@ export function itemsToGrid(items: TextItem[], pageWidth: number): { grid: strin
   const signatureLineSet = new Set(signatureLines);
   const tableLines = candidateLines.filter((line) => !signatureLineSet.has(line));
 
-  // 3. Date rows: date-anchored logical rows.
+  // 3. Date rows: date-anchored logical rows. Every main-table cell below
+  // the header band joins the date row whose vertical centre is nearest:
+  // a wrapped name's first line drawn above its (bottom-aligned) date, or
+  // its second line below a top-aligned one, stays with that date, and the
+  // names drawn ~4 pt below their date still land on it. Cells in one
+  // column of one row join in reading order — one wrapped name.
   const anchorLines = tableLines.filter(firstMainIsDate);
-  const mainCellsBelow = tableLines.flatMap((line) => line.cells.filter(isMain));
+  const vCentre = (cell: Cell): number => cell.y + cell.h / 2;
+  const rowCentres = anchorLines.map((line) => vCentre(line.cells.find(isMain)!));
+  const mainCellsBelow = tableLines.filter((line) => line.y - yH > BAND_HEIGHTS * h).flatMap((line) => line.cells.filter(isMain));
+  /** The nearest date row by vertical centre, or -1 beyond the first or last row's reach. */
+  const nearestRow = (cell: Cell): number => {
+    const centre = vCentre(cell);
+    let best = -1;
+    let bestDist = Infinity;
+    rowCentres.forEach((rowCentre, k) => {
+      const dist = Math.abs(centre - rowCentre);
+      if (dist < bestDist) {
+        bestDist = dist;
+        best = k;
+      }
+    });
+    if (best === -1) return -1;
+    if (centre < rowCentres[0]! - ROW_REACH * h || centre > rowCentres.at(-1)! + ROW_REACH * h) return -1;
+    return best;
+  };
   const nearestAnchor = (cell: Cell): number => {
     let best = 0;
     let bestDist = Infinity;
@@ -194,16 +221,14 @@ export function itemsToGrid(items: TextItem[], pageWidth: number): { grid: strin
     });
     return best;
   };
-  const rowValues = anchorLines.map((line, k) => {
-    const from = line.y - ROW_BEFORE * h;
-    const to = k + 1 < anchorLines.length ? anchorLines[k + 1]!.y - ROW_BEFORE * h : line.y + ROW_AFTER_LAST * h;
-    const cols: string[] = anchors.map(() => '');
-    for (const cell of mainCellsBelow.filter((cell) => cell.y >= from && cell.y < to).sort((a, b) => a.y - b.y || a.x0 - b.x0)) {
-      const col = nearestAnchor(cell);
-      cols[col] = cols[col] === '' ? cell.text : `${cols[col]} ${cell.text}`;
-    }
-    return cols;
-  });
+  const rowValues = anchorLines.map(() => anchors.map(() => ''));
+  for (const cell of [...mainCellsBelow].sort((a, b) => a.y - b.y || a.x0 - b.x0)) {
+    const k = nearestRow(cell);
+    if (k === -1) continue;
+    const cols = rowValues[k]!;
+    const col = nearestAnchor(cell);
+    cols[col] = cols[col] === '' ? cell.text : `${cols[col]} ${cell.text}`;
+  }
   const anchorIndexByLine = new Map<Line, number>();
   anchorLines.forEach((line, k) => anchorIndexByLine.set(line, k));
 
