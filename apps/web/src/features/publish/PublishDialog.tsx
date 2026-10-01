@@ -48,6 +48,9 @@ export function PublishDialog({ record, month, rota, open, onClose }: PublishDia
 
   /** Publishes and downloads the backup; false means the click changed nothing. */
   function confirm(): void {
+    // A running generate must finish (or be cancelled) first: publishing
+    // under it would let its result land on the Published Rota.
+    if (rota.generating !== null) return;
     if (!safePublishDownload()) {
       setBlocked(true);
       return;
@@ -121,7 +124,7 @@ export function PublishDialog({ record, month, rota, open, onClose }: PublishDia
           <Button variant="secondary" onClick={onClose}>
             {t('rota.cancel')}
           </Button>
-          <Button onClick={confirm} data-testid="publish-confirm">
+          <Button onClick={confirm} disabled={rota.generating !== null} data-testid="publish-confirm">
             {t('publish.dialog.confirm')}
           </Button>
         </div>

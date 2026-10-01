@@ -209,7 +209,7 @@ export function useRotaMonth(month: MonthKey): RotaMonthState {
       month,
       input,
       seed: input.options.seed,
-      base: { draft: monthRecord.draft, pinned: monthRecord.pinned },
+      base: { draft: monthRecord.draft, pinned: monthRecord.pinned, revisions: monthRecord.revisions.length },
       from: opts?.from,
     });
     if (outcome !== 'applied' || !result) {

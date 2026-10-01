@@ -82,4 +82,23 @@ describe('PublishControls while a generate runs', () => {
     );
     expect(screen.getByTestId<HTMLButtonElement>('discard').disabled).toBe(true);
   });
+
+  it('disables "Publish" and "Publish {next}" (review finding 2)', () => {
+    const generating = { startedAt: 0 };
+    const unpublished: MonthRecord = { month: MONTH, draft: OFFICIAL, pinned: [], revisions: [] };
+    const first = render(<PublishControls record={record()} month={MONTH} rota={rotaOf(unpublished, { generating })} viewingRevision={null} onViewRevision={vi.fn()} />);
+    expect(screen.getByTestId<HTMLButtonElement>('publish').disabled).toBe(true);
+    first.unmount();
+
+    render(
+      <PublishControls
+        record={record()}
+        month={MONTH}
+        rota={rotaOf(published([{ doctorId: 'dr-2', date: '2026-04-01', slotId: 'jr' }]), { generating })}
+        viewingRevision={null}
+        onViewRevision={vi.fn()}
+      />,
+    );
+    expect(screen.getByTestId<HTMLButtonElement>('publish-next').disabled).toBe(true);
+  });
 });

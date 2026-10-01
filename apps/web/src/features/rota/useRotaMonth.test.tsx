@@ -6,6 +6,7 @@ import { useAppStore } from '../../state/store';
 import type { MonthRecord } from '../../state/types';
 import { useRotaMonth, type RotaMonthState } from './useRotaMonth';
 import { useGenerationJobs } from './generationJobs';
+import { publish } from '../publish/revisions';
 
 const MONTH = '2026-04' as MonthKey;
 
@@ -409,6 +410,27 @@ describe('useRotaMonth', () => {
       mount();
       await waitFor(() => expect(ref.current!.generateNotice).toBe('This month was not open when generating finished, so the result was not applied. Generate again.'));
       expect(ref.current!.generating).toBeNull();
+    });
+
+    it('a whole-month generate never lands on a month that was published while it ran (review finding 2)', async () => {
+      const { id, release } = await seedWithPendingGenerate();
+      mount();
+      const rota = () => ref.current!;
+      await waitFor(() => expect(rota().calls).toHaveLength(1));
+      const running = rota().generate();
+      await waitFor(() => expect(rota().generating).not.toBeNull());
+
+      // Publish lands while the solve runs (what PublishDialog's Confirm does).
+      useAppStore.getState().updateRecord(id, (r) => ({ ...r, months: { ...r.months, [MONTH]: publish(r.months[MONTH]!, '2026-04-02T08:00:00Z') } }));
+      release([call('dr-2', '2026-04-01'), call('dr-1', '2026-04-10')]);
+      await running;
+
+      await waitFor(() => expect(rota().generating).toBeNull());
+      const m = monthRecordOf(id, MONTH);
+      expect(m.draft).toEqual(m.revisions[0]!.calls);
+      expect(m.draft).toEqual([call('dr-1', '2026-04-01')]);
+      expect(m.lastGeneration).toBeUndefined();
+      expect(rota().generateNotice).toBe('This month was published while generating, so the result was not applied.');
     });
 
     it('coming back while it generates, with the Draft untouched, applies the result', async () => {

@@ -60,7 +60,7 @@ export function PublishControls({ record, month, rota, viewingRevision, onViewRe
       )}
       <div className="flex flex-wrap items-center gap-2">
         {!published && (
-          <Button onClick={() => setPublishOpen(true)} data-testid="publish">
+          <Button onClick={() => setPublishOpen(true)} disabled={generating} data-testid="publish">
             {t('publish.action')}
           </Button>
         )}
@@ -76,7 +76,7 @@ export function PublishControls({ record, month, rota, viewingRevision, onViewRe
         )}
         {published && changed && (
           <>
-            <Button onClick={() => setPublishOpen(true)} data-testid="publish-next">
+            <Button onClick={() => setPublishOpen(true)} disabled={generating} data-testid="publish-next">
               {t('publish.publishNext', { label: nextLabel })}
             </Button>
             <Button variant="secondary" onClick={() => setDiscardOpen(true)} disabled={generating} data-testid="discard">

@@ -15,11 +15,12 @@ import type { Call, GenerateInput, GenerateResult, ISODate, MonthKey } from '@ro
 import { getEngine } from '../../engine/client';
 import { t } from '../../i18n';
 import { emptyMonth } from '../../state/factory';
+import { isPublished } from '../../state/selectors';
 import { useAppStore } from '../../state/store';
 import { sameCells } from '../publish/revisions';
 
 /** Why a finished generate was not applied. */
-export type GenerateNotice = 'draftChanged' | 'notShown';
+export type GenerateNotice = 'draftChanged' | 'notShown' | 'published';
 
 /** The generate state of one (department, month). */
 export interface MonthGeneration {
@@ -72,6 +73,7 @@ export function showMonth(key: string): () => void {
 export function noticeText(notice: GenerateNotice | null): string | null {
   if (notice === 'draftChanged') return t('rota.generate.discardedChanged');
   if (notice === 'notShown') return t('rota.generate.discardedNotShown');
+  if (notice === 'published') return t('rota.generate.discardedPublished');
   return null;
 }
 
@@ -82,8 +84,8 @@ export interface GenerateJob {
   month: MonthKey;
   input: GenerateInput;
   seed: number;
-  /** The Draft and Pins the job was built from; the result applies only while they are unchanged. */
-  base: { draft: Call[]; pinned: Call[] };
+  /** The Draft, Pins and Revision count the job was built from; the result applies only while they are unchanged. */
+  base: { draft: Call[]; pinned: Call[]; revisions: number };
   from?: ISODate;
 }
 
@@ -116,6 +118,10 @@ export async function runGenerate(job: GenerateJob): Promise<{ outcome: Generate
     const shown = state.activeDepartmentId === job.recordId && (useGenerationJobs.getState().viewers[key] ?? 0) > 0;
     if (!record || !shown) return discard('notShown');
     const m = record.months[job.month] ?? emptyMonth(job.month);
+    // Published (or revised) while the solve ran (review finding 2): the
+    // working state the job started from is gone, and a whole-month result
+    // must never land on a Published Rota.
+    if (m.revisions.length !== job.base.revisions || (!job.from && isPublished(m))) return discard('published');
     if (!sameCells(m.draft, job.base.draft) || !sameCells(m.pinned, job.base.pinned)) return discard('draftChanged');
 
     useAppStore.getState().updateRecord(job.recordId, (r) => {
