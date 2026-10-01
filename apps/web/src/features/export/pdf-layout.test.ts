@@ -68,3 +68,18 @@ describe('PDF layout with long names', () => {
     expect(pages).toBe(1);
   });
 });
+
+describe('PDF Arabic names', () => {
+  it('prints a two-word Arabic name with its words in reading order', async () => {
+    const record = longNameMonth(2);
+    record.department.doctors[0]!.name = 'محمد علي';
+    record.department.doctors[1]!.name = 'سامي';
+    const { strings } = await readBack(await renderPdf(record));
+    // PDF.js reads right-to-left runs back in logical order: the words must
+    // come out as written, not swapped.
+    const arabic = [...new Set(strings.filter((text) => /[\u0600-\u06FF]/.test(text)).map((text) => text.replace(/\s+/g, '')))];
+    expect(arabic).toContain('سامي');
+    expect(arabic).toContain('محمدعلي');
+    expect(arabic).not.toContain('عليمحمد');
+  });
+});

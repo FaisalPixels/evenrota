@@ -6,6 +6,7 @@
  * default-font payload left out of the bundle entirely.
  */
 import type { Content, TableCell, TCreatedPdf, TDocumentDefinitions } from 'pdfmake/interfaces';
+import { hasRtl, visualPieces } from './bidi';
 import { ELLIPSIS, textWidth } from './fontMetrics';
 import { modelFileName, type ExportModel } from './model';
 
@@ -140,10 +141,20 @@ export function fitText(text: string, width: number, fontSize: number, bold = fa
   return cut(keep);
 }
 
+/**
+ * Text for pdfmake, which has no right-to-left support: Latin text as is;
+ * text with Arabic (or Hebrew) words in visual word order, so each run
+ * reads right to left, as separate word and space pieces so the spaces
+ * stay between the words (see bidi.ts).
+ */
+export function pdfText(text: string): Content {
+  return hasRtl(text) ? visualPieces(text).map((piece) => ({ text: piece })) : text;
+}
+
 /** A table cell holding a name: shrunk to the column's size, cut only below the floor. */
 function nameCell(text: string, width: number, fontSize: number, base: number, extra: { bold?: boolean; fill?: string } = {}): TableCell {
   const fitted = fitText(text, width, fontSize, extra.bold === true);
-  return { text: fitted || ' ', ...(fontSize !== base ? { fontSize } : {}), ...extra };
+  return { text: fitted ? pdfText(fitted) : ' ', ...(fontSize !== base ? { fontSize } : {}), ...extra };
 }
 
 /** The rail's share of the page: wider when contacts flow into more sub-columns. */
@@ -192,7 +203,7 @@ function monthTable(model: ExportModel, fontSize: number): Content {
           // The holiday name takes its own line: an inline "Wednesday — Eid
           // Al Adha" wraps to three lines and blows the one-page budget.
           const dayCell: Content = row.holiday
-            ? { stack: [{ text: row.day, fontSize: fontSize - 1 }, { text: row.holiday, fontSize: fontSize - 1, italics: true }] }
+            ? { stack: [{ text: row.day, fontSize: fontSize - 1 }, { text: pdfText(row.holiday), fontSize: fontSize - 1, italics: true }] }
             : { text: row.day, fontSize: fontSize - 1 };
           return [
             { text: row.dateLabel, fill },
@@ -329,8 +340,8 @@ function unitsTable(model: ExportModel, fontSize: number): Content {
 /** Bold name over title, one block per signature, side by side at the bottom. */
 function signatureRow(model: ExportModel): Content {
   const blocks = model.signatures.map((signature) => [
-    { text: signature.name, bold: true },
-    { text: signature.title },
+    { text: pdfText(signature.name), bold: true },
+    { text: pdfText(signature.title) },
   ]);
   return {
     layout: GRID_LAYOUT,
@@ -373,8 +384,8 @@ export function buildPdfDefinition(model: ExportModel): TDocumentDefinitions {
       // Header: revision left, the three title lines centre, nothing right.
       table: { widths: ['*', 'auto', '*'], body: [[revisionBlock, {
         stack: [
-          { text: model.organisation, bold: true, fontSize: 9, lineHeight: 0.85 },
-          { text: model.title, bold: true, fontSize: 12, lineHeight: 0.85 },
+          { text: pdfText(model.organisation), bold: true, fontSize: 9, lineHeight: 0.85 },
+          { text: pdfText(model.title), bold: true, fontSize: 12, lineHeight: 0.85 },
           { text: model.monthTitle, bold: true, fontSize: 9, lineHeight: 0.85 },
         ],
         alignment: 'center',
