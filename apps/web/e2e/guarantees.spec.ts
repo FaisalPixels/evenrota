@@ -13,8 +13,9 @@ import type { AppState } from '../src/state/types';
  * - No network beyond the app's own built assets, recorded across load,
  *   generate, import and export — from the page, the context (workers
  *   included) and WebSockets — and no service worker ever registers.
- * - Offline generation recorded cold (first use) and warmed separately; a
- *   warmed pass never stands in for a first-use claim.
+ * - Offline generation on first use once the app has loaded online (the
+ *   engine is pre-warmed at start), after one online generation, and a failed
+ *   engine load retried without a reload.
  * - The persisted model and backups carry no patient-data concepts — checked
  *   over the stored document's keys AND every stored string value (notes
  *   included), plus localStorage and sessionStorage; never by grepping page
@@ -208,29 +209,28 @@ test.describe('guarantees: no network beyond the app', () => {
 });
 
 test.describe('guarantees: offline', () => {
-  test('offline generation, cold (first use): records the observed state (documented gap G2)', async ({ page, context }) => {
+  test('offline generation on first use, once the app has loaded online (pre-warmed engine, gap G2)', async ({ page, context }) => {
     test.setTimeout(180_000);
     await seedSample(page);
+    // The app pre-warms the engine soon after it starts: the worker spawns and
+    // the solver's WebAssembly loads while the network is still there.
+    await expect(page.locator('html')).toHaveAttribute('data-engine', 'ready', { timeout: 60_000 });
     await context.setOffline(true);
+    // First use: nothing has been generated in this page yet.
     await page.getByTestId('generate').click();
-    let coldOk = true;
-    try {
-      await waitGenerated(page);
-    } catch {
-      coldOk = false;
-    }
-    // OBSERVED RESULT (recorded per the planner directive; checklist gap G2):
-    // cold first-use offline generation FAILS — the WASM is fetched on the
-    // first solve, not during the initial load, so the solver cannot start
-    // offline. The pin keeps the record honest: if the behaviour ever
-    // changes, this test fails and the checklist's offline record flips.
-    console.info(`[offline] cold first-use generation succeeded: ${coldOk}`);
-    expect(coldOk, 'cold first-use offline generation — the recorded gap G2; flip this pin together with the checklist if the behaviour changes').toBe(false);
-    // Recovery: a fresh page. The failed attempt leaves the worker with a
-    // rejected WASM loader (solver.ts caches `loaded` even on rejection), so
-    // the same page cannot recover; a reload replaces it.
-    await context.setOffline(false);
-    await page.reload();
+    await waitGenerated(page);
+  });
+
+  test('a failed engine load is retried by the next Generate, with no reload', async ({ page, context }) => {
+    test.setTimeout(180_000);
+    // The solver's WebAssembly cannot load at first (as when the network drops).
+    await context.route(/\.wasm(\?|$)/, (route) => route.abort());
+    await seedSample(page);
+    await expect(page.locator('html')).toHaveAttribute('data-engine', 'error', { timeout: 60_000 });
+    await page.getByTestId('generate').click();
+    await expect(page.getByTestId('generate-error')).toBeVisible({ timeout: 60_000 });
+    // The network is back: the same page, the same worker, and Generate now works.
+    await context.unroute(/\.wasm(\?|$)/);
     await page.getByTestId('generate').click();
     await waitGenerated(page);
   });

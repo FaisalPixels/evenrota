@@ -14,6 +14,14 @@ export interface EngineClient {
   candidates(input: ValidateInput, date: ISODate, slotId: string): Promise<CandidateNote[]>;
   /** Starts the worker (and its WebAssembly compile) before the first request, e.g. on Rota-page mount. A no-op when the worker already exists. */
   warmup(): void;
+  /**
+   * Starts the worker if needed and loads the solver's WebAssembly now, while
+   * the network is there (plan 018c finding 17). Resolves once the engine can
+   * solve with no network; rejects when loading failed — calling it (or any
+   * solve) again retries. The worker client always has it; it is optional
+   * only so the test fakes that stand in for the engine need not.
+   */
+  ready?(): Promise<void>;
   /** Stops any running solve: pending promises reject with Error('cancelled'); a fresh worker starts. */
   cancel(): void;
 }
@@ -87,6 +95,10 @@ class WorkerEngineClient implements EngineClient {
 
   warmup(): void {
     this.worker ??= this.spawn();
+  }
+
+  async ready(): Promise<void> {
+    await this.send<boolean>({ id: this.nextId++, kind: 'warmup' });
   }
 
   cancel(): void {

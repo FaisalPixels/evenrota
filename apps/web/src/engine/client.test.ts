@@ -18,6 +18,7 @@ function fakeEngine(): EngineClient {
       throw new Error('not implemented in fake');
     }),
     warmup: vi.fn(),
+    ready: vi.fn(async () => undefined),
     cancel: vi.fn(),
   };
 }
@@ -225,5 +226,26 @@ describe('WorkerEngineClient against a stubbed Worker', () => {
     const next = engine.candidates({} as ValidateInput, '2026-04-06', 'jr');
     FakeWorker.instances[1].respond(true, []);
     await expect(next).resolves.toEqual([]);
+  });
+
+  it('ready() asks the worker to load the solver, and a failed load can be retried (plan 018c finding 17)', async () => {
+    stubWorker();
+    vi.resetModules();
+    const { getEngine, setEngineForTests } = await import('./client');
+    setEngineForTests(null);
+    const engine = getEngine();
+
+    const first = engine.ready!();
+    expect(FakeWorker.instances).toHaveLength(1);
+    expect(FakeWorker.instances[0]!.posted.map((r) => r.kind)).toEqual(['warmup']);
+    FakeWorker.instances[0]!.respond(false, 'Failed to fetch highs.wasm');
+    await expect(first).rejects.toThrow('Failed to fetch highs.wasm');
+
+    // The same worker is asked again (it resets its loader), and this time it loads.
+    const second = engine.ready!();
+    expect(FakeWorker.instances).toHaveLength(1);
+    expect(FakeWorker.instances[0]!.posted.map((r) => r.kind)).toEqual(['warmup', 'warmup']);
+    FakeWorker.instances[0]!.respond(true, true);
+    await expect(second).resolves.toBeUndefined();
   });
 });

@@ -2,6 +2,7 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { RouterProvider } from 'react-router';
 import './index.css';
+import { schedulePrewarm } from './engine/prewarm';
 import { direction } from './i18n';
 import { router } from './routes';
 import { useAppStore } from './state/store';
@@ -29,3 +30,8 @@ createRoot(rootEl).render(
     <RouterProvider router={router} />
   </StrictMode>,
 );
+
+// Pre-warm the engine (plan 018c finding 17): spawn the worker and load the
+// solver's WebAssembly soon after the first render, while the network is
+// there, so the first Generate also works offline. Never blocks the page.
+schedulePrewarm();
