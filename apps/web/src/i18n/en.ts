@@ -84,6 +84,7 @@ export const en = {
 
   'settings.backup.heading': 'Backups',
   'settings.download.button': 'Download backup',
+  'settings.download.failed': 'No backup file was created. If your data is still loading, wait a moment and try again; otherwise your browser may be blocking the download.',
   'settings.restore.heading': 'Restore from backup',
   'settings.restore.fileLabel': 'Backup file',
   'settings.restore.summary': 'This replaces everything on this computer: {count} departments, last saved {when}.',

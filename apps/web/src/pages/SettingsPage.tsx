@@ -82,6 +82,18 @@ export function SettingsPage() {
   const replaceState = useAppStore((s) => s.replaceState);
   const [pending, setPending] = useState<PendingRestore | null>(null);
   const [restoreError, setRestoreError] = useState<string | null>(null);
+  const [downloadFailed, setDownloadFailed] = useState(false);
+
+  /** downloadBackup refuses (false) before the data has loaded, and the browser can throw while creating the file: either way, say so. */
+  function downloadNow() {
+    let produced = false;
+    try {
+      produced = downloadBackup('manual');
+    } catch {
+      produced = false;
+    }
+    setDownloadFailed(!produced);
+  }
 
   async function onFileChange(e: ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
@@ -113,8 +125,13 @@ export function SettingsPage() {
       <Card className="flex flex-col gap-4">
         <h3 className="text-lg font-medium">{t('settings.backup.heading')}</h3>
         <div>
-          <Button onClick={() => downloadBackup('manual')}>{t('settings.download.button')}</Button>
+          <Button onClick={downloadNow}>{t('settings.download.button')}</Button>
         </div>
+        {downloadFailed && (
+          <p role="alert" className="text-sm text-hard">
+            {t('settings.download.failed')}
+          </p>
+        )}
         <div className="flex flex-col gap-2">
           <Field label={t('settings.restore.fileLabel')} type="file" accept="application/json" onChange={(e) => void onFileChange(e)} />
           {restoreError && <p className="text-sm text-hard">{t('settings.restore.error', { message: restoreError })}</p>}

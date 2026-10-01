@@ -24,7 +24,8 @@ beforeAll(() => {
       this.removeAttribute('open');
     };
   }
-  if (!URL.createObjectURL) Object.assign(URL, { createObjectURL: () => 'blob:test', revokeObjectURL: () => {} });
+  // jsdom's Blob is not one Node's URL.createObjectURL accepts: stand in for the browser's.
+  Object.assign(URL, { createObjectURL: () => 'blob:test', revokeObjectURL: () => {} });
   HTMLAnchorElement.prototype.click = function () {
     clicks++;
   };
