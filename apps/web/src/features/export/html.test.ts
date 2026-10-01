@@ -64,4 +64,32 @@ describe('buildHtmlPage', () => {
     expect(html).toContain('id="by-doctor"');
     expect(html).toContain('12-May-26 — Consultant');
   });
+
+  it('highlights a search in Find my Calls and clears the highlight when the search is cleared', () => {
+    // Run the page's own script against its own markup in this jsdom
+    // document (markup set through innerHTML never runs scripts by itself).
+    const parsed = new DOMParser().parseFromString(page({ includePhones: false }), 'text/html');
+    document.body.innerHTML = parsed.body.innerHTML;
+    try {
+      new Function(parsed.querySelector('script')!.textContent!)();
+      const input = document.getElementById('find') as HTMLInputElement;
+      const search = (text: string) => {
+        input.value = text;
+        input.dispatchEvent(new Event('input'));
+      };
+      search('Cons One');
+      expect(document.querySelectorAll('table mark')).toHaveLength(1);
+      expect(document.querySelector('table mark')!.textContent).toBe('Dr. Cons One');
+      search('Cons On'); // still a hit while typing: stays highlighted once
+      expect(document.querySelectorAll('table mark')).toHaveLength(1);
+      search('Jun One'); // another name: the first highlight goes
+      expect([...document.querySelectorAll('table mark')].map((mark) => mark.textContent)).toEqual(['Dr. Jun One']);
+      search('');
+      expect(document.querySelectorAll('table mark')).toHaveLength(0);
+      expect(document.querySelectorAll('table span.n')).toHaveLength(2);
+      expect([...document.querySelectorAll('tr[data-names]')].every((row) => !(row as HTMLElement).hidden)).toBe(true);
+    } finally {
+      document.body.innerHTML = '';
+    }
+  });
 });

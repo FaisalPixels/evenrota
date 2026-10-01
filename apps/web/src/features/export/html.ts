@@ -120,20 +120,16 @@ ${contactSection}
     rows.forEach(function (row) {
       row.hidden = q !== '' && row.getAttribute('data-names').toLowerCase().indexOf(q) === -1;
     });
-    names.forEach(function (span) {
-      var hit = q !== '' && span.textContent.toLowerCase().indexOf(q) !== -1;
-      if (hit) {
-        var mark = document.createElement('mark');
-        mark.textContent = span.textContent;
-        span.replaceWith(mark);
-        names[names.indexOf(span)] = mark;
-      } else if (span.parentNode && span.parentNode.nodeName === 'MARK') {
-        var plain = document.createElement('span');
-        plain.className = 'n';
-        plain.textContent = span.textContent;
-        span.replaceWith(plain);
-        names[names.indexOf(span)] = plain;
-      }
+    // Each name is a span.n, swapped for a <mark> while it matches; the list
+    // keeps whichever element is in the page, so clearing finds the mark.
+    names.forEach(function (name, index) {
+      var hit = q !== '' && name.textContent.toLowerCase().indexOf(q) !== -1;
+      if (hit === (name.nodeName === 'MARK')) return;
+      var next = document.createElement(hit ? 'mark' : 'span');
+      if (!hit) next.className = 'n';
+      next.textContent = name.textContent;
+      name.replaceWith(next);
+      names[index] = next;
     });
   });
 })();
