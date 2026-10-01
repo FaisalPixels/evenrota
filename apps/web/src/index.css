@@ -32,6 +32,8 @@
   --color-sidebar: #10302b;
   --color-sidebar-text: #d9ebe6;
   --color-sidebar-muted: #8fb1a9;
+  --color-sidebar-accent: #6fdcc8;
+  --color-sidebar-warn: #f2b85a;
 
   --shadow-card: 0 1px 2px rgb(16 24 22 / 0.04), 0 1px 1px rgb(16 24 22 / 0.03);
   --shadow-raised: 0 12px 32px -12px rgb(16 24 22 / 0.25), 0 2px 6px rgb(16 24 22 / 0.06);
@@ -87,6 +89,8 @@
     --color-sidebar: #0a1416;
     --color-sidebar-text: #d4e6e1;
     --color-sidebar-muted: #7f9a94;
+    --color-sidebar-accent: #3cc7ae;
+    --color-sidebar-warn: #f0b44f;
 
     --shadow-card: 0 1px 2px rgb(0 0 0 / 0.4);
     --shadow-raised: 0 16px 40px -12px rgb(0 0 0 / 0.7), 0 2px 6px rgb(0 0 0 / 0.4);

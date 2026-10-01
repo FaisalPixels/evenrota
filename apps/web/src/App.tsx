@@ -49,7 +49,7 @@ export function App() {
         className="z-30 flex flex-col gap-3 bg-sidebar px-4 py-3 text-sidebar-text lg:sticky lg:top-0 lg:h-screen lg:gap-6 lg:px-4 lg:py-6"
       >
         <div className="flex items-center gap-3 lg:px-2">
-          <Logo className="h-8 w-8 shrink-0" />
+          <Logo className="h-8 w-8 shrink-0" onDark />
           <div className="flex min-w-0 flex-col leading-tight">
             <h1 className="font-display text-lg font-semibold tracking-tight text-white">{t('app.title')}</h1>
             <span className="hidden text-xs text-sidebar-muted lg:block">{t('app.tagline')}</span>
@@ -82,7 +82,7 @@ export function App() {
           </div>
         </div>
 
-        <nav aria-label={t('nav.main')} className="-mx-1 overflow-x-auto lg:mx-0 lg:overflow-visible">
+        <nav aria-label={t('nav.main')} className="-mx-1 overflow-x-auto [scrollbar-width:none] lg:mx-0 lg:overflow-visible">
           <ul className="flex gap-1 lg:flex-col">
             {navItems.map((item) => {
               const active = isActive(item.to, item.end);
@@ -98,7 +98,7 @@ export function App() {
                         : 'text-sidebar-text/80 hover:bg-white/6 hover:text-white'
                     }`}
                   >
-                    <span aria-hidden="true" className={active ? 'text-accent' : 'text-sidebar-muted group-hover:text-sidebar-text'}>
+                    <span aria-hidden="true" className={active ? 'text-sidebar-accent' : 'text-sidebar-muted group-hover:text-sidebar-text'}>
                       {item.icon}
                     </span>
                     {item.label}
@@ -114,8 +114,8 @@ export function App() {
           {lastBackupAt ? (
             <span className="text-sidebar-muted">{t('backup.last', { when: new Date(lastBackupAt).toLocaleString() })}</span>
           ) : (
-            <span className="inline-flex items-center gap-1.5 font-medium text-strict">
-              <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-strict" />
+            <span className="inline-flex items-center gap-1.5 font-medium text-sidebar-warn">
+              <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-sidebar-warn" />
               {t('backup.none')}
             </span>
           )}
@@ -160,7 +160,7 @@ function SaveStatus({ status, pendingSave }: { status: string; pendingSave: bool
   if (status !== 'ready') return null;
   return (
     <span data-testid="save-status" aria-live="polite" className="inline-flex items-center gap-1.5 text-xs text-sidebar-text">
-      <span aria-hidden="true" className={`h-1.5 w-1.5 rounded-full ${pendingSave ? 'bg-strict' : 'bg-accent'}`} />
+      <span aria-hidden="true" className={`h-1.5 w-1.5 rounded-full ${pendingSave ? 'bg-sidebar-warn' : 'bg-sidebar-accent'}`} />
       {pendingSave ? t('state.saving') : t('state.saved')}
     </span>
   );
