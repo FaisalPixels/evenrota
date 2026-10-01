@@ -7,7 +7,7 @@ import { Badge, Button, Card, Dialog, Select, Table } from '../../ui';
 import { readTableFile, type Sheet } from '../../import/table';
 import { nameKey } from '../../import/names';
 import { hasRotaHeader, parseRotaGrid, spillRows, type GradeHint, type ParsedRota } from '../../import/rota/parse';
-import { readRotaPdf, ScannedPdfError } from '../../import/rota/pdf';
+import { readRotaPdf, ScannedPdfError, type PdfRota } from '../../import/rota/pdf';
 import { collectPeople, personKey, suggestMerges, suggestPerson, type Person } from '../../import/rota/identity';
 import { applyRotaImport, thirdMonthEnd, uniqueSignatures, type ImportPlan, type ImportSlotChoice, type SlotHours } from '../../import/rota/apply';
 import { attachmentRanges, type MonthPairing } from '../../import/rota/attachments';
@@ -185,7 +185,7 @@ export function ImportRotaWizard({ onClose }: { onClose(): void }) {
         // PDFs join the same flow: readRotaPdf yields one rota per page
         // with a header row (plan 008), then the checks below apply.
         if (file.name.toLowerCase().endsWith('.pdf')) {
-          let rotas: ParsedRota[];
+          let rotas: PdfRota[];
           try {
             rotas = await readRotaPdf(file);
           } catch (error) {
@@ -196,11 +196,14 @@ export function ImportRotaWizard({ onClose }: { onClose(): void }) {
             continue;
           }
           if (rotas.length === 0) {
-            errors.push({ fileName: file.name, message: t('importRota.fileError', { name: file.name }) });
+            errors.push({ fileName: file.name, message: t('importRota.skippedFile', { file: file.name, reason: t('importRota.reason.noHeader') }) });
             continue;
           }
-          rotas.forEach((rota, index) => {
-            const fileName = rotas.length > 1 ? `${file.name} — page ${index + 1}` : file.name;
+          // readRotaPdf returns one rota per month (a month continued or
+          // repeated over pages is merged), so the duplicate check below only
+          // ever rejects a month that another FILE already brought.
+          rotas.forEach((rota) => {
+            const fileName = rotas.length > 1 ? t('importRota.pdfPart', { file: file.name, pages: rota.pages.join(', ') }) : file.name;
             const reason = skipReason(rota);
             if (reason !== null || rota.month === null) {
               errors.push({ fileName, message: t('importRota.skippedFile', { file: fileName, reason: reason ?? t('importRota.reason.noMonth') }) });
