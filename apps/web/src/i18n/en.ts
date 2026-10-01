@@ -45,6 +45,8 @@ export const en = {
   'state.saveFailed': 'Your changes could not be saved. Keep this tab open, or download a backup before closing it.',
   'state.otherTab': 'This Rota was changed in another tab. Reload to see the latest version.',
   'state.reload': 'Reload',
+  'state.otherTab.keepCopy': 'Changes made in this tab since then were not saved. To keep them, download this tab\u2019s copy as a backup before reloading; you can restore it from Settings.',
+  'state.otherTab.download': 'Download this tab\u2019s copy',
   'state.loadFailed': 'Could not load your saved data: {message}',
   'state.versionTooNew': 'This data was saved by a newer version of Rota (version {stored}; this app understands up to version {current}). Update the app, or restore an older backup.',
 
@@ -651,7 +653,7 @@ export const en = {
   'rota.generate.draftKept': 'The Draft was left as it was.',
   'rota.generatingLocked': 'A Draft is being generated. Wait for it to finish, or cancel it, before changing the Rota.',
   'rota.generate.discardedChanged': 'The Draft changed while generating, so the result was not applied. Generate again.',
-  'rota.generate.discardedNotShown': 'This month was not open when generating finished, so the result was not applied. Generate again.',
+  'rota.generate.discardedNotShown': 'The department was removed while generating, so the result was not applied.',
   'rota.generate.discardedPublished': 'This month was published while generating, so the result was not applied.',
 
   'rota.grid.dateColumn': 'Date',

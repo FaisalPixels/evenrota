@@ -4,8 +4,9 @@
  * coming back still shows a running generate as running, with its Cancel.
  *
  * A finished job's Calls are applied only when it is safe (review finding 1):
- * the same department and month are shown in an editor, and the Draft and
- * its Pins are exactly what the job started from. Otherwise the result is
+ * the department still exists, the month was not published meanwhile, and
+ * the Draft and its Pins are exactly what the job started from (whether or
+ * not the month is open on screen when the solve finishes). Otherwise the result is
  * discarded and a notice says why — a generate never overwrites an edit
  * made while it ran. Editing is refused while a job runs (useRotaMonth),
  * so a discard is the rare case, not the normal one.
@@ -115,8 +116,10 @@ export async function runGenerate(job: GenerateJob): Promise<{ outcome: Generate
     };
     const { state } = useAppStore.getState();
     const record = state.departments.find((r) => r.department.id === job.recordId);
-    const shown = state.activeDepartmentId === job.recordId && (useGenerationJobs.getState().viewers[key] ?? 0) > 0;
-    if (!record || !shown) return discard('notShown');
+    // Leaving the page while a generate runs is normal: the result still
+    // applies when nothing it started from has changed (checked below). It
+    // is discarded only when the department itself is gone.
+    if (!record) return discard('notShown');
     const m = record.months[job.month] ?? emptyMonth(job.month);
     // Published (or revised) while the solve ran (review finding 2): the
     // working state the job started from is gone, and a whole-month result

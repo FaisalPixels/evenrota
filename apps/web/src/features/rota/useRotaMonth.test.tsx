@@ -395,7 +395,7 @@ describe('useRotaMonth', () => {
       expect(ref.current!.generateNotice).toBe(DISCARDED);
     });
 
-    it('a result for a month that is no longer shown is not applied, and says so on return', async () => {
+    it('a result for a month the Scheduler left is still applied when nothing changed meanwhile', async () => {
       const { id, release } = await seedWithPendingGenerate();
       const first = render(<Harness month={MONTH} />);
       await waitFor(() => expect(ref.current!.calls).toHaveLength(1));
@@ -405,10 +405,11 @@ describe('useRotaMonth', () => {
       first.unmount();
       release([call('dr-1', '2026-04-10')]);
       await running;
-      expect(monthRecordOf(id, MONTH).draft).toEqual([call('dr-1', '2026-04-01')]);
+      expect(monthRecordOf(id, MONTH).draft).toEqual([call('dr-1', '2026-04-10')]);
 
       mount();
-      await waitFor(() => expect(ref.current!.generateNotice).toBe('This month was not open when generating finished, so the result was not applied. Generate again.'));
+      await waitFor(() => expect(ref.current!.calls).toEqual([call('dr-1', '2026-04-10')]));
+      expect(ref.current!.generateNotice).toBeNull();
       expect(ref.current!.generating).toBeNull();
     });
 

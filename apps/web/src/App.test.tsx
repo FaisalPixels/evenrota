@@ -36,6 +36,8 @@ describe('the app shell', () => {
       const banner = await screen.findByRole('alert');
       expect(banner.textContent).toContain('This Rota was changed in another tab. Reload to see the latest version.');
       expect(screen.getByRole('button', { name: 'Reload' })).toBeTruthy();
+      // The blocked tab's own unsaved changes can be kept as a backup file before reloading.
+      expect(screen.getByRole('button', { name: 'Download this tab\u2019s copy' })).toBeTruthy();
       // Blocking: the page itself is not offered for editing.
       expect(screen.queryByRole('heading', { level: 2 })).toBeNull();
     } finally {

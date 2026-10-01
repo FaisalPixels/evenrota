@@ -2,6 +2,7 @@ import { Link, NavLink, Outlet, useLocation } from 'react-router';
 import { t } from './i18n';
 import { currentMonth } from './lib/month';
 import { useAppStore } from './state/store';
+import { downloadBackup } from './state/backup';
 import { Badge, Button, Card, Select } from './ui';
 
 /** The layout route: header with the app title, nav, department switcher and backup status, and the active page below it. */
@@ -88,7 +89,13 @@ export function App() {
         {conflict && (
           <Card role="alert" className="flex flex-col items-start gap-3" data-testid="tab-conflict">
             <p className="text-sm">{t('state.otherTab')}</p>
-            <Button onClick={() => window.location.reload()}>{t('state.reload')}</Button>
+            <p className="text-sm text-muted">{t('state.otherTab.keepCopy')}</p>
+            <div className="flex flex-wrap gap-2">
+              <Button onClick={() => window.location.reload()}>{t('state.reload')}</Button>
+              <Button variant="secondary" onClick={() => downloadBackup('manual')} data-testid="tab-conflict-backup">
+                {t('state.otherTab.download')}
+              </Button>
+            </div>
           </Card>
         )}
         {!conflict && status === 'loading' && <p className="text-sm text-muted">{t('header.loading')}</p>}
