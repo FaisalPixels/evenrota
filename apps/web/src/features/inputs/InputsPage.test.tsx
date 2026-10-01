@@ -199,6 +199,75 @@ describe('Inputs removal and persistence', () => {
     expect(storedRecord().leaves).toHaveLength(3);
   });
 
+  it('a new Preference saved before a date is chosen is blocked with a field error, never stored blank', async () => {
+    await clickTab('Preferences');
+    fireEvent.click(screen.getByRole('button', { name: 'Add preference' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    const dateInput = screen.getByLabelText('Date');
+    expect(dateInput.getAttribute('aria-invalid')).toBe('true');
+    expect(screen.getByText('Enter a valid date.')).not.toBeNull();
+    // Nothing new was stored, and the tab still renders the existing Preference.
+    expect(storedRecord().preferences).toEqual([PREFERENCE]);
+    await reload();
+    await clickTab('Preferences');
+    expect(storedRecord().preferences).toEqual([PREFERENCE]);
+    expect(screen.getByRole('row', { name: /Resident One/ })).not.toBeNull();
+  });
+
+  it('a stored Preference with a blank date shows as invalid with Delete, and the tab never crashes', async () => {
+    const id = useAppStore.getState().state.activeDepartmentId!;
+    useAppStore.getState().updateRecord(id, (r) => ({
+      ...r,
+      preferences: [...r.preferences, { id: 'bad', doctorId: 'dr-1', kind: 'want-date', date: '' }],
+    }));
+    await clickTab('Preferences');
+    const row = screen.getByRole('row', { name: /Invalid date/ });
+    fireEvent.click(within(row).getByRole('button', { name: 'Delete' }));
+    await waitFor(() => expect(storedRecord().preferences).toEqual([PREFERENCE]));
+  });
+
+  it('clearing From while editing a resident’s Leave shows a field error and never crashes', async () => {
+    await clickTab('Leave');
+    const row = screen.getByRole('row', { name: /1 Apr/ });
+    fireEvent.click(within(row).getByRole('button', { name: 'Edit' }));
+    fireEvent.change(screen.getByLabelText('From'), { target: { value: '' } });
+    expect(screen.getByLabelText('From').getAttribute('aria-invalid')).toBe('true');
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    // The stored Leave is untouched.
+    expect(storedRecord().leaves.find((l) => l.id === 'l1')).toEqual(LEAVE_1);
+    expect(screen.getByText('Enter a valid date.')).not.toBeNull();
+  });
+
+  it('a consultant’s Leave cannot be saved with a blank From, so it never becomes Leave from the beginning of time', async () => {
+    await clickTab('Leave');
+    const row = screen.getByRole('row', { name: /Consultant One/ });
+    fireEvent.click(within(row).getByRole('button', { name: 'Edit' }));
+    fireEvent.change(screen.getByLabelText('From'), { target: { value: '' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(storedRecord().leaves.find((l) => l.id === 'l2')).toEqual(LEAVE_2);
+    // From after To is blocked too.
+    fireEvent.change(screen.getByLabelText('From'), { target: { value: '2026-04-12' } });
+    fireEvent.change(screen.getByLabelText('To'), { target: { value: '2026-04-11' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(screen.getByText('The end date must be on or after the start date.')).not.toBeNull();
+    expect(storedRecord().leaves.find((l) => l.id === 'l2')).toEqual(LEAVE_2);
+  });
+
+  it('a stored Leave with a blank date shows as invalid with Delete, in the list and the balances', async () => {
+    const id = useAppStore.getState().state.activeDepartmentId!;
+    useAppStore.getState().updateRecord(id, (r) => ({
+      ...r,
+      leaves: [...r.leaves, { id: 'bad', doctorId: 'dr-1', from: '', to: '2026-04-20', type: 'annual' }],
+    }));
+    await clickTab('Leave');
+    fireEvent.click(screen.getByRole('button', { name: 'Balances' }));
+    expect(await screen.findByText(/Balances for the Training Year/)).not.toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Leaves' }));
+    const row = screen.getByRole('row', { name: /Invalid date/ });
+    fireEvent.click(within(row).getByRole('button', { name: 'Delete' }));
+    await waitFor(() => expect(storedRecord().leaves.map((l) => l.id)).toEqual(['l1', 'l2']));
+  });
+
   it('drops the estimate key when an estimated holiday is moved, and keeps the badge off', async () => {
     await clickTab('Holidays');
     const row = screen.getByRole('row', { name: /Eid al-Adha/ });

@@ -76,4 +76,24 @@ describe('monthInput', () => {
     expect(input.dayOffRequests).toEqual([{ doctorId: 'd2', date: '2026-06-10', status: 'approved' }]);
     expect(input.preferences).toEqual([{ doctorId: 'd3', kind: 'avoid-weekday', weekday: 5 }]);
   });
+
+  it('never passes an invalid date to the engine (plan 018c finding 2)', () => {
+    const r = record();
+    const input = monthInput(
+      {
+        ...r,
+        department: { ...r.department, holidays: [{ name: 'Blank', from: '', to: '2026-06-02' }, { name: 'Good', from: '2026-06-05', to: '2026-06-05' }] },
+        history: [...r.history, call('', 'blank-history')],
+        leaves: [...r.leaves, { id: 'l2', doctorId: 'c1', from: '', to: '2026-06-30', type: 'annual' }],
+        dayOffRequests: [...r.dayOffRequests, { id: 'r2', doctorId: 'd2', date: '', status: 'approved', createdAt: '2026-05-01T00:00:00Z' }],
+        preferences: [...r.preferences, { id: 'p2', doctorId: 'd3', kind: 'want-date', date: '' }],
+      },
+      '2026-06',
+    );
+    expect(input.leaves).toEqual([{ doctorId: 'd1', from: '2026-06-01', to: '2026-06-03', type: 'annual' }]);
+    expect(input.dayOffRequests).toEqual([{ doctorId: 'd2', date: '2026-06-10', status: 'approved' }]);
+    expect(input.preferences).toEqual([{ doctorId: 'd3', kind: 'avoid-weekday', weekday: 5 }]);
+    expect(input.history?.map((c) => c.doctorId)).toEqual(['march', 'april-last', 'may-draft']);
+    expect(input.department.holidays).toEqual([{ name: 'Good', from: '2026-06-05', to: '2026-06-05' }]);
+  });
 });

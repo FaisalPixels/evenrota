@@ -10,6 +10,7 @@
  */
 import { get, update } from 'idb-keyval';
 import type { Department } from '@rota/engine';
+import { validDated, validHolidays, validLeaves, validPreferences } from '../lib/validDates';
 import { defaultDepartmentRecordFields } from './factory';
 import { SCHEMA_VERSION } from './types';
 import type { AppState, DepartmentRecord, ExportLayout } from './types';
@@ -79,13 +80,29 @@ function migrateDepartmentRecord(raw: unknown): DepartmentRecord {
   const name = typeof raw.department.name === 'string' ? raw.department.name : '';
   const presetId = typeof raw.presetId === 'string' ? raw.presetId : 'generic';
   const department = raw.department as unknown as Department;
-  return {
+  return repairInputDates({
     ...defaultDepartmentRecordFields(name),
     ...raw,
     department,
     presetId,
     exportLayout: migrateExportLayout(raw.exportLayout, name),
-  } as unknown as DepartmentRecord;
+  } as unknown as DepartmentRecord);
+}
+
+/**
+ * Monthly inputs whose dates are not real calendar dates are dropped, and a
+ * reversed From–To is put in order (plan 018c finding 2): a stored Leave with
+ * a blank From would otherwise read as Hard Leave from the beginning of time.
+ */
+function repairInputDates(r: DepartmentRecord): DepartmentRecord {
+  const holidays = validHolidays(r.department.holidays);
+  return {
+    ...r,
+    department: holidays === r.department.holidays ? r.department : { ...r.department, holidays },
+    leaves: validLeaves(r.leaves),
+    dayOffRequests: validDated(r.dayOffRequests),
+    preferences: validPreferences(r.preferences),
+  };
 }
 
 /**

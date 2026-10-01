@@ -1,10 +1,10 @@
 import { useState } from 'react';
-import { formatShortDate } from '@rota/engine';
 import type { Holiday, ISODate } from '@rota/engine';
 import { t } from '../../i18n';
 import { Badge, Button, Card, Field, Table } from '../../ui';
 import { useDepartmentEditor } from '../setup/useDepartment';
 import type { DepartmentRecord } from '../../state/types';
+import { shortDateOrNull } from '../../lib/validDates';
 import { addSaudiHolidays, deleteHolidayAt, estimateKey, replaceHolidayAt } from './holidays';
 
 interface HolidayDraft {
@@ -97,8 +97,8 @@ export function HolidaysTab({ record, month }: { record: DepartmentRecord; month
                       </Badge>
                     )}
                   </td>
-                  <td>{formatShortDate(h.from)}</td>
-                  <td>{formatShortDate(h.to)}</td>
+                  <td>{shortDateOrNull(h.from) ?? <Badge variant="hard">{t('inputs.invalidDate')}</Badge>}</td>
+                  <td>{shortDateOrNull(h.to) ?? <Badge variant="hard">{t('inputs.invalidDate')}</Badge>}</td>
                   <td>
                     <div className="flex gap-2">
                       <Button variant="ghost" onClick={() => setDraft({ index: i, name: h.name, from: h.from, to: h.to })}>

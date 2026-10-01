@@ -1,11 +1,12 @@
 import { useState } from 'react';
-import { diffDays, formatShortDate, monthDates } from '@rota/engine';
+import { diffDays, monthDates } from '@rota/engine';
 import type { ISODate, MonthKey } from '@rota/engine';
 import { t, type TextKey } from '../../i18n';
 import { Badge, Button, Card, Field, Select, Table } from '../../ui';
 import { useDepartmentEditor } from '../setup/useDepartment';
 import { dateRange } from '../setup/dates';
 import type { DepartmentRecord, LeaveRecord } from '../../state/types';
+import { isValidDate, rangeErrors, shortDateOrNull } from '../../lib/validDates';
 import { leaveBalances, residentDoctors, trainingYearBounds } from './leaveBalance';
 import type { LeaveBalanceRow } from './leaveBalance';
 
@@ -45,16 +46,34 @@ export function LeaveTab({ record, month }: { record: DepartmentRecord; month: M
   const { updateRecord } = useDepartmentEditor();
   const [subView, setSubView] = useState<'leaves' | 'balances'>('leaves');
   const [draft, setDraft] = useState<LeaveDraft | null>(null);
+  // Field errors show once a date was edited or a save was attempted.
+  const [showErrors, setShowErrors] = useState(false);
 
   const dept = record.department;
   const days = monthDates(month);
   const monthStart = days[0]!;
   const monthEnd = days[days.length - 1]!;
-  const overlapping = record.leaves.filter((l) => l.from <= monthEnd && l.to >= monthStart);
+  // A stored Leave whose dates are not real dates is listed in every month,
+  // marked invalid, so it can always be found and deleted.
+  const validRange = (l: LeaveRecord) => isValidDate(l.from) && isValidDate(l.to);
+  const overlapping = record.leaves.filter((l) => !validRange(l) || (l.from <= monthEnd && l.to >= monthStart));
   const doctorName = (id: string) => dept.doctors.find((d) => d.id === id)?.name ?? id;
+  const errors = draft ? rangeErrors(draft.from, draft.to) : {};
+  const fromError = errors.from ? t('inputs.error.date') : undefined;
+  const toError = errors.to === 'invalid' ? t('inputs.error.date') : errors.to === 'beforeFrom' ? t('inputs.error.beforeFrom') : undefined;
+
+  /** Opens (or closes, with null) the form with fresh error state. */
+  function openDraft(next: LeaveDraft | null) {
+    setShowErrors(false);
+    setDraft(next);
+  }
 
   function save() {
-    if (!draft || !draft.doctorId || draft.from > draft.to) return;
+    if (!draft || !draft.doctorId) return;
+    if (fromError || toError) {
+      setShowErrors(true);
+      return;
+    }
     const saved: LeaveRecord = {
       id: draft.id ?? crypto.randomUUID(),
       doctorId: draft.doctorId,
@@ -66,7 +85,7 @@ export function LeaveTab({ record, month }: { record: DepartmentRecord; month: M
       ...r,
       leaves: draft.id ? r.leaves.map((l) => (l.id === saved.id ? saved : l)) : [...r.leaves, saved],
     }));
-    setDraft(null);
+    openDraft(null);
   }
 
   function remove(id: string) {
@@ -75,7 +94,7 @@ export function LeaveTab({ record, month }: { record: DepartmentRecord; month: M
 
   /** Balances with the draft leave applied, so the warning reflects the save the user is about to make. */
   function previewBalances(): LeaveBalanceRow[] {
-    if (!draft || !draft.doctorId) return [];
+    if (!draft || !draft.doctorId || fromError || toError) return [];
     const preview: DepartmentRecord = {
       ...record,
       leaves: [
@@ -98,7 +117,7 @@ export function LeaveTab({ record, month }: { record: DepartmentRecord; month: M
           </Button>
         </div>
         {subView === 'leaves' && (
-          <Button onClick={() => setDraft(emptyDraft(dept.doctors[0]?.id ?? '', month))}>{t('inputs.leave.add')}</Button>
+          <Button onClick={() => openDraft(emptyDraft(dept.doctors[0]?.id ?? '', month))}>{t('inputs.leave.add')}</Button>
         )}
       </div>
 
@@ -125,14 +144,14 @@ export function LeaveTab({ record, month }: { record: DepartmentRecord; month: M
                   <tr key={l.id}>
                     <td>{doctorName(l.doctorId)}</td>
                     <td>{typeLabel(l.type ?? 'other')}</td>
-                    <td>{formatShortDate(l.from)}</td>
-                    <td>{formatShortDate(l.to)}</td>
-                    <td>{diffDays(l.from, l.to) + 1}</td>
+                    <td>{shortDateOrNull(l.from) ?? <Badge variant="hard">{t('inputs.invalidDate')}</Badge>}</td>
+                    <td>{shortDateOrNull(l.to) ?? <Badge variant="hard">{t('inputs.invalidDate')}</Badge>}</td>
+                    <td>{validRange(l) ? diffDays(l.from, l.to) + 1 : '—'}</td>
                     <td>
                       <div className="flex gap-2">
                         <Button
                           variant="ghost"
-                          onClick={() => setDraft({ id: l.id, doctorId: l.doctorId, type: (l.type ?? 'other') as LeaveType, from: l.from, to: l.to })}
+                          onClick={() => openDraft({ id: l.id, doctorId: l.doctorId, type: (l.type ?? 'other') as LeaveType, from: l.from, to: l.to })}
                         >
                           {t('inputs.edit')}
                         </Button>
@@ -167,16 +186,28 @@ export function LeaveTab({ record, month }: { record: DepartmentRecord; month: M
                   label={t('inputs.col.from')}
                   type="date"
                   value={draft.from}
-                  onChange={(e) =>
-                    setDraft({ ...draft, from: e.target.value, to: e.target.value > draft.to ? e.target.value : draft.to })
-                  }
+                  error={showErrors ? fromError : undefined}
+                  onChange={(e) => {
+                    setShowErrors(true);
+                    const from = e.target.value;
+                    setDraft({ ...draft, from, to: isValidDate(from) && from > draft.to ? from : draft.to });
+                  }}
                 />
-                <Field label={t('inputs.col.to')} type="date" value={draft.to} onChange={(e) => setDraft({ ...draft, to: e.target.value })} />
+                <Field
+                  label={t('inputs.col.to')}
+                  type="date"
+                  value={draft.to}
+                  error={showErrors ? toError : undefined}
+                  onChange={(e) => {
+                    setShowErrors(true);
+                    setDraft({ ...draft, to: e.target.value });
+                  }}
+                />
               </div>
               <BalancePreview name={doctorName(draft.doctorId)} rows={previewBalances()} />
               <div className="flex gap-2">
                 <Button onClick={save}>{t('inputs.save')}</Button>
-                <Button variant="secondary" onClick={() => setDraft(null)}>
+                <Button variant="secondary" onClick={() => openDraft(null)}>
                   {t('inputs.cancel')}
                 </Button>
               </div>

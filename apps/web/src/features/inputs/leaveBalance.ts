@@ -13,6 +13,7 @@ import { genericPreset, saudiScfhsPreset } from '@rota/engine';
 import { addDays, diffDays, monthOf, yearOf } from '@rota/engine';
 import type { Department, Doctor, ISODate } from '@rota/engine';
 import type { DepartmentRecord, LeaveRecord } from '../../state/types';
+import { isValidDate } from '../../lib/validDates';
 
 /** The doctors whose Grade is a resident Grade: the only people with Leave Balances. */
 export function residentDoctors(dept: Department): Doctor[] {
@@ -32,8 +33,9 @@ export function trainingYearBounds(dept: Department, date: ISODate): { from: ISO
   return { from, to };
 }
 
-/** Calendar days of `leave` inside [from, to], inclusive, clipped to the window; 0 when disjoint. */
+/** Calendar days of `leave` inside [from, to], inclusive, clipped to the window; 0 when disjoint or when the Leave's dates are not real dates. */
 export function leaveDays(leave: LeaveRecord, from: ISODate, to: ISODate): number {
+  if (!isValidDate(leave.from) || !isValidDate(leave.to)) return 0;
   const start = leave.from > from ? leave.from : from;
   const end = leave.to < to ? leave.to : to;
   return end >= start ? diffDays(start, end) + 1 : 0;

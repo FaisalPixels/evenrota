@@ -562,6 +562,9 @@ export const en = {
   'inputs.delete': 'Delete',
   'inputs.save': 'Save',
   'inputs.cancel': 'Cancel',
+  'inputs.error.date': 'Enter a valid date.',
+  'inputs.error.beforeFrom': 'The end date must be on or after the start date.',
+  'inputs.invalidDate': 'Invalid date',
 
   'inputs.tab.leave': 'Leave',
   'inputs.tab.requests': 'Day-off Requests',
