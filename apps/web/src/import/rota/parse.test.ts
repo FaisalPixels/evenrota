@@ -228,6 +228,28 @@ describe('parseRotaGrid', () => {
     expect(invalid[0]).toContain('31-Apr-26');
   });
 
+  it('labels the 11th to 13th revisions with "th" and reads Arabic-Indic revision dates', () => {
+    const label = (line: string): string | undefined => parseRotaGrid([['Date', 'Day', 'Consultant']], { top: [line], bottom: [] }).header.revisionLabel;
+    expect(label('11th revise')).toBe('11th revise');
+    expect(label('12th revise')).toBe('12th revise');
+    expect(label('13th revise')).toBe('13th revise');
+    expect(label('111th revise')).toBe('111th revise');
+    expect(label('21st revise')).toBe('21st revise');
+    expect(label('22nd revise')).toBe('22nd revise');
+    expect(label('3rd revise')).toBe('3rd revise');
+
+    const rota = parseRotaGrid([['1st revise'], ['٠٤/٠٥/٢٠٢٦'], ['Date', 'Day', 'Consultant'], ['٠١/٠٤/٢٠٢٦', 'Wed', 'Dr Test']]);
+    expect(rota.rows[0]!.date).toBe('2026-04-01');
+    expect(rota.header.revisionDate).toBe('2026-05-04');
+    // On the label line itself, in either Arabic digit family.
+    expect(parseRotaGrid([['Date', 'Day', 'Consultant']], { top: ['2nd revise ۰۶/۰۵/۲۰۲۶'], bottom: [] }).header).toMatchObject({
+      revisionLabel: '2nd revise',
+      revisionDate: '2026-05-06',
+    });
+    // An impossible revision date is not stored.
+    expect(parseRotaGrid([['Date', 'Day', 'Consultant']], { top: ['1st revise', '31/04/2026'], bottom: [] }).header.revisionDate).toBeUndefined();
+  });
+
   it('reads header lines and signatures from extraLines', () => {
     expect(parsed.header).toEqual({ organisation: 'DAMMAM HEALTH NETWORK', title: 'GENERAL SURGERY ROTA', revisionLabel: '1st revise', revisionDate: '2026-05-04' });
     expect(parsed.signatures).toEqual([

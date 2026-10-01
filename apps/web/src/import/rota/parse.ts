@@ -272,22 +272,41 @@ function isAllCapsText(line: string): boolean {
   return text.length >= 4 && text === text.toUpperCase() && !/\d/.test(text) && /\p{L}/u.test(text);
 }
 
+/** "1st", "2nd", "3rd", "4th" … with 11, 12 and 13 (and 111, 112 …) taking "th". */
+function ordinal(n: number): string {
+  const lastTwo = n % 100;
+  if (lastTwo >= 11 && lastTwo <= 13) return `${n}th`;
+  const last = n % 10;
+  return `${n}${last === 1 ? 'st' : last === 2 ? 'nd' : last === 3 ? 'rd' : 'th'}`;
+}
+
+/** A DD/MM/YYYY revision date as ISO, or undefined when the day does not exist. */
+function revisionDateOf(match: RegExpMatchArray): ISODate | undefined {
+  const [day, month, year] = [Number(match[1]), Number(match[2]), Number(match[3])];
+  return isRealDate(year, month, day) ? `${match[3]}-${match[2]}-${match[1]}` : undefined;
+}
+
 function readHeaderLines(lines: string[]): ParsedRota['header'] {
   const header: ParsedRota['header'] = {};
   let seenTitle = false;
   for (const line of lines) {
     const text = line.trim();
     if (!text) continue;
-    const revision = text.match(/(\d+)(?:st|nd|rd|th)\s+revis/i);
+    // Revision label and date are matched on ASCII digits, so a date written
+    // in Arabic-Indic digits reads too; titles keep the text as written.
+    const digits = asciiDigits(text);
+    const revision = digits.match(/(\d+)(?:st|nd|rd|th)\s+revis/i);
     if (revision) {
-      header.revisionLabel = `${revision[1]}${/1$/.test(revision[1]!) ? 'st' : /2$/.test(revision[1]!) ? 'nd' : /3$/.test(revision[1]!) ? 'rd' : 'th'} revise`;
-      const nearby = text.match(/(\d{2})\/(\d{2})\/(\d{4})/);
-      if (nearby) header.revisionDate = `${nearby[3]}-${nearby[2]}-${nearby[1]}`;
+      header.revisionLabel = `${ordinal(Number(revision[1]))} revise`;
+      const nearby = digits.match(/(\d{2})\/(\d{2})\/(\d{4})/);
+      const nearbyDate = nearby ? revisionDateOf(nearby) : undefined;
+      if (nearbyDate) header.revisionDate = nearbyDate;
       continue;
     }
-    const date = text.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+    const date = digits.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
     if (date && header.revisionLabel && !header.revisionDate) {
-      header.revisionDate = `${date[3]}-${date[2]}-${date[1]}`;
+      const revisionDate = revisionDateOf(date);
+      if (revisionDate) header.revisionDate = revisionDate;
       continue;
     }
     if (!seenTitle && /rota/i.test(text)) {
