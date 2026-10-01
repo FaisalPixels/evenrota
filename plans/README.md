@@ -78,3 +78,18 @@ Supervised by the planner, one builder at a time. Each builder works on `plan/NN
 ## Product decisions recorded during planning
 
 - **"Post-call on the Academic Day" is Soft by default in the Saudi Preset** (decided 2026-09-28; spec §9). Plan 004's callout still applies if a department sets it back to Strict.
+
+# Phases 2 and 3: brand and design, then the Apple app
+
+**Owned by the planner (Astra)**, with the brief in `plans/PHASE-2-BRIEF.md`.
+
+- Builders follow `plans/EXECUTOR-PROMPT-P23.md`.
+- Each plan runs on a `plan/2NN-slug` branch from `phase-2`, is merged `--no-ff` after its gates and the planner's spot-check, and is never pushed.
+- Owner answers are in `plans/DECISIONS.md` §22 onward. The product is now called **Evenrota**; "Rota" stays as the domain noun.
+
+| Plan | Title | Depends on | Status |
+|------|-------|------------|--------|
+| 201 | `design/tokens.json` drives the web; committed axe baseline | phase-1.3 | TODO |
+| 202 | The Evenrota identity: name, mark, wordmark, favicon, app icon art, export small print | 201 | TODO |
+| 203 | ADR 0002 and the Apple spike (options A, B, C); reviewer checkpoint 1; owner decides | 202, Xcode (DECISIONS §27) | BLOCKED (Xcode licence and iOS runtime) |
+| 204–214 | Apple app: scaffold, storage and backups, setup, imports, scan import, inputs, editor (checkpoint 2), publish, exports, fairness and compare, acceptance (final checkpoint) | 203 | Written after ADR 0002 is decided |

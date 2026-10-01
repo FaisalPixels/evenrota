@@ -166,3 +166,88 @@ appended below with the same fields.
 
   The validator's Strict cost still equals the optimiser's, and the engine tests grew from 41 to 52.
 - **G4:** fixed by 018b findings 14 and 17. Each month's Units table covers its own month; same-pairing months merge; Units-table names that match no one can be mapped in the wizard. The real April–June import forms 13 Attachments with defaults (was 7) and 0 skips; the remainder are alias spellings the Scheduler can map.
+
+---
+
+# Phases 2 and 3 (planner: Astra; brief `plans/PHASE-2-BRIEF.md`)
+
+Entries 22–26 are the owner questions of brief §3.3, asked together on 2026-10-01, before any phase 2 or 3 plan started.
+
+## 22. Brand name (owner decision)
+
+- **Date:** 2026-10-01
+- **Question:** which product name, chosen from an eight-name shortlist with the planner's checks (brief §2.1)?
+- **Answer:** **Evenrota.**
+- **What was checked, and nothing else:**
+  - **Domains:** DNS NS records for .com and .app. whois was not available on this machine. "Looks free" means no NS record, not that the name is unregistered.
+  - **App Store:** Apple's iTunes Search API (`entity=software`).
+  - **Web:** one web search per name.
+  - **No trademark search was done.** A free search of WIPO's Global Brand Database is recommended before anything is spent on the name.
+  - **Nothing was bought.**
+
+| Name | .com | .app | App Store | Web |
+|---|---|---|---|---|
+| **Evenrota** (chosen) | no NS | no NS | 0 results | no clash found |
+| Callsquare | parked | no NS | no exact match | a hobby open-source video-call repository |
+| Fairwatch | parked | no NS | no exact match | no clash found |
+| Evencall | for sale | no NS | no exact match | a VoIP company, now closed |
+| Fairnight | registered | no NS | no exact match | no clash found |
+| Wardwatch | for sale | no NS | no exact match | a hospital early-warning repository on GitHub |
+| Gridfair | no NS | no NS | no exact match | — |
+| Lampwatch | in use | no NS | no exact match | a website-monitoring service |
+
+- **Rejected during the search:**
+  - CalmRota: an existing rota product;
+  - Rotawise: an existing doctor on-call scheduling application;
+  - Nawbah (نوبة): in medical Arabic it reads as "seizure" or "attack";
+  - Patchwork, Covera, Mosaiq, Owlet: existing healthcare brands;
+  - Nightjar: the App Store match is a cannabis brand;
+  - Shiftwell: an existing app for shift workers.
+- **Rule for every plan:** "Rota" is also the domain noun (a Department's Rota) and stays. Only product-name uses change.
+  - On the web, through one `PRODUCT_NAME` constant.
+  - On Apple, through the bundle display name.
+  - Internal identifiers never change, so stores and backups keep loading: the IndexedDB key and BroadcastChannel `rota:state`, the backup marker `app: 'rota'`, `rota-backup-*.json`, and the `@rota/*` packages.
+- **Affected plans:** 202 and every phase 3 plan.
+
+## 23. Apple Developer Program (owner decision)
+
+- **Date:** 2026-10-01
+- **Question:** join the paid programme ($99 a year) now, later, or not at all? TestFlight and the App Store need it; free provisioning only gives short-lived installs on the owner's own devices.
+- **Answer:** **Later.** Everything up to simulator and own-device testing is planned to work with free provisioning. The owner joins before TestFlight or the App Store.
+- **Affected plans:** 203–214. No plan may require a paid account, push entitlements or App Store Connect.
+
+## 24. Minimum iOS and iPadOS version (owner decision)
+
+- **Date:** 2026-10-01
+- **Evidence:** Apple's documentation metadata gives `introducedAt 26.0` for Vision's `RecognizeDocumentsRequest` on iOS, iPadOS and Mac Catalyst. VisionKit's document camera dates from 13.0, and Foundation Models from 26.0.
+  - iOS 26 runs on the iPhone 11 and SE (2nd generation) or newer.
+  - iPadOS 26 runs on the iPad 8th generation, Air 3rd generation, mini 5th generation or newer.
+  - iOS 27 supports the same devices.
+- **Answer:** **iOS and iPadOS 26.0.** There is one code path, and scan import works everywhere. Only the iPhone XS/XR and the iPad 7th generation, which cannot run 26, are left out.
+- **Affected plans:** 203 (spike targets) and 204 (deployment target), onwards.
+
+## 25. Data location on Apple devices (owner decision)
+
+- **Date:** 2026-10-01
+- **Question:** may the app's local store be included in the user's own iCloud device backup? That is a device setting, not a server.
+- **Answer:** **Yes, allow it.** The store lives in the app container and is not marked excluded from backup. Sync between devices stays an "online, later" feature (spec §10). The backup file (Files or the share sheet) remains the way to move a department between devices and to and from the web.
+- **Affected plans:** 205, 211, 214 (the privacy check documents this).
+
+## 26. Arabic timing (owner decision)
+
+- **Date:** 2026-10-01
+- **Answer:** **After the first Apple release.**
+  - Every screen stays right-to-left-ready and is tested in a right-to-left layout.
+  - Arabic translation and the Arabic PDF checks become their own follow-up plan after phase 3.
+- **Affected plans:** 201 (type notes), 214 (the RTL check, not translation).
+
+## 27. Xcode is a prerequisite of the phase 3 spike (STOP, owner action)
+
+- **Date:** 2026-10-01
+- **Observed:** this Mac had only the Command Line Tools (`xcode-select -p` gave `/Library/Developer/CommandLineTools`; `xcodebuild` was unavailable), so no simulator could run.
+- **Answer:** the owner is installing Xcode from the Mac App Store.
+- **Open:** plan 203 starts only when all of these hold:
+  - `xcodebuild -version` works;
+  - the licence is accepted (`sudo xcodebuild -license accept`, which only the owner can run);
+  - an iOS 26 or later simulator runtime is installed.
+- **Affected plans:** 203 onwards. Phase 2 (201–202) is not blocked.

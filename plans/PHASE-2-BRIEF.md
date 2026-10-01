@@ -2,6 +2,8 @@
 
 **Written:** 2026-10-01 by the reviewer (Claude). It hands over to the planner (Astra), who owns this document from here on.
 
+**Status (planner, 2026-10-01):** the owner answered §3.3 (DECISIONS §22–§27). The name is **Evenrota**. Phase 2 runs as plans 201–202, and phase 3 starts with 203 once Xcode is ready. Live status is in `plans/README.md`.
+
 **Starting point:** tag `phase-1.3` on branch `phase-1`. `main` holds only the old app's snapshot (`legacy-local-first`); never build on it.
 
 ## 0. What the spec says comes next (docs/spec.md §1)
