@@ -10,6 +10,7 @@ import { applyRotaImport, thirdMonthEnd, type ImportPlan, type ImportSlotChoice,
 import { parseRotaGrid, type GradeHint, type ParsedRota } from '../../import/rota/parse';
 import type { DepartmentRecord } from '../../state/types';
 import { latestCalls } from '../../state/selectors';
+import { newDepartmentRecord } from '../../state/factory';
 import { buildExportModel } from './model';
 import { buildWorkbook, contactHeading, sheetName } from './excel';
 import { department } from './test-fixtures';
@@ -184,14 +185,10 @@ describe('Excel round trip', () => {
 
     expect(latestCalls(reimported.months['2026-05']!)).toEqual(latestCalls(record.months['2026-05']!));
     expect(callsKey(latestCalls(reimported.months['2026-05']!))).toEqual(callsKey(latestCalls(record.months['2026-05']!)));
-    // The import matches the existing Doctors and Slots. The one exception
-    // is the parser's own vocabulary: a singular "Specialist" contact
-    // heading passes looksLikeName (only the plural is a header word), so
-    // the exported Grade heading arrives as a person and becomes a doctor
-    // with no Calls. Import code is out of this plan's scope — recorded as
-    // a known parser wart, not worked around here.
+    // The import matches the existing Doctors and Slots: the exported Grade
+    // headings ("Specialist" included) are section labels, never people.
     const newDoctors = reimported.department.doctors.filter((doctor) => !record.department.doctors.some((old) => old.id === doctor.id));
-    expect(newDoctors.map((doctor) => doctor.name)).toEqual(['Specialist']);
+    expect(newDoctors.map((doctor) => doctor.name)).toEqual([]);
     expect(reimported.department.slots).toHaveLength(record.department.slots.length);
     // The publication state is not expected to survive: the re-import is a
     // new imported Revision by design — only the Calls are compared.
@@ -214,7 +211,105 @@ describe('Excel round trip', () => {
     const reimported = await roundTrip(record, buffer as ArrayBuffer);
     expect(reimported.exportLayout.organisation).toBe('TEST HEALTH NETWORK');
     expect(reimported.exportLayout.title).toBe('GENERAL SURGERY ROTA');
-    // readSignatures strips the Dr. prefix — the importer's canonical form.
-    expect(reimported.exportLayout.signatures).toEqual([{ name: 'A. B. Sample', title: 'Chairman' }]);
+    // The signature comes back exactly as stored, "Dr." included.
+    expect(reimported.exportLayout.signatures).toEqual([{ name: 'Dr. A. B. Sample', title: 'Chairman' }]);
+  });
+
+  it('round-trips a rich department losslessly: Calls, Slots, contacts, signatures and heading', async () => {
+    // Invented department: five Slots with two junior Slots told apart only
+    // by a digit, every Grade in the contact list, two Units with
+    // Attachments, Arabic names, blank cells, and one signature in the
+    // importer's own form (no "Dr.") beside one typed with it.
+    const record = newDepartmentRecord('Round Trip Surgery', 'saudi-scfhs');
+    record.exportLayout = {
+      organisation: 'TEST HEALTH NETWORK',
+      title: 'GENERAL SURGERY ROTA',
+      signatures: [
+        { name: 'A. B. Sample', title: 'Chairman' },
+        { name: 'Dr. C. D. Sample', title: 'Executive Director, Medical Affairs' },
+      ],
+      includePhonesInHtml: false,
+    };
+    record.department.units.push({ id: 'u1', name: 'Unit 1' }, { id: 'u2', name: 'Unit 2' });
+    const people: [string, string, string, string?][] = [
+      ['c1', 'Cons Alpha', 'consultant', 'u1'],
+      ['c2', 'محمد علي', 'consultant', 'u2'],
+      ['a1', 'Ass Beta', 'assistant-consultant', 'u1'],
+      ['a2', 'Ass Kappa', 'assistant-consultant'],
+      ['s1', 'Sen Gamma', 'senior', 'u1'],
+      ['s2', 'Sen Delta', 'senior', 'u2'],
+      ['j1', 'Jun Epsilon', 'junior', 'u1'],
+      ['j2', 'جمانة سالم', 'junior', 'u2'],
+      ['j3', 'Jun Zeta', 'junior', 'u2'],
+    ];
+    for (const [id, name, gradeId, unitId] of people) record.department.doctors.push({ id, name, gradeId, ...(unitId ? { unitId } : {}), phone: '0500000042' });
+    record.department.attachments.push(
+      { residentId: 's1', consultantId: 'c1', from: '2026-01-01', to: '2026-12-31' },
+      { residentId: 'j1', consultantId: 'c1', from: '2026-01-01', to: '2026-12-31' },
+      { residentId: 's2', consultantId: 'c2', from: '2026-01-01', to: '2026-12-31' },
+      { residentId: 'j2', consultantId: 'c2', from: '2026-01-01', to: '2026-12-31' },
+      { residentId: 'j3', consultantId: 'c2', from: '2026-01-01', to: '2026-12-31' },
+    );
+    const slotSpec: [string, string, string[]][] = [
+      ['sc', 'Consultant', ['c1', 'c2']],
+      ['sa', 'Assistant Consultant', ['a1', 'a2']],
+      ['ss', 'Senior', ['s1', 's2']],
+      ['sj1', 'Junior 1', ['j1', 'j2', 'j3']],
+      ['sj2', 'Junior 2', ['j2', 'j3', 'j1']],
+    ];
+    for (const [id, name] of slotSpec) record.department.slots.push({ id, name, gradeIds: [], hours: { weekday: { start: '16:00', hours: 15 } } });
+    const calls: Call[] = [];
+    for (let day = 1; day <= 31; day++) {
+      const date = `2026-05-${String(day).padStart(2, '0')}` as Call['date'];
+      for (const [slotId, , pool] of slotSpec) {
+        if ((slotId === 'sa' && day % 7 === 0) || (slotId === 'sj2' && day % 5 === 0)) continue; // blank cells
+        calls.push({ date, slotId, doctorId: pool[day % pool.length]! });
+      }
+    }
+    record.months['2026-05'] = { month: '2026-05', draft: calls, pinned: [], revisions: [{ number: 1, publishedAt: '2026-05-04T12:00:00', calls, changes: [] }] };
+
+    const model = buildExportModel(record, '2026-05');
+    const buffer = await (await buildWorkbook(model)).xlsx.writeBuffer();
+    const sheets = await readTableFile(new File([buffer as ArrayBuffer], 'round-trip.xlsx'));
+    const parsed = parseRotaGrid(sheets[0]!.grid);
+
+    // Re-parsed: the same Slots, Calls (blank cells included), contacts with
+    // their sections, signatures exactly as stored, and the heading.
+    expect(parsed.warnings).toEqual([]);
+    expect(parsed.slotColumns.map((slot) => slot.header)).toEqual(slotSpec.map(([, name]) => name));
+    expect(parsed.rows.map((row) => row.date)).toEqual(model.rows.map((row) => row.date));
+    expect(parsed.rows.map((row) => row.names.map((name) => name ?? ''))).toEqual(model.rows.map((row) => row.cells));
+    const section: Record<string, GradeHint> = { consultant: 'consultant', 'assistant-consultant': 'assistant', senior: 'senior', junior: 'junior' };
+    const expectedContacts = record.department.grades.flatMap((grade) =>
+      record.department.doctors
+        .filter((doctor) => doctor.gradeId === grade.id)
+        .map((doctor) => doctor.name)
+        .sort((a, b) => a.localeCompare(b))
+        .map((name) => ({ name, section: section[grade.id] })),
+    );
+    expect(parsed.contacts.map((contact) => ({ name: contact.name, section: contact.section }))).toEqual(expectedContacts);
+    expect(parsed.signatures).toEqual(record.exportLayout.signatures);
+    expect(parsed.header).toEqual({ organisation: 'TEST HEALTH NETWORK', title: 'GENERAL SURGERY ROTA', revisionLabel: '1st revise', revisionDate: '2026-05-04' });
+    expect(parsed.units.map((unit) => [unit.unit, unit.consultant, unit.seniors, unit.juniors])).toEqual([
+      ['Unit 1', 'Cons Alpha', ['Sen Gamma'], ['Jun Epsilon']],
+      ['Unit 2', 'محمد علي', ['Sen Delta'], ['Jun Zeta', 'جمانة سالم']],
+    ]);
+
+    // Imported into an empty department, it rebuilds the same department:
+    // no pseudo-doctor, no merged Slot, the same Calls and Attachments.
+    const fresh = newDepartmentRecord('Fresh', 'saudi-scfhs');
+    const applied = applyRotaImport(fresh, planFromParsed(fresh, parsed, 'round-trip.xlsx'));
+    const nameOf = (r: DepartmentRecord) => (id: string) => r.department.doctors.find((doctor) => doctor.id === id)?.name;
+    const slotOf = (r: DepartmentRecord) => (id: string) => r.department.slots.find((slot) => slot.id === id)?.name;
+    const callNames = (r: DepartmentRecord) => latestCalls(r.months['2026-05']!).map((call) => `${call.date}|${slotOf(r)(call.slotId)}|${nameOf(r)(call.doctorId)}`).sort();
+    expect(callNames(applied)).toEqual(callNames(record));
+    expect(applied.department.slots.map((slot) => slot.name)).toEqual(record.department.slots.map((slot) => slot.name));
+    const roster = (r: DepartmentRecord) => r.department.doctors.map((doctor) => `${doctor.name}|${doctor.gradeId}`).sort();
+    expect(roster(applied)).toEqual(roster(record));
+    const pairs = (r: DepartmentRecord) => r.department.attachments.map((a) => `${nameOf(r)(a.residentId)} → ${nameOf(r)(a.consultantId)}`).sort();
+    expect(pairs(applied)).toEqual(pairs(record));
+    expect(applied.exportLayout.organisation).toBe(record.exportLayout.organisation);
+    expect(applied.exportLayout.title).toBe(record.exportLayout.title);
+    expect(applied.exportLayout.signatures).toEqual(record.exportLayout.signatures);
   });
 });

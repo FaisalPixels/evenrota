@@ -133,8 +133,19 @@ function sectionHint(cell: string): GradeHint | null {
   if (/^specialists?$/.test(text)) return 'assistant';
   if (/^senior resident$/.test(text)) return 'senior';
   if (/^junior resident$/.test(text)) return 'junior';
+  // The Generic Preset's top Grade, as the Excel export writes it: a label,
+  // whose people keep the 'unknown' hint its Slot column gives them.
+  if (/^attendings?$/.test(text)) return 'unknown';
   return null;
 }
+
+/**
+ * The label the Excel export writes above its signature block. Pairs below
+ * it are read back exactly as written ("Dr." kept or absent as stored), so
+ * signatures round-trip whatever their form; without the label the parser
+ * reads the department's own "Dr …" name/title pairs.
+ */
+export const SIGNATURES_LABEL = 'Signatures';
 
 interface ContactPair {
   nameCol: number;
@@ -204,7 +215,10 @@ function readContacts(grid: string[][], startRow: number, pairs: ContactPair[]):
       const rawName = (row[pair.nameCol] ?? '').trim();
       const rawPhone = (row[pair.phoneCol] ?? '').trim();
       if (!rawName && !rawPhone) return;
-      if (!looksLikeName(rawName)) return; // header words and section labels
+      // Section labels ("Specialist", "Senior Resident" …) head a section;
+      // they are never people, whatever looksLikeName thinks of them.
+      if (sectionHint(rawName) !== null) return;
+      if (!looksLikeName(rawName)) return; // header words
       contacts.push({ name: cleanName(rawName), phone: normalisePhone(rawPhone) || undefined, section: sections[i] ?? undefined });
     });
   }
@@ -326,6 +340,27 @@ function readHeaderLines(lines: string[]): ParsedRota['header'] {
   return header;
 }
 
+/**
+ * The export's labelled signature block: name/title pairs in the two cells
+ * under the SIGNATURES_LABEL cell, one pair per row, until a row without
+ * both. Null when the grid has no such label below the header row.
+ */
+function readLabelledSignatures(grid: string[][], headerRow: number): ParsedRota['signatures'] | null {
+  for (let r = headerRow + 1; r < grid.length; r++) {
+    const col = grid[r]!.findIndex((cell) => cell.trim().toLowerCase() === SIGNATURES_LABEL.toLowerCase());
+    if (col === -1) continue;
+    const signatures: ParsedRota['signatures'] = [];
+    for (let next = r + 1; next < grid.length; next++) {
+      const name = (grid[next]![col] ?? '').trim();
+      const title = (grid[next]![col + 1] ?? '').trim();
+      if (!name || !title) break;
+      signatures.push({ name, title });
+    }
+    return signatures;
+  }
+  return null;
+}
+
 function readSignatures(lines: string[]): ParsedRota['signatures'] {
   const signatures: ParsedRota['signatures'] = [];
   for (let i = 0; i < lines.length; i++) {
@@ -399,7 +434,8 @@ export function parseRotaGrid(grid: string[][], extraLines: { top: string[]; bot
     ...extraLines.top,
   ];
   const header = readHeaderLines(topLines);
-  const signatures = readSignatures([...belowTables, ...extraLines.bottom]);
+  const labelled = headerRow >= 0 ? readLabelledSignatures(grid, headerRow) : null;
+  const signatures = labelled ? [...labelled, ...readSignatures(extraLines.bottom)] : readSignatures([...belowTables, ...extraLines.bottom]);
 
   const counts = new Map<MonthKey, number>();
   for (const row of rows) counts.set(monthOf(row.date), (counts.get(monthOf(row.date)) ?? 0) + 1);

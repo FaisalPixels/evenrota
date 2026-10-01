@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Grid } from '../table';
-import { parseDateCell, parseRotaGrid } from './parse';
+import { parseDateCell, parseRotaGrid, SIGNATURES_LABEL } from './parse';
 
 const EMPTY = '';
 /** A DMC-shaped sheet, structure preserved, all names and numbers made up. */
@@ -269,6 +269,40 @@ describe('parseRotaGrid', () => {
       ['46113', 'Wed', 'Dr Test', EMPTY, 'Dr. Hamdi', '0500000001'],
     ]);
     expect(contactList.slotColumns.map((slot) => slot.header)).toEqual(['Consultant']);
+  });
+
+  it('never reads a section label as a contact, singular or plural, Generic Preset included', () => {
+    const grid: Grid = [
+      ['Date', 'Day', 'Consultant', EMPTY, EMPTY, 'NAME', 'MOBILE'],
+      ['46113', 'Wed', 'Dr Test', EMPTY, EMPTY, 'Consultant', EMPTY],
+      [EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, 'Dr Test', EMPTY],
+      [EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, 'Specialist', EMPTY],
+      [EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, 'Qabbas', EMPTY],
+      [EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, 'Attending', EMPTY],
+      [EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, 'Oakes', EMPTY],
+    ];
+    expect(parseRotaGrid(grid).contacts.map((c) => [c.name, c.section])).toEqual([
+      ['Test', 'consultant'],
+      ['Qabbas', 'assistant'],
+      ['Oakes', 'unknown'],
+    ]);
+  });
+
+  it('reads the labelled signature block exactly as written, "Dr." or not', () => {
+    const grid: Grid = [
+      ['Date', 'Day', 'Consultant'],
+      ['46113', 'Wed', 'Dr Test'],
+      [EMPTY, EMPTY, EMPTY],
+      [SIGNATURES_LABEL, EMPTY, EMPTY],
+      ['A. B. Sample', 'Chairman', EMPTY],
+      ['Dr. C. D. Sample', 'Executive Director', EMPTY],
+      [EMPTY, EMPTY, EMPTY],
+      ['Exported from Rota.', EMPTY, EMPTY],
+    ];
+    expect(parseRotaGrid(grid).signatures).toEqual([
+      { name: 'A. B. Sample', title: 'Chairman' },
+      { name: 'Dr. C. D. Sample', title: 'Executive Director' },
+    ]);
   });
 
   it('reads header lines and signatures from extraLines', () => {
