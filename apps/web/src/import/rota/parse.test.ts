@@ -312,4 +312,26 @@ describe('parseRotaGrid', () => {
       { name: 'Awwad A. Amjad', title: 'Excutive Director, Medical Clinical Affairs' },
     ]);
   });
+
+  it('keeps each Units-table row with its own consultant, inherits a merged consultant cell, and drops dates in people columns', () => {
+    const grid: Grid = [
+      ['Date', 'Day', 'Consultant'],
+      ['2026-04-01', 'Wed', 'Hamdi'],
+      [],
+      ['Units', 'Consultant', 'A.Consultant', 'Senior', 'Junior'],
+      ['Unit 1', 'Hamdi', '', 'Hatal', 'Fawwaz'],
+      ['', 'Qabbas', '', '', 'Zumar / 25-Jun-26'],
+      ['', '', '', '', 'Jumana'],
+      ['Breast', 'Gharbi', '', 'Shibli', ''],
+    ];
+    const units = parseRotaGrid(grid).units;
+    expect(units.map((u) => u.unit)).toEqual(['Unit 1', 'Breast']);
+    expect(units[0]!.rows).toEqual([
+      { consultant: 'Hamdi', assistant: [], seniors: ['Hatal'], juniors: ['Fawwaz'] },
+      { consultant: 'Qabbas', assistant: [], seniors: [], juniors: ['Zumar'] },
+      { consultant: 'Qabbas', assistant: [], seniors: [], juniors: ['Jumana'] },
+    ]);
+    expect(units[0]!.juniors).toEqual(['Fawwaz', 'Zumar', 'Jumana']);
+    expect(units[1]!.rows).toEqual([{ consultant: 'Gharbi', assistant: [], seniors: ['Shibli'], juniors: [] }]);
+  });
 });

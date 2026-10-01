@@ -106,9 +106,11 @@ function unitTableNames(rotas: ParsedRota[]): UnitTableName[] {
   };
   for (const rota of rotas) {
     for (const unit of rota.units) {
-      if (unit.consultant) add(unit.consultant, 'consultant', unit.unit);
-      unit.seniors.forEach((name) => add(name, 'senior', unit.unit));
-      unit.juniors.forEach((name) => add(name, 'junior', unit.unit));
+      for (const row of unit.rows) {
+        if (row.consultant) add(row.consultant, 'consultant', unit.unit);
+        row.seniors.forEach((name) => add(name, 'senior', unit.unit));
+        row.juniors.forEach((name) => add(name, 'junior', unit.unit));
+      }
     }
   }
   return [...byKey.values()];
@@ -381,11 +383,15 @@ export function ImportRotaWizard({ onClose }: { onClose(): void }) {
     for (const file of files) {
       for (const unit of file.rota.units) {
         if (!byName.has(unit.unit)) byName.set(unit.unit, { name: unit.unit, attachments: [] });
-        const consultantPerson = unit.consultant ? unitPerson(unit.consultant, 'consultant') : undefined;
-        if (!consultantPerson) continue;
-        const residents = [...unit.juniors.map((name) => unitPerson(name, 'junior')), ...unit.seniors.map((name) => unitPerson(name, 'senior'))];
-        for (const resident of residents) {
-          if (resident) pairings.push({ month: file.rota.month, unit: unit.unit, residentKey: resident.key, consultantKey: consultantPerson.key });
+        // Row by row: each consultant takes the residents written on their
+        // own row of the Units table, never the whole Unit's.
+        for (const row of unit.rows) {
+          const consultantPerson = row.consultant ? unitPerson(row.consultant, 'consultant') : undefined;
+          if (!consultantPerson) continue;
+          const residents = [...row.juniors.map((name) => unitPerson(name, 'junior')), ...row.seniors.map((name) => unitPerson(name, 'senior'))];
+          for (const resident of residents) {
+            if (resident) pairings.push({ month: file.rota.month, unit: unit.unit, residentKey: resident.key, consultantKey: consultantPerson.key });
+          }
         }
       }
     }

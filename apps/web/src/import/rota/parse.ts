@@ -16,13 +16,35 @@ export interface SlotColumn {
   empty: boolean;
 }
 
+/** One row of a Units table: a consultant and the people on the same row. */
+export interface UnitRow {
+  consultant?: string;
+  assistant: string[];
+  seniors: string[];
+  juniors: string[];
+}
+
 export interface ParsedRota {
   /** The majority month of the parsed rows; null when nothing parsed (F8). */
   month: MonthKey | null;
   slotColumns: SlotColumn[];
   rows: { date: ISODate; names: (string | null)[] }[];
   contacts: { name: string; phone?: string; section?: GradeHint }[];
-  units: { unit: string; consultant?: string; assistant: string[]; seniors: string[]; juniors: string[]; notes: string[] }[];
+  units: {
+    unit: string;
+    /** The Unit's first consultant (kept for display; Attachments come from `rows`). */
+    consultant?: string;
+    assistant: string[];
+    seniors: string[];
+    juniors: string[];
+    notes: string[];
+    /**
+     * One entry per table row: each consultant with the assistant, seniors and
+     * juniors written on the same row. A row whose consultant cell is blank
+     * (a merged cell) belongs to the consultant of the row above.
+     */
+    rows: UnitRow[];
+  }[];
   header: { organisation?: string; title?: string; revisionLabel?: string; revisionDate?: ISODate };
   signatures: { name: string; title: string }[];
   warnings: string[];
@@ -246,7 +268,10 @@ function readPeopleCell(cell: string, notes: string[]): string[] {
         return withNote[1]!;
       }
       return token;
-    });
+    })
+    // A date typed into a people column ("25-Jun-26") or a stray header word
+    // is never a person.
+    .filter((token) => parseDateCell(token, []) === null && looksLikeName(token));
 }
 
 function readUnits(grid: string[][], headerRow: number): ParsedRota['units'] {
@@ -263,24 +288,35 @@ function readUnits(grid: string[][], headerRow: number): ParsedRota['units'] {
     if (!unitName && units.length === 0) continue;
     if (!unitName && row.every((cell) => !cell.trim())) break;
     const notes: string[] = [];
-    const entry = {
-      unit: unitName || units[units.length - 1]!.unit,
-      consultant: consultantCol >= 0 ? cleanName((row[consultantCol] ?? '').trim()) || undefined : undefined,
+    const consultantCell = consultantCol >= 0 ? cleanName((row[consultantCol] ?? '').trim()) || undefined : undefined;
+    const consultant = consultantCell && looksLikeName(consultantCell) ? consultantCell : undefined;
+    const rowEntry: UnitRow = {
+      consultant,
       assistant: assistantCol >= 0 ? readPeopleCell(row[assistantCol] ?? '', notes) : [],
       seniors: seniorCol >= 0 ? readPeopleCell(row[seniorCol] ?? '', notes) : [],
       juniors: juniorCol >= 0 ? readPeopleCell(row[juniorCol] ?? '', notes) : [],
-      notes,
     };
     const last = units[units.length - 1];
     if (!unitName && last) {
-      // Continuation row: the people join the Unit above.
-      last.assistant.push(...entry.assistant);
-      last.seniors.push(...entry.seniors);
-      last.juniors.push(...entry.juniors);
-      last.notes.push(...entry.notes);
-      if (entry.consultant) last.consultant = entry.consultant;
+      // Continuation row: same Unit, its own consultant (or the one above,
+      // when the consultant cell is merged down from the previous row).
+      if (!rowEntry.consultant) rowEntry.consultant = last.rows[last.rows.length - 1]?.consultant;
+      last.rows.push(rowEntry);
+      last.assistant.push(...rowEntry.assistant);
+      last.seniors.push(...rowEntry.seniors);
+      last.juniors.push(...rowEntry.juniors);
+      last.notes.push(...notes);
+      if (!last.consultant && rowEntry.consultant) last.consultant = rowEntry.consultant;
     } else {
-      units.push(entry);
+      units.push({
+        unit: unitName || last!.unit,
+        consultant: rowEntry.consultant,
+        assistant: [...rowEntry.assistant],
+        seniors: [...rowEntry.seniors],
+        juniors: [...rowEntry.juniors],
+        notes,
+        rows: [rowEntry],
+      });
     }
   }
   return units;

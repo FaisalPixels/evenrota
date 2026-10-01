@@ -332,6 +332,35 @@ describe('ImportRotaWizard file loading', () => {
     expect(attachmentRanges()).toEqual(['Fawwaz → Hamdi 2026-04-01..2026-04-30', 'Fawwaz → Qabbas 2026-05-01..2026-08-31']);
   });
 
+  it('attaches each resident to the consultant on their own row of the Units table, not the Unit\u2019s last one', async () => {
+    const juniors = ['Fawwaz', 'Zumar', 'Jumana'];
+    const days = Array.from({ length: 30 }, (_, i) => [`2026-04-${String(i + 1).padStart(2, '0')}`, 'Wed', i % 2 ? 'Hamdi' : 'Qabbas', juniors[i % 3]!]);
+    const file = await workbookFile('april.xlsx', {
+      Rota: [
+        ['Date', 'Day', 'Consultant', 'Junior'],
+        ...days,
+        [],
+        ['Units', 'Consultant', 'Senior', 'Junior'],
+        ['Unit 1', 'Hamdi', '', 'Fawwaz'],
+        ['', 'Qabbas', '', 'Zumar / 25-Jun-26'],
+        // A merged consultant cell: this row still belongs to Qabbas.
+        ['', '', '', 'Jumana'],
+      ],
+    });
+    await openWizard();
+    chooseFiles([file]);
+    await screen.findByText(/2026-04:/);
+    await toUnits();
+    // The date typed into the Junior column is not offered as a person.
+    expect(screen.queryByText(/25-Jun-26/)).toBeNull();
+    fireEvent.click(dialogButton('Continue')); // units → summary
+    await screen.findByLabelText('Start scheduling in');
+    fireEvent.click(dialogButton('Confirm import'));
+    await screen.findByText('The import was applied.');
+    expect(screen.queryByText(/Attachment was skipped/)).toBeNull();
+    expect(attachmentRanges().map((line) => line.split(' 2026')[0]).sort()).toEqual(['Fawwaz → Hamdi', 'Jumana → Qabbas', 'Zumar → Qabbas']);
+  });
+
   it('merges the same consultant over consecutive months into one Attachment to the chosen end', async () => {
     await openWizard();
     chooseFiles([await monthWithUnits('april.xlsx', '04', 'Hamdi'), await monthWithUnits('may.xlsx', '05', 'Hamdi')]);
