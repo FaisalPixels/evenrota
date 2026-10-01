@@ -132,3 +132,37 @@ appended below with the same fields.
 - **Question:** plan 015's licence inventory found transitive dependencies outside master §2's approved families: sax@1.6.1 (BlueOak-1.0.0), big-integer@1.6.52 + buffers@0.1.1 (public domain/Unlicense), pako@0.2.9 + pako@1.0.11 (MIT and Zlib) — all via exceljs/pdfmake, none imported by app code directly.
 - **Answer:** routed to the product owner; per the standing directive (continue building, owner reviews at completion) the run proceeds with these recorded as PENDING exceptions in the 015 checklist — §2 is not loosened by the planner, and the owner's code review decides accept/replace. All four are permissive; replacing them means replacing exceljs/pdfmake wholesale (both accepted for their own licences), so the practical choice is accept-as-recorded.
 - **Affected plans:** 015 (licence inventory), FINAL.md, the owner's completion review.
+
+## 16. The owner hands the final review and the fixes to the reviewer (owner record)
+
+- **Date:** 2026-10-01
+- **Answer (owner, verbatim intent):** "If you find anything in the code, fix it by yourself and repair the next plan for it… work on the design more… make everything autonomous. It is your call, your decision."
+- **Effect:** the reviewer (Claude) built plans 018 (the final review's 45 findings, in three parallel builder branches 018a/b/c, every diff reviewed before merge) and 019 (the design system), and took the decisions §17–§21 below.
+
+## 17. G1: Safari publish backup (reviewer decision)
+
+- **Evidence:** the reviewer's real-file journey (April xlsx + May/June PDFs → generate July → publish) ran in Playwright WebKit and Chromium. In both, the automatic backup downloaded and parsed to Revision 0, 155 Calls, Draft synced, no Pins. 018a also makes a failed or throwing backup visible and prevents a second publish.
+- **Decision:** closed. One manual publish in the Safari app is optional confirmation for the owner, not a gate.
+
+## 18. G2: offline first use (reviewer decision)
+
+- **Decision:** fixed in 018c finding 17. The engine is warmed at app start, and a failed load resets so the next attempt retries. Two cases remain and are recorded in the checklist: going offline before warm-up finishes, and Cancel (which starts a fresh worker). No service worker was added.
+
+## 19. G3: transitive licences outside §2 (reviewer decision)
+
+- **Decision:** accepted: sax (BlueOak-1.0.0), big-integer and buffers (Unlicense / public domain), pako (MIT and Zlib). All are permissive, OSI- or FSF-recognised and free, and arrive only via exceljs and pdfmake, which are themselves approved. Replacing them would mean replacing those libraries. §2's list now reads as "MIT, Apache-2.0, BSD, ISC, MPL, or an equally permissive licence recorded here".
+- **New:** lucide-react (ISC) for icons, added by plan 019.
+
+## 20. Deviation 13: pdfmake's lazy chunk (reviewer decision)
+
+- **Decision:** accepted. It loads only when the Scheduler exports a PDF. The app's first load stays small (main chunk about 0.38 MB). The build's >500 kB notice for the exceljs, pdfmake and PDF.js chunks is expected and is not silenced.
+
+## 21. Engine changes for fairness, and G4 Attachments (reviewer decisions)
+
+- **Engine:** allowed for 018c findings 6, 7 and 10 only:
+  - Calls taken in an earlier Grade no longer count against the current one;
+  - a Weekend Block across a month boundary is one weekend;
+  - Opening Balance totals are not double-counted (new optional `MonthInput.openingTotalsThrough`).
+
+  The validator's Strict cost still equals the optimiser's, and the engine tests grew from 41 to 52.
+- **G4:** fixed by 018b findings 14 and 17. Each month's Units table covers its own month; same-pairing months merge; Units-table names that match no one can be mapped in the wizard. The real April–June import forms 13 Attachments with defaults (was 7) and 0 skips; the remainder are alias spellings the Scheduler can map.

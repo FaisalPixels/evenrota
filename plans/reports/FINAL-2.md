@@ -1,0 +1,91 @@
+# FINAL-2: final review, fixes and redesign (2026-10-01)
+
+**Tag:** `phase-1.1` (new). `phase-1-complete` (da62882) is untouched.
+
+**Who:** the reviewer (Claude), with the owner's explicit authority to fix and redesign autonomously (DECISIONS §16).
+
+## 1. Review of `phase-1-complete`
+
+Everything was re-run in an isolated worktree:
+
+| Check | Result |
+|---|---|
+| typecheck | 0 |
+| unit tests | 41 engine + 460 web |
+| E2E | 98/98 |
+| RTL lint | passes |
+| privacy scan | 0 hits on the worktree and on `--history` |
+
+The agent's reports reproduce.
+
+**Independent history scan:** every reachable git object, read with `cat-file`, was checked against the real-name list (git-ignored) and for phone patterns, ignoring case and joining words. 0 hits.
+
+**Leftovers outside the repo:** copies of the pre-sanitisation history remain in `/private/tmp`:
+- `pre-cleanup.bundle`, `cleanup-clone/`;
+- `rota-anonymise.mjs`, which holds the name map;
+- `rota008/`, `rota017w/`, `rota-017-acceptance/`.
+
+They are not in the project and have never left the machine. Deleting them is offered to the owner; the reviewer did not delete them.
+
+**Three parallel code reviews found 45 defects, almost all proven by failing probe tests.** They are listed in `plans/018-final-review-fixes.md`.
+
+## 2. What was built
+
+| Plan | Branch | Findings fixed | Report |
+|---|---|---|---|
+| 018a | `plan/018a-editor-publish-fixes` | 11/11, plus 2 reviewer adjustments | `018a.md` |
+| 018b | `plan/018b-import-export-fixes` | 17/17 | `018b.md` |
+| 018c | `plan/018c-review-fixes` | 17/17 | `018c.md` |
+| 019 | `plan/019-design` | design system, "On call today", error pages, print, badge text | `plans/019-design-system.md` |
+
+Each branch was merged with `--no-ff` into `phase-1` after the full suite passed on the merged result.
+
+## 3. Fresh outputs on the final `phase-1`
+
+| Check | Result |
+|---|---|
+| `npm run typecheck` | exit 0 |
+| `npm test` | engine 52/52; web 585/585 |
+| `npm run lint:rtl -w @rota/web` | exit 0 |
+| `npm run build -w @rota/web` | exit 0; main chunk 378.14 kB (gzip 106.01 kB); lazy-chunk notice only (DECISIONS §20) |
+| `npm run check:privacy` | 0 hits (343 tracked files) |
+| `npm run check:privacy -- --history` | see §5 |
+| `npm run e2e -w @rota/web` | 104/104, Chromium and WebKit |
+
+## 4. Real files: April xlsx, May and June PDFs, through the actual UI (counts only)
+
+Run in Chromium and WebKit, with identical results:
+
+- **Import:**
+  - 30, 31 and 30 days; 150, 155 and 150 Calls;
+  - 5 Slots, 43 Doctors, 5 Units, 13 Attachments (was 7), 0 apply warnings.
+- **Against the reference `realCalls`:**
+
+  | Month | Identical | Spelling variant | Different person | Missing | Extra |
+  |---|---|---|---|---|---|
+  | April | 142 | 8 | 0 | 0 | 0 |
+  | May | 148 | 7 | 0 | 0 | 0 |
+  | June | 141 | 9 | 0 | 0 | 0 |
+
+- **Generate July:** "Best possible", 0 empty Slots, 0 Strict breaks, 15 Soft. 4.1 s in Chromium, 8.7 s in WebKit.
+- **Publish:** the backup is 155 Calls, Revision 0, Draft synced, no Pins (G1, both engines). The badge reads "Published · 1 Oct 2026".
+- **Exports:**
+  - PDF: 1 page, no phone-like strings.
+  - Excel: 0 phone cells.
+  - Page file: no web addresses, and no phones by default.
+- **Excel round trip:** 155 of 155 Calls identical.
+
+## 5. History hygiene
+
+The 018b builder rewrote three of its own commits, b59ebc1, 05a82f0 and 4ab1d30, whose invented test names collided with real ones. The rewritten history is clean, but the discarded commits stayed reachable through git's reflog. So, after merging and confirming every branch was in `phase-1`, the reviewer:
+- removed the agent worktrees and merged branches;
+- expired the reflogs;
+- ran `git gc --prune=now`.
+
+`check:privacy -- --history` is recorded in the tag commit's message.
+
+## 6. Open items for the owner
+
+1. Map the remaining alias Units-table names in the import's Units step, if the full Attachment set matters for the April–June history.
+2. Optional: one manual publish in the Safari app.
+3. Say whether to delete the `/private/tmp` leftovers listed in §1.

@@ -26,14 +26,16 @@ Background every executor should know exists: `CONTEXT.md` (vocabulary), `docs/s
 | 005 | Import Doctors (paste, CSV, Excel), plus shared table reader | P2 | M | 004 | DONE |
 | 006 | Opening Balance step (required but skippable) | P1 | M | 004 | DONE |
 | 007 | Import an existing rota from Excel (parser, review, apply) | P2 | L | 005, 006 | DONE |
-| 008 | Import an existing rota from a text PDF | P2 | M | 007 | TODO |
-| 009 | Monthly inputs: Leave and balances, Day-off Requests, Preferences, Holidays, deadlines | P1 | L | 006 | TODO |
+| 008 | Import an existing rota from a text PDF | P2 | M | 007 | DONE |
+| 009 | Monthly inputs: Leave and balances, Day-off Requests, Preferences, Holidays, deadlines | P1 | L | 006 | DONE |
 | 010 | Rota editor: generate, explanations, live checks, pins, partial regeneration, what-would-it-take | P1 | L | 009 | DONE |
 | 011 | Publish, Revisions, Swaps, Find cover, backup on publish | P1 | M | 010 | DONE (real-Safari sub-gate deferred to final review) |
 | 012 | Exports: PDF in the department's layout, editable Excel, read-only page file | P1 | L | 011, 007 | DONE |
 | 013 | Fairness view (per Grade, bands, Training Year) | P2 | M | 011 | DONE |
 | 014 | Compare a published or imported Rota with the engine's | P2 | M | 013, 008 | DONE |
-| 015 | Phase 1 acceptance: journey test, spec checklist, RTL, privacy and offline checks, README | P1 | M | 001–014 | DONE (gaps G1–G3 documented) |
+| 015 | Phase 1 acceptance: journey test, spec checklist, RTL, privacy and offline checks, README | P1 | M | 001–014 | DONE (gaps G1–G3 resolved by 018/DECISIONS §16–21) |
+| **018** | Close the final review's 45 findings (018a editor/publish, 018b import/exports, 018c inputs/fairness/privacy/offline) | P1 | L | 015 | DONE (reviewer-built, 2026-10-01) |
+| **019** | The Rota design system ("theatre calm"): tokens, shell, Home, grid, stepper, print, error pages | P1 | L | 015 | DONE (reviewer-built, 2026-10-01) |
 
 Status values: TODO | IN PROGRESS | DONE | BLOCKED (with one-line reason) | REJECTED (with one-line rationale)
 

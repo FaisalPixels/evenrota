@@ -71,7 +71,7 @@ Each plan gives a concrete pass or a justified non-applicability for each gate; 
   `text-start`, never `ml-`/`mr-`/`left`/`right`/`text-left`). `npm run lint:rtl -w @rota/web`
   must pass.
 - **Free building blocks only**: open-source packages with MIT, Apache-2.0, BSD, ISC or MPL
-  licences (choose the allowed branch of dual licences). No paid services. **No CDN or network
+  licences (choose the allowed branch of dual licences), or an equally permissive licence recorded in `plans/DECISIONS.md` §19. No paid services. **No CDN or network
   requests at runtime.** New dependencies need a licence note in the report.
 - **No patient data**, ever. Doctors' names, Grades, phone numbers and schedules only.
 - **Test data is made up.** Invented names and phone numbers like `0500000001`. Never commit real

@@ -48,7 +48,7 @@ When a plan conflicts with the spec, the spec wins. When the spec is silent, ask
 ## 2. Non-negotiable constraints (from the product owner)
 
 - **Free only.**
-  - Open-source libraries with MIT, Apache-2.0, BSD, ISC or MPL licences.
+  - Open-source libraries with MIT, Apache-2.0, BSD, ISC or MPL licences, or an equally permissive licence recorded in `plans/DECISIONS.md` (§19).
   - No paid APIs or services, and no LLM or AI features.
   - No runtime network or CDN. That includes PDF.js's worker and fonts: bundle them.
 - **No patient data**, ever. Store only doctors' names, Grades, phone numbers and schedules.
