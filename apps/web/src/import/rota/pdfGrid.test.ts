@@ -220,6 +220,26 @@ describe('itemsToGrid', () => {
     expect(bottom).toEqual([]);
   });
 
+  it('keeps a row with an impossible date as its own row so the parser can drop it with a warning', () => {
+    const items = [
+      item('Date', 32.4, 62.9, 14),
+      item('Day', 83.6, 62.9, 11.8),
+      item('Consultant', 121, 62.9, 31.7),
+      item('30-Apr-26', 24, 84.6, 31.5),
+      item('Caron', 127.7, 84.7, 18.3),
+      item('31-Apr-26', 24, 97.6, 31.5),
+      item('Dalia', 127.7, 97.7, 18.3),
+    ];
+    const { grid } = itemsToGrid(items, 792);
+    expect(grid.slice(1).map((row) => [row[0], row[2]])).toEqual([
+      ['30-Apr-26', 'Caron'],
+      ['31-Apr-26', 'Dalia'],
+    ]);
+    const rota = parseRotaGrid(grid, { top: [], bottom: [] });
+    expect(rota.rows).toEqual([{ date: '2026-04-30', names: ['Caron'] }]);
+    expect(rota.warnings.some((w) => w.includes('31-Apr-26'))).toBe(true);
+  });
+
   it('passes Arabic-digit dates and phones through untouched for the parser to normalise', () => {
     // The gridifier never rewrites cell text: the parser's asciiDigits sees
     // both digit families exactly as the PDF drew them (gate b).

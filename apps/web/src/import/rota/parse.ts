@@ -32,6 +32,8 @@ const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', '
 
 /** Internal marker parseDateCell pushes per ambiguous cell; collapsed to one warning per file. */
 const AMBIGUOUS_DAY_MONTH = 'ambiguous-day-month';
+/** Internal marker prefix parseDateCell pushes per impossible date cell, followed by the cell text. */
+const INVALID_DATE = 'invalid-date:';
 
 function gradeHintOf(header: string): GradeHint {
   const text = header.toLowerCase();
@@ -43,31 +45,78 @@ function gradeHintOf(header: string): GradeHint {
   return 'unknown';
 }
 
-/** Dates the parser accepts, per the plan. Unknown shapes give null. */
-export function parseDateCell(cell: string, warnings: string[]): ISODate | null {
-  const text = asciiDigits(cell.trim());
-  if (!text) return null;
-  if (/^\d{4}-\d{2}-\d{2}$/.test(text)) return text as ISODate;
+interface DateParts {
+  year: number;
+  month: number;
+  day: number;
+  /** D/M/YYYY with both parts at most 12: read as day/month, with a warning. */
+  ambiguous: boolean;
+}
+
+/**
+ * The date SHAPES the parser accepts, per the plan, without judging whether
+ * the day exists: YYYY-MM-DD, an Excel serial, D-Mon-YY / DD-Mon-YYYY and
+ * D/M/YYYY (read as day/month). Unknown shapes give null.
+ */
+function readDateParts(text: string): DateParts | null {
+  const iso = text.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (iso) return { year: Number(iso[1]), month: Number(iso[2]), day: Number(iso[3]), ambiguous: false };
   if (/^\d{4,5}$/.test(text)) {
     const serial = Number(text);
-    if (serial >= 20000 && serial <= 80000) return fromDayNumber(toDayNumber('1899-12-30') + serial);
+    if (serial >= 20000 && serial <= 80000) {
+      const date = fromDayNumber(toDayNumber('1899-12-30') + serial);
+      return { year: Number(date.slice(0, 4)), month: Number(date.slice(5, 7)), day: Number(date.slice(8, 10)), ambiguous: false };
+    }
   }
   const dMonY = text.match(/^(\d{1,2})-([A-Za-z]{3,})-(\d{2}|\d{4})$/);
   if (dMonY) {
     const month = MONTHS.findIndex((m) => m === dMonY[2]!.slice(0, 3).toLowerCase()) + 1;
     if (month > 0) {
       const year = Number(dMonY[3]) < 100 ? 2000 + Number(dMonY[3]) : Number(dMonY[3]);
-      return `${year}-${String(month).padStart(2, '0')}-${String(Number(dMonY[1])).padStart(2, '0')}`;
+      return { year, month, day: Number(dMonY[1]), ambiguous: false };
     }
   }
   const dmy = text.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
   if (dmy) {
     const day = Number(dmy[1]);
     const month = Number(dmy[2]);
-    if (day <= 12 && month <= 12) warnings.push(AMBIGUOUS_DAY_MONTH);
-    return `${dmy[3]}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+    return { year: Number(dmy[3]), month, day, ambiguous: day <= 12 && month <= 12 };
   }
   return null;
+}
+
+/** Whether the day exists: months 1–12, days within the month, 29 February in leap years only. */
+export function isRealDate(year: number, month: number, day: number): boolean {
+  if (!Number.isInteger(year) || month < 1 || month > 12 || day < 1) return false;
+  return day <= new Date(Date.UTC(year, month, 0)).getUTCDate();
+}
+
+/**
+ * Whether a cell is shaped like a date the parser reads, real or not. The PDF
+ * gridifier anchors rows on it, so a row with an impossible date still forms
+ * its own row (and the parser then drops it with a warning) instead of
+ * lending its names to a neighbour.
+ */
+export function looksLikeDateCell(cell: string): boolean {
+  return readDateParts(asciiDigits(cell.trim())) !== null;
+}
+
+/**
+ * Dates the parser accepts, per the plan. Unknown shapes give null; an
+ * impossible day (31/04/2026, month 13, 29 February outside a leap year)
+ * also gives null and records the cell for the file's one warning.
+ */
+export function parseDateCell(cell: string, warnings: string[]): ISODate | null {
+  const text = asciiDigits(cell.trim());
+  if (!text) return null;
+  const parts = readDateParts(text);
+  if (!parts) return null;
+  if (!isRealDate(parts.year, parts.month, parts.day)) {
+    warnings.push(`${INVALID_DATE}${cell.trim()}`);
+    return null;
+  }
+  if (parts.ambiguous) warnings.push(AMBIGUOUS_DAY_MONTH);
+  return `${String(parts.year).padStart(4, '0')}-${String(parts.month).padStart(2, '0')}-${String(parts.day).padStart(2, '0')}`;
 }
 
 /** Rows dated outside the parsed rota's own month (plan 017 F5). */
@@ -330,8 +379,15 @@ export function parseRotaGrid(grid: string[][], extraLines: { top: string[]; bot
   // One generic ambiguous-day/month warning per file, however many cells
   // were ambiguous; the day/month interpretation itself is retained.
   const ambiguous = warnings.filter((warning) => warning === AMBIGUOUS_DAY_MONTH).length;
-  const finalWarnings = warnings.filter((warning) => warning !== AMBIGUOUS_DAY_MONTH);
+  // Impossible dates: one warning per file naming the cells; their rows
+  // were never added.
+  const invalidCells = [...new Set(warnings.filter((warning) => warning.startsWith(INVALID_DATE)).map((warning) => warning.slice(INVALID_DATE.length)))];
+  const finalWarnings = warnings.filter((warning) => warning !== AMBIGUOUS_DAY_MONTH && !warning.startsWith(INVALID_DATE));
   if (ambiguous > 0) finalWarnings.push(t('importRota.warning.ambiguousDate'));
+  if (invalidCells.length > 0) {
+    const shown = invalidCells.slice(0, 5).join(', ');
+    finalWarnings.push(t('importRota.warning.invalidDate', { cells: invalidCells.length > 5 ? `${shown}, …` : shown }));
+  }
 
   return { month, slotColumns, rows, contacts, units, header, signatures, warnings: finalWarnings };
 }

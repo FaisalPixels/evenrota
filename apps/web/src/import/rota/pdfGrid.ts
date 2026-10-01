@@ -16,7 +16,7 @@
  *   pitch; a slash-ending cell continues on the next line;
  * - signature name/title pairs trail below the tables after a blank gap.
  */
-import { parseDateCell } from './parse';
+import { looksLikeDateCell } from './parse';
 
 export interface TextItem {
   text: string;
@@ -152,7 +152,6 @@ export function itemsToGrid(items: TextItem[], pageWidth: number): { grid: strin
   // The signature region trails the tables after a blank gap; its lines hold
   // side cells too, so it must be cut out before the side rows are built.
   // Grouping splits at gaps; only a trailing group with a "Dr" line counts.
-  const anchorWarnings: string[] = [];
   const candidateLines = lines.filter((line) => line.y > yH && line.cells.some((cell) => isMain(cell) || isSide(cell)));
   const pitch = median(
     candidateLines.slice(1).map((line, index) => line.y - candidateLines[index]!.y).filter((delta) => delta > 0),
@@ -169,7 +168,9 @@ export function itemsToGrid(items: TextItem[], pageWidth: number): { grid: strin
   // stay a table row).
   const firstMainIsDate = (line: Line): boolean => {
     const first = line.cells.find(isMain);
-    return first !== undefined && parseDateCell(first.text, anchorWarnings) !== null;
+    // Date-shaped, real or not: an impossible date still owns its row and
+    // the parser drops that row with a warning.
+    return first !== undefined && looksLikeDateCell(first.text);
   };
   const signatureLines =
     lastGroup.some((line) => line.cells.some((cell) => /^dr/i.test(cell.text))) && !lastGroup.some(firstMainIsDate)

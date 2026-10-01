@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Grid } from '../table';
-import { parseRotaGrid } from './parse';
+import { parseDateCell, parseRotaGrid } from './parse';
 
 const EMPTY = '';
 /** A DMC-shaped sheet, structure preserved, all names and numbers made up. */
@@ -199,6 +199,33 @@ describe('parseRotaGrid', () => {
     // The day/month interpretation itself is retained.
     expect(result.rows.map((r) => r.date)).toEqual(['2026-04-03', '2026-05-04', '2026-06-05']);
     expect(result.warnings.filter((w) => /day\/month/i.test(w))).toHaveLength(1);
+  });
+
+  it('rejects impossible calendar dates with one warning and no row, leap years included', () => {
+    const scratch: string[] = [];
+    expect(parseDateCell('31/04/2026', scratch)).toBeNull();
+    expect(parseDateCell('4/13/2026', scratch)).toBeNull();
+    expect(parseDateCell('29/02/2027', scratch)).toBeNull();
+    expect(parseDateCell('2026-02-30', scratch)).toBeNull();
+    expect(parseDateCell('31-Jun-26', scratch)).toBeNull();
+    expect(parseDateCell('0/05/2026', scratch)).toBeNull();
+    // Real days stay valid, including 29 February in a leap year.
+    expect(parseDateCell('29/02/2028', [])).toBe('2028-02-29');
+    expect(parseDateCell('2028-02-29', [])).toBe('2028-02-29');
+    expect(parseDateCell('30-Apr-26', [])).toBe('2026-04-30');
+    expect(parseDateCell('31/12/2026', [])).toBe('2026-12-31');
+
+    const result = parseRotaGrid([
+      ['Date', 'Day', 'Consultant '],
+      ['30/04/2026', 'Thu', 'Dr Test'],
+      ['31/04/2026', 'Fri', 'Dr Other'],
+      ['31-Apr-26', 'Fri', 'Dr Other'],
+    ]);
+    expect(result.rows.map((row) => row.date)).toEqual(['2026-04-30']);
+    const invalid = result.warnings.filter((w) => w.includes('not real calendar dates'));
+    expect(invalid).toHaveLength(1);
+    expect(invalid[0]).toContain('31/04/2026');
+    expect(invalid[0]).toContain('31-Apr-26');
   });
 
   it('reads header lines and signatures from extraLines', () => {
