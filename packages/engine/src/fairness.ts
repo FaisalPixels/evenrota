@@ -6,6 +6,18 @@
  *
  * Three measures: total Calls, weekends worked (a Friday–Saturday Weekend
  * Block is one weekend, not two), and Calls on Holidays.
+ *
+ * A doctor who changed Grade during the Training Year (e.g. promoted from
+ * Junior to Senior) is compared with their current Grade only for their time
+ * in it. Their time in the Grade starts the day after their last
+ * year-to-date Call in a Slot the current Grade cannot fill at all — that
+ * Call was taken in another Grade. Calls and available days before then
+ * belong to the earlier Grade: they count toward neither this Grade's group
+ * total nor the doctor's share of it, so earlier-Grade Calls are never
+ * charged against the new Grade (and a promoted doctor's target is never
+ * pushed below zero by them). A doctor who never held another Grade is
+ * unaffected. Fallback Calls (a Grade later in a Slot's list) are Calls the
+ * current Grade can fill, so they still count.
  */
 import { addDays, datesBetween, type ISODate } from './dates';
 import type { MonthContext } from './context';
@@ -25,6 +37,8 @@ export interface FairnessPlan {
   /** Doctors who could fill at least one Slot this month, grouped by Grade. */
   groups: Map<Id, Doctor[]>;
   prior: Map<Id, Counts>;
+  /** With carry-over on: the first date of each doctor's time in their current Grade this Training Year. */
+  gradeSince: Map<Id, ISODate>;
   /** share[doctorId][measure]: fraction of the group's total that is this doctor's fair share. */
   share: Map<Id, Record<Measure, number>>;
   available: Map<Id, number>;
@@ -72,20 +86,23 @@ export function fairnessPlan(ctx: MonthContext): FairnessPlan {
   const priorDates = carryOver && yearStart < ctx.firstDate ? datesBetween(yearStart, addDays(ctx.firstDate, -1)) : [];
 
   const prior = new Map<Id, Counts>();
+  const gradeSince = new Map<Id, ISODate>();
   for (const d of ctx.doctors) prior.set(d.id, { total: 0, weekend: 0, holiday: 0, bySlot: {} });
   if (carryOver) {
     const inYear = ctx.history.filter((c) => c.date >= yearStart);
-    for (const c of inYear) {
-      const p = prior.get(c.doctorId);
-      if (!p) continue;
-      const m = measuresOf(ctx, c);
-      p.total += m.total;
-      p.holiday += m.holiday;
-      p.bySlot[c.slotId] = (p.bySlot[c.slotId] ?? 0) + 1;
-    }
     for (const d of ctx.doctors) {
+      const own = inYear.filter((c) => c.doctorId === d.id);
+      const since = timeInGradeStart(ctx, d, own, yearStart);
+      gradeSince.set(d.id, since);
+      const counted = own.filter((c) => c.date >= since);
       const p = prior.get(d.id)!;
-      p.weekend += weekendsOf(ctx, inYear.filter((c) => c.doctorId === d.id)).size;
+      for (const c of counted) {
+        const m = measuresOf(ctx, c);
+        p.total += m.total;
+        p.holiday += m.holiday;
+        p.bySlot[c.slotId] = (p.bySlot[c.slotId] ?? 0) + 1;
+      }
+      p.weekend += weekendsOf(ctx, counted).size;
     }
     for (const o of ctx.input.openingTotals ?? []) {
       const p = prior.get(o.doctorId);
@@ -104,6 +121,11 @@ export function fairnessPlan(ctx: MonthContext): FairnessPlan {
   const priorWeekends = groupWeekends(ctx, priorDates);
   const weekendsAvailable = (d: Doctor, runs: ISODate[][]): number =>
     runs.filter((run) => ctx.availableDays(d, run) > 0).length;
+  // Earlier in the year, only the doctor's time in their current Grade counts.
+  const inGrade = (d: Doctor, dates: ISODate[]): ISODate[] => {
+    const since = gradeSince.get(d.id) ?? yearStart;
+    return since <= yearStart ? dates : dates.filter((date) => date >= since);
+  };
 
   for (const members of groups.values()) {
     const avail: Record<Measure, number[]> = { total: [], weekend: [], holiday: [] };
@@ -111,9 +133,10 @@ export function fairnessPlan(ctx: MonthContext): FairnessPlan {
       const factor = limitFactor(ctx, d);
       const days = ctx.availableDays(d, ctx.dates);
       available.set(d.id, days);
-      avail.total.push((days + availableBefore(ctx, d, priorDates)) * factor);
-      avail.weekend.push((weekendsAvailable(d, weekends) + weekendsAvailable(d, priorWeekends)) * factor);
-      avail.holiday.push((ctx.availableDays(d, holidayDates) + availableBefore(ctx, d, priorHoliday)) * factor);
+      const ownPriorWeekends = priorWeekends.map((run) => inGrade(d, run)).filter((run) => run.length > 0);
+      avail.total.push((days + availableBefore(ctx, d, inGrade(d, priorDates))) * factor);
+      avail.weekend.push((weekendsAvailable(d, weekends) + weekendsAvailable(d, ownPriorWeekends)) * factor);
+      avail.holiday.push((ctx.availableDays(d, holidayDates) + availableBefore(ctx, d, inGrade(d, priorHoliday))) * factor);
     }
     const sums: Record<Measure, number> = {
       total: sum(avail.total),
@@ -128,7 +151,24 @@ export function fairnessPlan(ctx: MonthContext): FairnessPlan {
       });
     });
   }
-  return { groups, prior, share, available };
+  return { groups, prior, gradeSince, share, available };
+}
+
+/**
+ * The first date of the doctor's time in their current Grade this Training
+ * Year: the day after their last year-to-date Call in a Slot their Grade
+ * cannot fill at all (so it was taken in another Grade), or the year's start.
+ * See the module comment.
+ */
+function timeInGradeStart(ctx: MonthContext, d: Doctor, own: Call[], yearStart: ISODate): ISODate {
+  let since = yearStart;
+  for (const c of own) {
+    const slot = ctx.slotById.get(c.slotId);
+    if (!slot || ctx.gradeRank(d, slot) >= 0) continue;
+    const next = addDays(c.date, 1);
+    if (next > since) since = next;
+  }
+  return since;
 }
 
 /** Fairness rows for a finished month. */
