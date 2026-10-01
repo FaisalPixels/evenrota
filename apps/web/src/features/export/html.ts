@@ -63,10 +63,12 @@ h2 { font-size: 1.05rem; }
 .revision, .draft-banner { font-size: 0.9rem; }
 .draft-banner { font-weight: 600; }
 #find { margin-block: 0.75rem; padding: 0.4rem; inline-size: min(20rem, 100%); }
-.scroll { overflow-x: auto; border: 1px solid; margin-block-end: 1rem; }
+.scroll { overflow: auto; max-block-size: 80vh; border: 1px solid; margin-block-end: 1rem; }
 table { border-collapse: collapse; font-size: 0.85rem; }
 th, td { border: 1px solid; padding: 0.2rem 0.45rem; text-align: start; white-space: nowrap; }
-thead th { position: sticky; inset-inline-start: 0; background: canvas; }
+thead th { position: sticky; inset-block-start: 0; z-index: 1; background: canvas; }
+tbody th { position: sticky; inset-inline-start: 0; background: canvas; }
+thead th:first-child { inset-inline-start: 0; z-index: 2; }
 .weekend { background: light-dark(#eceff3, #262a31); }
 .holiday { background: light-dark(#fcf3e3, #33302a); }
 mark { background: light-dark(#ffe9a8, #6b5b1e); }
