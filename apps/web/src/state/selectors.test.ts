@@ -96,4 +96,9 @@ describe('monthInput', () => {
     expect(input.history?.map((c) => c.doctorId)).toEqual(['march', 'april-last', 'may-draft']);
     expect(input.department.holidays).toEqual([{ name: 'Good', from: '2026-06-05', to: '2026-06-05' }]);
   });
+
+  it('says which dates the Opening Balance totals cover: up to the day before the first month (plan 018c finding 10)', () => {
+    expect(monthInput({ ...record(), firstMonth: '2026-04' }, '2026-06').openingTotalsThrough).toBe('2026-03-31');
+    expect(monthInput({ ...record(), firstMonth: null }, '2026-06').openingTotalsThrough).toBeUndefined();
+  });
 });

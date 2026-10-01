@@ -14,6 +14,14 @@
  * So year-to-date weekends come out the same with carry-over on (prior +
  * this month) and off (the sum of the months).
  *
+ * The Opening Balance totals ("so far this Training Year") are the doctor's
+ * totals up to `openingTotalsThrough`, the days entered with them included.
+ * The history Calls up to that date are counted one by one, so the totals
+ * add only what those Calls do not already show: for that stretch the year
+ * so far is the larger of the two, never their sum, and each Call counts
+ * once. Totals counted before this Training Year (or before the doctor's
+ * time in their current Grade) do not count at all.
+ *
  * A doctor who changed Grade during the Training Year (e.g. promoted from
  * Junior to Senior) is compared with their current Grade only for their time
  * in it. Their time in the Grade starts the day after their last
@@ -101,11 +109,13 @@ export function fairnessPlan(ctx: MonthContext): FairnessPlan {
   const prior = new Map<Id, Counts>();
   const gradeSince = new Map<Id, ISODate>();
   const earlierWeekends = new Map<Id, Set<ISODate>>();
+  const countedHistory = new Map<Id, Call[]>();
   const inYear = ctx.history.filter((c) => c.date >= yearStart);
   for (const d of ctx.doctors) {
     const own = inYear.filter((c) => c.doctorId === d.id);
     const since = timeInGradeStart(ctx, d, own, yearStart);
     const counted = own.filter((c) => c.date >= since);
+    countedHistory.set(d.id, counted);
     earlierWeekends.set(d.id, weekendsOf(ctx, counted));
     const p: Counts = { total: 0, weekend: 0, holiday: 0, bySlot: {} };
     prior.set(d.id, p);
@@ -120,12 +130,16 @@ export function fairnessPlan(ctx: MonthContext): FairnessPlan {
     p.weekend += earlierWeekends.get(d.id)!.size;
   }
   if (carryOver) {
+    // The Opening Balance totals: see the module comment.
+    const through = ctx.input.openingTotalsThrough ?? addDays(ctx.firstDate, -1);
     for (const o of ctx.input.openingTotals ?? []) {
       const p = prior.get(o.doctorId);
-      if (!p) continue;
-      p.total += o.total;
-      p.weekend += o.weekend;
-      p.holiday += o.holiday;
+      const since = gradeSince.get(o.doctorId);
+      if (!p || since === undefined || since > through) continue;
+      const seen = countsOf(ctx, (countedHistory.get(o.doctorId) ?? []).filter((c) => c.date <= through));
+      p.total += Math.max(0, o.total - seen.total);
+      p.weekend += Math.max(0, o.weekend - seen.weekend);
+      p.holiday += Math.max(0, o.holiday - seen.holiday);
     }
   }
 
@@ -168,6 +182,17 @@ export function fairnessPlan(ctx: MonthContext): FairnessPlan {
     });
   }
   return { groups, prior, gradeSince, earlierWeekends, share, available };
+}
+
+/** Total, weekend and Holiday counts of these Calls (weekends counted per weekend). */
+function countsOf(ctx: MonthContext, calls: Call[]): Record<Measure, number> {
+  const out: Record<Measure, number> = { total: 0, weekend: weekendsOf(ctx, calls).size, holiday: 0 };
+  for (const c of calls) {
+    const m = measuresOf(ctx, c);
+    out.total += m.total;
+    out.holiday += m.holiday;
+  }
+  return out;
 }
 
 /** Weekends worked in `calls`, leaving out any the doctor already worked earlier in the year (see the module comment). */

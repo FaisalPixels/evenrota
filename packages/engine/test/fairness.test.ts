@@ -1,7 +1,8 @@
 /**
- * Year-to-date fairness bookkeeping (plan 018c): what carry-over counts for
- * a doctor who changed Grade, and a Weekend Block that crosses a month
- * boundary.
+ * Year-to-date fairness bookkeeping (plan 018c findings 6, 7 and 10): what
+ * carry-over counts for a doctor who changed Grade, a Weekend Block that
+ * crosses a month boundary, and the Opening Balance totals next to the
+ * Calls entered for the last days before the first month.
  */
 import { describe, expect, it } from 'vitest';
 import { addDays, datesBetween, weekdayOf } from '../src/dates';
@@ -130,5 +131,58 @@ describe('a Weekend Block crossing a month boundary (finding 7)', () => {
     const july = [call('c2', '2026-07-31', 'cons')];
     const r = validateRota({ department: dept, month: '2026-08', history: july, calls: [call('c1', '2026-08-01', 'cons')] });
     expect(row(r.fairness, 'c1').weekend).toBe(1);
+  });
+});
+
+describe('the Opening Balance totals and the last days before the first month (finding 10)', () => {
+  // The Opening Balance: Calls on the last days of March (entered cell by
+  // cell) and each doctor's totals so far this Training Year, which include
+  // those days. Every Call counts once.
+  function opening() {
+    const dept = department({ doctors: juniors(3), slots: [slot('jr', ['junior'])] });
+    dept.rules.fairness.carryOver = true;
+    expect(weekdayOf('2026-03-27')).toBe(5);
+    const history = [call('j1', '2026-03-27', 'jr'), call('j2', '2026-03-28', 'jr'), call('j1', '2026-03-30', 'jr')];
+    const openingTotals = [
+      { doctorId: 'j1', total: 10, weekend: 3, holiday: 0 },
+      { doctorId: 'j2', total: 9, weekend: 2, holiday: 0 },
+    ];
+    return { dept, history, openingTotals, openingTotalsThrough: '2026-03-31' };
+  }
+
+  it('does not count the last-days Calls twice', () => {
+    const { dept, history, openingTotals, openingTotalsThrough } = opening();
+    const r = validateRota({ department: dept, month: '2026-04', history, openingTotals, openingTotalsThrough, calls: [] });
+    expect(row(r.fairness, 'j1')).toMatchObject({ priorTotal: 10, priorWeekend: 3 });
+    expect(row(r.fairness, 'j2')).toMatchObject({ priorTotal: 9, priorWeekend: 2 });
+    // No totals entered: the Calls themselves are the year so far.
+    expect(row(r.fairness, 'j3').priorTotal).toBe(0);
+  });
+
+  it('adds the months scheduled after the Opening Balance on top of the totals', () => {
+    const { dept, history, openingTotals, openingTotalsThrough } = opening();
+    const april = [call('j1', '2026-04-02', 'jr'), call('j1', '2026-04-06', 'jr'), call('j3', '2026-04-04', 'jr')];
+    const r = validateRota({ department: dept, month: '2026-05', history: [...history, ...april], openingTotals, openingTotalsThrough, calls: [] });
+    expect(row(r.fairness, 'j1').priorTotal).toBe(12);
+    expect(row(r.fairness, 'j3').priorTotal).toBe(1);
+  });
+
+  it('never lets the totals count fewer Calls than the entered days show', () => {
+    const { dept, history, openingTotalsThrough } = opening();
+    const r = validateRota({
+      department: dept,
+      month: '2026-04',
+      history,
+      openingTotals: [{ doctorId: 'j1', total: 1, weekend: 0, holiday: 0 }],
+      openingTotalsThrough,
+      calls: [],
+    });
+    expect(row(r.fairness, 'j1')).toMatchObject({ priorTotal: 2, priorWeekend: 1 });
+  });
+
+  it('leaves the totals behind in the next Training Year', () => {
+    const { dept, history, openingTotals, openingTotalsThrough } = opening();
+    const r = validateRota({ department: dept, month: '2026-10', history, openingTotals, openingTotalsThrough, calls: [] });
+    expect(row(r.fairness, 'j1').priorTotal).toBe(0);
   });
 });

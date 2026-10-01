@@ -274,7 +274,16 @@ export interface MonthInput {
   preferences?: Preference[];
   /** Calls before this month, used for the Call Gap, Post-call Days and carry-over. */
   history?: Call[];
+  /** Each doctor's totals so far this Training Year, from the Opening Balance. */
   openingTotals?: OpeningTotals[];
+  /**
+   * The last date `openingTotals` cover: the day before the first month the
+   * department scheduled in the app. The totals already include every
+   * `history` Call up to this date (the last days entered with the Opening
+   * Balance, imported months), so those Calls are counted once — see
+   * fairness.ts. Default: the day before this month.
+   */
+  openingTotalsThrough?: ISODate;
   holidayHistory?: HolidayWorked[];
 }
 

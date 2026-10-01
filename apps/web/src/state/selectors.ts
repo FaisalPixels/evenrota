@@ -3,7 +3,8 @@
  * Calls", how a Revision is labelled, and the engine input for a month.
  * Used by the rota editor, fairness, exports and comparison.
  */
-import type { Call, MonthInput, MonthKey } from '@rota/engine';
+import { addDays } from '@rota/engine';
+import type { Call, ISODate, MonthInput, MonthKey } from '@rota/engine';
 import { t } from '../i18n';
 import { validCalls, validDated, validHolidays, validLeaves, validPreferences } from '../lib/validDates';
 import type { DepartmentRecord, MonthRecord } from './types';
@@ -63,8 +64,19 @@ export function monthInput(r: DepartmentRecord, month: MonthKey): MonthInput {
     preferences: validPreferences(r.preferences).map((p) => stripId(p)),
     history: validCalls([...r.history, ...priorCalls]),
     openingTotals: r.openingTotals,
+    openingTotalsThrough: openingTotalsThrough(r),
     holidayHistory: r.holidayHistory,
   };
+}
+
+/**
+ * The last date the Opening Balance totals cover: the day before the first
+ * month scheduled in the app. The engine counts the history Calls up to it
+ * once, inside the totals (plan 018c finding 10).
+ */
+function openingTotalsThrough(r: DepartmentRecord): ISODate | undefined {
+  if (!r.firstMonth || !/^\d{4}-\d{2}$/.test(r.firstMonth)) return undefined;
+  return addDays(`${r.firstMonth}-01`, -1);
 }
 
 /** Distributes over a union (unlike a plain Omit<T, 'id'>), so a discriminated union such as Preference keeps its per-variant fields. */
