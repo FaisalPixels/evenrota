@@ -15,6 +15,15 @@ The phase 1 prompt (`plans/EXECUTOR-PROMPT.md`) stays as history. Where the two 
   Do not run `sudo` for anything.
 - **The private name mapping:** `packages/engine/test/fixtures/dmc-gs.names.local.ts` is git-ignored and must stay so. The planner copies it into your worktree; `check:privacy` needs it. Never commit it, print it or quote it.
 
+## Where you run (DECISIONS §28)
+
+- **Web plans:** you run as a **cloud agent**. Run every check there: typecheck, unit tests, e2e in Chromium and WebKit, `lint:rtl`, the build, `tokens:check` and axe.
+- **The real DMC files and the private name mapping do not exist in the cloud, and must never be uploaded.** So:
+  - **Gate e:** write the exact real-file steps (commands, the expected counts and how to read them) in your report under "REAL-FILE STEPS FOR THE PLANNER". The planner runs them on the owner's Mac.
+  - **Gate f:** run `npm run check:privacy` as it behaves without the real files, and report its output. The planner runs the full dictionary scan (`check:privacy`, `--ref` for your branch, `--history`) locally before merging.
+  - Never mark gate e or f as passed yourself. Mark them "planner-local".
+- **Apple plans (from 203):** these run on the owner's Mac, because Xcode simulators need macOS. The planner tells you which.
+
 ## Read before you start (once)
 
 1. `plans/PHASE-2-BRIEF.md`: the phase contract, including §4 gates and the Apple gates.

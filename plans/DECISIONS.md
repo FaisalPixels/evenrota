@@ -251,3 +251,16 @@ Entries 22–26 are the owner questions of brief §3.3, asked together on 2026-1
   - the licence is accepted (`sudo xcodebuild -license accept`, which only the owner can run);
   - an iOS 26 or later simulator runtime is installed.
 - **Affected plans:** 203 onwards. Phase 2 (201–202) is not blocked.
+
+## 28. Where builders and tests run (owner decision)
+
+- **Date:** 2026-10-01
+- **Owner's instruction:** "Use cloud agents for testing instead of my hardware."
+- **Questions:** two steps cannot move to the cloud without breaking the real-data rule (master plan §2) or needing hardware the cloud lacks. How should they run?
+  - the real-file gate and the full privacy scan, which need `~/Downloads` and the git-ignored name mapping;
+  - the Apple simulators, which need macOS and Xcode.
+- **Answers:**
+  - **Short local runs.** Cloud builder agents do the building and every other check. Only the gate e real-file counts and the full dictionary `check:privacy` (worktree, `--ref` and `--history`) run on this Mac, briefly, during the planner's spot-check before each merge. Real files, the name mapping and real-derived outputs never leave this Mac.
+  - **This Mac for Apple only.** The phase 3 spike and the Apple gates g–l run on this Mac, because only macOS runs Xcode simulators. Web work and web tests go to the cloud.
+- **Baseline taken locally on `phase-2` before this instruction:** typecheck 0; engine 52/52, web 588/588; `lint:rtl` 0; build 0 (main chunk 378.40 kB); `check:privacy` 0 hits (347 files); `--history` 0 hits; e2e 104/104.
+- **Affected:** `plans/EXECUTOR-PROMPT-P23.md` (gates e and f split between builder and planner), and every plan from 201.
