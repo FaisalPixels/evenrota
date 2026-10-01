@@ -652,7 +652,7 @@ export const en = {
   'inputs.deadlines.dueDate.hint': 'The date by which this Rota must be published.',
   'inputs.deadlines.clear': 'Clear',
   'inputs.deadlines.cap': 'Approved Day-off Requests per doctor per month',
-  'inputs.deadlines.cap.hint': 'Type 0 to approve none.',
+  'inputs.deadlines.cap.hint': 'Type 0 to approve none; leave it empty for no cap.',
   'inputs.deadlines.in': 'in {n} days',
   'inputs.deadlines.today': 'today',
   'inputs.deadlines.passed': '{n} days ago',

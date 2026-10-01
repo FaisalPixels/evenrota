@@ -34,6 +34,12 @@ describe('approvedCount', () => {
 });
 
 describe('canApprove', () => {
+  it('never blocks when the cap is empty (no cap)', () => {
+    const d = { ...dept(), requestCapPerMonth: null };
+    d.dayOffRequests = [request('dr-a', '2026-04-02', 'approved'), request('dr-a', '2026-04-09', 'approved'), request('dr-a', '2026-04-12', 'approved')];
+    expect(canApprove(d, request('dr-a', '2026-04-16'))).toEqual({ ok: true });
+  });
+
   it('blocks the 3rd approval with the default cap of 2', () => {
     const d = dept();
     d.dayOffRequests = [request('dr-a', '2026-04-02', 'approved'), request('dr-a', '2026-04-09', 'approved')];

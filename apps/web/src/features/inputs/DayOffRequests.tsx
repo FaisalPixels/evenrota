@@ -95,7 +95,8 @@ export function DayOffRequests({ record, month }: { record: DepartmentRecord; mo
         t('inputs.requests.capReached', {
           name: doctorName(request.doctorId),
           count: approvedCountSafe(record, request),
-          cap: record.requestCapPerMonth,
+          // Only reached under a cap: canApprove never blocks without one.
+          cap: record.requestCapPerMonth ?? 0,
         }),
       );
       return;

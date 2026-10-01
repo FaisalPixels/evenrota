@@ -78,8 +78,8 @@ export interface DepartmentRecord {
   firstMonth: MonthKey | null;
   leaves: LeaveRecord[];
   dayOffRequests: DayOffRequestRecord[];
-  /** Maximum approved Day-off Requests per doctor per month. Default 2. */
-  requestCapPerMonth: number;
+  /** Maximum approved Day-off Requests per doctor per month. Default 2; null means no cap. */
+  requestCapPerMonth: number | null;
   preferences: PreferenceRecord[];
   /** Calls from before the app was used: the Opening Balance and imported history. */
   history: Call[];

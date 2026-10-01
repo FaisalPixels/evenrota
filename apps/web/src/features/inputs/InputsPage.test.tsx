@@ -165,6 +165,19 @@ describe('Inputs removal and persistence', () => {
     expect(((await screen.findByTestId('request-cap')) as HTMLInputElement).value).toBe('0');
   });
 
+  it('clearing the request cap means no cap, not 0, and survives a reload', async () => {
+    await clickTab('Deadlines');
+    const cap = (await screen.findByTestId('request-cap')) as HTMLInputElement;
+    expect(cap.value).toBe('2');
+    fireEvent.change(cap, { target: { value: '' } });
+    fireEvent.blur(cap);
+    await waitFor(() => expect(storedRecord().requestCapPerMonth).toBeNull());
+    await reload();
+    expect(storedRecord().requestCapPerMonth).toBeNull();
+    await clickTab('Deadlines');
+    expect(((await screen.findByTestId('request-cap')) as HTMLInputElement).value).toBe('');
+  });
+
   it('accepts Arabic-Indic digits in the cap and keeps what was typed on screen', async () => {
     await clickTab('Deadlines');
     const cap = (await screen.findByTestId('request-cap')) as HTMLInputElement;
