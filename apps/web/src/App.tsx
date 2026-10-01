@@ -122,7 +122,7 @@ export function App() {
               {t('backup.none')}
             </span>
           )}
-          <span className="hidden text-sidebar-muted/80 lg:inline">{t('status.local')}</span>
+          <span className="hidden text-sidebar-muted lg:inline">{t('status.local')}</span>
         </div>
       </header>
       <div className="flex min-w-0 flex-col">

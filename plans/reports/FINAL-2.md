@@ -1,6 +1,9 @@
 # FINAL-2: final review, fixes and redesign (2026-10-01)
 
-**Tag:** `phase-1.1` (new). `phase-1-complete` (da62882) is untouched.
+**Tags:**
+- `phase-1.1`: fixes and redesign, fully tested.
+- `phase-1.2`: adds the accessibility colour pass (§6) and is the version to use.
+- `phase-1-complete` (da62882) is untouched.
 
 **Who:** the reviewer (Claude), with the owner's explicit authority to fix and redesign autonomously (DECISIONS §16).
 
@@ -84,7 +87,15 @@ The 018b builder rewrote three of its own commits, b59ebc1, 05a82f0 and 4ab1d30,
 
 `check:privacy -- --history` is recorded in the tag commit's message.
 
-## 6. Open items for the owner
+## 6. Accessibility and right-to-left (after the tag `phase-1.1`)
+
+- **axe-core**, WCAG 2 A and AA, 13 screens × light and dark:
+  - The first run flagged 21 elements: low-contrast muted text and links on tinted fills.
+  - Three token tweaks (light `accent`, `muted`, `ok`) and one class change took it to **0 violations**.
+- **Right-to-left:** with `dir="rtl"` set on the Rota page, the sidebar, the grid, the icons and the month arrows all mirror correctly.
+- Tagged as `phase-1.2`. `phase-1.1` stays where it was.
+
+## 7. Open items for the owner
 
 1. Map the remaining alias Units-table names in the import's Units step, if the full Attachment set matters for the April–June history.
 2. Optional: one manual publish in the Safari app.

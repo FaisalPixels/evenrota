@@ -36,8 +36,8 @@ Phase 1 shipped with default developer styling. Schedulers judge a product by it
 | `canvas` | #f6f5f1 | #0b1012 | page background |
 | `surface` / `surface-2` | #ffffff / #ecebe5 | #121a1c / #1b2629 | cards / quiet fills, weekend rows |
 | `line` | #e2e0d8 | #243236 | borders and dividers |
-| `text` / `muted` | #1a1f1e / #666d6a | #e6eeec / #93a4a0 | ink / secondary text |
-| `accent`, `accent-strong`, `accent-soft`, `on-accent` | teal #0c7a69… | #3cc7ae… | primary actions, focus, selection |
+| `text` / `muted` | #1a1f1e / #5c6360 | #e6eeec / #93a4a0 | ink / secondary text |
+| `accent`, `accent-strong`, `accent-soft`, `on-accent` | teal #0a6c5d… | #3cc7ae… | primary actions, focus, selection |
 | `hard`, `strict`, `soft`, `ok` | status colours | brighter in dark | Rule Strength meaning only |
 | `sidebar`, `sidebar-text`, `sidebar-muted`, `sidebar-accent`, `sidebar-warn` | dark teal shell | darker shell | the app frame only |
 
@@ -90,6 +90,10 @@ Motion:
 - Don't rename text, roles or test ids to restyle; tests depend on them.
 - Status colours carry meaning; never use them for decoration.
 - Every new screen is checked in light mode, dark mode and at phone width (375 px) before merging.
+
+## Accessibility
+
+An axe-core run (WCAG 2 A and AA) over 13 screens (Home, Rota, all six setup steps, Inputs, Fairness, Compare, Settings, not-found), in light and dark, reports **0 violations**. The light accent, muted and ok tokens were darkened slightly to get there: muted text on `surface-2` and teal links on tinted banners now pass 4.5:1. Keep any new token pair at 4.5:1 or above for body text.
 
 ## Verification at build time
 
