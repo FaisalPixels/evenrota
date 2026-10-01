@@ -1,6 +1,26 @@
-/** Throwaway rendered-output smoke for plan 012 (not committed). */
+/**
+ * Rendered-output smoke for plan 012 (committed; part of `npm test`): renders
+ * the 31-day 8-Slot month through the real pdfmake + vendored-font path and
+ * checks it is one real page. It writes nothing on an ordinary run. To keep
+ * the PDFs for inspection, set ROTA_PDF_SMOKE_DIR to an existing directory:
+ *   ROTA_PDF_SMOKE_DIR=/some/dir npx vitest run src/features/export/pdf-render.smoke.test.ts
+ */
 import { writeFileSync } from 'node:fs';
-import { describe, expect, it } from 'vitest';
+import { join } from 'node:path';
+import { describe, expect, it, vi } from 'vitest';
+
+/** Every file this test writes, recorded by the node:fs stand-in below. */
+const writes = vi.hoisted(() => [] as string[]);
+vi.mock('node:fs', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('node:fs')>();
+  return {
+    ...actual,
+    writeFileSync: (...args: Parameters<typeof actual.writeFileSync>) => {
+      writes.push(String(args[0]));
+      return actual.writeFileSync(...args);
+    },
+  };
+});
 import type { Call } from '@rota/engine';
 import { newDepartmentRecord } from '../../state/factory';
 import { buildExportModel } from './model';
@@ -73,8 +93,12 @@ describe('rendered PDF smoke', () => {
       const def = buildPdfDefinition(model);
       const buffer = await pdfMake.createPdf(def).getBuffer();
       const bytes = Buffer.from(buffer as unknown as ArrayBuffer);
-      writeFileSync(`/tmp/pdf-smoke-8slots${draft ? '-draft' : ''}.pdf`, bytes);
+      const evidenceDir = process.env.ROTA_PDF_SMOKE_DIR;
+      if (evidenceDir) writeFileSync(join(evidenceDir, `pdf-smoke-8slots${draft ? '-draft' : ''}.pdf`), bytes);
       expect(bytes.length).toBeGreaterThan(10_000);
+      expect(bytes.toString('latin1').match(/\/Type\s*\/Page[^s]/g) ?? []).toHaveLength(1);
     }
+    // An ordinary test run leaves no files behind.
+    if (!process.env.ROTA_PDF_SMOKE_DIR) expect(writes).toEqual([]);
   });
 });
