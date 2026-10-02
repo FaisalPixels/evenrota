@@ -5,7 +5,8 @@ The phase 1 prompt (`plans/EXECUTOR-PROMPT.md`) stays as history. Where the two 
 ## Where things are
 
 - **Repository:** `/Users/faisal/Rota app` (git). The planner names an isolated worktree for you under `.claude/worktrees/`, already on your branch **`plan/2NN-slug`**, created from **`phase-2`**. Record `BASE=$(git rev-parse HEAD)` first.
-- **Never** commit to or merge into `main` or `phase-1`. **Never push.** Never work directly on `phase-2`.
+- **Never** commit to or merge into `main` or `phase-1`. Never work directly on `phase-2`.
+- **Push only your own plan branch** (`git push -u origin plan/2NN-slug`), and only to the private remote (DECISIONS §29). Never push any other branch or tag. Never force-push, open a pull request or merge.
 - **Git on this Mac:** if `git` fails asking for the Xcode licence, put the Command Line Tools first on your PATH:
 
   ```

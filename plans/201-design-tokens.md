@@ -100,12 +100,21 @@ The new commands added by this plan are `npm run tokens` and `npm run tokens:che
 
 **Verify:** `npm run e2e -w @rota/web -- a11y.spec.ts tokens.spec.ts` passes.
 
-**If axe reports any violation on today's code, STOP to the planner** with rule ids and counts per screen and theme. Do not fix it inside this step.
+**Amendment (2026-10-02, DECISIONS §30).** The first run of this step stopped on 3 light-mode `color-contrast` violations: the `danger` button's `text-hard` on its `bg-hard/10` tint, at 4.45:1, on `?step=people`, `residents` and `slots`. The fix is part of this step:
+
+4. In `apps/web/src/index.css`, change the light `--color-hard` from `#c1352a` to `#b02f27`. Change nothing else.
+5. Re-run `a11y.spec.ts`. It must report 0 violations in light and dark on all 13 screens.
+6. **Only then**, regenerate `e2e/fixtures/token-snapshot.json` with `UPDATE_TOKEN_SNAPSHOT=1`. The snapshot is today's code plus this one fix.
+
+   Prove the fix in the report: with the old value restored, the test fails on those three screens.
+
+**If axe reports any violation other than the three above, STOP to the planner** with rule ids and counts per screen and theme.
 
 ### Step 2: `design/tokens.json`
 
 Use the W3C design-tokens format: every token has a `$value` and a `$type`, grouped as follows.
-- **`color`:** each of the 20 colour tokens, with `light` and `dark` values copied exactly from `index.css`. Also `backdrop` (the dialog backdrop) and `themeColor` (`index.html`).
+- **`color`:** each of the 20 colour tokens, with `light` and `dark` values copied exactly from `index.css` (the light `hard` is `#b02f27`, after step 1). Also `backdrop` (the dialog backdrop) and `themeColor` (`index.html`).
+- **`print`:** `paper` `#ffffff`, `ink` `#000000` and `rule` `#d4d4d4` (DECISIONS §31), emitted as `--color-print-paper`, `--color-print-ink` and `--color-print-rule` and used by the `@media print` rules in `index.css`.
 - **`export`:** every hex literal in `pdf.ts` (6) and `html.ts` (3 `light-dark()` pairs), copied exactly. Afterwards, `grep -E '#[0-9a-fA-F]{6}'` finds none left in either file.
 - **`shadow`:** card and raised, light and dark, as the exact CSS strings.
 - **`font`:** the `sans` and `display` stacks, copied exactly.
@@ -176,7 +185,7 @@ Document:
 ## Done criteria
 
 - `design/tokens.json` exists, and the three generated outputs match it (`npm run tokens:check` exit 0).
-- `index.css` holds no hex colour, except where the plan names one.
+- `index.css` holds no hex colour at all; the print colours are tokens too (DECISIONS §31).
 - `tokens.spec.ts` passes against the step 1 snapshot in light and dark. `git diff` on the snapshot after step 1 is empty.
 - `a11y.spec.ts`: 13 screens × 2 themes, 0 violations.
 - **Mutation proof, kept in the report:**
