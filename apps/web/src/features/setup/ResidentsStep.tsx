@@ -31,8 +31,7 @@ export function ResidentsStep() {
 
   /** The attachment covering today, else the earliest one, else nothing. */
   function currentAttachment(residentId: string): Attachment | undefined {
-    // Today as before plan 206w: the UTC date, not the local one (see plans/reports/206w.md).
-    return currentAttachmentOf(dept!, residentId, new Date().toISOString().slice(0, 10));
+    return currentAttachmentOf(dept!, residentId, webOpDeps.today());
   }
 
   function saveDoctor(doctor: Doctor, attachments: Attachment[]) {
