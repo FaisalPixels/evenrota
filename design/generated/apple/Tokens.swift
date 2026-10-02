@@ -31,4 +31,17 @@ enum Tokens {
     static let xl3: Font.TextStyle = .title
     static let xl4: Font.TextStyle = .largeTitle
   }
+
+  /// Per-doctor and per-department colours as OKLCH lightness and chroma; the hue
+  /// (0–359) comes from the doctor's or department's id.
+  enum Identity {
+    /// Text on it: #ffffff.
+    static let badge: (lightness: Double, chroma: Double) = (0.55, 0.11)
+    /// Text on it: #ffffff.
+    static let avatar: (lightness: Double, chroma: Double) = (0.64, 0.13)
+    /// Decorative: carries no text.
+    static let chip: (lightness: Double, chroma: Double) = (0.64, 0.13)
+    /// Decorative: carries no text.
+    static let dot: (lightness: Double, chroma: Double) = (0.62, 0.13)
+  }
 }

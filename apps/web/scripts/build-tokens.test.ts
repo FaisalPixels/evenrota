@@ -12,7 +12,7 @@ const SCRIPT = fileURLToPath(new URL('./build-tokens.mjs', import.meta.url));
 const REPO = fileURLToPath(new URL('../../..', import.meta.url));
 const CSS = 'apps/web/src/styles/tokens.generated.css';
 
-type Tokens = { color: Record<string, { $value: unknown }> };
+type Tokens = { color: Record<string, { $value: unknown }>; identity: Record<string, { $value: unknown }> };
 
 let root: string;
 
@@ -139,5 +139,27 @@ describe('build-tokens', () => {
     const result = run();
     expect(result.status).toBe(1);
     expect(result.output).toContain('color.sidebar-warn is missing its dark value');
+  });
+
+  it('emits every identity colour into the TS and Tokens.swift (DECISIONS §34)', () => {
+    expect(run().status).toBe(0);
+    const identity = Object.entries(tokens().identity).filter(([name]) => !name.startsWith('$'));
+    expect(identity.map(([name]) => name)).toEqual(['badge', 'avatar', 'chip', 'dot']);
+    const ts = read('apps/web/src/styles/tokens.generated.ts');
+    const swift = read('design/generated/apple/Tokens.swift');
+    for (const [name, token] of identity) {
+      const { l, c, text } = token.$value as { l: number; c: number; text: string | null };
+      expect(ts).toContain(`  ${name}: { l: ${l}, c: ${c}, text: ${text === null ? 'null' : `'${text}'`} },`);
+      expect(swift).toContain(`static let ${name}: (lightness: Double, chroma: Double) = (${l}, ${c})`);
+    }
+  });
+
+  it('an identity colour without a lightness is an error naming the token', () => {
+    const json = tokens();
+    json.identity.badge = { $value: { c: 0.11, text: '#ffffff' } };
+    writeFileSync(join(root, 'design/tokens.json'), JSON.stringify(json));
+    const result = run();
+    expect(result.status).toBe(1);
+    expect(result.output).toContain('identity.badge needs a lightness l between 0 and 1');
   });
 });

@@ -5,7 +5,8 @@ import type { ISODate } from '@rota/engine';
 import { t } from '../i18n';
 import { latestCalls } from '../state/selectors';
 import type { DepartmentRecord } from '../state/types';
-import { doctorColor } from './doctorColor';
+import { IDENTITY } from '../styles/tokens.generated';
+import { identityColor } from './doctorColor';
 
 /** Today on the Scheduler's own clock. */
 function today(): ISODate {
@@ -60,8 +61,11 @@ export function OnCallToday({ record, date = today() }: { record: DepartmentReco
             <li key={slot.id} className="flex items-center gap-3 rounded-xl border border-line bg-canvas/60 px-3 py-2.5">
               <span
                 aria-hidden="true"
-                className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-xs font-bold text-white"
-                style={{ backgroundColor: call ? doctorColor(call.doctorId) : 'var(--color-hard)' }}
+                className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-xs font-bold"
+                style={{
+                  backgroundColor: call ? identityColor('avatar', call.doctorId) : 'var(--color-hard)',
+                  color: IDENTITY.avatar.text ?? undefined,
+                }}
               >
                 {(doctor?.name ?? '?').slice(0, 2).toUpperCase()}
               </span>

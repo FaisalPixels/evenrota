@@ -9,7 +9,8 @@ import { defaultDepartmentRecordFields } from '../state/factory';
 import { useAppStore } from '../state/store';
 import type { DepartmentRecord } from '../state/types';
 import { Badge, Button, Card, Dialog, EmptyState, Field, Select } from '../ui';
-import { doctorHue } from '../components/doctorColor';
+import { identityColor } from '../components/doctorColor';
+import { IDENTITY } from '../styles/tokens.generated';
 import { OnCallToday } from '../components/OnCallToday';
 
 const PRESET_OPTIONS = [
@@ -239,7 +240,6 @@ function DepartmentCard({
   onDelete(): void;
 }) {
   const dept = record.department;
-  const hue = doctorHue(dept.id);
   const initials = dept.name
     .split(/\s+/)
     .filter(Boolean)
@@ -251,8 +251,8 @@ function DepartmentCard({
       <div className="flex items-start gap-3">
         <span
           aria-hidden="true"
-          className="grid h-11 w-11 shrink-0 place-items-center rounded-xl text-sm font-bold text-white"
-          style={{ backgroundColor: `oklch(0.55 0.11 ${hue})` }}
+          className="grid h-11 w-11 shrink-0 place-items-center rounded-xl text-sm font-bold"
+          style={{ backgroundColor: identityColor('badge', dept.id), color: IDENTITY.badge.text ?? undefined }}
         >
           {initials}
         </span>
@@ -326,7 +326,7 @@ function MiniRota() {
                   className="flex items-center gap-1.5 rounded-md border border-line bg-surface px-1.5 py-1.5 text-[11px] font-semibold"
                   style={{ animationDelay: `${(i * 3 + j) * 40}ms` }}
                 >
-                  <span className="h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: `oklch(0.62 0.13 ${doctorHue(who)})` }} />
+                  <span className="h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: identityColor('dot', who) }} />
                   {who}
                 </span>
               ))}

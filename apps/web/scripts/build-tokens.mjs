@@ -5,7 +5,8 @@
  * type-scale value, and writes:
  *
  * - apps/web/src/styles/tokens.generated.css (the web's CSS variables);
- * - apps/web/src/styles/tokens.generated.ts (the export palettes and THEME_COLOR);
+ * - apps/web/src/styles/tokens.generated.ts (the export palettes, THEME_COLOR and
+ *   the per-doctor and per-department IDENTITY colours);
  * - design/generated/apple/ (the colour catalogue and Tokens.swift, for plan 204);
  * - the theme-color value in apps/web/index.html, rewritten in place between
  *   its two marker comments (HTML cannot import a token).
@@ -82,6 +83,24 @@ function colourTokens(tokens) {
       .filter(([, token]) => typeof token?.$value === 'string')
       .map(([name, token]) => ({ name, value: single(`color.${name}`, token) })),
   };
+}
+
+/**
+ * The per-doctor and per-department colours: oklch(l c hue) with the hue taken
+ * from an id, plus the colour of any text drawn on them (null for none).
+ * @returns {{ name: string, l: number, c: number, text: string | null }[]}
+ */
+function identityTokens(tokens) {
+  return entries('identity', tokens.identity).map(([name, token]) => {
+    const path = `identity.${name}`;
+    const value = token?.$value;
+    if (value === null || typeof value !== 'object') fail(`${path} must have an { l, c, text } $value`);
+    const { l, c, text } = value;
+    if (typeof l !== 'number' || l <= 0 || l >= 1) fail(`${path} needs a lightness l between 0 and 1`);
+    if (typeof c !== 'number' || c < 0 || c > 0.4) fail(`${path} needs a chroma c between 0 and 0.4`);
+    if (text !== null && !/^#[0-9a-f]{6}$/i.test(text)) fail(`${path} needs a #rrggbb text colour, or null for none`);
+    return { name, l, c, text };
+  });
 }
 
 /** @param {{ keyframes: string, duration: string, easing: string, iteration?: string, fillMode?: string }} m */
@@ -188,6 +207,7 @@ function buildTs(tokens) {
   if (!themeColor) fail('color.themeColor is missing');
   const pdfTokens = entries('export.pdf', tokens.export?.pdf);
   const htmlTokens = entries('export.html', tokens.export?.html);
+  const identity = identityTokens(tokens);
   const keys = (list) => list.map(([name]) => `'${name}'`).join(' | ');
   const pdf = pdfTokens.map(([name, token]) => `  ${name}: '${single(`export.pdf.${name}`, token)}',`);
   const html = htmlTokens.map(([name, token]) => {
@@ -207,6 +227,15 @@ ${pdf.join('\n')}
 /** The HTML page file's light-dark() pairs (features/export/html.ts). */
 export const HTML_PAGE_COLOURS: Readonly<Record<${keys(htmlTokens)}, { readonly light: string; readonly dark: string }>> = {
 ${html.join('\n')}
+};
+
+/**
+ * The per-doctor and per-department colours (components/doctorColor.ts):
+ * oklch(l c hue), the hue from doctorHue(id). text is the colour of the text
+ * drawn on it, or null for a decorative dot that carries none.
+ */
+export const IDENTITY: Readonly<Record<${identity.map((i) => `'${i.name}'`).join(' | ')}, { readonly l: number; readonly c: number; readonly text: string | null }>> = {
+${identity.map((i) => `  ${i.name}: { l: ${i.l}, c: ${i.c}, text: ${i.text === null ? 'null' : `'${i.text}'`} },`).join('\n')}
 };
 `;
 }
@@ -240,6 +269,10 @@ function buildApple(tokens) {
     if (typeof style !== 'string' || style === '') fail(`typeScale.${step} is missing its appleTextStyle`);
     return `    static let ${swiftStep(step)}: Font.TextStyle = .${style}`;
   });
+  const identity = identityTokens(tokens).flatMap((i) => [
+    `    /// ${i.text === null ? 'Decorative: carries no text.' : `Text on it: ${i.text}.`}`,
+    `    static let ${i.name}: (lightness: Double, chroma: Double) = (${i.l}, ${i.c})`,
+  ]);
   files['Tokens.swift'] = `// ${HEADER}
 
 import SwiftUI
@@ -258,6 +291,12 @@ ${radius.join('\n')}
   /// The web type scale (\`--text-xs\` to \`--text-4xl\`) as Dynamic Type text styles.
   enum TextStyle {
 ${textStyles.join('\n')}
+  }
+
+  /// Per-doctor and per-department colours as OKLCH lightness and chroma; the hue
+  /// (0–359) comes from the doctor's or department's id.
+  enum Identity {
+${identity.join('\n')}
   }
 }
 `;
