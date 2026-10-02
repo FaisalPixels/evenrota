@@ -420,3 +420,10 @@ Entries 22–26 are the owner questions of brief §3.3, asked together on 2026-1
 - **The iPad Air 11-inch (M3)** is accepted for iOS 26.0 test runs. The M4 needs 26.3+, and 26.0 is the minimum (§24). There is no further runtime download.
 - **Gate k** (airplane mode) is accepted as the no-network substitute on simulators (0 Internet sockets, scheme-only log), as for 203.
 - **iPad landscape is not yet proven:** 204's landscape screenshots show about 720 px of black columns. Plan 205's first step must prove the landscape geometry with assertions (window wider than tall, cards inside the window) and fix the layout if needed. Recorded in `plans/reports/204.md`.
+
+## 43. Plan 205 merged: two accepted simulator limits (planner decision)
+
+- **Date:** 2026-10-02
+- **The two-window UI test on the iPad Air (M4), iOS 27.0 simulator is skipped.** The simulator's `backboardd` aborts in Metal texture validation when a second scene opens (9 of 11 runs). It passes on the iPad Air (M3), iOS 26.0, and the store's conflict logic has unit tests on every device. **Recheck:** on a real iPad, or a later iOS 27 simulator, before the final checkpoint.
+- **An intermittent accessibility audit on the debug engine-check screen** (iOS 27; it named an element that had vanished) stopped after the screen began sharing the app's single engine. The audit re-runs only when an element has vanished, and excuses nothing on its last run. Watched at checkpoint 2.
+- **Step 0 (§42) is resolved:** iPad landscape is correct (window 1180×820 points; every card inside it). The black columns came from `app.screenshot()`. UI tests now use `XCUIScreen.main.screenshot()`.
