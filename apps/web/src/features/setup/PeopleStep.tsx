@@ -6,7 +6,8 @@ import { useDepartmentEditor } from './useDepartment';
 import { unitLabel, unitLabelPlural, weekdayShortLabel } from './labels';
 import { DoctorForm } from './DoctorForm';
 import { DoctorDeleteDialog } from './DoctorDeleteDialog';
-import { departmentWithoutDoctor } from './departmentWithoutDoctor';
+import { addUnit as addUnitOp, deleteDoctor, removeUnit, renameUnit, upsertDoctor } from './ops';
+import { webOpDeps } from './opDeps';
 import { ImportDoctorsDialog } from '../import-doctors/ImportDoctorsDialog';
 
 /** "Mon PM" — a clinic's weekday and part. */
@@ -20,7 +21,7 @@ function clinicText(clinic: { weekday: Weekday; part: 'am' | 'pm' }): string {
  * Sessions.
  */
 export function PeopleStep() {
-  const { record, dept, update } = useDepartmentEditor();
+  const { record, dept, updateRecord } = useDepartmentEditor();
   const [editing, setEditing] = useState<Doctor | null>(null);
   const [formOpen, setFormOpen] = useState(false);
   const [deleting, setDeleting] = useState<Doctor | null>(null);
@@ -39,24 +40,18 @@ export function PeopleStep() {
   const doctors = dept.doctors.filter((doc) => nonResidentGradesIds.has(doc.gradeId) || !gradeIds.has(doc.gradeId));
 
   function addUnit() {
-    update((d) => ({ ...d, units: [...d.units, { id: crypto.randomUUID(), name: `${unitWord} ${d.units.length + 1}` }] }));
+    updateRecord((r) => addUnitOp(r, {}, webOpDeps));
   }
 
   function removeUnitConfirmed() {
     if (!unitToRemove) return;
-    update((d) => ({
-      ...d,
-      units: d.units.filter((u) => u.id !== unitToRemove.id),
-      doctors: d.doctors.map((doc) => (doc.unitId === unitToRemove.id ? { ...doc, unitId: undefined } : doc)),
-    }));
+    const unitId = unitToRemove.id;
+    updateRecord((r) => removeUnit(r, { unitId }, webOpDeps));
     setUnitToRemove(null);
   }
 
   function saveDoctor(doctor: Doctor) {
-    update((d) => ({
-      ...d,
-      doctors: d.doctors.some((doc) => doc.id === doctor.id) ? d.doctors.map((doc) => (doc.id === doctor.id ? doctor : doc)) : [...d.doctors, doctor],
-    }));
+    updateRecord((r) => upsertDoctor(r, { doctor }, webOpDeps));
     setFormOpen(false);
     setEditing(null);
   }
@@ -64,7 +59,7 @@ export function PeopleStep() {
   function deleteDoctorConfirmed() {
     if (!deleting) return;
     const id = deleting.id;
-    update((d) => departmentWithoutDoctor(d, id));
+    updateRecord((r) => deleteDoctor(r, { doctorId: id }, webOpDeps));
   }
 
   function doctorName(id: string): string {
@@ -83,9 +78,7 @@ export function PeopleStep() {
                 label={unitWord}
                 value={unit.name}
                 className="w-56"
-                onChange={(e) =>
-                  update((d) => ({ ...d, units: d.units.map((u) => (u.id === unit.id ? { ...u, name: e.target.value } : u)) }))
-                }
+                onChange={(e) => updateRecord((r) => renameUnit(r, { unitId: unit.id, name: e.target.value }, webOpDeps))}
               />
               <Button variant="danger" onClick={() => setUnitToRemove(unit)}>
                 {t('setup.people.removeUnit')}

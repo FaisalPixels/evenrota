@@ -3,7 +3,16 @@ import { genericPreset, saudiScfhsPreset } from '@rota/engine';
 import { newDepartmentRecord } from '../../state/factory';
 import type { DepartmentRecord } from '../../state/types';
 import type { OpDeps } from './ops';
+import type { SessionDraft } from './ops';
 import {
+  addUnit,
+  currentAttachment,
+  deleteDoctor,
+  doctorFromForm,
+  removeUnit,
+  renameUnit,
+  upsertDoctor,
+  upsertResident,
   addGrade,
   gradeUsers,
   newGradeId,
@@ -142,5 +151,207 @@ describe('Department step operations', () => {
     const g = reapplyPreset({ ...generic(), department: { ...generic().department, academicDay: { weekday: 1, start: '12:00', end: '15:00' } } }, {}, deps);
     expect(g.department.academicDay).toBe(genericPreset().academicDay);
     expect(JSON.parse(JSON.stringify(g.department))).not.toHaveProperty('academicDay');
+  });
+});
+
+function emptySessions(): SessionDraft {
+  return { orWeekdays: [], orDates: [], orCancelled: [], clinics: [], clinicDates: [], clinicCancelled: [] };
+}
+
+function form(overrides: Partial<Parameters<typeof doctorFromForm>[0]> = {}): Parameters<typeof doctorFromForm>[0] {
+  return {
+    initial: null,
+    resident: false,
+    name: 'Dr New',
+    gradeId: 'attending',
+    unitId: '',
+    phone: '',
+    activeFrom: '',
+    activeTo: '',
+    trainingLevel: '',
+    sessions: emptySessions(),
+    maxCalls: '',
+    maxWeekends: '',
+    blockedWeekdays: [],
+    excludedSlotIds: [],
+    attachments: [],
+    ...overrides,
+  };
+}
+
+describe('Units and doctors operations', () => {
+  it('addUnit names the Unit with the unit word and position; renameUnit renames it', () => {
+    const deps = fakeDeps();
+    let r: DepartmentRecord = frozen({ ...generic(), unitLabel: 'Team' });
+    r = addUnit(r, {}, deps);
+    r = addUnit(r, {}, deps);
+    expect(r.department.units).toEqual([{ id: 'id-1', name: 'Team 1' }, { id: 'id-2', name: 'Team 2' }]);
+    r = renameUnit(r, { unitId: 'id-1', name: 'فريق ٣' }, deps);
+    expect(r.department.units[0]).toEqual({ id: 'id-1', name: 'فريق ٣' });
+  });
+
+  it('gate a: removeUnit clears that Unit from its doctors, down to zero Units', () => {
+    const deps = fakeDeps();
+    const base = generic();
+    const before = frozen({
+      ...base,
+      department: {
+        ...base.department,
+        units: [{ id: 'u-1', name: 'Unit 1' }, { id: 'u-2', name: 'Unit 2' }],
+        doctors: [
+          { id: 'dr-1', name: 'Dr One', gradeId: 'attending', unitId: 'u-1', phone: '0500000001' },
+          { id: 'dr-2', name: 'Dr Two', gradeId: 'attending', unitId: 'u-2' },
+        ],
+      },
+    });
+    const one = removeUnit(before, { unitId: 'u-1' }, deps);
+    expect(one.department.units).toEqual([{ id: 'u-2', name: 'Unit 2' }]);
+    expect(JSON.stringify(one.department.doctors[0])).toBe('{"id":"dr-1","name":"Dr One","gradeId":"attending","phone":"0500000001"}');
+    expect(one.department.doctors[1]).toBe(before.department.doctors[1]);
+    const zero = removeUnit(one, { unitId: 'u-2' }, deps);
+    expect(zero.department.units).toEqual([]);
+    expect(zero.department.doctors.every((doc) => doc.unitId === undefined)).toBe(true);
+  });
+
+  it('upsertDoctor appends a new doctor and replaces one in place', () => {
+    const deps = fakeDeps();
+    const before = frozen(generic());
+    const added = upsertDoctor(before, { doctor: { id: 'dr-1', name: 'Dr One', gradeId: 'attending' } }, deps);
+    const again = upsertDoctor(added, { doctor: { id: 'dr-2', name: 'Dr Two', gradeId: 'attending' } }, deps);
+    const replaced = upsertDoctor(again, { doctor: { id: 'dr-1', name: 'Dr Uno', gradeId: 'attending' } }, deps);
+    expect(replaced.department.doctors.map((d) => d.name)).toEqual(['Dr Uno', 'Dr Two']);
+  });
+
+  it('upsertResident replaces only that resident\'s Attachments; gate a: down to zero', () => {
+    const deps = fakeDeps();
+    const base = generic();
+    const before = frozen({
+      ...base,
+      department: {
+        ...base.department,
+        doctors: [{ id: 'dr-r', name: 'Res', gradeId: 'junior' }, { id: 'dr-o', name: 'Other', gradeId: 'junior' }],
+        attachments: [
+          { residentId: 'dr-r', consultantId: 'dr-c', from: '2026-04-01', to: '2026-04-30' },
+          { residentId: 'dr-o', consultantId: 'dr-c', from: '2026-04-01', to: '2026-04-30' },
+        ],
+      },
+    });
+    const next = { residentId: 'dr-r', consultantId: 'dr-c', from: '2026-05-01', to: '2026-05-31' };
+    const r = upsertResident(before, { doctor: { id: 'dr-r', name: 'Res', gradeId: 'junior', trainingLevel: 2 }, attachments: [next] }, deps);
+    expect(r.department.attachments).toEqual([before.department.attachments[1], next]);
+    const none = upsertResident(r, { doctor: { id: 'dr-r', name: 'Res', gradeId: 'junior' }, attachments: [] }, deps);
+    expect(none.department.attachments).toEqual([before.department.attachments[1]]);
+    expect(Object.keys(none.department.doctors[0]!)).toEqual(['id', 'name', 'gradeId']);
+  });
+
+  it('gate a: deleteDoctor drops the doctor, their Attachments and Academic Day entries, down to zero doctors', () => {
+    const deps = fakeDeps();
+    const base = saudi();
+    const before = frozen({
+      ...base,
+      department: {
+        ...base.department,
+        doctors: [{ id: 'dr-c', name: 'Dr C', gradeId: 'consultant' }, { id: 'dr-r', name: 'Dr R', gradeId: 'junior' }],
+        attachments: [{ residentId: 'dr-r', consultantId: 'dr-c', from: '2026-04-01', to: '2026-04-30' }],
+        academicDay: { ...base.department.academicDay!, alsoReleased: ['dr-c'], notReleased: ['dr-r'] },
+      },
+    });
+    const one = deleteDoctor(before, { doctorId: 'dr-c' }, deps);
+    expect(one.department.doctors.map((d) => d.id)).toEqual(['dr-r']);
+    expect(one.department.attachments).toEqual([]);
+    expect(one.department.academicDay!.alsoReleased).toEqual([]);
+    const zero = deleteDoctor(one, { doctorId: 'dr-r' }, deps);
+    expect(zero.department.doctors).toEqual([]);
+    expect(zero.department.academicDay!.notReleased).toEqual([]);
+  });
+
+  it('currentAttachment: the one covering today, else the earliest, else nothing', () => {
+    const dept = {
+      ...generic().department,
+      attachments: [
+        { residentId: 'r', consultantId: 'c2', from: '2026-07-01', to: '2026-07-31' },
+        { residentId: 'r', consultantId: 'c1', from: '2026-06-01', to: '2026-06-30' },
+        { residentId: 'r', consultantId: 'c3', from: '2026-04-01', to: '2026-04-30' },
+      ],
+    };
+    expect(currentAttachment(dept, 'r', '2026-04-30')!.consultantId).toBe('c3');
+    expect(currentAttachment(dept, 'r', '2026-05-01')!.consultantId).toBe('c3');
+    expect(currentAttachment({ ...dept, attachments: dept.attachments.slice(0, 2) }, 'r', '2026-05-01')!.consultantId).toBe('c1');
+    expect(currentAttachment(dept, 'nobody', '2026-05-01')).toBeUndefined();
+  });
+});
+
+describe('doctorFromForm', () => {
+  it('needs a name, then a Grade', () => {
+    const deps = fakeDeps();
+    expect(doctorFromForm(form({ name: '   ', gradeId: '' }), deps)).toEqual({ ok: false, error: 'nameRequired' });
+    expect(doctorFromForm(form({ gradeId: '' }), deps)).toEqual({ ok: false, error: 'gradeRequired' });
+    expect(deps.issued).toEqual([]);
+  });
+
+  it('gate b: keeps Arabic names and both Arabic digit families, trimmed, with exact key order', () => {
+    const deps = fakeDeps();
+    const result = doctorFromForm(
+      form({ name: '  د. سارة ٠١٢ ۴۵۶  ', unitId: 'u-1', phone: ' ٠٥٠٠٠٠٠٠٠١ ', activeFrom: '2026-05-01', maxCalls: '3', excludedSlotIds: ['s-1'], sessions: { ...emptySessions(), orWeekdays: [0] } }),
+      deps,
+    );
+    if (!result.ok) throw new Error('expected ok');
+    expect(JSON.stringify(result.doctor)).toBe(
+      '{"id":"id-1","name":"د. سارة ٠١٢ ۴۵۶","gradeId":"attending","unitId":"u-1","phone":"٠٥٠٠٠٠٠٠٠١","activeFrom":"2026-05-01","sessions":{"orWeekdays":[0]},"exception":{"maxCallsPerMonth":3,"excludedSlotIds":["s-1"]}}',
+    );
+    expect(result.attachments).toEqual([]);
+  });
+
+  it('gate a: emptying every field on an edit omits them all from the JSON', () => {
+    const deps = fakeDeps();
+    const initial = {
+      id: 'dr-1',
+      name: 'Dr One',
+      gradeId: 'attending',
+      unitId: 'u-1',
+      phone: '0500000001',
+      activeFrom: '2026-01-01',
+      activeTo: '2026-12-31',
+      sessions: { orWeekdays: [1 as const] },
+      exception: { maxCallsPerMonth: 3, maxWeekendsPerMonth: 1 },
+    };
+    const result = doctorFromForm(form({ initial, name: 'Dr One', maxCalls: '0' }), deps);
+    if (!result.ok) throw new Error('expected ok');
+    // A typed 0 is not blank: the zero limit stays, everything else is omitted.
+    expect(JSON.stringify(result.doctor)).toBe('{"id":"dr-1","name":"Dr One","gradeId":"attending","exception":{"maxCallsPerMonth":0}}');
+    const cleared = doctorFromForm(form({ initial, name: 'Dr One' }), deps);
+    if (!cleared.ok) throw new Error('expected ok');
+    expect(JSON.stringify(cleared.doctor)).toBe('{"id":"dr-1","name":"Dr One","gradeId":"attending"}');
+    expect(deps.issued).toEqual([]);
+  });
+
+  it('residents: Training Level only for residents, blank level written as undefined, complete Attachments only', () => {
+    const deps = fakeDeps();
+    const resident = doctorFromForm(
+      form({
+        resident: true,
+        gradeId: 'junior',
+        trainingLevel: '2',
+        attachments: [
+          { consultantId: 'dr-c', from: '2026-04-01', to: '2026-04-30' },
+          { consultantId: '', from: '2026-05-01', to: '2026-05-31' },
+          { consultantId: 'dr-c', from: '', to: '2026-05-31' },
+        ],
+      }),
+      deps,
+    );
+    if (!resident.ok) throw new Error('expected ok');
+    expect(resident.doctor.trainingLevel).toBe(2);
+    expect(resident.attachments).toEqual([{ residentId: 'id-1', consultantId: 'dr-c', from: '2026-04-01', to: '2026-04-30' }]);
+
+    const blank = doctorFromForm(form({ resident: true, initial: resident.doctor, name: 'Dr New', gradeId: 'junior' }), deps);
+    if (!blank.ok) throw new Error('expected ok');
+    expect('trainingLevel' in blank.doctor).toBe(true);
+    expect(JSON.stringify(blank.doctor)).toBe('{"id":"id-1","name":"Dr New","gradeId":"junior"}');
+
+    const consultant = doctorFromForm(form({ trainingLevel: '3', attachments: [{ consultantId: 'x', from: 'a', to: 'b' }] }), deps);
+    if (!consultant.ok) throw new Error('expected ok');
+    expect('trainingLevel' in consultant.doctor).toBe(false);
+    expect(consultant.attachments).toEqual([]);
   });
 });

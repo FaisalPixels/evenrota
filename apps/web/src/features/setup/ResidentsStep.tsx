@@ -7,7 +7,8 @@ import { unitLabel } from './labels';
 import { dateRange } from './dates';
 import { DoctorForm } from './DoctorForm';
 import { DoctorDeleteDialog } from './DoctorDeleteDialog';
-import { departmentWithoutDoctor } from './departmentWithoutDoctor';
+import { currentAttachment as currentAttachmentOf, deleteDoctor, upsertResident } from './ops';
+import { webOpDeps } from './opDeps';
 import { ImportDoctorsDialog } from '../import-doctors/ImportDoctorsDialog';
 
 /**
@@ -15,7 +16,7 @@ import { ImportDoctorsDialog } from '../import-doctors/ImportDoctorsDialog';
  * Attachment to a consultant, whose OR Days and OPD Sessions they inherit.
  */
 export function ResidentsStep() {
-  const { record, dept, update } = useDepartmentEditor();
+  const { record, dept, updateRecord } = useDepartmentEditor();
   const [editing, setEditing] = useState<Doctor | null>(null);
   const [formOpen, setFormOpen] = useState(false);
   const [deleting, setDeleting] = useState<Doctor | null>(null);
@@ -30,17 +31,12 @@ export function ResidentsStep() {
 
   /** The attachment covering today, else the earliest one, else nothing. */
   function currentAttachment(residentId: string): Attachment | undefined {
-    const own = dept!.attachments.filter((a) => a.residentId === residentId);
-    const today = new Date().toISOString().slice(0, 10);
-    return own.find((a) => a.from <= today && today <= a.to) ?? [...own].sort((a, b) => (a.from < b.from ? -1 : 1))[0];
+    // Today as before plan 206w: the UTC date, not the local one (see plans/reports/206w.md).
+    return currentAttachmentOf(dept!, residentId, new Date().toISOString().slice(0, 10));
   }
 
   function saveDoctor(doctor: Doctor, attachments: Attachment[]) {
-    update((d) => ({
-      ...d,
-      doctors: d.doctors.some((doc) => doc.id === doctor.id) ? d.doctors.map((doc) => (doc.id === doctor.id ? doctor : doc)) : [...d.doctors, doctor],
-      attachments: [...d.attachments.filter((a) => a.residentId !== doctor.id), ...attachments],
-    }));
+    updateRecord((r) => upsertResident(r, { doctor, attachments }, webOpDeps));
     setFormOpen(false);
     setEditing(null);
   }
@@ -48,7 +44,7 @@ export function ResidentsStep() {
   function deleteDoctorConfirmed() {
     if (!deleting) return;
     const id = deleting.id;
-    update((d) => departmentWithoutDoctor(d, id));
+    updateRecord((r) => deleteDoctor(r, { doctorId: id }, webOpDeps));
   }
 
   function doctorName(id: string): string {
