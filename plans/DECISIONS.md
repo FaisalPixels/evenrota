@@ -447,3 +447,19 @@ Entries 22–26 are the owner questions of brief §3.3, asked together on 2026-1
 - **Evidence:** the main chunk is 379.13 → 382.39 kB (+3.26 kB raw, +0.67 kB gzip); the selectors chunk +1.11 kB (the sample department moved there). By source map: `ops.ts` +9.9 kB, `apply.ts` +0.6 kB, components −6.4 kB, `sample.ts` moved.
 - **Decision:** **accept.** The ±2 kB budget in plan 206w was the planner's own estimate. The growth is the structural cost of operations that both the web and the Apple core call (§44), and it is small at gzip. No lazy-route change: that would change behaviour.
 - **Follow-up:** plan 206x fixes the two pre-existing defects 206w found (the UTC "today" for the current Attachment; case-variant duplicate Units on import).
+
+## 46. Plan 206x's STOP: the Unit-name key (planner decision; the planner's plan was wrong)
+
+- **Date:** 2026-10-02
+- **Evidence (builder):** plan 206x step 2 told the builder to group new Unit names by `nameKey`. `nameKey` keeps letters only: "Unit 1" and "Unit 2" both become `unit`, and so do "وحدة ١" and "وحدة ٢". An import listing both would make one Unit and merge their doctors, which is silent data loss. The repository already rejects `nameKey` for Slots for this reason (`import/rota/apply.ts:149`).
+- **Decision:** use the builder's validated key:
+
+  `unitNameKey(name) = asciiDigits(name).trim().replace(/\s+/g, ' ').toLowerCase()`
+
+  It ignores spacing, case and digit form, and keeps digits and punctuation.
+  1. New Units in `applyDoctorImport` group by `unitNameKey`.
+  2. **Widened on purpose:** the doctor import's matching of *existing* Units (`buildRows`, today `toLowerCase()`) uses the same key, so "UNIT  old" matches "Unit Old". Both paths then agree.
+  3. **Not widened:** Unit matching in rota import (`import/rota/apply.ts:174`). It is left for plan 207, where real files gate it.
+
+  Tests: the plan's three "Unit New" spellings make one Unit; "Unit 1"/"Unit 2" stay two; "وحدة ١"/"وحدة ۱" make one and "وحدة ٢" stays separate; "UNIT  old" matches the existing "Unit Old"; and the 206w pinned test is replaced.
+- **Affected plans:** 206x (resumed), 206 (the Apple parity goldens follow), 207 (rota-import Unit matching, to decide there).
