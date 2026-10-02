@@ -230,6 +230,6 @@ write_project({"dir": "C-native", "project": "SpikeC"}, [
      "frameworks": ["../.build-out/C/HiGHS.xcframework"],
      "settings": {"CODE_SIGN_STYLE": "Automatic", "CODE_SIGN_IDENTITY": "-", "GENERATE_INFOPLIST_FILE": "YES",
                   "PRODUCT_BUNDLE_IDENTIFIER": "app.evenrota.spike.c.tests", "PRODUCT_NAME": "$(TARGET_NAME)",
-                  "TARGETED_DEVICE_FAMILY": "1,2", "OTHER_LDFLAGS": "-lc++", "SWIFT_DEFAULT_ACTOR_ISOLATION": "nonisolated",
+                  "TARGETED_DEVICE_FAMILY": "1,2", "OTHER_LDFLAGS": "-lc++", "ARCHS": "arm64", "SWIFT_DEFAULT_ACTOR_ISOLATION": "nonisolated",
                   "SPIKE_LP_DIR": "$(PROJECT_DIR)/../.build-out/lp"}},
 ], [{"name": "SpikeCTests", "build": "SpikeCTests", "tests": ["SpikeCTests"], "test_config": "Release"}])
