@@ -132,7 +132,8 @@ final class ShellUITests: XCTestCase {
         let passed = NSPredicate(format: "label == %@", "Passed")
         expectation(for: passed, evaluatedWith: status)
         waitForExpectations(timeout: 60)
-        // The result rows animate in; audit the settled screen.
+        // Back to the top, where nothing sits under the navigation bar; then let it settle.
+        for _ in 0..<6 { app.swipeDown() }
         _ = app.staticTexts["engineCheck.status"].waitForNonExistence(timeout: 3)
         attachScreenshot(app, "\(label)-engine-check")
         try audit(app)
@@ -141,16 +142,17 @@ final class ShellUITests: XCTestCase {
 
     /// performAccessibilityAudit(), with every issue printed. The one kind of
     /// issue ignored is a contrast reading on an element that lies partly
-    /// under the system's translucent tab bar or navigation bar: content
-    /// scrolls beneath that glass by design, so the pixels sampled there are
-    /// the glass, not the text on its own background. Each one is printed.
+    /// under the system's floating, translucent tab bar: content scrolls
+    /// beneath that glass by design, so the pixels sampled there are the
+    /// glass, not the text on its own background. Each one is printed.
     @MainActor private func audit(_ app: XCUIApplication) throws {
-        let chrome = (app.tabBars.allElementsBoundByIndex + app.navigationBars.allElementsBoundByIndex).map(\.frame)
+        let chrome = app.tabBars.allElementsBoundByIndex.map(\.frame)
         try app.performAccessibilityAudit { issue in
             let frame = issue.element?.frame ?? .null
             let underChrome = issue.auditType == .contrast && chrome.contains { $0.intersects(frame) }
-            print("AUDIT-ISSUE \(underChrome ? "ignored (under system chrome)" : "FAILED"): \(issue.compactDescription); "
-                + "element \(issue.element?.label ?? "?") frame \(frame)")
+            print("AUDIT-ISSUE \(underChrome ? "ignored (under the tab bar)" : "FAILED"): \(issue.compactDescription); "
+                + "element \(issue.element?.label ?? "?") frame \(frame); \(issue.detailedDescription)"
+                + (issue.element == nil ? "" : "; \(issue.element!.debugDescription.prefix(300))"))
             return underChrome
         }
     }

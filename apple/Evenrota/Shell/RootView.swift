@@ -9,6 +9,7 @@ import SwiftUI
 
 struct RootView: View {
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var selection: AppSection = Self.initialSection
     @State private var compactTab: CompactTab = .section(.home)
     @State private var morePath: [AppSection] = []
@@ -39,7 +40,9 @@ struct RootView: View {
                 sidebar
             }
         }
-        .tint(Color("Accent"))
+        // AccentStrong, not Accent: a selected sidebar row draws its title in the
+        // tint on a grey highlight, where Accent fell below 4.5:1.
+        .tint(Color("AccentStrong"))
         .onAppear { showInTabs(selection) }
         .onChange(of: horizontalSizeClass) { _, newValue in
             // Keep the same section on screen when the width class changes (iPad multitasking).
@@ -95,12 +98,32 @@ struct RootView: View {
 
     private var sidebar: some View {
         NavigationSplitView(columnVisibility: $columnVisibility) {
-            List(AppSection.allCases, selection: Binding($selection)) { section in
-                NavigationLink(value: section) {
-                    Label { Text(section.title) } icon: { Image(systemName: section.symbol) }
+            // Rows are buttons with their own selected style (AccentStrong on
+            // AccentSoft, 6.6:1 light and 7.6:1 dark): the system's selection
+            // draws white on the tint in dark mode, and the light teal fails.
+            List(AppSection.allCases) { section in
+                Button {
+                    selection = section
+                } label: {
+                    sidebarLabel(section)
+                        .foregroundStyle(selection == section ? Color("AccentStrong") : Color("Text"))
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .contentShape(Rectangle())
                 }
+                .buttonStyle(.plain)
+                .listRowBackground(
+                    RoundedRectangle(cornerRadius: Tokens.Radius.xl)
+                        .fill(selection == section ? Color("AccentSoft") : Color.clear)
+                        .padding(.horizontal, Tokens.Spacing.base * 2)
+                )
+                .accessibilityAddTraits(selection == section ? .isSelected : [])
             }
-            .navigationTitle(Text(.appName))
+            // An opaque token background: on the system's translucent sidebar
+            // the accessibility audit measured the titles below 4.5:1. No
+            // title in the sidebar's bar: an inline bar title does not follow
+            // Dynamic Type; the wordmark heads every section instead.
+            .scrollContentBackground(.hidden)
+            .background(Color("Surface"))
         } detail: {
             NavigationStack {
                 SectionScreen(section: selection)
@@ -108,6 +131,16 @@ struct RootView: View {
             .id(selection)
         }
         .navigationSplitViewStyle(.balanced)
+    }
+
+    @ViewBuilder
+    private func sidebarLabel(_ section: AppSection) -> some View {
+        // At accessibility text sizes the sidebar keeps its width for the words.
+        if dynamicTypeSize.isAccessibilitySize {
+            Text(section.title)
+        } else {
+            Label { Text(section.title) } icon: { Image(systemName: section.symbol) }
+        }
     }
 }
 
