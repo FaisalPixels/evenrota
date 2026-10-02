@@ -46,4 +46,18 @@ describe('ImportDoctorsDialog', () => {
 
     expect(screen.getByRole('row', { name: /Test A/ })).not.toBeNull();
   });
+
+  it('counts new Unit names that differ only in case or spacing as one new Unit', async () => {
+    renderSetup();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Import doctors' }));
+    fireEvent.change(screen.getByLabelText('Paste from a spreadsheet'), {
+      target: { value: 'Name\tGrade\tUnit\nTest A\tJunior Resident\tUnit New\nTest B\tJunior Resident\tunit  NEW' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+    await screen.findByText('First row is a header');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+    expect(screen.getByText('2 doctors will be added, 1 new Units.')).not.toBeNull();
+  });
 });

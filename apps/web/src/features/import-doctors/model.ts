@@ -6,6 +6,7 @@ import type { Department, Grade } from '@rota/engine';
 import { t } from '../../i18n';
 import { asciiDigits, cleanName, nameKey, normalisePhone } from '../../import/names';
 import type { Grid } from '../../import/table';
+import { unitNameKey } from './apply';
 
 export type GradeConfidence = 'high' | 'low';
 
@@ -88,7 +89,7 @@ export interface ImportRow {
 
 export function buildRows(grid: Grid, columns: DetectedColumns, dept: Department): ImportRow[] {
   const existingByKey = new Map(dept.doctors.map((doc) => [nameKey(doc.name), doc.id]));
-  const unitIdsByName = new Map(dept.units.map((unit) => [unit.name.toLowerCase(), unit.id]));
+  const unitIdsByKey = new Map(dept.units.map((unit) => [unitNameKey(unit.name), unit.id]));
   const rows: ImportRow[] = [];
 
   grid.forEach((cells, index) => {
@@ -117,7 +118,7 @@ export function buildRows(grid: Grid, columns: DetectedColumns, dept: Department
       trainingLevel,
       phone: normalisePhone(phoneCell) || undefined,
       unitName,
-      unitId: unitName ? unitIdsByName.get(unitName.toLowerCase()) : undefined,
+      unitId: unitName ? unitIdsByKey.get(unitNameKey(unitName)) : undefined,
       duplicateOf,
       problems,
     });

@@ -1,4 +1,4 @@
-import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { routes } from '../../routes';
@@ -132,5 +132,44 @@ describe('ResidentsStep', () => {
       .state.departments.find((r) => r.department.id === useAppStore.getState().state.activeDepartmentId)!;
     expect(record.department.doctors.some((d) => d.id === 'dr-consultant')).toBe(false);
     expect(record.department.attachments).toHaveLength(0);
+  });
+
+  describe('gate c: the current Attachment follows the local date', () => {
+    const originalTz = process.env.TZ;
+    afterEach(() => {
+      process.env.TZ = originalTz;
+      vi.useRealTimers();
+    });
+
+    const cases = [
+      // 01:30 on 1 May in Riyadh is still 30 April in UTC.
+      { tz: 'Asia/Riyadh', instant: '2026-04-30T22:30:00Z', from: '2026-04-01', to: '2026-04-30', next: '2026-05-01', nextTo: '2026-05-31', current: 'Consultant May' },
+      // 23:30 on 30 April in New York is already 1 May in UTC.
+      { tz: 'America/New_York', instant: '2026-05-01T03:30:00Z', from: '2026-04-01', to: '2026-04-30', next: '2026-05-01', nextTo: '2026-05-31', current: 'Consultant April' },
+    ];
+
+    for (const c of cases) {
+      it(`${c.tz}: the residents table shows ${c.current}`, async () => {
+        process.env.TZ = c.tz;
+        vi.useFakeTimers({ toFake: ['Date'], now: new Date(c.instant) });
+        seedDoctor('dr-april', 'Consultant April', 'attending');
+        seedDoctor('dr-may', 'Consultant May', 'attending');
+        seedDoctor('dr-resident', 'Resident One', 'junior');
+        useAppStore.getState().updateRecord(useAppStore.getState().state.activeDepartmentId!, (r) => ({
+          ...r,
+          department: {
+            ...r.department,
+            attachments: [
+              { residentId: 'dr-resident', consultantId: 'dr-april', from: c.from, to: c.to },
+              { residentId: 'dr-resident', consultantId: 'dr-may', from: c.next, to: c.nextTo },
+            ],
+          },
+        }));
+        renderSetup('residents');
+
+        const row = await screen.findByRole('row', { name: /Resident One/ });
+        expect(row.textContent).toContain(c.current);
+      });
+    }
   });
 });
