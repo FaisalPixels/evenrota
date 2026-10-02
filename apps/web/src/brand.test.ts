@@ -9,7 +9,7 @@ import { t } from './i18n';
  * The product is Evenrota; "Rota" is also the domain noun (a Department's
  * monthly Rota, CONTEXT.md) and stays (DECISIONS §22, plan 202).
  */
-const PRODUCT_KEYS = ['app.title', 'state.versionTooNew', 'backup.invalid'] as const;
+const PRODUCT_KEYS = ['app.title', 'state.versionTooNew', 'backup.invalid', 'backup.versionTooNew'] as const;
 
 describe('the product name', () => {
   it('is Evenrota', () => {
@@ -25,6 +25,7 @@ describe('the product name', () => {
     expect(t('app.title')).toBe('Evenrota');
     expect(t('state.versionTooNew', { stored: 3, current: 2 })).toContain('a newer version of Evenrota');
     expect(t('backup.invalid')).toBe('This file is not an Evenrota backup.');
+    expect(t('backup.versionTooNew', { stored: 3, current: 2 })).toContain('a newer version of Evenrota');
   });
 });
 
@@ -34,7 +35,7 @@ describe('the vocabulary guard: "Rota" the domain noun is untouched', () => {
     expect(en['page.rota.title']).toBe('Rota');
   });
 
-  it('uses the product name in the three product-name keys only', () => {
+  it('uses the product name in the product-name keys only', () => {
     const withProduct = Object.entries(en)
       .filter(([, value]) => value.includes(PRODUCT_NAME))
       .map(([key]) => key)
