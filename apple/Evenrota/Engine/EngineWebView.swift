@@ -2,7 +2,8 @@
 // the main actor, as WebKit requires; EngineHost drives it.
 //   - evenrota-core:// is served from the app bundle by CoreSchemeHandler.
 //   - Scheme-only policy: navigations to any other scheme are denied, and a
-//     content rule list blocks every other subresource. Both are logged.
+//     content rule list blocks every other subresource but blob: (in-memory
+//     bytes, which File reads need; plan 206). Both are logged.
 //   - If the web content process ends, the view is rebuilt and requests that
 //     were running fail with EngineError.restarted.
 import UIKit
@@ -94,11 +95,19 @@ final class EngineWebView: NSObject {
         for waiter in waiters { waiter.resume(throwing: error) }
     }
 
-    /// Blocks every load except evenrota-core:. Compiled once per launch.
+    /// Blocks every load except evenrota-core: and blob:. Compiled once per launch.
+    ///
+    /// blob: (plan 206): WebKit reads a Blob's or a File's bytes through an
+    /// internal blob: load, so a rule list that blocks blob: makes every
+    /// `file.arrayBuffer()` and `file.text()` fail ("The I/O read operation
+    /// failed"), and the doctor import's file reading with it. A blob: URL
+    /// names bytes already in this page's memory; it never reaches a network.
+    /// Navigations stay limited to evenrota-core: (decidePolicyFor below).
     private static func compileRuleList(log: SchemeLog) async -> WKContentRuleList? {
         let rules = """
         [{"trigger":{"url-filter":".*"},"action":{"type":"block"}},
-         {"trigger":{"url-filter":"^\(CoreSchemeHandler.scheme):"},"action":{"type":"ignore-previous-rules"}}]
+         {"trigger":{"url-filter":"^\(CoreSchemeHandler.scheme):"},"action":{"type":"ignore-previous-rules"}},
+         {"trigger":{"url-filter":"^blob:"},"action":{"type":"ignore-previous-rules"}}]
         """
         do {
             return try await WKContentRuleListStore.default().compileContentRuleList(

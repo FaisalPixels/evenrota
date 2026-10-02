@@ -16,6 +16,19 @@ nonisolated enum EngineKind: String, Codable, Sendable, CaseIterable {
     case parseRotaGrid
     case canonicalResult
 
+    // Plan 206 (apple/core/setup.ts): the shared setup operations, one kind
+    // each. They take the AppState and a department id and return the new
+    // AppState, through SetupCore.
+    case setDepartmentName, setWeekendDays, setTrainingYearStartMonth, setUnitLabel
+    case addGrade, renameGrade, setGradeResident, removeGrade, reapplyPreset
+    case addUnit, renameUnit, removeUnit, upsertDoctor, upsertResident, deleteDoctor
+    case applyDoctorImport
+    // The state-level and read-only setup helpers, and table reading.
+    case newDepartmentRecord, sampleDepartmentRecord, addDepartment, doctorFromForm
+    case setupView, gradeUsers, presetFor, currentAttachment, dateRange
+    case thisMonthRange, thisQuarterRange, inheritedSummary, readable
+    case readTableFile, readPastedText, detectColumns, buildRows, importSummary
+
     /// The kinds that run the solver; each gets a fresh Web Worker.
     var solves: Bool { self == .generate || self == .whatWouldItTake }
 }

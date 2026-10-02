@@ -6,8 +6,13 @@
  * JSON and never re-encodes it (ADR 0002: no Codable domain model).
  *
  * Swift → host page → worker: CoreRequest. Worker → host page → Swift: CoreReply.
+ *
+ * Plan 206 adds the setup kinds (setup.ts): one per shared setup operation
+ * and read-only helper. Each replies `{ value, idsUsed }`.
  */
-export const CORE_KINDS = [
+import { SETUP_KINDS } from './setup';
+
+export const ENGINE_KINDS = [
   'warmup',
   'generate',
   'validateRota',
@@ -19,14 +24,16 @@ export const CORE_KINDS = [
   'canonicalResult',
 ] as const;
 
-export type CoreKind = (typeof CORE_KINDS)[number];
+export const CORE_KINDS: readonly string[] = [...ENGINE_KINDS, ...SETUP_KINDS];
+
+export type EngineKind = (typeof ENGINE_KINDS)[number];
 
 /** The kinds that run HiGHS. Each gets a fresh Web Worker (plan 204, hygiene). */
-export const SOLVE_KINDS: readonly CoreKind[] = ['generate', 'whatWouldItTake'];
+export const SOLVE_KINDS: readonly EngineKind[] = ['generate', 'whatWouldItTake'];
 
 export interface CoreRequest {
   id: number;
-  kind: CoreKind;
+  kind: string;
   /** JSON text of the input; "null" for warmup. */
   payload: string;
 }

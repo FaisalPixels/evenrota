@@ -2,7 +2,8 @@
  * The Evenrota core (plan 204): one ES module, run as a Web Worker inside the
  * Apple app's hidden WKWebView (ADR 0002, option A). It exposes the engine
  * unchanged, plus the web app's pure modules the Apple app reuses: the backup
- * `migrate()` and the rota-import `parseRotaGrid`.
+ * `migrate()`, the rota-import `parseRotaGrid`, and (plan 206) the shared
+ * setup operations and table reading (setup.ts).
  *
  * Built by apple/scripts/build-core.sh (esbuild), never committed.
  */
@@ -25,7 +26,8 @@ import { warmSolver } from '../../apps/web/src/engine/warmSolver';
 import { parseRotaGrid } from '../../apps/web/src/import/rota/parse';
 import { migrate } from '../../apps/web/src/state/persistence';
 import { canonicalResult } from './canonical';
-import { CORE_KINDS, type CoreKind, type CoreReply, type CoreRequest } from './protocol';
+import { CORE_KINDS, type CoreReply, type CoreRequest, type EngineKind } from './protocol';
+import { isSetupKind, runSetup } from './setup';
 
 declare const self: DedicatedWorkerGlobalScope;
 
@@ -33,8 +35,9 @@ declare const self: DedicatedWorkerGlobalScope;
 // (the web worker's own wrapper). highs.wasm is served next to this script.
 const solver = warmSolver(() => createHighsSolver({ locateFile: () => new URL('highs.wasm', self.location.href).href }));
 
-async function run(kind: CoreKind, input: unknown): Promise<unknown> {
-  switch (kind) {
+async function run(kind: string, input: unknown): Promise<unknown> {
+  if (isSetupKind(kind)) return runSetup(kind, input);
+  switch (kind as EngineKind) {
     case 'warmup':
       await solver.warm();
       return true;
@@ -68,7 +71,7 @@ self.onmessage = async (event: MessageEvent<CoreRequest>) => {
   const { id, kind, payload } = event.data;
   const t0 = performance.now();
   let reply: CoreReply;
-  if (!(CORE_KINDS as readonly string[]).includes(kind)) {
+  if (!CORE_KINDS.includes(kind)) {
     reply = { id, ok: false, code: 'protocol', error: `Unknown request kind "${String(kind)}".` };
   } else {
     let input: unknown;

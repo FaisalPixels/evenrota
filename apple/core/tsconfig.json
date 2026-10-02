@@ -5,6 +5,7 @@
     "moduleResolution": "Bundler",
     "lib": ["ES2024", "DOM", "WebWorker"],
     "types": [],
+    "jsx": "react-jsx",
     "strict": true,
     "noUnusedLocals": true,
     "noUnusedParameters": true,
@@ -15,5 +16,5 @@
     "skipLibCheck": true,
     "noEmit": true
   },
-  "include": ["entry.ts", "protocol.ts", "canonical.ts"]
+  "include": ["entry.ts", "protocol.ts", "canonical.ts", "setup.ts"]
 }

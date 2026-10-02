@@ -55,6 +55,11 @@
 			path = EvenrotaTests;
 			sourceTree = "<group>";
 		};
+		6E1F2A3B4C5D6E7F80912A3B = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = TestShared;
+			sourceTree = "<group>";
+		};
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -98,6 +103,7 @@
 				973D69CA8715BAF800635FC3,
 				DBC6EE8B39A621876A0D3FBE,
 				BA01DFB970755015BBA7375E,
+				6E1F2A3B4C5D6E7F80912A3B,
 				D5B114F720F32D7193DD9A36,
 				DCC5F795034CD209D91FB07D,
 				19CFED0C7F348223D8C454B5,
@@ -140,6 +146,7 @@
 			);
 			fileSystemSynchronizedGroups = (
 				DBC6EE8B39A621876A0D3FBE,
+				6E1F2A3B4C5D6E7F80912A3B,
 			);
 			name = EvenrotaTests;
 			productName = EvenrotaTests;
@@ -182,6 +189,7 @@
 			);
 			fileSystemSynchronizedGroups = (
 				BA01DFB970755015BBA7375E,
+				6E1F2A3B4C5D6E7F80912A3B,
 			);
 			name = EvenrotaUITests;
 			productName = EvenrotaUITests;
