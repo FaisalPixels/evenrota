@@ -284,3 +284,39 @@ Entries 22–26 are the owner questions of brief §3.3, asked together on 2026-1
 - The device types for iPhone SE (3rd generation), iPhone 17 Pro Max and the iPad Air are available.
 - **Plan 203 is unblocked.**
 - **Open for plan 204:** an iOS 26 runtime, to test at the minimum version (DECISIONS §24), is an extra download of about 8 GB.
+
+## 30. Plan 201's STOP: the light `hard` red fails 4.5:1 on its own tint (planner decision)
+
+- **Date:** 2026-10-02
+- **Evidence:** the builder's new axe test (`plan/201-design-tokens`, commit `c2f76ce`), run on untouched code, flagged one `color-contrast` violation in light mode on each of three setup steps (`?step=people`, `residents`, `slots`).
+  - It is the same element each time: the `danger` `Button` (`text-hard` on a `bg-hard/10` tint) in a table row. It measures 4.45:1 against the 4.5:1 required.
+  - The other 10 screens show 0 violations, and so does dark mode everywhere.
+  - Plan 019's "0 violations" came from a one-off run that missed these rows.
+- **Decision:** change the light `--color-hard` from `#c1352a` to **`#b02f27`**. It is the same hue, slightly darker. Measured contrast:
+
+  | Background | Before | After |
+  |---|---|---|
+  | 10% tint over white | 4.75 | 5.45 |
+  | 10% tint over canvas | 4.37 | 5.02 |
+  | 10% tint over `surface-2` (the worst case) | 4.01 | 4.61 |
+  | white text on it (`on-hard`) | 5.51 | 6.40 |
+
+  - It is fixed at the token rather than in the button, because any `hard`-tinted surface hits the same limit, and the token is shared with Apple.
+  - The dark `hard` value is unchanged.
+- **How:** plan 201 step 1 is amended. The fix lands first, and the token snapshot is taken after it.
+- **Affected plans:** 201, and plan 019's token table, which now has a new light `hard` value.
+
+## 31. The print colours in `index.css` (planner decision)
+
+- **Date:** 2026-10-02
+- **Question:** the builder noted that `index.css` print rules hold hex literals that plan 201 does not list: `#ffffff` and `#000000` at lines 176–177, `#ffffff` at 194 and `#d4d4d4` at 222.
+- **Decision:** they become tokens too: `print.paper`, `print.ink` and `print.rule`, emitted as `--color-print-paper`, `--color-print-ink` and `--color-print-rule`, light only. After that, `index.css` holds no hex colour at all.
+- **Affected plans:** 201.
+
+## 32. WebKit in the cloud (owner decision)
+
+- **Date:** 2026-10-02
+- **Evidence:** the cloud sandbox's egress policy answers 403 for `cdn.playwright.dev`, so `npx playwright install webkit` fails. Chromium was pre-installed at `/opt/pw-browsers/chromium`.
+- **Answer:** **allow the download in the cloud.** The owner adds the Playwright download hosts to the network allowlist of the "Default" cloud environment. Chromium and WebKit then both run in the cloud.
+- **Until it works:** a builder that still cannot install WebKit reports it, runs Chromium, and the planner runs the WebKit e2e on this Mac before merging. A plan is never merged without WebKit.
+- **Affected plans:** every web plan.
