@@ -186,7 +186,7 @@ Document:
 
 - `design/tokens.json` exists, and the three generated outputs match it (`npm run tokens:check` exit 0).
 - `index.css` holds no hex colour at all; the print colours are tokens too (DECISIONS §31).
-- `tokens.spec.ts` passes against the step 1 snapshot in light and dark. `git diff` on the snapshot after step 1 is empty.
+- `tokens.spec.ts` passes in light and dark. **Amended (DECISIONS §33):** the snapshot is retaken once after step 4. Against the step 1 snapshot, every key keeps its value, and the only added keys are `--color-backdrop`, `--color-print-paper`, `--color-print-ink` and `--color-print-rule`.
 - `a11y.spec.ts`: 13 screens × 2 themes, 0 violations.
 - **Mutation proof, kept in the report:**
   - change one dark colour in `tokens.generated.css` by hand: `tokens:check` fails;

@@ -29,7 +29,7 @@ Phase 1 shipped with default developer styling. Schedulers judge a product by it
    - Icons come from `lucide-react` (ISC licence) and are bundled.
    - The favicon is an inline data URI.
 
-## Tokens (`apps/web/src/index.css`)
+## Tokens (`design/tokens.json`, generated into `apps/web/src/styles/tokens.generated.css` since plan 201)
 
 | Token | Light | Dark | Use |
 |---|---|---|---|
@@ -38,7 +38,7 @@ Phase 1 shipped with default developer styling. Schedulers judge a product by it
 | `line` | #e2e0d8 | #243236 | borders and dividers |
 | `text` / `muted` | #1a1f1e / #5c6360 | #e6eeec / #93a4a0 | ink / secondary text |
 | `accent`, `accent-strong`, `accent-soft`, `on-accent` | teal #0a6c5d… | #3cc7ae… | primary actions, focus, selection |
-| `hard`, `strict`, `soft`, `ok` | status colours | brighter in dark | Rule Strength meaning only |
+| `hard`, `strict`, `soft`, `ok` | status colours (light `hard` is #b02f27 since DECISIONS §30) | brighter in dark | Rule Strength meaning only |
 | `sidebar`, `sidebar-text`, `sidebar-muted`, `sidebar-accent`, `sidebar-warn` | dark teal shell | darker shell | the app frame only |
 
 Fonts:
