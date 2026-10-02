@@ -3,19 +3,7 @@ import { t } from '../../i18n';
 import { ShieldCheck, TriangleAlert } from 'lucide-react';
 import { Card } from '../../ui';
 import type { Department } from '@rota/engine';
-
-/**
- * The engine's Attachment messages quote doctor ids. Where the id belongs to
- * a doctor in the department, show the name instead; genuinely unknown ids
- * stay as ids, and id-duplicate messages keep the id (the id is the point).
- */
-function readable(problem: string, names: Map<string, string>): string {
-  return problem
-    .replace(/Resident "([^"]+)"/g, (match, id: string) => (names.has(id) ? `Resident "${names.get(id)}"` : match))
-    .replace(/An Attachment for "([^"]+)"/g, (match, id: string) =>
-      names.has(id) ? `An Attachment for "${names.get(id)}"` : match,
-    );
-}
+import { readable } from './ops';
 
 /**
  * The engine's set-up checks, shown on every wizard step. Warnings only:

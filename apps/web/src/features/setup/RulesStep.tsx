@@ -5,7 +5,8 @@ import { t } from '../../i18n';
 import { Badge, Button, Card, Dialog, Table } from '../../ui';
 import { useDepartmentEditor } from './useDepartment';
 import { Checkbox } from './WeekdayPicker';
-import { presetFor } from './DepartmentStep';
+import { gradeSelection, patchRule, presetFor, resetRulesToPreset, setClinicPostCallPart, setRuleGradeLimit, setTrainingLevelLimit } from './ops';
+import { webOpDeps } from './opDeps';
 
 /** The 17 configurable engine rules (every non-structural RULES id). */
 type ConfigurableId =
@@ -125,16 +126,9 @@ function GradeCheckboxes({
   selected: Id[] | undefined;
   onChange(ids: Id[] | undefined): void;
 }) {
-  const residentIds = grades.filter((g) => g.isResident).map((g) => g.id);
-  const effective = selected ?? residentIds;
+  const effective = selected ?? grades.filter((g) => g.isResident).map((g) => g.id);
   function toggle(id: Id, on: boolean) {
-    const next = on ? [...effective, id] : effective.filter((x) => x !== id);
-    // Keep every ticked Grade, in department Grade order. Blank (the key
-    // omitted) still means exactly the resident Grades.
-    const inGradeOrder = grades.map((g) => g.id).filter((gid) => next.includes(gid));
-    const exactlyResident =
-      inGradeOrder.length === residentIds.length && inGradeOrder.every((gid) => residentIds.includes(gid));
-    onChange(exactlyResident ? undefined : inGradeOrder);
+    onChange(gradeSelection(grades, selected, id, on));
   }
   return (
     <div className="flex flex-wrap gap-x-4 gap-y-1">
@@ -151,7 +145,7 @@ function GradeCheckboxes({
  * appear: they are always Hard and not editable.
  */
 export function RulesStep() {
-  const { record, dept, update } = useDepartmentEditor();
+  const { record, dept, updateRecord } = useDepartmentEditor();
   const [resetOpen, setResetOpen] = useState(false);
 
   if (!record || !dept) return null;
@@ -159,31 +153,25 @@ export function RulesStep() {
   const preset = presetFor(record.presetId);
   const showCallout = record.presetId === 'saudi-scfhs' && rules.academicPostCall.strength === 'strict';
 
-  /** Store-wide contract: replace one rule's setting object, spread by the caller. */
-  function setRule<K extends keyof RuleSettings>(id: K, value: RuleSettings[K]) {
-    update((d) => ({ ...d, rules: { ...d.rules, [id]: value } }));
+  /** Changes some fields of one rule's settings. */
+  function patch<K extends keyof RuleSettings>(id: K, change: Partial<RuleSettings[K]>) {
+    updateRecord((r) => patchRule(r, { id, change }, webOpDeps));
   }
 
   function setGradeEntry(rule: 'maxCallsPerMonth' | 'maxWeekendsPerMonth', gradeId: Id, raw: number | undefined) {
-    const current = rule === 'maxCallsPerMonth' ? rules.maxCallsPerMonth : rules.maxWeekendsPerMonth;
-    const byGrade = { ...current.byGrade };
-    if (raw === undefined) delete byGrade[gradeId];
-    else byGrade[gradeId] = raw;
-    setRule(rule, { ...current, byGrade: Object.keys(byGrade).length ? byGrade : undefined });
+    updateRecord((r) => setRuleGradeLimit(r, { rule, gradeId, value: raw }, webOpDeps));
   }
 
   function setTrainingLevelEntry(key: string, raw: number | undefined) {
-    const byTrainingLevel = { ...rules.maxCallsPerMonth.byTrainingLevel };
-    if (raw === undefined) delete byTrainingLevel[key];
-    else byTrainingLevel[key] = raw;
-    setRule('maxCallsPerMonth', {
-      ...rules.maxCallsPerMonth,
-      byTrainingLevel: Object.keys(byTrainingLevel).length ? byTrainingLevel : undefined,
-    });
+    updateRecord((r) => setTrainingLevelLimit(r, { key, value: raw }, webOpDeps));
+  }
+
+  function setClinicPart(part: 'am' | 'pm', on: boolean) {
+    updateRecord((r) => setClinicPostCallPart(r, { part, on }, webOpDeps));
   }
 
   function resetToPreset() {
-    update((d) => ({ ...d, rules: structuredClone(preset.rules) }));
+    updateRecord((r) => resetRulesToPreset(r, {}, webOpDeps));
     setResetOpen(false);
   }
 
@@ -196,7 +184,7 @@ export function RulesStep() {
             hint={t('setup.rules.callGap.hint')}
             value={rules.callGap.minDays}
             min={1}
-            onChange={(n) => setRule('callGap', { ...rules.callGap, minDays: n ?? 3 })}
+            onChange={(n) => patch('callGap', { minDays: n ?? 3 })}
           />
         );
       case 'minRest':
@@ -205,7 +193,7 @@ export function RulesStep() {
             label={t('setup.rules.minRest.hours')}
             value={rules.minRest.hours}
             min={0}
-            onChange={(n) => setRule('minRest', { ...rules.minRest, hours: n ?? 0 })}
+            onChange={(n) => patch('minRest', { hours: n ?? 0 })}
           />
         );
       case 'spacing':
@@ -214,7 +202,7 @@ export function RulesStep() {
             label={t('setup.rules.spacing.preferredGapDays')}
             value={rules.spacing.preferredGapDays}
             min={1}
-            onChange={(n) => setRule('spacing', { ...rules.spacing, preferredGapDays: n ?? 4 })}
+            onChange={(n) => patch('spacing', { preferredGapDays: n ?? 4 })}
           />
         );
       case 'weeklyHours':
@@ -224,13 +212,13 @@ export function RulesStep() {
               label={t('setup.rules.weeklyHours.maxAverage')}
               value={rules.weeklyHours.maxAverage}
               min={1}
-              onChange={(n) => setRule('weeklyHours', { ...rules.weeklyHours, maxAverage: n ?? 80 })}
+              onChange={(n) => patch('weeklyHours', { maxAverage: n ?? 80 })}
             />
             <NumberInput
               label={t('setup.rules.weeklyHours.windowDays')}
               value={rules.weeklyHours.windowDays}
               min={7}
-              onChange={(n) => setRule('weeklyHours', { ...rules.weeklyHours, windowDays: n ?? 28 })}
+              onChange={(n) => patch('weeklyHours', { windowDays: n ?? 28 })}
             />
           </div>
         );
@@ -244,7 +232,7 @@ export function RulesStep() {
                 value={rules.maxCallsPerMonth.default}
                 min={1}
                 optional
-                onChange={(n) => setRule('maxCallsPerMonth', { ...rules.maxCallsPerMonth, default: n })}
+                onChange={(n) => patch('maxCallsPerMonth', { default: n })}
               />
               {dept!.grades.map((g) => (
                 <NumberInput
@@ -277,7 +265,7 @@ export function RulesStep() {
               value={rules.maxWeekendsPerMonth.default}
               min={1}
               optional
-              onChange={(n) => setRule('maxWeekendsPerMonth', { ...rules.maxWeekendsPerMonth, default: n })}
+              onChange={(n) => patch('maxWeekendsPerMonth', { default: n })}
             />
             {dept!.grades.map((g) => (
               <NumberInput
@@ -295,7 +283,7 @@ export function RulesStep() {
         return (
           <div className="flex flex-col gap-1">
             <span className="text-xs text-muted">{t('setup.rules.grades.hint')}</span>
-            <GradeCheckboxes grades={dept!.grades} selected={rules.orDay.gradeIds} onChange={(ids) => setRule('orDay', { ...rules.orDay, gradeIds: ids })} />
+            <GradeCheckboxes grades={dept!.grades} selected={rules.orDay.gradeIds} onChange={(ids) => patch('orDay', { gradeIds: ids })} />
           </div>
         );
       case 'clinicPostCall':
@@ -305,21 +293,17 @@ export function RulesStep() {
               <Checkbox
                 label={t('setup.rules.clinicParts.am')}
                 checked={rules.clinicPostCall.parts.includes('am')}
-                onChange={(on) =>
-                  setRule('clinicPostCall', { ...rules.clinicPostCall, parts: on ? ['am', ...rules.clinicPostCall.parts] : rules.clinicPostCall.parts.filter((p) => p !== 'am') })
-                }
+                onChange={(on) => setClinicPart('am', on)}
               />
               <Checkbox
                 label={t('setup.rules.clinicParts.pm')}
                 checked={rules.clinicPostCall.parts.includes('pm')}
-                onChange={(on) =>
-                  setRule('clinicPostCall', { ...rules.clinicPostCall, parts: on ? [...rules.clinicPostCall.parts, 'pm'] : rules.clinicPostCall.parts.filter((p) => p !== 'pm') })
-                }
+                onChange={(on) => setClinicPart('pm', on)}
               />
             </div>
             <div className="flex flex-col gap-1">
               <span className="text-xs text-muted">{t('setup.rules.grades.hint')}</span>
-              <GradeCheckboxes grades={dept!.grades} selected={rules.clinicPostCall.gradeIds} onChange={(ids) => setRule('clinicPostCall', { ...rules.clinicPostCall, gradeIds: ids })} />
+              <GradeCheckboxes grades={dept!.grades} selected={rules.clinicPostCall.gradeIds} onChange={(ids) => patch('clinicPostCall', { gradeIds: ids })} />
             </div>
           </div>
         );
@@ -329,11 +313,11 @@ export function RulesStep() {
             <Checkbox
               label={t('setup.rules.fairness.carryOver')}
               checked={rules.fairness.carryOver}
-              onChange={(on) => setRule('fairness', { ...rules.fairness, carryOver: on })}
+              onChange={(on) => patch('fairness', { carryOver: on })}
             />
-            <NumberInput label={t('setup.rules.fairness.total')} value={rules.fairness.total} min={0} onChange={(n) => setRule('fairness', { ...rules.fairness, total: n ?? 0 })} />
-            <NumberInput label={t('setup.rules.fairness.weekend')} value={rules.fairness.weekend} min={0} onChange={(n) => setRule('fairness', { ...rules.fairness, weekend: n ?? 0 })} />
-            <NumberInput label={t('setup.rules.fairness.holiday')} value={rules.fairness.holiday} min={0} onChange={(n) => setRule('fairness', { ...rules.fairness, holiday: n ?? 0 })} />
+            <NumberInput label={t('setup.rules.fairness.total')} value={rules.fairness.total} min={0} onChange={(n) => patch('fairness', { total: n ?? 0 })} />
+            <NumberInput label={t('setup.rules.fairness.weekend')} value={rules.fairness.weekend} min={0} onChange={(n) => patch('fairness', { weekend: n ?? 0 })} />
+            <NumberInput label={t('setup.rules.fairness.holiday')} value={rules.fairness.holiday} min={0} onChange={(n) => patch('fairness', { holiday: n ?? 0 })} />
           </div>
         );
       case 'maxContinuousHours':
@@ -343,7 +327,7 @@ export function RulesStep() {
               label={t('setup.rules.maxContinuousHours.hours')}
               value={rules.maxContinuousHours.hours}
               min={1}
-              onChange={(n) => setRule('maxContinuousHours', { ...rules.maxContinuousHours, hours: n ?? 24 })}
+              onChange={(n) => patch('maxContinuousHours', { hours: n ?? 24 })}
             />
             <p className="text-xs text-muted">{t('setup.rules.maxContinuousHours.note')}</p>
           </div>
@@ -392,9 +376,9 @@ export function RulesStep() {
                     if (id === 'fairness') {
                       // The fairness select offers only Soft and Off, as its type says.
                       const strength = raw as 'soft' | 'off';
-                      setRule('fairness', { ...rules.fairness, strength });
+                      patch('fairness', { strength });
                     } else if (id !== 'maxContinuousHours') {
-                      setRule(id, { ...rules[id], strength: raw as Strength });
+                      patch(id, { strength: raw as Strength });
                     }
                   };
                   return (
@@ -432,7 +416,7 @@ export function RulesStep() {
                                   type="number"
                                   min={0}
                                   value={weighted.weight}
-                                  onChange={(e) => setRule(id, { ...weighted, weight: e.target.value === '' ? 0 : Number(e.target.value) })}
+                                  onChange={(e) => patch(id, { weight: e.target.value === '' ? 0 : Number(e.target.value) })}
                                   className="w-24 rounded-md border border-surface-2 bg-surface px-3 py-2 text-sm text-text"
                                 />
                                 <span className="text-xs text-muted">{t('setup.rules.weight.note')}</span>

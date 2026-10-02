@@ -1,0 +1,731 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { genericPreset, saudiScfhsPreset } from '@rota/engine';
+import { localDate } from '../../lib/month';
+import { newDepartmentRecord, sampleDepartmentRecord } from '../../state/factory';
+import type { DepartmentRecord } from '../../state/types';
+import type { OpDeps } from './ops';
+import type { SessionDraft } from './ops';
+import { webOpDeps } from './opDeps';
+import {
+  readable,
+  completeSetup,
+  ensureFirstMonth,
+  setFirstMonth,
+  setHolidayWorked,
+  setOpeningCell,
+  setOpeningTotal,
+  skipOpeningBalance,
+  gradeSelection,
+  patchRule,
+  resetRulesToPreset,
+  setClinicPostCallPart,
+  setRule,
+  setRuleGradeLimit,
+  setTrainingLevelLimit,
+  addAcademicDoctor,
+  addTemplateSlots,
+  matchingGrades,
+  moveSlot,
+  patchAcademicDay,
+  removeAcademicDoctor,
+  removeSlot,
+  setAcademicDayEnabled,
+  setAcademicGradeReleased,
+  slotFromForm,
+  templateSlots,
+  upsertSlot,
+  addUnit,
+  currentAttachment,
+  deleteDoctor,
+  doctorFromForm,
+  removeUnit,
+  renameUnit,
+  upsertDoctor,
+  upsertResident,
+  addGrade,
+  gradeUsers,
+  newGradeId,
+  reapplyPreset,
+  removeGrade,
+  renameGrade,
+  setDepartmentName,
+  setGradeResident,
+  setTrainingYearStartMonth,
+  setUnitLabel,
+  setWeekendDays,
+} from './ops';
+
+/** Ids id-1, id-2… and a fixed date, so every result is exact. */
+function fakeDeps(today = '2026-04-15'): OpDeps & { issued: string[] } {
+  const issued: string[] = [];
+  return {
+    issued,
+    newId: () => {
+      const id = `id-${issued.length + 1}`;
+      issued.push(id);
+      return id;
+    },
+    today: () => today,
+  };
+}
+
+function generic(): DepartmentRecord {
+  const record = newDepartmentRecord('Ops Test', 'generic');
+  return { ...record, department: { ...record.department, id: 'dept-1' } };
+}
+
+function saudi(): DepartmentRecord {
+  const record = newDepartmentRecord('Ops Saudi', 'saudi-scfhs');
+  return { ...record, department: { ...record.department, id: 'dept-2' } };
+}
+
+/** Deep-frozen copies prove an operation never mutates its input. */
+function frozen<T>(value: T): T {
+  if (value && typeof value === 'object') {
+    Object.values(value).forEach(frozen);
+    Object.freeze(value);
+  }
+  return value;
+}
+
+describe('Department step operations', () => {
+  it('setDepartmentName, setWeekendDays, setTrainingYearStartMonth and setUnitLabel write one field', () => {
+    const deps = fakeDeps();
+    const before = frozen(generic());
+    let r = setDepartmentName(before, { name: 'قسم الجراحة ١٢' }, deps);
+    r = setWeekendDays(r, { weekendDays: [5, 6] }, deps);
+    r = setTrainingYearStartMonth(r, { month: 9 }, deps);
+    r = setUnitLabel(r, { unitLabel: 'Team' }, deps);
+    expect(r.department.name).toBe('قسم الجراحة ١٢');
+    expect(r.department.weekendDays).toEqual([5, 6]);
+    expect(r.department.trainingYearStartMonth).toBe(9);
+    expect(r.unitLabel).toBe('Team');
+    expect(Object.keys(r)).toEqual(Object.keys(before));
+    expect(Object.keys(r.department)).toEqual(Object.keys(before.department));
+    expect(setWeekendDays(before, { weekendDays: [] }, deps).department.weekendDays).toEqual([]);
+    expect(deps.issued).toEqual([]);
+  });
+
+  it('newGradeId slugs the name, or asks for a new id on a clash or an empty slug', () => {
+    const deps = fakeDeps();
+    const grades = generic().department.grades;
+    expect(newGradeId('  Fellow Two ', grades, deps)).toBe('fellow-two');
+    expect(newGradeId('Attending', grades, deps)).toBe('id-1');
+    expect(newGradeId('زميل', grades, deps)).toBe('id-2');
+    expect(newGradeId('٣', grades, deps)).toBe('id-3');
+  });
+
+  it('addGrade trims, adds a non-resident Grade, and ignores a blank name', () => {
+    const deps = fakeDeps();
+    const before = frozen(generic());
+    const r = addGrade(before, { name: '  Fellow  ' }, deps);
+    expect(r.department.grades.at(-1)).toEqual({ id: 'fellow', name: 'Fellow', isResident: false });
+    expect(Object.keys(r.department.grades.at(-1)!)).toEqual(['id', 'name', 'isResident']);
+    expect(addGrade(before, { name: '   ' }, deps)).toBe(before);
+    expect(addGrade(r, { name: 'زميل' }, deps).department.grades.at(-1)).toEqual({ id: 'id-1', name: 'زميل', isResident: false });
+  });
+
+  it('renameGrade and setGradeResident change only that Grade', () => {
+    const deps = fakeDeps();
+    const before = frozen(generic());
+    const r = setGradeResident(renameGrade(before, { gradeId: 'attending', name: 'Consultant' }, deps), { gradeId: 'attending', isResident: true }, deps);
+    expect(r.department.grades[0]).toEqual({ id: 'attending', name: 'Consultant', isResident: true });
+    expect(r.department.grades.slice(1)).toEqual(before.department.grades.slice(1));
+  });
+
+  it('gate a: removeGrade removes an unused Grade, down to zero, and keeps a used one', () => {
+    const deps = fakeDeps();
+    let r = frozen(generic());
+    for (const g of r.department.grades) r = removeGrade(r, { gradeId: g.id }, deps);
+    expect(r.department.grades).toEqual([]);
+
+    const used: DepartmentRecord = frozen({
+      ...generic(),
+      department: {
+        ...generic().department,
+        doctors: [{ id: 'dr-1', name: 'Dr One', gradeId: 'attending' }],
+        slots: [{ id: 's-1', name: 'Junior Ward', gradeIds: ['junior'], hours: { weekday: { start: '16:00', hours: 15 } } }],
+      },
+    });
+    expect(gradeUsers(used.department, 'attending')).toEqual(['Dr One']);
+    expect(gradeUsers(used.department, 'junior')).toEqual(['Junior Ward']);
+    expect(gradeUsers(used.department, 'senior')).toEqual([]);
+    expect(removeGrade(used, { gradeId: 'attending' }, deps)).toBe(used);
+    expect(removeGrade(used, { gradeId: 'junior' }, deps)).toBe(used);
+    expect(removeGrade(used, { gradeId: 'senior' }, deps).department.grades.map((g) => g.id)).toEqual(['attending', 'junior']);
+  });
+
+  it('reapplyPreset resets Grades, rules, weekend and Academic Day, and nothing else', () => {
+    const deps = fakeDeps();
+    const base = saudi();
+    const before = frozen({
+      ...base,
+      department: {
+        ...base.department,
+        grades: [],
+        weekendDays: [],
+        academicDay: undefined,
+        rules: { ...base.department.rules, callGap: { ...base.department.rules.callGap, minDays: 9 } },
+        trainingYearStartMonth: 3,
+      },
+    });
+    const r = reapplyPreset(before, {}, deps);
+    const preset = saudiScfhsPreset();
+    expect(r.department.grades).toEqual(preset.grades);
+    expect(r.department.rules).toEqual(preset.rules);
+    expect(r.department.weekendDays).toEqual(preset.weekendDays);
+    expect(r.department.academicDay).toEqual(preset.academicDay);
+    expect(r.department.trainingYearStartMonth).toBe(3);
+    // The Generic Preset has no Academic Day: re-applying clears it.
+    const g = reapplyPreset({ ...generic(), department: { ...generic().department, academicDay: { weekday: 1, start: '12:00', end: '15:00' } } }, {}, deps);
+    expect(g.department.academicDay).toBe(genericPreset().academicDay);
+    expect(JSON.parse(JSON.stringify(g.department))).not.toHaveProperty('academicDay');
+  });
+});
+
+function emptySessions(): SessionDraft {
+  return { orWeekdays: [], orDates: [], orCancelled: [], clinics: [], clinicDates: [], clinicCancelled: [] };
+}
+
+function form(overrides: Partial<Parameters<typeof doctorFromForm>[0]> = {}): Parameters<typeof doctorFromForm>[0] {
+  return {
+    initial: null,
+    resident: false,
+    name: 'Dr New',
+    gradeId: 'attending',
+    unitId: '',
+    phone: '',
+    activeFrom: '',
+    activeTo: '',
+    trainingLevel: '',
+    sessions: emptySessions(),
+    maxCalls: '',
+    maxWeekends: '',
+    blockedWeekdays: [],
+    excludedSlotIds: [],
+    attachments: [],
+    ...overrides,
+  };
+}
+
+describe('Units and doctors operations', () => {
+  it('addUnit names the Unit with the unit word and position; renameUnit renames it', () => {
+    const deps = fakeDeps();
+    let r: DepartmentRecord = frozen({ ...generic(), unitLabel: 'Team' });
+    r = addUnit(r, {}, deps);
+    r = addUnit(r, {}, deps);
+    expect(r.department.units).toEqual([{ id: 'id-1', name: 'Team 1' }, { id: 'id-2', name: 'Team 2' }]);
+    r = renameUnit(r, { unitId: 'id-1', name: 'فريق ٣' }, deps);
+    expect(r.department.units[0]).toEqual({ id: 'id-1', name: 'فريق ٣' });
+  });
+
+  it('gate a: removeUnit clears that Unit from its doctors, down to zero Units', () => {
+    const deps = fakeDeps();
+    const base = generic();
+    const before = frozen({
+      ...base,
+      department: {
+        ...base.department,
+        units: [{ id: 'u-1', name: 'Unit 1' }, { id: 'u-2', name: 'Unit 2' }],
+        doctors: [
+          { id: 'dr-1', name: 'Dr One', gradeId: 'attending', unitId: 'u-1', phone: '0500000001' },
+          { id: 'dr-2', name: 'Dr Two', gradeId: 'attending', unitId: 'u-2' },
+        ],
+      },
+    });
+    const one = removeUnit(before, { unitId: 'u-1' }, deps);
+    expect(one.department.units).toEqual([{ id: 'u-2', name: 'Unit 2' }]);
+    expect(JSON.stringify(one.department.doctors[0])).toBe('{"id":"dr-1","name":"Dr One","gradeId":"attending","phone":"0500000001"}');
+    expect(one.department.doctors[1]).toBe(before.department.doctors[1]);
+    const zero = removeUnit(one, { unitId: 'u-2' }, deps);
+    expect(zero.department.units).toEqual([]);
+    expect(zero.department.doctors.every((doc) => doc.unitId === undefined)).toBe(true);
+  });
+
+  it('upsertDoctor appends a new doctor and replaces one in place', () => {
+    const deps = fakeDeps();
+    const before = frozen(generic());
+    const added = upsertDoctor(before, { doctor: { id: 'dr-1', name: 'Dr One', gradeId: 'attending' } }, deps);
+    const again = upsertDoctor(added, { doctor: { id: 'dr-2', name: 'Dr Two', gradeId: 'attending' } }, deps);
+    const replaced = upsertDoctor(again, { doctor: { id: 'dr-1', name: 'Dr Uno', gradeId: 'attending' } }, deps);
+    expect(replaced.department.doctors.map((d) => d.name)).toEqual(['Dr Uno', 'Dr Two']);
+  });
+
+  it('upsertResident replaces only that resident\'s Attachments; gate a: down to zero', () => {
+    const deps = fakeDeps();
+    const base = generic();
+    const before = frozen({
+      ...base,
+      department: {
+        ...base.department,
+        doctors: [{ id: 'dr-r', name: 'Res', gradeId: 'junior' }, { id: 'dr-o', name: 'Other', gradeId: 'junior' }],
+        attachments: [
+          { residentId: 'dr-r', consultantId: 'dr-c', from: '2026-04-01', to: '2026-04-30' },
+          { residentId: 'dr-o', consultantId: 'dr-c', from: '2026-04-01', to: '2026-04-30' },
+        ],
+      },
+    });
+    const next = { residentId: 'dr-r', consultantId: 'dr-c', from: '2026-05-01', to: '2026-05-31' };
+    const r = upsertResident(before, { doctor: { id: 'dr-r', name: 'Res', gradeId: 'junior', trainingLevel: 2 }, attachments: [next] }, deps);
+    expect(r.department.attachments).toEqual([before.department.attachments[1], next]);
+    const none = upsertResident(r, { doctor: { id: 'dr-r', name: 'Res', gradeId: 'junior' }, attachments: [] }, deps);
+    expect(none.department.attachments).toEqual([before.department.attachments[1]]);
+    expect(Object.keys(none.department.doctors[0]!)).toEqual(['id', 'name', 'gradeId']);
+  });
+
+  it('gate a: deleteDoctor drops the doctor, their Attachments and Academic Day entries, down to zero doctors', () => {
+    const deps = fakeDeps();
+    const base = saudi();
+    const before = frozen({
+      ...base,
+      department: {
+        ...base.department,
+        doctors: [{ id: 'dr-c', name: 'Dr C', gradeId: 'consultant' }, { id: 'dr-r', name: 'Dr R', gradeId: 'junior' }],
+        attachments: [{ residentId: 'dr-r', consultantId: 'dr-c', from: '2026-04-01', to: '2026-04-30' }],
+        academicDay: { ...base.department.academicDay!, alsoReleased: ['dr-c'], notReleased: ['dr-r'] },
+      },
+    });
+    const one = deleteDoctor(before, { doctorId: 'dr-c' }, deps);
+    expect(one.department.doctors.map((d) => d.id)).toEqual(['dr-r']);
+    expect(one.department.attachments).toEqual([]);
+    expect(one.department.academicDay!.alsoReleased).toEqual([]);
+    const zero = deleteDoctor(one, { doctorId: 'dr-r' }, deps);
+    expect(zero.department.doctors).toEqual([]);
+    expect(zero.department.academicDay!.notReleased).toEqual([]);
+  });
+
+  it('currentAttachment: the one covering today, else the earliest, else nothing', () => {
+    const dept = {
+      ...generic().department,
+      attachments: [
+        { residentId: 'r', consultantId: 'c2', from: '2026-07-01', to: '2026-07-31' },
+        { residentId: 'r', consultantId: 'c1', from: '2026-06-01', to: '2026-06-30' },
+        { residentId: 'r', consultantId: 'c3', from: '2026-04-01', to: '2026-04-30' },
+      ],
+    };
+    expect(currentAttachment(dept, 'r', '2026-04-30')!.consultantId).toBe('c3');
+    expect(currentAttachment(dept, 'r', '2026-05-01')!.consultantId).toBe('c3');
+    expect(currentAttachment({ ...dept, attachments: dept.attachments.slice(0, 2) }, 'r', '2026-05-01')!.consultantId).toBe('c1');
+    expect(currentAttachment(dept, 'nobody', '2026-05-01')).toBeUndefined();
+  });
+});
+
+describe('doctorFromForm', () => {
+  it('needs a name, then a Grade', () => {
+    const deps = fakeDeps();
+    expect(doctorFromForm(form({ name: '   ', gradeId: '' }), deps)).toEqual({ ok: false, error: 'nameRequired' });
+    expect(doctorFromForm(form({ gradeId: '' }), deps)).toEqual({ ok: false, error: 'gradeRequired' });
+    expect(deps.issued).toEqual([]);
+  });
+
+  it('gate b: keeps Arabic names and both Arabic digit families, trimmed, with exact key order', () => {
+    const deps = fakeDeps();
+    const result = doctorFromForm(
+      form({ name: '  د. سارة ٠١٢ ۴۵۶  ', unitId: 'u-1', phone: ' ٠٥٠٠٠٠٠٠٠١ ', activeFrom: '2026-05-01', maxCalls: '3', excludedSlotIds: ['s-1'], sessions: { ...emptySessions(), orWeekdays: [0] } }),
+      deps,
+    );
+    if (!result.ok) throw new Error('expected ok');
+    expect(JSON.stringify(result.doctor)).toBe(
+      '{"id":"id-1","name":"د. سارة ٠١٢ ۴۵۶","gradeId":"attending","unitId":"u-1","phone":"٠٥٠٠٠٠٠٠٠١","activeFrom":"2026-05-01","sessions":{"orWeekdays":[0]},"exception":{"maxCallsPerMonth":3,"excludedSlotIds":["s-1"]}}',
+    );
+    expect(result.attachments).toEqual([]);
+  });
+
+  it('gate a: emptying every field on an edit omits them all from the JSON', () => {
+    const deps = fakeDeps();
+    const initial = {
+      id: 'dr-1',
+      name: 'Dr One',
+      gradeId: 'attending',
+      unitId: 'u-1',
+      phone: '0500000001',
+      activeFrom: '2026-01-01',
+      activeTo: '2026-12-31',
+      sessions: { orWeekdays: [1 as const] },
+      exception: { maxCallsPerMonth: 3, maxWeekendsPerMonth: 1 },
+    };
+    const result = doctorFromForm(form({ initial, name: 'Dr One', maxCalls: '0' }), deps);
+    if (!result.ok) throw new Error('expected ok');
+    // A typed 0 is not blank: the zero limit stays, everything else is omitted.
+    expect(JSON.stringify(result.doctor)).toBe('{"id":"dr-1","name":"Dr One","gradeId":"attending","exception":{"maxCallsPerMonth":0}}');
+    const cleared = doctorFromForm(form({ initial, name: 'Dr One' }), deps);
+    if (!cleared.ok) throw new Error('expected ok');
+    expect(JSON.stringify(cleared.doctor)).toBe('{"id":"dr-1","name":"Dr One","gradeId":"attending"}');
+    expect(deps.issued).toEqual([]);
+  });
+
+  it('residents: Training Level only for residents, blank level written as undefined, complete Attachments only', () => {
+    const deps = fakeDeps();
+    const resident = doctorFromForm(
+      form({
+        resident: true,
+        gradeId: 'junior',
+        trainingLevel: '2',
+        attachments: [
+          { consultantId: 'dr-c', from: '2026-04-01', to: '2026-04-30' },
+          { consultantId: '', from: '2026-05-01', to: '2026-05-31' },
+          { consultantId: 'dr-c', from: '', to: '2026-05-31' },
+        ],
+      }),
+      deps,
+    );
+    if (!resident.ok) throw new Error('expected ok');
+    expect(resident.doctor.trainingLevel).toBe(2);
+    expect(resident.attachments).toEqual([{ residentId: 'id-1', consultantId: 'dr-c', from: '2026-04-01', to: '2026-04-30' }]);
+
+    const blank = doctorFromForm(form({ resident: true, initial: resident.doctor, name: 'Dr New', gradeId: 'junior' }), deps);
+    if (!blank.ok) throw new Error('expected ok');
+    expect('trainingLevel' in blank.doctor).toBe(true);
+    expect(JSON.stringify(blank.doctor)).toBe('{"id":"id-1","name":"Dr New","gradeId":"junior"}');
+
+    const consultant = doctorFromForm(form({ trainingLevel: '3', attachments: [{ consultantId: 'x', from: 'a', to: 'b' }] }), deps);
+    if (!consultant.ok) throw new Error('expected ok');
+    expect('trainingLevel' in consultant.doctor).toBe(false);
+    expect(consultant.attachments).toEqual([]);
+  });
+});
+
+function slotForm(overrides: Partial<Parameters<typeof slotFromForm>[0]> = {}): Parameters<typeof slotFromForm>[0] {
+  return {
+    initial: null,
+    otherSlots: [],
+    name: 'Ward',
+    gradeIds: ['junior'],
+    weekdayHours: { start: '16:00', hours: '15' },
+    weekendDifferent: false,
+    weekendHours: { start: '07:00', hours: '24' },
+    holidayDifferent: false,
+    holidayHours: { start: '07:00', hours: '24' },
+    runsOn: [0, 1, 2, 3, 4, 5, 6],
+    balanceGroup: '',
+    weekendBlock: false,
+    nightFloat: false,
+    blockLength: '',
+    restDaysBefore: '0',
+    restDaysAfter: '2',
+    releasedFromDayWork: true,
+    countsAsCall: true,
+    ...overrides,
+  };
+}
+
+const WARD = { id: 's-ward', name: 'Ward', gradeIds: ['junior'], hours: { weekday: { start: '16:00', hours: 15 } } };
+const ER = { id: 's-er', name: 'ER', gradeIds: ['junior'], hours: { weekday: { start: '16:00', hours: 15 } } };
+
+describe('Slot operations', () => {
+  it('templates take ids from deps, in order, and match Grades by name', () => {
+    const deps = fakeDeps();
+    expect(templateSlots().map((tpl) => tpl.id)).toEqual(['consultant', 'senior', 'junior-balanced', 'night-float']);
+    let r = frozen(generic());
+    r = addTemplateSlots(r, { templateId: 'junior-balanced' }, deps);
+    r = addTemplateSlots(r, { templateId: 'consultant' }, deps);
+    expect(JSON.stringify(r.department.slots)).toBe(
+      '[{"id":"id-1","name":"Junior Ward","gradeIds":["junior"],"hours":{"weekday":{"start":"16:00","hours":15},"weekend":{"start":"07:00","hours":24},"holiday":{"start":"07:00","hours":24}},"balanceGroup":"junior"},' +
+        '{"id":"id-2","name":"Junior ER","gradeIds":["junior"],"hours":{"weekday":{"start":"16:00","hours":15},"weekend":{"start":"07:00","hours":24},"holiday":{"start":"07:00","hours":24}},"balanceGroup":"junior"},' +
+        '{"id":"id-3","name":"Consultant","gradeIds":[],"hours":{"weekday":{"start":"07:00","hours":24}},"weekendBlock":true}]',
+    );
+    const grades = saudi().department.grades;
+    expect(matchingGrades(grades, 'consultant')).toEqual(['consultant']);
+    expect(matchingGrades(grades, 'senior')).toEqual(['senior']);
+    expect(matchingGrades([{ id: 'ac', name: 'Assistant Consultant', isResident: false }], 'consultant')).toEqual([]);
+  });
+
+  it('moveSlot swaps neighbours and ignores moves past either end', () => {
+    const deps = fakeDeps();
+    const before = frozen({ ...generic(), department: { ...generic().department, slots: [WARD, ER] } });
+    expect(moveSlot(before, { index: 0, delta: 1 }, deps).department.slots.map((x) => x.id)).toEqual(['s-er', 's-ward']);
+    expect(moveSlot(before, { index: 0, delta: -1 }, deps).department.slots).toEqual(before.department.slots);
+    expect(moveSlot(before, { index: 1, delta: 1 }, deps).department.slots).toEqual(before.department.slots);
+  });
+
+  it('upsertSlot appends or replaces in place', () => {
+    const deps = fakeDeps();
+    const before = frozen({ ...generic(), department: { ...generic().department, slots: [WARD, ER] } });
+    const renamed = upsertSlot(before, { slot: { ...WARD, name: 'Ward 2' } }, deps);
+    expect(renamed.department.slots.map((x) => x.name)).toEqual(['Ward 2', 'ER']);
+    expect(upsertSlot(before, { slot: { ...WARD, id: 's-new' } }, deps).department.slots).toHaveLength(3);
+  });
+
+  it('gate a: removeSlot strips the Slot from excludedSlotIds, down to zero Slots and an empty list', () => {
+    const deps = fakeDeps();
+    const base = generic();
+    const before = frozen({
+      ...base,
+      department: {
+        ...base.department,
+        slots: [WARD, ER],
+        doctors: [
+          { id: 'dr-x', name: 'Dr X', gradeId: 'junior', exception: { maxCallsPerMonth: 4, excludedSlotIds: ['s-ward', 's-er'] } },
+          { id: 'dr-z', name: 'Dr Z', gradeId: 'junior' },
+        ],
+      },
+    });
+    const one = removeSlot(before, { slotId: 's-ward' }, deps);
+    expect(JSON.stringify(one.department.doctors[0])).toBe('{"id":"dr-x","name":"Dr X","gradeId":"junior","exception":{"maxCallsPerMonth":4,"excludedSlotIds":["s-er"]}}');
+    expect(one.department.doctors[1]).toBe(before.department.doctors[1]);
+    const zero = removeSlot(one, { slotId: 's-er' }, deps);
+    expect(zero.department.slots).toEqual([]);
+    expect(zero.department.doctors[0]!.exception!.excludedSlotIds).toEqual([]);
+  });
+
+  it('slotFromForm validates name, uniqueness, Grades and hours in that order', () => {
+    const deps = fakeDeps();
+    expect(slotFromForm(slotForm({ name: '  ', gradeIds: [] }), deps)).toEqual({ ok: false, error: 'nameRequired' });
+    expect(slotFromForm(slotForm({ name: ' er ', otherSlots: [ER] }), deps)).toEqual({ ok: false, error: 'nameTaken' });
+    expect(slotFromForm(slotForm({ name: 'ER', otherSlots: [ER], initial: ER }), deps).ok).toBe(true);
+    expect(slotFromForm(slotForm({ gradeIds: [] }), deps)).toEqual({ ok: false, error: 'gradesRequired' });
+    expect(slotFromForm(slotForm({ weekdayHours: { start: '', hours: '0' }, weekendDifferent: true, weekendHours: { start: '', hours: '' } }), deps)).toEqual({
+      ok: false,
+      error: 'hours',
+      badHours: { weekday: true, weekend: true, holiday: false },
+    });
+  });
+
+  it('slotFromForm writes only the keys that differ from defaults, in a fixed order', () => {
+    const deps = fakeDeps();
+    const plain = slotFromForm(slotForm(), deps);
+    if (!plain.ok) throw new Error('expected ok');
+    expect(JSON.stringify(plain.slot)).toBe('{"id":"id-1","name":"Ward","gradeIds":["junior"],"hours":{"weekday":{"start":"16:00","hours":15}}}');
+    const full = slotFromForm(
+      slotForm({
+        name: ' ليلي ٢ ',
+        weekdayHours: { start: '', hours: '12' },
+        weekendDifferent: true,
+        holidayDifferent: true,
+        runsOn: [6, 0, 1],
+        balanceGroup: ' seniors ',
+        weekendBlock: true,
+        nightFloat: true,
+        blockLength: '5',
+        restDaysBefore: '1',
+        restDaysAfter: '0',
+        releasedFromDayWork: false,
+        countsAsCall: true,
+      }),
+      deps,
+    );
+    if (!full.ok) throw new Error('expected ok');
+    expect(JSON.stringify(full.slot)).toBe(
+      '{"id":"id-2","name":"ليلي ٢","gradeIds":["junior"],"hours":{"weekday":{"start":"07:00","hours":12},"weekend":{"start":"07:00","hours":24},"holiday":{"start":"07:00","hours":24}},' +
+        '"weekdays":[0,1,6],"balanceGroup":"seniors","weekendBlock":true,"nightFloat":{"blockLength":5,"restDaysBefore":1,"restDaysAfter":0,"releasedFromDayWork":false},"countsAsCall":true}',
+    );
+  });
+});
+
+describe('Academic Day operations', () => {
+  it('on, patch, and gate a: off removes the key', () => {
+    const deps = fakeDeps();
+    const on = setAcademicDayEnabled(frozen(generic()), { on: true }, deps);
+    expect(JSON.stringify(on.department.academicDay)).toBe('{"weekday":0,"start":"12:00","end":"15:00"}');
+    const patched = patchAcademicDay(on, { change: { weekday: 3, noCallDayBefore: true } }, deps);
+    expect(patched.department.academicDay).toEqual({ weekday: 3, start: '12:00', end: '15:00', noCallDayBefore: true });
+    const unticked = patchAcademicDay(patched, { change: { noCallDayBefore: undefined } }, deps);
+    expect(JSON.stringify(unticked.department.academicDay)).toBe('{"weekday":3,"start":"12:00","end":"15:00"}');
+    const off = setAcademicDayEnabled(unticked, { on: false }, deps);
+    expect(JSON.parse(JSON.stringify(off.department))).not.toHaveProperty('academicDay');
+  });
+
+  it('gate a: released Grades keep Grade order, omit the key for "every resident Grade", and reach zero', () => {
+    const deps = fakeDeps();
+    let r = setAcademicDayEnabled(frozen(generic()), { on: true }, deps);
+    r = setAcademicGradeReleased(r, { gradeId: 'senior', on: false }, deps);
+    expect(r.department.academicDay!.releasedGradeIds).toEqual(['junior']);
+    r = setAcademicGradeReleased(r, { gradeId: 'junior', on: false }, deps);
+    expect(r.department.academicDay!.releasedGradeIds).toEqual([]);
+    r = setAcademicGradeReleased(r, { gradeId: 'junior', on: true }, deps);
+    r = setAcademicGradeReleased(r, { gradeId: 'senior', on: true }, deps);
+    expect(JSON.stringify(r.department.academicDay)).toBe('{"weekday":0,"start":"12:00","end":"15:00"}');
+  });
+
+  it('gate a: doctors add to and remove from each list, down to an empty list', () => {
+    const deps = fakeDeps();
+    let r = setAcademicDayEnabled(frozen(generic()), { on: true }, deps);
+    r = addAcademicDoctor(r, { list: 'alsoReleased', doctorId: 'dr-1' }, deps);
+    r = addAcademicDoctor(r, { list: 'alsoReleased', doctorId: 'dr-2' }, deps);
+    r = addAcademicDoctor(r, { list: 'notReleased', doctorId: 'dr-3' }, deps);
+    expect(r.department.academicDay).toMatchObject({ alsoReleased: ['dr-1', 'dr-2'], notReleased: ['dr-3'] });
+    r = removeAcademicDoctor(r, { list: 'alsoReleased', doctorId: 'dr-1' }, deps);
+    r = removeAcademicDoctor(r, { list: 'alsoReleased', doctorId: 'dr-2' }, deps);
+    r = removeAcademicDoctor(r, { list: 'notReleased', doctorId: 'dr-3' }, deps);
+    expect(JSON.stringify(r.department.academicDay)).toBe('{"weekday":0,"start":"12:00","end":"15:00","alsoReleased":[],"notReleased":[]}');
+  });
+});
+
+describe('Rules operations', () => {
+  it('setRule replaces one rule in place; patchRule changes some fields', () => {
+    const deps = fakeDeps();
+    const before = frozen(generic());
+    const r = setRule(before, { id: 'callGap', value: { strength: 'soft', weight: 1, minDays: 5 } }, deps);
+    expect(r.department.rules.callGap).toEqual({ strength: 'soft', weight: 1, minDays: 5 });
+    expect(Object.keys(r.department.rules)).toEqual(Object.keys(before.department.rules));
+    const p = patchRule(before, { id: 'callGap', change: { minDays: 6 } }, deps);
+    expect(p.department.rules.callGap).toEqual({ ...before.department.rules.callGap, minDays: 6 });
+    const cleared = patchRule(before, { id: 'maxCallsPerMonth', change: { default: undefined } }, deps);
+    expect(JSON.parse(JSON.stringify(cleared.department.rules.maxCallsPerMonth))).not.toHaveProperty('default');
+  });
+
+  it('gate a: per-Grade and per-level limits set, clear, and an empty map becomes undefined', () => {
+    const deps = fakeDeps();
+    let r = frozen(generic());
+    r = setRuleGradeLimit(r, { rule: 'maxCallsPerMonth', gradeId: 'attending', value: 6 }, deps);
+    r = setRuleGradeLimit(r, { rule: 'maxCallsPerMonth', gradeId: 'junior', value: 0 }, deps);
+    r = setRuleGradeLimit(r, { rule: 'maxWeekendsPerMonth', gradeId: 'attending', value: 2 }, deps);
+    r = setTrainingLevelLimit(r, { key: '1', value: 9 }, deps);
+    expect(r.department.rules.maxCallsPerMonth.byGrade).toEqual({ attending: 6, junior: 0 });
+    expect(r.department.rules.maxWeekendsPerMonth.byGrade).toEqual({ attending: 2 });
+    expect(r.department.rules.maxCallsPerMonth.byTrainingLevel).toEqual({ '1': 9 });
+    r = setRuleGradeLimit(r, { rule: 'maxCallsPerMonth', gradeId: 'attending', value: undefined }, deps);
+    expect(r.department.rules.maxCallsPerMonth.byGrade).toEqual({ junior: 0 });
+    r = setRuleGradeLimit(r, { rule: 'maxCallsPerMonth', gradeId: 'junior', value: undefined }, deps);
+    r = setRuleGradeLimit(r, { rule: 'maxWeekendsPerMonth', gradeId: 'attending', value: undefined }, deps);
+    r = setTrainingLevelLimit(r, { key: '1', value: undefined }, deps);
+    expect(JSON.stringify(r.department.rules.maxCallsPerMonth)).toBe(JSON.stringify(generic().department.rules.maxCallsPerMonth));
+    expect(JSON.stringify(r.department.rules.maxWeekendsPerMonth)).toBe(JSON.stringify(generic().department.rules.maxWeekendsPerMonth));
+  });
+
+  it('gate a: clinic parts — morning first, afternoon last, down to none', () => {
+    const deps = fakeDeps();
+    let r = frozen(generic());
+    expect(r.department.rules.clinicPostCall.parts).toEqual(['pm']);
+    r = setClinicPostCallPart(r, { part: 'am', on: true }, deps);
+    expect(r.department.rules.clinicPostCall.parts).toEqual(['am', 'pm']);
+    r = setClinicPostCallPart(r, { part: 'pm', on: false }, deps);
+    r = setClinicPostCallPart(r, { part: 'pm', on: true }, deps);
+    expect(r.department.rules.clinicPostCall.parts).toEqual(['am', 'pm']);
+    r = setClinicPostCallPart(r, { part: 'am', on: false }, deps);
+    r = setClinicPostCallPart(r, { part: 'pm', on: false }, deps);
+    expect(r.department.rules.clinicPostCall.parts).toEqual([]);
+  });
+
+  it('gate a: gradeSelection keeps Grade order, omits "exactly the residents", and reaches zero', () => {
+    const grades = generic().department.grades;
+    expect(gradeSelection(grades, undefined, 'attending', true)).toEqual(['attending', 'senior', 'junior']);
+    expect(gradeSelection(grades, undefined, 'senior', false)).toEqual(['junior']);
+    expect(gradeSelection(grades, ['junior'], 'senior', true)).toBeUndefined();
+    expect(gradeSelection(grades, ['junior'], 'junior', false)).toEqual([]);
+  });
+
+  it('resetRulesToPreset copies the Preset rules afresh', () => {
+    const deps = fakeDeps();
+    const edited = patchRule(frozen(saudi()), { id: 'callGap', change: { minDays: 9 } }, deps);
+    const r = resetRulesToPreset(edited, {}, deps);
+    expect(r.department.rules).toEqual(saudiScfhsPreset().rules);
+    expect(resetRulesToPreset(edited, {}, deps).department.rules).not.toBe(r.department.rules);
+  });
+});
+
+describe('Opening Balance operations', () => {
+  function withWindow(): DepartmentRecord {
+    return frozen({ ...generic(), firstMonth: '2026-04' });
+  }
+
+  it('ensureFirstMonth uses today\'s month only when none is set; setFirstMonth sets or clears it', () => {
+    const deps = fakeDeps('2026-04-15');
+    expect(ensureFirstMonth(frozen(generic()), {}, deps).firstMonth).toBe('2026-04');
+    const set = withWindow();
+    expect(ensureFirstMonth(set, {}, deps)).toBe(set);
+    expect(setFirstMonth(set, { month: '2027-01' }, deps).firstMonth).toBe('2027-01');
+    expect(setFirstMonth(set, { month: null }, deps).firstMonth).toBeNull();
+  });
+
+  it('gate a: setOpeningCell sets, replaces and clears a cell; filling un-skips; history outside the window stays', () => {
+    const deps = fakeDeps();
+    const outside = { date: '2026-01-10', slotId: 'att', doctorId: 'dr-9' };
+    let r: DepartmentRecord = frozen({ ...withWindow(), history: [outside], openingBalanceSkipped: true });
+    r = setOpeningCell(r, { date: '2026-03-29', slotId: 'att', doctorId: 'dr-1' }, deps);
+    expect(r.openingBalanceSkipped).toBe(false);
+    r = setOpeningCell(r, { date: '2026-03-30', slotId: 'att', doctorId: 'dr-2' }, deps);
+    r = setOpeningCell(r, { date: '2026-03-29', slotId: 'att', doctorId: 'dr-3' }, deps);
+    expect(r.history).toEqual([outside, { date: '2026-03-30', slotId: 'att', doctorId: 'dr-2' }, { date: '2026-03-29', slotId: 'att', doctorId: 'dr-3' }]);
+    r = skipOpeningBalance(r, {}, deps);
+    r = setOpeningCell(r, { date: '2026-03-29', slotId: 'att', doctorId: '' }, deps);
+    r = setOpeningCell(r, { date: '2026-03-30', slotId: 'att', doctorId: '' }, deps);
+    expect(r.history).toEqual([outside]);
+    expect(r.openingBalanceSkipped).toBe(true);
+    const noMonth = frozen(generic());
+    expect(setOpeningCell(noMonth, { date: '2026-03-29', slotId: 'att', doctorId: 'dr-1' }, deps)).toBe(noMonth);
+  });
+
+  it('gate a: setOpeningTotal upserts, floors at zero, and drops an all-zero row', () => {
+    const deps = fakeDeps();
+    let r = withWindow();
+    r = setOpeningTotal(r, { doctorId: 'dr-1', field: 'total', raw: '4' }, deps);
+    r = setOpeningTotal(r, { doctorId: 'dr-2', field: 'weekend', raw: '-2' }, deps);
+    expect(r.openingTotals).toEqual([{ doctorId: 'dr-1', total: 4, weekend: 0, holiday: 0 }]);
+    r = setOpeningTotal(r, { doctorId: 'dr-1', field: 'holiday', raw: '1' }, deps);
+    expect(JSON.stringify(r.openingTotals)).toBe('[{"doctorId":"dr-1","total":4,"weekend":0,"holiday":1}]');
+    r = setOpeningTotal(r, { doctorId: 'dr-1', field: 'total', raw: '' }, deps);
+    r = setOpeningTotal(r, { doctorId: 'dr-1', field: 'holiday', raw: '0' }, deps);
+    expect(r.openingTotals).toEqual([]);
+  });
+
+  it('gate a and b: setHolidayWorked ticks and unticks, down to none, with an Arabic Holiday name', () => {
+    const deps = fakeDeps('2026-04-15');
+    let r = withWindow();
+    r = setHolidayWorked(r, { holidayName: 'عيد الفطر', doctorId: 'dr-1', on: true }, deps);
+    r = setHolidayWorked(r, { holidayName: 'عيد الفطر', doctorId: 'dr-1', on: true }, deps);
+    expect(r.holidayHistory).toEqual([{ doctorId: 'dr-1', holidayName: 'عيد الفطر', year: 2025 }]);
+    r = setHolidayWorked(r, { holidayName: 'عيد الفطر', doctorId: 'dr-1', on: false }, deps);
+    expect(r.holidayHistory).toEqual([]);
+    expect(setHolidayWorked(frozen(generic()), { holidayName: 'Eid', doctorId: 'dr-1', on: true }, fakeDeps('2030-01-01')).holidayHistory[0]!.year).toBe(2029);
+  });
+
+  it('skipOpeningBalance and completeSetup set their flags', () => {
+    const deps = fakeDeps();
+    expect(skipOpeningBalance(withWindow(), {}, deps).openingBalanceSkipped).toBe(true);
+    expect(completeSetup(withWindow(), {}, deps).setupComplete).toBe(true);
+  });
+});
+
+describe('gate c: today-dependent operations in New York and Riyadh', () => {
+  const originalTz = process.env.TZ;
+  afterEach(() => {
+    process.env.TZ = originalTz;
+    vi.useRealTimers();
+  });
+
+  // 22:30 UTC on New Year's Eve: still 31 December in New York, already 1 January in Riyadh.
+  const instant = new Date('2026-12-31T22:30:00Z');
+  const cases = [
+    { tz: 'America/New_York', today: '2026-12-31', month: '2026-12', holidayYear: 2025, current: 'c-dec' },
+    { tz: 'Asia/Riyadh', today: '2027-01-01', month: '2027-01', holidayYear: 2026, current: 'c-jan' },
+  ];
+
+  for (const c of cases) {
+    it(`${c.tz}: webOpDeps.today, ensureFirstMonth, the Holiday year and currentAttachment follow the local date`, () => {
+      process.env.TZ = c.tz;
+      vi.useFakeTimers({ toFake: ['Date'], now: instant });
+      expect(localDate()).toBe(c.today);
+      expect(webOpDeps.today()).toBe(c.today);
+      expect(ensureFirstMonth(frozen(generic()), {}, webOpDeps).firstMonth).toBe(c.month);
+      expect(setHolidayWorked(frozen(generic()), { holidayName: 'Eid', doctorId: 'dr-1', on: true }, webOpDeps).holidayHistory[0]!.year).toBe(c.holidayYear);
+      const dept = {
+        ...generic().department,
+        attachments: [
+          { residentId: 'r', consultantId: 'c-dec', from: '2026-12-01', to: '2026-12-31' },
+          { residentId: 'r', consultantId: 'c-jan', from: '2027-01-01', to: '2027-01-31' },
+        ],
+      };
+      expect(currentAttachment(dept, 'r', webOpDeps.today())!.consultantId).toBe(c.current);
+    });
+  }
+});
+
+describe('readable and sampleDepartmentRecord', () => {
+  it('readable swaps known doctor ids for names and leaves unknown ids', () => {
+    const names = new Map([['dr-r', 'د. رنا ٣']]);
+    expect(readable('Resident "dr-r" has overlapping Attachments.', names)).toBe('Resident "د. رنا ٣" has overlapping Attachments.');
+    expect(readable('An Attachment for "dr-r" names an unknown consultant "ghost".', names)).toBe('An Attachment for "د. رنا ٣" names an unknown consultant "ghost".');
+    expect(readable('Resident "ghost" has overlapping Attachments.', names)).toBe('Resident "ghost" has overlapping Attachments.');
+    expect(readable('Duplicate doctor id "dr-r".', names)).toBe('Duplicate doctor id "dr-r".');
+  });
+
+  it('sampleDepartmentRecord takes a fresh department id from deps every time', () => {
+    const deps = fakeDeps();
+    const a = sampleDepartmentRecord(deps);
+    const b = sampleDepartmentRecord(deps);
+    expect([a.department.id, b.department.id]).toEqual(['id-1', 'id-2']);
+    expect(a).toMatchObject({ presetId: 'generic', setupComplete: true, firstMonth: '2026-04' });
+    expect(a.department.doctors).not.toBe(b.department.doctors);
+  });
+});

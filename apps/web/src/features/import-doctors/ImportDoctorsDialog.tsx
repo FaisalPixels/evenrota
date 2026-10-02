@@ -1,10 +1,11 @@
 import { useState } from 'react';
-import type { Doctor } from '@rota/engine';
 import { t } from '../../i18n';
 import { Badge, Button, Dialog, Select } from '../../ui';
 import { useDepartmentEditor } from '../setup/useDepartment';
 import { readPastedText, readTableFile, type Grid } from '../../import/table';
 import { buildRows, detectColumns, type DetectedColumns, type ImportRow } from './model';
+import { applyDoctorImport, includedRows as includedRowsOf } from './apply';
+import { webOpDeps } from '../setup/opDeps';
 
 type Stage = 'source' | 'columns' | 'review';
 
@@ -25,7 +26,7 @@ const COLUMN_LABELS: Record<ColumnField, 'importDoctors.column.name' | 'importDo
  * Nothing is saved before Confirm.
  */
 export function ImportDoctorsDialog({ onClose }: { onClose(): void }) {
-  const { record, dept, update } = useDepartmentEditor();
+  const { record, dept, updateRecord } = useDepartmentEditor();
   const [stage, setStage] = useState<Stage>('source');
   const [pasteText, setPasteText] = useState('');
   const [sheets, setSheets] = useState<{ grid: Grid; sheetName?: string }[]>([]);
@@ -78,26 +79,8 @@ export function ImportDoctorsDialog({ onClose }: { onClose(): void }) {
   }
 
   function confirm() {
-    const included = rows.filter((row) => row.include && row.gradeId);
-    const newUnitNames = [...new Set(included.filter((row) => row.unitName && !row.unitId).map((row) => row.unitName!))];
-    update((d) => {
-      const createdUnits = newUnitNames.map((name) => ({ id: crypto.randomUUID(), name }));
-      const unitIdByName = new Map([...d.units, ...createdUnits].map((unit) => [unit.name.toLowerCase(), unit.id]));
-      const doctors: Doctor[] = included.map((row) => {
-        const grade = d.grades.find((g) => g.id === row.gradeId);
-        return {
-          id: crypto.randomUUID(),
-          name: row.name,
-          gradeId: row.gradeId!,
-          unitId: row.unitName ? unitIdByName.get(row.unitName.toLowerCase()) : undefined,
-          phone: row.phone,
-          // Training Level applies to resident Grades only.
-          ...(grade?.isResident && row.trainingLevel !== undefined ? { trainingLevel: row.trainingLevel } : {}),
-        };
-      });
-      return { ...d, units: [...d.units, ...createdUnits], doctors: [...d.doctors, ...doctors] };
-    });
-    setAddedCount(included.length);
+    updateRecord((r) => applyDoctorImport(r, rows, webOpDeps));
+    setAddedCount(includedRowsOf(rows).length);
   }
 
   const columnCount = Math.max(1, ...grid.slice(0, 20).map((row) => row.length));
@@ -105,7 +88,7 @@ export function ImportDoctorsDialog({ onClose }: { onClose(): void }) {
     { value: '', label: t('importDoctors.column.none') },
     ...Array.from({ length: columnCount }, (_, i) => ({ value: String(i), label: t('importDoctors.column.n', { n: i + 1 }) })),
   ];
-  const includedRows = rows.filter((row) => row.include && row.gradeId);
+  const includedRows = includedRowsOf(rows);
   const newUnitCount = new Set(includedRows.filter((row) => row.unitName && !row.unitId).map((row) => row.unitName)).size;
 
   return (

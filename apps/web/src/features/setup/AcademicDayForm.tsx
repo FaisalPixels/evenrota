@@ -5,6 +5,8 @@ import { Button, Card, Select } from '../../ui';
 import { useDepartmentEditor } from './useDepartment';
 import { Checkbox } from './WeekdayPicker';
 import { ALL_WEEKDAYS, weekdayLabel } from './labels';
+import { addAcademicDoctor, patchAcademicDay, removeAcademicDoctor, setAcademicDayEnabled, setAcademicGradeReleased } from './ops';
+import { webOpDeps } from './opDeps';
 
 const WEEKDAY_OPTIONS = ALL_WEEKDAYS.map((d) => ({ value: String(d), label: weekdayLabel(d) }));
 
@@ -70,7 +72,7 @@ function DoctorPicker({
  * step needs no Save button. Off means `dept.academicDay` is undefined.
  */
 export function AcademicDayForm() {
-  const { record, dept, update } = useDepartmentEditor();
+  const { record, dept, updateRecord } = useDepartmentEditor();
   const [doctorTarget, setDoctorTarget] = useState<'also' | 'not'>('also');
 
   if (!record || !dept) return null;
@@ -78,33 +80,24 @@ export function AcademicDayForm() {
   const residentGrades = dept.grades.filter((g) => g.isResident);
   const released = academic?.releasedGradeIds ?? residentGrades.map((g) => g.id);
 
-  function setAcademic(next: AcademicDay | undefined) {
-    update((d) => ({ ...d, academicDay: next }));
-  }
-
   function patch(change: Partial<AcademicDay>) {
-    setAcademic({ ...academic!, ...change });
+    updateRecord((r) => patchAcademicDay(r, { change }, webOpDeps));
   }
 
   function toggleEnabled(on: boolean) {
-    setAcademic(on ? { weekday: 0, start: '12:00', end: '15:00' } : undefined);
+    updateRecord((r) => setAcademicDayEnabled(r, { on }, webOpDeps));
   }
 
   function toggleGrade(gradeId: Id, on: boolean) {
-    const next = on ? [...released, gradeId] : released.filter((id) => id !== gradeId);
-    // Store the key only when it differs from "every resident Grade".
-    const inGradeOrder = residentGrades
-      .map((g) => g.id)
-      .filter((id) => next.includes(id));
-    patch({ releasedGradeIds: inGradeOrder.length === residentGrades.length ? undefined : inGradeOrder });
+    updateRecord((r) => setAcademicGradeReleased(r, { gradeId, on }, webOpDeps));
   }
 
   function addDoctor(list: 'alsoReleased' | 'notReleased', id: Id) {
-    patch({ [list]: [...(academic?.[list] ?? []), id] } as Partial<AcademicDay>);
+    updateRecord((r) => addAcademicDoctor(r, { list, doctorId: id }, webOpDeps));
   }
 
   function removeDoctor(list: 'alsoReleased' | 'notReleased', id: Id) {
-    patch({ [list]: academic?.[list]?.filter((d) => d !== id) } as Partial<AcademicDay>);
+    updateRecord((r) => removeAcademicDoctor(r, { list, doctorId: id }, webOpDeps));
   }
 
   const doctorsForTarget =

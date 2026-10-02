@@ -1,11 +1,14 @@
 import { useState } from 'react';
-import type { Attachment, Doctor, Grade, SessionPattern, Slot, Unit, Weekday } from '@rota/engine';
+import type { Attachment, Doctor, Grade, Slot, Unit, Weekday } from '@rota/engine';
 import { t } from '../../i18n';
 import { Button, Field, Select } from '../../ui';
 import { Checkbox, WeekdayPicker } from './WeekdayPicker';
 import { DateListInput } from './DateListInput';
 import { thisMonthRange, thisQuarterRange, dateRange } from './dates';
 import { weekdayLabel, weekdayShortLabel } from './labels';
+import { doctorFromForm } from './ops';
+import type { SessionDraft } from './ops';
+import { webOpDeps } from './opDeps';
 
 export interface AttachmentDraft {
   consultantId: string;
@@ -33,11 +36,7 @@ export interface DoctorFormProps {
   onCancel(): void;
 }
 
-function emptySessions(): Required<Pick<SessionPattern, 'orWeekdays' | 'orDates' | 'orCancelled' | 'clinics' | 'clinicDates' | 'clinicCancelled'>> {
-  return { orWeekdays: [], orDates: [], orCancelled: [], clinics: [], clinicDates: [], clinicCancelled: [] };
-}
-
-function sessionsOf(doctor: Doctor | null): ReturnType<typeof emptySessions> {
+function sessionsOf(doctor: Doctor | null): SessionDraft {
   const s = doctor?.sessions ?? {};
   return {
     orWeekdays: [...(s.orWeekdays ?? [])],
@@ -55,8 +54,8 @@ function SessionEditor({
   onChange,
   orDaysLabel,
 }: {
-  sessions: ReturnType<typeof emptySessions>;
-  onChange(next: ReturnType<typeof emptySessions>): void;
+  sessions: SessionDraft;
+  onChange(next: SessionDraft): void;
   orDaysLabel: string;
 }) {
   return (
@@ -163,48 +162,32 @@ export function DoctorForm({
   const [excludedSlotIds, setExcludedSlotIds] = useState<string[]>([...(initial?.exception?.excludedSlotIds ?? [])]);
 
   function save() {
-    if (!name.trim()) {
-      setNameError(true);
+    const result = doctorFromForm(
+      {
+        initial,
+        resident,
+        name,
+        gradeId,
+        unitId,
+        phone,
+        activeFrom,
+        activeTo,
+        trainingLevel,
+        sessions,
+        maxCalls,
+        maxWeekends,
+        blockedWeekdays,
+        excludedSlotIds,
+        attachments: attachmentDrafts,
+      },
+      webOpDeps,
+    );
+    if (!result.ok) {
+      if (result.error === 'nameRequired') setNameError(true);
+      else setGradeError(true);
       return;
     }
-    if (!gradeId) {
-      setGradeError(true);
-      return;
-    }
-    const cleanSessions: SessionPattern = {};
-    if (sessions.orWeekdays.length) cleanSessions.orWeekdays = sessions.orWeekdays;
-    if (sessions.orDates.length) cleanSessions.orDates = sessions.orDates;
-    if (sessions.orCancelled.length) cleanSessions.orCancelled = sessions.orCancelled;
-    if (sessions.clinics.length) cleanSessions.clinics = sessions.clinics;
-    if (sessions.clinicDates.length) cleanSessions.clinicDates = sessions.clinicDates;
-    if (sessions.clinicCancelled.length) cleanSessions.clinicCancelled = sessions.clinicCancelled;
-
-    const exception: Doctor['exception'] = {};
-    if (maxCalls) exception.maxCallsPerMonth = Number(maxCalls);
-    if (maxWeekends) exception.maxWeekendsPerMonth = Number(maxWeekends);
-    if (blockedWeekdays.length) exception.blockedWeekdays = blockedWeekdays;
-    if (excludedSlotIds.length) exception.excludedSlotIds = excludedSlotIds;
-
-    const doctor: Doctor = {
-      ...(initial ?? { id: crypto.randomUUID() }),
-      name: name.trim(),
-      gradeId,
-      unitId: unitId || undefined,
-      phone: phone.trim() || undefined,
-      activeFrom: activeFrom || undefined,
-      activeTo: activeTo || undefined,
-      ...(resident && trainingLevel ? { trainingLevel: Number(trainingLevel) } : resident ? { trainingLevel: undefined } : {}),
-      // Written unconditionally so emptied sessions/exception override the initial spread.
-      sessions: Object.keys(cleanSessions).length ? cleanSessions : undefined,
-      exception: Object.keys(exception).length ? exception : undefined,
-    };
-
-    const savedAttachments: Attachment[] = resident
-      ? attachmentDrafts
-          .filter((a) => a.consultantId && a.from && a.to)
-          .map((a) => ({ residentId: initial?.id ?? doctor.id, consultantId: a.consultantId, from: a.from, to: a.to }))
-      : [];
-    onSave(doctor, savedAttachments);
+    onSave(result.doctor, result.attachments);
   }
 
   function addAttachment() {
@@ -468,8 +451,8 @@ function ExtraClinicList({
   sessions,
   onChange,
 }: {
-  sessions: ReturnType<typeof emptySessions>;
-  onChange(next: ReturnType<typeof emptySessions>): void;
+  sessions: SessionDraft;
+  onChange(next: SessionDraft): void;
 }) {
   const [draft, setDraft] = useState('');
   function add() {

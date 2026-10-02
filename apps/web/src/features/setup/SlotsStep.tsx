@@ -1,101 +1,18 @@
 import { useRef, useState } from 'react';
-import type { Grade, Slot } from '@rota/engine';
+import type { Slot } from '@rota/engine';
 import { t } from '../../i18n';
 import { Badge, Button, Card, Dialog, Table } from '../../ui';
 import { useDepartmentEditor } from './useDepartment';
 import { describeHours } from './callHours';
 import { SlotForm, runsOnText } from './SlotForm';
 import { AcademicDayForm } from './AcademicDayForm';
-
-/**
- * Template Slots. Residents start at 16:00 on weekdays so they never overlap
- * a daytime Academic Day session. Hours are exact (plan 004 Step 2).
- */
-export function templateSlots(): { id: string; name: string; make(grades: Grade[]): Slot[] }[] {
-  return [
-    {
-      id: 'consultant',
-      name: t('setup.template.consultant'),
-      make(grades) {
-        return [
-          {
-            id: crypto.randomUUID(),
-            name: t('setup.template.consultantSlotName'),
-            gradeIds: matchingGrades(grades, 'consultant'),
-            hours: { weekday: { start: '07:00', hours: 24 } },
-            weekendBlock: true,
-          },
-        ];
-      },
-    },
-    {
-      id: 'senior',
-      name: t('setup.template.senior'),
-      make(grades) {
-        return [
-          {
-            id: crypto.randomUUID(),
-            name: t('setup.template.seniorSlotName'),
-            gradeIds: matchingGrades(grades, 'senior'),
-            hours: {
-              weekday: { start: '16:00', hours: 15 },
-              weekend: { start: '07:00', hours: 24 },
-              holiday: { start: '07:00', hours: 24 },
-            },
-          },
-        ];
-      },
-    },
-    {
-      id: 'junior-balanced',
-      name: t('setup.template.juniorBalanced'),
-      make(grades) {
-        const hours = {
-          weekday: { start: '16:00', hours: 15 },
-          weekend: { start: '07:00', hours: 24 },
-          holiday: { start: '07:00', hours: 24 },
-        };
-        const gradeIds = matchingGrades(grades, 'junior');
-        return [
-          { id: crypto.randomUUID(), name: t('setup.template.juniorWardName'), gradeIds, hours, balanceGroup: 'junior' },
-          { id: crypto.randomUUID(), name: t('setup.template.juniorErName'), gradeIds, hours, balanceGroup: 'junior' },
-        ];
-      },
-    },
-    {
-      id: 'night-float',
-      name: t('setup.template.nightFloat'),
-      make(grades) {
-        return [
-          {
-            id: crypto.randomUUID(),
-            name: t('setup.template.nightFloatName'),
-            gradeIds: matchingGrades(grades, 'junior'),
-            hours: { weekday: { start: '21:00', hours: 10 } },
-            weekdays: [0, 1, 2, 3, 4],
-            nightFloat: {},
-          },
-        ];
-      },
-    },
-  ];
-}
-
-/**
- * The Grade whose name equals the key exactly (case-insensitive) wins;
- * otherwise the first Grade whose name starts with it. "Assistant
- * Consultant" therefore never matches the consultant template.
- */
-export function matchingGrades(grades: Grade[], key: 'consultant' | 'senior' | 'junior'): string[] {
-  const exact = grades.find((g) => g.name.toLowerCase() === key);
-  if (exact) return [exact.id];
-  const prefix = grades.find((g) => g.name.toLowerCase().startsWith(key));
-  return prefix ? [prefix.id] : [];
-}
+import { addTemplateSlots, moveSlot, removeSlot, templateSlots, upsertSlot } from './ops';
+import type { SlotTemplate } from './ops';
+import { webOpDeps } from './opDeps';
 
 /** Wizard step 4: the On-call Team's Slots, their order, and Call Hours. */
 export function SlotsStep() {
-  const { record, dept, update } = useDepartmentEditor();
+  const { record, dept, updateRecord } = useDepartmentEditor();
   const [editing, setEditing] = useState<Slot | null>(null);
   const [formOpen, setFormOpen] = useState(false);
   const [removing, setRemoving] = useState<Slot | null>(null);
@@ -104,24 +21,15 @@ export function SlotsStep() {
   if (!record || !dept) return null;
 
   function move(index: number, delta: -1 | 1) {
-    update((d) => {
-      const slots = [...d.slots];
-      const target = index + delta;
-      if (target < 0 || target >= slots.length) return d;
-      [slots[index], slots[target]] = [slots[target]!, slots[index]!];
-      return { ...d, slots };
-    });
+    updateRecord((r) => moveSlot(r, { index, delta }, webOpDeps));
   }
 
-  function addSlots(slots: Slot[]) {
-    update((d) => ({ ...d, slots: [...d.slots, ...slots] }));
+  function addTemplate(templateId: SlotTemplate['id']) {
+    updateRecord((r) => addTemplateSlots(r, { templateId }, webOpDeps));
   }
 
   function saveSlot(slot: Slot) {
-    update((d) => ({
-      ...d,
-      slots: d.slots.some((s) => s.id === slot.id) ? d.slots.map((s) => (s.id === slot.id ? slot : s)) : [...d.slots, slot],
-    }));
+    updateRecord((r) => upsertSlot(r, { slot }, webOpDeps));
     setFormOpen(false);
     setEditing(null);
   }
@@ -129,15 +37,7 @@ export function SlotsStep() {
   function removeConfirmed() {
     if (!removing) return;
     const id = removing.id;
-    update((d) => ({
-      ...d,
-      slots: d.slots.filter((s) => s.id !== id),
-      doctors: d.doctors.map((doc) =>
-        doc.exception?.excludedSlotIds?.includes(id)
-          ? { ...doc, exception: { ...doc.exception, excludedSlotIds: doc.exception.excludedSlotIds.filter((s) => s !== id) } }
-          : doc,
-      ),
-    }));
+    updateRecord((r) => removeSlot(r, { slotId: id }, webOpDeps));
     setRemoving(null);
   }
 
@@ -170,7 +70,7 @@ export function SlotsStep() {
                     key={template.id}
                     variant="ghost"
                     onClick={() => {
-                      addSlots(template.make(dept.grades));
+                      addTemplate(template.id);
                       if (menuRef.current) menuRef.current.open = false;
                     }}
                   >
