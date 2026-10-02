@@ -385,3 +385,10 @@ Entries 22–26 are the owner questions of brief §3.3, asked together on 2026-1
 - **Date:** 2026-10-02
 - **Answer:** **yes.** The owner will connect a real iPhone, ideally the oldest model to be supported, to this Mac under free provisioning. Seeded memory and solve time are measured on hardware before plan 210 starts. The planner asks when it is needed.
 - **Affected plans:** 204a (optional early measurement), 210 (gate).
+
+## 39. Bundle identifier and the iOS 26 simulator (owner decisions)
+
+- **Date:** 2026-10-02
+- **Bundle identifier:** **`com.faisalpixels.evenrota`**. It is permanent: changing it later loses on-device data and App Store continuity. The display name is "Evenrota" (§22).
+- **The iOS 26 simulator runtime:** **download it.** Every Apple test suite runs on iOS 26 (the minimum, §24) and on iOS 27. The planner started `xcodebuild -downloadPlatform iOS -buildVersion 26.0`.
+- **Affected plans:** 204 onwards.

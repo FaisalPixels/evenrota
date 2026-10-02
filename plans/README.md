@@ -94,4 +94,5 @@ Supervised by the planner, one builder at a time. Each builder works on `plan/NN
 | 203 | ADR 0002 and the Apple spike (options A, B, C); reviewer checkpoint 1; owner decides | 202, Xcode (DECISIONS §27) | DONE (spike merged; ADR 0002 proposed; checkpoint 1 pending, then owner decision) |
 | 203x | Correct ADR 0002 after checkpoint 1; separate font/icon checksum maps | 203 | DONE |
 | 204a | HiGHS WebAssembly with the duplicate-cut hash fix (DECISIONS §37): reproduce, patch, measure, adopt; draft the upstream report | 203x | TODO |
-| 204–214 | Apple app, option A (DECISIONS §36): scaffold, storage and backups, setup, imports, scan import, inputs, editor (checkpoint 2; real iPhone first, §38), publish, exports, fairness and compare, acceptance (final checkpoint) | 204a | 204 next; the rest written one at a time |
+| 204 | Apple app scaffold (option A): project, core bundle with the patched engine, EngineHost, shell, reference test, scripts | 204a | TODO (written) |
+| 205–214 | Apple app, option A (DECISIONS §36): storage and backups, setup, imports, scan import, inputs, editor (checkpoint 2; real iPhone first, §38), publish, exports, fairness and compare, acceptance (final checkpoint) | 204a | 204 next; the rest written one at a time |
