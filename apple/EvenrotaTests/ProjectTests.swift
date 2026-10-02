@@ -1,0 +1,9 @@
+import XCTest
+@testable import Evenrota
+
+final class ProjectTests: XCTestCase {
+    func testBundleIdentifierAndDisplayName() {
+        XCTAssertEqual(Bundle.main.bundleIdentifier, "com.faisalpixels.evenrota")
+        XCTAssertEqual(Bundle.main.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String, "Evenrota")
+    }
+}
