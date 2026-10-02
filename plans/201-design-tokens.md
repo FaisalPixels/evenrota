@@ -77,6 +77,10 @@ The new commands added by this plan are `npm run tokens` and `npm run tokens:che
 - `apps/web/package.json` (scripts and the devDependency `@axe-core/playwright`), the root `package.json` (scripts) and `package-lock.json`;
 - `plans/reports/201.md`.
 
+**Added by DECISIONS §34:**
+- `apps/web/src/pages/HomePage.tsx`, `src/components/doctorColor.ts`, `src/components/OnCallToday.tsx` and `src/features/rota/RotaGrid.tsx`, for per-doctor and per-department colour lightness only;
+- their tests, plus a new 360-hue contrast sweep test.
+
 **Out of scope:**
 - any change of colour, size or spacing;
 - the product name, logo and favicon (plan 202);
