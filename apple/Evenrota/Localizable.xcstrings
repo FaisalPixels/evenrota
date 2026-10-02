@@ -2,13 +2,373 @@
   "sourceLanguage" : "en",
   "strings" : {
     "appName" : {
-      "comment" : "The product name, shown as the brand on every screen.",
+      "comment" : "The product name (DECISIONS §22), shown as the brand on every screen.",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Evenrota"
+          }
+        }
+      }
+    },
+    "comingLater" : {
+      "comment" : "Shown under every placeholder section.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This section arrives in a later update."
+          }
+        }
+      }
+    },
+    "engineCheck" : {
+      "comment" : "Debug builds only: the engine self-test screen.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Engine check"
+          }
+        }
+      }
+    },
+    "engineCheckCalls" : {
+      "comment" : "Debug builds only: the number of Calls generated.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Calls"
+          }
+        }
+      }
+    },
+    "engineCheckDenied" : {
+      "comment" : "Debug builds only: loads the scheme-only policy denied.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Blocked loads"
+          }
+        }
+      }
+    },
+    "engineCheckFailed" : {
+      "comment" : "Debug builds only: status.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Failed"
+          }
+        }
+      }
+    },
+    "engineCheckGenerate" : {
+      "comment" : "Debug builds only: followed by a duration.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Generate took"
+          }
+        }
+      }
+    },
+    "engineCheckIntro" : {
+      "comment" : "Debug builds only.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Solves a small invented Department in the hidden engine, with no network."
+          }
+        }
+      }
+    },
+    "engineCheckNotRun" : {
+      "comment" : "Debug builds only: status.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not run yet"
+          }
+        }
+      }
+    },
+    "engineCheckPassed" : {
+      "comment" : "Debug builds only: status.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Passed"
+          }
+        }
+      }
+    },
+    "engineCheckResult" : {
+      "comment" : "Debug builds only: the engine's status word.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Result"
+          }
+        }
+      }
+    },
+    "engineCheckRun" : {
+      "comment" : "Debug builds only: button.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Run the engine check"
+          }
+        }
+      }
+    },
+    "engineCheckRunning" : {
+      "comment" : "Debug builds only: status.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Running…"
+          }
+        }
+      }
+    },
+    "engineCheckStatus" : {
+      "comment" : "Debug builds only.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Status"
+          }
+        }
+      }
+    },
+    "engineCheckWarmup" : {
+      "comment" : "Debug builds only: followed by a duration.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Engine ready in"
+          }
+        }
+      }
+    },
+    "more" : {
+      "comment" : "iPhone tab bar: the tab that lists the sections without their own tab.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "More"
+          }
+        }
+      }
+    },
+    "sectionCompare" : {
+      "comment" : "Navigation: the Compare section.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Compare"
+          }
+        }
+      }
+    },
+    "sectionFairness" : {
+      "comment" : "Navigation: the Fairness section.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fairness"
+          }
+        }
+      }
+    },
+    "sectionHome" : {
+      "comment" : "Navigation: the Home section.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Home"
+          }
+        }
+      }
+    },
+    "sectionMonthlyInputs" : {
+      "comment" : "Navigation: the Monthly Inputs section.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Monthly Inputs"
+          }
+        }
+      }
+    },
+    "sectionRota" : {
+      "comment" : "Navigation: the Rota section. 'Rota' is the domain noun, not the product name.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rota"
+          }
+        }
+      }
+    },
+    "sectionSettings" : {
+      "comment" : "Navigation: the Settings section.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Settings"
+          }
+        }
+      }
+    },
+    "sectionSetup" : {
+      "comment" : "Navigation: the Setup section.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Setup"
+          }
+        }
+      }
+    },
+    "storedOnThisDeviceOnly" : {
+      "comment" : "Settings: where the data lives. Matches the web's status.local.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stored on this device only"
+          }
+        }
+      }
+    },
+    "summaryCompare" : {
+      "comment" : "Compare placeholder.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Compare a Rota with the one that was published."
+          }
+        }
+      }
+    },
+    "summaryFairness" : {
+      "comment" : "Fairness placeholder.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "See how evenly Calls, weekends and Holidays are shared."
+          }
+        }
+      }
+    },
+    "summaryHome" : {
+      "comment" : "Home placeholder.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your Departments and this month's Rota will appear here."
+          }
+        }
+      }
+    },
+    "summaryMonthlyInputs" : {
+      "comment" : "Monthly Inputs placeholder.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Leave, Day-off Requests and Preferences for each month."
+          }
+        }
+      }
+    },
+    "summaryRota" : {
+      "comment" : "Rota placeholder.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Generate, check and publish each month's Rota."
+          }
+        }
+      }
+    },
+    "summarySettings" : {
+      "comment" : "Settings placeholder.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Backups and preferences."
+          }
+        }
+      }
+    },
+    "summarySetup" : {
+      "comment" : "Setup placeholder.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Set up the Department: its Doctors, Grades, Slots and rules."
           }
         }
       }

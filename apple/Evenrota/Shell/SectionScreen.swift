@@ -1,0 +1,88 @@
+// A section's placeholder screen (plan 204): the Evenrota branding, the
+// section's purpose, and, in Settings, where the data lives. Each section is
+// built by its own later plan (205–213).
+import SwiftUI
+
+struct SectionScreen: View {
+    let section: AppSection
+    #if DEBUG
+    @State private var showEngineCheck = LaunchOptions.engineCheckAutorun
+    #endif
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: Tokens.Spacing.base * 4) {
+                Wordmark()
+                card {
+                    Text(section.title)
+                        .font(.system(Tokens.TextStyle.xl, weight: .semibold))
+                        .foregroundStyle(Color("Text"))
+                        .accessibilityAddTraits(.isHeader)
+                        .accessibilityIdentifier("screen.\(section.id)")
+                    Text(section.summary)
+                        .font(.system(Tokens.TextStyle.base))
+                        .foregroundStyle(Color("Text"))
+                    Text(.comingLater)
+                        .font(.system(Tokens.TextStyle.sm))
+                        .foregroundStyle(Color("Muted"))
+                }
+                if section == .settings {
+                    settings
+                }
+            }
+            .frame(maxWidth: 640, alignment: .leading)
+            .padding(Tokens.Spacing.base * 4)
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .background(Color("Canvas"))
+        .navigationTitle(Text(section.title))
+    }
+
+    @ViewBuilder
+    private var settings: some View {
+        card {
+            Label {
+                Text(.storedOnThisDeviceOnly)
+                    .font(.system(Tokens.TextStyle.base, weight: .medium))
+                    .foregroundStyle(Color("Text"))
+            } icon: {
+                Image(systemName: "lock.shield")
+                    .foregroundStyle(Color("AccentStrong"))
+            }
+            .accessibilityIdentifier("settings.storage")
+        }
+        #if DEBUG
+        card {
+            NavigationLink {
+                EngineCheckView(autorun: false)
+            } label: {
+                Label {
+                    Text(.engineCheck)
+                        .font(.system(Tokens.TextStyle.base, weight: .medium))
+                } icon: {
+                    Image(systemName: "stethoscope")
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .accessibilityIdentifier("settings.engineCheck")
+        }
+        .navigationDestination(isPresented: $showEngineCheck) {
+            EngineCheckView(autorun: true)
+        }
+        #endif
+    }
+
+    private func card<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
+        VStack(alignment: .leading, spacing: Tokens.Spacing.base * 2) {
+            content()
+        }
+        .padding(Tokens.Spacing.base * 4)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color("Surface"), in: RoundedRectangle(cornerRadius: Tokens.Radius.xl))
+        .overlay(RoundedRectangle(cornerRadius: Tokens.Radius.xl).strokeBorder(Color("Line")))
+    }
+}
+
+#Preview {
+    NavigationStack { SectionScreen(section: .settings) }
+}
