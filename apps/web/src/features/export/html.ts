@@ -4,6 +4,7 @@
  * works offline as a downloaded file. This is the only export that may
  * carry phones, and only when the Scheduler opted in.
  */
+import { PRODUCT_NAME } from '../../brand';
 import { HTML_PAGE_COLOURS } from '../../styles/tokens.generated';
 import { modelFileName, type HtmlExportModel } from './model';
 
@@ -117,7 +118,7 @@ ${byDoctor(model)
   .join('\n')}
 </section>
 ${contactSection}
-<footer>Read-only copy generated ${e(now.toISOString())}. Works offline.</footer>
+<footer>Read-only copy generated ${e(now.toISOString())}. Works offline. Made with ${e(PRODUCT_NAME)}.</footer>
 <script>
 (function () {
   var input = document.getElementById('find');

@@ -5,6 +5,7 @@
  * carries no phone field, and the MOBILE columns are written empty.
  */
 import type { Workbook } from 'exceljs';
+import { PRODUCT_NAME } from '../../brand';
 import { SIGNATURES_LABEL } from '../../import/rota/parse';
 import { modelFileName, type ExportModel } from './model';
 
@@ -51,6 +52,7 @@ export async function buildWorkbook(model: ExportModel): Promise<Workbook> {
   // (the same convention as import/table.ts).
   const { default: ExcelJS } = await import('exceljs');
   const workbook = new ExcelJS.Workbook();
+  workbook.creator = PRODUCT_NAME;
   const sheet = workbook.addWorksheet(sheetName(model));
 
   const mainColumns = 2 + model.slotNames.length; // Date, Day, one per Slot
@@ -154,7 +156,8 @@ export async function buildWorkbook(model: ExportModel): Promise<Workbook> {
   }
 
   // Export-only warning.
-  sheet.getCell(row + 1, 1).value = 'Exported from Rota. Changes made here are not seen by the app; edit the Rota in Rota and export again.';
+  // "the Rota" is the domain noun; the product is PRODUCT_NAME (plan 202).
+  sheet.getCell(row + 1, 1).value = `Exported from ${PRODUCT_NAME}. Changes made here are not seen by the app; edit the Rota in ${PRODUCT_NAME} and export again.`;
 
   // Column widths from the longest cell text; the header row stays frozen.
   for (let col = 1; col <= Math.max(mainColumns, phoneCol); col++) {

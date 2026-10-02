@@ -160,11 +160,16 @@ describe('buildWorkbook', () => {
     const sheet = workbook.worksheets[0]!;
     const text = sheet.getSheetValues().flat().map((value) => String(value ?? '')).join('\n');
     expect(text).not.toContain('0500000001');
-    expect(text).toContain('Exported from Rota. Changes made here are not seen by the app');
+    expect(text).toContain('Exported from Evenrota. Changes made here are not seen by the app; edit the Rota in Evenrota and export again.');
     expect(text).toContain('Units distribution');
     // Signatures in recognised name-over-title form.
     expect(text).toContain('Dr. A. B. Sample');
     expect(text).toContain('Chairman');
+  });
+
+  it('names Evenrota as the workbook creator (plan 202)', async () => {
+    const workbook = await buildWorkbook(buildExportModel(department(), '2026-05'));
+    expect(workbook.creator).toBe('Evenrota');
   });
 
   it('maps Grade headings onto the importer section vocabulary', () => {
