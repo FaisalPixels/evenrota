@@ -186,8 +186,11 @@ function buildTs(tokens) {
   const { singleColours } = colourTokens(tokens);
   const themeColor = singleColours.find((c) => c.name === 'themeColor');
   if (!themeColor) fail('color.themeColor is missing');
-  const pdf = entries('export.pdf', tokens.export?.pdf).map(([name, token]) => `  ${name}: '${single(`export.pdf.${name}`, token)}',`);
-  const html = entries('export.html', tokens.export?.html).map(([name, token]) => {
+  const pdfTokens = entries('export.pdf', tokens.export?.pdf);
+  const htmlTokens = entries('export.html', tokens.export?.html);
+  const keys = (list) => list.map(([name]) => `'${name}'`).join(' | ');
+  const pdf = pdfTokens.map(([name, token]) => `  ${name}: '${single(`export.pdf.${name}`, token)}',`);
+  const html = htmlTokens.map(([name, token]) => {
     const { light, dark } = themed(`export.html.${name}`, token);
     return `  ${name}: { light: '${light}', dark: '${dark}' },`;
   });
@@ -197,14 +200,14 @@ function buildTs(tokens) {
 export const THEME_COLOR = '${themeColor.value}';
 
 /** The PDF sheet's colours (features/export/pdf.ts). */
-export const PDF_FILLS = {
+export const PDF_FILLS: Readonly<Record<${keys(pdfTokens)}, string>> = {
 ${pdf.join('\n')}
-} as const;
+};
 
 /** The HTML page file's light-dark() pairs (features/export/html.ts). */
-export const HTML_PAGE_COLOURS = {
+export const HTML_PAGE_COLOURS: Readonly<Record<${keys(htmlTokens)}, { readonly light: string; readonly dark: string }>> = {
 ${html.join('\n')}
-} as const;
+};
 `;
 }
 

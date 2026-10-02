@@ -4,11 +4,17 @@
  * works offline as a downloaded file. This is the only export that may
  * carry phones, and only when the Scheduler opted in.
  */
+import { HTML_PAGE_COLOURS } from '../../styles/tokens.generated';
 import { modelFileName, type HtmlExportModel } from './model';
 
 /** Escapes text and double-quoted attribute values. */
 function escapeHtml(text: string): string {
   return text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;').replaceAll("'", '&#39;');
+}
+
+/** A token pair as a CSS `light-dark()` value; the page follows the reader's theme. */
+function lightDark({ light, dark }: { light: string; dark: string }): string {
+  return `light-dark(${light}, ${dark})`;
 }
 
 interface DoctorSchedule {
@@ -69,9 +75,9 @@ th, td { border: 1px solid; padding: 0.2rem 0.45rem; text-align: start; white-sp
 thead th { position: sticky; inset-block-start: 0; z-index: 1; background: canvas; }
 tbody th { position: sticky; inset-inline-start: 0; background: canvas; }
 thead th:first-child { inset-inline-start: 0; z-index: 2; }
-.weekend { background: light-dark(#eceff3, #262a31); }
-.holiday { background: light-dark(#fcf3e3, #33302a); }
-mark { background: light-dark(#ffe9a8, #6b5b1e); }
+.weekend { background: ${lightDark(HTML_PAGE_COLOURS.weekend)}; }
+.holiday { background: ${lightDark(HTML_PAGE_COLOURS.holiday)}; }
+mark { background: ${lightDark(HTML_PAGE_COLOURS.mark)}; }
 ul { margin-block: 0.25rem; }
 li { margin-block: 0.1rem; }
 footer { margin-block-start: 1.5rem; font-size: 0.8rem; opacity: 0.75; }
