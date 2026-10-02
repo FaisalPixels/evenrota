@@ -192,12 +192,22 @@ const BRAND_ICON_PATTERNS: RegExp[] = [/^design\/generated\/apple\/AppIcon\.appi
 /** The checksum records the brand icon directories ship next to their bytes. */
 const ICON_CHECKSUM_FILES = ['design/generated/apple/AppIcon.appiconset/CHECKSUMS.txt', 'apps/web/public/CHECKSUMS.txt'];
 
-export function binaryPolicy(path: string, buffer: Buffer, recordedChecksums: Map<string, string>): 'skip' | 'flag' {
+/**
+ * The two kinds of checksum record, kept apart so that one kind can never
+ * vouch for the other's files: vendored fonts by file name, brand icons by
+ * full path.
+ */
+export interface RecordedChecksums {
+  fonts: Map<string, string>;
+  icons: Map<string, string>;
+}
+
+export function binaryPolicy(path: string, buffer: Buffer, recordedChecksums: RecordedChecksums): 'skip' | 'flag' {
   const hash = createHash('sha256').update(buffer).digest('hex');
-  if (BRAND_ICON_PATTERNS.some((pattern) => pattern.test(path))) return recordedChecksums.get(path) === hash ? 'skip' : 'flag';
+  if (BRAND_ICON_PATTERNS.some((pattern) => pattern.test(path))) return recordedChecksums.icons.get(path) === hash ? 'skip' : 'flag';
   if (!VENDORED_FONT_PATTERNS.some((pattern) => pattern.test(path))) return 'flag';
   const base = path.split('/').pop()!;
-  return recordedChecksums.get(base) === hash ? 'skip' : 'flag';
+  return recordedChecksums.fonts.get(base) === hash ? 'skip' : 'flag';
 }
 
 /**
@@ -207,9 +217,9 @@ export function binaryPolicy(path: string, buffer: Buffer, recordedChecksums: Ma
  * a recorded vendored-font or brand-icon checksum exactly; anything else
  * binary is flagged.
  */
-export function historyBinaryPolicy(buffer: Buffer, recordedChecksums: Map<string, string>): 'skip' | 'flag' {
+export function historyBinaryPolicy(buffer: Buffer, recordedChecksums: RecordedChecksums): 'skip' | 'flag' {
   const hash = createHash('sha256').update(buffer).digest('hex');
-  return [...recordedChecksums.values()].includes(hash) ? 'skip' : 'flag';
+  return [...recordedChecksums.fonts.values(), ...recordedChecksums.icons.values()].includes(hash) ? 'skip' : 'flag';
 }
 
 /**
@@ -254,11 +264,12 @@ export async function binaryText(buffer: Buffer): Promise<string> {
 /**
  * `<sha256>␣␣<file name>` lines, exactly as every vendored-font directory
  * records them, keyed by file name. The brand icon records (plan 202) use the
- * same format but are keyed by the icon's full path, so an icon can match only
- * the record beside it.
+ * same format but are keyed by the icon's full path, in a separate map, so an
+ * icon can match only the record beside it. A font record whose name holds a
+ * `/` is ignored: it is not a file name, and must never name an icon's path.
  */
-export function recordedFontChecksums(root: string): Map<string, string> {
-  const checksums = new Map<string, string>();
+export function recordedFontChecksums(root: string): RecordedChecksums {
+  const checksums: RecordedChecksums = { fonts: new Map(), icons: new Map() };
   for (const record of ICON_CHECKSUM_FILES) {
     let text: string;
     try {
@@ -269,7 +280,7 @@ export function recordedFontChecksums(root: string): Map<string, string> {
     const dir = record.slice(0, record.lastIndexOf('/') + 1);
     for (const line of text.split('\n')) {
       const match = /^([0-9a-f]{64})\s\s(.+)$/.exec(line.trimEnd());
-      if (match) checksums.set(`${dir}${match[2]!}`, match[1]!);
+      if (match) checksums.icons.set(`${dir}${match[2]!}`, match[1]!);
     }
   }
   for (const record of CHECKSUM_FILES) {
@@ -281,7 +292,7 @@ export function recordedFontChecksums(root: string): Map<string, string> {
     }
     for (const line of text.split('\n')) {
       const match = /^([0-9a-f]{64})\s\s(.+)$/.exec(line.trimEnd());
-      if (match) checksums.set(match[2]!, match[1]!);
+      if (match && !match[2]!.includes('/')) checksums.fonts.set(match[2]!, match[1]!);
     }
   }
   return checksums;
