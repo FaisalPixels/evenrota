@@ -405,3 +405,11 @@ Entries 22–26 are the owner questions of brief §3.3, asked together on 2026-1
   - Strict 0 and Soft 6000 everywhere.
 - **Decision:** adopt (merged). This hardware's results are the reference for the merge gate. Slow-hardware timeouts are checkpoint 1's finding 3: plan 204 measures the worst seed on the simulators, and the real iPhone measures it before 210 (§38).
 - **Open:** the upstream issue text waits for the owner's approval (§37).
+
+## 41. The upstream HiGHS issue posted (owner approval)
+
+- **Date:** 2026-10-02
+- **Question:** post `plans/drafts/highs-cutpool-hash-issue.md` as a public issue on `ERGO-Code/HiGHS` from the owner's account?
+- **Answer:** **post as written.** Posted with `gh issue create` (the title, and the body from "Version" to the end, without the draft banner): https://github.com/ERGO-Code/HiGHS/issues/3345.
+- **Before posting:** a search of the repository's issues found no existing report. The body has no project data (`grep` for project terms found 0).
+- **Affected:** none. A future HiGHS or highs-js release with the fix lets `@rota/highs-wasm` return to the upstream package (a later plan, after its own reproduction check).

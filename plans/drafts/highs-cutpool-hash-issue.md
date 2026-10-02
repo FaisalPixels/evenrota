@@ -1,4 +1,4 @@
-# DRAFT, NOT POSTED: HiGHS duplicate-cut hash truncated to 32 bits on wasm32
+# POSTED 2026-10-02 as ERGO-Code/HiGHS#3345: HiGHS duplicate-cut hash truncated to 32 bits on wasm32
 
 > Draft for `ERGO-Code/HiGHS` (plan 204a, DECISIONS §37). **Do not post.** The owner approves the exact text first. It holds no project data: the reproduction is a synthetic knapsack generated below.
 
