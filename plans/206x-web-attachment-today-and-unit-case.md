@@ -39,3 +39,11 @@ Plan 206w kept two existing defects unchanged on purpose: it was a pure refactor
 - **c:** the Riyadh and New York cases above.
 - **d:** the build has no new warnings.
 - **e, f:** planner-local.
+
+## Amendment (2026-10-02, DECISIONS §46)
+
+**Step 2 is replaced.** Use `unitNameKey(name) = asciiDigits(name).trim().replace(/\s+/g, ' ').toLowerCase()`, exported from `import-doctors/apply.ts` or a shared names module, **not** `nameKey`:
+- new Units group by it, named with the first spelling seen;
+- `buildRows`' existing-Unit matching uses it too.
+
+Tests are as listed in §46. The rota-import Unit matching is unchanged.
