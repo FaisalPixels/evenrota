@@ -205,7 +205,7 @@ def app_settings(bundle_id, display, extra=None):
 
 
 COPY_A = 'set -e\nSPIKE="${PROJECT_DIR}/.."\nDEST="${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}"\ntest -f "$SPIKE/.build-out/A-core/core.js" || { echo "error: run spikes/apple/A-hybrid/core/build-core.sh first"; exit 1; }\nrm -rf "$DEST/core" "$DEST/shared"\nmkdir -p "$DEST/core" "$DEST/shared"\ncp "$SPIKE/.build-out/A-core/"* "$DEST/core/"\ncp "$SPIKE/shared/"*.json "$DEST/shared/"\n'
-COPY_B = 'set -e\nSPIKE="${PROJECT_DIR}/.."\nDEST="${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}"\ntest -f "$SPIKE/.build-out/web-root/index.html" || { echo "error: build the web app into spikes/apple/.build-out/web-root first"; exit 1; }\nrm -rf "$DEST/web-root" "$DEST/spike" "$DEST/shared"\nmkdir -p "$DEST/spike" "$DEST/shared"\ncp -R "$SPIKE/.build-out/web-root" "$DEST/web-root"\ncp "$SPIKE/shared/canonical.mjs" "$DEST/spike/"\ncp "$SPIKE/shared/"*.json "$DEST/shared/"\n'
+COPY_B = 'set -e\nSPIKE="${PROJECT_DIR}/.."\nDEST="${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}"\ntest -f "$SPIKE/.build-out/web-root/index.html" || { echo "error: build the web app into spikes/apple/.build-out/web-root first"; exit 1; }\nrm -rf "$DEST/web-root" "$DEST/spike" "$DEST/shared"\nmkdir -p "$DEST/spike" "$DEST/shared"\ncp -R "$SPIKE/.build-out/web-root" "$DEST/web-root"\ncp "$SPIKE/shared/canonical.mjs" "$DEST/spike/"\ncp "$SPIKE/shared/"*.json "$DEST/shared/"\nrm -rf "$DEST/inputs"\nmkdir -p "$DEST/inputs"\ncp "$SPIKE/.build-out/B-inputs/"* "$DEST/inputs/"\n'
 
 write_project({"dir": "A-hybrid", "project": "SpikeA"}, [
     {"name": "SpikeA", "kind": "app", "folders": ["App", "../common"], "script": COPY_A,

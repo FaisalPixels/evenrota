@@ -192,7 +192,7 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
-			shellScript = "set -e\nSPIKE=\"${PROJECT_DIR}/..\"\nDEST=\"${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}\"\ntest -f \"$SPIKE/.build-out/web-root/index.html\" || { echo \"error: build the web app into spikes/apple/.build-out/web-root first\"; exit 1; }\nrm -rf \"$DEST/web-root\" \"$DEST/spike\" \"$DEST/shared\"\nmkdir -p \"$DEST/spike\" \"$DEST/shared\"\ncp -R \"$SPIKE/.build-out/web-root\" \"$DEST/web-root\"\ncp \"$SPIKE/shared/canonical.mjs\" \"$DEST/spike/\"\ncp \"$SPIKE/shared/\"*.json \"$DEST/shared/\"\n";
+			shellScript = "set -e\nSPIKE=\"${PROJECT_DIR}/..\"\nDEST=\"${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}\"\ntest -f \"$SPIKE/.build-out/web-root/index.html\" || { echo \"error: build the web app into spikes/apple/.build-out/web-root first\"; exit 1; }\nrm -rf \"$DEST/web-root\" \"$DEST/spike\" \"$DEST/shared\"\nmkdir -p \"$DEST/spike\" \"$DEST/shared\"\ncp -R \"$SPIKE/.build-out/web-root\" \"$DEST/web-root\"\ncp \"$SPIKE/shared/canonical.mjs\" \"$DEST/spike/\"\ncp \"$SPIKE/shared/\"*.json \"$DEST/shared/\"\nrm -rf \"$DEST/inputs\"\nmkdir -p \"$DEST/inputs\"\ncp \"$SPIKE/.build-out/B-inputs/\"* \"$DEST/inputs/\"\n";
 		};
 /* End PBXShellScriptBuildPhase section */
 
