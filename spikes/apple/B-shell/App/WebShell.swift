@@ -66,8 +66,14 @@ final class WebShell: NSObject, WKNavigationDelegate, WKDownloadDelegate, WKUIDe
             SpikeLog.shared.add("nav-download", ["url": url?.absoluteString ?? ""])
             return .download
         }
+        // pdfmake's iPad path (desktop-class user agent) navigates to a data: URL
+        // instead of clicking <a download>; the shell turns it into a download.
+        if url?.scheme == "data", action.targetFrame?.isMainFrame ?? true {
+            SpikeLog.shared.add("nav-data-download", ["prefix": String(url!.absoluteString.prefix(40))])
+            return .download
+        }
         let ok = policy.allows(url)
-        SpikeLog.shared.add(ok ? "nav-allowed" : "nav-denied", ["url": url?.absoluteString ?? ""])
+        SpikeLog.shared.add(ok ? "nav-allowed" : "nav-denied", ["url": String((url?.absoluteString ?? "").prefix(200))])
         return ok ? .allow : .cancel
     }
 
@@ -93,9 +99,17 @@ final class WebShell: NSObject, WKNavigationDelegate, WKDownloadDelegate, WKUIDe
     }
 
     func downloadDidFinish(_ download: WKDownload) {
-        guard let url = downloadPaths[ObjectIdentifier(download)] else { return }
-        let data = (try? Data(contentsOf: url)) ?? Data()
+        guard let saved = downloadPaths[ObjectIdentifier(download)] else { return }
+        let data = (try? Data(contentsOf: saved)) ?? Data()
+        var url = saved
         let magic = String(decoding: data.prefix(5), as: UTF8.self)
+        if url.pathExtension.isEmpty, magic == "%PDF-" {
+            // A data: download carries no file name; the web app's name is lost.
+            let named = url.appendingPathExtension("pdf")
+            try? FileManager.default.removeItem(at: named)
+            try? FileManager.default.moveItem(at: url, to: named)
+            url = named
+        }
         let entry: [String: Any] = ["name": url.lastPathComponent, "bytes": data.count, "magic": magic.unicodeScalars.map { $0.isASCII && $0.value >= 32 ? String($0) : "." }.joined()]
         downloads.append(entry)
         SpikeLog.shared.add("download-finished", entry)

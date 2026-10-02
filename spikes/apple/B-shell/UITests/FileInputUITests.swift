@@ -19,7 +19,10 @@ final class FileInputUITests: XCTestCase {
         if chooseFile.waitForExistence(timeout: 5) { chooseFile.tap() }
         let browse = app.buttons["Browse"].firstMatch
         let picker = app.otherElements["DOC.itemCollectionView"].firstMatch
-        XCTAssertTrue(browse.waitForExistence(timeout: 15) || picker.exists, "document picker shown")
+        // iPhone shows a Browse tab; iPad shows a sidebar picker with an Open button.
+        let open = app.buttons["Open"].firstMatch
+        let recents = app.staticTexts["Recents"].firstMatch
+        XCTAssertTrue(browse.waitForExistence(timeout: 15) || picker.exists || open.exists || recents.exists, "document picker shown")
         let shot2 = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
         shot2.lifetime = .keepAlways
         add(shot2)
