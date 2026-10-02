@@ -6,15 +6,16 @@
  * default-font payload left out of the bundle entirely.
  */
 import type { Content, TableCell, TCreatedPdf, TDocumentDefinitions } from 'pdfmake/interfaces';
+import { PDF_FILLS } from '../../styles/tokens.generated';
 import { hasRtl, visualPieces } from './bidi';
 import { ELLIPSIS, textWidth } from './fontMetrics';
 import { modelFileName, type ExportModel } from './model';
 
 /** The sheet's colours: weekend shading and a holiday tint. */
-const WEEKEND_FILL = '#eceff3';
-const HOLIDAY_FILL = '#fdf3e3';
-const HEADER_FILL = '#d9dee5';
-const GRID_LINE = '#9aa2ad';
+const WEEKEND_FILL = PDF_FILLS.weekendFill;
+const HOLIDAY_FILL = PDF_FILLS.holidayFill;
+const HEADER_FILL = PDF_FILLS.headerFill;
+const GRID_LINE = PDF_FILLS.gridLine;
 /** Beyond six Slots the text drops to the 6 pt minimum, or nothing fits. */
 export const MIN_FONT_SIZE = 6;
 export const BODY_FONT_SIZE = 7;
@@ -377,7 +378,7 @@ function contactRailWidths(model: ExportModel): string[] {
 export function buildPdfDefinition(model: ExportModel): TDocumentDefinitions {
   const fontSize = tableFontSize(model.slotNames.length);
   const revisionBlock: Content = model.draft
-    ? { text: 'DRAFT', bold: true, fontSize: 10, color: '#8a8a8a' }
+    ? { text: 'DRAFT', bold: true, fontSize: 10, color: PDF_FILLS.draftLabel }
     : { stack: [{ text: model.revisionLabel ?? '', bold: true }, { text: model.revisionDate ?? '' }] };
   const content: Content[] = [
     {
@@ -414,7 +415,7 @@ export function buildPdfDefinition(model: ExportModel): TDocumentDefinitions {
     pageSize: 'A4',
     pageOrientation: 'landscape',
     pageMargins: [12, 14, 12, 14],
-    ...(model.draft ? { watermark: { text: 'DRAFT', color: '#c8c8c8', opacity: 0.25, bold: true, font: FONT_FAMILY } } : {}),
+    ...(model.draft ? { watermark: { text: 'DRAFT', color: PDF_FILLS.watermark, opacity: 0.25, bold: true, font: FONT_FAMILY } } : {}),
     content,
   };
 }
