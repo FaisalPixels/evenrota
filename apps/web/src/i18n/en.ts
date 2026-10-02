@@ -3,9 +3,14 @@
  * through `t()` (see ./index.ts) rather than being written inline in a
  * component, so the app can later add an Arabic catalogue without touching
  * component code.
+ *
+ * The product's name comes from PRODUCT_NAME (src/brand.ts); "Rota" in every
+ * other string is the domain noun and stays.
  */
+import { PRODUCT_NAME } from '../brand';
+
 export const en = {
-  'app.title': 'Rota',
+  'app.title': PRODUCT_NAME,
   'app.tagline': 'Fair on-call, made simple',
   'nav.main': 'Main',
   'nav.department': 'Department',
@@ -76,9 +81,9 @@ export const en = {
   'state.otherTab.keepCopy': 'Changes made in this tab since then were not saved. To keep them, download this tab\u2019s copy as a backup before reloading; you can restore it from Settings.',
   'state.otherTab.download': 'Download this tab\u2019s copy',
   'state.loadFailed': 'Could not load your saved data: {message}',
-  'state.versionTooNew': 'This data was saved by a newer version of Rota (version {stored}; this app understands up to version {current}). Update the app, or restore an older backup.',
+  'state.versionTooNew': `This data was saved by a newer version of ${PRODUCT_NAME} (version {stored}; this app understands up to version {current}). Update the app, or restore an older backup.`,
 
-  'backup.invalid': 'This file is not a Rota backup.',
+  'backup.invalid': `This file is not an ${PRODUCT_NAME} backup.`,
   'backup.last': 'Last backup: {when}',
   'backup.none': 'No backup taken yet',
 

@@ -1,4 +1,4 @@
-import { set } from 'idb-keyval';
+import { get, set } from 'idb-keyval';
 import { describe, expect, it } from 'vitest';
 import { newDepartmentRecord } from './factory';
 import { parseBackup } from './backup';
@@ -35,6 +35,13 @@ describe('IndexedDB persistence', () => {
     await expect(saveState(stateWith('Medicine'), before)).rejects.toBeInstanceOf(SaveConflictError);
     expect((await loadState())!.departments.map((r) => r.department.name)).toEqual(['Surgery']);
     expect(await readSaveVersion()).toBe(first);
+  });
+
+  it('keeps the IndexedDB key rota:state after the Evenrota rebrand (plan 202)', async () => {
+    const state = stateWith('Invented Surgery');
+    await saveState(state, await readSaveVersion());
+    const stored = (await get('rota:state')) as { departments: { department: { name: string } }[] } | undefined;
+    expect(stored?.departments.map((r) => r.department.name)).toEqual(['Invented Surgery']);
   });
 
   it('refuses a document written by a newer version', async () => {
