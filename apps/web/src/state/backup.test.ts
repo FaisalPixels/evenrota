@@ -59,3 +59,67 @@ describe('backups from before the Evenrota rebrand', () => {
     expect(backupFileName(new Date(2026, 0, 1, 9, 0))).toBe('rota-backup-2026-01-01-0900.json');
   });
 });
+
+/**
+ * Plan 205w: a backup written by a newer build must be refused, not migrated
+ * down — migrating would stamp it as this version and silently drop every
+ * field this build does not understand. The shape follows plan 205's
+ * `backup-v3.json` golden: outer and inner version, an unknown field, and an
+ * invented Arabic department name with both digit families.
+ */
+describe('backups from a newer schema (plan 205w)', () => {
+  function backupText(outer: unknown, inner: unknown): string {
+    const record = newDepartmentRecord('قسم التجربة ٢٠٢٦ ۲۰۲۶', 'saudi-scfhs');
+    const state = { schemaVersion: inner, departments: [record], activeDepartmentId: record.department.id, lastBackupAt: null, newInV3: { anything: true } };
+    return JSON.stringify({ app: 'rota', schemaVersion: outer, exportedAt: '2027-06-01T12:00:00.000Z', state });
+  }
+  const tooNew = (stored: number): string =>
+    `This backup was made by a newer version of Evenrota (version ${stored}; this app understands up to version ${SCHEMA_VERSION}). Update the app first.`;
+
+  it('refuses a backup whose outer and inner versions are both newer', () => {
+    expect(() => parseBackup(backupText(SCHEMA_VERSION + 1, SCHEMA_VERSION + 1))).toThrow(tooNew(SCHEMA_VERSION + 1));
+  });
+
+  it('refuses a backup whose outer version alone is newer', () => {
+    expect(() => parseBackup(backupText(SCHEMA_VERSION + 1, SCHEMA_VERSION))).toThrow(tooNew(SCHEMA_VERSION + 1));
+  });
+
+  it('refuses a backup whose inner state version alone is newer', () => {
+    expect(() => parseBackup(backupText(SCHEMA_VERSION, SCHEMA_VERSION + 1))).toThrow(tooNew(SCHEMA_VERSION + 1));
+  });
+
+  it('names the newest of the two versions when they differ', () => {
+    expect(() => parseBackup(backupText(SCHEMA_VERSION + 1, SCHEMA_VERSION + 4))).toThrow(tooNew(SCHEMA_VERSION + 4));
+  });
+
+  it.each([
+    ['a fractional outer version', 2.5, SCHEMA_VERSION],
+    ['a fractional inner version', SCHEMA_VERSION, 1.5],
+    ['a string outer version', '3', SCHEMA_VERSION],
+    ['a string inner version', SCHEMA_VERSION, '2'],
+    ['a null outer version', null, SCHEMA_VERSION],
+    ['an infinite outer version', '1e999', SCHEMA_VERSION],
+  ])('refuses %s as not an Evenrota backup', (_name, outer, inner) => {
+    // 1e999 cannot be written by JSON.stringify; splice it in as a raw JSON number.
+    const text = outer === '1e999' ? backupText('@@', inner).replace('"@@"', '1e999') : backupText(outer, inner);
+    expect(() => parseBackup(text)).toThrow('This file is not an Evenrota backup.');
+  });
+
+  it('accepts a backup without an outer version, as the envelope field is optional', () => {
+    const record = newDepartmentRecord('Invented Surgery', 'saudi-scfhs');
+    const text = JSON.stringify({ app: 'rota', state: { schemaVersion: SCHEMA_VERSION, departments: [record], activeDepartmentId: null, lastBackupAt: null } });
+    expect(parseBackup(text).departments.map((r) => r.department.name)).toEqual(['Invented Surgery']);
+  });
+
+  it.each([1, 2] as const)('still restores a v%i backup, outer and inner', (version) => {
+    const record = newDepartmentRecord('قسم التجربة ٢٠٢٦ ۲۰۲۶', 'saudi-scfhs');
+    const state = parseBackup(backupText(version, version).replace(',"newInV3":{"anything":true}', ''));
+    expect(state.schemaVersion).toBe(SCHEMA_VERSION);
+    expect(state.departments.map((r) => r.department.name)).toEqual([record.department.name]);
+  });
+
+  it('still restores a v2 backup whose departments were all deleted (gate a)', () => {
+    const text = JSON.stringify({ app: 'rota', schemaVersion: 2, exportedAt: '2026-01-01T09:00:00.000Z', state: { schemaVersion: 2, departments: [], activeDepartmentId: null, lastBackupAt: null } });
+    expect(parseBackup(text)).toEqual({ schemaVersion: SCHEMA_VERSION, departments: [], activeDepartmentId: null, lastBackupAt: null });
+  });
+});

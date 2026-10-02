@@ -84,6 +84,7 @@ export const en = {
   'state.versionTooNew': `This data was saved by a newer version of ${PRODUCT_NAME} (version {stored}; this app understands up to version {current}). Update the app, or restore an older backup.`,
 
   'backup.invalid': `This file is not an ${PRODUCT_NAME} backup.`,
+  'backup.versionTooNew': `This backup was made by a newer version of ${PRODUCT_NAME} (version {stored}; this app understands up to version {current}). Update the app first.`,
   'backup.last': 'Last backup: {when}',
   'backup.none': 'No backup taken yet',
 

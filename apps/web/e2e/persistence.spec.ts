@@ -83,3 +83,35 @@ test('a tab that falls behind another tab is blocked and asked to reload; the ne
   await expect(other.getByRole('main').getByText('Third Tab Surgery', { exact: true })).toBeVisible();
   await expect(other.getByTestId('tab-conflict')).toHaveCount(0);
 });
+
+/**
+ * Plan 205w: a backup from a newer schema is refused with the message, and
+ * nothing is written. Shaped like plan 205's `backup-v3.json` golden, with an
+ * invented Arabic department name in both digit families (gate b).
+ */
+test('a backup from a newer version is refused and the stored data is unchanged', async ({ page }) => {
+  await seedSample(page);
+  await page.goto('/settings');
+  const state = {
+    schemaVersion: 3,
+    departments: [{ department: { id: 'a7e0c2d4-0000-4000-8000-000000000205', name: 'قسم التجربة ٢٠٢٦ ۲۰۲۶' }, presetId: 'saudi-scfhs' }],
+    activeDepartmentId: 'a7e0c2d4-0000-4000-8000-000000000205',
+    lastBackupAt: null,
+    newInV3: { anything: true },
+  };
+  const json = JSON.stringify({ app: 'rota', schemaVersion: 3, exportedAt: '2027-06-01T12:00:00.000Z', state });
+  await page.getByLabel('Backup file').setInputFiles({ name: 'rota-backup-2027-06-01-1200.json', mimeType: 'application/json', buffer: Buffer.from(json) });
+
+  await expect(
+    page.getByText(
+      'Could not restore this file: This backup was made by a newer version of Evenrota (version 3; this app understands up to version 2). Update the app first.',
+    ),
+  ).toBeVisible();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+
+  await page.reload();
+  await page.goto('/');
+  await expect(page.getByRole('main').getByText('Sample department', { exact: true })).toHaveCount(1);
+  await expect(page.getByRole('main').getByText('قسم التجربة ٢٠٢٦ ۲۰۲۶')).toHaveCount(0);
+  await expect(page.getByLabel('Active department').locator('option:checked')).toHaveText('Sample department');
+});
