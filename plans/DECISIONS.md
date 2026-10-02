@@ -392,3 +392,16 @@ Entries 22–26 are the owner questions of brief §3.3, asked together on 2026-1
 - **Bundle identifier:** **`com.faisalpixels.evenrota`**. It is permanent: changing it later loses on-device data and App Store continuity. The display name is "Evenrota" (§22).
 - **The iOS 26 simulator runtime:** **download it.** Every Apple test suite runs on iOS 26 (the minimum, §24) and on iOS 27. The planner started `xcodebuild -downloadPlatform iOS -buildVersion 26.0`.
 - **Affected plans:** 204 onwards.
+
+## 40. Plan 204a's STOP cleared on the owner's Mac (planner decision)
+
+- **Date:** 2026-10-02
+- **Evidence:** the cloud run hit `time-limit` on seed 6, on both builds alike. On the M4, every stage of seeds none and 1–10 is optimal on both builds; the worst stage takes 8.1 s against the 20 s limit.
+- **The patch's effect:**
+  - seeded peak heap: mean 910 → 727 MB, worst 1,299 → 892 MB;
+  - unseeded 261 → 105 MB;
+  - seeded time: mean 6.97 → 6.67 s;
+  - unseeded time: 2.78 → 3.05 s;
+  - Strict 0 and Soft 6000 everywhere.
+- **Decision:** adopt (merged). This hardware's results are the reference for the merge gate. Slow-hardware timeouts are checkpoint 1's finding 3: plan 204 measures the worst seed on the simulators, and the real iPhone measures it before 210 (§38).
+- **Open:** the upstream issue text waits for the owner's approval (§37).
