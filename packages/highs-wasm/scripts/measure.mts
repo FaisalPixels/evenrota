@@ -29,10 +29,16 @@ const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, '..', '..', '..');
 const defaultFixture = join(root, 'spikes/apple/shared/fixture-july.json');
 
-/** Every wasm instance created in this process; HiGHS has exactly one. */
+/** Every wasm instance created in this process (HiGHS has exactly one), and the SHA-256 of the bytes it was built from. */
 const memories: WebAssembly.Memory[] = [];
+const loadedSha: string[] = [];
 const origInstantiate = WebAssembly.instantiate.bind(WebAssembly);
 (WebAssembly as { instantiate: unknown }).instantiate = async (...args: Parameters<typeof WebAssembly.instantiate>) => {
+  const src = args[0] as unknown;
+  if (src instanceof ArrayBuffer || ArrayBuffer.isView(src)) {
+    const view = src instanceof ArrayBuffer ? new Uint8Array(src) : new Uint8Array(src.buffer, src.byteOffset, src.byteLength);
+    loadedSha.push(createHash('sha256').update(view).digest('hex'));
+  }
   const res = (await origInstantiate(...args)) as unknown as WebAssembly.WebAssemblyInstantiatedSource | WebAssembly.Instance;
   const instance = 'instance' in res ? res.instance : res;
   for (const v of Object.values(instance.exports)) if (v instanceof WebAssembly.Memory) memories.push(v);
@@ -40,16 +46,23 @@ const origInstantiate = WebAssembly.instantiate.bind(WebAssembly);
 };
 const heapMB = () => Math.max(0, ...memories.map((m) => m.buffer.byteLength)) / 2 ** 20;
 
-function wasmBinary(path: string): ArrayBuffer {
-  const b = readFileSync(resolve(path));
-  return b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer;
+const sha = (s: string | Buffer) => createHash('sha256').update(s).digest('hex');
+
+/**
+ * The loader finds the wasm through `locateFile` (Emscripten 6 ignores a
+ * `wasmBinary` option). Throws unless the bytes HiGHS was instantiated from
+ * are exactly the requested file.
+ */
+const locate = (path: string) => ({ locateFile: () => resolve(path) });
+function assertLoaded(path: string): void {
+  const want = sha(readFileSync(resolve(path)));
+  if (loadedSha.length !== 1 || loadedSha[0] !== want) throw new Error(`instantiated ${loadedSha.join(',') || 'nothing'}, expected ${want}`);
 }
 
-const sha = (s: string) => createHash('sha256').update(s).digest('hex');
-
 async function lpMode(wasm: string, lpDir: string) {
-  const { default: loader } = await import('highs');
-  const highs = await loader({ wasmBinary: wasmBinary(wasm) } as Parameters<typeof loader>[0]);
+  const { default: loader } = await import('@rota/highs-wasm');
+  const highs = await loader(locate(wasm) as Parameters<typeof loader>[0]);
+  assertLoaded(wasm);
   const options = new Map<string, Record<string, unknown>>();
   for (const line of readFileSync(join(root, 'spikes/apple/shared/lp-checksums.txt'), 'utf8').trim().split('\n')) {
     const [, file, json] = line.split('  ');
@@ -71,7 +84,7 @@ async function generateMode(wasm: string, seed: string, fixture: string) {
   type In = Parameters<typeof generate>[0];
   const input = JSON.parse(readFileSync(fixture, 'utf8')) as In;
   if (seed !== 'none') input.options = { ...input.options, seed: Number(seed) };
-  const inner = createHighsSolver({ wasmBinary: wasmBinary(wasm) });
+  const inner = createHighsSolver(locate(wasm));
   const stageHeap: number[] = [];
   const solver: typeof inner = {
     async solve(...a) {
@@ -83,6 +96,7 @@ async function generateMode(wasm: string, seed: string, fixture: string) {
   const t0 = performance.now();
   const result = await generate(input, solver);
   const wall = (performance.now() - t0) / 1000;
+  assertLoaded(wasm);
   const calls = result.calls
     .map((c) => `${c.date}|${c.slotId}|${c.doctorId}`)
     .sort()
@@ -90,6 +104,7 @@ async function generateMode(wasm: string, seed: string, fixture: string) {
   console.log(
     JSON.stringify({
       seed,
+      wasmSha: loadedSha[0]!.slice(0, 12),
       status: result.status,
       stages: result.stages.map((s, i) => ({ stage: s.stage, status: s.status, seconds: +s.seconds.toFixed(2), heapMB: stageHeap[i] })),
       peakHeapMB: heapMB(),
@@ -109,13 +124,13 @@ function compareMode(a: string, b: string, seeds: string[]) {
     if (r.status !== 0) throw new Error(r.stderr);
     return JSON.parse(r.stdout.trim().split('\n').pop()!);
   };
-  console.log('| seed | build | stages | Strict | Soft | Calls | empty | peak heap MB | wall s | Calls hash |');
-  console.log('|---|---|---|---|---|---|---|---|---|---|');
+  console.log('| seed | build | wasm | stages | Strict | Soft | Calls | empty | peak heap MB | wall s | Calls hash |');
+  console.log('|---|---|---|---|---|---|---|---|---|---|---|');
   for (const seed of seeds) {
     for (const [label, wasm] of [['A', a], ['B', b]] as const) {
       const x = run(wasm, seed);
       const stages = x.stages.map((s: { stage: string; status: string; seconds: number }) => `${s.stage} ${s.status} ${s.seconds}s`).join(', ');
-      console.log(`| ${seed} | ${label} | ${stages} | ${x.strictCost} | ${x.softCost} | ${x.calls} | ${x.empty} | ${x.peakHeapMB} | ${x.wallSeconds} | ${x.callsSha} |`);
+      console.log(`| ${seed} | ${label} | ${x.wasmSha} | ${stages} | ${x.strictCost} | ${x.softCost} | ${x.calls} | ${x.empty} | ${x.peakHeapMB} | ${x.wallSeconds} | ${x.callsSha} |`);
     }
   }
 }
