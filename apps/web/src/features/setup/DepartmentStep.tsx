@@ -1,12 +1,25 @@
 import { useState } from 'react';
-import { genericPreset, saudiScfhsPreset } from '@rota/engine';
-import type { Grade, Preset } from '@rota/engine';
+import type { Grade } from '@rota/engine';
 import { t } from '../../i18n';
 import { Button, Card, Dialog, Field, Select } from '../../ui';
 import { ImportRotaWizard } from '../import-rota/ImportRotaWizard';
 import { useDepartmentEditor } from './useDepartment';
 import { UNIT_LABELS, unitLabel } from './labels';
 import { Checkbox, WeekdayPicker } from './WeekdayPicker';
+import {
+  addGrade as addGradeOp,
+  gradeUsers as gradeUsersOf,
+  presetFor,
+  reapplyPreset as reapplyPresetOp,
+  removeGrade as removeGradeOp,
+  renameGrade,
+  setDepartmentName,
+  setGradeResident,
+  setTrainingYearStartMonth,
+  setUnitLabel,
+  setWeekendDays,
+} from './ops';
+import { webOpDeps } from './opDeps';
 
 /** The months of the year, January first, for the Training Year start. */
 const MONTH_KEYS = [
@@ -14,24 +27,13 @@ const MONTH_KEYS = [
   'month.july', 'month.august', 'month.september', 'month.october', 'month.november', 'month.december',
 ] as const;
 
-export function presetFor(presetId: string): Preset {
-  return presetId === 'saudi-scfhs' ? saudiScfhsPreset() : genericPreset();
-}
-
 export function presetName(presetId: string): string {
   return presetId === 'saudi-scfhs' ? t('preset.saudiScfhs') : t('preset.generic');
 }
 
-/** A new Grade's id is a slug of its name, unless that clashes, when a random id is used. */
-export function newGradeId(name: string, existing: Grade[]): string {
-  const slug = name.toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
-  if (!slug) return crypto.randomUUID();
-  return existing.some((g) => g.id === slug) ? crypto.randomUUID() : slug;
-}
-
 /** Wizard step 1: department name, Preset, weekend, Training Year, {unit} label and Grades. */
 export function DepartmentStep() {
-  const { record, dept, update, updateRecord } = useDepartmentEditor();
+  const { record, dept, updateRecord } = useDepartmentEditor();
   const [newGradeName, setNewGradeName] = useState('');
   const [reapplyOpen, setReapplyOpen] = useState(false);
   const [importRotaOpen, setImportRotaOpen] = useState(false);
@@ -39,31 +41,21 @@ export function DepartmentStep() {
   if (!record || !dept) return null;
 
   function addGrade() {
-    const name = newGradeName.trim();
-    if (!name) return;
-    update((d) => ({ ...d, grades: [...d.grades, { id: newGradeId(name, d.grades), name, isResident: false }] }));
+    if (!newGradeName.trim()) return;
+    updateRecord((r) => addGradeOp(r, { name: newGradeName }, webOpDeps));
     setNewGradeName('');
   }
 
   function removeGrade(grade: Grade) {
-    update((d) => ({ ...d, grades: d.grades.filter((g) => g.id !== grade.id) }));
+    updateRecord((r) => removeGradeOp(r, { gradeId: grade.id }, webOpDeps));
   }
 
   function gradeUsers(grade: Grade): string[] {
-    const users = dept!.doctors.filter((doc) => doc.gradeId === grade.id).map((doc) => doc.name);
-    const slots = dept!.slots.filter((slot) => slot.gradeIds.includes(grade.id)).map((slot) => slot.name);
-    return [...users, ...slots];
+    return gradeUsersOf(dept!, grade.id);
   }
 
   function reapplyPreset() {
-    const preset = presetFor(record!.presetId);
-    update((d) => ({
-      ...d,
-      grades: preset.grades,
-      rules: preset.rules,
-      weekendDays: preset.weekendDays,
-      academicDay: preset.academicDay,
-    }));
+    updateRecord((r) => reapplyPresetOp(r, {}, webOpDeps));
     setReapplyOpen(false);
   }
 
@@ -74,7 +66,7 @@ export function DepartmentStep() {
         <Field
           label={t('setup.department.name')}
           value={dept.name}
-          onChange={(e) => update((d) => ({ ...d, name: e.target.value }))}
+          onChange={(e) => updateRecord((r) => setDepartmentName(r, { name: e.target.value }, webOpDeps))}
         />
 
         <div className="flex flex-wrap items-end gap-3">
@@ -104,21 +96,21 @@ export function DepartmentStep() {
             inline
             ariaLabel={t('setup.department.weekend')}
             value={dept.weekendDays}
-            onChange={(weekendDays) => update((d) => ({ ...d, weekendDays }))}
+            onChange={(weekendDays) => updateRecord((r) => setWeekendDays(r, { weekendDays }, webOpDeps))}
           />
         </div>
 
         <Select
           label={t('setup.department.trainingYear')}
           value={String(dept.trainingYearStartMonth)}
-          onChange={(e) => update((d) => ({ ...d, trainingYearStartMonth: Number(e.target.value) }))}
+          onChange={(e) => updateRecord((r) => setTrainingYearStartMonth(r, { month: Number(e.target.value) }, webOpDeps))}
           options={MONTH_KEYS.map((key, i) => ({ value: String(i + 1), label: t(key) }))}
         />
 
         <Select
           label={t('setup.department.unitLabel', { unit: unitLabel(record) })}
           value={record.unitLabel}
-          onChange={(e) => updateRecord((r) => ({ ...r, unitLabel: e.target.value as typeof r.unitLabel }))}
+          onChange={(e) => updateRecord((r) => setUnitLabel(r, { unitLabel: e.target.value as typeof r.unitLabel }, webOpDeps))}
           options={UNIT_LABELS.map((label) => ({ value: label, label }))}
         />
       </Card>
@@ -134,22 +126,12 @@ export function DepartmentStep() {
                   label={t('setup.department.grade.name')}
                   value={grade.name}
                   className="w-48"
-                  onChange={(e) =>
-                    update((d) => ({
-                      ...d,
-                      grades: d.grades.map((g) => (g.id === grade.id ? { ...g, name: e.target.value } : g)),
-                    }))
-                  }
+                  onChange={(e) => updateRecord((r) => renameGrade(r, { gradeId: grade.id, name: e.target.value }, webOpDeps))}
                 />
                 <Checkbox
                   label={t('setup.department.grade.resident')}
                   checked={grade.isResident}
-                  onChange={(isResident) =>
-                    update((d) => ({
-                      ...d,
-                      grades: d.grades.map((g) => (g.id === grade.id ? { ...g, isResident } : g)),
-                    }))
-                  }
+                  onChange={(isResident) => updateRecord((r) => setGradeResident(r, { gradeId: grade.id, isResident }, webOpDeps))}
                 />
                 <Button variant="danger" disabled={users.length > 0} onClick={() => removeGrade(grade)}>
                   {t('setup.department.grade.remove')}

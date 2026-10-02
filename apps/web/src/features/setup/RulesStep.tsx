@@ -5,7 +5,7 @@ import { t } from '../../i18n';
 import { Badge, Button, Card, Dialog, Table } from '../../ui';
 import { useDepartmentEditor } from './useDepartment';
 import { Checkbox } from './WeekdayPicker';
-import { presetFor } from './DepartmentStep';
+import { presetFor } from './ops';
 
 /** The 17 configurable engine rules (every non-structural RULES id). */
 type ConfigurableId =
