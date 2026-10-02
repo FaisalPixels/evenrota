@@ -1,10 +1,19 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { genericPreset, saudiScfhsPreset } from '@rota/engine';
+import { localDate } from '../../lib/month';
 import { newDepartmentRecord } from '../../state/factory';
 import type { DepartmentRecord } from '../../state/types';
 import type { OpDeps } from './ops';
 import type { SessionDraft } from './ops';
+import { webOpDeps } from './opDeps';
 import {
+  completeSetup,
+  ensureFirstMonth,
+  setFirstMonth,
+  setHolidayWorked,
+  setOpeningCell,
+  setOpeningTotal,
+  skipOpeningBalance,
   gradeSelection,
   patchRule,
   resetRulesToPreset,
@@ -602,4 +611,101 @@ describe('Rules operations', () => {
     expect(r.department.rules).toEqual(saudiScfhsPreset().rules);
     expect(resetRulesToPreset(edited, {}, deps).department.rules).not.toBe(r.department.rules);
   });
+});
+
+describe('Opening Balance operations', () => {
+  function withWindow(): DepartmentRecord {
+    return frozen({ ...generic(), firstMonth: '2026-04' });
+  }
+
+  it('ensureFirstMonth uses today\'s month only when none is set; setFirstMonth sets or clears it', () => {
+    const deps = fakeDeps('2026-04-15');
+    expect(ensureFirstMonth(frozen(generic()), {}, deps).firstMonth).toBe('2026-04');
+    const set = withWindow();
+    expect(ensureFirstMonth(set, {}, deps)).toBe(set);
+    expect(setFirstMonth(set, { month: '2027-01' }, deps).firstMonth).toBe('2027-01');
+    expect(setFirstMonth(set, { month: null }, deps).firstMonth).toBeNull();
+  });
+
+  it('gate a: setOpeningCell sets, replaces and clears a cell; filling un-skips; history outside the window stays', () => {
+    const deps = fakeDeps();
+    const outside = { date: '2026-01-10', slotId: 'att', doctorId: 'dr-9' };
+    let r: DepartmentRecord = frozen({ ...withWindow(), history: [outside], openingBalanceSkipped: true });
+    r = setOpeningCell(r, { date: '2026-03-29', slotId: 'att', doctorId: 'dr-1' }, deps);
+    expect(r.openingBalanceSkipped).toBe(false);
+    r = setOpeningCell(r, { date: '2026-03-30', slotId: 'att', doctorId: 'dr-2' }, deps);
+    r = setOpeningCell(r, { date: '2026-03-29', slotId: 'att', doctorId: 'dr-3' }, deps);
+    expect(r.history).toEqual([outside, { date: '2026-03-30', slotId: 'att', doctorId: 'dr-2' }, { date: '2026-03-29', slotId: 'att', doctorId: 'dr-3' }]);
+    r = skipOpeningBalance(r, {}, deps);
+    r = setOpeningCell(r, { date: '2026-03-29', slotId: 'att', doctorId: '' }, deps);
+    r = setOpeningCell(r, { date: '2026-03-30', slotId: 'att', doctorId: '' }, deps);
+    expect(r.history).toEqual([outside]);
+    expect(r.openingBalanceSkipped).toBe(true);
+    const noMonth = frozen(generic());
+    expect(setOpeningCell(noMonth, { date: '2026-03-29', slotId: 'att', doctorId: 'dr-1' }, deps)).toBe(noMonth);
+  });
+
+  it('gate a: setOpeningTotal upserts, floors at zero, and drops an all-zero row', () => {
+    const deps = fakeDeps();
+    let r = withWindow();
+    r = setOpeningTotal(r, { doctorId: 'dr-1', field: 'total', raw: '4' }, deps);
+    r = setOpeningTotal(r, { doctorId: 'dr-2', field: 'weekend', raw: '-2' }, deps);
+    expect(r.openingTotals).toEqual([{ doctorId: 'dr-1', total: 4, weekend: 0, holiday: 0 }]);
+    r = setOpeningTotal(r, { doctorId: 'dr-1', field: 'holiday', raw: '1' }, deps);
+    expect(JSON.stringify(r.openingTotals)).toBe('[{"doctorId":"dr-1","total":4,"weekend":0,"holiday":1}]');
+    r = setOpeningTotal(r, { doctorId: 'dr-1', field: 'total', raw: '' }, deps);
+    r = setOpeningTotal(r, { doctorId: 'dr-1', field: 'holiday', raw: '0' }, deps);
+    expect(r.openingTotals).toEqual([]);
+  });
+
+  it('gate a and b: setHolidayWorked ticks and unticks, down to none, with an Arabic Holiday name', () => {
+    const deps = fakeDeps('2026-04-15');
+    let r = withWindow();
+    r = setHolidayWorked(r, { holidayName: 'عيد الفطر', doctorId: 'dr-1', on: true }, deps);
+    r = setHolidayWorked(r, { holidayName: 'عيد الفطر', doctorId: 'dr-1', on: true }, deps);
+    expect(r.holidayHistory).toEqual([{ doctorId: 'dr-1', holidayName: 'عيد الفطر', year: 2025 }]);
+    r = setHolidayWorked(r, { holidayName: 'عيد الفطر', doctorId: 'dr-1', on: false }, deps);
+    expect(r.holidayHistory).toEqual([]);
+    expect(setHolidayWorked(frozen(generic()), { holidayName: 'Eid', doctorId: 'dr-1', on: true }, fakeDeps('2030-01-01')).holidayHistory[0]!.year).toBe(2029);
+  });
+
+  it('skipOpeningBalance and completeSetup set their flags', () => {
+    const deps = fakeDeps();
+    expect(skipOpeningBalance(withWindow(), {}, deps).openingBalanceSkipped).toBe(true);
+    expect(completeSetup(withWindow(), {}, deps).setupComplete).toBe(true);
+  });
+});
+
+describe('gate c: today-dependent operations in New York and Riyadh', () => {
+  const originalTz = process.env.TZ;
+  afterEach(() => {
+    process.env.TZ = originalTz;
+    vi.useRealTimers();
+  });
+
+  // 22:30 UTC on New Year's Eve: still 31 December in New York, already 1 January in Riyadh.
+  const instant = new Date('2026-12-31T22:30:00Z');
+  const cases = [
+    { tz: 'America/New_York', today: '2026-12-31', month: '2026-12', holidayYear: 2025, current: 'c-dec' },
+    { tz: 'Asia/Riyadh', today: '2027-01-01', month: '2027-01', holidayYear: 2026, current: 'c-jan' },
+  ];
+
+  for (const c of cases) {
+    it(`${c.tz}: webOpDeps.today, ensureFirstMonth, the Holiday year and currentAttachment follow the local date`, () => {
+      process.env.TZ = c.tz;
+      vi.useFakeTimers({ toFake: ['Date'], now: instant });
+      expect(localDate()).toBe(c.today);
+      expect(webOpDeps.today()).toBe(c.today);
+      expect(ensureFirstMonth(frozen(generic()), {}, webOpDeps).firstMonth).toBe(c.month);
+      expect(setHolidayWorked(frozen(generic()), { holidayName: 'Eid', doctorId: 'dr-1', on: true }, webOpDeps).holidayHistory[0]!.year).toBe(c.holidayYear);
+      const dept = {
+        ...generic().department,
+        attachments: [
+          { residentId: 'r', consultantId: 'c-dec', from: '2026-12-01', to: '2026-12-31' },
+          { residentId: 'r', consultantId: 'c-jan', from: '2027-01-01', to: '2027-01-31' },
+        ],
+      };
+      expect(currentAttachment(dept, 'r', webOpDeps.today())!.consultantId).toBe(c.current);
+    });
+  }
 });

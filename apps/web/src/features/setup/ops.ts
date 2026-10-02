@@ -9,11 +9,12 @@
  * date, so callers (and tests) decide where those come from.
  */
 import { genericPreset, saudiScfhsPreset } from '@rota/engine';
-import type { AcademicDay, Attachment, Department, Doctor, Grade, ISODate, Id, Preset, RuleSettings, SessionPattern, Slot, Weekday } from '@rota/engine';
+import type { AcademicDay, Attachment, Call, Department, Doctor, Grade, HolidayWorked, ISODate, Id, MonthKey, OpeningTotals, Preset, RuleSettings, SessionPattern, Slot, Weekday } from '@rota/engine';
 import { t } from '../../i18n';
 import type { DepartmentRecord, UnitLabel } from '../../state/types';
 import { departmentWithoutDoctor } from './departmentWithoutDoctor';
 import { ALL_WEEKDAYS, unitLabel } from './labels';
+import { lastDaysBefore, setHistoryForDates } from './openingBalance';
 
 export interface OpDeps {
   /** A new, unique id (the web passes crypto.randomUUID). */
@@ -558,4 +559,79 @@ export function gradeSelection(grades: Grade[], selected: Id[] | undefined, grad
 export function resetRulesToPreset(record: DepartmentRecord, _input: Record<string, never>, _deps: OpDeps): DepartmentRecord {
   const preset = presetFor(record.presetId);
   return withDepartment(record, (d) => ({ ...d, rules: structuredClone(preset.rules) }));
+}
+
+// ── Opening Balance ──────────────────────────────────────────────────────
+
+/** A record without a first month gets today's month; one with a first month is unchanged. */
+export function ensureFirstMonth(record: DepartmentRecord, _input: Record<string, never>, deps: OpDeps): DepartmentRecord {
+  if (record.firstMonth) return record;
+  return { ...record, firstMonth: deps.today().slice(0, 7) as MonthKey };
+}
+
+export function setFirstMonth(record: DepartmentRecord, input: { month: MonthKey | null }, _deps: OpDeps): DepartmentRecord {
+  return { ...record, firstMonth: input.month };
+}
+
+/**
+ * Sets (or, with doctorId '', clears) one required Opening Balance cell: the
+ * Call on `date` in `slotId`. Calls on the window's other dates stay; filling
+ * a cell un-skips the step. Without a first month nothing changes.
+ */
+export function setOpeningCell(record: DepartmentRecord, input: { date: ISODate; slotId: Id; doctorId: Id | '' }, _deps: OpDeps): DepartmentRecord {
+  const { date, slotId, doctorId } = input;
+  if (!record.firstMonth) return record;
+  const window = lastDaysBefore(record.firstMonth);
+  const kept = record.history.filter((call) => window.includes(call.date) && !(call.date === date && call.slotId === slotId));
+  const calls: Call[] = doctorId ? [...kept, { date, slotId, doctorId }] : kept;
+  return {
+    ...record,
+    history: setHistoryForDates(record.history, window, calls),
+    // Filling a required cell un-skips the step.
+    openingBalanceSkipped: doctorId ? false : record.openingBalanceSkipped,
+  };
+}
+
+export type OpeningTotalField = 'total' | 'weekend' | 'holiday';
+
+/**
+ * Upserts a doctor's year-to-date row from the saved row plus one field as
+ * typed ('' is 0, negatives are 0). A row of all zeros is dropped.
+ */
+export function setOpeningTotal(
+  record: DepartmentRecord,
+  input: { doctorId: Id; field: OpeningTotalField; raw: string },
+  _deps: OpDeps,
+): DepartmentRecord {
+  const { doctorId, field, raw } = input;
+  const saved = record.openingTotals.find((row) => row.doctorId === doctorId);
+  const next: OpeningTotals = {
+    ...(saved ?? { doctorId, total: 0, weekend: 0, holiday: 0 }),
+    [field]: raw === '' ? 0 : Math.max(0, Number(raw)),
+  };
+  // A row of all zeros carries no information; drop it.
+  const isEmpty = next.total === 0 && next.weekend === 0 && next.holiday === 0;
+  const others = record.openingTotals.filter((row) => row.doctorId !== doctorId);
+  return { ...record, openingTotals: isEmpty ? others : [...others, next] };
+}
+
+/** Ticks or unticks a doctor as having worked a Holiday last year: the first month's year − 1, else today's. */
+export function setHolidayWorked(
+  record: DepartmentRecord,
+  input: { holidayName: string; doctorId: Id; on: boolean },
+  deps: OpDeps,
+): DepartmentRecord {
+  const { holidayName, doctorId } = input;
+  const year = Number((record.firstMonth ?? deps.today()).slice(0, 4)) - 1;
+  const kept = record.holidayHistory.filter((h) => !(h.holidayName === holidayName && h.doctorId === doctorId));
+  const holidayHistory: HolidayWorked[] = input.on ? [...kept, { doctorId, holidayName, year }] : kept;
+  return { ...record, holidayHistory };
+}
+
+export function skipOpeningBalance(record: DepartmentRecord, _input: Record<string, never>, _deps: OpDeps): DepartmentRecord {
+  return { ...record, openingBalanceSkipped: true };
+}
+
+export function completeSetup(record: DepartmentRecord, _input: Record<string, never>, _deps: OpDeps): DepartmentRecord {
+  return { ...record, setupComplete: true };
 }

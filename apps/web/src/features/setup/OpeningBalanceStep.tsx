@@ -1,18 +1,28 @@
 import { useEffect } from 'react';
 import { useNavigate } from 'react-router';
-import type { Call, HolidayWorked, ISODate, MonthKey, OpeningTotals } from '@rota/engine';
+import type { ISODate, MonthKey } from '@rota/engine';
 import { monthOf, weekdayOf } from '@rota/engine';
 import { t } from '../../i18n';
 import { Badge, Button, Card, Select, Table } from '../../ui';
-import { currentMonth } from '../../lib/month';
 import { latestCalls } from '../../state/selectors';
 import { useDepartmentEditor } from './useDepartment';
-import { lastDaysBefore, openingBalanceResolved, setHistoryForDates, trainingYearStart } from './openingBalance';
+import { lastDaysBefore, openingBalanceResolved, trainingYearStart } from './openingBalance';
 import { Checkbox } from './WeekdayPicker';
 import { weekdayShortLabel } from './labels';
+import {
+  completeSetup,
+  ensureFirstMonth,
+  setFirstMonth,
+  setHolidayWorked,
+  setOpeningCell,
+  setOpeningTotal,
+  skipOpeningBalance,
+} from './ops';
+import type { OpeningTotalField } from './ops';
+import { webOpDeps } from './opDeps';
 
 const TOTAL_FIELDS = ['total', 'weekend', 'holiday'] as const;
-type TotalField = (typeof TOTAL_FIELDS)[number];
+type TotalField = OpeningTotalField;
 
 const TOTAL_LABELS: Record<TotalField, 'opening.totals.calls' | 'opening.totals.weekends' | 'opening.totals.holidays'> = {
   total: 'opening.totals.calls',
@@ -35,7 +45,7 @@ export function OpeningBalanceStep() {
   // The whole step depends on a month; a fresh record gets the current one at once.
   useEffect(() => {
     if (record && !record.firstMonth) {
-      updateRecord((r) => ({ ...r, firstMonth: currentMonth() }));
+      updateRecord((r) => ensureFirstMonth(r, {}, webOpDeps));
     }
   }, [record, updateRecord]);
 
@@ -52,46 +62,20 @@ export function OpeningBalanceStep() {
   }
 
   function setCell(date: ISODate, slotId: string, doctorId: string) {
-    updateRecord((r) => {
-      if (!r.firstMonth) return r;
-      const window = lastDaysBefore(r.firstMonth);
-      const kept = r.history.filter((call) => window.includes(call.date) && !(call.date === date && call.slotId === slotId));
-      const calls: Call[] = doctorId ? [...kept, { date, slotId, doctorId }] : kept;
-      return {
-        ...r,
-        history: setHistoryForDates(r.history, window, calls),
-        // Filling a required cell un-skips the step.
-        openingBalanceSkipped: doctorId ? false : r.openingBalanceSkipped,
-      };
-    });
+    updateRecord((r) => setOpeningCell(r, { date, slotId, doctorId }, webOpDeps));
   }
 
   /** Upserts this doctor's row from the saved row plus the one edited field. */
   function setTotal(doctorId: string, field: TotalField, raw: string) {
-    updateRecord((r) => {
-      const saved = r.openingTotals.find((row) => row.doctorId === doctorId);
-      const next: OpeningTotals = {
-        ...(saved ?? { doctorId, total: 0, weekend: 0, holiday: 0 }),
-        [field]: raw === '' ? 0 : Math.max(0, Number(raw)),
-      };
-      // A row of all zeros carries no information; drop it.
-      const isEmpty = next.total === 0 && next.weekend === 0 && next.holiday === 0;
-      const others = r.openingTotals.filter((row) => row.doctorId !== doctorId);
-      return { ...r, openingTotals: isEmpty ? others : [...others, next] };
-    });
+    updateRecord((r) => setOpeningTotal(r, { doctorId, field, raw }, webOpDeps));
   }
 
   function toggleHoliday(holidayName: string, doctorId: string, on: boolean) {
-    updateRecord((r) => {
-      const year = (r.firstMonth ? Number(r.firstMonth.slice(0, 4)) : new Date().getFullYear()) - 1;
-      const kept = r.holidayHistory.filter((h) => !(h.holidayName === holidayName && h.doctorId === doctorId));
-      const holidayHistory: HolidayWorked[] = on ? [...kept, { doctorId, holidayName, year }] : kept;
-      return { ...r, holidayHistory };
-    });
+    updateRecord((r) => setHolidayWorked(r, { holidayName, doctorId, on }, webOpDeps));
   }
 
   function skip() {
-    updateRecord((r) => ({ ...r, openingBalanceSkipped: true }));
+    updateRecord((r) => skipOpeningBalance(r, {}, webOpDeps));
   }
 
   const eligible = (slotGradeIds: string[]) => dept.doctors.filter((doc) => slotGradeIds.includes(doc.gradeId));
@@ -109,7 +93,7 @@ export function OpeningBalanceStep() {
           type="month"
           value={firstMonth ?? ''}
           aria-label={t('opening.firstMonth')}
-          onChange={(e) => updateRecord((r) => ({ ...r, firstMonth: (e.target.value || null) as MonthKey | null }))}
+          onChange={(e) => updateRecord((r) => setFirstMonth(r, { month: (e.target.value || null) as MonthKey | null }, webOpDeps))}
           className="w-44 rounded-md border border-surface-2 bg-surface px-3 py-2 text-sm text-text"
         />
         <p className="text-xs text-muted">{t('opening.firstMonth.hint')}</p>
@@ -256,7 +240,7 @@ export function OpeningBalanceStep() {
         <Button
           disabled={!resolved}
           onClick={() => {
-            updateRecord((r) => ({ ...r, setupComplete: true }));
+            updateRecord((r) => completeSetup(r, {}, webOpDeps));
             if (firstMonth) navigate(`/inputs/${firstMonth}`);
           }}
         >
