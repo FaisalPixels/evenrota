@@ -53,7 +53,7 @@ The planner recommends one. **The owner decides.**
   - Xcode 27.0 and the iOS 27.0 runtime;
   - simulator device types for iPhone SE (3rd gen), iPhone 17 Pro Max and iPad Air 11-inch (M4);
   - `esbuild` and `vite` in `node_modules/.bin`;
-  - **no `cmake`**: see STOP conditions.
+  - `cmake` 4.4.3 (Homebrew; DECISIONS §35).
 - **`.gitignore` excludes `ios/` and `build/`.** Spike code lives under `spikes/apple/`. Build outputs go under `spikes/apple/.build-out/`, which this plan adds to `.gitignore`. Nothing may be named `ios/`.
 
 ## Scope
@@ -178,7 +178,7 @@ An owner device is optional: if the owner connects an iPhone or iPad and trusts 
 ## STOP conditions
 
 - A reference stage is not `optimal`, or a reference run cannot be reproduced.
-- **`cmake` is missing.** The planner asks the owner to approve `brew install cmake` (BSD-3-Clause, free). Do not install it unasked.
+- Any other tool would need installing (Homebrew, gems, pods, Swift packages). Ask the planner; do not install it unasked.
 - A or B gives Calls that are not byte-equal. Record it. This is the key finding, not a failure to hide.
 - Any step would need a change to `packages/engine/src` or `apps/web/src`.
 - Any binary would need committing.

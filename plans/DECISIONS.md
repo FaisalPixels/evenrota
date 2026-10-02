@@ -345,3 +345,13 @@ Entries 22–26 are the owner questions of brief §3.3, asked together on 2026-1
   3. **Every colour that carries text:** a vitest sweep of all 360 hues asserts at least 4.5:1 against the text colour actually used. This covers the Home badge, plus the rota grid chip and "On call today" if they carry text; if they don't, record why they are exempt. Decorative dots that carry no text and are `aria-hidden` are exempt from text contrast; say so in the test. Their lightness is fixed by the sweep, never by an e2e sample.
   4. **No test narrowing:** the e2e must not be made deterministic by pinning the department id to a safe hue. Its random sampling stays, and the 360-hue unit test is what guarantees the result.
 - **Affected plans:** 201. The token snapshot is unaffected unless a CSS variable changes; any change must be additive or explained.
+
+## 35. Phase 2 complete; plan 203 starts on this Mac with cmake (owner decisions)
+
+- **Date:** 2026-10-02
+- **Phase 2:** plans 201 and 202 are merged. `phase-2-complete` is tagged locally at the merge commit `1d1e435`; tags are not pushed (§29).
+- **Question:** may the planner run `brew install cmake` (BSD-3-Clause, free) so that the spike's option C can compile HiGHS for iOS?
+- **Answer:** **yes.** `cmake` 4.4.3 was installed with Homebrew.
+- **Question:** start plan 203, which takes roughly 1–2 hours of local simulator work, now?
+- **Answer:** **yes, start now.** Plan 203 runs as a local agent on this Mac (§28).
+- **Affected plans:** 203.
