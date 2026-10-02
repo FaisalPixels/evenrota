@@ -3,7 +3,7 @@ import { newDepartmentRecord } from '../../state/factory';
 import type { DepartmentRecord } from '../../state/types';
 import type { OpDeps } from '../setup/ops';
 import { buildRows, detectColumns } from './model';
-import { applyDoctorImport, includedRows } from './apply';
+import { applyDoctorImport, includedRows, unitNameKey } from './apply';
 import type { ImportRow } from './model';
 
 function fakeDeps(): OpDeps {
@@ -34,13 +34,78 @@ describe('applyDoctorImport', () => {
     expect(r.department.units).toEqual([
       { id: 'u-old', name: 'Unit Old' },
       { id: 'id-1', name: 'Unit New' },
-      { id: 'id-2', name: 'unit new' },
     ]);
     expect(JSON.stringify(r.department.doctors)).toBe(
-      '[{"id":"id-3","name":"Test A","gradeId":"junior","unitId":"u-old","phone":"0500000001","trainingLevel":2},' +
-        '{"id":"id-4","name":"Test B","gradeId":"attending","unitId":"id-2","phone":"0500000002"},' +
-        '{"id":"id-5","name":"Test C","gradeId":"senior","unitId":"id-2"}]',
+      '[{"id":"id-2","name":"Test A","gradeId":"junior","unitId":"u-old","phone":"0500000001","trainingLevel":2},' +
+        '{"id":"id-3","name":"Test B","gradeId":"attending","unitId":"id-1","phone":"0500000002"},' +
+        '{"id":"id-4","name":"Test C","gradeId":"senior","unitId":"id-1"}]',
     );
+  });
+
+  it('new Unit names that differ only in case or spacing make one Unit, named with the first spelling seen', () => {
+    const rows = [
+      row({ name: 'Test A', gradeId: 'junior', unitName: 'Unit New' }),
+      row({ name: 'Test B', gradeId: 'junior', unitName: 'unit new' }),
+      row({ name: 'Test C', gradeId: 'junior', unitName: '  UNIT  new ' }),
+    ];
+    const r = applyDoctorImport(record(), rows, fakeDeps());
+    expect(r.department.units).toEqual([
+      { id: 'u-old', name: 'Unit Old' },
+      { id: 'id-1', name: 'Unit New' },
+    ]);
+    expect(r.department.doctors.map((d) => d.unitId)).toEqual(['id-1', 'id-1', 'id-1']);
+  });
+
+  it('numbered new Units stay distinct: "Unit 1" and "Unit 2" make two Units', () => {
+    const rows = [
+      row({ name: 'Test A', gradeId: 'junior', unitName: 'Unit 1' }),
+      row({ name: 'Test B', gradeId: 'junior', unitName: 'Unit 2' }),
+    ];
+    const r = applyDoctorImport(record(), rows, fakeDeps());
+    expect(r.department.units.slice(1)).toEqual([
+      { id: 'id-1', name: 'Unit 1' },
+      { id: 'id-2', name: 'Unit 2' },
+    ]);
+    expect(r.department.doctors.map((d) => d.unitId)).toEqual(['id-1', 'id-2']);
+  });
+
+  it('gate b: Arabic Unit names group across both digit families and keep their numbers apart', () => {
+    const rows = [
+      row({ name: 'سارة أحمد', gradeId: 'junior', unitName: 'وحدة ١' }),
+      row({ name: 'محمد علي', gradeId: 'junior', unitName: 'وحدة ۱' }),
+      row({ name: 'خالد حسن', gradeId: 'junior', unitName: 'وحدة ٢' }),
+    ];
+    const r = applyDoctorImport(record(), rows, fakeDeps());
+    expect(r.department.units.slice(1)).toEqual([
+      { id: 'id-1', name: 'وحدة ١' },
+      { id: 'id-2', name: 'وحدة ٢' },
+    ]);
+    expect(r.department.doctors.map((d) => d.unitId)).toEqual(['id-1', 'id-1', 'id-2']);
+  });
+
+  it('a pasted "UNIT  old" matches the existing Unit Old and creates no Unit', () => {
+    const before = record();
+    const grid = [
+      ['Name', 'Grade', 'Unit'],
+      ['Test A', 'Junior Resident', 'UNIT  old'],
+    ];
+    const rows = buildRows(grid, detectColumns(grid[0]!), before.department);
+    expect(rows[0]!.unitId).toBe('u-old');
+    const r = applyDoctorImport(before, rows, fakeDeps());
+    expect(r.department.units).toEqual(before.department.units);
+    expect(r.department.doctors.map((d) => d.unitId)).toEqual(['u-old']);
+  });
+
+  it('unitNameKey ignores spacing, case and digit form, and keeps digits and punctuation', () => {
+    expect(['Unit New', 'unit new', '  UNIT  new '].map(unitNameKey)).toEqual(['unit new', 'unit new', 'unit new']);
+    expect(['Unit 1', 'Unit 2', 'وحدة ١', 'وحدة ۱', 'Unit-A', 'Unit A'].map(unitNameKey)).toEqual([
+      'unit 1',
+      'unit 2',
+      'وحدة 1',
+      'وحدة 1',
+      'unit-a',
+      'unit a',
+    ]);
   });
 
   it('gate a: no included rows adds nothing', () => {

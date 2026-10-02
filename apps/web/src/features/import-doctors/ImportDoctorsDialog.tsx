@@ -4,7 +4,7 @@ import { Badge, Button, Dialog, Select } from '../../ui';
 import { useDepartmentEditor } from '../setup/useDepartment';
 import { readPastedText, readTableFile, type Grid } from '../../import/table';
 import { buildRows, detectColumns, type DetectedColumns, type ImportRow } from './model';
-import { applyDoctorImport, includedRows as includedRowsOf } from './apply';
+import { applyDoctorImport, includedRows as includedRowsOf, unitNameKey } from './apply';
 import { webOpDeps } from '../setup/opDeps';
 
 type Stage = 'source' | 'columns' | 'review';
@@ -89,7 +89,7 @@ export function ImportDoctorsDialog({ onClose }: { onClose(): void }) {
     ...Array.from({ length: columnCount }, (_, i) => ({ value: String(i), label: t('importDoctors.column.n', { n: i + 1 }) })),
   ];
   const includedRows = includedRowsOf(rows);
-  const newUnitCount = new Set(includedRows.filter((row) => row.unitName && !row.unitId).map((row) => row.unitName)).size;
+  const newUnitCount = new Set(includedRows.filter((row) => row.unitName && !row.unitId).map((row) => unitNameKey(row.unitName!))).size;
 
   return (
     <Dialog open onClose={onClose}>
