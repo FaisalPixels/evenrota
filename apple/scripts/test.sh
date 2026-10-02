@@ -2,11 +2,14 @@
 # Plan 204: the Apple test run (gates g, h, i, j).
 #   1. check-assets.sh: design tokens and icons are current;
 #   2. build-core.sh: the engine core, deterministic;
-#   3. make-reference.mts --check: the reference test's fixtures are current;
+#   3. make-reference.mts --check and make-backup-goldens.mts --check: the
+#      reference and backup fixtures are current;
 #   4. one build for testing, with its warning count;
 #   5. unit and UI tests on each device, one simulator booted at a time;
 #      each missing simulator is created by name. Screenshots and results go
 #      to apple/.build-out/results/<run>/ (git-ignored).
+#      After each device, the web checks every backup that device's tests
+#      exported (make-backup-goldens.mts --verify, plan 205: Apple → web).
 #   6. every simulator is shut down at the end.
 #
 #   apple/scripts/test.sh                         the full matrix below
@@ -50,6 +53,7 @@ echo "results: ${run#$apple/}"
 "$here/check-assets.sh"
 "$here/build-core.sh"
 (cd "$root" && npx tsx apple/scripts/make-reference.mts --check)
+(cd "$root" && npx tsx apple/scripts/make-backup-goldens.mts --check)
 
 echo "building for testing"
 dd="$out/dd-test"
@@ -76,6 +80,15 @@ echo "$devices" | while IFS= read -r spec; do
   if python3 "$here/sim.py" summary "$run/$label.xcresult" > "$run/$label.summary.txt"; then :; else echo "$label" >> "$run/failed.txt"; fi
   cat "$run/$label.summary.txt" | tee -a "$run/summary.txt"
   grep -h "AUDIT-ISSUE" "$run/$label.log" | sed 's/^/  /' | sort -u || true
+  # Apple → web: the web's parseBackup() reads every backup this device exported.
+  exports="$run/exports/$(echo "$name-$os" | tr ' ' '_')"
+  if [ -d "$exports" ]; then
+    if (cd "$root" && npx tsx apple/scripts/make-backup-goldens.mts --verify "$exports") > "$run/$label.verify.txt" 2>&1; then :; else echo "$label (web verify)" >> "$run/failed.txt"; fi
+    sed 's/^/  /' "$run/$label.verify.txt"
+  elif [ -z "$only" ]; then
+    echo "  FAILED: no backup exports from this device for the web to verify"
+    echo "$label (no exports)" >> "$run/failed.txt"
+  fi
   shots=$(python3 "$here/sim.py" screenshots "$run/$label.xcresult" "$run/screenshots/$label" 2>/dev/null || echo 0)
   echo "  screenshots: $shots in ${run#$apple/}/screenshots/$label"
   xcrun simctl shutdown "$udid" >/dev/null 2>&1 || true

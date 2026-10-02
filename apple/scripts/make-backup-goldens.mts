@@ -1,0 +1,300 @@
+/**
+ * Plan 205 step 4: the backup goldens, made by the WEB's own code in Node
+ * (apps/web/src/state/backup.ts and persistence.ts), with invented data
+ * only. Writes into apple/EvenrotaTests/Fixtures/ (the unit-test target;
+ * never the app bundle):
+ *
+ *   backup-v1.json                a schema-1 backup (a removed toggle, no Leave
+ *                                 entitlements, a reversed Leave to repair)
+ *   backup-v2-sample.json         serialiseBackup() of the sample department with a
+ *                                 published month, a Revision, Pins, Leave, Arabic
+ *                                 names and both Arabic digit families
+ *   backup-unknown-fields.json    serialiseBackup() of a document with fields a newer
+ *                                 web build might add, inside a department
+ *   backup-v3.json                a backup from a future schema (outer and inner 3)
+ *   backup-parsed-<name>.json     JSON.stringify(parseBackup(file)): the web's import,
+ *                                 for every golden above except v3, and for plan 203's
+ *                                 golden-backup.json (a real browser publish backup)
+ *   backup-export-<name>.json     serialiseBackup(parseBackup(file)) with the clock fixed
+ *                                 at EXPORTED_AT: what an export of that state must be,
+ *                                 byte for byte
+ *   backup-names.json             backupFileName() and toISOString() for fixed instants
+ *                                 under TZ=America/New_York and TZ=Asia/Riyadh (gate c)
+ *
+ *   npx tsx apple/scripts/make-backup-goldens.mts           write them
+ *   npx tsx apple/scripts/make-backup-goldens.mts --check   exit 1, naming each file, if any is stale
+ *   npx tsx apple/scripts/make-backup-goldens.mts --verify <dir>
+ *       the Apple → web half: every backup one device's Apple tests exported
+ *       into <dir> is parsed by the web's parseBackup() and must
+ *       deep-equal the web's parseBackup() of the original golden
+ *       (roundtrip-<name>.json), or lose nothing (apple-created.json).
+ */
+import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { basename, dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { isDeepStrictEqual } from 'node:util';
+import type { Call } from '@rota/engine';
+import { sampleDepartment } from '../../apps/web/src/engine/sample';
+import { backupFileName, parseBackup, serialiseBackup } from '../../apps/web/src/state/backup';
+import { defaultDepartmentRecordFields } from '../../apps/web/src/state/factory';
+import type { AppState, DepartmentRecord } from '../../apps/web/src/state/types';
+
+const here = dirname(fileURLToPath(import.meta.url));
+const root = join(here, '..', '..');
+const fixtures = join(here, '..', 'EvenrotaTests', 'Fixtures');
+
+/** The fixed export time used for every byte-for-byte export golden. */
+const EXPORTED_AT = '2026-10-02T21:05:00.007Z';
+
+/** Runs `body` with `new Date()` (no arguments) fixed at `iso`, as the web's serialiseBackup() reads it. */
+function atFixedClock<T>(iso: string, body: () => T): T {
+  const RealDate = Date;
+  class FixedDate extends RealDate {
+    constructor(...args: unknown[]) {
+      if (args.length === 0) super(iso);
+      else super(...(args as [string]));
+    }
+  }
+  globalThis.Date = FixedDate as DateConstructor;
+  try {
+    return body();
+  } finally {
+    globalThis.Date = RealDate;
+  }
+}
+
+/** The web's "Try a sample department" record (HomePage.tsx), with a fixed id instead of a random one. */
+function sampleRecord(id: string): DepartmentRecord {
+  const department = { ...sampleDepartment(), id };
+  return {
+    department,
+    presetId: 'generic',
+    ...defaultDepartmentRecordFields(department.name),
+    setupComplete: true,
+    firstMonth: '2026-04',
+  };
+}
+
+/** A few invented Calls for the first days of April 2026. */
+function aprilCalls(): Call[] {
+  const calls: Call[] = [];
+  const juniors = ['j1', 'j2', 'j3', 'j4', 'j5', 'j6', 'j7', 'j8'];
+  for (let day = 1; day <= 6; day++) {
+    const date = `2026-04-0${day}`;
+    calls.push({ date, slotId: 'cons', doctorId: `c${((day - 1) % 4) + 1}` });
+    calls.push({ date, slotId: 'senior', doctorId: `s${((day + 1) % 4) + 1}` });
+    calls.push({ date, slotId: 'ward', doctorId: juniors[(day * 2) % 8]! });
+    calls.push({ date, slotId: 'er', doctorId: juniors[(day * 2 + 1) % 8]! });
+  }
+  return calls;
+}
+
+/** Gate b: invented Arabic names, with Arabic-Indic (٠–٩) and Extended Arabic-Indic (۰–۹) digits. */
+const ARABIC_NAMES: Record<string, string> = {
+  c1: 'د. سَلمى المُختبِر ٣ ۴',
+  s2: 'د. يوسف التجريبي ١٢',
+  j3: 'د. نورة الافتراضية ۵۶',
+};
+
+function sampleState(): AppState {
+  const record = sampleRecord('a7e0c2d4-0000-4000-8000-000000000205');
+  record.department.name = 'قسم التجربة ٢٠٢٦ ۲۰۲۶';
+  for (const doctor of record.department.doctors) {
+    const arabic = ARABIC_NAMES[doctor.id];
+    if (arabic) doctor.name = arabic;
+  }
+  record.exportLayout = {
+    organisation: 'مستشفى التجربة',
+    title: 'جدول المناوبات ٤ ۴',
+    signatures: [{ name: 'د. سَلمى المُختبِر ٣ ۴', title: 'رئيسة القسم' }],
+    includePhonesInHtml: false,
+  };
+  record.leaves = [
+    { id: 'leave-1', doctorId: 'j1', from: '2026-04-10', to: '2026-04-14', type: 'annual' },
+    { id: 'leave-2', doctorId: 'c1', from: '2026-04-20', to: '2026-04-20', type: 'conference' },
+  ];
+  record.dayOffRequests = [{ id: 'dor-1', doctorId: 'j3', date: '2026-04-16', status: 'approved', note: 'زفاف ١٦ ۱۶', createdAt: '2026-03-01T08:00:00.000Z' }];
+  record.preferences = [{ id: 'pref-1', doctorId: 's2', kind: 'avoid-weekday', weekday: 5, weight: 0.5 }];
+  const calls = aprilCalls();
+  record.months = {
+    '2026-04': {
+      month: '2026-04',
+      draft: calls,
+      pinned: calls.slice(0, 3),
+      lastGeneration: {
+        at: '2026-03-25T10:00:00.000Z',
+        seed: 7,
+        status: 'optimal',
+        stages: [
+          { stage: 'cover', status: 'optimal', objective: 0, seconds: 0.123456789 },
+          { stage: 'soft', status: 'optimal', objective: 6000.5, seconds: 1e-7 },
+        ],
+      },
+      requestDeadline: '2026-03-20',
+      dueDate: '2026-03-28',
+      revisions: [
+        {
+          number: 0,
+          publishedAt: '2026-03-26T09:30:00.000Z',
+          calls,
+          changes: [],
+          // Characters JSON.stringify escapes, and ones it keeps: quote, backslash,
+          // newline, tab, a control character, U+2028, an emoji (a surrogate pair).
+          note: 'نُشر ١ ۱ — "quoted" \\ back\nnew line\ttab \u0001   ✓ 😀',
+        },
+      ],
+    },
+  };
+  return { schemaVersion: 2, departments: [record], activeDepartmentId: record.department.id, lastBackupAt: '2026-03-26T09:30:01.250Z' };
+}
+
+function unknownFieldsState(): AppState {
+  const record = sampleRecord('b1f0c2d4-0000-4000-8000-000000000205') as DepartmentRecord & Record<string, unknown>;
+  record.futureField = { addedBy: 'a newer web build', values: [1, 2.5, null, true, 'نص ٧ ۷'] };
+  (record.department as unknown as Record<string, unknown>).futureDepartmentSetting = { strength: 'soft', weight: 3 };
+  record.months = {
+    '2026-05': {
+      month: '2026-05',
+      draft: [{ date: '2026-05-01', slotId: 'ward', doctorId: 'j2' }],
+      pinned: [],
+      revisions: [],
+      futureMonthField: 'kept',
+    } as DepartmentRecord['months'][string],
+  };
+  const second = sampleRecord('b2f0c2d4-0000-4000-8000-000000000205');
+  second.department.name = 'Second sample';
+  return { schemaVersion: 2, departments: [record, second], activeDepartmentId: second.department.id, lastBackupAt: null };
+}
+
+function v1Backup(): unknown {
+  const record = sampleRecord('c3f0c2d4-0000-4000-8000-000000000205') as unknown as Record<string, unknown>;
+  // Schema 1: the PDF phone toggle (removed in v2), and no stored Leave entitlements.
+  record.exportLayout = { organisation: 'Test Hospital', title: 'SAMPLE ROTA', signatures: [{ name: 'Dr Test', title: 'Chair' }], includePhonesInPdf: true };
+  delete record.leaveEntitlements;
+  delete record.holidayHistory;
+  delete record.estimatedHolidays;
+  // A reversed From–To, which migrate() puts in order, and a blank one, which it drops.
+  record.leaves = [
+    { id: 'leave-r', doctorId: 'j4', from: '2026-04-18', to: '2026-04-15', type: 'annual' },
+    { id: 'leave-b', doctorId: 'j5', from: '', to: '2026-04-15' },
+  ];
+  const state = { schemaVersion: 1, departments: [record], activeDepartmentId: 'c3f0c2d4-0000-4000-8000-000000000205', lastBackupAt: null };
+  return { app: 'rota', schemaVersion: 1, exportedAt: '2025-12-31T23:59:59.999Z', state };
+}
+
+function v3Backup(): unknown {
+  const state = { ...sampleState(), schemaVersion: 3, newInV3: { anything: true } };
+  return { app: 'rota', schemaVersion: 3, exportedAt: '2027-06-01T12:00:00.000Z', state };
+}
+
+const files = new Map<string, string>();
+const pretty = (value: unknown) => JSON.stringify(value, null, 2);
+
+const originals = new Map<string, string>([
+  ['v1', pretty(v1Backup())],
+  ['v2-sample', atFixedClock('2026-03-26T09:30:01.250Z', () => serialiseBackup(sampleState()))],
+  ['unknown-fields', atFixedClock('2026-05-02T07:15:30.500Z', () => serialiseBackup(unknownFieldsState()))],
+]);
+for (const [name, text] of originals) files.set(`backup-${name}.json`, text);
+files.set('backup-v3.json', pretty(v3Backup()));
+
+// Plan 203's golden: a real publish backup from the browser (already copied by make-reference.mts).
+const goldens = new Map(originals);
+goldens.set('golden', readFileSync(join(root, 'spikes', 'apple', 'shared', 'golden-backup.json'), 'utf8'));
+
+for (const [name, text] of goldens) {
+  const parsed = parseBackup(text);
+  files.set(`backup-parsed-${name}.json`, JSON.stringify(parsed));
+  files.set(`backup-export-${name}.json`, atFixedClock(EXPORTED_AT, () => serialiseBackup(parsed)));
+}
+
+// Gate c: the file name is local time, exportedAt is UTC.
+const instants = ['2026-10-02T21:05:00.007Z', '2026-01-01T04:59:30.000Z', '2026-03-08T07:30:00.000Z', '2026-11-01T05:30:00.000Z'];
+const names: { instant: string; timeZone: string; fileName: string; exportedAt: string }[] = [];
+const savedTZ = process.env.TZ;
+for (const timeZone of ['America/New_York', 'Asia/Riyadh', 'UTC']) {
+  process.env.TZ = timeZone;
+  for (const instant of instants) {
+    const at = new Date(instant);
+    names.push({ instant, timeZone, fileName: backupFileName(at), exportedAt: at.toISOString() });
+  }
+}
+if (savedTZ === undefined) delete process.env.TZ;
+else process.env.TZ = savedTZ;
+files.set('backup-names.json', pretty({ exportedAt: EXPORTED_AT, names }) + '\n');
+
+function verify(dir: string): void {
+  let failures = 0;
+  let checked = 0;
+  const device = basename(dir);
+  {
+    for (const file of readdirSync(dir).filter((f) => f.endsWith('.json')).sort()) {
+      const text = readFileSync(join(dir, file), 'utf8');
+      const envelope = JSON.parse(text) as { app?: unknown; schemaVersion?: unknown; exportedAt?: unknown; state?: unknown };
+      const shapeOk = envelope.app === 'rota' && envelope.schemaVersion === 2 && typeof envelope.exportedAt === 'string' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(envelope.exportedAt);
+      const parsed = parseBackup(text);
+      let equal: boolean;
+      let what: string;
+      if (file === 'apple-created.json') {
+        // Created on Apple: the web's import must change nothing, so nothing is lost.
+        equal = isDeepStrictEqual(parsed, envelope.state);
+        what = 'web parseBackup(export) deep-equals the exported state (no loss)';
+      } else {
+        const name = file.replace(/^roundtrip-/, '').replace(/\.json$/, '');
+        const original = goldens.get(name);
+        if (!original) {
+          console.error(`verify: ${device}/${file}: no golden named ${name}`);
+          failures++;
+          continue;
+        }
+        equal = isDeepStrictEqual(parsed, parseBackup(original));
+        what = `web parseBackup(Apple export) deep-equals web parseBackup(${name} golden)`;
+      }
+      checked++;
+      const ok = equal && shapeOk;
+      if (!ok) failures++;
+      console.log(`verify: ${device} ${file}: ${what}: ${equal}; envelope ${shapeOk ? 'ok' : 'WRONG'}`);
+    }
+  }
+  if (checked === 0) {
+    console.error(`verify: no Apple exports found in ${dir}`);
+    process.exit(1);
+  }
+  const expected = [...goldens.keys()].map((n) => `roundtrip-${n}.json`).concat('apple-created.json');
+  const present = new Set(readdirSync(dir));
+  for (const name of expected.filter((n) => !present.has(n))) {
+    console.error(`verify: ${device}: missing ${name}`);
+    failures++;
+  }
+  console.log(`verify: ${checked} Apple exports, ${failures} failed`);
+  if (failures > 0) process.exit(1);
+}
+
+const args = process.argv.slice(2);
+if (args[0] === '--verify') {
+  verify(args[1]!);
+} else if (args[0] === '--check') {
+  const stale: string[] = [];
+  for (const [name, text] of files) {
+    let committed = '';
+    try {
+      committed = readFileSync(join(fixtures, name), 'utf8');
+    } catch {
+      committed = '';
+    }
+    if (committed !== text) stale.push(name);
+  }
+  if (stale.length > 0) {
+    console.error(`make-backup-goldens --check: these files are stale (run npx tsx apple/scripts/make-backup-goldens.mts):\n${stale.map((s) => `  apple/EvenrotaTests/Fixtures/${s}`).join('\n')}`);
+    process.exit(1);
+  }
+  console.log(`make-backup-goldens --check: ${files.size} files in apple/EvenrotaTests/Fixtures are current.`);
+} else {
+  for (const [name, text] of files) writeFileSync(join(fixtures, name), text);
+  const sample = parseBackup(originals.get('v2-sample')!);
+  const month = sample.departments[0]!.months['2026-04']!;
+  console.log(`wrote ${files.size} files into apple/EvenrotaTests/Fixtures`);
+  console.log(`  v2-sample after parseBackup: ${sample.departments.length} department, ${month.revisions.length} Revision, ${month.pinned.length} Pins, ${sample.departments[0]!.leaves.length} Leaves, ${month.draft.length} Calls`);
+  const v1 = parseBackup(originals.get('v1')!);
+  console.log(`  v1 after parseBackup: schemaVersion ${v1.schemaVersion}, leaves ${JSON.stringify(v1.departments[0]!.leaves.map((l) => [l.from, l.to]))}, exportLayout keys ${Object.keys(v1.departments[0]!.exportLayout).join(',')}`);
+}
