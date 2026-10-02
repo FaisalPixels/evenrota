@@ -16,15 +16,11 @@ struct EngineCheckView: View {
     @State private var warmupMs: Double?
     @State private var generateMs: Double?
     @State private var calls: Int?
-    @State private var resultStatus: String?
     @State private var errorText: String?
-    @State private var deniedCount: Int?
 
     var body: some View {
         List {
             Section {
-                Text(.engineCheckIntro)
-                    .foregroundStyle(Color("Muted"))
                 Button {
                     Task { await run() }
                 } label: {
@@ -32,20 +28,23 @@ struct EngineCheckView: View {
                 }
                 .disabled(phase == .running)
                 .accessibilityIdentifier("engineCheck.run")
+            } footer: {
+                Text(.engineCheckIntro)
+                    .foregroundStyle(Color("Muted"))
             }
+            .listRowBackground(Color("Surface"))
             Section {
                 LabeledContent {
-                    statusText.accessibilityIdentifier("engineCheck.status")
+                    statusText.foregroundStyle(Color("Muted")).accessibilityIdentifier("engineCheck.status")
                 } label: {
                     Text(.engineCheckStatus)
                 }
-                if let warmupMs { LabeledContent { duration(warmupMs) } label: { Text(.engineCheckWarmup) } }
-                if let generateMs { LabeledContent { duration(generateMs) } label: { Text(.engineCheckGenerate) } }
-                if let calls { LabeledContent { Text(calls, format: .number) } label: { Text(.engineCheckCalls) } }
-                if let resultStatus { LabeledContent { Text(verbatim: resultStatus) } label: { Text(.engineCheckResult) } }
-                if let deniedCount { LabeledContent { Text(deniedCount, format: .number) } label: { Text(.engineCheckDenied) } }
+                if let warmupMs { LabeledContent { duration(warmupMs).foregroundStyle(Color("Muted")) } label: { Text(.engineCheckWarmup) } }
+                if let generateMs { LabeledContent { duration(generateMs).foregroundStyle(Color("Muted")) } label: { Text(.engineCheckGenerate) } }
+                if let calls { LabeledContent { Text(calls, format: .number).foregroundStyle(Color("Muted")) } label: { Text(.engineCheckCalls) } }
                 if let errorText { Text(verbatim: errorText).foregroundStyle(Color("Hard")) }
             }
+            .listRowBackground(Color("Surface"))
         }
         .scrollContentBackground(.hidden)
         .background(Color("Canvas"))
@@ -89,9 +88,10 @@ struct EngineCheckView: View {
             generateMs = Date().timeIntervalSince(started) * 1000
             let result = try JSONSerialization.jsonObject(with: output.json) as? [String: Any]
             calls = (result?["calls"] as? [Any])?.count
-            resultStatus = result?["status"] as? String
-            phase = resultStatus == "optimal" ? .passed : .failed
-            report["status"] = resultStatus ?? "?"
+            let status = result?["status"] as? String ?? "?"
+            phase = status == "optimal" ? .passed : .failed
+            if phase == .failed { errorText = status }
+            report["status"] = status
             report["calls"] = calls ?? 0
             report["warmupMs"] = warmupMs
             report["generateMs"] = generateMs
@@ -103,7 +103,6 @@ struct EngineCheckView: View {
         }
         if let host {
             let log = await host.schemeLog()
-            deniedCount = log.filter { [.navigationDenied, .policyViolation, .notFound].contains($0.kind) }.count
             report["schemeLog"] = log.map { ["kind": $0.kind.rawValue, "url": $0.url, "detail": $0.detail] }
             report["denied"] = log.filter { [.navigationDenied, .policyViolation, .notFound].contains($0.kind) }.map { ["kind": $0.kind.rawValue, "url": $0.url] }
         }

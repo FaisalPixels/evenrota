@@ -49,18 +49,6 @@
         }
       }
     },
-    "engineCheckDenied" : {
-      "comment" : "Debug builds only: loads the scheme-only policy denied.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Blocked loads"
-          }
-        }
-      }
-    },
     "engineCheckFailed" : {
       "comment" : "Debug builds only: status.",
       "extractionState" : "manual",
@@ -117,18 +105,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Passed"
-          }
-        }
-      }
-    },
-    "engineCheckResult" : {
-      "comment" : "Debug builds only: the engine's status word.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Result"
           }
         }
       }

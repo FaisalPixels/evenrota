@@ -19,17 +19,30 @@ enum LaunchOptions {
     static var forceRightToLeft: Bool { UserDefaults.standard.bool(forKey: "EvenrotaForceRTL") }
 
     #if DEBUG
+    /// `-EvenrotaAppearance dark`: dark mode for this launch only (UI tests; the simulator's own setting is shared).
+    static var forceDark: Bool { UserDefaults.standard.string(forKey: "EvenrotaAppearance") == "dark" }
+
     /// `-EvenrotaEngineCheck autorun`: opens the debug engine check and runs it (apple/scripts/no-network.sh).
     static var engineCheckAutorun: Bool { UserDefaults.standard.string(forKey: "EvenrotaEngineCheck") == "autorun" }
     #endif
 
     struct Overrides: ViewModifier {
         func body(content: Content) -> some View {
-            if LaunchOptions.forceRightToLeft {
-                content.environment(\.layoutDirection, .rightToLeft)
-            } else {
-                content
+            Group {
+                if LaunchOptions.forceRightToLeft {
+                    content.environment(\.layoutDirection, .rightToLeft)
+                } else {
+                    content // the system's direction
+                }
             }
+            .preferredColorScheme(Self.colorScheme)
+        }
+
+        private static var colorScheme: ColorScheme? {
+            #if DEBUG
+            if LaunchOptions.forceDark { return .dark }
+            #endif
+            return nil
         }
     }
 }

@@ -12,6 +12,8 @@ struct RootView: View {
     @State private var selection: AppSection = Self.initialSection
     @State private var compactTab: CompactTab = .section(.home)
     @State private var morePath: [AppSection] = []
+    /// The sidebar stays visible on iPad in both orientations; the Scheduler can hide it.
+    @State private var columnVisibility: NavigationSplitViewVisibility = .all
 
     enum CompactTab: Hashable {
         case section(AppSection)
@@ -92,7 +94,7 @@ struct RootView: View {
     }
 
     private var sidebar: some View {
-        NavigationSplitView {
+        NavigationSplitView(columnVisibility: $columnVisibility) {
             List(AppSection.allCases, selection: Binding($selection)) { section in
                 NavigationLink(value: section) {
                     Label { Text(section.title) } icon: { Image(systemName: section.symbol) }
@@ -105,6 +107,7 @@ struct RootView: View {
             }
             .id(selection)
         }
+        .navigationSplitViewStyle(.balanced)
     }
 }
 
