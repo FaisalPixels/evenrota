@@ -1,0 +1,228 @@
+// One window's copy of the document (plan 205), the Apple counterpart of the
+// web's store (apps/web/src/state/store.ts):
+//
+//   - each window (scene) holds its own copy and the save version it is
+//     based on, as each browser tab does;
+//   - `update` changes the raw JSON and saves after a short debounce (0.4 s,
+//     the web's AUTOSAVE_DEBOUNCE_MS), with "Saving…" until it is written;
+//   - a save refused because another window saved first blocks this window
+//     for good (`conflict`): it never saves again until it reloads, and it
+//     offers to save its own copy as a backup (plan 018a);
+//   - a failed save shows a banner (`saveFailed`) and never blocks the app.
+import Foundation
+import Observation
+
+/// The engine the whole app shares, created on first use.
+@MainActor
+enum AppEngine {
+    private static var host: EngineHost?
+
+    static func get() async -> EngineHost {
+        if let host { return host }
+        let made = await EngineHost.make()
+        host = made
+        return made
+    }
+}
+
+extension Notification.Name {
+    /// Posted after any window saves; `object` is the new save version (Int).
+    static let evenrotaDocumentSaved = Notification.Name("EvenrotaDocumentSaved")
+}
+
+@MainActor
+@Observable
+final class DocumentSession {
+    enum Status: Equatable {
+        case loading
+        case ready
+        /// The saved document could not be loaded. Settings stays usable to restore a backup.
+        case failed(LoadFailure)
+    }
+
+    enum LoadFailure: Equatable {
+        case versionTooNew(stored: Int)
+        case unreadable(String)
+    }
+
+    /// The debounce between a change and its save (the web's 400 ms).
+    static let autosaveDelay: Duration = .milliseconds(400)
+
+    private(set) var status: Status = .loading
+    /// This window's copy of the AppState, as JSON text; nil until loaded.
+    private(set) var state: Data?
+    /// The save version this copy is based on (the one it loaded or last wrote).
+    private(set) var saveVersion = 0
+    /// True from a change until it is written ("Saving…").
+    private(set) var pendingSave = false
+    /// Another window saved a newer version; this window never saves again.
+    private(set) var conflict = false
+    /// The last save failed; the app keeps working.
+    private(set) var saveFailed = false
+    /// The document's `lastBackupAt`, read from the state.
+    private(set) var lastBackupAt: String?
+
+    @ObservationIgnored let store: DocumentStore
+    @ObservationIgnored let engine: @MainActor () async -> EngineHost
+    @ObservationIgnored private var saveTimer: Task<Void, Never>?
+    /// This window's reads and writes, one at a time, so its own saves never race each other.
+    @ObservationIgnored private var io: Task<Void, Never>?
+    /// The state last loaded or written, so loading never writes the document back unchanged.
+    @ObservationIgnored private var persisted: Data?
+    @ObservationIgnored private var observer: NSObjectProtocol?
+
+    init(store: DocumentStore = .shared, engine: @escaping @MainActor () async -> EngineHost = { await AppEngine.get() }) {
+        self.store = store
+        self.engine = engine
+    }
+
+    /// Listens for other windows' saves, once (the web's BroadcastChannel; storage decides).
+    private func observeOtherWindows() {
+        guard observer == nil else { return }
+        observer = NotificationCenter.default.addObserver(forName: .evenrotaDocumentSaved, object: nil, queue: .main) { [weak self] note in
+            let heard = note.object as? Int ?? 0
+            MainActor.assumeIsolated {
+                guard let self, heard > self.saveVersion else { return }
+                self.checkStorage()
+            }
+        }
+    }
+
+    // MARK: Loading
+
+    /// Loads the saved document. Called when the window opens, and by Reload.
+    func load() async {
+        observeOtherWindows()
+        saveTimer?.cancel()
+        saveTimer = nil
+        status = .loading
+        await queued { [self] in
+            do {
+                let document = try await store.load(using: engine())
+                let loaded = document.state ?? Self.emptyState
+                saveVersion = document.saveVersion
+                persisted = loaded
+                setState(loaded)
+                pendingSave = false
+                conflict = false
+                status = .ready
+            } catch {
+                // Settings stays usable to restore a backup over what is stored;
+                // that restore builds on the stored version, a deliberate replacement.
+                saveVersion = (try? await store.readSaveVersion()) ?? saveVersion
+                switch error {
+                case StoreError.versionTooNew(let stored): status = .failed(.versionTooNew(stored: stored))
+                case StoreError.unreadable(let message): status = .failed(.unreadable(message))
+                default: status = .failed(.unreadable(String(describing: error)))
+                }
+            }
+        }
+    }
+
+    /// The document before anything has been saved (the web's emptyState()).
+    static let emptyState = Data(#"{"schemaVersion":2,"departments":[],"activeDepartmentId":null,"lastBackupAt":null}"#.utf8)
+
+    // MARK: Changes
+
+    /// Changes this window's copy (raw JSON in, raw JSON out) and saves it after the debounce.
+    /// Does nothing before the document has loaded, or once this window is stale.
+    func update(_ transform: (Data) throws -> Data) rethrows {
+        guard status == .ready, !conflict, let current = state else { return }
+        setState(try transform(current))
+        scheduleSave()
+    }
+
+    /// Replaces the whole document (a restored backup) and saves it at once.
+    /// Allowed after a failed load too: the restore builds on the stored version.
+    func replaceState(_ next: Data) async {
+        guard !conflict else { return }
+        saveTimer?.cancel()
+        saveTimer = nil
+        setState(next)
+        status = .ready
+        pendingSave = true
+        await saveNow()
+    }
+
+    /// Records when the last backup was taken (the web's markBackup).
+    func markBackup(at isoTime: String) {
+        try? update { try JSONText.settingMember("lastBackupAt", to: JSONText.quoted(isoTime), in: $0) }
+    }
+
+    /// Saves now, skipping the debounce: the window is going to the background or closing.
+    func flush() async {
+        guard let timer = saveTimer else { await io?.value; return }
+        timer.cancel()
+        saveTimer = nil
+        await saveNow()
+    }
+
+    /// Blocks this window when storage holds a newer save than its copy.
+    func checkStorage() {
+        Task {
+            await queued { [self] in
+                guard status == .ready, !conflict else { return }
+                if let stored = try? await store.readSaveVersion(), stored > saveVersion { markConflict() }
+            }
+        }
+    }
+
+    // MARK: Saving
+
+    private func scheduleSave() {
+        guard !conflict else { return }
+        pendingSave = true
+        saveTimer?.cancel()
+        saveTimer = Task { [weak self] in
+            try? await Task.sleep(for: Self.autosaveDelay)
+            guard !Task.isCancelled, let self else { return }
+            self.saveTimer = nil
+            await self.saveNow()
+        }
+    }
+
+    private func saveNow() async {
+        await queued { [self] in
+            guard !conflict, let snapshot = state else { return }
+            do {
+                saveVersion = try await store.save(snapshot, expectedVersion: saveVersion)
+                persisted = snapshot
+                NotificationCenter.default.post(name: .evenrotaDocumentSaved, object: saveVersion)
+                saveFailed = false
+                // A newer change may already be waiting; it clears the flag when it lands.
+                if saveTimer == nil, state == snapshot { pendingSave = false }
+            } catch StoreError.conflict {
+                markConflict()
+            } catch {
+                // Never lock the Scheduler out over a failed save: the app stays usable to save a backup.
+                saveFailed = true
+            }
+        }
+    }
+
+    private func markConflict() {
+        saveTimer?.cancel()
+        saveTimer = nil
+        conflict = true
+    }
+
+    private func setState(_ next: Data) {
+        state = next
+        lastBackupAt = Self.lastBackup(in: next)
+    }
+
+    private static func lastBackup(in state: Data) -> String? {
+        guard let text = try? JSONText.member("lastBackupAt", of: state) else { return nil }
+        return (try? JSONSerialization.jsonObject(with: text, options: [.fragmentsAllowed])) as? String
+    }
+
+    private func queued(_ work: @escaping @MainActor () async -> Void) async {
+        let previous = io
+        let next = Task { @MainActor in
+            await previous?.value
+            await work()
+        }
+        io = next
+        await next.value
+    }
+}

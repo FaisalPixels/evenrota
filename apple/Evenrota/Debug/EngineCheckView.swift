@@ -77,7 +77,8 @@ struct EngineCheckView: View {
             if let host {
                 engine = host
             } else {
-                engine = await EngineHost.make()
+                // The app's one engine (plan 205), the same the document store uses.
+                engine = await AppEngine.get()
                 host = engine
             }
             var started = Date()

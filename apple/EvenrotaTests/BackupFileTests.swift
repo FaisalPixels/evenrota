@@ -1,0 +1,144 @@
+// Plan 205 step 3: backup files. Export is byte-identical to the web's
+// serialiseBackup() for the same state and exportedAt (goldens made by the
+// web's own code in Node, apple/scripts/make-backup-goldens.mts); import
+// refuses a file that is not a backup, a newer schema (outer or inner) and
+// corrupt JSON; file names and exportedAt across time zones (gate c); and
+// the export guard (never an empty shell).
+import XCTest
+@testable import Evenrota
+
+final class BackupFileTests: XCTestCase {
+    static let goldens = ["v1", "v2-sample", "unknown-fields", "golden"]
+
+    /// The web's fixed export time for every backup-export-*.json golden.
+    private func fixedExportedAt() throws -> String {
+        let names = try XCTUnwrap(JSONSerialization.jsonObject(with: try Fixture.data("backup-names.json")) as? [String: Any])
+        return try XCTUnwrap(names["exportedAt"] as? String)
+    }
+
+    /// Byte for byte: serialiseBackup(parseBackup(golden)) in Node equals the Apple export of the same state.
+    func testExportIsByteIdenticalToTheWebsSerialiseBackup() throws {
+        let exportedAt = try fixedExportedAt()
+        for name in Self.goldens {
+            let state = try Fixture.data("backup-parsed-\(name).json")
+            let expected = try Fixture.data("backup-export-\(name).json")
+            let exported = try BackupFile.serialise(state: state, exportedAt: exportedAt)
+            XCTAssertEqual(exported.count, expected.count, "\(name): length")
+            XCTAssertTrue(exported == expected, "\(name): the export differs from the web's serialiseBackup()")
+        }
+    }
+
+    /// The same, through a window: import the web's file, then export it at the fixed clock.
+    @MainActor func testAnImportedBackupExportsByteIdentically() async throws {
+        let exportedAt = try fixedExportedAt()
+        let engine = await SharedEngine.get()
+        let window = DocumentSession(store: DocumentStore(directory: try StoreFolder.make()), engine: { engine })
+        await window.load()
+        for name in Self.goldens {
+            let source = name == "golden" ? "golden-backup.json" : "backup-\(name).json"
+            let pending = try await window.readBackup(try Fixture.data(source))
+            // The core's migrate() gives exactly the text Node's JSON.stringify(parseBackup()) gives.
+            XCTAssertTrue(pending.state == (try Fixture.data("backup-parsed-\(name).json")), "\(name): the import differs from the web's parseBackup()")
+            await window.replaceState(pending.state)
+            let date = try XCTUnwrap(BackupDates.date(from: exportedAt))
+            let backup = try window.makeBackup(at: date)
+            XCTAssertEqual(backup.exportedAt, exportedAt)
+            XCTAssertTrue(backup.contents == (try Fixture.data("backup-export-\(name).json")), "\(name): the export differs from the web's")
+        }
+    }
+
+    @MainActor func testImportRefusesAFileThatIsNotABackup() async throws {
+        let engine = await SharedEngine.get()
+        let sample = try Fixture.data("backup-v2-sample.json")
+        let notRota = try XCTUnwrap(String(data: sample, encoding: .utf8)).replacingOccurrences(of: #""app": "rota""#, with: #""app": "rota-other""#)
+        let cases: [(String, Data)] = [
+            ("app is not 'rota'", Data(notRota.utf8)),
+            ("no app marker", Data(#"{"schemaVersion":2,"state":{"schemaVersion":2,"departments":[]}}"#.utf8)),
+            ("corrupt JSON", sample.prefix(sample.count / 2)),
+            ("not JSON at all", Data("rota-backup".utf8)),
+            ("a JSON array", Data("[]".utf8)),
+            ("no state", Data(#"{"app":"rota","schemaVersion":2}"#.utf8)),
+        ]
+        for (what, data) in cases {
+            do {
+                _ = try await BackupFile.read(data, using: engine)
+                XCTFail("\(what): accepted")
+            } catch let error as BackupFile.ImportError {
+                XCTAssertEqual(error, .notABackup, what)
+            }
+        }
+        XCTAssertEqual(BackupSettings.message(for: BackupFile.ImportError.notABackup), "This file is not an Evenrota backup.")
+        // A state migrate() refuses gives migrate()'s own message.
+        do {
+            _ = try await BackupFile.read(Data(#"{"app":"rota","schemaVersion":2,"state":{"departments":"no"}}"#.utf8), using: engine)
+            XCTFail("a broken state was accepted")
+        } catch let error as BackupFile.ImportError {
+            XCTAssertEqual(error, .unreadable("Not a Rota app-state document."))
+        }
+    }
+
+    /// A backup from a newer schema is refused, whether the outer or the inner version says so; nothing is migrated down.
+    @MainActor func testImportRefusesANewerSchemaOuterOrInner() async throws {
+        let engine = await SharedEngine.get()
+        let v3 = try Fixture.data("backup-v3.json")
+        let v2 = try Fixture.data("backup-v2-sample.json")
+        let outerOnly = try JSONText.settingMember("schemaVersion", to: Data("3".utf8), in: v2)
+        let innerOnly = try JSONText.settingMember("state", to: try JSONText.settingMember("schemaVersion", to: Data("3".utf8), in: try XCTUnwrap(JSONText.member("state", of: v2))), in: v2)
+        let fractional = try JSONText.settingMember("schemaVersion", to: Data("2.5".utf8), in: v2)
+        for (what, data) in [("v3 golden", v3), ("outer 3", outerOnly), ("inner 3", innerOnly), ("outer 2.5", fractional)] {
+            do {
+                _ = try await BackupFile.read(data, using: engine)
+                XCTFail("\(what): accepted")
+            } catch let error as BackupFile.ImportError {
+                XCTAssertEqual(error, .versionTooNew(3), what)
+            }
+        }
+        XCTAssertEqual(BackupSettings.message(for: BackupFile.ImportError.versionTooNew(3)),
+                       "This backup was saved by a newer version of Evenrota (version 3; this app understands up to version 2). Update the app, then restore it.")
+    }
+
+    /// The confirmation names what the backup holds: departments by name and its export time.
+    @MainActor func testTheImportSummaryNamesTheDepartments() async throws {
+        let engine = await SharedEngine.get()
+        let pending = try await BackupFile.read(try Fixture.data("backup-unknown-fields.json"), using: engine)
+        XCTAssertEqual(pending.departmentNames, ["Sample department", "Second sample"])
+        XCTAssertEqual(pending.exportedAt, "2026-05-02T07:15:30.500Z")
+        let arabic = try await BackupFile.read(try Fixture.data("backup-v2-sample.json"), using: engine)
+        XCTAssertEqual(arabic.departmentNames, ["قسم التجربة ٢٠٢٦ ۲۰۲۶"])
+    }
+
+    /// Gate c: the file name is local time and exportedAt is UTC, as the web computes them under each TZ.
+    func testFileNamesAndExportTimesMatchTheWebInEveryTimeZone() throws {
+        let golden = try XCTUnwrap(JSONSerialization.jsonObject(with: try Fixture.data("backup-names.json")) as? [String: Any])
+        let rows = try XCTUnwrap(golden["names"] as? [[String: String]])
+        XCTAssertEqual(rows.count, 12)
+        for row in rows {
+            let instant = try XCTUnwrap(row["instant"])
+            let zone = try XCTUnwrap(TimeZone(identifier: try XCTUnwrap(row["timeZone"])))
+            let date = try XCTUnwrap(BackupDates.date(from: instant))
+            XCTAssertEqual(BackupFile.fileName(at: date, in: zone), row["fileName"], "\(instant) in \(zone.identifier)")
+            XCTAssertEqual(BackupFile.isoString(date), row["exportedAt"], "\(instant) exportedAt")
+        }
+        // toISOString() truncates to the millisecond; it never rounds up.
+        XCTAssertEqual(BackupFile.isoString(Date(timeIntervalSince1970: 1_790_000_000.9999)), "2026-09-21T14:13:20.999Z")
+        XCTAssertEqual(BackupFile.isoString(Date(timeIntervalSince1970: 0)), "1970-01-01T00:00:00.000Z")
+    }
+
+    /// The pre-hydration guard (plans 011, 018a): never an empty shell, and a publish backup must hold its department.
+    @MainActor func testExportIsRefusedBeforeLoadingAndWithoutThePublishedDepartment() async throws {
+        let engine = await SharedEngine.get()
+        let window = DocumentSession(store: DocumentStore(directory: try StoreFolder.make()), engine: { engine })
+        XCTAssertThrowsError(try window.makeBackup()) { error in
+            XCTAssertEqual(error as? DocumentSession.ExportRefusal, .notLoaded)
+        }
+        await window.load()
+        await window.replaceState(try Fixture.data("backup-parsed-v2-sample.json"))
+        XCTAssertNoThrow(try window.makeBackup(expectDepartmentId: "a7e0c2d4-0000-4000-8000-000000000205"))
+        XCTAssertThrowsError(try window.makeBackup(expectDepartmentId: "not-there")) { error in
+            XCTAssertEqual(error as? DocumentSession.ExportRefusal, .departmentMissing)
+        }
+        let backup = try window.makeBackup(at: try XCTUnwrap(BackupDates.date(from: "2026-10-02T21:05:00.007Z")))
+        XCTAssertTrue(backup.fileName.hasPrefix("rota-backup-2026-"))
+        XCTAssertTrue(backup.fileName.hasSuffix(".json"))
+    }
+}
