@@ -95,4 +95,6 @@ Supervised by the planner, one builder at a time. Each builder works on `plan/NN
 | 203x | Correct ADR 0002 after checkpoint 1; separate font/icon checksum maps | 203 | DONE |
 | 204a | HiGHS WebAssembly with the duplicate-cut hash fix (DECISIONS §37): reproduce, patch, measure, adopt; draft the upstream report | 203x | DONE (STOP cleared on the Mac, §40; upstream issue ERGO-Code/HiGHS#3345, §41) |
 | 204 | Apple app scaffold (option A): project, core bundle with the patched engine, EngineHost, shell, reference test, scripts | 204a | DONE (iPad landscape check carried into 205, §42) |
-| 205–214 | Apple app, option A (DECISIONS §36): storage and backups, setup, imports, scan import, inputs, editor (checkpoint 2; real iPhone first, §38), publish, exports, fairness and compare, acceptance (final checkpoint) | 204a | 204 next; the rest written one at a time |
+| 205 | Apple storage and backups (web-compatible both ways); step 0 settles iPad landscape (§42) | 204 | TODO (written) |
+| 205w | Web: `parseBackup` rejects backups from a newer schema (found while planning 205) | 205 | TODO (scope in plan 205) |
+| 206–214 | Apple app, option A (DECISIONS §36): setup, imports, scan import, inputs, editor (checkpoint 2; real iPhone first, §38), publish, exports, fairness and compare, acceptance (final checkpoint) | 204a | 204 next; the rest written one at a time |
