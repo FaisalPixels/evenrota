@@ -1,0 +1,379 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXContainerItemProxy section */
+		3E09F002520888E5BCBAB096 = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 2E8B58A9F64720B31E4391BE;
+			proxyType = 1;
+			remoteGlobalIDString = 3F8658AFABC95C8B40C97A40;
+			remoteInfo = SpikeB;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXFileReference section */
+		6B0C671B5E9267502E54B996 = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = SpikeBUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		7F41D553137626DD094DE7A9 = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = SpikeB.app; sourceTree = BUILT_PRODUCTS_DIR; };
+/* End PBXFileReference section */
+
+/* Begin PBXFileSystemSynchronizedRootGroup section */
+		65DFFCBC108B030621843FFF = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = ../common;
+			sourceTree = "<group>";
+		};
+		9D4EED66703D3D7992A9456C = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = UITests;
+			sourceTree = "<group>";
+		};
+		A4B988A97F017F9E80C03A5B = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = App;
+			sourceTree = "<group>";
+		};
+/* End PBXFileSystemSynchronizedRootGroup section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		0ABC9827CEDFF258A6956042 = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		123B359577CDC384FCA78B3F = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		5D5E424FB9427916D9A8D780 = {
+			isa = PBXGroup;
+			children = (
+				A4B988A97F017F9E80C03A5B,
+				65DFFCBC108B030621843FFF,
+				9D4EED66703D3D7992A9456C,
+				CA9C2A10C17D775CA54D3B5F,
+			);
+			sourceTree = "<group>";
+		};
+		CA9C2A10C17D775CA54D3B5F = {
+			isa = PBXGroup;
+			children = (
+				7F41D553137626DD094DE7A9,
+				6B0C671B5E9267502E54B996,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		1ACCEB3A7051EA17F2F66F0B = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 85DEE7D00B0953E58C33C21A;
+			buildPhases = (
+				41452F3EDBDF4C81A74DD90A,
+				0ABC9827CEDFF258A6956042,
+				83A93A0F8AC07EC4532DD9A9,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				F8236AF3BC632AA00475625B,
+			);
+			fileSystemSynchronizedGroups = (
+				9D4EED66703D3D7992A9456C,
+			);
+			name = SpikeBUITests;
+			productName = SpikeBUITests;
+			productReference = 6B0C671B5E9267502E54B996;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
+		3F8658AFABC95C8B40C97A40 = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = A6F71A85C797BE47E0F523FD;
+			buildPhases = (
+				506B53EBA9BE6F9BD33EA3FC,
+				123B359577CDC384FCA78B3F,
+				2E665002571F4FF5D6EF69E5,
+				02EED8A0EEC16C64D759A8DC,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				A4B988A97F017F9E80C03A5B,
+				65DFFCBC108B030621843FFF,
+			);
+			name = SpikeB;
+			productName = SpikeB;
+			productReference = 7F41D553137626DD094DE7A9;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		2E8B58A9F64720B31E4391BE = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastSwiftUpdateCheck = 2700;
+				LastUpgradeCheck = 2700;
+				TargetAttributes = {
+					3F8658AFABC95C8B40C97A40 = {
+						CreatedOnToolsVersion = 27.0;
+					};
+					1ACCEB3A7051EA17F2F66F0B = {
+						CreatedOnToolsVersion = 27.0;
+						TestTargetID = 3F8658AFABC95C8B40C97A40;
+					};
+				};
+			};
+			buildConfigurationList = 3D563670A7599ABA12BCE65F;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				Base,
+			);
+			mainGroup = 5D5E424FB9427916D9A8D780;
+			minimizedProjectReferenceProxies = 1;
+			preferredProjectObjectVersion = 77;
+			productRefGroup = CA9C2A10C17D775CA54D3B5F;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				3F8658AFABC95C8B40C97A40,
+				1ACCEB3A7051EA17F2F66F0B,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		2E665002571F4FF5D6EF69E5 = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		83A93A0F8AC07EC4532DD9A9 = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXShellScriptBuildPhase section */
+		02EED8A0EEC16C64D759A8DC = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputPaths = (
+			);
+			name = "Copy spike resources";
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "set -e\nSPIKE=\"${PROJECT_DIR}/..\"\nDEST=\"${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}\"\ntest -f \"$SPIKE/.build-out/web-root/index.html\" || { echo \"error: build the web app into spikes/apple/.build-out/web-root first\"; exit 1; }\nrm -rf \"$DEST/web-root\" \"$DEST/spike\" \"$DEST/shared\"\nmkdir -p \"$DEST/spike\" \"$DEST/shared\"\ncp -R \"$SPIKE/.build-out/web-root\" \"$DEST/web-root\"\ncp \"$SPIKE/shared/canonical.mjs\" \"$DEST/spike/\"\ncp \"$SPIKE/shared/\"*.json \"$DEST/shared/\"\nrm -rf \"$DEST/inputs\"\nmkdir -p \"$DEST/inputs\"\ncp \"$SPIKE/.build-out/B-inputs/\"* \"$DEST/inputs/\"\n";
+		};
+/* End PBXShellScriptBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		41452F3EDBDF4C81A74DD90A = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		506B53EBA9BE6F9BD33EA3FC = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		F8236AF3BC632AA00475625B = {
+			isa = PBXTargetDependency;
+			target = 3F8658AFABC95C8B40C97A40;
+			targetProxy = 3E09F002520888E5BCBAB096;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		237E1683EA5EE9500BC8401D = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Automatic;
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = app.evenrota.spike.b.uitests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_DEFAULT_ACTOR_ISOLATION = nonisolated;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = SpikeB;
+			};
+			name = Release;
+		};
+		239AFEFEA1C78F035BAA893F = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = "Evenrota Spike B";
+				INFOPLIST_KEY_LSSupportsOpeningDocumentsInPlace = YES;
+				INFOPLIST_KEY_NSCameraUsageDescription = "The spike checks that the document camera can be called.";
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UIFileSharingEnabled = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				MARKETING_VERSION = 0.1;
+				PRODUCT_BUNDLE_IDENTIFIER = app.evenrota.spike.b;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		73D5CB8140D17E847AAB9AFB = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = "Evenrota Spike B";
+				INFOPLIST_KEY_LSSupportsOpeningDocumentsInPlace = YES;
+				INFOPLIST_KEY_NSCameraUsageDescription = "The spike checks that the document camera can be called.";
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UIFileSharingEnabled = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				MARKETING_VERSION = 0.1;
+				PRODUCT_BUNDLE_IDENTIFIER = app.evenrota.spike.b;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		DD36FDF2D813F7026DD79B36 = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
+				GCC_C_LANGUAGE_STANDARD = gnu17;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				SDKROOT = iphoneos;
+				STRING_CATALOG_GENERATE_SYMBOLS = NO;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 6.0;
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+		E3522EC2BB9CA4A2A7B02DE3 = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
+				GCC_C_LANGUAGE_STANDARD = gnu17;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				ONLY_ACTIVE_ARCH = YES;
+				SDKROOT = iphoneos;
+				STRING_CATALOG_GENERATE_SYMBOLS = NO;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 6.0;
+			};
+			name = Debug;
+		};
+		EEE3B563F1EFEE311424BE65 = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Automatic;
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = app.evenrota.spike.b.uitests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_DEFAULT_ACTOR_ISOLATION = nonisolated;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = SpikeB;
+			};
+			name = Debug;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		3D563670A7599ABA12BCE65F = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				E3522EC2BB9CA4A2A7B02DE3,
+				DD36FDF2D813F7026DD79B36,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		85DEE7D00B0953E58C33C21A = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				EEE3B563F1EFEE311424BE65,
+				237E1683EA5EE9500BC8401D,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		A6F71A85C797BE47E0F523FD = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				73D5CB8140D17E847AAB9AFB,
+				239AFEFEA1C78F035BAA893F,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = 2E8B58A9F64720B31E4391BE;
+}

@@ -1,0 +1,6 @@
+12a809ae6c60352ad87ad960a364628891aa4386e0bc893cb7e90c5b12ae609f  lp-none-cover.lp  {"output_flag":false,"time_limit":20}
+ee038c4b4df1ad2052f95e0b8c8d9662b22d19cb9c068112260bbc30bbcd6773  lp-none-strict.lp  {"output_flag":false,"time_limit":20}
+58c6a8cef539ae43ac1bc10c1c496f38902b5b489efac4e1135cb53750c3015b  lp-none-soft.lp  {"output_flag":false,"time_limit":20,"mip_rel_gap":0.001}
+12a809ae6c60352ad87ad960a364628891aa4386e0bc893cb7e90c5b12ae609f  lp-1-cover.lp  {"output_flag":false,"time_limit":20}
+ee038c4b4df1ad2052f95e0b8c8d9662b22d19cb9c068112260bbc30bbcd6773  lp-1-strict.lp  {"output_flag":false,"time_limit":20}
+f338565d21aa14a85df25d5b069d64fcedf59a99efed5b25032433dfce6a7835  lp-1-soft.lp  {"output_flag":false,"time_limit":20,"mip_rel_gap":0.001}

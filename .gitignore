@@ -26,3 +26,6 @@ rota-backup-*.json
 
 # Local preview-pane launch config
 .claude/launch.json
+
+# Plan 203 spike build outputs (apps, XCFrameworks, wasm copies, LP text). Never commit.
+spikes/apple/.build-out/
