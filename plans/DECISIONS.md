@@ -355,3 +355,33 @@ Entries 22–26 are the owner questions of brief §3.3, asked together on 2026-1
 - **Question:** start plan 203, which takes roughly 1–2 hours of local simulator work, now?
 - **Answer:** **yes, start now.** Plan 203 runs as a local agent on this Mac (§28).
 - **Affected plans:** 203.
+
+## 36. ADR 0002: the Apple app architecture (owner decision)
+
+- **Date:** 2026-10-02
+- **Evidence:** plan 203's spike, as corrected by reviewer checkpoint 1 (`plans/reports/CHECKPOINT-203.md` §6).
+  - A and B gave byte-identical Calls to the web on three simulators, for both seeds and for Arabic input. The reviewer reproduced this and mutation-tested it.
+  - C *can* be identical, but only with a patched, flag-pinned HiGHS (`-ffp-contract=off`, plus the 32-bit hash behaviour of §37), a byte-exact Swift port of about 3,200 engine lines, and a permanent parity test.
+- **Answer:** **option A.** Native SwiftUI screens, with the unchanged TypeScript engine (and the pure TypeScript modules the spike proved: `migrate()`, `parseRotaGrid`) running in a Web Worker inside a hidden WKWebView, served from `evenrota-core://`.
+- **Affected plans:**
+  - 203x corrects ADR 0002's text and marks it Accepted;
+  - 204–214 are refreshed for A (`plans/README.md`).
+
+## 37. The HiGHS duplicate-cut hash bug in WebAssembly (owner decision)
+
+- **Date:** 2026-10-02
+- **Evidence (reviewer, checkpoint 1, finding 1):**
+  - `HighsCutPool::isDuplicate(size_t hash, …)` (HiGHS 1.15.1, `HighsCutPool.cpp:47`, `.h:103`) receives a 64-bit hash. On wasm32, `size_t` is 32 bits, so the hash is cut short and duplicate cuts are almost never detected.
+  - Effect: the cut pool swells. In finding 2's Node measurements, seeded solves take 0.5–1.3 GB of wasm heap and 5–8.5 s, against 261 MB and 2.9 s unseeded. The native seed-1 soft stage peaks at 402 MB with the correct hash and 1,024 MB with the 32-bit cut emulated.
+  - This affects the web app today, as well as the Apple app.
+- **Answer:** **fix it, and report it.**
+  1. **Plan 204a** builds our own HiGHS WebAssembly from the same tagged source with the one-line fix, and measures memory and time before and after (seeded and unseeded).
+  2. The planner drafts an upstream bug report. **The owner approves the exact text before anything is posted.** Nothing has been sent.
+- **Accepted effect:** for a given seed, the patched solver may return a different, equally good Rota, once. Stored Rotas, Revisions and backups are untouched. The engine's own tests (52) and the real-file gates must still pass, with Strict and Soft costs reported.
+- **Affected plans:** 204a, then 204 onwards (the Apple core bundles the patched wasm), and the web app.
+
+## 38. A real iPhone before plan 210 (owner decision)
+
+- **Date:** 2026-10-02
+- **Answer:** **yes.** The owner will connect a real iPhone, ideally the oldest model to be supported, to this Mac under free provisioning. Seeded memory and solve time are measured on hardware before plan 210 starts. The planner asks when it is needed.
+- **Affected plans:** 204a (optional early measurement), 210 (gate).
