@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -20,7 +20,7 @@ const FONTS = new Map([
   ['DroidNaskhSerif-Regular.ttf', sha256(bufferWith('regular-bytes'))],
   ['DroidNaskhSerif-Bold.ttf', sha256(bufferWith('bold-bytes'))],
 ]);
-const CHECKSUMS = { fonts: FONTS, icons: new Map<string, string>() };
+const CHECKSUMS = { fonts: FONTS, icons: new Map<string, string>(), wasm: new Map<string, string>() };
 
 describe('binaryPolicy', () => {
   it('skips a vendored font that matches its recorded checksum', () => {
@@ -57,6 +57,7 @@ describe('binaryPolicy: the brand icon allowance', () => {
   const TOUCH = 'apps/web/public/apple-touch-icon.png';
   const icons = {
     fonts: new Map<string, string>(),
+    wasm: new Map<string, string>(),
     icons: new Map([
       [ICON, sha256(bufferWith('icon-bytes'))],
       [TOUCH, sha256(bufferWith('touch-bytes'))],
@@ -83,9 +84,9 @@ describe('binaryPolicy: the brand icon allowance', () => {
 
   it('flags a PNG at an allowed path with no checksum record', () => {
     expect(binaryPolicy('design/generated/apple/AppIcon.appiconset/AppIcon-1024-dark.png', bufferWith('icon-bytes'), icons)).toBe('flag');
-    expect(binaryPolicy(TOUCH, bufferWith('touch-bytes'), { fonts: new Map(), icons: new Map() })).toBe('flag');
+    expect(binaryPolicy(TOUCH, bufferWith('touch-bytes'), { fonts: new Map(), icons: new Map(), wasm: new Map() })).toBe('flag');
     // A matching name recorded elsewhere (a font directory's base-name record) is not the record beside it.
-    expect(binaryPolicy(TOUCH, bufferWith('touch-bytes'), { fonts: new Map([['apple-touch-icon.png', sha256(bufferWith('touch-bytes'))]]), icons: new Map() })).toBe('flag');
+    expect(binaryPolicy(TOUCH, bufferWith('touch-bytes'), { fonts: new Map([['apple-touch-icon.png', sha256(bufferWith('touch-bytes'))]]), icons: new Map(), wasm: new Map() })).toBe('flag');
   });
 });
 
@@ -133,7 +134,7 @@ describe('recordedFontChecksums: font records cannot vouch for an icon', () => {
       const checksums = recordedFontChecksums(root);
       expect(binaryPolicy(ICON, png, checksums)).toBe('flag');
       // The `/` line is ignored, not re-keyed: it vouches for nothing, in history either.
-      expect(checksums.fonts.size + checksums.icons.size).toBe(0);
+      expect(checksums.fonts.size + checksums.icons.size + checksums.wasm.size).toBe(0);
       expect(historyBinaryPolicy(png, checksums)).toBe('flag');
     } finally {
       rmSync(root, { recursive: true, force: true });
@@ -153,5 +154,106 @@ describe('recordedFontChecksums: font records cannot vouch for an icon', () => {
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
+  });
+});
+
+/**
+ * The patched HiGHS WebAssembly (plan 204a): exactly one path, skippable only
+ * while its bytes match the `highs.wasm` line of the CHECKSUMS.txt beside it.
+ * Kept apart from the font and icon records in both directions. Synthetic
+ * bytes, apart from the check that the committed record matches the
+ * committed binary.
+ */
+describe('binaryPolicy: the HiGHS WebAssembly allowance', () => {
+  const WASM = 'packages/highs-wasm/wasm/highs.wasm';
+  const RECORD = 'packages/highs-wasm/wasm/CHECKSUMS.txt';
+  const bytes = bufferWith('wasm-bytes');
+
+  function scratchRoot(files: Record<string, string>): string {
+    const root = mkdtempSync(join(tmpdir(), 'privacy-wasm-'));
+    for (const [path, text] of Object.entries(files)) {
+      mkdirSync(join(root, dirname(path)), { recursive: true });
+      writeFileSync(join(root, path), text);
+    }
+    return root;
+  }
+
+  function withRoot(files: Record<string, string>, check: (checksums: ReturnType<typeof recordedFontChecksums>) => void): void {
+    const root = scratchRoot(files);
+    try {
+      check(recordedFontChecksums(root));
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  }
+
+  it('skips the wasm whose bytes match the record beside it, in the work tree and in history', () => {
+    withRoot({ [RECORD]: `SHA-256:\n${sha256(bytes)}  highs.wasm\n` }, (checksums) => {
+      expect(checksums.wasm.get(WASM)).toBe(sha256(bytes));
+      expect(binaryPolicy(WASM, bytes, checksums)).toBe('skip');
+      expect(historyBinaryPolicy(bytes, checksums)).toBe('skip');
+    });
+  });
+
+  it('flags the wasm with one byte changed', () => {
+    withRoot({ [RECORD]: `${sha256(bytes)}  highs.wasm\n` }, (checksums) => {
+      const changed = Buffer.from(bytes);
+      changed[5] ^= 0x01;
+      expect(binaryPolicy(WASM, changed, checksums)).toBe('flag');
+      expect(historyBinaryPolicy(changed, checksums)).toBe('flag');
+    });
+  });
+
+  it('flags the same bytes at any other path', () => {
+    withRoot({ [RECORD]: `${sha256(bytes)}  highs.wasm\n` }, (checksums) => {
+      expect(binaryPolicy('packages/highs-wasm/highs.wasm', bytes, checksums)).toBe('flag');
+      expect(binaryPolicy('packages/highs-wasm/wasm/nested/highs.wasm', bytes, checksums)).toBe('flag');
+      expect(binaryPolicy('packages/highs-wasm/wasm/other.wasm', bytes, checksums)).toBe('flag');
+      expect(binaryPolicy('apps/web/public/highs.wasm', bytes, checksums)).toBe('flag');
+      expect(binaryPolicy('design/generated/apple/AppIcon.appiconset/highs.png', bytes, checksums)).toBe('flag');
+    });
+  });
+
+  it('flags the wasm with no record, and ignores any other name in its record', () => {
+    withRoot({}, (checksums) => {
+      expect(checksums.wasm.size).toBe(0);
+      expect(binaryPolicy(WASM, bytes, checksums)).toBe('flag');
+    });
+    withRoot({ [RECORD]: `${sha256(bytes)}  other.wasm\n${sha256(bytes)}  wasm/highs.wasm\n${sha256(bytes)}  ${WASM}\n` }, (checksums) => {
+      expect(checksums.wasm.size).toBe(0);
+      expect(binaryPolicy(WASM, bytes, checksums)).toBe('flag');
+      expect(binaryPolicy('packages/highs-wasm/wasm/other.wasm', bytes, checksums)).toBe('flag');
+    });
+  });
+
+  it('a font or icon record cannot vouch for the wasm', () => {
+    withRoot(
+      {
+        'apps/web/src/features/export/fonts/CHECKSUMS.txt': `${sha256(bytes)}  highs.wasm\n${sha256(bytes)}  ${WASM}\n`,
+        'design/generated/apple/AppIcon.appiconset/CHECKSUMS.txt': `${sha256(bytes)}  highs.wasm\n`,
+        'apps/web/public/CHECKSUMS.txt': `${sha256(bytes)}  ../../../${WASM}\n`,
+      },
+      (checksums) => {
+        expect(checksums.wasm.size).toBe(0);
+        expect(binaryPolicy(WASM, bytes, checksums)).toBe('flag');
+      },
+    );
+  });
+
+  it('the wasm record cannot vouch for a font or an icon', () => {
+    withRoot({ [RECORD]: `${sha256(bytes)}  highs.wasm\n${sha256(bytes)}  DroidNaskhSerif-Regular.ttf\n${sha256(bytes)}  AppIcon-1024.png\n` }, (checksums) => {
+      expect(checksums.fonts.size + checksums.icons.size).toBe(0);
+      expect(binaryPolicy('apps/web/src/features/export/fonts/DroidNaskhSerif-Regular.ttf', bytes, checksums)).toBe('flag');
+      expect(binaryPolicy('design/generated/apple/AppIcon.appiconset/AppIcon-1024.png', bytes, checksums)).toBe('flag');
+    });
+  });
+
+  it('the committed record matches the committed wasm, and is its only entry', () => {
+    const root = repoRoot();
+    const checksums = recordedFontChecksums(root);
+    expect(checksums.wasm.size).toBe(1);
+    const committed = readFileSync(join(root, WASM));
+    expect(checksums.wasm.get(WASM)).toBe(sha256(committed));
+    expect(binaryPolicy(WASM, committed, checksums)).toBe('skip');
   });
 });

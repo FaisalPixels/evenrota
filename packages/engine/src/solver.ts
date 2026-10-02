@@ -2,9 +2,10 @@
  * The solver seam. The engine only needs "minimise this objective over this
  * model"; HiGHS is today's implementation (ADR 0001). In a browser, run the
  * engine inside a Web Worker and pass `locateFile` so the loader finds
- * `highs.wasm`.
+ * `highs.wasm`. The HiGHS build is `@rota/highs-wasm`: HiGHS 1.15.1 with the
+ * duplicate-cut hash fix (plan 204a).
  */
-import highsLoader from 'highs';
+import highsLoader from '@rota/highs-wasm';
 import { writeLP, type LinearModel, type Row, type Term } from './lp';
 
 export interface SolveOptions {

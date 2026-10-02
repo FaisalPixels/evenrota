@@ -1,0 +1,37 @@
+Subject: [PATCH] HighsCutPool::isDuplicate: keep the cut hash 64-bit on 32-bit targets
+
+compute_cut_hash() returns uint64_t and hashToCutMap is keyed by uint64_t,
+but isDuplicate() took the hash as size_t. On wasm32 (and any target where
+size_t is 32 bits) the hash was truncated, so equal_range() almost never
+found the stored 64-bit key and duplicate cuts were kept.
+
+Applies to HiGHS v1.15.1 (04024d7), as vendored by highs-js v1.15.3.
+Licence: MIT, the same as HiGHS (Copyright (c) ERGO-Code / HiGHS authors).
+Evenrota plan 204a.
+
+diff --git a/highs/mip/HighsCutPool.cpp b/highs/mip/HighsCutPool.cpp
+index b9011e8..bd2e425 100644
+--- a/highs/mip/HighsCutPool.cpp
++++ b/highs/mip/HighsCutPool.cpp
+@@ -44,7 +44,7 @@ static void printCut(const HighsInt* Rindex, const double* Rvalue, HighsInt Rlen
+ }
+ #endif
+ 
+-bool HighsCutPool::isDuplicate(size_t hash, double norm, const HighsInt* Rindex,
++bool HighsCutPool::isDuplicate(uint64_t hash, double norm, const HighsInt* Rindex,
+                                const double* Rvalue, HighsInt Rlen,
+                                double rhs) {
+   auto range = hashToCutMap.equal_range(hash);
+diff --git a/highs/mip/HighsCutPool.h b/highs/mip/HighsCutPool.h
+index 72068cc..291e493 100644
+--- a/highs/mip/HighsCutPool.h
++++ b/highs/mip/HighsCutPool.h
+@@ -100,7 +100,7 @@ class HighsCutPool {
+ 
+   const std::vector<double>& getRhs() const { return rhs_; }
+ 
+-  bool isDuplicate(size_t hash, double norm, const HighsInt* Rindex,
++  bool isDuplicate(uint64_t hash, double norm, const HighsInt* Rindex,
+                    const double* Rvalue, HighsInt Rlen, double rhs);
+ 
+   void resetAge(HighsInt cut, bool thread_safe = false) {

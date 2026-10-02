@@ -29,3 +29,6 @@ rota-backup-*.json
 
 # Plan 203 spike build outputs (apps, XCFrameworks, wasm copies, LP text). Never commit.
 spikes/apple/.build-out/
+
+# Plan 204a: highs-js / HiGHS / emsdk build trees (never committed)
+vendor-build/
