@@ -1,0 +1,143 @@
+// @vitest-environment node
+import { spawnSync } from 'node:child_process';
+import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+
+/** The token generator (plan 201), run as a process on a temporary copy of the repository's inputs. */
+
+const SCRIPT = fileURLToPath(new URL('./build-tokens.mjs', import.meta.url));
+const REPO = fileURLToPath(new URL('../../..', import.meta.url));
+const CSS = 'apps/web/src/styles/tokens.generated.css';
+
+type Tokens = { color: Record<string, { $value: unknown }> };
+
+let root: string;
+
+function run(...args: string[]) {
+  const result = spawnSync(process.execPath, [SCRIPT, '--root', root, ...args], { encoding: 'utf8' });
+  return { status: result.status, output: `${result.stdout}${result.stderr}` };
+}
+
+function read(path: string): string {
+  return readFileSync(join(root, path), 'utf8');
+}
+
+function tokens(): Tokens {
+  return JSON.parse(read('design/tokens.json')) as Tokens;
+}
+
+beforeEach(() => {
+  root = mkdtempSync(join(tmpdir(), 'rota-tokens-'));
+  cpSync(join(REPO, 'design/tokens.json'), join(root, 'design/tokens.json'));
+  cpSync(join(REPO, 'apps/web/index.html'), join(root, 'apps/web/index.html'));
+});
+
+afterEach(() => {
+  rmSync(root, { recursive: true, force: true });
+});
+
+describe('build-tokens', () => {
+  it('writes exactly one top-level @theme and never an @theme inside @media', () => {
+    expect(run().status).toBe(0);
+    // The copied comment explains the nested-@theme trap; only rules count.
+    const css = read(CSS).replace(/\/\*[\s\S]*?\*\//g, '');
+    expect(css.match(/@theme\b/g)).toHaveLength(1);
+    expect(css).toMatch(/^@theme \{$/m);
+    const media = css.slice(css.indexOf('@media'));
+    expect(media).toContain('@media (prefers-color-scheme: dark) {\n  :root {');
+    expect(media).not.toContain('@theme');
+    expect(media).toContain('color-scheme: dark;');
+  });
+
+  it('puts every themed colour in the light and the dark block', () => {
+    expect(run().status).toBe(0);
+    const css = read(CSS);
+    const [light, dark] = [css.slice(0, css.indexOf('@media')), css.slice(css.indexOf('@media'))];
+    const themed = Object.entries(tokens().color).filter(([, token]) => typeof token.$value === 'object');
+    expect(themed).toHaveLength(20);
+    for (const [name, token] of themed) {
+      const value = token.$value as { light: string; dark: string };
+      expect(light).toContain(`  --color-${name}: ${value.light};\n`);
+      expect(dark).toContain(`    --color-${name}: ${value.dark};\n`);
+    }
+  });
+
+  it('keeps the Arabic-capable font stacks byte for byte (gate b)', () => {
+    expect(run().status).toBe(0);
+    const css = read(CSS);
+    expect(css).toContain(
+      "--font-sans: ui-sans-serif, -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', 'Noto Sans', 'Noto Sans Arabic', 'Geeza Pro', system-ui, sans-serif;",
+    );
+    expect(css).toContain(
+      "--font-display: ui-rounded, 'SF Pro Rounded', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', 'Noto Sans Arabic', system-ui, sans-serif;",
+    );
+  });
+
+  it('converts #0a6c5d to sRGB components with three decimals', () => {
+    expect(run().status).toBe(0);
+    const accent = JSON.parse(read('design/generated/apple/Colors.xcassets/Accent.colorset/Contents.json')) as {
+      colors: { color: { components: Record<string, string> }; appearances?: unknown[] }[];
+    };
+    expect(tokens().color.accent.$value).toEqual({ light: '#0a6c5d', dark: '#3cc7ae' });
+    expect(accent.colors[0].appearances).toBeUndefined();
+    expect(accent.colors[0].color.components).toEqual({ red: '0.039', green: '0.424', blue: '0.365', alpha: '1.000' });
+    expect(accent.colors[1].appearances).toEqual([{ appearance: 'luminosity', value: 'dark' }]);
+  });
+
+  it('rewrites only the theme-color between the markers in index.html', () => {
+    const json = tokens() as Tokens & { color: { themeColor: { $value: string } } };
+    json.color.themeColor.$value = '#123456';
+    writeFileSync(join(root, 'design/tokens.json'), JSON.stringify(json));
+    const before = read('apps/web/index.html');
+    expect(run().status).toBe(0);
+    const after = read('apps/web/index.html');
+    expect(after).toContain('<!-- tokens:theme-color --><meta name="theme-color" content="#123456" /><!-- /tokens:theme-color -->');
+    expect(after.replace('#123456', '#10302b')).toBe(before);
+  });
+
+  it('--check passes on fresh output and exits 1 naming a file after a one-character edit', () => {
+    expect(run().status).toBe(0);
+    expect(run('--check').status).toBe(0);
+    const css = read(CSS);
+    writeFileSync(join(root, CSS), css.replace('--color-canvas: #0b1012;', '--color-canvas: #0b1013;'));
+    const result = run('--check');
+    expect(result.status).toBe(1);
+    expect(result.output).toContain(CSS);
+    expect(result.output).not.toContain('tokens.generated.ts');
+  });
+
+  it('--check exits 1 when the JSON changed but the files were not regenerated', () => {
+    expect(run().status).toBe(0);
+    writeFileSync(join(root, 'design/tokens.json'), read('design/tokens.json').replace('#0b1012', '#0b1013'));
+    const result = run('--check');
+    expect(result.status).toBe(1);
+    expect(result.output).toContain(CSS);
+    expect(result.output).toContain('design/generated/apple/Colors.xcassets/Canvas.colorset/Contents.json');
+  });
+
+  it('--check reports a colour set that no token produces any more', () => {
+    expect(run().status).toBe(0);
+    cpSync(
+      join(root, 'design/generated/apple/Colors.xcassets/Canvas.colorset'),
+      join(root, 'design/generated/apple/Colors.xcassets/Gone.colorset'),
+      { recursive: true },
+    );
+    const result = run('--check');
+    expect(result.status).toBe(1);
+    expect(result.output).toContain('Gone.colorset/Contents.json (no longer generated)');
+    expect(run().status).toBe(0);
+    expect(run('--check').status).toBe(0);
+  });
+
+  it('a colour missing its dark value is an error naming the token', () => {
+    const json = tokens();
+    json.color['sidebar-warn'] = { $value: { light: '#f2b85a' } };
+    writeFileSync(join(root, 'design/tokens.json'), JSON.stringify(json));
+    const result = run();
+    expect(result.status).toBe(1);
+    expect(result.output).toContain('color.sidebar-warn is missing its dark value');
+  });
+});

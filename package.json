@@ -13,6 +13,8 @@
     "web": "npm run dev -w @rota/web",
     "web:build": "npm run build -w @rota/web",
     "e2e": "npm run e2e -w @rota/web",
-    "check:privacy": "npm run check:privacy -w @rota/web --"
+    "check:privacy": "npm run check:privacy -w @rota/web --",
+    "tokens": "npm run tokens -w @rota/web",
+    "tokens:check": "npm run tokens:check -w @rota/web"
   }
 }
