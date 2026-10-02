@@ -43,3 +43,56 @@ The file follows the W3C design-tokens format (every token has a `$value` and a 
 - **Apple:** uses SF and SF Arabic through Dynamic Type text styles (`Tokens.TextStyle`), with no custom fonts.
 - **PDF:** embeds the vendored Droid Naskh Serif (`apps/web/src/features/export/fonts/`, Arabic glyphs, Apache-2.0) and uses plan 018b's `bidi.ts` word-order helper. Known limit: pdfmake does no complex Arabic shaping beyond its own. Arabic PDF output is verified by the Arabic plan (DECISIONS §26), not here.
 - **Excel:** uses the viewer's fonts.
+
+# The Evenrota brand (plan 202)
+
+## The name, and the one rule
+
+The product is **Evenrota** (DECISIONS §22). "Rota" is two things: the old product name, and the domain noun, a Department's monthly **Rota** (`CONTEXT.md`). Only product-name uses say Evenrota, and on the web they all go through one constant, `PRODUCT_NAME` in `apps/web/src/brand.ts`:
+
+- the browser title (`apps/web/index.html`; `brand.test.ts` checks it equals `PRODUCT_NAME`);
+- the i18n keys `app.title` (the sidebar heading), `state.versionTooNew` and `backup.invalid`, and no others (`brand.test.ts` guards the vocabulary);
+- the exports' small print: the PDF footer "Made with Evenrota" and its creator and producer, the Excel note and `workbook.creator`, and the page file's footer. The department's own heading stays the hero.
+
+On Apple, the name is the bundle display name (plan 204).
+
+**These identifiers never change**, because each carries stored data, backups or test ids: the IndexedDB key and BroadcastChannel `rota:state`; the backup marker `app: 'rota'`; the file name `rota-backup-*.json`; the packages `@rota/web`, `@rota/engine` and `rota`; the test ids `rota-grid`, `rota-status` and `rota-loading`; the route `rota/:month`; every `rota.*`, `importRota.*` and `page.rota.*` i18n key; and every domain-noun string ("the Rota").
+
+## The mark
+
+A month grid with one cell lit: the Call someone covers tonight. Nine 6-unit cells with 2-unit gaps on a 32-unit tile, so each cell is 3 px at 16 px. The lit cell is at full contrast, the others at 35%. Colours: `accent` and `on-accent` (dark mode: their dark values); on the dark sidebar, `sidebar-accent` and `sidebar`. `apps/web/src/components/Logo.tsx` draws it inline with token classes, and `Logo.test.tsx` checks its geometry against `design/brand/mark.svg`.
+
+## The wordmark
+
+"Evenrota" in the system rounded display face (`--font-display`), semibold, with tight tracking. **In the app it is live text, never outlines**: SF Rounded's licence does not allow converting it into distributed artwork. `design/brand/wordmark.svg` and `lockup.svg` use `<text>` with the `--font-display` stack and are for documentation and screenshots only.
+
+## Where each asset comes from
+
+`apps/web/scripts/build-icons.mjs` draws everything from one geometry and the colours in `design/tokens.json`; no colour is typed by hand. It renders PNGs with `@resvg/resvg-js` (MPL-2.0, a devDependency) with system fonts off, so the same input always gives the same bytes.
+
+| Output | What it is |
+|---|---|
+| `design/brand/mark.svg` | the mark, light and dark (`prefers-color-scheme`) |
+| `design/brand/wordmark.svg`, `lockup.svg` | documentation only (live text in the app) |
+| `design/brand/app-icon.svg`, `-dark.svg`, `-tinted.svg` | the app icon at full bleed on 1024×1024, no text: a teal tile with light cells; a dark tile with teal cells; a greyscale mark on transparent |
+| `design/brand/app-icon-layer-background.svg`, `-layer-mark.svg` | the two layers, for Icon Composer in plan 204 |
+| `design/generated/apple/AppIcon.appiconset/` | `AppIcon-1024.png`, `-dark.png`, `-tinted.png`, Xcode's single-size `Contents.json` and `CHECKSUMS.txt` |
+| `apps/web/public/apple-touch-icon.png` | 180×180, light, with `CHECKSUMS.txt` beside it |
+| `apps/web/index.html`, between the `icons:favicon` markers | the favicon: the themed mark as an inline SVG data URI |
+
+The token generator leaves `AppIcon.appiconset/` alone: it belongs to the icon generator.
+
+**The privacy scan** allows exactly two binary paths, `design/generated/apple/AppIcon.appiconset/*.png` and `apps/web/public/apple-touch-icon.png`, and only while each PNG's bytes match the `CHECKSUMS.txt` beside it. Any other binary still fails the scan.
+
+## How to regenerate
+
+```
+npm run tokens && npm run icons
+```
+
+Commit the token JSON and every regenerated file together. `npm run icons:check` regenerates in memory and exits 1 naming each file that differs; `npm test` in `apps/web` runs it after `tokens:check`.
+
+## The Apple icon formats
+
+- **Now:** a single-size app icon set. One universal iOS 1024×1024 image, with `luminosity: dark` and `luminosity: tinted` appearances; the system scales it to every size the app needs.
+- **Plan 204:** consumes `AppIcon.appiconset` as it is, or builds an Icon Composer `.icon` from the two layer SVGs.
