@@ -73,7 +73,8 @@ echo "$devices" | while IFS= read -r spec; do
     xcodebuild test-without-building -project "$apple/Evenrota.xcodeproj" -scheme Evenrota \
     -destination "platform=iOS Simulator,id=$udid" -derivedDataPath "$dd" $only \
     -collect-test-diagnostics never -resultBundlePath "$run/$label.xcresult" > "$run/$label.log" 2>&1 || true
-  python3 "$here/sim.py" summary "$run/$label.xcresult" | tee -a "$run/summary.txt" || echo "$label" >> "$run/failed.txt"
+  if python3 "$here/sim.py" summary "$run/$label.xcresult" > "$run/$label.summary.txt"; then :; else echo "$label" >> "$run/failed.txt"; fi
+  cat "$run/$label.summary.txt" | tee -a "$run/summary.txt"
   grep -h "AUDIT-ISSUE" "$run/$label.log" | sed 's/^/  /' | sort -u || true
   shots=$(python3 "$here/sim.py" screenshots "$run/$label.xcresult" "$run/screenshots/$label" 2>/dev/null || echo 0)
   echo "  screenshots: $shots in ${run#$apple/}/screenshots/$label"
