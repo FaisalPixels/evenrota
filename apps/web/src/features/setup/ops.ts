@@ -9,7 +9,7 @@
  * date, so callers (and tests) decide where those come from.
  */
 import { genericPreset, saudiScfhsPreset } from '@rota/engine';
-import type { AcademicDay, Attachment, Department, Doctor, Grade, ISODate, Id, Preset, SessionPattern, Slot, Weekday } from '@rota/engine';
+import type { AcademicDay, Attachment, Department, Doctor, Grade, ISODate, Id, Preset, RuleSettings, SessionPattern, Slot, Weekday } from '@rota/engine';
 import { t } from '../../i18n';
 import type { DepartmentRecord, UnitLabel } from '../../state/types';
 import { departmentWithoutDoctor } from './departmentWithoutDoctor';
@@ -489,4 +489,73 @@ export function removeAcademicDoctor(
 ): DepartmentRecord {
   const academic = record.department.academicDay;
   return patchAcademicDay(record, { change: { [input.list]: academic?.[input.list]?.filter((d) => d !== input.doctorId) } }, deps);
+}
+
+// ── Rules ────────────────────────────────────────────────────────────────
+
+/** Replaces one rule's settings object. */
+export function setRule<K extends keyof RuleSettings>(record: DepartmentRecord, input: { id: K; value: RuleSettings[K] }, _deps: OpDeps): DepartmentRecord {
+  return withDepartment(record, (d) => ({ ...d, rules: { ...d.rules, [input.id]: input.value } }));
+}
+
+/** Changes some fields of one rule; a field set to undefined is omitted from the JSON. */
+export function patchRule<K extends keyof RuleSettings>(
+  record: DepartmentRecord,
+  input: { id: K; change: Partial<RuleSettings[K]> },
+  deps: OpDeps,
+): DepartmentRecord {
+  return setRule(record, { id: input.id, value: { ...record.department.rules[input.id], ...input.change } }, deps);
+}
+
+/** Sets or clears (undefined) one Grade's monthly limit; an empty map becomes undefined. */
+export function setRuleGradeLimit(
+  record: DepartmentRecord,
+  input: { rule: 'maxCallsPerMonth' | 'maxWeekendsPerMonth'; gradeId: Id; value: number | undefined },
+  deps: OpDeps,
+): DepartmentRecord {
+  const current = record.department.rules[input.rule];
+  const byGrade = { ...current.byGrade };
+  if (input.value === undefined) delete byGrade[input.gradeId];
+  else byGrade[input.gradeId] = input.value;
+  return setRule(record, { id: input.rule, value: { ...current, byGrade: Object.keys(byGrade).length ? byGrade : undefined } }, deps);
+}
+
+/** Sets or clears (undefined) the monthly Call limit for Training Level `key`; an empty map becomes undefined. */
+export function setTrainingLevelLimit(record: DepartmentRecord, input: { key: string; value: number | undefined }, deps: OpDeps): DepartmentRecord {
+  const current = record.department.rules.maxCallsPerMonth;
+  const byTrainingLevel = { ...current.byTrainingLevel };
+  if (input.value === undefined) delete byTrainingLevel[input.key];
+  else byTrainingLevel[input.key] = input.value;
+  return setRule(
+    record,
+    { id: 'maxCallsPerMonth', value: { ...current, byTrainingLevel: Object.keys(byTrainingLevel).length ? byTrainingLevel : undefined } },
+    deps,
+  );
+}
+
+/** Ticks or unticks a clinic part for the clinic post-call rule: morning goes first, afternoon last. */
+export function setClinicPostCallPart(record: DepartmentRecord, input: { part: 'am' | 'pm'; on: boolean }, deps: OpDeps): DepartmentRecord {
+  const { parts } = record.department.rules.clinicPostCall;
+  const next = input.on ? (input.part === 'am' ? ['am' as const, ...parts] : [...parts, 'pm' as const]) : parts.filter((p) => p !== input.part);
+  return patchRule(record, { id: 'clinicPostCall', change: { parts: next } }, deps);
+}
+
+/**
+ * A rule's Grade list after ticking or unticking one Grade: every ticked
+ * Grade in department order, or undefined (the key omitted) when that is
+ * exactly the resident Grades.
+ */
+export function gradeSelection(grades: Grade[], selected: Id[] | undefined, gradeId: Id, on: boolean): Id[] | undefined {
+  const residentIds = grades.filter((g) => g.isResident).map((g) => g.id);
+  const effective = selected ?? residentIds;
+  const next = on ? [...effective, gradeId] : effective.filter((x) => x !== gradeId);
+  const inGradeOrder = grades.map((g) => g.id).filter((gid) => next.includes(gid));
+  const exactlyResident = inGradeOrder.length === residentIds.length && inGradeOrder.every((gid) => residentIds.includes(gid));
+  return exactlyResident ? undefined : inGradeOrder;
+}
+
+/** Reset rules to Preset: a fresh copy of the Preset's rules. */
+export function resetRulesToPreset(record: DepartmentRecord, _input: Record<string, never>, _deps: OpDeps): DepartmentRecord {
+  const preset = presetFor(record.presetId);
+  return withDepartment(record, (d) => ({ ...d, rules: structuredClone(preset.rules) }));
 }

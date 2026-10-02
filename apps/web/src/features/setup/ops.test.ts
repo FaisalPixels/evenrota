@@ -5,6 +5,13 @@ import type { DepartmentRecord } from '../../state/types';
 import type { OpDeps } from './ops';
 import type { SessionDraft } from './ops';
 import {
+  gradeSelection,
+  patchRule,
+  resetRulesToPreset,
+  setClinicPostCallPart,
+  setRule,
+  setRuleGradeLimit,
+  setTrainingLevelLimit,
   addAcademicDoctor,
   addTemplateSlots,
   matchingGrades,
@@ -531,5 +538,68 @@ describe('Academic Day operations', () => {
     r = removeAcademicDoctor(r, { list: 'alsoReleased', doctorId: 'dr-2' }, deps);
     r = removeAcademicDoctor(r, { list: 'notReleased', doctorId: 'dr-3' }, deps);
     expect(JSON.stringify(r.department.academicDay)).toBe('{"weekday":0,"start":"12:00","end":"15:00","alsoReleased":[],"notReleased":[]}');
+  });
+});
+
+describe('Rules operations', () => {
+  it('setRule replaces one rule in place; patchRule changes some fields', () => {
+    const deps = fakeDeps();
+    const before = frozen(generic());
+    const r = setRule(before, { id: 'callGap', value: { strength: 'soft', weight: 1, minDays: 5 } }, deps);
+    expect(r.department.rules.callGap).toEqual({ strength: 'soft', weight: 1, minDays: 5 });
+    expect(Object.keys(r.department.rules)).toEqual(Object.keys(before.department.rules));
+    const p = patchRule(before, { id: 'callGap', change: { minDays: 6 } }, deps);
+    expect(p.department.rules.callGap).toEqual({ ...before.department.rules.callGap, minDays: 6 });
+    const cleared = patchRule(before, { id: 'maxCallsPerMonth', change: { default: undefined } }, deps);
+    expect(JSON.parse(JSON.stringify(cleared.department.rules.maxCallsPerMonth))).not.toHaveProperty('default');
+  });
+
+  it('gate a: per-Grade and per-level limits set, clear, and an empty map becomes undefined', () => {
+    const deps = fakeDeps();
+    let r = frozen(generic());
+    r = setRuleGradeLimit(r, { rule: 'maxCallsPerMonth', gradeId: 'attending', value: 6 }, deps);
+    r = setRuleGradeLimit(r, { rule: 'maxCallsPerMonth', gradeId: 'junior', value: 0 }, deps);
+    r = setRuleGradeLimit(r, { rule: 'maxWeekendsPerMonth', gradeId: 'attending', value: 2 }, deps);
+    r = setTrainingLevelLimit(r, { key: '1', value: 9 }, deps);
+    expect(r.department.rules.maxCallsPerMonth.byGrade).toEqual({ attending: 6, junior: 0 });
+    expect(r.department.rules.maxWeekendsPerMonth.byGrade).toEqual({ attending: 2 });
+    expect(r.department.rules.maxCallsPerMonth.byTrainingLevel).toEqual({ '1': 9 });
+    r = setRuleGradeLimit(r, { rule: 'maxCallsPerMonth', gradeId: 'attending', value: undefined }, deps);
+    expect(r.department.rules.maxCallsPerMonth.byGrade).toEqual({ junior: 0 });
+    r = setRuleGradeLimit(r, { rule: 'maxCallsPerMonth', gradeId: 'junior', value: undefined }, deps);
+    r = setRuleGradeLimit(r, { rule: 'maxWeekendsPerMonth', gradeId: 'attending', value: undefined }, deps);
+    r = setTrainingLevelLimit(r, { key: '1', value: undefined }, deps);
+    expect(JSON.stringify(r.department.rules.maxCallsPerMonth)).toBe(JSON.stringify(generic().department.rules.maxCallsPerMonth));
+    expect(JSON.stringify(r.department.rules.maxWeekendsPerMonth)).toBe(JSON.stringify(generic().department.rules.maxWeekendsPerMonth));
+  });
+
+  it('gate a: clinic parts — morning first, afternoon last, down to none', () => {
+    const deps = fakeDeps();
+    let r = frozen(generic());
+    expect(r.department.rules.clinicPostCall.parts).toEqual(['pm']);
+    r = setClinicPostCallPart(r, { part: 'am', on: true }, deps);
+    expect(r.department.rules.clinicPostCall.parts).toEqual(['am', 'pm']);
+    r = setClinicPostCallPart(r, { part: 'pm', on: false }, deps);
+    r = setClinicPostCallPart(r, { part: 'pm', on: true }, deps);
+    expect(r.department.rules.clinicPostCall.parts).toEqual(['am', 'pm']);
+    r = setClinicPostCallPart(r, { part: 'am', on: false }, deps);
+    r = setClinicPostCallPart(r, { part: 'pm', on: false }, deps);
+    expect(r.department.rules.clinicPostCall.parts).toEqual([]);
+  });
+
+  it('gate a: gradeSelection keeps Grade order, omits "exactly the residents", and reaches zero', () => {
+    const grades = generic().department.grades;
+    expect(gradeSelection(grades, undefined, 'attending', true)).toEqual(['attending', 'senior', 'junior']);
+    expect(gradeSelection(grades, undefined, 'senior', false)).toEqual(['junior']);
+    expect(gradeSelection(grades, ['junior'], 'senior', true)).toBeUndefined();
+    expect(gradeSelection(grades, ['junior'], 'junior', false)).toEqual([]);
+  });
+
+  it('resetRulesToPreset copies the Preset rules afresh', () => {
+    const deps = fakeDeps();
+    const edited = patchRule(frozen(saudi()), { id: 'callGap', change: { minDays: 9 } }, deps);
+    const r = resetRulesToPreset(edited, {}, deps);
+    expect(r.department.rules).toEqual(saudiScfhsPreset().rules);
+    expect(resetRulesToPreset(edited, {}, deps).department.rules).not.toBe(r.department.rules);
   });
 });
