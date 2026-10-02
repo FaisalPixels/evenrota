@@ -1,0 +1,89 @@
+#!/bin/sh
+# Plan 204: the Apple test run (gates g, h, i, j).
+#   1. check-assets.sh: design tokens and icons are current;
+#   2. build-core.sh: the engine core, deterministic;
+#   3. make-reference.mts --check: the reference test's fixtures are current;
+#   4. one build for testing, with its warning count;
+#   5. unit and UI tests on each device, one simulator booted at a time;
+#      each missing simulator is created by name. Screenshots and results go
+#      to apple/.build-out/results/<run>/ (git-ignored).
+#   6. every simulator is shut down at the end.
+#
+#   apple/scripts/test.sh                         the full matrix below
+#   apple/scripts/test.sh --device "iPhone SE (3rd generation)@27.0" [--device …]
+#   apple/scripts/test.sh --only EvenrotaTests/WorstSeedTests [--only …]
+#   apple/scripts/test.sh --probe                 also run the throttling probe (minutes)
+set -eu
+here=$(cd "$(dirname "$0")" && pwd)
+apple=$(cd "$here/.." && pwd)
+root=$(cd "$apple/.." && pwd)
+out="$apple/.build-out"
+
+# iOS 26.0 is the minimum (DECISIONS §24). The iPad Air 11-inch (M4) needs
+# iOS 26.3 or later, and this Mac has the 26.0 runtime, so iOS 26 uses the
+# iPad Air 11-inch (M3): the same 11-inch screen.
+DEFAULT_DEVICES="iPhone SE (3rd generation)@26.0
+iPhone 17 Pro Max@27.0
+iPad Air 11-inch (M3)@26.0
+iPad Air 11-inch (M4)@27.0"
+
+devices=""
+only=""
+probe=0
+while [ $# -gt 0 ]; do
+  case $1 in
+    --device) devices="${devices:+$devices
+}$2"; shift 2 ;;
+    --only) only="$only -only-testing:$2"; shift 2 ;;
+    --probe) probe=1; shift ;;
+    *) echo "unknown argument $1" >&2; exit 2 ;;
+  esac
+done
+[ -n "$devices" ] || devices=$DEFAULT_DEVICES
+
+trap 'xcrun simctl shutdown all >/dev/null 2>&1 || true' EXIT
+
+run="$out/results/$(date +%Y%m%d-%H%M%S)"
+mkdir -p "$run"
+echo "results: ${run#$apple/}"
+
+"$here/check-assets.sh"
+"$here/build-core.sh"
+(cd "$root" && npx tsx apple/scripts/make-reference.mts --check)
+
+echo "building for testing"
+dd="$out/dd-test"
+rm -rf "$run/build.xcresult"
+xcodebuild build-for-testing -project "$apple/Evenrota.xcodeproj" -scheme Evenrota \
+  -destination 'generic/platform=iOS Simulator' -derivedDataPath "$dd" \
+  -resultBundlePath "$run/build.xcresult" > "$run/build.log" 2>&1 || { grep -E "error: " "$run/build.log" | sort -u | head -20; exit 1; }
+python3 "$here/sim.py" warnings "$run/build.xcresult" > "$run/warnings.txt"
+echo "build for testing: $(head -n 1 "$run/warnings.txt") warnings"
+
+echo "$devices" | while IFS= read -r spec; do
+  [ -n "$spec" ] || continue
+  name=${spec%@*}
+  os=${spec##*@}
+  udid=$(python3 "$here/sim.py" udid "$name" "$os")
+  label=$(echo "$name-$os" | tr ' ()' '_--')
+  echo "== $name, iOS $os ($udid)"
+  python3 "$here/sim.py" boot "$udid"
+  xcrun simctl ui "$udid" appearance light
+  TEST_RUNNER_EVENROTA_RESULTS_DIR="$run/json" TEST_RUNNER_EVENROTA_PROBE=$probe \
+    xcodebuild test-without-building -project "$apple/Evenrota.xcodeproj" -scheme Evenrota \
+    -destination "platform=iOS Simulator,id=$udid" -derivedDataPath "$dd" $only \
+    -collect-test-diagnostics never -resultBundlePath "$run/$label.xcresult" > "$run/$label.log" 2>&1 || true
+  if python3 "$here/sim.py" summary "$run/$label.xcresult" > "$run/$label.summary.txt"; then :; else echo "$label" >> "$run/failed.txt"; fi
+  cat "$run/$label.summary.txt" | tee -a "$run/summary.txt"
+  grep -h "AUDIT-ISSUE" "$run/$label.log" | sed 's/^/  /' | sort -u || true
+  shots=$(python3 "$here/sim.py" screenshots "$run/$label.xcresult" "$run/screenshots/$label" 2>/dev/null || echo 0)
+  echo "  screenshots: $shots in ${run#$apple/}/screenshots/$label"
+  xcrun simctl shutdown "$udid" >/dev/null 2>&1 || true
+done
+
+xcrun simctl shutdown all >/dev/null 2>&1 || true
+if [ -f "$run/failed.txt" ]; then
+  echo "FAILED on: $(tr '\n' ' ' < "$run/failed.txt")" >&2
+  exit 1
+fi
+echo "all devices passed"

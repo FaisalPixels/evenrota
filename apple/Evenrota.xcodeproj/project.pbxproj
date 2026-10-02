@@ -1,0 +1,548 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		652C53FA22D2CDFED081D446 = {isa = PBXBuildFile; fileRef = 281433C4E2EE0688EC051B4B; };
+		8F6D60E007BB63DCE36B87EF = {isa = PBXBuildFile; fileRef = CC78F954EEFAC358062C5C10; };
+		A671EE5F15586429F69D5776 = {isa = PBXBuildFile; fileRef = C9F48F438791A322639D00DF; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		5BAF3168B505D432F678668C = {
+			isa = PBXContainerItemProxy;
+			containerPortal = EF573A9AAA847CE62484653F;
+			proxyType = 1;
+			remoteGlobalIDString = 27C37B1D99433F2A49258763;
+			remoteInfo = Evenrota;
+		};
+		6ADAEB37ED4536ECB6EF35AA = {
+			isa = PBXContainerItemProxy;
+			containerPortal = EF573A9AAA847CE62484653F;
+			proxyType = 1;
+			remoteGlobalIDString = 27C37B1D99433F2A49258763;
+			remoteInfo = Evenrota;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXFileReference section */
+		15A25A645ACDF7C48F3F6F02 = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = EvenrotaTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		281433C4E2EE0688EC051B4B = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; name = Colors.xcassets; path = ../design/generated/apple/Colors.xcassets; sourceTree = SOURCE_ROOT; };
+		45C5AF693066BE188B8C9D48 = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; name = Signing.xcconfig; path = Config/Signing.xcconfig; sourceTree = SOURCE_ROOT; };
+		A8691D36D2CEDCF1619A15A1 = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Evenrota.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		C9F48F438791A322639D00DF = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = Tokens.swift; path = ../design/generated/apple/Tokens.swift; sourceTree = SOURCE_ROOT; };
+		CC78F954EEFAC358062C5C10 = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; name = apple; path = ../design/generated/apple; sourceTree = SOURCE_ROOT; };
+		F9BDCF231B67C4F8C74A2E6D = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = EvenrotaUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+/* End PBXFileReference section */
+
+/* Begin PBXFileSystemSynchronizedRootGroup section */
+		973D69CA8715BAF800635FC3 = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = Evenrota;
+			sourceTree = "<group>";
+		};
+		BA01DFB970755015BBA7375E = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = EvenrotaUITests;
+			sourceTree = "<group>";
+		};
+		DBC6EE8B39A621876A0D3FBE = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = EvenrotaTests;
+			sourceTree = "<group>";
+		};
+/* End PBXFileSystemSynchronizedRootGroup section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		57A7CD54428D142ADB0E8D58 = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		D8D2479207B17192FD45CF0B = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		DC00ED0567B5D276C71C9EF5 = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		19CFED0C7F348223D8C454B5 = {
+			isa = PBXGroup;
+			children = (
+				A8691D36D2CEDCF1619A15A1,
+				15A25A645ACDF7C48F3F6F02,
+				F9BDCF231B67C4F8C74A2E6D,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		A5DE67A27EFBA1CD68DB12F4 = {
+			isa = PBXGroup;
+			children = (
+				973D69CA8715BAF800635FC3,
+				DBC6EE8B39A621876A0D3FBE,
+				BA01DFB970755015BBA7375E,
+				D5B114F720F32D7193DD9A36,
+				DCC5F795034CD209D91FB07D,
+				19CFED0C7F348223D8C454B5,
+			);
+			sourceTree = "<group>";
+		};
+		D5B114F720F32D7193DD9A36 = {
+			isa = PBXGroup;
+			children = (
+				C9F48F438791A322639D00DF,
+				CC78F954EEFAC358062C5C10,
+				281433C4E2EE0688EC051B4B,
+			);
+			name = "Design (by reference)";
+			sourceTree = "<group>";
+		};
+		DCC5F795034CD209D91FB07D = {
+			isa = PBXGroup;
+			children = (
+				45C5AF693066BE188B8C9D48,
+			);
+			name = Config;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		151CD80CF3CAA2D2302E42A3 = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 4DB736622E0482A35DF95EF8;
+			buildPhases = (
+				90DD91066FC49CC1C300E42A,
+				DC00ED0567B5D276C71C9EF5,
+				7C88C9807C637F933B3B8422,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				BFF308905E5F3532E9FDA49F,
+			);
+			fileSystemSynchronizedGroups = (
+				DBC6EE8B39A621876A0D3FBE,
+			);
+			name = EvenrotaTests;
+			productName = EvenrotaTests;
+			productReference = 15A25A645ACDF7C48F3F6F02;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
+		27C37B1D99433F2A49258763 = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 2406CA7EB8BC7F2C70A32C81;
+			buildPhases = (
+				DFEBAD4D243BE49472AA2390,
+				D8D2479207B17192FD45CF0B,
+				AA5E10A662B766015031E6D9,
+				EF87FF2B45A9736F292D3FBA,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				973D69CA8715BAF800635FC3,
+			);
+			name = Evenrota;
+			productName = Evenrota;
+			productReference = A8691D36D2CEDCF1619A15A1;
+			productType = "com.apple.product-type.application";
+		};
+		3042408E754DD53A37492D35 = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 9F752DF34CE02C223EE6AC7D;
+			buildPhases = (
+				2A710F8E3B776C5059A615DB,
+				57A7CD54428D142ADB0E8D58,
+				6F9977B946A6109A414C5DAF,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				B7102CE4D375C7553BCC1418,
+			);
+			fileSystemSynchronizedGroups = (
+				BA01DFB970755015BBA7375E,
+			);
+			name = EvenrotaUITests;
+			productName = EvenrotaUITests;
+			productReference = F9BDCF231B67C4F8C74A2E6D;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		EF573A9AAA847CE62484653F = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastSwiftUpdateCheck = 2700;
+				LastUpgradeCheck = 2700;
+				TargetAttributes = {
+					27C37B1D99433F2A49258763 = {
+						CreatedOnToolsVersion = 27.0;
+					};
+					151CD80CF3CAA2D2302E42A3 = {
+						CreatedOnToolsVersion = 27.0;
+						TestTargetID = 27C37B1D99433F2A49258763;
+					};
+					3042408E754DD53A37492D35 = {
+						CreatedOnToolsVersion = 27.0;
+						TestTargetID = 27C37B1D99433F2A49258763;
+					};
+				};
+			};
+			buildConfigurationList = C3F0717CB1AF377A5F5A30AA;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				Base,
+			);
+			mainGroup = A5DE67A27EFBA1CD68DB12F4;
+			minimizedProjectReferenceProxies = 1;
+			preferredProjectObjectVersion = 77;
+			productRefGroup = 19CFED0C7F348223D8C454B5;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				27C37B1D99433F2A49258763,
+				151CD80CF3CAA2D2302E42A3,
+				3042408E754DD53A37492D35,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		6F9977B946A6109A414C5DAF = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		7C88C9807C637F933B3B8422 = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		AA5E10A662B766015031E6D9 = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				8F6D60E007BB63DCE36B87EF,
+				652C53FA22D2CDFED081D446,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXShellScriptBuildPhase section */
+		EF87FF2B45A9736F292D3FBA = {
+			isa = PBXShellScriptBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+				"$(PROJECT_DIR)/.build-out/core/host.html",
+				"$(PROJECT_DIR)/.build-out/core/core.js",
+				"$(PROJECT_DIR)/.build-out/core/highs.wasm",
+			);
+			name = "Copy the engine core";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+				"$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/core/host.html",
+				"$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/core/core.js",
+				"$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/core/highs.wasm",
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "# The engine core is a build product of apple/scripts/build-core.sh\n# (never committed). Copy it into the app bundle as core/.\nset -eu\nSRC=\"${PROJECT_DIR}/.build-out/core\"\nDEST=\"${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}/core\"\nfor f in host.html core.js highs.wasm; do\n  if [ ! -f \"$SRC/$f\" ]; then\n    echo \"error: $SRC/$f is missing. Run apple/scripts/build-core.sh first.\"\n    exit 1\n  fi\ndone\nmkdir -p \"$DEST\"\nfor f in host.html core.js highs.wasm; do\n  cp \"$SRC/$f\" \"$DEST/$f\"\ndone\n";
+		};
+/* End PBXShellScriptBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		2A710F8E3B776C5059A615DB = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		90DD91066FC49CC1C300E42A = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		DFEBAD4D243BE49472AA2390 = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A671EE5F15586429F69D5776,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		B7102CE4D375C7553BCC1418 = {
+			isa = PBXTargetDependency;
+			target = 27C37B1D99433F2A49258763;
+			targetProxy = 6ADAEB37ED4536ECB6EF35AA;
+		};
+		BFF308905E5F3532E9FDA49F = {
+			isa = PBXTargetDependency;
+			target = 27C37B1D99433F2A49258763;
+			targetProxy = 5BAF3168B505D432F678668C;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		03E1B7B0D3A12775B7B247F6 = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu17;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
+				SDKROOT = iphoneos;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_STRICT_CONCURRENCY = complete;
+				SWIFT_VERSION = 6.0;
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+		247BA4614292D20515F3FF7C = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				MARKETING_VERSION = 0.1;
+				PRODUCT_BUNDLE_IDENTIFIER = com.faisalpixels.evenrota.tests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_DEFAULT_ACTOR_ISOLATION = nonisolated;
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Evenrota.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Evenrota";
+			};
+			name = Release;
+		};
+		2B34350C709BF9399B44BFF6 = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu17;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_STRICT_CONCURRENCY = complete;
+				SWIFT_VERSION = 6.0;
+			};
+			name = Debug;
+		};
+		41EF61BC6CF3F7CCF45B074C = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				MARKETING_VERSION = 0.1;
+				PRODUCT_BUNDLE_IDENTIFIER = com.faisalpixels.evenrota.uitests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_DEFAULT_ACTOR_ISOLATION = nonisolated;
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = Evenrota;
+			};
+			name = Debug;
+		};
+		A46627DDBE9562B8FCFE22C4 = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				MARKETING_VERSION = 0.1;
+				PRODUCT_BUNDLE_IDENTIFIER = com.faisalpixels.evenrota.uitests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_DEFAULT_ACTOR_ISOLATION = nonisolated;
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = Evenrota;
+			};
+			name = Release;
+		};
+		A92AEECE460A747CD3AD4A5A = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				MARKETING_VERSION = 0.1;
+				PRODUCT_BUNDLE_IDENTIFIER = com.faisalpixels.evenrota.tests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_DEFAULT_ACTOR_ISOLATION = nonisolated;
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Evenrota.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Evenrota";
+			};
+			name = Debug;
+		};
+		B489561550E8D77EAB71783B = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 45C5AF693066BE188B8C9D48;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = Accent;
+				CURRENT_PROJECT_VERSION = 1;
+				ENABLE_PREVIEWS = YES;
+				GCC_TREAT_WARNINGS_AS_ERRORS = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = Evenrota;
+				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.productivity";
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				MARKETING_VERSION = 0.1;
+				PRODUCT_BUNDLE_IDENTIFIER = com.faisalpixels.evenrota;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
+				SUPPORTS_MACCATALYST = NO;
+				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = YES;
+				SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD = NO;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_TREAT_WARNINGS_AS_ERRORS = YES;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		F3A0C90DE0BC89B6FDCF7BEE = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 45C5AF693066BE188B8C9D48;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = Accent;
+				CURRENT_PROJECT_VERSION = 1;
+				ENABLE_PREVIEWS = YES;
+				GCC_TREAT_WARNINGS_AS_ERRORS = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = Evenrota;
+				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.productivity";
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				MARKETING_VERSION = 0.1;
+				PRODUCT_BUNDLE_IDENTIFIER = com.faisalpixels.evenrota;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
+				SUPPORTS_MACCATALYST = NO;
+				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = YES;
+				SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD = NO;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_TREAT_WARNINGS_AS_ERRORS = YES;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		2406CA7EB8BC7F2C70A32C81 = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				B489561550E8D77EAB71783B,
+				F3A0C90DE0BC89B6FDCF7BEE,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		4DB736622E0482A35DF95EF8 = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A92AEECE460A747CD3AD4A5A,
+				247BA4614292D20515F3FF7C,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		9F752DF34CE02C223EE6AC7D = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				41EF61BC6CF3F7CCF45B074C,
+				A46627DDBE9562B8FCFE22C4,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		C3F0717CB1AF377A5F5A30AA = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				2B34350C709BF9399B44BFF6,
+				03E1B7B0D3A12775B7B247F6,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = EF573A9AAA847CE62484653F;
+}

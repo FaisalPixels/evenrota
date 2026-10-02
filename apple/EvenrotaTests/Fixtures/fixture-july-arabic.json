@@ -1,0 +1,3149 @@
+{
+ "department": {
+  "id": "dmc-gs",
+  "name": "DMC General Surgery",
+  "weekendDays": [
+   5,
+   6
+  ],
+  "trainingYearStartMonth": 10,
+  "grades": [
+   {
+    "id": "consultant",
+    "name": "Consultant",
+    "isResident": false
+   },
+   {
+    "id": "assistant-consultant",
+    "name": "Assistant Consultant",
+    "isResident": false
+   },
+   {
+    "id": "senior",
+    "name": "Senior Resident",
+    "isResident": true
+   },
+   {
+    "id": "junior",
+    "name": "Junior Resident",
+    "isResident": true
+   }
+  ],
+  "units": [
+   {
+    "id": "unit-1",
+    "name": "Unit 1"
+   },
+   {
+    "id": "unit-2",
+    "name": "Unit 2"
+   },
+   {
+    "id": "unit-3",
+    "name": "Unit 3"
+   },
+   {
+    "id": "breast",
+    "name": "Breast"
+   },
+   {
+    "id": "phc",
+    "name": "PHC"
+   }
+  ],
+  "doctors": [
+   {
+    "id": "c-dahban",
+    "name": "Dahban",
+    "gradeId": "consultant",
+    "unitId": "unit-1",
+    "sessions": {
+     "orWeekdays": [
+      0
+     ],
+     "clinics": [
+      {
+       "weekday": 1,
+       "part": "pm"
+      }
+     ]
+    }
+   },
+   {
+    "id": "c-wajeeh",
+    "name": "Wajeeh",
+    "gradeId": "consultant",
+    "unitId": "unit-1",
+    "sessions": {
+     "orWeekdays": [
+      2
+     ],
+     "clinics": [
+      {
+       "weekday": 3,
+       "part": "pm"
+      }
+     ]
+    }
+   },
+   {
+    "id": "c-owaid",
+    "name": "Owaid",
+    "gradeId": "consultant",
+    "unitId": "unit-2",
+    "sessions": {
+     "orWeekdays": [
+      4
+     ],
+     "clinics": [
+      {
+       "weekday": 1,
+       "part": "pm"
+      }
+     ]
+    }
+   },
+   {
+    "id": "c-gharbi",
+    "name": "Gharbi",
+    "gradeId": "consultant",
+    "unitId": "unit-2",
+    "sessions": {
+     "orWeekdays": [
+      3
+     ],
+     "clinics": [
+      {
+       "weekday": 0,
+       "part": "pm"
+      }
+     ]
+    }
+   },
+   {
+    "id": "c-ziyad",
+    "name": "Ziyad",
+    "gradeId": "consultant",
+    "unitId": "unit-3",
+    "sessions": {
+     "orWeekdays": [
+      3
+     ],
+     "clinics": [
+      {
+       "weekday": 2,
+       "part": "pm"
+      }
+     ]
+    }
+   },
+   {
+    "id": "c-dalia",
+    "name": "Dalia",
+    "gradeId": "consultant",
+    "unitId": "unit-1",
+    "sessions": {
+     "orWeekdays": [
+      1
+     ],
+     "clinics": [
+      {
+       "weekday": 2,
+       "part": "pm"
+      }
+     ]
+    }
+   },
+   {
+    "id": "c-fawzi",
+    "name": "Fawzi",
+    "gradeId": "consultant",
+    "unitId": "unit-3",
+    "sessions": {
+     "orWeekdays": [
+      1
+     ],
+     "clinics": [
+      {
+       "weekday": 3,
+       "part": "pm"
+      }
+     ]
+    }
+   },
+   {
+    "id": "c-hamdi",
+    "name": "Hamdi",
+    "gradeId": "consultant",
+    "unitId": "unit-2",
+    "sessions": {
+     "orWeekdays": [
+      0
+     ],
+     "clinics": [
+      {
+       "weekday": 2,
+       "part": "pm"
+      }
+     ]
+    }
+   },
+   {
+    "id": "c-subhi",
+    "name": "Subhi",
+    "gradeId": "consultant",
+    "unitId": "unit-3",
+    "sessions": {
+     "orWeekdays": [
+      2
+     ],
+     "clinics": [
+      {
+       "weekday": 0,
+       "part": "pm"
+      }
+     ]
+    }
+   },
+   {
+    "id": "c-aqeeq",
+    "name": "Aqeeq",
+    "gradeId": "consultant",
+    "unitId": "unit-3",
+    "sessions": {
+     "orWeekdays": [
+      3
+     ],
+     "clinics": [
+      {
+       "weekday": 1,
+       "part": "pm"
+      }
+     ]
+    },
+    "exception": {
+     "excludedSlotIds": [
+      "consultant",
+      "assistant-consultant",
+      "senior",
+      "junior-ward",
+      "junior-er"
+     ]
+    }
+   },
+   {
+    "id": "c-barrak",
+    "name": "Barrak",
+    "gradeId": "consultant",
+    "unitId": "breast",
+    "sessions": {
+     "orWeekdays": [
+      4
+     ],
+     "clinics": [
+      {
+       "weekday": 2,
+       "part": "pm"
+      }
+     ]
+    },
+    "exception": {
+     "excludedSlotIds": [
+      "consultant",
+      "assistant-consultant",
+      "senior",
+      "junior-ward",
+      "junior-er"
+     ]
+    }
+   },
+   {
+    "id": "c-shuhra",
+    "name": "Shuhra",
+    "gradeId": "consultant",
+    "unitId": "phc",
+    "sessions": {
+     "orWeekdays": [
+      0
+     ],
+     "clinics": [
+      {
+       "weekday": 1,
+       "part": "pm"
+      }
+     ]
+    },
+    "exception": {
+     "excludedSlotIds": [
+      "consultant",
+      "assistant-consultant",
+      "senior",
+      "junior-ward",
+      "junior-er"
+     ]
+    }
+   },
+   {
+    "id": "ac-sibaq",
+    "name": "Sibaq",
+    "gradeId": "assistant-consultant",
+    "unitId": "unit-2"
+   },
+   {
+    "id": "ac-humam",
+    "name": "Humam",
+    "gradeId": "assistant-consultant",
+    "unitId": "unit-2"
+   },
+   {
+    "id": "ac-hathal",
+    "name": "Hathal",
+    "gradeId": "assistant-consultant",
+    "unitId": "breast"
+   },
+   {
+    "id": "ac-a-kareem",
+    "name": "A. Kareem",
+    "gradeId": "assistant-consultant",
+    "unitId": "unit-1"
+   },
+   {
+    "id": "ac-adham",
+    "name": "Adham",
+    "gradeId": "assistant-consultant",
+    "unitId": "unit-1"
+   },
+   {
+    "id": "ac-hazim",
+    "name": "Hazim",
+    "gradeId": "assistant-consultant",
+    "unitId": "unit-3"
+   },
+   {
+    "id": "ac-rabia",
+    "name": "Rabia",
+    "gradeId": "assistant-consultant",
+    "unitId": "unit-3",
+    "activeFrom": "2026-06-01"
+   },
+   {
+    "id": "ac-sadeem",
+    "name": "Sadeem",
+    "gradeId": "assistant-consultant",
+    "unitId": "unit-1",
+    "activeFrom": "2026-06-01"
+   },
+   {
+    "id": "ac-a-dahban",
+    "name": "A. Dahban",
+    "gradeId": "assistant-consultant",
+    "unitId": "unit-2",
+    "exception": {
+     "excludedSlotIds": [
+      "consultant",
+      "assistant-consultant",
+      "senior",
+      "junior-ward",
+      "junior-er"
+     ]
+    }
+   },
+   {
+    "id": "ac-a-rashed",
+    "name": "A. Rashed",
+    "gradeId": "assistant-consultant",
+    "unitId": "phc",
+    "exception": {
+     "excludedSlotIds": [
+      "consultant",
+      "assistant-consultant",
+      "senior",
+      "junior-ward",
+      "junior-er"
+     ]
+    }
+   },
+   {
+    "id": "s-muath",
+    "name": "Muath",
+    "gradeId": "senior",
+    "trainingLevel": 4,
+    "unitId": "unit-2"
+   },
+   {
+    "id": "s-rawshan",
+    "name": "Rawshan",
+    "gradeId": "senior",
+    "trainingLevel": 4,
+    "unitId": "unit-1"
+   },
+   {
+    "id": "s-fayez",
+    "name": "Fayez",
+    "gradeId": "senior",
+    "trainingLevel": 4,
+    "unitId": "unit-1"
+   },
+   {
+    "id": "s-naji",
+    "name": "Naji",
+    "gradeId": "senior",
+    "trainingLevel": 4,
+    "unitId": "unit-3"
+   },
+   {
+    "id": "s-masarra",
+    "name": "Masarra",
+    "gradeId": "senior",
+    "trainingLevel": 4,
+    "unitId": "unit-1"
+   },
+   {
+    "id": "s-farhana",
+    "name": "Farhana",
+    "gradeId": "senior",
+    "trainingLevel": 4,
+    "unitId": "unit-3"
+   },
+   {
+    "id": "j-f-gharbi",
+    "name": "F. Gharbi",
+    "gradeId": "junior",
+    "trainingLevel": 2,
+    "unitId": "unit-2"
+   },
+   {
+    "id": "j-maysoon",
+    "name": "Maysoon",
+    "gradeId": "junior",
+    "trainingLevel": 2,
+    "unitId": "unit-1"
+   },
+   {
+    "id": "j-nuwair",
+    "name": "Nuwair",
+    "gradeId": "junior",
+    "trainingLevel": 2,
+    "unitId": "unit-2"
+   },
+   {
+    "id": "j-fawwaz",
+    "name": "Fawwaz",
+    "gradeId": "junior",
+    "trainingLevel": 2,
+    "unitId": "unit-1"
+   },
+   {
+    "id": "j-hamdan",
+    "name": "Hamdan",
+    "gradeId": "junior",
+    "trainingLevel": 2,
+    "unitId": "unit-1"
+   },
+   {
+    "id": "j-nawra",
+    "name": "Nawra",
+    "gradeId": "junior",
+    "trainingLevel": 2,
+    "unitId": "unit-3"
+   },
+   {
+    "id": "j-humaid",
+    "name": "Humaid",
+    "gradeId": "junior",
+    "trainingLevel": 2,
+    "unitId": "breast"
+   },
+   {
+    "id": "j-jumana",
+    "name": "Jumana",
+    "gradeId": "junior",
+    "trainingLevel": 2,
+    "unitId": "unit-1"
+   },
+   {
+    "id": "j-shihab",
+    "name": "Shihab",
+    "gradeId": "junior",
+    "trainingLevel": 2,
+    "unitId": "unit-2"
+   },
+   {
+    "id": "j-irfan",
+    "name": "Irfan",
+    "gradeId": "junior",
+    "trainingLevel": 2,
+    "unitId": "unit-2"
+   },
+   {
+    "id": "j-suhayl",
+    "name": "Suhayl",
+    "gradeId": "junior",
+    "trainingLevel": 2,
+    "unitId": "unit-3"
+   },
+   {
+    "id": "j-al-munif",
+    "name": "Al Munif",
+    "gradeId": "junior",
+    "trainingLevel": 2,
+    "unitId": "unit-3"
+   },
+   {
+    "id": "j-ziyad",
+    "name": "Ziyad (junior)",
+    "gradeId": "junior",
+    "trainingLevel": 2,
+    "unitId": "unit-3"
+   },
+   {
+    "id": "j-al-dufayr",
+    "name": "Al Dufayr",
+    "gradeId": "junior",
+    "trainingLevel": 2,
+    "unitId": "unit-2"
+   },
+   {
+    "id": "j-al-tarfah",
+    "name": "Al Tarfah",
+    "gradeId": "junior",
+    "trainingLevel": 2,
+    "activeFrom": "2026-05-26"
+   },
+   {
+    "id": "j-test-arabic",
+    "name": "د. سَلمى المُختبِر ٣ ۴",
+    "gradeId": "junior",
+    "unitId": "unit-1"
+   }
+  ],
+  "attachments": [
+   {
+    "residentId": "s-fayez",
+    "consultantId": "c-dahban",
+    "from": "2026-04-01",
+    "to": "2026-06-30"
+   },
+   {
+    "residentId": "j-hamdan",
+    "consultantId": "c-dahban",
+    "from": "2026-04-01",
+    "to": "2026-06-30"
+   },
+   {
+    "residentId": "s-rawshan",
+    "consultantId": "c-dalia",
+    "from": "2026-04-01",
+    "to": "2026-06-30"
+   },
+   {
+    "residentId": "j-fawwaz",
+    "consultantId": "c-dalia",
+    "from": "2026-04-01",
+    "to": "2026-06-30"
+   },
+   {
+    "residentId": "j-jumana",
+    "consultantId": "c-dalia",
+    "from": "2026-04-01",
+    "to": "2026-06-30"
+   },
+   {
+    "residentId": "s-masarra",
+    "consultantId": "c-wajeeh",
+    "from": "2026-04-01",
+    "to": "2026-06-30"
+   },
+   {
+    "residentId": "j-maysoon",
+    "consultantId": "c-wajeeh",
+    "from": "2026-04-01",
+    "to": "2026-06-30"
+   },
+   {
+    "residentId": "s-muath",
+    "consultantId": "c-gharbi",
+    "from": "2026-04-01",
+    "to": "2026-06-30"
+   },
+   {
+    "residentId": "j-al-dufayr",
+    "consultantId": "c-gharbi",
+    "from": "2026-04-01",
+    "to": "2026-06-30"
+   },
+   {
+    "residentId": "j-shihab",
+    "consultantId": "c-gharbi",
+    "from": "2026-04-01",
+    "to": "2026-06-30"
+   },
+   {
+    "residentId": "j-nuwair",
+    "consultantId": "c-owaid",
+    "from": "2026-04-01",
+    "to": "2026-06-30"
+   },
+   {
+    "residentId": "j-f-gharbi",
+    "consultantId": "c-hamdi",
+    "from": "2026-04-01",
+    "to": "2026-06-30"
+   },
+   {
+    "residentId": "j-irfan",
+    "consultantId": "c-hamdi",
+    "from": "2026-04-01",
+    "to": "2026-06-30"
+   },
+   {
+    "residentId": "j-al-munif",
+    "consultantId": "c-fawzi",
+    "from": "2026-04-01",
+    "to": "2026-06-30"
+   },
+   {
+    "residentId": "j-ziyad",
+    "consultantId": "c-fawzi",
+    "from": "2026-04-01",
+    "to": "2026-06-30"
+   },
+   {
+    "residentId": "s-naji",
+    "consultantId": "c-subhi",
+    "from": "2026-04-01",
+    "to": "2026-06-30"
+   },
+   {
+    "residentId": "j-nawra",
+    "consultantId": "c-subhi",
+    "from": "2026-04-01",
+    "to": "2026-06-30"
+   },
+   {
+    "residentId": "s-farhana",
+    "consultantId": "c-aqeeq",
+    "from": "2026-04-01",
+    "to": "2026-06-30"
+   },
+   {
+    "residentId": "j-suhayl",
+    "consultantId": "c-aqeeq",
+    "from": "2026-04-01",
+    "to": "2026-06-30"
+   },
+   {
+    "residentId": "j-humaid",
+    "consultantId": "c-barrak",
+    "from": "2026-04-01",
+    "to": "2026-06-30"
+   }
+  ],
+  "slots": [
+   {
+    "id": "consultant",
+    "name": "Consultant",
+    "gradeIds": [
+     "consultant"
+    ],
+    "hours": {
+     "weekday": {
+      "start": "16:00",
+      "hours": 15
+     },
+     "weekend": {
+      "start": "07:00",
+      "hours": 24
+     },
+     "holiday": {
+      "start": "07:00",
+      "hours": 24
+     }
+    },
+    "weekendBlock": true
+   },
+   {
+    "id": "assistant-consultant",
+    "name": "Assistant Consultant",
+    "gradeIds": [
+     "assistant-consultant"
+    ],
+    "hours": {
+     "weekday": {
+      "start": "16:00",
+      "hours": 15
+     },
+     "weekend": {
+      "start": "07:00",
+      "hours": 24
+     },
+     "holiday": {
+      "start": "07:00",
+      "hours": 24
+     }
+    }
+   },
+   {
+    "id": "senior",
+    "name": "Senior",
+    "gradeIds": [
+     "senior"
+    ],
+    "hours": {
+     "weekday": {
+      "start": "16:00",
+      "hours": 15
+     },
+     "weekend": {
+      "start": "07:00",
+      "hours": 24
+     },
+     "holiday": {
+      "start": "07:00",
+      "hours": 24
+     }
+    }
+   },
+   {
+    "id": "junior-ward",
+    "name": "Junior Ward",
+    "gradeIds": [
+     "junior"
+    ],
+    "hours": {
+     "weekday": {
+      "start": "16:00",
+      "hours": 15
+     },
+     "weekend": {
+      "start": "07:00",
+      "hours": 24
+     },
+     "holiday": {
+      "start": "07:00",
+      "hours": 24
+     }
+    },
+    "balanceGroup": "junior"
+   },
+   {
+    "id": "junior-er",
+    "name": "Junior ER",
+    "gradeIds": [
+     "junior"
+    ],
+    "hours": {
+     "weekday": {
+      "start": "16:00",
+      "hours": 15
+     },
+     "weekend": {
+      "start": "07:00",
+      "hours": 24
+     },
+     "holiday": {
+      "start": "07:00",
+      "hours": 24
+     }
+    },
+    "balanceGroup": "junior"
+   }
+  ],
+  "academicDay": {
+   "weekday": 4,
+   "start": "12:00",
+   "end": "15:00"
+  },
+  "holidays": [
+   {
+    "name": "Eid al-Adha",
+    "from": "2026-05-26",
+    "to": "2026-05-29"
+   }
+  ],
+  "rules": {
+   "orDay": {
+    "strength": "strict",
+    "weight": 1000
+   },
+   "academicDay": {
+    "strength": "strict",
+    "weight": 400
+   },
+   "academicPostCall": {
+    "strength": "soft",
+    "weight": 400,
+    "source": "Product owner decision: unavoidable every week, so Soft by default"
+   },
+   "nightFloatBlock": {
+    "strength": "strict",
+    "weight": 300
+   },
+   "nightFloatRest": {
+    "strength": "strict",
+    "weight": 300
+   },
+   "minRest": {
+    "strength": "strict",
+    "weight": 300,
+    "hours": 8,
+    "source": "International norm (ACGME 8 h); SCFHS publishes no figure"
+   },
+   "callGap": {
+    "strength": "strict",
+    "weight": 200,
+    "minDays": 3,
+    "source": "DMC General Surgery practice; SCFHS publishes no figure"
+   },
+   "maxCallsPerMonth": {
+    "strength": "strict",
+    "weight": 150,
+    "byTrainingLevel": {
+     "1": 7,
+     "2": 7,
+     "3": 6,
+     "4": 6,
+     "5": 6
+    },
+    "source": "Reported as SCFHS policy in BMC Medical Education 2021 (PMC7789422); not in a published SCFHS document: PGY1–2 at most 7, PGY3–4 at most 6 (R5 assumed 6)"
+   },
+   "maxWeekendsPerMonth": {
+    "strength": "strict",
+    "weight": 150,
+    "byGrade": {
+     "junior": 2,
+     "senior": 2
+    },
+    "source": "SCFHS Critical Care and Family Medicine curricula (not General Surgery)"
+   },
+   "clinicPostCall": {
+    "strength": "strict",
+    "weight": 10,
+    "parts": [
+     "pm"
+    ]
+   },
+   "maxContinuousHours": {
+    "hours": 30,
+    "source": "Unconfirmed: 24 h + up to 6 h handover, attributed to a 2014 SCFHS duty-hours committee"
+   },
+   "fairness": {
+    "strength": "soft",
+    "carryOver": false,
+    "total": 10,
+    "weekend": 15,
+    "holiday": 15
+   },
+   "balance": {
+    "strength": "soft",
+    "weight": 5
+   },
+   "preferences": {
+    "strength": "soft",
+    "weight": 8
+   },
+   "weekendBlock": {
+    "strength": "soft",
+    "weight": 6
+   },
+   "fallbackGrade": {
+    "strength": "soft",
+    "weight": 20
+   },
+   "holidayEquity": {
+    "strength": "soft",
+    "weight": 10
+   },
+   "weeklyHours": {
+    "strength": "soft",
+    "weight": 1,
+    "maxAverage": 80,
+    "windowDays": 28,
+    "source": "International norm (ACGME 80 h averaged over 4 weeks); SCFHS publishes no figure"
+   },
+   "spacing": {
+    "strength": "soft",
+    "weight": 2,
+    "preferredGapDays": 4
+   }
+  }
+ },
+ "month": "2026-07",
+ "history": [
+  {
+   "date": "2026-04-01",
+   "slotId": "consultant",
+   "doctorId": "c-dahban"
+  },
+  {
+   "date": "2026-04-01",
+   "slotId": "assistant-consultant",
+   "doctorId": "ac-sibaq"
+  },
+  {
+   "date": "2026-04-01",
+   "slotId": "senior",
+   "doctorId": "s-muath"
+  },
+  {
+   "date": "2026-04-01",
+   "slotId": "junior-ward",
+   "doctorId": "j-f-gharbi"
+  },
+  {
+   "date": "2026-04-01",
+   "slotId": "junior-er",
+   "doctorId": "j-maysoon"
+  },
+  {
+   "date": "2026-04-02",
+   "slotId": "consultant",
+   "doctorId": "c-wajeeh"
+  },
+  {
+   "date": "2026-04-02",
+   "slotId": "assistant-consultant",
+   "doctorId": "ac-humam"
+  },
+  {
+   "date": "2026-04-02",
+   "slotId": "senior",
+   "doctorId": "s-rawshan"
+  },
+  {
+   "date": "2026-04-02",
+   "slotId": "junior-ward",
+   "doctorId": "j-nuwair"
+  },
+  {
+   "date": "2026-04-02",
+   "slotId": "junior-er",
+   "doctorId": "j-fawwaz"
+  },
+  {
+   "date": "2026-04-03",
+   "slotId": "consultant",
+   "doctorId": "c-owaid"
+  },
+  {
+   "date": "2026-04-03",
+   "slotId": "assistant-consultant",
+   "doctorId": "ac-hathal"
+  },
+  {
+   "date": "2026-04-03",
+   "slotId": "senior",
+   "doctorId": "s-fayez"
+  },
+  {
+   "date": "2026-04-03",
+   "slotId": "junior-ward",
+   "doctorId": "j-hamdan"
+  },
+  {
+   "date": "2026-04-03",
+   "slotId": "junior-er",
+   "doctorId": "j-nawra"
+  },
+  {
+   "date": "2026-04-04",
+   "slotId": "consultant",
+   "doctorId": "c-owaid"
+  },
+  {
+   "date": "2026-04-04",
+   "slotId": "assistant-consultant",
+   "doctorId": "ac-a-kareem"
+  },
+  {
+   "date": "2026-04-04",
+   "slotId": "senior",
+   "doctorId": "s-naji"
+  },
+  {
+   "date": "2026-04-04",
+   "slotId": "junior-ward",
+   "doctorId": "j-humaid"
+  },
+  {
+   "date": "2026-04-04",
+   "slotId": "junior-er",
+   "doctorId": "j-jumana"
+  },
+  {
+   "date": "2026-04-05",
+   "slotId": "consultant",
+   "doctorId": "c-dahban"
+  },
+  {
+   "date": "2026-04-05",
+   "slotId": "assistant-consultant",
+   "doctorId": "ac-adham"
+  },
+  {
+   "date": "2026-04-05",
+   "slotId": "senior",
+   "doctorId": "s-muath"
+  },
+  {
+   "date": "2026-04-05",
+   "slotId": "junior-ward",
+   "doctorId": "j-shihab"
+  },
+  {
+   "date": "2026-04-05",
+   "slotId": "junior-er",
+   "doctorId": "j-irfan"
+  },
+  {
+   "date": "2026-04-06",
+   "slotId": "consultant",
+   "doctorId": "c-gharbi"
+  },
+  {
+   "date": "2026-04-06",
+   "slotId": "assistant-consultant",
+   "doctorId": "ac-hazim"
+  },
+  {
+   "date": "2026-04-06",
+   "slotId": "senior",
+   "doctorId": "s-masarra"
+  },
+  {
+   "date": "2026-04-06",
+   "slotId": "junior-ward",
+   "doctorId": "j-suhayl"
+  },
+  {
+   "date": "2026-04-06",
+   "slotId": "junior-er",
+   "doctorId": "j-al-munif"
+  },
+  {
+   "date": "2026-04-07",
+   "slotId": "consultant",
+   "doctorId": "c-ziyad"
+  },
+  {
+   "date": "2026-04-07",
+   "slotId": "assistant-consultant",
+   "doctorId": "ac-humam"
+  },
+  {
+   "date": "2026-04-07",
+   "slotId": "senior",
+   "doctorId": "s-naji"
+  },
+  {
+   "date": "2026-04-07",
+   "slotId": "junior-ward",
+   "doctorId": "j-nuwair"
+  },
+  {
+   "date": "2026-04-07",
+   "slotId": "junior-er",
+   "doctorId": "j-ziyad"
+  },
+  {
+   "date": "2026-04-08",
+   "slotId": "consultant",
+   "doctorId": "c-wajeeh"
+  },
+  {
+   "date": "2026-04-08",
+   "slotId": "assistant-consultant",
+   "doctorId": "ac-hathal"
+  },
+  {
+   "date": "2026-04-08",
+   "slotId": "senior",
+   "doctorId": "s-rawshan"
+  },
+  {
+   "date": "2026-04-08",
+   "slotId": "junior-ward",
+   "doctorId": "j-jumana"
+  },
+  {
+   "date": "2026-04-08",
+   "slotId": "junior-er",
+   "doctorId": "j-al-dufayr"
+  },
+  {
+   "date": "2026-04-09",
+   "slotId": "consultant",
+   "doctorId": "c-dalia"
+  },
+  {
+   "date": "2026-04-09",
+   "slotId": "assistant-consultant",
+   "doctorId": "ac-hazim"
+  },
+  {
+   "date": "2026-04-09",
+   "slotId": "senior",
+   "doctorId": "s-fayez"
+  },
+  {
+   "date": "2026-04-09",
+   "slotId": "junior-ward",
+   "doctorId": "j-hamdan"
+  },
+  {
+   "date": "2026-04-09",
+   "slotId": "junior-er",
+   "doctorId": "j-irfan"
+  },
+  {
+   "date": "2026-04-10",
+   "slotId": "consultant",
+   "doctorId": "c-fawzi"
+  },
+  {
+   "date": "2026-04-10",
+   "slotId": "assistant-consultant",
+   "doctorId": "ac-sibaq"
+  },
+  {
+   "date": "2026-04-10",
+   "slotId": "senior",
+   "doctorId": "s-farhana"
+  },
+  {
+   "date": "2026-04-10",
+   "slotId": "junior-ward",
+   "doctorId": "j-maysoon"
+  },
+  {
+   "date": "2026-04-10",
+   "slotId": "junior-er",
+   "doctorId": "j-fawwaz"
+  },
+  {
+   "date": "2026-04-11",
+   "slotId": "consultant",
+   "doctorId": "c-fawzi"
+  },
+  {
+   "date": "2026-04-11",
+   "slotId": "assistant-consultant",
+   "doctorId": "ac-humam"
+  },
+  {
+   "date": "2026-04-11",
+   "slotId": "senior",
+   "doctorId": "s-masarra"
+  },
+  {
+   "date": "2026-04-11",
+   "slotId": "junior-ward",
+   "doctorId": "j-al-munif"
+  },
+  {
+   "date": "2026-04-11",
+   "slotId": "junior-er",
+   "doctorId": "j-suhayl"
+  },
+  {
+   "date": "2026-04-12",
+   "slotId": "consultant",
+   "doctorId": "c-dalia"
+  },
+  {
+   "date": "2026-04-12",
+   "slotId": "assistant-consultant",
+   "doctorId": "ac-a-kareem"
+  },
+  {
+   "date": "2026-04-12",
+   "slotId": "senior",
+   "doctorId": "s-muath"
+  },
+  {
+   "date": "2026-04-12",
+   "slotId": "junior-ward",
+   "doctorId": "j-jumana"
+  },
+  {
+   "date": "2026-04-12",
+   "slotId": "junior-er",
+   "doctorId": "j-irfan"
+  },
+  {
+   "date": "2026-04-13",
+   "slotId": "consultant",
+   "doctorId": "c-hamdi"
+  },
+  {
+   "date": "2026-04-13",
+   "slotId": "assistant-consultant",
+   "doctorId": "ac-adham"
+  },
+  {
+   "date": "2026-04-13",
+   "slotId": "senior",
+   "doctorId": "s-naji"
+  },
+  {
+   "date": "2026-04-13",
+   "slotId": "junior-ward",
+   "doctorId": "j-f-gharbi"
+  },
+  {
+   "date": "2026-04-13",
+   "slotId": "junior-er",
+   "doctorId": "j-shihab"
+  },
+  {
+   "date": "2026-04-14",
+   "slotId": "consultant",
+   "doctorId": "c-dahban"
+  },
+  {
+   "date": "2026-04-14",
+   "slotId": "assistant-consultant",
+   "doctorId": "ac-hazim"
+  },
+  {
+   "date": "2026-04-14",
+   "slotId": "senior",
+   "doctorId": "s-masarra"
+  },
+  {
+   "date": "2026-04-14",
+   "slotId": "junior-ward",
+   "doctorId": "j-ziyad"
+  },
+  {
+   "date": "2026-04-14",
+   "slotId": "junior-er",
+   "doctorId": "j-humaid"
+  },
+  {
+   "date": "2026-04-15",
+   "slotId": "consultant",
+   "doctorId": "c-subhi"
+  },
+  {
+   "date": "2026-04-15",
+   "slotId": "assistant-consultant",
+   "doctorId": "ac-humam"
+  },
+  {
+   "date": "2026-04-15",
+   "slotId": "senior",
+   "doctorId": "s-rawshan"
+  },
+  {
+   "date": "2026-04-15",
+   "slotId": "junior-ward",
+   "doctorId": "j-fawwaz"
+  },
+  {
+   "date": "2026-04-15",
+   "slotId": "junior-er",
+   "doctorId": "j-hamdan"
+  },
+  {
+   "date": "2026-04-16",
+   "slotId": "consultant",
+   "doctorId": "c-gharbi"
+  },
+  {
+   "date": "2026-04-16",
+   "slotId": "assistant-consultant",
+   "doctorId": "ac-adham"
+  },
+  {
+   "date": "2026-04-16",
+   "slotId": "senior",
+   "doctorId": "s-farhana"
+  },
+  {
+   "date": "2026-04-16",
+   "slotId": "junior-ward",
+   "doctorId": "j-irfan"
+  },
+  {
+   "date": "2026-04-16",
+   "slotId": "junior-er",
+   "doctorId": "j-f-gharbi"
+  },
+  {
+   "date": "2026-04-17",
+   "slotId": "consultant",
+   "doctorId": "c-ziyad"
+  },
+  {
+   "date": "2026-04-17",
+   "slotId": "assistant-consultant",
+   "doctorId": "ac-hazim"
+  },
+  {
+   "date": "2026-04-17",
+   "slotId": "senior",
+   "doctorId": "s-naji"
+  },
+  {
+   "date": "2026-04-17",
+   "slotId": "junior-ward",
+   "doctorId": "j-humaid"
+  },
+  {
+   "date": "2026-04-17",
+   "slotId": "junior-er",
+   "doctorId": "j-suhayl"
+  },
+  {
+   "date": "2026-04-18",
+   "slotId": "consultant",
+   "doctorId": "c-ziyad"
+  },
+  {
+   "date": "2026-04-18",
+   "slotId": "assistant-consultant",
+   "doctorId": "ac-hathal"
+  },
+  {
+   "date": "2026-04-18",
+   "slotId": "senior",
+   "doctorId": "s-muath"
+  },
+  {
+   "date": "2026-04-18",
+   "slotId": "junior-ward",
+   "doctorId": "j-al-dufayr"
+  },
+  {
+   "date": "2026-04-18",
+   "slotId": "junior-er",
+   "doctorId": "j-al-munif"
+  },
+  {
+   "date": "2026-04-19",
+   "slotId": "consultant",
+   "doctorId": "c-dalia"
+  },
+  {
+   "date": "2026-04-19",
+   "slotId": "assistant-consultant",
+   "doctorId": "ac-a-kareem"
+  },
+  {
+   "date": "2026-04-19",
+   "slotId": "senior",
+   "doctorId": "s-masarra"
+  },
+  {
+   "date": "2026-04-19",
+   "slotId": "junior-ward",
+   "doctorId": "j-nawra"
+  },
+  {
+   "date": "2026-04-19",
+   "slotId": "junior-er",
+   "doctorId": "j-ziyad"
+  },
+  {
+   "date": "2026-04-20",
+   "slotId": "consultant",
+   "doctorId": "c-fawzi"
+  },
+  {
+   "date": "2026-04-20",
+   "slotId": "assistant-consultant",
+   "doctorId": "ac-humam"
+  },
+  {
+   "date": "2026-04-20",
+   "slotId": "senior",
+   "doctorId": "s-farhana"
+  },
+  {
+   "date": "2026-04-20",
+   "slotId": "junior-ward",
+   "doctorId": "j-suhayl"
+  },
+  {
+   "date": "2026-04-20",
+   "slotId": "junior-er",
+   "doctorId": "j-maysoon"
+  },
+  {
+   "date": "2026-04-21",
+   "slotId": "consultant",
+   "doctorId": "c-wajeeh"
+  },
+  {
+   "date": "2026-04-21",
+   "slotId": "assistant-consultant",
+   "doctorId": "ac-hathal"
+  },
+  {
+   "date": "2026-04-21",
+   "slotId": "senior",
+   "doctorId": "s-naji"
+  },
+  {
+   "date": "2026-04-21",
+   "slotId": "junior-ward",
+   "doctorId": "j-shihab"
+  },
+  {
+   "date": "2026-04-21",
+   "slotId": "junior-er",
+   "doctorId": "j-nuwair"
+  },
+  {
+   "date": "2026-04-22",
+   "slotId": "consultant",
+   "doctorId": "c-gharbi"
+  },
+  {
+   "date": "2026-04-22",
+   "slotId": "assistant-consultant",
+   "doctorId": "ac-adham"
+  },
+  {
+   "date": "2026-04-22",
+   "slotId": "senior",
+   "doctorId": "s-fayez"
+  },
+  {
+   "date": "2026-04-22",
+   "slotId": "junior-ward",
+   "doctorId": "j-hamdan"
+  },
+  {
+   "date": "2026-04-22",
+   "slotId": "junior-er",
+   "doctorId": "j-fawwaz"
+  },
+  {
+   "date": "2026-04-23",
+   "slotId": "consultant",
+   "doctorId": "c-subhi"
+  },
+  {
+   "date": "2026-04-23",
+   "slotId": "assistant-consultant",
+   "doctorId": "ac-sibaq"
+  },
+  {
+   "date": "2026-04-23",
+   "slotId": "senior",
+   "doctorId": "s-rawshan"
+  },
+  {
+   "date": "2026-04-23",
+   "slotId": "junior-ward",
+   "doctorId": "j-ziyad"
+  },
+  {
+   "date": "2026-04-23",
+   "slotId": "junior-er",
+   "doctorId": "j-nawra"
+  },
+  {
+   "date": "2026-04-24",
+   "slotId": "consultant",
+   "doctorId": "c-hamdi"
+  },
+  {
+   "date": "2026-04-24",
+   "slotId": "assistant-consultant",
+   "doctorId": "ac-a-kareem"
+  },
+  {
+   "date": "2026-04-24",
+   "slotId": "senior",
+   "doctorId": "s-masarra"
+  },
+  {
+   "date": "2026-04-24",
+   "slotId": "junior-ward",
+   "doctorId": "j-al-dufayr"
+  },
+  {
+   "date": "2026-04-24",
+   "slotId": "junior-er",
+   "doctorId": "j-jumana"
+  },
+  {
+   "date": "2026-04-25",
+   "slotId": "consultant",
+   "doctorId": "c-hamdi"
+  },
+  {
+   "date": "2026-04-25",
+   "slotId": "assistant-consultant",
+   "doctorId": "ac-adham"
+  },
+  {
+   "date": "2026-04-25",
+   "slotId": "senior",
+   "doctorId": "s-muath"
+  },
+  {
+   "date": "2026-04-25",
+   "slotId": "junior-ward",
+   "doctorId": "j-maysoon"
+  },
+  {
+   "date": "2026-04-25",
+   "slotId": "junior-er",
+   "doctorId": "j-f-gharbi"
+  },
+  {
+   "date": "2026-04-26",
+   "slotId": "consultant",
+   "doctorId": "c-owaid"
+  },
+  {
+   "date": "2026-04-26",
+   "slotId": "assistant-consultant",
+   "doctorId": "ac-sibaq"
+  },
+  {
+   "date": "2026-04-26",
+   "slotId": "senior",
+   "doctorId": "s-farhana"
+  },
+  {
+   "date": "2026-04-26",
+   "slotId": "junior-ward",
+   "doctorId": "j-al-munif"
+  },
+  {
+   "date": "2026-04-26",
+   "slotId": "junior-er",
+   "doctorId": "j-shihab"
+  },
+  {
+   "date": "2026-04-27",
+   "slotId": "consultant",
+   "doctorId": "c-wajeeh"
+  },
+  {
+   "date": "2026-04-27",
+   "slotId": "assistant-consultant",
+   "doctorId": "ac-hazim"
+  },
+  {
+   "date": "2026-04-27",
+   "slotId": "senior",
+   "doctorId": "s-masarra"
+  },
+  {
+   "date": "2026-04-27",
+   "slotId": "junior-ward",
+   "doctorId": "j-nuwair"
+  },
+  {
+   "date": "2026-04-27",
+   "slotId": "junior-er",
+   "doctorId": "j-ziyad"
+  },
+  {
+   "date": "2026-04-28",
+   "slotId": "consultant",
+   "doctorId": "c-subhi"
+  },
+  {
+   "date": "2026-04-28",
+   "slotId": "assistant-consultant",
+   "doctorId": "ac-a-kareem"
+  },
+  {
+   "date": "2026-04-28",
+   "slotId": "senior",
+   "doctorId": "s-muath"
+  },
+  {
+   "date": "2026-04-28",
+   "slotId": "junior-ward",
+   "doctorId": "j-irfan"
+  },
+  {
+   "date": "2026-04-28",
+   "slotId": "junior-er",
+   "doctorId": "j-humaid"
+  },
+  {
+   "date": "2026-04-29",
+   "slotId": "consultant",
+   "doctorId": "c-dalia"
+  },
+  {
+   "date": "2026-04-29",
+   "slotId": "assistant-consultant",
+   "doctorId": "ac-sibaq"
+  },
+  {
+   "date": "2026-04-29",
+   "slotId": "senior",
+   "doctorId": "s-fayez"
+  },
+  {
+   "date": "2026-04-29",
+   "slotId": "junior-ward",
+   "doctorId": "j-al-dufayr"
+  },
+  {
+   "date": "2026-04-29",
+   "slotId": "junior-er",
+   "doctorId": "j-nawra"
+  },
+  {
+   "date": "2026-04-30",
+   "slotId": "consultant",
+   "doctorId": "c-owaid"
+  },
+  {
+   "date": "2026-04-30",
+   "slotId": "assistant-consultant",
+   "doctorId": "ac-hathal"
+  },
+  {
+   "date": "2026-04-30",
+   "slotId": "senior",
+   "doctorId": "s-naji"
+  },
+  {
+   "date": "2026-04-30",
+   "slotId": "junior-ward",
+   "doctorId": "j-nuwair"
+  },
+  {
+   "date": "2026-04-30",
+   "slotId": "junior-er",
+   "doctorId": "j-shihab"
+  },
+  {
+   "date": "2026-05-01",
+   "slotId": "consultant",
+   "doctorId": "c-gharbi"
+  },
+  {
+   "date": "2026-05-01",
+   "slotId": "assistant-consultant",
+   "doctorId": "ac-hazim"
+  },
+  {
+   "date": "2026-05-01",
+   "slotId": "senior",
+   "doctorId": "s-masarra"
+  },
+  {
+   "date": "2026-05-01",
+   "slotId": "junior-ward",
+   "doctorId": "j-fawwaz"
+  },
+  {
+   "date": "2026-05-01",
+   "slotId": "junior-er",
+   "doctorId": "j-suhayl"
+  },
+  {
+   "date": "2026-05-02",
+   "slotId": "consultant",
+   "doctorId": "c-gharbi"
+  },
+  {
+   "date": "2026-05-02",
+   "slotId": "assistant-consultant",
+   "doctorId": "ac-adham"
+  },
+  {
+   "date": "2026-05-02",
+   "slotId": "senior",
+   "doctorId": "s-farhana"
+  },
+  {
+   "date": "2026-05-02",
+   "slotId": "junior-ward",
+   "doctorId": "j-ziyad"
+  },
+  {
+   "date": "2026-05-02",
+   "slotId": "junior-er",
+   "doctorId": "j-jumana"
+  },
+  {
+   "date": "2026-05-03",
+   "slotId": "consultant",
+   "doctorId": "c-hamdi"
+  },
+  {
+   "date": "2026-05-03",
+   "slotId": "assistant-consultant",
+   "doctorId": "ac-sibaq"
+  },
+  {
+   "date": "2026-05-03",
+   "slotId": "senior",
+   "doctorId": "s-muath"
+  },
+  {
+   "date": "2026-05-03",
+   "slotId": "junior-ward",
+   "doctorId": "j-irfan"
+  },
+  {
+   "date": "2026-05-03",
+   "slotId": "junior-er",
+   "doctorId": "j-nawra"
+  },
+  {
+   "date": "2026-05-04",
+   "slotId": "consultant",
+   "doctorId": "c-owaid"
+  },
+  {
+   "date": "2026-05-04",
+   "slotId": "assistant-consultant",
+   "doctorId": "ac-humam"
+  },
+  {
+   "date": "2026-05-04",
+   "slotId": "senior",
+   "doctorId": "s-masarra"
+  },
+  {
+   "date": "2026-05-04",
+   "slotId": "junior-ward",
+   "doctorId": "j-maysoon"
+  },
+  {
+   "date": "2026-05-04",
+   "slotId": "junior-er",
+   "doctorId": "j-al-munif"
+  },
+  {
+   "date": "2026-05-05",
+   "slotId": "consultant",
+   "doctorId": "c-dalia"
+  },
+  {
+   "date": "2026-05-05",
+   "slotId": "assistant-consultant",
+   "doctorId": "ac-a-kareem"
+  },
+  {
+   "date": "2026-05-05",
+   "slotId": "senior",
+   "doctorId": "s-farhana"
+  },
+  {
+   "date": "2026-05-05",
+   "slotId": "junior-ward",
+   "doctorId": "j-nuwair"
+  },
+  {
+   "date": "2026-05-05",
+   "slotId": "junior-er",
+   "doctorId": "j-fawwaz"
+  },
+  {
+   "date": "2026-05-06",
+   "slotId": "consultant",
+   "doctorId": "c-subhi"
+  },
+  {
+   "date": "2026-05-06",
+   "slotId": "assistant-consultant",
+   "doctorId": "ac-adham"
+  },
+  {
+   "date": "2026-05-06",
+   "slotId": "senior",
+   "doctorId": "s-fayez"
+  },
+  {
+   "date": "2026-05-06",
+   "slotId": "junior-ward",
+   "doctorId": "j-hamdan"
+  },
+  {
+   "date": "2026-05-06",
+   "slotId": "junior-er",
+   "doctorId": "j-jumana"
+  },
+  {
+   "date": "2026-05-07",
+   "slotId": "consultant",
+   "doctorId": "c-owaid"
+  },
+  {
+   "date": "2026-05-07",
+   "slotId": "assistant-consultant",
+   "doctorId": "ac-hathal"
+  },
+  {
+   "date": "2026-05-07",
+   "slotId": "senior",
+   "doctorId": "s-rawshan"
+  },
+  {
+   "date": "2026-05-07",
+   "slotId": "junior-ward",
+   "doctorId": "j-suhayl"
+  },
+  {
+   "date": "2026-05-07",
+   "slotId": "junior-er",
+   "doctorId": "j-al-dufayr"
+  },
+  {
+   "date": "2026-05-08",
+   "slotId": "consultant",
+   "doctorId": "c-wajeeh"
+  },
+  {
+   "date": "2026-05-08",
+   "slotId": "assistant-consultant",
+   "doctorId": "ac-a-kareem"
+  },
+  {
+   "date": "2026-05-08",
+   "slotId": "senior",
+   "doctorId": "s-naji"
+  },
+  {
+   "date": "2026-05-08",
+   "slotId": "junior-ward",
+   "doctorId": "j-nuwair"
+  },
+  {
+   "date": "2026-05-08",
+   "slotId": "junior-er",
+   "doctorId": "j-humaid"
+  },
+  {
+   "date": "2026-05-09",
+   "slotId": "consultant",
+   "doctorId": "c-wajeeh"
+  },
+  {
+   "date": "2026-05-09",
+   "slotId": "assistant-consultant",
+   "doctorId": "ac-sibaq"
+  },
+  {
+   "date": "2026-05-09",
+   "slotId": "senior",
+   "doctorId": "s-fayez"
+  },
+  {
+   "date": "2026-05-09",
+   "slotId": "junior-ward",
+   "doctorId": "j-hamdan"
+  },
+  {
+   "date": "2026-05-09",
+   "slotId": "junior-er",
+   "doctorId": "j-jumana"
+  },
+  {
+   "date": "2026-05-10",
+   "slotId": "consultant",
+   "doctorId": "c-hamdi"
+  },
+  {
+   "date": "2026-05-10",
+   "slotId": "assistant-consultant",
+   "doctorId": "ac-humam"
+  },
+  {
+   "date": "2026-05-10",
+   "slotId": "senior",
+   "doctorId": "s-farhana"
+  },
+  {
+   "date": "2026-05-10",
+   "slotId": "junior-ward",
+   "doctorId": "j-f-gharbi"
+  },
+  {
+   "date": "2026-05-10",
+   "slotId": "junior-er",
+   "doctorId": "j-ziyad"
+  },
+  {
+   "date": "2026-05-11",
+   "slotId": "consultant",
+   "doctorId": "c-gharbi"
+  },
+  {
+   "date": "2026-05-11",
+   "slotId": "assistant-consultant",
+   "doctorId": "ac-adham"
+  },
+  {
+   "date": "2026-05-11",
+   "slotId": "senior",
+   "doctorId": "s-naji"
+  },
+  {
+   "date": "2026-05-11",
+   "slotId": "junior-ward",
+   "doctorId": "j-maysoon"
+  },
+  {
+   "date": "2026-05-11",
+   "slotId": "junior-er",
+   "doctorId": "j-shihab"
+  },
+  {
+   "date": "2026-05-12",
+   "slotId": "consultant",
+   "doctorId": "c-owaid"
+  },
+  {
+   "date": "2026-05-12",
+   "slotId": "assistant-consultant",
+   "doctorId": "ac-hathal"
+  },
+  {
+   "date": "2026-05-12",
+   "slotId": "senior",
+   "doctorId": "s-masarra"
+  },
+  {
+   "date": "2026-05-12",
+   "slotId": "junior-ward",
+   "doctorId": "j-humaid"
+  },
+  {
+   "date": "2026-05-12",
+   "slotId": "junior-er",
+   "doctorId": "j-nuwair"
+  },
+  {
+   "date": "2026-05-13",
+   "slotId": "consultant",
+   "doctorId": "c-wajeeh"
+  },
+  {
+   "date": "2026-05-13",
+   "slotId": "assistant-consultant",
+   "doctorId": "ac-hazim"
+  },
+  {
+   "date": "2026-05-13",
+   "slotId": "senior",
+   "doctorId": "s-fayez"
+  },
+  {
+   "date": "2026-05-13",
+   "slotId": "junior-ward",
+   "doctorId": "j-jumana"
+  },
+  {
+   "date": "2026-05-13",
+   "slotId": "junior-er",
+   "doctorId": "j-hamdan"
+  },
+  {
+   "date": "2026-05-14",
+   "slotId": "consultant",
+   "doctorId": "c-subhi"
+  },
+  {
+   "date": "2026-05-14",
+   "slotId": "assistant-consultant",
+   "doctorId": "ac-sibaq"
+  },
+  {
+   "date": "2026-05-14",
+   "slotId": "senior",
+   "doctorId": "s-farhana"
+  },
+  {
+   "date": "2026-05-14",
+   "slotId": "junior-ward",
+   "doctorId": "j-f-gharbi"
+  },
+  {
+   "date": "2026-05-14",
+   "slotId": "junior-er",
+   "doctorId": "j-al-munif"
+  },
+  {
+   "date": "2026-05-15",
+   "slotId": "consultant",
+   "doctorId": "c-dalia"
+  },
+  {
+   "date": "2026-05-15",
+   "slotId": "assistant-consultant",
+   "doctorId": "ac-humam"
+  },
+  {
+   "date": "2026-05-15",
+   "slotId": "senior",
+   "doctorId": "s-muath"
+  },
+  {
+   "date": "2026-05-15",
+   "slotId": "junior-ward",
+   "doctorId": "j-shihab"
+  },
+  {
+   "date": "2026-05-15",
+   "slotId": "junior-er",
+   "doctorId": "j-maysoon"
+  },
+  {
+   "date": "2026-05-16",
+   "slotId": "consultant",
+   "doctorId": "c-dalia"
+  },
+  {
+   "date": "2026-05-16",
+   "slotId": "assistant-consultant",
+   "doctorId": "ac-hathal"
+  },
+  {
+   "date": "2026-05-16",
+   "slotId": "senior",
+   "doctorId": "s-masarra"
+  },
+  {
+   "date": "2026-05-16",
+   "slotId": "junior-ward",
+   "doctorId": "j-nawra"
+  },
+  {
+   "date": "2026-05-16",
+   "slotId": "junior-er",
+   "doctorId": "j-irfan"
+  },
+  {
+   "date": "2026-05-17",
+   "slotId": "consultant",
+   "doctorId": "c-hamdi"
+  },
+  {
+   "date": "2026-05-17",
+   "slotId": "assistant-consultant",
+   "doctorId": "ac-adham"
+  },
+  {
+   "date": "2026-05-17",
+   "slotId": "senior",
+   "doctorId": "s-fayez"
+  },
+  {
+   "date": "2026-05-17",
+   "slotId": "junior-ward",
+   "doctorId": "j-f-gharbi"
+  },
+  {
+   "date": "2026-05-17",
+   "slotId": "junior-er",
+   "doctorId": "j-suhayl"
+  },
+  {
+   "date": "2026-05-18",
+   "slotId": "consultant",
+   "doctorId": "c-subhi"
+  },
+  {
+   "date": "2026-05-18",
+   "slotId": "assistant-consultant",
+   "doctorId": "ac-humam"
+  },
+  {
+   "date": "2026-05-18",
+   "slotId": "senior",
+   "doctorId": "s-farhana"
+  },
+  {
+   "date": "2026-05-18",
+   "slotId": "junior-ward",
+   "doctorId": "j-humaid"
+  },
+  {
+   "date": "2026-05-18",
+   "slotId": "junior-er",
+   "doctorId": "j-nuwair"
+  },
+  {
+   "date": "2026-05-19",
+   "slotId": "consultant",
+   "doctorId": "c-owaid"
+  },
+  {
+   "date": "2026-05-19",
+   "slotId": "assistant-consultant",
+   "doctorId": "ac-sibaq"
+  },
+  {
+   "date": "2026-05-19",
+   "slotId": "senior",
+   "doctorId": "s-naji"
+  },
+  {
+   "date": "2026-05-19",
+   "slotId": "junior-ward",
+   "doctorId": "j-ziyad"
+  },
+  {
+   "date": "2026-05-19",
+   "slotId": "junior-er",
+   "doctorId": "j-fawwaz"
+  },
+  {
+   "date": "2026-05-20",
+   "slotId": "consultant",
+   "doctorId": "c-dalia"
+  },
+  {
+   "date": "2026-05-20",
+   "slotId": "assistant-consultant",
+   "doctorId": "ac-a-kareem"
+  },
+  {
+   "date": "2026-05-20",
+   "slotId": "senior",
+   "doctorId": "s-muath"
+  },
+  {
+   "date": "2026-05-20",
+   "slotId": "junior-ward",
+   "doctorId": "j-suhayl"
+  },
+  {
+   "date": "2026-05-20",
+   "slotId": "junior-er",
+   "doctorId": "j-shihab"
+  },
+  {
+   "date": "2026-05-21",
+   "slotId": "consultant",
+   "doctorId": "c-ziyad"
+  },
+  {
+   "date": "2026-05-21",
+   "slotId": "assistant-consultant",
+   "doctorId": "ac-hazim"
+  },
+  {
+   "date": "2026-05-21",
+   "slotId": "senior",
+   "doctorId": "s-fayez"
+  },
+  {
+   "date": "2026-05-21",
+   "slotId": "junior-ward",
+   "doctorId": "j-nuwair"
+  },
+  {
+   "date": "2026-05-21",
+   "slotId": "junior-er",
+   "doctorId": "j-humaid"
+  },
+  {
+   "date": "2026-05-22",
+   "slotId": "consultant",
+   "doctorId": "c-fawzi"
+  },
+  {
+   "date": "2026-05-22",
+   "slotId": "assistant-consultant",
+   "doctorId": "ac-hathal"
+  },
+  {
+   "date": "2026-05-22",
+   "slotId": "senior",
+   "doctorId": "s-naji"
+  },
+  {
+   "date": "2026-05-22",
+   "slotId": "junior-ward",
+   "doctorId": "j-al-munif"
+  },
+  {
+   "date": "2026-05-22",
+   "slotId": "junior-er",
+   "doctorId": "j-ziyad"
+  },
+  {
+   "date": "2026-05-23",
+   "slotId": "consultant",
+   "doctorId": "c-dahban"
+  },
+  {
+   "date": "2026-05-23",
+   "slotId": "assistant-consultant",
+   "doctorId": "ac-humam"
+  },
+  {
+   "date": "2026-05-23",
+   "slotId": "senior",
+   "doctorId": "s-muath"
+  },
+  {
+   "date": "2026-05-23",
+   "slotId": "junior-ward",
+   "doctorId": "j-fawwaz"
+  },
+  {
+   "date": "2026-05-23",
+   "slotId": "junior-er",
+   "doctorId": "j-hamdan"
+  },
+  {
+   "date": "2026-05-24",
+   "slotId": "consultant",
+   "doctorId": "c-ziyad"
+  },
+  {
+   "date": "2026-05-24",
+   "slotId": "assistant-consultant",
+   "doctorId": "ac-sibaq"
+  },
+  {
+   "date": "2026-05-24",
+   "slotId": "senior",
+   "doctorId": "s-rawshan"
+  },
+  {
+   "date": "2026-05-24",
+   "slotId": "junior-ward",
+   "doctorId": "j-suhayl"
+  },
+  {
+   "date": "2026-05-24",
+   "slotId": "junior-er",
+   "doctorId": "j-humaid"
+  },
+  {
+   "date": "2026-05-25",
+   "slotId": "consultant",
+   "doctorId": "c-fawzi"
+  },
+  {
+   "date": "2026-05-25",
+   "slotId": "assistant-consultant",
+   "doctorId": "ac-hazim"
+  },
+  {
+   "date": "2026-05-25",
+   "slotId": "senior",
+   "doctorId": "s-masarra"
+  },
+  {
+   "date": "2026-05-25",
+   "slotId": "junior-ward",
+   "doctorId": "j-irfan"
+  },
+  {
+   "date": "2026-05-25",
+   "slotId": "junior-er",
+   "doctorId": "j-nawra"
+  },
+  {
+   "date": "2026-05-26",
+   "slotId": "consultant",
+   "doctorId": "c-dahban"
+  },
+  {
+   "date": "2026-05-26",
+   "slotId": "assistant-consultant",
+   "doctorId": "ac-a-kareem"
+  },
+  {
+   "date": "2026-05-26",
+   "slotId": "senior",
+   "doctorId": "s-muath"
+  },
+  {
+   "date": "2026-05-26",
+   "slotId": "junior-ward",
+   "doctorId": "j-maysoon"
+  },
+  {
+   "date": "2026-05-26",
+   "slotId": "junior-er",
+   "doctorId": "j-al-tarfah"
+  },
+  {
+   "date": "2026-05-27",
+   "slotId": "consultant",
+   "doctorId": "c-ziyad"
+  },
+  {
+   "date": "2026-05-27",
+   "slotId": "assistant-consultant",
+   "doctorId": "ac-hathal"
+  },
+  {
+   "date": "2026-05-27",
+   "slotId": "senior",
+   "doctorId": "s-naji"
+  },
+  {
+   "date": "2026-05-27",
+   "slotId": "junior-ward",
+   "doctorId": "j-shihab"
+  },
+  {
+   "date": "2026-05-27",
+   "slotId": "junior-er",
+   "doctorId": "j-al-munif"
+  },
+  {
+   "date": "2026-05-28",
+   "slotId": "consultant",
+   "doctorId": "c-fawzi"
+  },
+  {
+   "date": "2026-05-28",
+   "slotId": "assistant-consultant",
+   "doctorId": "ac-hazim"
+  },
+  {
+   "date": "2026-05-28",
+   "slotId": "senior",
+   "doctorId": "s-rawshan"
+  },
+  {
+   "date": "2026-05-28",
+   "slotId": "junior-ward",
+   "doctorId": "j-nawra"
+  },
+  {
+   "date": "2026-05-28",
+   "slotId": "junior-er",
+   "doctorId": "j-irfan"
+  },
+  {
+   "date": "2026-05-29",
+   "slotId": "consultant",
+   "doctorId": "c-dahban"
+  },
+  {
+   "date": "2026-05-29",
+   "slotId": "assistant-consultant",
+   "doctorId": "ac-a-kareem"
+  },
+  {
+   "date": "2026-05-29",
+   "slotId": "senior",
+   "doctorId": "s-muath"
+  },
+  {
+   "date": "2026-05-29",
+   "slotId": "junior-ward",
+   "doctorId": "j-al-tarfah"
+  },
+  {
+   "date": "2026-05-29",
+   "slotId": "junior-er",
+   "doctorId": "j-maysoon"
+  },
+  {
+   "date": "2026-05-30",
+   "slotId": "consultant",
+   "doctorId": "c-ziyad"
+  },
+  {
+   "date": "2026-05-30",
+   "slotId": "assistant-consultant",
+   "doctorId": "ac-hathal"
+  },
+  {
+   "date": "2026-05-30",
+   "slotId": "senior",
+   "doctorId": "s-masarra"
+  },
+  {
+   "date": "2026-05-30",
+   "slotId": "junior-ward",
+   "doctorId": "j-al-munif"
+  },
+  {
+   "date": "2026-05-30",
+   "slotId": "junior-er",
+   "doctorId": "j-shihab"
+  },
+  {
+   "date": "2026-05-31",
+   "slotId": "consultant",
+   "doctorId": "c-fawzi"
+  },
+  {
+   "date": "2026-05-31",
+   "slotId": "assistant-consultant",
+   "doctorId": "ac-hazim"
+  },
+  {
+   "date": "2026-05-31",
+   "slotId": "senior",
+   "doctorId": "s-naji"
+  },
+  {
+   "date": "2026-05-31",
+   "slotId": "junior-ward",
+   "doctorId": "j-irfan"
+  },
+  {
+   "date": "2026-05-31",
+   "slotId": "junior-er",
+   "doctorId": "j-nawra"
+  },
+  {
+   "date": "2026-06-01",
+   "slotId": "consultant",
+   "doctorId": "c-dahban"
+  },
+  {
+   "date": "2026-06-01",
+   "slotId": "assistant-consultant",
+   "doctorId": "ac-a-kareem"
+  },
+  {
+   "date": "2026-06-01",
+   "slotId": "senior",
+   "doctorId": "s-rawshan"
+  },
+  {
+   "date": "2026-06-01",
+   "slotId": "junior-ward",
+   "doctorId": "j-al-tarfah"
+  },
+  {
+   "date": "2026-06-01",
+   "slotId": "junior-er",
+   "doctorId": "j-maysoon"
+  },
+  {
+   "date": "2026-06-02",
+   "slotId": "consultant",
+   "doctorId": "c-wajeeh"
+  },
+  {
+   "date": "2026-06-02",
+   "slotId": "assistant-consultant",
+   "doctorId": "ac-hathal"
+  },
+  {
+   "date": "2026-06-02",
+   "slotId": "senior",
+   "doctorId": "s-masarra"
+  },
+  {
+   "date": "2026-06-02",
+   "slotId": "junior-ward",
+   "doctorId": "j-jumana"
+  },
+  {
+   "date": "2026-06-02",
+   "slotId": "junior-er",
+   "doctorId": "j-al-munif"
+  },
+  {
+   "date": "2026-06-03",
+   "slotId": "consultant",
+   "doctorId": "c-ziyad"
+  },
+  {
+   "date": "2026-06-03",
+   "slotId": "assistant-consultant",
+   "doctorId": "ac-sibaq"
+  },
+  {
+   "date": "2026-06-03",
+   "slotId": "senior",
+   "doctorId": "s-fayez"
+  },
+  {
+   "date": "2026-06-03",
+   "slotId": "junior-ward",
+   "doctorId": "j-hamdan"
+  },
+  {
+   "date": "2026-06-03",
+   "slotId": "junior-er",
+   "doctorId": "j-shihab"
+  },
+  {
+   "date": "2026-06-04",
+   "slotId": "consultant",
+   "doctorId": "c-fawzi"
+  },
+  {
+   "date": "2026-06-04",
+   "slotId": "assistant-consultant",
+   "doctorId": "ac-humam"
+  },
+  {
+   "date": "2026-06-04",
+   "slotId": "senior",
+   "doctorId": "s-farhana"
+  },
+  {
+   "date": "2026-06-04",
+   "slotId": "junior-ward",
+   "doctorId": "j-f-gharbi"
+  },
+  {
+   "date": "2026-06-04",
+   "slotId": "junior-er",
+   "doctorId": "j-ziyad"
+  },
+  {
+   "date": "2026-06-05",
+   "slotId": "consultant",
+   "doctorId": "c-owaid"
+  },
+  {
+   "date": "2026-06-05",
+   "slotId": "assistant-consultant",
+   "doctorId": "ac-hazim"
+  },
+  {
+   "date": "2026-06-05",
+   "slotId": "senior",
+   "doctorId": "s-masarra"
+  },
+  {
+   "date": "2026-06-05",
+   "slotId": "junior-ward",
+   "doctorId": "j-suhayl"
+  },
+  {
+   "date": "2026-06-05",
+   "slotId": "junior-er",
+   "doctorId": "j-nawra"
+  },
+  {
+   "date": "2026-06-06",
+   "slotId": "consultant",
+   "doctorId": "c-owaid"
+  },
+  {
+   "date": "2026-06-06",
+   "slotId": "assistant-consultant",
+   "doctorId": "ac-sibaq"
+  },
+  {
+   "date": "2026-06-06",
+   "slotId": "senior",
+   "doctorId": "s-naji"
+  },
+  {
+   "date": "2026-06-06",
+   "slotId": "junior-ward",
+   "doctorId": "j-jumana"
+  },
+  {
+   "date": "2026-06-06",
+   "slotId": "junior-er",
+   "doctorId": "j-al-munif"
+  },
+  {
+   "date": "2026-06-07",
+   "slotId": "consultant",
+   "doctorId": "c-hamdi"
+  },
+  {
+   "date": "2026-06-07",
+   "slotId": "assistant-consultant",
+   "doctorId": "ac-humam"
+  },
+  {
+   "date": "2026-06-07",
+   "slotId": "senior",
+   "doctorId": "s-muath"
+  },
+  {
+   "date": "2026-06-07",
+   "slotId": "junior-ward",
+   "doctorId": "j-humaid"
+  },
+  {
+   "date": "2026-06-07",
+   "slotId": "junior-er",
+   "doctorId": "j-nuwair"
+  },
+  {
+   "date": "2026-06-08",
+   "slotId": "consultant",
+   "doctorId": "c-dahban"
+  },
+  {
+   "date": "2026-06-08",
+   "slotId": "assistant-consultant",
+   "doctorId": "ac-a-kareem"
+  },
+  {
+   "date": "2026-06-08",
+   "slotId": "senior",
+   "doctorId": "s-masarra"
+  },
+  {
+   "date": "2026-06-08",
+   "slotId": "junior-ward",
+   "doctorId": "j-ziyad"
+  },
+  {
+   "date": "2026-06-08",
+   "slotId": "junior-er",
+   "doctorId": "j-nawra"
+  },
+  {
+   "date": "2026-06-09",
+   "slotId": "consultant",
+   "doctorId": "c-fawzi"
+  },
+  {
+   "date": "2026-06-09",
+   "slotId": "assistant-consultant",
+   "doctorId": "ac-hazim"
+  },
+  {
+   "date": "2026-06-09",
+   "slotId": "senior",
+   "doctorId": "s-naji"
+  },
+  {
+   "date": "2026-06-09",
+   "slotId": "junior-ward",
+   "doctorId": "j-shihab"
+  },
+  {
+   "date": "2026-06-09",
+   "slotId": "junior-er",
+   "doctorId": "j-suhayl"
+  },
+  {
+   "date": "2026-06-10",
+   "slotId": "consultant",
+   "doctorId": "c-gharbi"
+  },
+  {
+   "date": "2026-06-10",
+   "slotId": "assistant-consultant",
+   "doctorId": "ac-adham"
+  },
+  {
+   "date": "2026-06-10",
+   "slotId": "senior",
+   "doctorId": "s-muath"
+  },
+  {
+   "date": "2026-06-10",
+   "slotId": "junior-ward",
+   "doctorId": "j-f-gharbi"
+  },
+  {
+   "date": "2026-06-10",
+   "slotId": "junior-er",
+   "doctorId": "j-nuwair"
+  },
+  {
+   "date": "2026-06-11",
+   "slotId": "consultant",
+   "doctorId": "c-ziyad"
+  },
+  {
+   "date": "2026-06-11",
+   "slotId": "assistant-consultant",
+   "doctorId": "ac-a-kareem"
+  },
+  {
+   "date": "2026-06-11",
+   "slotId": "senior",
+   "doctorId": "s-masarra"
+  },
+  {
+   "date": "2026-06-11",
+   "slotId": "junior-ward",
+   "doctorId": "j-maysoon"
+  },
+  {
+   "date": "2026-06-11",
+   "slotId": "junior-er",
+   "doctorId": "j-irfan"
+  },
+  {
+   "date": "2026-06-12",
+   "slotId": "consultant",
+   "doctorId": "c-wajeeh"
+  },
+  {
+   "date": "2026-06-12",
+   "slotId": "assistant-consultant",
+   "doctorId": "ac-hathal"
+  },
+  {
+   "date": "2026-06-12",
+   "slotId": "senior",
+   "doctorId": "s-fayez"
+  },
+  {
+   "date": "2026-06-12",
+   "slotId": "junior-ward",
+   "doctorId": "j-hamdan"
+  },
+  {
+   "date": "2026-06-12",
+   "slotId": "junior-er",
+   "doctorId": "j-al-munif"
+  },
+  {
+   "date": "2026-06-13",
+   "slotId": "consultant",
+   "doctorId": "c-wajeeh"
+  },
+  {
+   "date": "2026-06-13",
+   "slotId": "assistant-consultant",
+   "doctorId": "ac-humam"
+  },
+  {
+   "date": "2026-06-13",
+   "slotId": "senior",
+   "doctorId": "s-masarra"
+  },
+  {
+   "date": "2026-06-13",
+   "slotId": "junior-ward",
+   "doctorId": "j-humaid"
+  },
+  {
+   "date": "2026-06-13",
+   "slotId": "junior-er",
+   "doctorId": "j-shihab"
+  },
+  {
+   "date": "2026-06-14",
+   "slotId": "consultant",
+   "doctorId": "c-dalia"
+  },
+  {
+   "date": "2026-06-14",
+   "slotId": "assistant-consultant",
+   "doctorId": "ac-sibaq"
+  },
+  {
+   "date": "2026-06-14",
+   "slotId": "senior",
+   "doctorId": "s-muath"
+  },
+  {
+   "date": "2026-06-14",
+   "slotId": "junior-ward",
+   "doctorId": "j-f-gharbi"
+  },
+  {
+   "date": "2026-06-14",
+   "slotId": "junior-er",
+   "doctorId": "j-fawwaz"
+  },
+  {
+   "date": "2026-06-15",
+   "slotId": "consultant",
+   "doctorId": "c-owaid"
+  },
+  {
+   "date": "2026-06-15",
+   "slotId": "assistant-consultant",
+   "doctorId": "ac-hathal"
+  },
+  {
+   "date": "2026-06-15",
+   "slotId": "senior",
+   "doctorId": "s-farhana"
+  },
+  {
+   "date": "2026-06-15",
+   "slotId": "junior-ward",
+   "doctorId": "j-maysoon"
+  },
+  {
+   "date": "2026-06-15",
+   "slotId": "junior-er",
+   "doctorId": "j-suhayl"
+  },
+  {
+   "date": "2026-06-16",
+   "slotId": "consultant",
+   "doctorId": "c-dahban"
+  },
+  {
+   "date": "2026-06-16",
+   "slotId": "assistant-consultant",
+   "doctorId": "ac-hazim"
+  },
+  {
+   "date": "2026-06-16",
+   "slotId": "senior",
+   "doctorId": "s-masarra"
+  },
+  {
+   "date": "2026-06-16",
+   "slotId": "junior-ward",
+   "doctorId": "j-nawra"
+  },
+  {
+   "date": "2026-06-16",
+   "slotId": "junior-er",
+   "doctorId": "j-irfan"
+  },
+  {
+   "date": "2026-06-17",
+   "slotId": "consultant",
+   "doctorId": "c-fawzi"
+  },
+  {
+   "date": "2026-06-17",
+   "slotId": "assistant-consultant",
+   "doctorId": "ac-humam"
+  },
+  {
+   "date": "2026-06-17",
+   "slotId": "senior",
+   "doctorId": "s-naji"
+  },
+  {
+   "date": "2026-06-17",
+   "slotId": "junior-ward",
+   "doctorId": "j-shihab"
+  },
+  {
+   "date": "2026-06-17",
+   "slotId": "junior-er",
+   "doctorId": "j-al-munif"
+  },
+  {
+   "date": "2026-06-18",
+   "slotId": "consultant",
+   "doctorId": "c-wajeeh"
+  },
+  {
+   "date": "2026-06-18",
+   "slotId": "assistant-consultant",
+   "doctorId": "ac-sibaq"
+  },
+  {
+   "date": "2026-06-18",
+   "slotId": "senior",
+   "doctorId": "s-fayez"
+  },
+  {
+   "date": "2026-06-18",
+   "slotId": "junior-ward",
+   "doctorId": "j-hamdan"
+  },
+  {
+   "date": "2026-06-18",
+   "slotId": "junior-er",
+   "doctorId": "j-jumana"
+  },
+  {
+   "date": "2026-06-19",
+   "slotId": "consultant",
+   "doctorId": "c-gharbi"
+  },
+  {
+   "date": "2026-06-19",
+   "slotId": "assistant-consultant",
+   "doctorId": "ac-a-kareem"
+  },
+  {
+   "date": "2026-06-19",
+   "slotId": "senior",
+   "doctorId": "s-muath"
+  },
+  {
+   "date": "2026-06-19",
+   "slotId": "junior-ward",
+   "doctorId": "j-fawwaz"
+  },
+  {
+   "date": "2026-06-19",
+   "slotId": "junior-er",
+   "doctorId": "j-nawra"
+  },
+  {
+   "date": "2026-06-20",
+   "slotId": "consultant",
+   "doctorId": "c-gharbi"
+  },
+  {
+   "date": "2026-06-20",
+   "slotId": "assistant-consultant",
+   "doctorId": "ac-adham"
+  },
+  {
+   "date": "2026-06-20",
+   "slotId": "senior",
+   "doctorId": "s-naji"
+  },
+  {
+   "date": "2026-06-20",
+   "slotId": "junior-ward",
+   "doctorId": "j-nuwair"
+  },
+  {
+   "date": "2026-06-20",
+   "slotId": "junior-er",
+   "doctorId": "j-humaid"
+  },
+  {
+   "date": "2026-06-21",
+   "slotId": "consultant",
+   "doctorId": "c-dalia"
+  },
+  {
+   "date": "2026-06-21",
+   "slotId": "assistant-consultant",
+   "doctorId": "ac-rabia"
+  },
+  {
+   "date": "2026-06-21",
+   "slotId": "senior",
+   "doctorId": "s-rawshan"
+  },
+  {
+   "date": "2026-06-21",
+   "slotId": "junior-ward",
+   "doctorId": "j-irfan"
+  },
+  {
+   "date": "2026-06-21",
+   "slotId": "junior-er",
+   "doctorId": "j-ziyad"
+  },
+  {
+   "date": "2026-06-22",
+   "slotId": "consultant",
+   "doctorId": "c-fawzi"
+  },
+  {
+   "date": "2026-06-22",
+   "slotId": "assistant-consultant",
+   "doctorId": "ac-hathal"
+  },
+  {
+   "date": "2026-06-22",
+   "slotId": "senior",
+   "doctorId": "s-farhana"
+  },
+  {
+   "date": "2026-06-22",
+   "slotId": "junior-ward",
+   "doctorId": "j-shihab"
+  },
+  {
+   "date": "2026-06-22",
+   "slotId": "junior-er",
+   "doctorId": "j-fawwaz"
+  },
+  {
+   "date": "2026-06-23",
+   "slotId": "consultant",
+   "doctorId": "c-ziyad"
+  },
+  {
+   "date": "2026-06-23",
+   "slotId": "assistant-consultant",
+   "doctorId": "ac-sibaq"
+  },
+  {
+   "date": "2026-06-23",
+   "slotId": "senior",
+   "doctorId": "s-naji"
+  },
+  {
+   "date": "2026-06-23",
+   "slotId": "junior-ward",
+   "doctorId": "j-maysoon"
+  },
+  {
+   "date": "2026-06-23",
+   "slotId": "junior-er",
+   "doctorId": "j-humaid"
+  },
+  {
+   "date": "2026-06-24",
+   "slotId": "consultant",
+   "doctorId": "c-gharbi"
+  },
+  {
+   "date": "2026-06-24",
+   "slotId": "assistant-consultant",
+   "doctorId": "ac-adham"
+  },
+  {
+   "date": "2026-06-24",
+   "slotId": "senior",
+   "doctorId": "s-fayez"
+  },
+  {
+   "date": "2026-06-24",
+   "slotId": "junior-ward",
+   "doctorId": "j-jumana"
+  },
+  {
+   "date": "2026-06-24",
+   "slotId": "junior-er",
+   "doctorId": "j-hamdan"
+  },
+  {
+   "date": "2026-06-25",
+   "slotId": "consultant",
+   "doctorId": "c-dalia"
+  },
+  {
+   "date": "2026-06-25",
+   "slotId": "assistant-consultant",
+   "doctorId": "ac-hazim"
+  },
+  {
+   "date": "2026-06-25",
+   "slotId": "senior",
+   "doctorId": "s-rawshan"
+  },
+  {
+   "date": "2026-06-25",
+   "slotId": "junior-ward",
+   "doctorId": "j-nuwair"
+  },
+  {
+   "date": "2026-06-25",
+   "slotId": "junior-er",
+   "doctorId": "j-fawwaz"
+  },
+  {
+   "date": "2026-06-26",
+   "slotId": "consultant",
+   "doctorId": "c-hamdi"
+  },
+  {
+   "date": "2026-06-26",
+   "slotId": "assistant-consultant",
+   "doctorId": "ac-rabia"
+  },
+  {
+   "date": "2026-06-26",
+   "slotId": "senior",
+   "doctorId": "s-farhana"
+  },
+  {
+   "date": "2026-06-26",
+   "slotId": "junior-ward",
+   "doctorId": "j-ziyad"
+  },
+  {
+   "date": "2026-06-26",
+   "slotId": "junior-er",
+   "doctorId": "j-irfan"
+  },
+  {
+   "date": "2026-06-27",
+   "slotId": "consultant",
+   "doctorId": "c-hamdi"
+  },
+  {
+   "date": "2026-06-27",
+   "slotId": "assistant-consultant",
+   "doctorId": "ac-hathal"
+  },
+  {
+   "date": "2026-06-27",
+   "slotId": "senior",
+   "doctorId": "s-muath"
+  },
+  {
+   "date": "2026-06-27",
+   "slotId": "junior-ward",
+   "doctorId": "j-suhayl"
+  },
+  {
+   "date": "2026-06-27",
+   "slotId": "junior-er",
+   "doctorId": "j-maysoon"
+  },
+  {
+   "date": "2026-06-28",
+   "slotId": "consultant",
+   "doctorId": "c-ziyad"
+  },
+  {
+   "date": "2026-06-28",
+   "slotId": "assistant-consultant",
+   "doctorId": "ac-sadeem"
+  },
+  {
+   "date": "2026-06-28",
+   "slotId": "senior",
+   "doctorId": "s-naji"
+  },
+  {
+   "date": "2026-06-28",
+   "slotId": "junior-ward",
+   "doctorId": "j-hamdan"
+  },
+  {
+   "date": "2026-06-28",
+   "slotId": "junior-er",
+   "doctorId": "j-jumana"
+  },
+  {
+   "date": "2026-06-29",
+   "slotId": "consultant",
+   "doctorId": "c-owaid"
+  },
+  {
+   "date": "2026-06-29",
+   "slotId": "assistant-consultant",
+   "doctorId": "ac-adham"
+  },
+  {
+   "date": "2026-06-29",
+   "slotId": "senior",
+   "doctorId": "s-rawshan"
+  },
+  {
+   "date": "2026-06-29",
+   "slotId": "junior-ward",
+   "doctorId": "j-ziyad"
+  },
+  {
+   "date": "2026-06-29",
+   "slotId": "junior-er",
+   "doctorId": "j-nuwair"
+  },
+  {
+   "date": "2026-06-30",
+   "slotId": "consultant",
+   "doctorId": "c-dalia"
+  },
+  {
+   "date": "2026-06-30",
+   "slotId": "assistant-consultant",
+   "doctorId": "ac-rabia"
+  },
+  {
+   "date": "2026-06-30",
+   "slotId": "senior",
+   "doctorId": "s-muath"
+  },
+  {
+   "date": "2026-06-30",
+   "slotId": "junior-ward",
+   "doctorId": "j-irfan"
+  },
+  {
+   "date": "2026-06-30",
+   "slotId": "junior-er",
+   "doctorId": "j-fawwaz"
+  }
+ ]
+}

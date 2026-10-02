@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-__HOST_SCRIPT_SHA256__'; worker-src evenrota-core:; connect-src evenrota-core:">
+<title>Evenrota core</title>
+</head>
+<body>
+<script>
+// The Evenrota core's host page (plan 204): never shown. It owns the engine
+// workers, answers Swift's calls with JSON text, and reports every policy
+// violation and resource it sees to Swift's scheme log.
+//   - Kinds that solve (generate, whatWouldItTake) get a fresh worker each,
+//     terminated afterwards; a spare is created and warmed ahead of time.
+//   - Every other kind shares one long-lived utility worker.
+(() => {
+  'use strict';
+  const CORE = 'evenrota-core://core/core.js';
+  const SOLVES = new Set(['generate', 'whatWouldItTake']);
+  const post = (m) => window.webkit.messageHandlers.evenrota.postMessage(m);
+  const pending = new Map(); // id -> { worker, solve, resolve }
+  let utility = null;
+  let spare = null;
+
+  const reply = (resolve, message) => resolve(JSON.stringify(message));
+
+  function spawn() {
+    const worker = new Worker(CORE, { type: 'module' });
+    worker.onmessage = (event) => {
+      const m = event.data;
+      if (m && m.type === 'csp') { post(m); return; }
+      const p = pending.get(m.id);
+      if (!p) return; // cancelled: nobody is waiting
+      pending.delete(m.id);
+      if (p.solve) retire(worker);
+      reply(p.resolve, m);
+    };
+    worker.onerror = (event) => {
+      event.preventDefault();
+      fail(worker, event.message || 'The engine worker failed to load or crashed.');
+    };
+    worker.onmessageerror = () => fail(worker, 'The engine worker sent a message that could not be read.');
+    return worker;
+  }
+
+  function fail(worker, error) {
+    for (const [id, p] of pending) {
+      if (p.worker !== worker) continue;
+      pending.delete(id);
+      reply(p.resolve, { id, ok: false, code: 'worker', error });
+    }
+    worker.terminate();
+    if (worker === utility) utility = null;
+    if (worker === spare) spare = null;
+  }
+
+  // A solve worker is used once. Its replacement is warmed now, so the next
+  // solve does not wait for the WebAssembly to load.
+  function retire(worker) {
+    worker.terminate();
+    if (!spare) {
+      spare = spawn();
+      spare.postMessage({ id: 0, kind: 'warmup', payload: 'null' });
+    }
+  }
+
+  window.core = {
+    /** One request (CoreRequest as JSON text); resolves with CoreReply as JSON text. */
+    call(requestText) {
+      const req = JSON.parse(requestText);
+      return new Promise((resolve) => {
+        let worker;
+        let solve = false;
+        if (req.kind === 'warmup') {
+          worker = spare ??= spawn();
+        } else if (SOLVES.has(req.kind)) {
+          worker = spare ?? spawn();
+          spare = null;
+          solve = true;
+        } else {
+          worker = utility ??= spawn();
+        }
+        pending.set(req.id, { worker, solve, resolve });
+        worker.postMessage(req);
+      });
+    },
+    /** Cancels the given request ids (every solve when ids is null). Solve workers are terminated. */
+    cancel(ids) {
+      let cancelled = 0;
+      for (const [id, p] of [...pending]) {
+        if (ids ? !ids.includes(id) : !p.solve) continue;
+        pending.delete(id);
+        if (p.solve) retire(p.worker);
+        reply(p.resolve, { id, ok: false, code: 'cancelled', error: 'cancelled' });
+        cancelled += 1;
+      }
+      return cancelled;
+    },
+    /** How many workers are alive, for tests: [solving, spare, utility]. */
+    workers() {
+      const solving = new Set([...pending.values()].filter((p) => p.solve).map((p) => p.worker)).size;
+      return [solving, spare ? 1 : 0, utility ? 1 : 0];
+    },
+  };
+
+  document.addEventListener('securitypolicyviolation', (e) => post({ type: 'csp', uri: e.blockedURI, directive: e.violatedDirective, from: 'page' }));
+  try {
+    new PerformanceObserver((list) => { for (const e of list.getEntries()) post({ type: 'resource', uri: e.name }); })
+      .observe({ type: 'resource', buffered: true });
+  } catch (e) {
+    post({ type: 'log', message: 'no PerformanceObserver: ' + e });
+  }
+  post({ type: 'ready', secure: window.isSecureContext, origin: location.origin });
+})();
+</script>
+</body>
+</html>
