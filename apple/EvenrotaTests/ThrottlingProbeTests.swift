@@ -10,7 +10,7 @@ final class ThrottlingProbeTests: XCTestCase {
         guard ProcessInfo.processInfo.environment["EVENROTA_PROBE"] == "1" else {
             throw XCTSkip("the throttling probe runs only with apple/scripts/test.sh --probe")
         }
-        let rounds = Int(ProcessInfo.processInfo.environment["EVENROTA_PROBE_ROUNDS"] ?? "") ?? 5
+        let rounds = Int(ProcessInfo.processInfo.environment["EVENROTA_PROBE_ROUNDS"] ?? "") ?? 10
         let placements: [(String, EngineWebView.Placement)] = [
             ("detached", .detached),
             ("keyWindow alpha 0", .keyWindow(alpha: 0)),
@@ -35,9 +35,11 @@ final class ThrottlingProbeTests: XCTestCase {
         }
         var summary: [[String: Any]] = []
         for (index, (name, _)) in placements.enumerated() {
-            let sorted = times[index].sorted()
-            summary.append(["placement": name, "inWindow": inWindow[index], "ms": times[index],
-                            "median": sorted[sorted.count / 2], "min": sorted.first ?? 0, "max": sorted.last ?? 0])
+            // The first solve of each engine is reported apart: it includes first-use costs, not placement.
+            let later = Array(times[index].dropFirst()).sorted()
+            let median = later.count % 2 == 1 ? later[later.count / 2] : (later[later.count / 2 - 1] + later[later.count / 2]) / 2
+            summary.append(["placement": name, "inWindow": inWindow[index], "ms": times[index], "first": times[index].first ?? 0,
+                            "median": median, "min": later.first ?? 0, "max": later.last ?? 0])
         }
         TestResults.record("throttling-probe", ["rounds": rounds, "placements": summary])
     }

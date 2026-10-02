@@ -19,8 +19,10 @@ actor EngineHost {
         case named(String)
     }
 
-    /// Where the web view is kept; chosen by plan 204's throttling probe.
-    static let defaultPlacement: EngineWebView.Placement = .detached
+    /// Where the web view is kept. Plan 204's throttling probe (10 seeded solves per
+    /// placement on the iPhone SE, iOS 26 and 27) gave the key window at alpha 0 the
+    /// lowest median on both and no outlier after the first solve; see plans/reports/204.md.
+    static let defaultPlacement: EngineWebView.Placement = .keyWindow(alpha: 0)
 
     private let web: EngineWebView
     private var nextId = 1
