@@ -331,3 +331,17 @@ Entries 22–26 are the owner questions of brief §3.3, asked together on 2026-1
 - **Decision:** option A. Retake `token-snapshot.json` after step 4. The Done criterion is amended to: "every step 1 key keeps its value, and the only added keys are `--color-backdrop` and `--color-print-paper`, `--color-print-ink` and `--color-print-rule`".
 - **Verification:** the planner diffs the old and new snapshots at spot-check, and accepts nothing beyond those four additions.
 - **Affected plans:** 201.
+
+## 34. Plan 201's third STOP: randomly coloured badges can fail 4.5:1 (planner decision)
+
+- **Date:** 2026-10-02
+- **Evidence:** the full e2e run at `473a5c4` failed axe once in light mode on Home: `color-contrast`, 1 target.
+  - The builder reproduced it 1 time in 30. The target is the department card's initials badge (`HomePage.tsx:252-258`): white bold 14 px text on `oklch(0.55 0.11 h)`, where `h` is `doctorHue(dept.id)`, and the sample department gets a random id on every run.
+  - A sweep of all 360 hues found 17 below 4.5:1 (hues 181–202, worst 4.47:1).
+  - The defect is on `phase-2` today. The earlier axe passes drew safe hues.
+- **Decision:** fix it inside plan 201 (option A). The scope is extended to `src/pages/HomePage.tsx`, `src/components/doctorColor.ts`, `src/components/OnCallToday.tsx`, `src/features/rota/RotaGrid.tsx` and their tests.
+  1. **Tokens:** the lightness and chroma of every per-doctor or per-department `oklch()` colour move into `design/tokens.json`, under `identity` (for example `identity.badge` `{ l: 0.53, c: 0.11 }` and `identity.chip` `{ l: 0.64, c: 0.13 }`, values as each use requires). They are generated into `tokens.generated.ts`, and into `Tokens.swift` for Apple.
+  2. **Badge:** `oklch(0.53 0.11 h)`. The builder's sweep gives a worst case of 4.84:1 for white text.
+  3. **Every colour that carries text:** a vitest sweep of all 360 hues asserts at least 4.5:1 against the text colour actually used. This covers the Home badge, plus the rota grid chip and "On call today" if they carry text; if they don't, record why they are exempt. Decorative dots that carry no text and are `aria-hidden` are exempt from text contrast; say so in the test. Their lightness is fixed by the sweep, never by an e2e sample.
+  4. **No test narrowing:** the e2e must not be made deterministic by pinning the department id to a safe hue. Its random sampling stays, and the 360-hue unit test is what guarantees the result.
+- **Affected plans:** 201. The token snapshot is unaffected unless a CSS variable changes; any change must be additive or explained.
