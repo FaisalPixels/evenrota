@@ -1,12 +1,13 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { genericPreset, saudiScfhsPreset } from '@rota/engine';
 import { localDate } from '../../lib/month';
-import { newDepartmentRecord } from '../../state/factory';
+import { newDepartmentRecord, sampleDepartmentRecord } from '../../state/factory';
 import type { DepartmentRecord } from '../../state/types';
 import type { OpDeps } from './ops';
 import type { SessionDraft } from './ops';
 import { webOpDeps } from './opDeps';
 import {
+  readable,
   completeSetup,
   ensureFirstMonth,
   setFirstMonth,
@@ -708,4 +709,23 @@ describe('gate c: today-dependent operations in New York and Riyadh', () => {
       expect(currentAttachment(dept, 'r', webOpDeps.today())!.consultantId).toBe(c.current);
     });
   }
+});
+
+describe('readable and sampleDepartmentRecord', () => {
+  it('readable swaps known doctor ids for names and leaves unknown ids', () => {
+    const names = new Map([['dr-r', 'د. رنا ٣']]);
+    expect(readable('Resident "dr-r" has overlapping Attachments.', names)).toBe('Resident "د. رنا ٣" has overlapping Attachments.');
+    expect(readable('An Attachment for "dr-r" names an unknown consultant "ghost".', names)).toBe('An Attachment for "د. رنا ٣" names an unknown consultant "ghost".');
+    expect(readable('Resident "ghost" has overlapping Attachments.', names)).toBe('Resident "ghost" has overlapping Attachments.');
+    expect(readable('Duplicate doctor id "dr-r".', names)).toBe('Duplicate doctor id "dr-r".');
+  });
+
+  it('sampleDepartmentRecord takes a fresh department id from deps every time', () => {
+    const deps = fakeDeps();
+    const a = sampleDepartmentRecord(deps);
+    const b = sampleDepartmentRecord(deps);
+    expect([a.department.id, b.department.id]).toEqual(['id-1', 'id-2']);
+    expect(a).toMatchObject({ presetId: 'generic', setupComplete: true, firstMonth: '2026-04' });
+    expect(a.department.doctors).not.toBe(b.department.doctors);
+  });
 });

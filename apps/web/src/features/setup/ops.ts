@@ -635,3 +635,18 @@ export function skipOpeningBalance(record: DepartmentRecord, _input: Record<stri
 export function completeSetup(record: DepartmentRecord, _input: Record<string, never>, _deps: OpDeps): DepartmentRecord {
   return { ...record, setupComplete: true };
 }
+
+// ── Set-up checks ────────────────────────────────────────────────────────
+
+/**
+ * The engine's Attachment messages quote doctor ids. Where the id belongs to
+ * a doctor in the department, show the name instead; genuinely unknown ids
+ * stay as ids, and id-duplicate messages keep the id (the id is the point).
+ */
+export function readable(problem: string, names: Map<string, string>): string {
+  return problem
+    .replace(/Resident "([^"]+)"/g, (match, id: string) => (names.has(id) ? `Resident "${names.get(id)}"` : match))
+    .replace(/An Attachment for "([^"]+)"/g, (match, id: string) =>
+      names.has(id) ? `An Attachment for "${names.get(id)}"` : match,
+    );
+}

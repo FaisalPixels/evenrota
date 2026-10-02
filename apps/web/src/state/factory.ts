@@ -5,6 +5,7 @@
  */
 import { genericPreset, saudiScfhsPreset } from '@rota/engine';
 import type { MonthKey } from '@rota/engine';
+import { sampleDepartment } from '../engine/sample';
 import { SCHEMA_VERSION } from './types';
 import type { AppState, DepartmentRecord, LeaveEntitlement, MonthRecord } from './types';
 
@@ -65,6 +66,25 @@ export function newDepartmentRecord(name: string, presetId: 'saudi-scfhs' | 'gen
     presetId,
     ...defaultDepartmentRecordFields(name),
     leaveEntitlements: presetLeaveEntitlements(presetId),
+  };
+}
+
+/**
+ * The department used for demos and, via the "Try a sample department"
+ * button, as the seed every later plan's E2E tests start from (see
+ * apps/web/e2e/helpers/seed.ts). Built from sampleDepartment() (the same
+ * fully-staffed department the Diagnostics self-test uses) rather than a
+ * Preset, since it is already fully set up.
+ */
+export function sampleDepartmentRecord(deps: { newId(): string }): DepartmentRecord {
+  // A fresh id every time: trying the sample twice must give two independent departments.
+  const department = { ...sampleDepartment(), id: deps.newId() };
+  return {
+    department,
+    presetId: 'generic',
+    ...defaultDepartmentRecordFields(department.name),
+    setupComplete: true,
+    firstMonth: '2026-04',
   };
 }
 

@@ -4,8 +4,8 @@ import { useNavigate } from 'react-router';
 import { ArrowRight, Building2, CalendarDays, Check, Plus, Scale, ShieldCheck, SlidersHorizontal, Sparkles, Trash2 } from 'lucide-react';
 import { t } from '../i18n';
 import { currentMonth } from '../lib/month';
-import { sampleDepartment } from '../engine/sample';
-import { defaultDepartmentRecordFields } from '../state/factory';
+import { sampleDepartmentRecord } from '../state/factory';
+import { webOpDeps } from '../features/setup/opDeps';
 import { useAppStore } from '../state/store';
 import type { DepartmentRecord } from '../state/types';
 import { Badge, Button, Card, Dialog, EmptyState, Field, Select } from '../ui';
@@ -24,25 +24,6 @@ function presetLabel(presetId: string): string {
   return presetId;
 }
 
-/**
- * The department used for demos and, via the "Try a sample department"
- * button, as the seed every later plan's E2E tests start from (see
- * apps/web/e2e/helpers/seed.ts). Built from sampleDepartment() (the same
- * fully-staffed department the Diagnostics self-test uses) rather than a
- * Preset, since it is already fully set up.
- */
-function sampleDepartmentRecord(): DepartmentRecord {
-  // A fresh id every time: trying the sample twice must give two independent departments.
-  const department = { ...sampleDepartment(), id: crypto.randomUUID() };
-  return {
-    department,
-    presetId: 'generic',
-    ...defaultDepartmentRecordFields(department.name),
-    setupComplete: true,
-    firstMonth: '2026-04',
-  };
-}
-
 export function HomePage() {
   const navigate = useNavigate();
   const state = useAppStore((s) => s.state);
@@ -58,7 +39,7 @@ export function HomePage() {
   const activeRecord = state.departments.find((r) => r.department.id === state.activeDepartmentId);
 
   function trySample() {
-    addDepartment(sampleDepartmentRecord());
+    addDepartment(sampleDepartmentRecord(webOpDeps));
     navigate('/rota/2026-04');
   }
 
