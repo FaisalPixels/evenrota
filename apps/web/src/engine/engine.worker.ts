@@ -1,6 +1,6 @@
 /// <reference lib="webworker" />
 import { createHighsSolver, generate, validateRota, whatWouldItTake, slotCandidates } from '@rota/engine';
-import wasmUrl from 'highs/runtime?url';
+import wasmUrl from '@rota/highs-wasm/runtime?url';
 import type { EngineRequest, EngineResponse } from './protocol';
 import { warmSolver } from './warmSolver';
 

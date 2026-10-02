@@ -76,7 +76,7 @@ HiGHS runs synchronously, so run `generate` inside a **Web Worker**, or the page
 
 ```ts
 import { createHighsSolver, generate } from '@rota/engine';
-import wasmUrl from 'highs/runtime?url'; // Vite
+import wasmUrl from '@rota/highs-wasm/runtime?url'; // Vite
 
 const solver = createHighsSolver({ locateFile: () => wasmUrl });
 const result = await generate(input, solver);

@@ -1,0 +1,22 @@
+{
+  "name": "@rota/highs-wasm",
+  "version": "1.15.3-cutpool.1",
+  "private": true,
+  "description": "HiGHS 1.15.1 compiled to WebAssembly by highs-js 1.15.3, with the duplicate-cut hash fix (plan 204a).",
+  "license": "MIT",
+  "type": "module",
+  "types": "./types.d.ts",
+  "exports": {
+    ".": {
+      "types": "./types.d.ts",
+      "default": "./wasm/highs.mjs"
+    },
+    "./runtime": "./wasm/highs.wasm"
+  },
+  "scripts": {
+    "measure": "tsx scripts/measure.mts"
+  },
+  "devDependencies": {
+    "highs": "1.15.3"
+  }
+}

@@ -193,18 +193,29 @@ const BRAND_ICON_PATTERNS: RegExp[] = [/^design\/generated\/apple\/AppIcon\.appi
 const ICON_CHECKSUM_FILES = ['design/generated/apple/AppIcon.appiconset/CHECKSUMS.txt', 'apps/web/public/CHECKSUMS.txt'];
 
 /**
- * The two kinds of checksum record, kept apart so that one kind can never
- * vouch for the other's files: vendored fonts by file name, brand icons by
- * full path.
+ * The patched HiGHS WebAssembly (plan 204a): exactly one path, skippable only
+ * while its bytes match the one `highs.wasm` line of the CHECKSUMS.txt beside
+ * it. Recorded by full path in its own map, so no font or icon record can
+ * vouch for it, and it can vouch for nothing else.
+ */
+const HIGHS_WASM_PATH = 'packages/highs-wasm/wasm/highs.wasm';
+const HIGHS_WASM_CHECKSUM_FILE = 'packages/highs-wasm/wasm/CHECKSUMS.txt';
+
+/**
+ * The three kinds of checksum record, kept apart so that one kind can never
+ * vouch for another's files: vendored fonts by file name, brand icons and the
+ * HiGHS WebAssembly by full path.
  */
 export interface RecordedChecksums {
   fonts: Map<string, string>;
   icons: Map<string, string>;
+  wasm: Map<string, string>;
 }
 
 export function binaryPolicy(path: string, buffer: Buffer, recordedChecksums: RecordedChecksums): 'skip' | 'flag' {
   const hash = createHash('sha256').update(buffer).digest('hex');
   if (BRAND_ICON_PATTERNS.some((pattern) => pattern.test(path))) return recordedChecksums.icons.get(path) === hash ? 'skip' : 'flag';
+  if (path === HIGHS_WASM_PATH) return recordedChecksums.wasm.get(path) === hash ? 'skip' : 'flag';
   if (!VENDORED_FONT_PATTERNS.some((pattern) => pattern.test(path))) return 'flag';
   const base = path.split('/').pop()!;
   return recordedChecksums.fonts.get(base) === hash ? 'skip' : 'flag';
@@ -214,12 +225,12 @@ export function binaryPolicy(path: string, buffer: Buffer, recordedChecksums: Re
  * History blobs: `git rev-list --objects` names each blob by ONE of its
  * paths (the first seen), so a vendored font's bytes may arrive under any
  * of its copies' paths. A history blob is skipped only when its bytes match
- * a recorded vendored-font or brand-icon checksum exactly; anything else
- * binary is flagged.
+ * a recorded vendored-font, brand-icon or HiGHS WebAssembly checksum
+ * exactly; anything else binary is flagged.
  */
 export function historyBinaryPolicy(buffer: Buffer, recordedChecksums: RecordedChecksums): 'skip' | 'flag' {
   const hash = createHash('sha256').update(buffer).digest('hex');
-  return [...recordedChecksums.fonts.values(), ...recordedChecksums.icons.values()].includes(hash) ? 'skip' : 'flag';
+  return [...recordedChecksums.fonts.values(), ...recordedChecksums.icons.values(), ...recordedChecksums.wasm.values()].includes(hash) ? 'skip' : 'flag';
 }
 
 /**
@@ -267,9 +278,19 @@ export async function binaryText(buffer: Buffer): Promise<string> {
  * same format but are keyed by the icon's full path, in a separate map, so an
  * icon can match only the record beside it. A font record whose name holds a
  * `/` is ignored: it is not a file name, and must never name an icon's path.
+ * The HiGHS WebAssembly record (plan 204a) is read only from its own file and
+ * only for the name `highs.wasm`; any other line there vouches for nothing.
  */
 export function recordedFontChecksums(root: string): RecordedChecksums {
-  const checksums: RecordedChecksums = { fonts: new Map(), icons: new Map() };
+  const checksums: RecordedChecksums = { fonts: new Map(), icons: new Map(), wasm: new Map() };
+  try {
+    for (const line of readFileSync(join(root, HIGHS_WASM_CHECKSUM_FILE), 'utf8').split('\n')) {
+      const match = /^([0-9a-f]{64})\s\s(.+)$/.exec(line.trimEnd());
+      if (match && match[2] === 'highs.wasm') checksums.wasm.set(HIGHS_WASM_PATH, match[1]!);
+    }
+  } catch {
+    // no record: the wasm then re-flags
+  }
   for (const record of ICON_CHECKSUM_FILES) {
     let text: string;
     try {

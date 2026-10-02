@@ -1,0 +1,4 @@
+# The patched HiGHS WebAssembly (plan 204a); see ../README.md to rebuild and verify.
+# The privacy scan skips wasm/highs.wasm only while its bytes match.
+SHA-256:
+2cb79c5352537808c65dd5c99239bdb92d7edce237ea29e4eca34c35d3dfdd3c  highs.wasm
