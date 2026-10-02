@@ -28,10 +28,22 @@ export function serialiseBackup(state: AppState): string {
   return JSON.stringify({ app: 'rota', schemaVersion: SCHEMA_VERSION, exportedAt: new Date().toISOString(), state }, null, 2);
 }
 
-/** Parses a backup file's contents back into an AppState, filling any gaps left by an older schema. */
+/**
+ * Parses a backup file's contents back into an AppState, filling any gaps
+ * left by an older schema. A backup from a newer schema is refused (plan
+ * 205w): migrating it down would stamp it as this version and silently drop
+ * every field this build does not understand. Both the envelope's
+ * `schemaVersion` and the state's own are checked; either one, when
+ * present, must be a whole number.
+ */
 export function parseBackup(text: string): AppState {
-  const parsed = JSON.parse(text) as { app?: unknown; state?: unknown };
+  const parsed = JSON.parse(text) as { app?: unknown; schemaVersion?: unknown; state?: unknown };
   if (parsed.app !== 'rota') throw new Error(t('backup.invalid'));
+  const inner = typeof parsed.state === 'object' && parsed.state !== null ? (parsed.state as { schemaVersion?: unknown }) : {};
+  const versions = [parsed, inner].filter((v) => 'schemaVersion' in v).map((v) => v.schemaVersion);
+  if (versions.some((v) => !Number.isInteger(v))) throw new Error(t('backup.invalid'));
+  const stored = Math.max(...(versions as number[]));
+  if (stored > SCHEMA_VERSION) throw new Error(t('backup.versionTooNew', { stored, current: SCHEMA_VERSION }));
   return migrate(parsed.state);
 }
 
