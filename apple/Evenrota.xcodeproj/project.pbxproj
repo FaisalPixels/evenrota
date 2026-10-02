@@ -153,6 +153,7 @@
 				DFEBAD4D243BE49472AA2390,
 				D8D2479207B17192FD45CF0B,
 				AA5E10A662B766015031E6D9,
+				EF87FF2B45A9736F292D3FBA,
 			);
 			buildRules = (
 			);
@@ -256,6 +257,33 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXResourcesBuildPhase section */
+
+/* Begin PBXShellScriptBuildPhase section */
+		EF87FF2B45A9736F292D3FBA = {
+			isa = PBXShellScriptBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+				"$(PROJECT_DIR)/.build-out/core/host.html",
+				"$(PROJECT_DIR)/.build-out/core/core.js",
+				"$(PROJECT_DIR)/.build-out/core/highs.wasm",
+			);
+			name = "Copy the engine core";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+				"$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/core/host.html",
+				"$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/core/core.js",
+				"$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/core/highs.wasm",
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "# The engine core is a build product of apple/scripts/build-core.sh\n# (never committed). Copy it into the app bundle as core/.\nset -eu\nSRC=\"${PROJECT_DIR}/.build-out/core\"\nDEST=\"${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}/core\"\nfor f in host.html core.js highs.wasm; do\n  if [ ! -f \"$SRC/$f\" ]; then\n    echo \"error: $SRC/$f is missing. Run apple/scripts/build-core.sh first.\"\n    exit 1\n  fi\ndone\nmkdir -p \"$DEST\"\nfor f in host.html core.js highs.wasm; do\n  cp \"$SRC/$f\" \"$DEST/$f\"\ndone\n";
+		};
+/* End PBXShellScriptBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
 		2A710F8E3B776C5059A615DB = {

@@ -1,0 +1,96 @@
+/**
+ * The Evenrota core (plan 204): one ES module, run as a Web Worker inside the
+ * Apple app's hidden WKWebView (ADR 0002, option A). It exposes the engine
+ * unchanged, plus the web app's pure modules the Apple app reuses: the backup
+ * `migrate()` and the rota-import `parseRotaGrid`.
+ *
+ * Built by apple/scripts/build-core.sh (esbuild), never committed.
+ */
+/// <reference lib="webworker" />
+import {
+  checkDepartment,
+  createHighsSolver,
+  generate,
+  slotCandidates,
+  validateRota,
+  whatWouldItTake,
+  type Call,
+  type Department,
+  type GenerateInput,
+  type GenerateResult,
+  type ISODate,
+  type ValidateInput,
+} from '@rota/engine';
+import { warmSolver } from '../../apps/web/src/engine/warmSolver';
+import { parseRotaGrid } from '../../apps/web/src/import/rota/parse';
+import { migrate } from '../../apps/web/src/state/persistence';
+import { canonicalResult } from './canonical';
+import { CORE_KINDS, type CoreKind, type CoreReply, type CoreRequest } from './protocol';
+
+declare const self: DedicatedWorkerGlobalScope;
+
+// One solver per worker, loaded by 'warmup' and replaced if loading fails
+// (the web worker's own wrapper). highs.wasm is served next to this script.
+const solver = warmSolver(() => createHighsSolver({ locateFile: () => new URL('highs.wasm', self.location.href).href }));
+
+async function run(kind: CoreKind, input: unknown): Promise<unknown> {
+  switch (kind) {
+    case 'warmup':
+      await solver.warm();
+      return true;
+    case 'generate':
+      return generate(input as GenerateInput, solver);
+    case 'validateRota':
+      return validateRota(input as ValidateInput);
+    case 'whatWouldItTake': {
+      const { input: gen, current, date, slotId } = input as { input: GenerateInput; current: Call[]; date: ISODate; slotId: string };
+      return whatWouldItTake(gen, current, date, slotId, solver);
+    }
+    case 'slotCandidates': {
+      const { input: val, date, slotId } = input as { input: ValidateInput; date: ISODate; slotId: string };
+      return slotCandidates(val, date, slotId);
+    }
+    case 'checkDepartment':
+      return checkDepartment(input as Department);
+    case 'migrate':
+      return migrate(input);
+    case 'parseRotaGrid': {
+      const { grid, extraLines } = input as { grid: string[][]; extraLines?: { top: string[]; bottom: string[] } };
+      return parseRotaGrid(grid, extraLines);
+    }
+    case 'canonicalResult':
+      // Already text: returned as a JSON string so every reply has one shape.
+      return canonicalResult(input as GenerateResult);
+  }
+}
+
+self.onmessage = async (event: MessageEvent<CoreRequest>) => {
+  const { id, kind, payload } = event.data;
+  const t0 = performance.now();
+  let reply: CoreReply;
+  if (!(CORE_KINDS as readonly string[]).includes(kind)) {
+    reply = { id, ok: false, code: 'protocol', error: `Unknown request kind "${String(kind)}".` };
+  } else {
+    let input: unknown;
+    try {
+      input = JSON.parse(payload);
+    } catch (err) {
+      self.postMessage({ id, ok: false, code: 'protocol', error: `The request is not JSON: ${String(err)}` } satisfies CoreReply);
+      return;
+    }
+    try {
+      const result = await run(kind, input);
+      reply = { id, ok: true, result: JSON.stringify(result), ms: performance.now() - t0 };
+    } catch (err) {
+      reply = { id, ok: false, code: 'engine', error: err instanceof Error ? err.message : String(err) };
+    }
+  }
+  self.postMessage(reply);
+};
+
+// A policy violation inside the worker (a blocked fetch, say) is reported to
+// the host page, which forwards it to Swift's scheme log.
+self.addEventListener('securitypolicyviolation', (event) => {
+  const e = event as SecurityPolicyViolationEvent;
+  self.postMessage({ type: 'csp', uri: e.blockedURI, directive: e.violatedDirective, from: 'worker' });
+});
