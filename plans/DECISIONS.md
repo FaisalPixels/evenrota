@@ -264,3 +264,23 @@ Entries 22–26 are the owner questions of brief §3.3, asked together on 2026-1
   - **This Mac for Apple only.** The phase 3 spike and the Apple gates g–l run on this Mac, because only macOS runs Xcode simulators. Web work and web tests go to the cloud.
 - **Baseline taken locally on `phase-2` before this instruction:** typecheck 0; engine 52/52, web 588/588; `lint:rtl` 0; build 0 (main chunk 378.40 kB); `check:privacy` 0 hits (347 files); `--history` 0 hits; e2e 104/104.
 - **Affected:** `plans/EXECUTOR-PROMPT-P23.md` (gates e and f split between builder and planner), and every plan from 201.
+
+## 29. A private GitHub remote for cloud builders (owner decision; replaces "never push" for `phase-2`)
+
+- **Date:** 2026-10-01
+- **Question:** cloud agents need the code on GitHub (the agent tool's "remote" mode ran on this Mac). Should the project change its "never push" rule?
+- **Answer:** **Yes. Push to a private repository**, `FaisalPixels/evenrota`.
+  - Only `phase-2` and the `plan/2NN-*` branches are pushed.
+  - Not pushed: `main` and `legacy-local-first`, `phase-1`, and the tags.
+  - Git-ignored files are never pushed: the real files, `dmc-gs.names.local.ts`, and `rota-backup-*.json`.
+- **Before the first push:** `check:privacy -- --history` gave 0 hits over 331 commits, and `--ref phase-2` gave 0 hits. Author and committer metadata is the owner's own identity (exempt, DECISIONS §6).
+- **Email setting:** GitHub first refused the push under the owner's email-privacy setting. The owner turned off "Block command line pushes that expose my email". History was not rewritten, so every quoted SHA stays valid.
+- **Rule from now on:** before every push, the planner runs the full local `check:privacy -- --ref <branch>` and pushes only when it reports 0 hits. Nothing derived from the real files is ever committed.
+
+## 27, update (2026-10-02): the Xcode prerequisite is met
+
+- Xcode 27.0 (27A266a) is installed and its licence accepted.
+- The iOS 27.0 Simulator runtime (24A434) is installed.
+- The device types for iPhone SE (3rd generation), iPhone 17 Pro Max and the iPad Air are available.
+- **Plan 203 is unblocked.**
+- **Open for plan 204:** an iOS 26 runtime, to test at the minimum version (DECISIONS §24), is an extra download of about 8 GB.

@@ -91,5 +91,5 @@ Supervised by the planner, one builder at a time. Each builder works on `plan/NN
 |------|-------|------------|--------|
 | 201 | `design/tokens.json` drives the web; committed axe baseline | phase-1.3 | TODO |
 | 202 | The Evenrota identity: name, mark, wordmark, favicon, app icon art, export small print | 201 | TODO |
-| 203 | ADR 0002 and the Apple spike (options A, B, C); reviewer checkpoint 1; owner decides | 202, Xcode (DECISIONS §27) | BLOCKED (Xcode licence and iOS runtime) |
+| 203 | ADR 0002 and the Apple spike (options A, B, C); reviewer checkpoint 1; owner decides | 202, Xcode (DECISIONS §27) | TODO (Xcode ready, DECISIONS §27 update) |
 | 204–214 | Apple app: scaffold, storage and backups, setup, imports, scan import, inputs, editor (checkpoint 2), publish, exports, fairness and compare, acceptance (final checkpoint) | 203 | Written after ADR 0002 is decided |
