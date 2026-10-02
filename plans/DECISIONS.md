@@ -440,3 +440,10 @@ Entries 22–26 are the owner questions of brief §3.3, asked together on 2026-1
   - **The Apple plans** (206 setup part 1 with doctor import; 206b setup part 2) call those operations through the core. Swift collects input and never rebuilds department JSON itself.
   - **Table reading:** `import/table.ts`'s readers run in the core from bytes plus a file name, after a smoke test that ExcelJS loads in the core worker.
 - **Affected plans:** 206w (new), 206 and 206b (Apple), 207 onwards follow the same pattern.
+
+## 45. Plan 206w's STOP: the bundle budget (planner decision)
+
+- **Date:** 2026-10-02
+- **Evidence:** the main chunk is 379.13 → 382.39 kB (+3.26 kB raw, +0.67 kB gzip); the selectors chunk +1.11 kB (the sample department moved there). By source map: `ops.ts` +9.9 kB, `apply.ts` +0.6 kB, components −6.4 kB, `sample.ts` moved.
+- **Decision:** **accept.** The ±2 kB budget in plan 206w was the planner's own estimate. The growth is the structural cost of operations that both the web and the Apple core call (§44), and it is small at gzip. No lazy-route change: that would change behaviour.
+- **Follow-up:** plan 206x fixes the two pre-existing defects 206w found (the UTC "today" for the current Attachment; case-variant duplicate Units on import).
