@@ -24,9 +24,12 @@ extension XCTestCase {
     @MainActor func pick(_ name: String, in app: XCUIApplication) throws {
         // Always through Browse ▸ On My iPhone/iPad: Recents can list a stale
         // entry for a file an earlier run deleted and copied again.
+        // iPhone: Recents / Shared / Browse tabs. iPad: a sidebar of locations, no Browse tab.
         let browse = app.buttons["Browse"].firstMatch
-        XCTAssertTrue(browse.waitForExistence(timeout: 15), "the file picker")
-        if !browse.isSelected { browse.tap() }
+        let sidebarLocation = app.cells.matching(NSPredicate(format: "label BEGINSWITH 'On My'")).firstMatch
+        let picker = NSPredicate { _, _ in browse.exists || sidebarLocation.exists }
+        XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: picker, object: nil)], timeout: 15), .completed, "the file picker")
+        if browse.exists, !browse.isSelected { browse.tap() }
         let title = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'On My'")).firstMatch
         let inFolder = app.otherElements.matching(NSPredicate(format: "identifier CONTAINS 'Source: com.apple.FileProvider.LocalStorage'")).firstMatch
         if !inFolder.waitForExistence(timeout: 3) {
