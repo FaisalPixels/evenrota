@@ -18,7 +18,7 @@ describe('the app shell', () => {
     render(<RouterProvider router={router} />);
     const heading = await screen.findByRole('heading', { level: 2 });
     expect(heading.textContent).toBe('Home');
-    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Rota');
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Evenrota');
   });
 
   it('renders the Settings page heading at /settings', async () => {
@@ -26,7 +26,7 @@ describe('the app shell', () => {
     render(<RouterProvider router={router} />);
     const heading = await screen.findByRole('heading', { level: 2 });
     expect(heading.textContent).toBe('Settings');
-    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Rota');
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Evenrota');
   });
 
   it('blocks the app with a Reload banner when another tab saved a newer version (review finding 3)', async () => {

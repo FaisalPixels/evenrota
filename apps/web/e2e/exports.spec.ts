@@ -104,7 +104,7 @@ test.describe('exports', () => {
     expect(sawPair).toBe(true);
     const flat = JSON.stringify(sheet.getSheetValues());
     expect(flat).not.toMatch(/05000\d{6}/); // phone-free export
-    expect(flat).toContain('Exported from Rota. Changes made here are not seen by the app');
+    expect(flat).toContain('Exported from Evenrota. Changes made here are not seen by the app; edit the Rota in Evenrota and export again.');
   });
 
   test('the downloaded page file works offline with the network blocked', async ({ page, context }) => {

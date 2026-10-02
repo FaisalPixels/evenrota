@@ -54,7 +54,7 @@ describe('buildHtmlPage', () => {
     });
     const draft = buildHtmlPage(buildHtmlExportModel(unpublished, '2026-05', { includePhones: false }), FIXED_NOW);
     expect(draft).toContain('DRAFT — this is not the published Rota.');
-    expect(draft).toContain('Read-only copy generated 2026-05-04T09:30:00.000Z. Works offline.');
+    expect(draft).toContain('<footer>Read-only copy generated 2026-05-04T09:30:00.000Z. Works offline. Made with Evenrota.</footer>');
   });
 
   it('ships the Find-my-Calls search and the by-doctor index', () => {

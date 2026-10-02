@@ -12,7 +12,7 @@ describe('t', () => {
   });
 
   it('returns the string unchanged when no vars are given', () => {
-    expect(t('app.title')).toBe('Rota');
+    expect(t('app.tagline')).toBe('Fair on-call, made simple');
   });
 });
 

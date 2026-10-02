@@ -182,9 +182,20 @@ const CHECKSUM_FILES = [
   'apps/web/scripts/privacy/standard_fonts/checksums.txt',
 ];
 
+/**
+ * The brand icons that build-icons.mjs renders (plan 202): exactly these two
+ * patterns. Each is skippable only while its bytes match the CHECKSUMS.txt in
+ * its own directory, which is recorded by full path, never by base name.
+ */
+const BRAND_ICON_PATTERNS: RegExp[] = [/^design\/generated\/apple\/AppIcon\.appiconset\/[^/]+\.png$/, /^apps\/web\/public\/apple-touch-icon\.png$/];
+
+/** The checksum records the brand icon directories ship next to their bytes. */
+const ICON_CHECKSUM_FILES = ['design/generated/apple/AppIcon.appiconset/CHECKSUMS.txt', 'apps/web/public/CHECKSUMS.txt'];
+
 export function binaryPolicy(path: string, buffer: Buffer, recordedChecksums: Map<string, string>): 'skip' | 'flag' {
-  if (!VENDORED_FONT_PATTERNS.some((pattern) => pattern.test(path))) return 'flag';
   const hash = createHash('sha256').update(buffer).digest('hex');
+  if (BRAND_ICON_PATTERNS.some((pattern) => pattern.test(path))) return recordedChecksums.get(path) === hash ? 'skip' : 'flag';
+  if (!VENDORED_FONT_PATTERNS.some((pattern) => pattern.test(path))) return 'flag';
   const base = path.split('/').pop()!;
   return recordedChecksums.get(base) === hash ? 'skip' : 'flag';
 }
@@ -193,7 +204,8 @@ export function binaryPolicy(path: string, buffer: Buffer, recordedChecksums: Ma
  * History blobs: `git rev-list --objects` names each blob by ONE of its
  * paths (the first seen), so a vendored font's bytes may arrive under any
  * of its copies' paths. A history blob is skipped only when its bytes match
- * a recorded vendored-font checksum exactly; anything else binary is flagged.
+ * a recorded vendored-font or brand-icon checksum exactly; anything else
+ * binary is flagged.
  */
 export function historyBinaryPolicy(buffer: Buffer, recordedChecksums: Map<string, string>): 'skip' | 'flag' {
   const hash = createHash('sha256').update(buffer).digest('hex');
@@ -239,9 +251,27 @@ export async function binaryText(buffer: Buffer): Promise<string> {
   return '';
 }
 
-/** `<sha256>␣␣<file name>` lines, exactly as every vendored-font directory records them. */
+/**
+ * `<sha256>␣␣<file name>` lines, exactly as every vendored-font directory
+ * records them, keyed by file name. The brand icon records (plan 202) use the
+ * same format but are keyed by the icon's full path, so an icon can match only
+ * the record beside it.
+ */
 export function recordedFontChecksums(root: string): Map<string, string> {
   const checksums = new Map<string, string>();
+  for (const record of ICON_CHECKSUM_FILES) {
+    let text: string;
+    try {
+      text = readFileSync(join(root, record), 'utf8');
+    } catch {
+      continue; // no record: that directory's icons then re-flag
+    }
+    const dir = record.slice(0, record.lastIndexOf('/') + 1);
+    for (const line of text.split('\n')) {
+      const match = /^([0-9a-f]{64})\s\s(.+)$/.exec(line.trimEnd());
+      if (match) checksums.set(`${dir}${match[2]!}`, match[1]!);
+    }
+  }
   for (const record of CHECKSUM_FILES) {
     let text: string;
     try {

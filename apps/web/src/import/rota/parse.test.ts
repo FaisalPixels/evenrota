@@ -305,6 +305,40 @@ describe('parseRotaGrid', () => {
     ]);
   });
 
+  // Excel exports from before plan 202 end "Exported from Rota."; later ones
+  // name Evenrota. The importer reads both generations identically.
+  const OLD_FOOTER = 'Exported from Rota. Changes made here are not seen by the app; edit the Rota in Rota and export again.';
+  const NEW_FOOTER = 'Exported from Evenrota. Changes made here are not seen by the app; edit the Rota in Evenrota and export again.';
+  // The Excel export writes the signature label only when there are signatures.
+  const SIGNED = [
+    { name: 'Dr. A. B. Sample', title: 'Chairman' },
+    { name: 'C. D. Sample', title: 'Executive Director' },
+  ];
+  const exportedGrid = (footer: string, signatures: typeof SIGNED): Grid => [
+    ['Date', 'Day', 'Consultant', 'Junior Ward'],
+    ['46143', 'Fri', 'Dr. Cons One', 'Dr. Jun One'],
+    ['46144', 'Sat', 'Dr. Cons Two', 'Dr. Jun Two'],
+    [EMPTY, EMPTY, EMPTY, EMPTY],
+    ...(signatures.length > 0 ? [[SIGNATURES_LABEL, EMPTY, EMPTY, EMPTY]] : []),
+    ...signatures.map((s) => [s.name, s.title, EMPTY, EMPTY]),
+    [EMPTY, EMPTY, EMPTY, EMPTY],
+    [footer, EMPTY, EMPTY, EMPTY],
+  ];
+
+  it.each([
+    ['with', SIGNED],
+    ['without', []],
+  ] as const)('reads an export with the new Evenrota footer exactly as one with the old Rota footer, %s signatures', (_, signatures) => {
+    const before = parseRotaGrid(exportedGrid(OLD_FOOTER, [...signatures]));
+    const after = parseRotaGrid(exportedGrid(NEW_FOOTER, [...signatures]));
+    expect(after).toEqual(before);
+    expect(after.signatures).toEqual(signatures);
+    expect(after.rows.map((row) => [row.date, ...row.names])).toEqual([
+      ['2026-05-01', 'Dr. Cons One', 'Dr. Jun One'],
+      ['2026-05-02', 'Dr. Cons Two', 'Dr. Jun Two'],
+    ]);
+  });
+
   it('reads header lines and signatures from extraLines', () => {
     expect(parsed.header).toEqual({ organisation: 'DAMMAM HEALTH NETWORK', title: 'GENERAL SURGERY ROTA', revisionLabel: '1st revise', revisionDate: '2026-05-04' });
     expect(parsed.signatures).toEqual([

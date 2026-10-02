@@ -6,6 +6,7 @@
  * default-font payload left out of the bundle entirely.
  */
 import type { Content, TableCell, TCreatedPdf, TDocumentDefinitions } from 'pdfmake/interfaces';
+import { PRODUCT_NAME } from '../../brand';
 import { PDF_FILLS } from '../../styles/tokens.generated';
 import { hasRtl, visualPieces } from './bidi';
 import { ELLIPSIS, textWidth } from './fontMetrics';
@@ -372,8 +373,9 @@ function contactRailWidths(model: ExportModel): string[] {
  * date at the left, the three title lines centred, the month table with
  * the contact rail beside it, the Units distribution full width below
  * (the right rail cannot spare eight Grade columns next to eight Slot
- * columns at the 6 pt minimum), signatures at the bottom, and a light
- * DRAFT watermark for an unpublished month.
+ * columns at the 6 pt minimum), signatures at the bottom, a light DRAFT
+ * watermark for an unpublished month, and "Made with Evenrota" in 6 pt at
+ * the foot of every page.
  */
 export function buildPdfDefinition(model: ExportModel): TDocumentDefinitions {
   const fontSize = tableFontSize(model.slotNames.length);
@@ -417,6 +419,13 @@ export function buildPdfDefinition(model: ExportModel): TDocumentDefinitions {
     pageMargins: [12, 14, 12, 14],
     ...(model.draft ? { watermark: { text: 'DRAFT', color: PDF_FILLS.watermark, opacity: 0.25, bold: true, font: FONT_FAMILY } } : {}),
     content,
+    // The product name in small print only (plan 202): the department's own
+    // heading stays the hero. pdfmake has no logical alignment, so 'right' is
+    // the end edge of this left-to-right sheet. It must fit the 14 pt bottom
+    // margin with the Droid font's tall line, or pdfmake silently drops it
+    // (a 4 pt top margin did; pdf-layout.test.ts reads it back on every page).
+    footer: { text: `Made with ${PRODUCT_NAME}`, fontSize: 6, color: PDF_FILLS.draftLabel, alignment: 'right', margin: [12, 2, 12, 0] },
+    info: { creator: PRODUCT_NAME, producer: PRODUCT_NAME },
   };
 }
 

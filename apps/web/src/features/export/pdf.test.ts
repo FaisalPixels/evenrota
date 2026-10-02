@@ -1,9 +1,12 @@
+import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import type { TDocumentDefinitions } from 'pdfmake/interfaces';
 import { emptyMonth } from '../../state/factory';
 import { buildExportModel } from './model';
 import { BODY_FONT_SIZE, FONT_FAMILY, MIN_FONT_SIZE, buildPdfDefinition, tableFontSize } from './pdf';
 import { department } from './test-fixtures';
+import { PRODUCT_NAME } from '../../brand';
+import { PDF_FILLS } from '../../styles/tokens.generated';
 
 /** A narrowed view of the definition's table nodes, for structural assertions. */
 interface TableNode {
@@ -100,5 +103,53 @@ describe('buildPdfDefinition', () => {
 
     const published = buildPdfDefinition(buildExportModel(department(), '2026-05'));
     expect(published.watermark).toBeUndefined();
+  });
+});
+
+/**
+ * The product name in small print only (plan 202): the department's own
+ * heading stays the hero. The hashes are of the whole definition as plan 202
+ * found it (before the footer and metadata), so anything else that changes
+ * fails here.
+ */
+describe('the Evenrota small print', () => {
+  const unpublished = () =>
+    department((record) => {
+      record.months['2026-05'] = { month: '2026-05', draft: [], pinned: [], revisions: [] };
+    });
+  const arabic = () =>
+    department((record) => {
+      record.department.name = '\u0627\u0644\u062c\u0631\u0627\u062d\u0629 \u0627\u0644\u0639\u0627\u0645\u0629';
+      record.exportLayout.organisation = '\u0634\u0628\u0643\u0629 \u0627\u0644\u0635\u062d\u0629 \u0661\u0662\u0663';
+      record.exportLayout.title = '\u062c\u062f\u0648\u0644 \u0627\u0644\u0645\u0646\u0627\u0648\u0628\u0627\u062a \u06f2\u06f0\u06f2\u06f6';
+    });
+  const withoutSmallPrint = (def: TDocumentDefinitions) => {
+    const { footer: _footer, info: _info, ...rest } = def;
+    return createHash('sha256').update(JSON.stringify(rest)).digest('hex');
+  };
+
+  it('adds a 6 pt "Made with Evenrota" footer in the muted export grey, at the end edge', () => {
+    const def = buildPdfDefinition(buildExportModel(department(), '2026-05'));
+    expect(def.footer).toMatchObject({ text: `Made with ${PRODUCT_NAME}`, fontSize: 6, color: PDF_FILLS.draftLabel, alignment: 'right' });
+    expect((def.footer as { text: string }).text).toBe('Made with Evenrota');
+  });
+
+  it('names Evenrota as the creator and producer', () => {
+    const def = buildPdfDefinition(buildExportModel(department(), '2026-05'));
+    expect(def.info).toEqual({ creator: 'Evenrota', producer: 'Evenrota' });
+  });
+
+  it('leaves the heading, table, signatures and DRAFT watermark exactly as before', () => {
+    expect(withoutSmallPrint(buildPdfDefinition(buildExportModel(department(), '2026-05')))).toBe('70c4923526533e0f2e3d6e4d291fb24f7b4b3f3d617267270327024c16dcbce3');
+    const draft = buildPdfDefinition(buildExportModel(unpublished(), '2026-05'));
+    expect(withoutSmallPrint(draft)).toBe('c416804b091fbeada8962aa1c28ea6c4ec9e87fc9db944094df3d2ca504a8dd0');
+    expect(draft.watermark).toMatchObject({ text: 'DRAFT' });
+    expect(draft.footer).toMatchObject({ text: 'Made with Evenrota' });
+  });
+
+  it('keeps an Arabic heading with both Arabic digit families intact (gate b)', () => {
+    const def = buildPdfDefinition(buildExportModel(arabic(), '2026-05'));
+    expect(withoutSmallPrint(def)).toBe('628a05465f5112cc673a9f7323fbef10e4d56f6ba87552f38dd146e75dc1da76');
+    expect(def.footer).toMatchObject({ text: 'Made with Evenrota' });
   });
 });

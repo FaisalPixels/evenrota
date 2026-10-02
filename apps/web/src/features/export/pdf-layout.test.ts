@@ -4,6 +4,7 @@ import { newDepartmentRecord } from '../../state/factory';
 import type { DepartmentRecord } from '../../state/types';
 import { buildExportModel } from './model';
 import { buildPdfDefinition, loadPdfMake } from './pdf';
+import { department } from './test-fixtures';
 
 /** Renders the month through the real pdfmake + vendored-font path. */
 async function renderPdf(record: DepartmentRecord): Promise<Uint8Array> {
@@ -13,15 +14,20 @@ async function renderPdf(record: DepartmentRecord): Promise<Uint8Array> {
 }
 
 /** The rendered pages and text items, read back with PDF.js as a reader would. */
-async function readBack(bytes: Uint8Array): Promise<{ pages: number; strings: string[] }> {
+async function readBack(bytes: Uint8Array): Promise<{ pages: number; strings: string[]; byPage: string[][]; info: Record<string, unknown> }> {
   const pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs');
   const doc = await pdfjs.getDocument({ data: bytes.slice(0), useSystemFonts: false }).promise;
   const strings: string[] = [];
+  const byPage: string[][] = [];
   for (let n = 1; n <= doc.numPages; n++) {
     const content = await (await doc.getPage(n)).getTextContent();
-    for (const item of content.items) if ('str' in item && item.str.trim()) strings.push(item.str);
+    const page: string[] = [];
+    for (const item of content.items) if ('str' in item && item.str.trim()) page.push(item.str);
+    byPage.push(page);
+    strings.push(...page);
   }
-  return { pages: doc.numPages, strings };
+  const { info } = await doc.getMetadata();
+  return { pages: doc.numPages, strings, byPage, info: info as Record<string, unknown> };
 }
 
 const LONG_NAMES = ['Maximilian Wolfgang Featherstone', 'Cornelius Vandermeer Thorne', 'Desmond Hallowell Brack'];
@@ -81,5 +87,43 @@ describe('PDF Arabic names', () => {
     expect(arabic).toContain('سامي');
     expect(arabic).toContain('محمدعلي');
     expect(arabic).not.toContain('عليمحمد');
+  });
+});
+
+/** "Made with Evenrota" in small print (plan 202), read back from the rendered file. */
+describe('PDF small print', () => {
+  /** Twenty one-consultant Units make the Units table run onto a second page. */
+  function twoPageMonth(): DepartmentRecord {
+    const record = department((r) => {
+      for (let i = 0; i < 20; i++) {
+        r.department.units.push({ id: `u${i}`, name: `Unit ${i + 1}` });
+        r.department.doctors.push({ id: `c${i}`, name: `Dr. Invented ${i + 1}`, gradeId: r.department.grades[0]!.id, unitId: `u${i}` });
+      }
+    });
+    return record;
+  }
+
+  it('prints the footer on every page of a two-page export, and sets the creator', async () => {
+    const { pages, byPage, info } = await readBack(await renderPdf(twoPageMonth()));
+    expect(pages).toBe(2);
+    for (const page of byPage) expect(page.filter((text) => text === 'Made with Evenrota')).toHaveLength(1);
+    expect(info['Creator']).toBe('Evenrota');
+    expect(info['Producer']).toBe('Evenrota');
+  });
+
+  it('renders an Arabic heading with both digit families, and the footer, in the vendored font (gate b)', async () => {
+    const record = department((r) => {
+      r.exportLayout.organisation = '\u0634\u0628\u0643\u0629 \u0661\u0662\u0663';
+      r.exportLayout.title = '\u062c\u062f\u0648\u0644 \u06f2\u06f0\u06f2\u06f6';
+    });
+    const { pages, strings } = await readBack(await renderPdf(record));
+    expect(pages).toBe(1);
+    // Both digit families reach the page (their order within an Arabic run
+    // is bidi.ts's business, unchanged here and verified by the Arabic plan).
+    const joined = strings.join(' ');
+    for (const digit of ['\u0661', '\u0662', '\u0663', '\u06f2', '\u06f0', '\u06f6']) expect(joined).toContain(digit);
+    expect(joined).toContain('\u0634\u0628\u0643\u0629');
+    expect(joined).toContain('\u062c\u062f\u0648\u0644');
+    expect(strings).toContain('Made with Evenrota');
   });
 });
