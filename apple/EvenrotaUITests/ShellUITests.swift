@@ -140,21 +140,10 @@ final class ShellUITests: XCTestCase {
         app.navigationBars.buttons.firstMatch.tap()
     }
 
-    /// performAccessibilityAudit(), with every issue printed. The one kind of
-    /// issue ignored is a contrast reading on an element that lies partly
-    /// under the system's floating, translucent tab bar: content scrolls
-    /// beneath that glass by design, so the pixels sampled there are the
-    /// glass, not the text on its own background. Each one is printed.
+    /// The shared audit (UITestSupport.swift): issues under the floating tab bar are
+    /// printed and ignored, and an unlocatable issue runs the audit again.
     @MainActor private func audit(_ app: XCUIApplication) throws {
-        let chrome = app.tabBars.allElementsBoundByIndex.map(\.frame)
-        try app.performAccessibilityAudit { issue in
-            let frame = issue.element?.frame ?? .null
-            let underChrome = issue.auditType == .contrast && chrome.contains { $0.intersects(frame) }
-            print("AUDIT-ISSUE \(underChrome ? "ignored (under the tab bar)" : "FAILED"): \(issue.compactDescription); "
-                + "element \(issue.element?.label ?? "?") frame \(frame); \(issue.detailedDescription)"
-                + (issue.element == nil ? "" : "; \(issue.element!.debugDescription.prefix(300))"))
-            return underChrome
-        }
+        try auditScreen(app)
     }
 
     @MainActor private func attachScreenshot(_ app: XCUIApplication, _ name: String) {

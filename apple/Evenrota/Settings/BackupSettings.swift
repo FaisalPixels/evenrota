@@ -32,7 +32,7 @@ struct BackupSettings: View {
             } label: {
                 Label { Text(.backupExport) } icon: { Image(systemName: "square.and.arrow.up") }
             }
-            .buttonStyle(.borderedProminent)
+            .buttonStyle(TokenButtonStyle(prominent: true))
             .accessibilityIdentifier("backup.export")
             if exportFailed {
                 Text(.backupExportFailed)
@@ -46,7 +46,7 @@ struct BackupSettings: View {
             } label: {
                 Label { Text(.backupRestore) } icon: { Image(systemName: "square.and.arrow.down") }
             }
-            .buttonStyle(.bordered)
+            .buttonStyle(TokenButtonStyle())
             .accessibilityIdentifier("backup.restore")
             if let restoreError {
                 Text(.restoreError(restoreError))
@@ -80,14 +80,6 @@ struct BackupSettings: View {
         } message: { backup in
             Text(summary(backup))
         }
-        #if DEBUG
-        .task {
-            // -EvenrotaRestoreFile <path>: the same read and confirmation as a file picked in Files (UI tests).
-            if let path = LaunchOptions.restoreFile, pending == nil {
-                await read(URL(fileURLWithPath: path))
-            }
-        }
-        #endif
     }
 
     private func exportNow() {

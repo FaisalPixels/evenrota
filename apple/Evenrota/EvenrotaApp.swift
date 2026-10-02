@@ -24,11 +24,26 @@ struct EvenrotaApp: App {
 struct WindowRoot: View {
     @State private var session = DocumentSession()
     @Environment(\.scenePhase) private var scenePhase
+    #if DEBUG
+    @Environment(\.openWindow) private var openWindow
+    private static var openedSecondWindow = false
+    #endif
 
     var body: some View {
         RootView()
             .environment(session)
-            .task { await session.load() }
+            .task {
+                await session.load()
+                #if DEBUG
+                if LaunchOptions.openSecondWindow && !Self.openedSecondWindow {
+                    Self.openedSecondWindow = true
+                    // After the first window has settled: the iPad simulator's render
+                    // server has aborted when a window opened during launch.
+                    try? await Task.sleep(for: .seconds(2))
+                    openWindow(id: "main")
+                }
+                #endif
+            }
             .onChange(of: scenePhase) { _, phase in
                 switch phase {
                 case .background, .inactive: Task { await session.flush() }
@@ -58,8 +73,9 @@ enum LaunchOptions {
         try? FileManager.default.removeItem(at: DocumentStore.defaultDirectory)
     }
 
-    /// `-EvenrotaRestoreFile <path>`: Settings reads this backup file as if it had been picked in Files (UI tests).
-    static var restoreFile: String? { UserDefaults.standard.string(forKey: "EvenrotaRestoreFile") }
+    /// `-EvenrotaSecondWindow YES`: opens a second window once the first has loaded (iPad UI tests).
+    static var openSecondWindow: Bool { UserDefaults.standard.bool(forKey: "EvenrotaSecondWindow") }
+
     #endif
 
     struct Overrides: ViewModifier {

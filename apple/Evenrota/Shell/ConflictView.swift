@@ -23,14 +23,14 @@ struct ConflictView: View {
                 } label: {
                     Text(.reload)
                 }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(TokenButtonStyle(prominent: true))
                 .accessibilityIdentifier("conflict.reload")
                 Button {
                     exportCopy()
                 } label: {
                     Text(.conflictSaveCopy)
                 }
-                .buttonStyle(.bordered)
+                .buttonStyle(TokenButtonStyle())
                 .accessibilityIdentifier("conflict.saveCopy")
                 if exportFailed {
                     Text(.backupExportFailed)

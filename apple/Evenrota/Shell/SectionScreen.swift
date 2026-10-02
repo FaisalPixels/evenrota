@@ -7,6 +7,7 @@ struct SectionScreen: View {
     let section: AppSection
     #if DEBUG
     @State private var showEngineCheck = LaunchOptions.engineCheckAutorun
+    @Environment(\.dismissWindow) private var dismissWindow
     #endif
 
     var body: some View {
@@ -44,21 +45,8 @@ struct SectionScreen: View {
 
     @ViewBuilder
     private var settings: some View {
-        card {
-            BackupSettings()
-        }
-        card {
-            Label {
-                Text(.storedOnThisDeviceOnly)
-                    .font(.system(Tokens.TextStyle.base, weight: .medium))
-                    .foregroundStyle(Color("Text"))
-            } icon: {
-                Image(systemName: "lock.shield")
-                    .foregroundStyle(Color("AccentStrong"))
-            }
-            .accessibilityIdentifier("settings.storage")
-        }
         #if DEBUG
+        // First, so the debug link needs no scrolling even at the largest text sizes.
         card {
             NavigationLink {
                 EngineCheckView(autorun: false)
@@ -76,7 +64,31 @@ struct SectionScreen: View {
         .navigationDestination(isPresented: $showEngineCheck) {
             EngineCheckView(autorun: true)
         }
+        if LaunchOptions.openSecondWindow {
+            // The iPad two-window UI test closes the front window, as the window's own close control does.
+            Button {
+                dismissWindow()
+            } label: {
+                Text(.debugCloseWindow)
+            }
+            .buttonStyle(TokenButtonStyle())
+            .accessibilityIdentifier("debug.closeWindow")
+        }
         #endif
+        card {
+            BackupSettings()
+        }
+        card {
+            Label {
+                Text(.storedOnThisDeviceOnly)
+                    .font(.system(Tokens.TextStyle.base, weight: .medium))
+                    .foregroundStyle(Color("Text"))
+            } icon: {
+                Image(systemName: "lock.shield")
+                    .foregroundStyle(Color("AccentStrong"))
+            }
+            .accessibilityIdentifier("settings.storage")
+        }
     }
 
     private func card<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {

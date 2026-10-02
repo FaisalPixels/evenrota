@@ -157,6 +157,18 @@
         }
       }
     },
+    "debugCloseWindow" : {
+      "comment" : "Debug builds only: closes this window (the iPad two-window UI test).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Close this window"
+          }
+        }
+      }
+    },
     "engineCheck" : {
       "comment" : "Debug builds only: the engine self-test screen.",
       "extractionState" : "manual",
