@@ -4,6 +4,7 @@ import { createMemoryRouter, RouterProvider } from 'react-router';
 import { sampleDepartment } from '../engine/sample';
 import { defaultDepartmentRecordFields } from '../state/factory';
 import type { DepartmentRecord } from '../state/types';
+import { doctorHue } from './doctorColor';
 import { OnCallToday } from './OnCallToday';
 
 function recordWith(calls: { date: string; slotId: string; doctorId: string }[]): DepartmentRecord {
@@ -41,6 +42,16 @@ describe('OnCallToday', () => {
     // Slots with nobody today read Empty; another day's Calls are not shown.
     expect(screen.getAllByText('Empty').length).toBe(dept.slots.length - 1);
     expect(screen.queryByText(dept.doctors[1]!.name)).toBeNull();
+  });
+
+  it('draws the initials in the identity avatar colour, white text on oklch(0.53 0.13 hue) (DECISIONS §34)', () => {
+    const dept = sampleDepartment();
+    const doctor = dept.doctors[0]!;
+    show(recordWith([{ date: '2026-04-02', slotId: dept.slots[0]!.id, doctorId: doctor.id }]), '2026-04-02');
+    const initials = document.querySelector<HTMLElement>('li > span[aria-hidden="true"]')!;
+    expect(initials.textContent).toBe(doctor.name.slice(0, 2).toUpperCase());
+    expect(initials.getAttribute('style')).toContain(`background-color: oklch(0.53 0.13 ${doctorHue(doctor.id)})`);
+    expect(initials.style.color).toBe('rgb(255, 255, 255)');
   });
 
   it('says so when no rota covers the day', () => {

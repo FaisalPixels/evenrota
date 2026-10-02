@@ -19,7 +19,7 @@ A change to any computed web value also fails `apps/web/e2e/tokens.spec.ts`. Whe
 | Output | Read by |
 |---|---|
 | `apps/web/src/styles/tokens.generated.css` | the web: `index.css` imports it. Light values sit in a top-level `@theme`; dark values in `@media (prefers-color-scheme: dark) { :root { … } }`, never a nested `@theme`. |
-| `apps/web/src/styles/tokens.generated.ts` | the web exports: `pdf.ts` (`PDF_FILLS`) and `html.ts` (`HTML_PAGE_COLOURS`), plus `THEME_COLOR`. |
+| `apps/web/src/styles/tokens.generated.ts` | the web exports: `pdf.ts` (`PDF_FILLS`) and `html.ts` (`HTML_PAGE_COLOURS`), plus `THEME_COLOR` and `IDENTITY` (read by `components/doctorColor.ts`). |
 | `apps/web/index.html`, between the `tokens:theme-color` marker comments | the browser's `theme-color`. HTML cannot import, so the generator rewrites the value in place and `tokens:check` verifies it. |
 | `design/generated/apple/Colors.xcassets/**` and `design/generated/apple/Tokens.swift` | the Apple app, from plan 204. It consumes them as they are and never edits them. |
 
@@ -29,6 +29,7 @@ The file follows the W3C design-tokens format (every token has a `$value` and a 
 
 - **Themed values** are `"$value": { "light": "…", "dark": "…" }`. A token without a dark value where one is expected is a generator error that names the token.
 - **Shadows** are the exact CSS strings (`"0 1px 2px rgb(…)"`), not the W3C shadow objects, so the web regenerates them byte for byte.
+- **Identity colours** (`identity`, DECISIONS §34) are `"$value": { "l": …, "c": …, "text": "#rrggbb" | null }`: the OKLCH lightness and chroma of a per-doctor or per-department colour, whose hue comes from the id (`doctorHue`), so it can be any of 0–359. `text` is the colour of text drawn on it, or `null` for a decorative dot. Every use with text must reach 4.5:1 at all 360 hues; `apps/web/src/components/identityContrast.test.ts` sweeps them, so change `l` or `c` only with that test passing. They reach Apple as `Tokens.Identity` (lightness, chroma).
 
 ## Apple naming
 

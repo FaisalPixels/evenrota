@@ -26,8 +26,8 @@ export const HTML_PAGE_COLOURS: Readonly<Record<'weekend' | 'holiday' | 'mark', 
  * drawn on it, or null for a decorative dot that carries none.
  */
 export const IDENTITY: Readonly<Record<'badge' | 'avatar' | 'chip' | 'dot', { readonly l: number; readonly c: number; readonly text: string | null }>> = {
-  badge: { l: 0.55, c: 0.11, text: '#ffffff' },
-  avatar: { l: 0.64, c: 0.13, text: '#ffffff' },
+  badge: { l: 0.53, c: 0.11, text: '#ffffff' },
+  avatar: { l: 0.53, c: 0.13, text: '#ffffff' },
   chip: { l: 0.64, c: 0.13, text: null },
   dot: { l: 0.62, c: 0.13, text: null },
 };

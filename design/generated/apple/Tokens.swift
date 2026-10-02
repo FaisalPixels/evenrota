@@ -36,9 +36,9 @@ enum Tokens {
   /// (0–359) comes from the doctor's or department's id.
   enum Identity {
     /// Text on it: #ffffff.
-    static let badge: (lightness: Double, chroma: Double) = (0.55, 0.11)
+    static let badge: (lightness: Double, chroma: Double) = (0.53, 0.11)
     /// Text on it: #ffffff.
-    static let avatar: (lightness: Double, chroma: Double) = (0.64, 0.13)
+    static let avatar: (lightness: Double, chroma: Double) = (0.53, 0.13)
     /// Decorative: carries no text.
     static let chip: (lightness: Double, chroma: Double) = (0.64, 0.13)
     /// Decorative: carries no text.
