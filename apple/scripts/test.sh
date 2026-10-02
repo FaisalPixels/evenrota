@@ -2,8 +2,9 @@
 # Plan 204: the Apple test run (gates g, h, i, j).
 #   1. check-assets.sh: design tokens and icons are current;
 #   2. build-core.sh: the engine core, deterministic;
-#   3. make-reference.mts --check and make-backup-goldens.mts --check: the
-#      reference and backup fixtures are current;
+#   3. make-reference.mts --check, make-backup-goldens.mts --check and
+#      make-setup-goldens.mts --check: the reference, backup and setup parity
+#      fixtures are current;
 #   4. one build for testing, with its warning count;
 #   5. unit and UI tests on each device, one simulator booted at a time;
 #      each missing simulator is created by name. Screenshots and results go
@@ -54,6 +55,7 @@ echo "results: ${run#$apple/}"
 "$here/build-core.sh"
 (cd "$root" && npx tsx apple/scripts/make-reference.mts --check)
 (cd "$root" && npx tsx apple/scripts/make-backup-goldens.mts --check)
+(cd "$root" && npx tsx apple/scripts/make-setup-goldens.mts --check)
 
 echo "building for testing"
 dd="$out/dd-test"
