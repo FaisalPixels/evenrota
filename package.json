@@ -15,6 +15,8 @@
     "e2e": "npm run e2e -w @rota/web",
     "check:privacy": "npm run check:privacy -w @rota/web --",
     "tokens": "npm run tokens -w @rota/web",
-    "tokens:check": "npm run tokens:check -w @rota/web"
+    "tokens:check": "npm run tokens:check -w @rota/web",
+    "icons": "npm run icons -w @rota/web",
+    "icons:check": "npm run icons:check -w @rota/web"
   }
 }

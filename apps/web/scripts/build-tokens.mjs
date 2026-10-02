@@ -332,14 +332,17 @@ export function generate(root) {
   return files;
 }
 
-/** Files under design/generated/apple that no token produces any more. */
+/** The app icon set under design/generated/apple belongs to scripts/build-icons.mjs (plan 202). */
+const ICON_SET_DIR = `${APPLE_DIR}/AppIcon.appiconset/`;
+
+/** Files under design/generated/apple that no token produces any more (the icon set aside). */
 function staleAppleFiles(root, files) {
   const dir = join(root, APPLE_DIR);
   if (!existsSync(dir)) return [];
   return readdirSync(dir, { recursive: true, withFileTypes: true })
     .filter((entry) => entry.isFile())
     .map((entry) => relative(root, join(entry.parentPath, entry.name)).split(sep).join('/'))
-    .filter((path) => !(path in files));
+    .filter((path) => !(path in files) && !path.startsWith(ICON_SET_DIR));
 }
 
 function main(argv) {

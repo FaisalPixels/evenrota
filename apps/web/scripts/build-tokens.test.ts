@@ -1,8 +1,8 @@
 // @vitest-environment node
 import { spawnSync } from 'node:child_process';
-import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
@@ -130,6 +130,16 @@ describe('build-tokens', () => {
     expect(result.output).toContain('Gone.colorset/Contents.json (no longer generated)');
     expect(run().status).toBe(0);
     expect(run('--check').status).toBe(0);
+  });
+
+  it('leaves the app icon set to the icon generator: never stale, never removed (plan 202)', () => {
+    expect(run().status).toBe(0);
+    const icon = join(root, 'design/generated/apple/AppIcon.appiconset/Contents.json');
+    mkdirSync(dirname(icon), { recursive: true });
+    writeFileSync(icon, '{}\n');
+    expect(run('--check').status).toBe(0);
+    expect(run().status).toBe(0);
+    expect(readFileSync(icon, 'utf8')).toBe('{}\n');
   });
 
   it('a colour missing its dark value is an error naming the token', () => {
