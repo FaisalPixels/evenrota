@@ -9,10 +9,11 @@
  * date, so callers (and tests) decide where those come from.
  */
 import { genericPreset, saudiScfhsPreset } from '@rota/engine';
-import type { Attachment, Department, Doctor, Grade, ISODate, Id, Preset, SessionPattern, Weekday } from '@rota/engine';
+import type { AcademicDay, Attachment, Department, Doctor, Grade, ISODate, Id, Preset, SessionPattern, Slot, Weekday } from '@rota/engine';
+import { t } from '../../i18n';
 import type { DepartmentRecord, UnitLabel } from '../../state/types';
 import { departmentWithoutDoctor } from './departmentWithoutDoctor';
-import { unitLabel } from './labels';
+import { ALL_WEEKDAYS, unitLabel } from './labels';
 
 export interface OpDeps {
   /** A new, unique id (the web passes crypto.randomUUID). */
@@ -226,4 +227,266 @@ export function doctorFromForm(input: DoctorFormInput, deps: OpDeps): DoctorForm
         .map((a) => ({ residentId: initial?.id ?? doctor.id, consultantId: a.consultantId, from: a.from, to: a.to }))
     : [];
   return { ok: true, doctor, attachments };
+}
+
+// ── Slots ────────────────────────────────────────────────────────────────
+
+export interface SlotTemplate {
+  id: 'consultant' | 'senior' | 'junior-balanced' | 'night-float';
+  name: string;
+  make(grades: Grade[], deps: OpDeps): Slot[];
+}
+
+/**
+ * Template Slots. Residents start at 16:00 on weekdays so they never overlap
+ * a daytime Academic Day session. Hours are exact (plan 004 Step 2).
+ */
+export function templateSlots(): SlotTemplate[] {
+  return [
+    {
+      id: 'consultant',
+      name: t('setup.template.consultant'),
+      make(grades, deps) {
+        return [
+          {
+            id: deps.newId(),
+            name: t('setup.template.consultantSlotName'),
+            gradeIds: matchingGrades(grades, 'consultant'),
+            hours: { weekday: { start: '07:00', hours: 24 } },
+            weekendBlock: true,
+          },
+        ];
+      },
+    },
+    {
+      id: 'senior',
+      name: t('setup.template.senior'),
+      make(grades, deps) {
+        return [
+          {
+            id: deps.newId(),
+            name: t('setup.template.seniorSlotName'),
+            gradeIds: matchingGrades(grades, 'senior'),
+            hours: {
+              weekday: { start: '16:00', hours: 15 },
+              weekend: { start: '07:00', hours: 24 },
+              holiday: { start: '07:00', hours: 24 },
+            },
+          },
+        ];
+      },
+    },
+    {
+      id: 'junior-balanced',
+      name: t('setup.template.juniorBalanced'),
+      make(grades, deps) {
+        const hours = {
+          weekday: { start: '16:00', hours: 15 },
+          weekend: { start: '07:00', hours: 24 },
+          holiday: { start: '07:00', hours: 24 },
+        };
+        const gradeIds = matchingGrades(grades, 'junior');
+        return [
+          { id: deps.newId(), name: t('setup.template.juniorWardName'), gradeIds, hours, balanceGroup: 'junior' },
+          { id: deps.newId(), name: t('setup.template.juniorErName'), gradeIds, hours, balanceGroup: 'junior' },
+        ];
+      },
+    },
+    {
+      id: 'night-float',
+      name: t('setup.template.nightFloat'),
+      make(grades, deps) {
+        return [
+          {
+            id: deps.newId(),
+            name: t('setup.template.nightFloatName'),
+            gradeIds: matchingGrades(grades, 'junior'),
+            hours: { weekday: { start: '21:00', hours: 10 } },
+            weekdays: [0, 1, 2, 3, 4],
+            nightFloat: {},
+          },
+        ];
+      },
+    },
+  ];
+}
+
+/**
+ * The Grade whose name equals the key exactly (case-insensitive) wins;
+ * otherwise the first Grade whose name starts with it. "Assistant
+ * Consultant" therefore never matches the consultant template.
+ */
+export function matchingGrades(grades: Grade[], key: 'consultant' | 'senior' | 'junior'): string[] {
+  const exact = grades.find((g) => g.name.toLowerCase() === key);
+  if (exact) return [exact.id];
+  const prefix = grades.find((g) => g.name.toLowerCase().startsWith(key));
+  return prefix ? [prefix.id] : [];
+}
+
+/** Appends a template's Slots, matched to the department's Grades; an unknown template adds nothing. */
+export function addTemplateSlots(record: DepartmentRecord, input: { templateId: SlotTemplate['id'] }, deps: OpDeps): DepartmentRecord {
+  const template = templateSlots().find((tpl) => tpl.id === input.templateId);
+  if (!template) return record;
+  return withDepartment(record, (d) => ({ ...d, slots: [...d.slots, ...template.make(d.grades, deps)] }));
+}
+
+/** Swaps the Slot at `index` with its neighbour; past either end changes nothing. */
+export function moveSlot(record: DepartmentRecord, input: { index: number; delta: -1 | 1 }, _deps: OpDeps): DepartmentRecord {
+  return withDepartment(record, (d) => {
+    const slots = [...d.slots];
+    const target = input.index + input.delta;
+    if (target < 0 || target >= slots.length) return d;
+    [slots[input.index], slots[target]] = [slots[target]!, slots[input.index]!];
+    return { ...d, slots };
+  });
+}
+
+/** Replaces the Slot with the same id, or appends a new one. */
+export function upsertSlot(record: DepartmentRecord, input: { slot: Slot }, _deps: OpDeps): DepartmentRecord {
+  const { slot } = input;
+  return withDepartment(record, (d) => ({
+    ...d,
+    slots: d.slots.some((s) => s.id === slot.id) ? d.slots.map((s) => (s.id === slot.id ? slot : s)) : [...d.slots, slot],
+  }));
+}
+
+/** Removes a Slot and strips it from every doctor's Exception "never fills" list. */
+export function removeSlot(record: DepartmentRecord, input: { slotId: Id }, _deps: OpDeps): DepartmentRecord {
+  const id = input.slotId;
+  return withDepartment(record, (d) => ({
+    ...d,
+    slots: d.slots.filter((s) => s.id !== id),
+    doctors: d.doctors.map((doc) =>
+      doc.exception?.excludedSlotIds?.includes(id)
+        ? { ...doc, exception: { ...doc.exception, excludedSlotIds: doc.exception.excludedSlotIds.filter((s) => s !== id) } }
+        : doc,
+    ),
+  }));
+}
+
+export interface HoursDraft {
+  start: string;
+  hours: string;
+}
+
+/** The Slot form's fields as typed: strings for inputs. */
+export interface SlotFormInput {
+  /** The Slot being edited, or null for a new one. */
+  initial: Slot | null;
+  /** The department's other Slots, for the unique-name check. */
+  otherSlots: Slot[];
+  name: string;
+  gradeIds: string[];
+  weekdayHours: HoursDraft;
+  weekendDifferent: boolean;
+  weekendHours: HoursDraft;
+  holidayDifferent: boolean;
+  holidayHours: HoursDraft;
+  runsOn: number[];
+  balanceGroup: string;
+  weekendBlock: boolean;
+  nightFloat: boolean;
+  blockLength: string;
+  restDaysBefore: string;
+  restDaysAfter: string;
+  releasedFromDayWork: boolean;
+  countsAsCall: boolean;
+}
+
+export type SlotFormResult =
+  | { ok: true; slot: Slot }
+  | { ok: false; error: 'nameRequired' | 'nameTaken' | 'gradesRequired' }
+  | { ok: false; error: 'hours'; badHours: Record<'weekday' | 'weekend' | 'holiday', boolean> };
+
+/**
+ * The Slot form's save: a unique, trimmed name, at least one Grade, positive
+ * hours for every group shown, and only the optional keys that differ from
+ * their defaults.
+ */
+export function slotFromForm(input: SlotFormInput, deps: OpDeps): SlotFormResult {
+  const { initial } = input;
+  const trimmed = input.name.trim();
+  if (!trimmed) return { ok: false, error: 'nameRequired' };
+  if (input.otherSlots.some((s) => s.id !== initial?.id && s.name.toLowerCase() === trimmed.toLowerCase())) {
+    return { ok: false, error: 'nameTaken' };
+  }
+  if (input.gradeIds.length === 0) return { ok: false, error: 'gradesRequired' };
+
+  const weekdayH = Number(input.weekdayHours.hours || 0);
+  const weekendH = Number(input.weekendHours.hours || 0);
+  const holidayH = Number(input.holidayHours.hours || 0);
+  const badHours: Record<'weekday' | 'weekend' | 'holiday', boolean> = {
+    weekday: !(weekdayH > 0),
+    weekend: input.weekendDifferent && !(weekendH > 0),
+    holiday: input.holidayDifferent && !(holidayH > 0),
+  };
+  if (badHours.weekday || badHours.weekend || badHours.holiday) return { ok: false, error: 'hours', badHours };
+
+  const hours: Slot['hours'] = { weekday: { start: input.weekdayHours.start || '07:00', hours: weekdayH } };
+  if (input.weekendDifferent) hours.weekend = { start: input.weekendHours.start || '07:00', hours: weekendH };
+  if (input.holidayDifferent) hours.holiday = { start: input.holidayHours.start || '07:00', hours: holidayH };
+
+  const slot: Slot = {
+    id: initial?.id ?? deps.newId(),
+    name: trimmed,
+    gradeIds: input.gradeIds,
+    hours,
+  };
+  if (input.runsOn.length !== ALL_WEEKDAYS.length) slot.weekdays = [...input.runsOn].sort((a, b) => a - b) as Slot['weekdays'];
+  if (input.balanceGroup.trim()) slot.balanceGroup = input.balanceGroup.trim();
+  if (input.weekendBlock) slot.weekendBlock = true;
+  if (input.nightFloat) {
+    slot.nightFloat = {
+      ...(input.blockLength ? { blockLength: Number(input.blockLength) } : {}),
+      ...(Number(input.restDaysBefore) > 0 ? { restDaysBefore: Number(input.restDaysBefore) } : {}),
+      restDaysAfter: Number(input.restDaysAfter),
+      ...(input.releasedFromDayWork ? {} : { releasedFromDayWork: false }),
+    };
+  }
+  if (input.countsAsCall !== !input.nightFloat) slot.countsAsCall = input.countsAsCall;
+  return { ok: true, slot };
+}
+
+// ── Academic Day ─────────────────────────────────────────────────────────
+
+/** Turns the Academic Day on (Sunday 12:00–15:00) or off (the key goes). */
+export function setAcademicDayEnabled(record: DepartmentRecord, input: { on: boolean }, _deps: OpDeps): DepartmentRecord {
+  const next: AcademicDay | undefined = input.on ? { weekday: 0, start: '12:00', end: '15:00' } : undefined;
+  return withDepartment(record, (d) => ({ ...d, academicDay: next }));
+}
+
+/** Changes some Academic Day fields; a field set to undefined is omitted from the JSON. */
+export function patchAcademicDay(record: DepartmentRecord, input: { change: Partial<AcademicDay> }, _deps: OpDeps): DepartmentRecord {
+  return withDepartment(record, (d) => ({ ...d, academicDay: { ...d.academicDay!, ...input.change } }));
+}
+
+/**
+ * Ticks or unticks a released Grade. Kept in department Grade order, and the
+ * key is omitted while it equals "every resident Grade".
+ */
+export function setAcademicGradeReleased(record: DepartmentRecord, input: { gradeId: Id; on: boolean }, deps: OpDeps): DepartmentRecord {
+  const dept = record.department;
+  const residentGrades = dept.grades.filter((g) => g.isResident);
+  const released = dept.academicDay?.releasedGradeIds ?? residentGrades.map((g) => g.id);
+  const next = input.on ? [...released, input.gradeId] : released.filter((id) => id !== input.gradeId);
+  const inGradeOrder = residentGrades.map((g) => g.id).filter((id) => next.includes(id));
+  return patchAcademicDay(record, { change: { releasedGradeIds: inGradeOrder.length === residentGrades.length ? undefined : inGradeOrder } }, deps);
+}
+
+export function addAcademicDoctor(
+  record: DepartmentRecord,
+  input: { list: 'alsoReleased' | 'notReleased'; doctorId: Id },
+  deps: OpDeps,
+): DepartmentRecord {
+  const academic = record.department.academicDay;
+  return patchAcademicDay(record, { change: { [input.list]: [...(academic?.[input.list] ?? []), input.doctorId] } }, deps);
+}
+
+export function removeAcademicDoctor(
+  record: DepartmentRecord,
+  input: { list: 'alsoReleased' | 'notReleased'; doctorId: Id },
+  deps: OpDeps,
+): DepartmentRecord {
+  const academic = record.department.academicDay;
+  return patchAcademicDay(record, { change: { [input.list]: academic?.[input.list]?.filter((d) => d !== input.doctorId) } }, deps);
 }

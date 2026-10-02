@@ -5,6 +5,9 @@ import { Button, Field, Select } from '../../ui';
 import { Checkbox, WeekdayPicker } from './WeekdayPicker';
 import { ALL_WEEKDAYS, weekdayLabel } from './labels';
 import { createsPostCallDay, describeHours } from './callHours';
+import { slotFromForm } from './ops';
+import type { HoursDraft } from './ops';
+import { webOpDeps } from './opDeps';
 
 export interface SlotFormProps {
   /** The Slot being edited, or null to add one. */
@@ -16,11 +19,6 @@ export interface SlotFormProps {
   maxContinuousHours: number;
   onSave(slot: Slot): void;
   onCancel(): void;
-}
-
-interface HoursDraft {
-  start: string;
-  hours: string;
 }
 
 const DEFAULT_WEEKDAY_HOURS: HoursDraft = { start: '07:00', hours: '24' };
@@ -130,56 +128,40 @@ export function SlotForm({ initial, grades, slots, maxContinuousHours, onSave, o
   }
 
   function save() {
-    const trimmed = name.trim();
-    if (!trimmed) {
+    const result = slotFromForm(
+      {
+        initial,
+        otherSlots: slots,
+        name,
+        gradeIds,
+        weekdayHours,
+        weekendDifferent,
+        weekendHours,
+        holidayDifferent,
+        holidayHours,
+        runsOn,
+        balanceGroup,
+        weekendBlock,
+        nightFloat,
+        blockLength,
+        restDaysBefore,
+        restDaysAfter,
+        releasedFromDayWork,
+        countsAsCall,
+      },
+      webOpDeps,
+    );
+    if (result.ok) {
+      onSave(result.slot);
+    } else if (result.error === 'nameRequired') {
       setNameError(t('setup.slot.nameRequired'));
-      return;
-    }
-    if (slots.some((s) => s.id !== initial?.id && s.name.toLowerCase() === trimmed.toLowerCase())) {
+    } else if (result.error === 'nameTaken') {
       setNameError(t('setup.slot.nameTaken'));
-      return;
-    }
-    if (gradeIds.length === 0) {
+    } else if (result.error === 'hours') {
+      setHoursError(result.badHours);
+    } else {
       setGradeError(true);
-      return;
     }
-
-    const weekdayH = Number(weekdayHours.hours || 0);
-    const weekendH = Number(weekendHours.hours || 0);
-    const holidayH = Number(holidayHours.hours || 0);
-    const badHours: Record<'weekday' | 'weekend' | 'holiday', boolean> = {
-      weekday: !(weekdayH > 0),
-      weekend: weekendDifferent && !(weekendH > 0),
-      holiday: holidayDifferent && !(holidayH > 0),
-    };
-    if (badHours.weekday || badHours.weekend || badHours.holiday) {
-      setHoursError(badHours);
-      return;
-    }
-
-    const hours: Slot['hours'] = { weekday: { start: weekdayHours.start || '07:00', hours: weekdayH } };
-    if (weekendDifferent) hours.weekend = { start: weekendHours.start || '07:00', hours: weekendH };
-    if (holidayDifferent) hours.holiday = { start: holidayHours.start || '07:00', hours: holidayH };
-
-    const slot: Slot = {
-      id: initial?.id ?? crypto.randomUUID(),
-      name: trimmed,
-      gradeIds,
-      hours,
-    };
-    if (runsOn.length !== ALL_WEEKDAYS.length) slot.weekdays = [...runsOn].sort((a, b) => a - b) as Slot['weekdays'];
-    if (balanceGroup.trim()) slot.balanceGroup = balanceGroup.trim();
-    if (weekendBlock) slot.weekendBlock = true;
-    if (nightFloat) {
-      slot.nightFloat = {
-        ...(blockLength ? { blockLength: Number(blockLength) } : {}),
-        ...(Number(restDaysBefore) > 0 ? { restDaysBefore: Number(restDaysBefore) } : {}),
-        restDaysAfter: Number(restDaysAfter),
-        ...(releasedFromDayWork ? {} : { releasedFromDayWork: false }),
-      };
-    }
-    if (countsAsCall !== !nightFloat) slot.countsAsCall = countsAsCall;
-    onSave(slot);
   }
 
   const limits = [

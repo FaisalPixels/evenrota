@@ -5,6 +5,18 @@ import type { DepartmentRecord } from '../../state/types';
 import type { OpDeps } from './ops';
 import type { SessionDraft } from './ops';
 import {
+  addAcademicDoctor,
+  addTemplateSlots,
+  matchingGrades,
+  moveSlot,
+  patchAcademicDay,
+  removeAcademicDoctor,
+  removeSlot,
+  setAcademicDayEnabled,
+  setAcademicGradeReleased,
+  slotFromForm,
+  templateSlots,
+  upsertSlot,
   addUnit,
   currentAttachment,
   deleteDoctor,
@@ -353,5 +365,171 @@ describe('doctorFromForm', () => {
     if (!consultant.ok) throw new Error('expected ok');
     expect('trainingLevel' in consultant.doctor).toBe(false);
     expect(consultant.attachments).toEqual([]);
+  });
+});
+
+function slotForm(overrides: Partial<Parameters<typeof slotFromForm>[0]> = {}): Parameters<typeof slotFromForm>[0] {
+  return {
+    initial: null,
+    otherSlots: [],
+    name: 'Ward',
+    gradeIds: ['junior'],
+    weekdayHours: { start: '16:00', hours: '15' },
+    weekendDifferent: false,
+    weekendHours: { start: '07:00', hours: '24' },
+    holidayDifferent: false,
+    holidayHours: { start: '07:00', hours: '24' },
+    runsOn: [0, 1, 2, 3, 4, 5, 6],
+    balanceGroup: '',
+    weekendBlock: false,
+    nightFloat: false,
+    blockLength: '',
+    restDaysBefore: '0',
+    restDaysAfter: '2',
+    releasedFromDayWork: true,
+    countsAsCall: true,
+    ...overrides,
+  };
+}
+
+const WARD = { id: 's-ward', name: 'Ward', gradeIds: ['junior'], hours: { weekday: { start: '16:00', hours: 15 } } };
+const ER = { id: 's-er', name: 'ER', gradeIds: ['junior'], hours: { weekday: { start: '16:00', hours: 15 } } };
+
+describe('Slot operations', () => {
+  it('templates take ids from deps, in order, and match Grades by name', () => {
+    const deps = fakeDeps();
+    expect(templateSlots().map((tpl) => tpl.id)).toEqual(['consultant', 'senior', 'junior-balanced', 'night-float']);
+    let r = frozen(generic());
+    r = addTemplateSlots(r, { templateId: 'junior-balanced' }, deps);
+    r = addTemplateSlots(r, { templateId: 'consultant' }, deps);
+    expect(JSON.stringify(r.department.slots)).toBe(
+      '[{"id":"id-1","name":"Junior Ward","gradeIds":["junior"],"hours":{"weekday":{"start":"16:00","hours":15},"weekend":{"start":"07:00","hours":24},"holiday":{"start":"07:00","hours":24}},"balanceGroup":"junior"},' +
+        '{"id":"id-2","name":"Junior ER","gradeIds":["junior"],"hours":{"weekday":{"start":"16:00","hours":15},"weekend":{"start":"07:00","hours":24},"holiday":{"start":"07:00","hours":24}},"balanceGroup":"junior"},' +
+        '{"id":"id-3","name":"Consultant","gradeIds":[],"hours":{"weekday":{"start":"07:00","hours":24}},"weekendBlock":true}]',
+    );
+    const grades = saudi().department.grades;
+    expect(matchingGrades(grades, 'consultant')).toEqual(['consultant']);
+    expect(matchingGrades(grades, 'senior')).toEqual(['senior']);
+    expect(matchingGrades([{ id: 'ac', name: 'Assistant Consultant', isResident: false }], 'consultant')).toEqual([]);
+  });
+
+  it('moveSlot swaps neighbours and ignores moves past either end', () => {
+    const deps = fakeDeps();
+    const before = frozen({ ...generic(), department: { ...generic().department, slots: [WARD, ER] } });
+    expect(moveSlot(before, { index: 0, delta: 1 }, deps).department.slots.map((x) => x.id)).toEqual(['s-er', 's-ward']);
+    expect(moveSlot(before, { index: 0, delta: -1 }, deps).department.slots).toEqual(before.department.slots);
+    expect(moveSlot(before, { index: 1, delta: 1 }, deps).department.slots).toEqual(before.department.slots);
+  });
+
+  it('upsertSlot appends or replaces in place', () => {
+    const deps = fakeDeps();
+    const before = frozen({ ...generic(), department: { ...generic().department, slots: [WARD, ER] } });
+    const renamed = upsertSlot(before, { slot: { ...WARD, name: 'Ward 2' } }, deps);
+    expect(renamed.department.slots.map((x) => x.name)).toEqual(['Ward 2', 'ER']);
+    expect(upsertSlot(before, { slot: { ...WARD, id: 's-new' } }, deps).department.slots).toHaveLength(3);
+  });
+
+  it('gate a: removeSlot strips the Slot from excludedSlotIds, down to zero Slots and an empty list', () => {
+    const deps = fakeDeps();
+    const base = generic();
+    const before = frozen({
+      ...base,
+      department: {
+        ...base.department,
+        slots: [WARD, ER],
+        doctors: [
+          { id: 'dr-x', name: 'Dr X', gradeId: 'junior', exception: { maxCallsPerMonth: 4, excludedSlotIds: ['s-ward', 's-er'] } },
+          { id: 'dr-z', name: 'Dr Z', gradeId: 'junior' },
+        ],
+      },
+    });
+    const one = removeSlot(before, { slotId: 's-ward' }, deps);
+    expect(JSON.stringify(one.department.doctors[0])).toBe('{"id":"dr-x","name":"Dr X","gradeId":"junior","exception":{"maxCallsPerMonth":4,"excludedSlotIds":["s-er"]}}');
+    expect(one.department.doctors[1]).toBe(before.department.doctors[1]);
+    const zero = removeSlot(one, { slotId: 's-er' }, deps);
+    expect(zero.department.slots).toEqual([]);
+    expect(zero.department.doctors[0]!.exception!.excludedSlotIds).toEqual([]);
+  });
+
+  it('slotFromForm validates name, uniqueness, Grades and hours in that order', () => {
+    const deps = fakeDeps();
+    expect(slotFromForm(slotForm({ name: '  ', gradeIds: [] }), deps)).toEqual({ ok: false, error: 'nameRequired' });
+    expect(slotFromForm(slotForm({ name: ' er ', otherSlots: [ER] }), deps)).toEqual({ ok: false, error: 'nameTaken' });
+    expect(slotFromForm(slotForm({ name: 'ER', otherSlots: [ER], initial: ER }), deps).ok).toBe(true);
+    expect(slotFromForm(slotForm({ gradeIds: [] }), deps)).toEqual({ ok: false, error: 'gradesRequired' });
+    expect(slotFromForm(slotForm({ weekdayHours: { start: '', hours: '0' }, weekendDifferent: true, weekendHours: { start: '', hours: '' } }), deps)).toEqual({
+      ok: false,
+      error: 'hours',
+      badHours: { weekday: true, weekend: true, holiday: false },
+    });
+  });
+
+  it('slotFromForm writes only the keys that differ from defaults, in a fixed order', () => {
+    const deps = fakeDeps();
+    const plain = slotFromForm(slotForm(), deps);
+    if (!plain.ok) throw new Error('expected ok');
+    expect(JSON.stringify(plain.slot)).toBe('{"id":"id-1","name":"Ward","gradeIds":["junior"],"hours":{"weekday":{"start":"16:00","hours":15}}}');
+    const full = slotFromForm(
+      slotForm({
+        name: ' ليلي ٢ ',
+        weekdayHours: { start: '', hours: '12' },
+        weekendDifferent: true,
+        holidayDifferent: true,
+        runsOn: [6, 0, 1],
+        balanceGroup: ' seniors ',
+        weekendBlock: true,
+        nightFloat: true,
+        blockLength: '5',
+        restDaysBefore: '1',
+        restDaysAfter: '0',
+        releasedFromDayWork: false,
+        countsAsCall: true,
+      }),
+      deps,
+    );
+    if (!full.ok) throw new Error('expected ok');
+    expect(JSON.stringify(full.slot)).toBe(
+      '{"id":"id-2","name":"ليلي ٢","gradeIds":["junior"],"hours":{"weekday":{"start":"07:00","hours":12},"weekend":{"start":"07:00","hours":24},"holiday":{"start":"07:00","hours":24}},' +
+        '"weekdays":[0,1,6],"balanceGroup":"seniors","weekendBlock":true,"nightFloat":{"blockLength":5,"restDaysBefore":1,"restDaysAfter":0,"releasedFromDayWork":false},"countsAsCall":true}',
+    );
+  });
+});
+
+describe('Academic Day operations', () => {
+  it('on, patch, and gate a: off removes the key', () => {
+    const deps = fakeDeps();
+    const on = setAcademicDayEnabled(frozen(generic()), { on: true }, deps);
+    expect(JSON.stringify(on.department.academicDay)).toBe('{"weekday":0,"start":"12:00","end":"15:00"}');
+    const patched = patchAcademicDay(on, { change: { weekday: 3, noCallDayBefore: true } }, deps);
+    expect(patched.department.academicDay).toEqual({ weekday: 3, start: '12:00', end: '15:00', noCallDayBefore: true });
+    const unticked = patchAcademicDay(patched, { change: { noCallDayBefore: undefined } }, deps);
+    expect(JSON.stringify(unticked.department.academicDay)).toBe('{"weekday":3,"start":"12:00","end":"15:00"}');
+    const off = setAcademicDayEnabled(unticked, { on: false }, deps);
+    expect(JSON.parse(JSON.stringify(off.department))).not.toHaveProperty('academicDay');
+  });
+
+  it('gate a: released Grades keep Grade order, omit the key for "every resident Grade", and reach zero', () => {
+    const deps = fakeDeps();
+    let r = setAcademicDayEnabled(frozen(generic()), { on: true }, deps);
+    r = setAcademicGradeReleased(r, { gradeId: 'senior', on: false }, deps);
+    expect(r.department.academicDay!.releasedGradeIds).toEqual(['junior']);
+    r = setAcademicGradeReleased(r, { gradeId: 'junior', on: false }, deps);
+    expect(r.department.academicDay!.releasedGradeIds).toEqual([]);
+    r = setAcademicGradeReleased(r, { gradeId: 'junior', on: true }, deps);
+    r = setAcademicGradeReleased(r, { gradeId: 'senior', on: true }, deps);
+    expect(JSON.stringify(r.department.academicDay)).toBe('{"weekday":0,"start":"12:00","end":"15:00"}');
+  });
+
+  it('gate a: doctors add to and remove from each list, down to an empty list', () => {
+    const deps = fakeDeps();
+    let r = setAcademicDayEnabled(frozen(generic()), { on: true }, deps);
+    r = addAcademicDoctor(r, { list: 'alsoReleased', doctorId: 'dr-1' }, deps);
+    r = addAcademicDoctor(r, { list: 'alsoReleased', doctorId: 'dr-2' }, deps);
+    r = addAcademicDoctor(r, { list: 'notReleased', doctorId: 'dr-3' }, deps);
+    expect(r.department.academicDay).toMatchObject({ alsoReleased: ['dr-1', 'dr-2'], notReleased: ['dr-3'] });
+    r = removeAcademicDoctor(r, { list: 'alsoReleased', doctorId: 'dr-1' }, deps);
+    r = removeAcademicDoctor(r, { list: 'alsoReleased', doctorId: 'dr-2' }, deps);
+    r = removeAcademicDoctor(r, { list: 'notReleased', doctorId: 'dr-3' }, deps);
+    expect(JSON.stringify(r.department.academicDay)).toBe('{"weekday":0,"start":"12:00","end":"15:00","alsoReleased":[],"notReleased":[]}');
   });
 });
