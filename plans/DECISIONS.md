@@ -320,3 +320,14 @@ Entries 22–26 are the owner questions of brief §3.3, asked together on 2026-1
 - **Answer:** **allow the download in the cloud.** The owner adds the Playwright download hosts to the network allowlist of the "Default" cloud environment. Chromium and WebKit then both run in the cloud.
 - **Until it works:** a builder that still cannot install WebKit reports it, runs Chromium, and the planner runs the WebKit e2e on this Mac before merging. A plan is never merged without WebKit.
 - **Affected plans:** every web plan.
+
+## 33. Plan 201's second STOP: an additive token-snapshot update (planner decision)
+
+- **Date:** 2026-10-02
+- **Evidence:** at step 4 (`plan/201-design-tokens`, commit `9bb8557`), `tokens.spec.ts` failed against the step 1 snapshot.
+  - The cause is four new keys in each theme: `--color-backdrop` and `--color-print-{paper,ink,rule}`. Plan 201 step 4 and DECISIONS §31 asked for them, and Tailwind emits a theme variable once CSS uses it.
+  - **0 existing values changed**, light or dark, `body` included.
+  - The export definitions are byte-identical (19,612 bytes), and the main chunk is unchanged (378.40 kB).
+- **Decision:** option A. Retake `token-snapshot.json` after step 4. The Done criterion is amended to: "every step 1 key keeps its value, and the only added keys are `--color-backdrop` and `--color-print-paper`, `--color-print-ink` and `--color-print-rule`".
+- **Verification:** the planner diffs the old and new snapshots at spot-check, and accepts nothing beyond those four additions.
+- **Affected plans:** 201.
