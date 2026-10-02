@@ -138,8 +138,8 @@ actor EngineHost {
     // MARK: Diagnostics
 
     /// The scheme log: what was served, denied and reported.
-    func schemeLog() async -> [SchemeLogEntry] {
-        await web.log.entries
+    func schemeLog() -> [SchemeLogEntry] {
+        web.log.entries
     }
 
     /// How many times the web view was rebuilt after its process ended.
