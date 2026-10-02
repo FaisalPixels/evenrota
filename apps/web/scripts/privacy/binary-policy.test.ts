@@ -1,6 +1,9 @@
 import { createHash } from 'node:crypto';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { binaryPolicy, recordedFontChecksums, repoRoot, UnhandledBinaryError } from './scan';
+import { binaryPolicy, historyBinaryPolicy, recordedFontChecksums, repoRoot, UnhandledBinaryError } from './scan';
 
 function bufferWith(seed: string): Buffer {
   const buffer = Buffer.alloc(64);
@@ -13,10 +16,11 @@ function sha256(buffer: Buffer): string {
   return createHash('sha256').update(buffer).digest('hex');
 }
 
-const CHECKSUMS = new Map([
+const FONTS = new Map([
   ['DroidNaskhSerif-Regular.ttf', sha256(bufferWith('regular-bytes'))],
   ['DroidNaskhSerif-Bold.ttf', sha256(bufferWith('bold-bytes'))],
 ]);
+const CHECKSUMS = { fonts: FONTS, icons: new Map<string, string>() };
 
 describe('binaryPolicy', () => {
   it('skips a vendored font that matches its recorded checksum', () => {
@@ -29,7 +33,7 @@ describe('binaryPolicy', () => {
   });
 
   it('skips vendored fonts under the public pdf-fonts directory', () => {
-    expect(binaryPolicy('apps/web/public/pdf-fonts/FoxitSans.pfb', bufferWith('foxit'), CHECKSUMS.set('FoxitSans.pfb', sha256(bufferWith('foxit'))))).toBe('skip');
+    expect(binaryPolicy('apps/web/public/pdf-fonts/FoxitSans.pfb', bufferWith('foxit'), { ...CHECKSUMS, fonts: FONTS.set('FoxitSans.pfb', sha256(bufferWith('foxit'))) })).toBe('skip');
   });
 
   it('flags any other tracked binary — a committed .xlsx never passes silently', () => {
@@ -51,10 +55,13 @@ describe('binaryPolicy', () => {
 describe('binaryPolicy: the brand icon allowance', () => {
   const ICON = 'design/generated/apple/AppIcon.appiconset/AppIcon-1024.png';
   const TOUCH = 'apps/web/public/apple-touch-icon.png';
-  const icons = new Map([
-    [ICON, sha256(bufferWith('icon-bytes'))],
-    [TOUCH, sha256(bufferWith('touch-bytes'))],
-  ]);
+  const icons = {
+    fonts: new Map<string, string>(),
+    icons: new Map([
+      [ICON, sha256(bufferWith('icon-bytes'))],
+      [TOUCH, sha256(bufferWith('touch-bytes'))],
+    ]),
+  };
 
   it('skips an icon whose bytes match the checksum beside it', () => {
     expect(binaryPolicy(ICON, bufferWith('icon-bytes'), icons)).toBe('skip');
@@ -76,9 +83,9 @@ describe('binaryPolicy: the brand icon allowance', () => {
 
   it('flags a PNG at an allowed path with no checksum record', () => {
     expect(binaryPolicy('design/generated/apple/AppIcon.appiconset/AppIcon-1024-dark.png', bufferWith('icon-bytes'), icons)).toBe('flag');
-    expect(binaryPolicy(TOUCH, bufferWith('touch-bytes'), new Map())).toBe('flag');
+    expect(binaryPolicy(TOUCH, bufferWith('touch-bytes'), { fonts: new Map(), icons: new Map() })).toBe('flag');
     // A matching name recorded elsewhere (a font directory's base-name record) is not the record beside it.
-    expect(binaryPolicy(TOUCH, bufferWith('touch-bytes'), new Map([['apple-touch-icon.png', sha256(bufferWith('touch-bytes'))]]))).toBe('flag');
+    expect(binaryPolicy(TOUCH, bufferWith('touch-bytes'), { fonts: new Map([['apple-touch-icon.png', sha256(bufferWith('touch-bytes'))]]), icons: new Map() })).toBe('flag');
   });
 });
 
@@ -86,15 +93,65 @@ describe('recordedFontChecksums', () => {
   it('reads the vendored CHECKSUMS.txt pairs by file name', () => {
     // The scanner's own repo root: paths inside it are repo-root-relative.
     const checksums = recordedFontChecksums(repoRoot());
-    expect(checksums.get('DroidNaskhSerif-Regular.ttf')).toMatch(/^[0-9a-f]{64}$/);
-    expect(checksums.get('FoxitSans.pfb')).toMatch(/^[0-9a-f]{64}$/);
-    expect(checksums.size).toBeGreaterThanOrEqual(10);
+    expect(checksums.fonts.get('DroidNaskhSerif-Regular.ttf')).toMatch(/^[0-9a-f]{64}$/);
+    expect(checksums.fonts.get('FoxitSans.pfb')).toMatch(/^[0-9a-f]{64}$/);
+    expect(checksums.fonts.size).toBeGreaterThanOrEqual(10);
   });
 
   it('reads the brand icon CHECKSUMS.txt pairs by full path', () => {
     const checksums = recordedFontChecksums(repoRoot());
-    expect(checksums.get('design/generated/apple/AppIcon.appiconset/AppIcon-1024.png')).toMatch(/^[0-9a-f]{64}$/);
-    expect(checksums.get('apps/web/public/apple-touch-icon.png')).toMatch(/^[0-9a-f]{64}$/);
-    expect(checksums.has('AppIcon-1024.png')).toBe(false);
+    expect(checksums.icons.get('design/generated/apple/AppIcon.appiconset/AppIcon-1024.png')).toMatch(/^[0-9a-f]{64}$/);
+    expect(checksums.icons.get('apps/web/public/apple-touch-icon.png')).toMatch(/^[0-9a-f]{64}$/);
+    expect(checksums.icons.has('AppIcon-1024.png')).toBe(false);
+    expect(checksums.icons.size).toBe(4);
+    expect([...checksums.fonts.keys()].some((name) => name.includes('/'))).toBe(false);
+  });
+});
+
+/**
+ * Reviewer checkpoint 1, finding 6: a vendored-font record must never vouch
+ * for a brand icon. Font records are keyed by file name; a font CHECKSUMS.txt
+ * line whose name holds a `/` is ignored, so it cannot name an icon's full
+ * path. A scratch root with synthetic bytes only.
+ */
+describe('recordedFontChecksums: font records cannot vouch for an icon', () => {
+  const ICON = 'design/generated/apple/AppIcon.appiconset/anything.png';
+  const png = bufferWith('png-bytes');
+
+  function scratchRoot(files: Record<string, string>): string {
+    const root = mkdtempSync(join(tmpdir(), 'privacy-records-'));
+    for (const [path, text] of Object.entries(files)) {
+      mkdirSync(join(root, dirname(path)), { recursive: true });
+      writeFileSync(join(root, path), text);
+    }
+    return root;
+  }
+
+  it('flags an icon-directory PNG whose only record is a font CHECKSUMS.txt line naming its full path', () => {
+    const root = scratchRoot({ 'apps/web/src/features/export/fonts/CHECKSUMS.txt': `SHA-256:\n${sha256(png)}  ${ICON}\n` });
+    try {
+      const checksums = recordedFontChecksums(root);
+      expect(binaryPolicy(ICON, png, checksums)).toBe('flag');
+      // The `/` line is ignored, not re-keyed: it vouches for nothing, in history either.
+      expect(checksums.fonts.size + checksums.icons.size).toBe(0);
+      expect(historyBinaryPolicy(png, checksums)).toBe('flag');
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it('still skips a font by its base-name record and an icon by the record beside it', () => {
+    const font = bufferWith('font-bytes');
+    const root = scratchRoot({
+      'apps/web/src/features/export/fonts/CHECKSUMS.txt': `${sha256(font)}  DroidNaskhSerif-Regular.ttf\n`,
+      'design/generated/apple/AppIcon.appiconset/CHECKSUMS.txt': `${sha256(png)}  anything.png\n`,
+    });
+    try {
+      const checksums = recordedFontChecksums(root);
+      expect(binaryPolicy('apps/web/src/features/export/fonts/DroidNaskhSerif-Regular.ttf', font, checksums)).toBe('skip');
+      expect(binaryPolicy(ICON, png, checksums)).toBe('skip');
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
   });
 });
