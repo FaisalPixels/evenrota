@@ -26,6 +26,9 @@ struct SectionScreen: View {
                         .font(.system(Tokens.TextStyle.sm))
                         .foregroundStyle(Color("Muted"))
                 }
+                // The section's main card, for the layout test (plan 205 step 0).
+                .accessibilityElement(children: .contain)
+                .accessibilityIdentifier("section.card")
                 if section == .settings {
                     settings
                 }
