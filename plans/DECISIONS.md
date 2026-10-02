@@ -427,3 +427,16 @@ Entries 22–26 are the owner questions of brief §3.3, asked together on 2026-1
 - **The two-window UI test on the iPad Air (M4), iOS 27.0 simulator is skipped.** The simulator's `backboardd` aborts in Metal texture validation when a second scene opens (9 of 11 runs). It passes on the iPad Air (M3), iOS 26.0, and the store's conflict logic has unit tests on every device. **Recheck:** on a real iPad, or a later iOS 27 simulator, before the final checkpoint.
 - **An intermittent accessibility audit on the debug engine-check screen** (iOS 27; it named an element that had vanished) stopped after the screen began sharing the app's single engine. The audit re-runs only when an element has vanished, and excuses nothing on its last run. Watched at checkpoint 2.
 - **Step 0 (§42) is resolved:** iPad landscape is correct (window 1180×820 points; every card inside it). The black columns came from `app.screenshot()`. UI tests now use `XCUIScreen.main.screenshot()`.
+
+## 44. Setup edits become shared pure operations (planner decision, following ADR 0002)
+
+- **Date:** 2026-10-02
+- **Evidence:** a survey of `apps/web/src/features/setup` and `import-doctors` (counts only).
+  - The pure helpers (`departmentWithoutDoctor`, `callHours`, `dates`, `labels`, `openingBalance`, `import-doctors/model.ts`, `import/table.ts`, `names.ts`, `xlsxMerges.ts`, `state/factory.ts`, `engine/sample.ts`) already have no DOM dependency.
+  - Most edit rules live inline in React components: `DoctorForm.save`, `SlotForm.save`, the opening-balance reducers, the import dialog's `confirm()`, unit removal, and Slot removal clearing `excludedSlotIds`.
+  - New ids use `crypto.randomUUID()`. Key order follows each object spread.
+- **Decision:** ADR 0002 chose A so that "the rules exist in one language". So:
+  - **Plan 206w (web, cloud)** extracts every setup and doctor-import edit into pure TypeScript operations (`apps/web/src/features/setup/ops.ts`, `import-doctors/apply.ts`), taking an injectable id generator. The web components call them. Behaviour is unchanged, which the existing unit, component and e2e tests prove, plus new unit tests per operation.
+  - **The Apple plans** (206 setup part 1 with doctor import; 206b setup part 2) call those operations through the core. Swift collects input and never rebuilds department JSON itself.
+  - **Table reading:** `import/table.ts`'s readers run in the core from bytes plus a file name, after a smoke test that ExcelJS loads in the core worker.
+- **Affected plans:** 206w (new), 206 and 206b (Apple), 207 onwards follow the same pattern.
