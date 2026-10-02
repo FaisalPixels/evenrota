@@ -82,10 +82,12 @@ struct RootView: View {
                 NavigationStack(path: $morePath) {
                     List(Self.moreSections) { section in
                         NavigationLink(value: section) {
-                            Label { Text(section.title) } icon: { Image(systemName: section.symbol) }
+                            sidebarLabel(section)
                         }
                     }
                     .navigationTitle(Text(.more))
+                    // Inline, so the three rows fit above the tab bar even at the largest text sizes.
+                    .navigationBarTitleDisplayMode(.inline)
                     .navigationDestination(for: AppSection.self) { section in
                         SectionScreen(section: section)
                     }
@@ -135,7 +137,7 @@ struct RootView: View {
 
     @ViewBuilder
     private func sidebarLabel(_ section: AppSection) -> some View {
-        // At accessibility text sizes the sidebar keeps its width for the words.
+        // At accessibility text sizes the row keeps its width for the words.
         if dynamicTypeSize.isAccessibilitySize {
             Text(section.title)
         } else {
