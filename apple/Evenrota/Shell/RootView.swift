@@ -32,9 +32,14 @@ struct RootView: View {
         return .home
     }
 
+    @Environment(DocumentSession.self) private var session
+
     var body: some View {
         Group {
-            if horizontalSizeClass == .compact {
+            if session.conflict {
+                // Another window saved first: nothing here can be edited until this window reloads.
+                ConflictView()
+            } else if horizontalSizeClass == .compact {
                 tabs
             } else {
                 sidebar
@@ -126,6 +131,9 @@ struct RootView: View {
             // Dynamic Type; the wordmark heads every section instead.
             .scrollContentBackground(.hidden)
             .background(Color("Surface"))
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                DocumentStatusFooter()
+            }
         } detail: {
             NavigationStack {
                 SectionScreen(section: selection)
@@ -147,9 +155,9 @@ struct RootView: View {
 }
 
 #Preview("iPhone") {
-    RootView()
+    RootView().environment(DocumentSession())
 }
 
 #Preview("Right to left") {
-    RootView().environment(\.layoutDirection, .rightToLeft)
+    RootView().environment(DocumentSession()).environment(\.layoutDirection, .rightToLeft)
 }

@@ -4,11 +4,38 @@ import SwiftUI
 
 @main
 struct EvenrotaApp: App {
+    init() {
+        #if DEBUG
+        LaunchOptions.resetStoreIfAsked()
+        #endif
+    }
+
     var body: some Scene {
-        WindowGroup {
-            RootView()
+        // Each window (scene) holds its own copy of the document (plan 205).
+        WindowGroup(id: "main") {
+            WindowRoot()
                 .modifier(LaunchOptions.Overrides())
         }
+    }
+}
+
+/// One window: its own DocumentSession, loaded when the window opens, saved
+/// when it goes to the background, re-checked when it comes back.
+struct WindowRoot: View {
+    @State private var session = DocumentSession()
+    @Environment(\.scenePhase) private var scenePhase
+
+    var body: some View {
+        RootView()
+            .environment(session)
+            .task { await session.load() }
+            .onChange(of: scenePhase) { _, phase in
+                switch phase {
+                case .background, .inactive: Task { await session.flush() }
+                case .active: session.checkStorage()
+                @unknown default: break
+                }
+            }
     }
 }
 
@@ -24,6 +51,15 @@ enum LaunchOptions {
 
     /// `-EvenrotaEngineCheck autorun`: opens the debug engine check and runs it (apple/scripts/no-network.sh).
     static var engineCheckAutorun: Bool { UserDefaults.standard.string(forKey: "EvenrotaEngineCheck") == "autorun" }
+
+    /// `-EvenrotaResetStore YES`: starts from an empty store (UI tests).
+    static func resetStoreIfAsked() {
+        guard UserDefaults.standard.bool(forKey: "EvenrotaResetStore") else { return }
+        try? FileManager.default.removeItem(at: DocumentStore.defaultDirectory)
+    }
+
+    /// `-EvenrotaRestoreFile <path>`: Settings reads this backup file as if it had been picked in Files (UI tests).
+    static var restoreFile: String? { UserDefaults.standard.string(forKey: "EvenrotaRestoreFile") }
     #endif
 
     struct Overrides: ViewModifier {

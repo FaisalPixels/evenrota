@@ -13,6 +13,102 @@
         }
       }
     },
+    "backupExport" : {
+      "comment" : "Settings: button that saves a backup file to Files or another app.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Export backup"
+          }
+        }
+      }
+    },
+    "backupExportFailed" : {
+      "comment" : "Settings: the backup was refused or could not be written (the web's settings.download.failed).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No backup file was created. If your data is still loading, wait a moment and try again."
+          }
+        }
+      }
+    },
+    "backupInvalid" : {
+      "comment" : "Import: the file is not a backup. Argument: the product name (the web's backup.invalid).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This file is not an %@ backup."
+          }
+        }
+      }
+    },
+    "backupLast" : {
+      "comment" : "When the last backup was taken; the argument is a date and time (the web's backup.last).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Last backup: %@"
+          }
+        }
+      }
+    },
+    "backupNone" : {
+      "comment" : "The web's backup.none.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No backup taken yet"
+          }
+        }
+      }
+    },
+    "backupRestore" : {
+      "comment" : "Settings: button that opens a backup file to restore.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Restore from backup…"
+          }
+        }
+      }
+    },
+    "backupTooNew" : {
+      "comment" : "Import: the backup is from a newer schema; nothing is restored. Arguments: product name, the backup's version, this app's version.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This backup was saved by a newer version of %1$@ (version %2$lld; this app understands up to version %3$lld). Update the app, then restore it."
+          }
+        }
+      }
+    },
+    "backupsHeading" : {
+      "comment" : "Settings: heading of the backup card (the web's settings.backup.heading).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Backups"
+          }
+        }
+      }
+    },
     "comingLater" : {
       "comment" : "Shown under every placeholder section.",
       "extractionState" : "manual",
@@ -21,6 +117,42 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "This section arrives in a later update."
+          }
+        }
+      }
+    },
+    "conflictKeepCopy" : {
+      "comment" : "Under the conflict message (the web's state.otherTab.keepCopy, for windows).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Changes made in this window since then were not saved. To keep them, save this window’s copy as a backup before reloading; you can restore it from Settings."
+          }
+        }
+      }
+    },
+    "conflictMessage" : {
+      "comment" : "Another window saved first; this window is blocked (the web's state.otherTab, for windows).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This Rota was changed in another window. Reload to see the latest version."
+          }
+        }
+      }
+    },
+    "conflictSaveCopy" : {
+      "comment" : "Button: exports the blocked window's own copy (the web's state.otherTab.download).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Save this window’s copy as a backup"
           }
         }
       }
@@ -157,6 +289,18 @@
         }
       }
     },
+    "loadFailed" : {
+      "comment" : "The saved document could not be read; the argument is the reason (the web's state.loadFailed).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Could not load your saved data: %@"
+          }
+        }
+      }
+    },
     "more" : {
       "comment" : "iPhone tab bar: the tab that lists the sections without their own tab.",
       "extractionState" : "manual",
@@ -165,6 +309,150 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "More"
+          }
+        }
+      }
+    },
+    "reload" : {
+      "comment" : "Button: reloads the saved document into this window (the web's state.reload).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reload"
+          }
+        }
+      }
+    },
+    "restoreBackupDepartments" : {
+      "comment" : "Restore confirmation: the departments the backup holds, by name.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In the backup: %@."
+          }
+        }
+      }
+    },
+    "restoreCancel" : {
+      "comment" : "Restore confirmation button (the web's settings.restore.cancel).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cancel"
+          }
+        }
+      }
+    },
+    "restoreConfirm" : {
+      "comment" : "Restore confirmation button (the web's settings.restore.confirm).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Restore"
+          }
+        }
+      }
+    },
+    "restoreError" : {
+      "comment" : "Import failed; nothing was changed. The argument is the reason (the web's settings.restore.error).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Could not restore this file: %@"
+          }
+        }
+      }
+    },
+    "restoreReplaces" : {
+      "comment" : "Restore confirmation: how many departments the restore replaces.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Now on this device: %lld departments."
+          }
+        }
+      }
+    },
+    "restoreSummary" : {
+      "comment" : "Restore confirmation. Arguments: departments in the backup, the backup's export time (the web's settings.restore.summary).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This replaces everything on this device: %1$lld departments, last saved %2$@."
+          }
+        }
+      }
+    },
+    "restoreTitle" : {
+      "comment" : "Restore confirmation title (the web's settings.restore.confirmTitle).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Restore from backup?"
+          }
+        }
+      }
+    },
+    "restoreUnknownTime" : {
+      "comment" : "Restore confirmation when the backup has no export time (the web's settings.restore.unknownTime).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "an unknown time"
+          }
+        }
+      }
+    },
+    "saveFailed" : {
+      "comment" : "Banner when autosave fails (the web's state.saveFailed, for windows).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your changes could not be saved. Keep this window open, or export a backup before closing the app."
+          }
+        }
+      }
+    },
+    "saveSaved" : {
+      "comment" : "Save status once every change is written (the web's state.saved).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "All changes saved"
+          }
+        }
+      }
+    },
+    "saveSaving" : {
+      "comment" : "Save status while a change is waiting to be written (the web's state.saving).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saving…"
           }
         }
       }
@@ -345,6 +633,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Set up the Department: its Doctors, Grades, Slots and rules."
+          }
+        }
+      }
+    },
+    "versionTooNew" : {
+      "comment" : "The stored document is from a newer schema (the web's state.versionTooNew). Arguments: product name, stored version, this app's version.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This data was saved by a newer version of %1$@ (version %2$lld; this app understands up to version %3$lld). Update the app, or restore an older backup."
           }
         }
       }

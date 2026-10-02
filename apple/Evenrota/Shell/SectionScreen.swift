@@ -13,6 +13,7 @@ struct SectionScreen: View {
         ScrollView {
             VStack(alignment: .leading, spacing: Tokens.Spacing.base * 4) {
                 Wordmark()
+                DocumentBanners()
                 card {
                     Text(section.title)
                         .font(.system(Tokens.TextStyle.xl, weight: .semibold))
@@ -43,6 +44,9 @@ struct SectionScreen: View {
 
     @ViewBuilder
     private var settings: some View {
+        card {
+            BackupSettings()
+        }
         card {
             Label {
                 Text(.storedOnThisDeviceOnly)
@@ -87,5 +91,5 @@ struct SectionScreen: View {
 }
 
 #Preview {
-    NavigationStack { SectionScreen(section: .settings) }
+    NavigationStack { SectionScreen(section: .settings) }.environment(DocumentSession())
 }
