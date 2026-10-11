@@ -625,6 +625,7 @@ export const en = {
   'inputs.requests.addLate': 'Add it after the deadline anyway',
   'inputs.requests.capReached': '{name} already has {count} approved Day-off Requests this month; the cap is {cap}. Nothing was changed.',
   'inputs.requests.checking': 'Checking the Slots…',
+  'inputs.requests.changedDuringCheck': 'This Day-off Request changed or was deleted while it was being checked, so it was not approved. Nothing was changed.',
   'inputs.requests.unfillableTitle': 'Approve this Day-off Request?',
   'inputs.requests.unfillableLine': 'Approving this leaves {slot} on {date} with nobody who can cover it: {reasons}',
   'inputs.requests.unfillableEmpty': 'Approving this leaves {slot} on {date} with no candidates at all.',
