@@ -22,12 +22,13 @@
  * composes them.
  */
 import { diffDays, monthDates, monthOf } from '@rota/engine';
-import type { ISODate, MonthKey, ValidateInput, ValidationResult, Weekday } from '@rota/engine';
+import type { Holiday, ISODate, MonthKey, ValidateInput, ValidationResult, Weekday } from '@rota/engine';
 import { presetLeaveEntitlements } from '../../state/factory';
 import { monthInput } from '../../state/selectors';
 import type { DayOffRequestRecord, DepartmentRecord, LeaveEntitlement, LeaveRecord, PreferenceRecord } from '../../state/types';
 import { asciiDigits } from '../../import/names';
 import { isValidDate, rangeErrors, type RangeErrors } from '../../lib/validDates';
+import { deleteHolidayAt, estimateKey, replaceHolidayAt } from './holidays';
 import { leaveBalances, residentDoctors } from './leaveBalance';
 import type { LeaveBalanceRow } from './leaveBalance';
 import { newlyUnfillableSlots } from './requests';
@@ -418,4 +419,82 @@ export function preferenceRows(record: DepartmentRecord): PreferenceRow[] {
       invalid: avoidWeekday ? !(Number.isInteger(p.weekday) && p.weekday >= 0 && p.weekday <= 6) : !isValidDate(p.date),
     };
   });
+}
+
+// ── Holidays ──────────────────────────────────────────────────────────────
+
+export type UpsertHolidayResult =
+  | { ok: true; record: DepartmentRecord }
+  | { ok: false };
+
+/**
+ * The Holiday form's own refusal, shared by add and edit: a blank name or
+ * date, or a from past its to, saves nothing. The screen keeps the form
+ * open, silently, exactly as it does today.
+ */
+function holidayRefused(name: string, from: string, to: string): boolean {
+  return name.trim() === '' || from === '' || to === '' || from > to;
+}
+
+/** Appends a Holiday (name trimmed). Holidays have no id: they are named periods, compared across years. */
+export function addHoliday(
+  record: DepartmentRecord,
+  input: { name: string; from: ISODate; to: ISODate },
+  _deps: InputsOpDeps,
+): UpsertHolidayResult {
+  if (holidayRefused(input.name, input.from, input.to)) return { ok: false };
+  const next: Holiday = { name: input.name.trim(), from: input.from, to: input.to };
+  return { ok: true, record: { ...record, department: { ...record.department, holidays: [...record.department.holidays, next] } } };
+}
+
+/**
+ * Saves the Holiday-form edit. The row the user edited is resolved by its
+ * list index while that index still holds the Holiday as it was when Edit
+ * was pressed (two identical Holidays are two rows — plan 206y step 17);
+ * when other rows were deleted while the form was open, the index shifted,
+ * and the name and start find the row instead, so the save cannot hit a
+ * wrong row (plan 018c finding 15). A Holiday deleted while its form was
+ * open stays deleted. `replaceHolidayAt` maintains the estimate keys.
+ */
+export function editHolidayAt(
+  record: DepartmentRecord,
+  input: { original: Holiday; index: number; name: string; from: ISODate; to: ISODate },
+  _deps: InputsOpDeps,
+): UpsertHolidayResult {
+  if (holidayRefused(input.name, input.from, input.to)) return { ok: false };
+  const next: Holiday = { name: input.name.trim(), from: input.from, to: input.to };
+  const at = record.department.holidays[input.index];
+  const unchanged = !!at && at.name === input.original.name && at.from === input.original.from && at.to === input.original.to;
+  // Rows deleted while the form was open shift the index: fall back to the identity.
+  const target = unchanged ? input.index : record.department.holidays.findIndex((h) => h.name === input.original.name && h.from === input.original.from);
+  return target < 0 ? { ok: true, record } : { ok: true, record: replaceHolidayAt(record, target, next) };
+}
+
+/**
+ * Deletes the Holiday the screen's row shows — the first with its name and
+ * start date — together with its `${name}|${from}` estimate key, if any.
+ */
+export function removeHolidayAt(
+  record: DepartmentRecord,
+  input: { name: string; from: ISODate },
+  _deps: InputsOpDeps,
+): DepartmentRecord {
+  const index = record.department.holidays.findIndex((h) => h.name === input.name && h.from === input.from);
+  return index < 0 ? record : deleteHolidayAt(record, index);
+}
+
+/** One row of the Holidays list: the Holiday, its stored-list index, and whether its dates are an estimate. */
+export interface HolidayRow {
+  holiday: Holiday;
+  /** The row's index in the stored list: what an edit refers to, and twins' only difference. */
+  index: number;
+  /** True when the dates came from the Umm al-Qura calendar (the "Estimated" badge). */
+  estimated: boolean;
+}
+
+/** The list rows sorted by start date, with each row's stored index and estimated flag. */
+export function holidayRows(record: DepartmentRecord): HolidayRow[] {
+  return record.department.holidays
+    .map((holiday, index) => ({ holiday, index, estimated: !!record.estimatedHolidays[estimateKey(holiday.name, holiday.from)] }))
+    .sort((a, b) => (a.holiday.from < b.holiday.from ? -1 : 1));
 }

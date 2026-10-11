@@ -16,14 +16,18 @@ import {
   balancesRows,
   buildDayOffValidateInputs,
   dayOffUnfillable,
+  addHoliday,
   emptyLeaveDraft,
   entitlementsFields,
+  editHolidayAt,
+  holidayRows,
   monthRequests,
   overlappingLeaves,
   previewLeaveBalances,
   preferenceRows,
   removeDayOffRequest,
   removeLeave,
+  removeHolidayAt,
   removePreference,
   setLeaveEntitlement,
   setRequestStatus,
@@ -480,5 +484,118 @@ describe('preferenceRows', () => {
     );
     const rows = preferenceRows(r);
     expect(rows[0]).toMatchObject({ doctorName: 'dr-x', weekday: 9, invalid: true });
+  });
+});
+
+// ── Holidays ──────────────────────────────────────────────────────────────
+
+import type { Holiday } from '@rota/engine';
+import { addSaudiHolidays } from './holidays';
+
+function withHolidays(...holidays: Holiday[]): DepartmentRecord {
+  return { ...record(), department: { ...record().department, holidays } };
+}
+
+const FITR: Holiday = { name: 'Eid al-Fitr', from: '2026-03-20', to: '2026-03-22' };
+
+/** A department whose two Eids both carry estimate keys, as addSaudiHolidays leaves it. */
+function saudiHolidaysRecord(): DepartmentRecord {
+  const r = addSaudiHolidays(withHolidays(), 2026);
+  return r;
+}
+
+describe('addHoliday', () => {
+  it('appends a Holiday with the trimmed name, after the stored ones', () => {
+    const res = addHoliday(withHolidays(FITR), { name: '  Department Day  ', from: '2026-07-01', to: '2026-07-02' }, fakeDeps());
+    expect(res.ok).toBe(true);
+    if (!res.ok) return;
+    expect(res.record.department.holidays).toEqual([FITR, { name: 'Department Day', from: '2026-07-01', to: '2026-07-02' }]);
+  });
+
+  it('refuses a blank name or date, and a from past its to; the record does not move', () => {
+    for (const [name, from, to] of [
+      ['', '2026-07-01', '2026-07-02'],
+      ['Department Day', '', '2026-07-02'],
+      ['Department Day', '2026-07-01', ''],
+      ['Department Day', '2026-07-02', '2026-07-01'],
+    ] as const) {
+      expect(addHoliday(withHolidays(FITR), { name, from, to }, fakeDeps())).toEqual({ ok: false });
+    }
+  });
+});
+
+describe('editHolidayAt', () => {
+  it('edits the second of two identical Holidays by its index (plan 206y step 17)', () => {
+    const twin: Holiday = { name: 'Twin Day', from: '2026-07-01', to: '2026-07-01' };
+    const r = withHolidays(FITR, { ...twin }, { ...twin });
+    const res = editHolidayAt(r, { original: twin, index: 2, name: 'Twin Day', from: '2026-07-01', to: '2026-07-02' }, fakeDeps());
+    expect(res.ok).toBe(true);
+    if (!res.ok) return;
+    expect(res.record.department.holidays).toEqual([FITR, twin, { name: 'Twin Day', from: '2026-07-01', to: '2026-07-02' }]);
+  });
+
+  it('falls back to the identity when earlier rows were deleted meanwhile (plan 018c finding 15)', () => {
+    // The form opened on National Day at index 1; Founding Day (index 0) was deleted since.
+    const r = saudiHolidaysRecord();
+    const founding = r.department.holidays[0]!;
+    const original = r.department.holidays[1]!; // National Day, at index 1 when Edit was pressed
+    const shifted = { ...r, department: { ...r.department, holidays: r.department.holidays.filter((h) => h !== founding) } };
+    const res = editHolidayAt(shifted, { original, index: 1, name: 'National Day', from: original.from, to: '2026-09-24' }, fakeDeps());
+    expect(res.ok).toBe(true);
+    if (!res.ok) return;
+    expect(res.record.department.holidays.find((h) => h.name === 'National Day')).toEqual({ name: 'National Day', from: '2026-09-23', to: '2026-09-24' });
+  });
+
+  it('a Holiday deleted while its form was open stays deleted (no identical twin)', () => {
+    const r = saudiHolidaysRecord();
+    const original = r.department.holidays[2]!; // Eid al-Fitr
+    const deleted = { ...r, department: { ...r.department, holidays: r.department.holidays.filter((h) => h.name !== 'Eid al-Fitr') } };
+    const res = editHolidayAt(deleted, { original, index: 2, name: 'Eid al-Fitr', from: original.from, to: '2026-03-25' }, fakeDeps());
+    expect(res.ok).toBe(true);
+    if (!res.ok) return;
+    expect(res.record).toBe(deleted);
+    expect(res.record.department.holidays.some((h) => h.name === 'Eid al-Fitr')).toBe(false);
+  });
+
+  it('maintains the estimate keys: moving an estimated Eid drops its key; only `to` keeps it', () => {
+    const r = saudiHolidaysRecord();
+    const fitr = r.department.holidays[2]!;
+    const moved = editHolidayAt(r, { original: fitr, index: 2, name: 'Eid al-Fitr', from: '2026-03-21', to: '2026-03-23' }, fakeDeps());
+    expect(moved.ok && moved.record.estimatedHolidays['Eid al-Fitr|2026-03-20']).toBeUndefined();
+    expect(moved.ok && moved.record.estimatedHolidays['Eid al-Fitr|2026-03-21']).toBeUndefined();
+    const extended = editHolidayAt(r, { original: fitr, index: 2, name: 'Eid al-Fitr', from: fitr.from, to: '2026-03-23' }, fakeDeps());
+    expect(extended.ok && extended.record.estimatedHolidays['Eid al-Fitr|2026-03-20']).toBe(true);
+    expect(extended.ok && extended.record.estimatedHolidays['Eid al-Adha|2026-05-26']).toBe(true);
+  });
+});
+
+describe('removeHolidayAt', () => {
+  it('gate a: removes an estimated Holiday and exactly its estimate key; the other keys survive', () => {
+    const r = saudiHolidaysRecord();
+    const res = removeHolidayAt(r, { name: 'Eid al-Adha', from: '2026-05-26' }, fakeDeps());
+    expect(res.department.holidays.map((h) => h.name)).toEqual(['Founding Day', 'National Day', 'Eid al-Fitr']);
+    expect(res.estimatedHolidays['Eid al-Adha|2026-05-26']).toBeUndefined();
+    expect(res.estimatedHolidays['Eid al-Fitr|2026-03-20']).toBe(true);
+  });
+
+  it('resolves the first Holiday with the name and start date, as the screen’s delete always has', () => {
+    const twin: Holiday = { name: 'Twin Day', from: '2026-07-01', to: '2026-07-01' };
+    const other: Holiday = { name: 'Twin Day', from: '2026-07-01', to: '2026-07-05' };
+    const res = removeHolidayAt(withHolidays(FITR, twin, other), { name: 'Twin Day', from: '2026-07-01' }, fakeDeps());
+    expect(res.department.holidays).toEqual([FITR, other]);
+  });
+
+  it('is a no-op for a Holiday that is not there', () => {
+    const r = saudiHolidaysRecord();
+    expect(removeHolidayAt(r, { name: 'No Such Day', from: '2026-07-01' }, fakeDeps())).toBe(r);
+  });
+});
+
+describe('holidayRows', () => {
+  it('sorts by start date and carries each row’s stored index and estimated flag', () => {
+    const rows = holidayRows(saudiHolidaysRecord());
+    expect(rows.map((row) => row.holiday.name)).toEqual(['Founding Day', 'Eid al-Fitr', 'Eid al-Adha', 'National Day']);
+    expect(rows.map((row) => row.index)).toEqual([0, 2, 3, 1]);
+    expect(rows.map((row) => row.estimated)).toEqual([false, true, true, false]);
   });
 });
