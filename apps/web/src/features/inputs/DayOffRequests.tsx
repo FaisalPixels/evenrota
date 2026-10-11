@@ -4,21 +4,23 @@ import type { ISODate, MonthKey } from '@rota/engine';
 import { t } from '../../i18n';
 import { Badge, Button, Card, Dialog, Field, Select, Table } from '../../ui';
 import { getEngine } from '../../engine/client';
-import { monthInput } from '../../state/selectors';
 import { getActiveRecord } from '../../state/store';
 import { useDepartmentEditor } from '../setup/useDepartment';
 import type { DayOffRequestRecord, DepartmentRecord } from '../../state/types';
 import { shortDateOrNull } from '../../lib/validDates';
-import { canApprove, deadlinePassed, newlyUnfillableSlots } from './requests';
+import { canApprove, deadlinePassed } from './requests';
+import { addDayOffRequest, dayOffUnfillable, monthRequests, removeDayOffRequest, setRequestStatus } from './ops';
 import type { UnfillableSlot } from './requests';
 import { todayISO } from './months';
 import { DeadlineEditor } from './DeadlinesPanel';
+import { webOpDeps } from './opDeps';
 
 interface RequestDraft {
   doctorId: string;
   date: ISODate;
   note: string;
 }
+
 
 /**
  * The Day-off Requests tab: the month's requests with their approval gates.
@@ -45,17 +47,15 @@ export function DayOffRequests({ record, month }: { record: DepartmentRecord; mo
   const days = monthDates(month);
   const monthStart = days[0]!;
   const monthEnd = days[days.length - 1]!;
-  const requests = record.dayOffRequests
-    .filter((r) => monthOf(r.date) === month)
-    .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : a.createdAt < b.createdAt ? -1 : 1));
+  const requests = monthRequests(record, month);
   const doctorName = (id: string) => dept.doctors.find((d) => d.id === id)?.name ?? id;
   const slotName = (id: string) => dept.slots.find((s) => s.id === id)?.name ?? id;
 
   function setStatus(id: string, status: DayOffRequestRecord['status']) {
-    updateRecord((r) => ({
-      ...r,
-      dayOffRequests: r.dayOffRequests.map((d) => (d.id === id ? { ...d, status } : d)),
-    }));
+    updateRecord((r) => {
+      const res = setRequestStatus(r, { id, status }, webOpDeps);
+      return res.ok ? res.record : r;
+    });
   }
 
   /** True when the request is still in the store exactly as the snapshot knows it: not deleted, same status and dates. */
@@ -73,47 +73,28 @@ export function DayOffRequests({ record, month }: { record: DepartmentRecord; mo
   function setStatusIfCurrent(snapshot: DayOffRequestRecord, status: DayOffRequestRecord['status']): boolean {
     let applied = false;
     updateRecord((r) => {
-      const now = r.dayOffRequests.find((d) => d.id === snapshot.id);
-      if (!now || now.status !== snapshot.status || now.date !== snapshot.date) return r;
-      applied = true;
-      return { ...r, dayOffRequests: r.dayOffRequests.map((d) => (d.id === snapshot.id ? { ...d, status } : d)) };
+      const res = setRequestStatus(r, { id: snapshot.id, status, snapshot }, webOpDeps);
+      applied = res.ok;
+      return res.ok ? res.record : r;
     });
     return applied;
   }
 
   function addRequest() {
     if (!draft || !draft.doctorId || !draft.date) return;
-    const request: DayOffRequestRecord = {
-      id: crypto.randomUUID(),
-      doctorId: draft.doctorId,
-      date: draft.date,
-      status: 'pending',
-      note: draft.note.trim() === '' ? undefined : draft.note.trim(),
-      createdAt: new Date().toISOString(),
-    };
-    updateRecord((r) => ({ ...r, dayOffRequests: [...r.dayOffRequests, request] }));
+    updateRecord((r) => addDayOffRequest(r, { doctorId: draft.doctorId, date: draft.date, note: draft.note }, webOpDeps));
     setDraft(null);
     setLateOk(false);
   }
 
   function remove(id: string) {
-    updateRecord((r) => ({ ...r, dayOffRequests: r.dayOffRequests.filter((d) => d.id !== id) }));
+    updateRecord((r) => removeDayOffRequest(r, { id }, webOpDeps));
   }
 
   /** The department validated twice with no Calls: as stored, and with this request approved. */
   async function unfillableIfApproved(request: DayOffRequestRecord): Promise<UnfillableSlot[]> {
     const engine = getEngine();
-    const base = monthInput(record, month);
-    const baseline = { ...base, calls: [] };
-    const proposed = {
-      ...base,
-      calls: [],
-      dayOffRequests: (base.dayOffRequests ?? []).map((d) =>
-        d.doctorId === request.doctorId && d.date === request.date ? { ...d, status: 'approved' as const } : d,
-      ),
-    };
-    const [before, after] = await Promise.all([engine.validate(baseline), engine.validate(proposed)]);
-    return newlyUnfillableSlots(before, after, request.date);
+    return dayOffUnfillable(record, month, request, (input) => engine.validate(input));
   }
 
   async function approve(request: DayOffRequestRecord) {

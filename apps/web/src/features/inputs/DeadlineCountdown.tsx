@@ -1,8 +1,8 @@
 import { t } from '../../i18n';
 import { Badge } from '../../ui';
-import { diffDays } from '@rota/engine';
 import type { ISODate } from '@rota/engine';
 import { todayISO } from './months';
+import { deadlineCountdown } from './ops';
 
 /**
  * Countdown Badge for a deadline on an ISO calendar day: "in {n} days",
@@ -11,8 +11,7 @@ import { todayISO } from './months';
  * Strict colour from 3 days out, hard once passed.
  */
 export function DeadlineCountdown({ date, today = todayISO() }: { date: ISODate; today?: ISODate }) {
-  const days = diffDays(today, date);
-  const variant = days < 0 ? 'hard' : days <= 3 ? 'strict' : 'muted';
+  const { days, variant } = deadlineCountdown(date, today);
   const label =
     days < 0
       ? t('inputs.deadlines.passed', { n: -days })
