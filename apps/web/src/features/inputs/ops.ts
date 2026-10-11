@@ -458,24 +458,33 @@ export function addHoliday(
 /**
  * Saves the Holiday-form edit. The row the user edited is resolved by its
  * list index while that index still holds the Holiday as it was when Edit
- * was pressed (two identical Holidays are two rows — plan 206y step 17);
- * when other rows were deleted while the form was open, the index shifted,
- * and the name and start find the row instead, so the save cannot hit a
- * wrong row (plan 018c finding 15). A Holiday deleted while its form was
- * open stays deleted. `replaceHolidayAt` maintains the estimate keys.
+ * was pressed (two identical Holidays are two rows — plan 206y step 17).
+ * When the index no longer holds it, the rows before the index decide: if
+ * they changed, the list shifted and the name and start find the row
+ * instead (plan 018c finding 15); if they are exactly as they were, the
+ * edited row itself was deleted or overwritten while the form was open,
+ * and it stays deleted — an identical twin is never edited in its place
+ * (plan 209w edge case). `replaceHolidayAt` maintains the estimate keys.
  */
 export function editHolidayAt(
   record: DepartmentRecord,
-  input: { original: Holiday; index: number; name: string; from: ISODate; to: ISODate },
+  input: { original: Holiday; index: number; prefix: Holiday[]; name: string; from: ISODate; to: ISODate },
   _deps: InputsOpDeps,
 ): UpsertHolidayResult {
   if (holidayRefused(input.name, input.from, input.to)) return { ok: false };
   const next: Holiday = { name: input.name.trim(), from: input.from, to: input.to };
-  const at = record.department.holidays[input.index];
-  const unchanged = !!at && at.name === input.original.name && at.from === input.original.from && at.to === input.original.to;
-  // Rows deleted while the form was open shift the index: fall back to the identity.
-  const target = unchanged ? input.index : record.department.holidays.findIndex((h) => h.name === input.original.name && h.from === input.original.from);
-  return target < 0 ? { ok: true, record } : { ok: true, record: replaceHolidayAt(record, target, next) };
+  const holidays = record.department.holidays;
+  const same = (a: Holiday | undefined, b: Holiday) => !!a && a.name === b.name && a.from === b.from && a.to === b.to;
+  if (same(holidays[input.index], input.original)) return { ok: true, record: replaceHolidayAt(record, input.index, next) };
+  // Rows deleted while the form was open shift the index: fall back to the
+  // identity, but only when the list really shifted — the rows before the
+  // index changed. Otherwise the edited row is gone, and gone means gone.
+  const shifted = input.prefix.some((h, i) => !same(holidays[i], h));
+  if (shifted) {
+    const target = holidays.findIndex((h) => h.name === input.original.name && h.from === input.original.from);
+    if (target >= 0) return { ok: true, record: replaceHolidayAt(record, target, next) };
+  }
+  return { ok: true, record };
 }
 
 /**

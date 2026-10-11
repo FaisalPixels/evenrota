@@ -545,10 +545,24 @@ describe('editHolidayAt', () => {
   it('edits the second of two identical Holidays by its index (plan 206y step 17)', () => {
     const twin: Holiday = { name: 'Twin Day', from: '2026-07-01', to: '2026-07-01' };
     const r = withHolidays(FITR, { ...twin }, { ...twin });
-    const res = editHolidayAt(r, { original: twin, index: 2, name: 'Twin Day', from: '2026-07-01', to: '2026-07-02' }, fakeDeps());
+    const res = editHolidayAt(r, { original: twin, index: 2, prefix: [FITR, twin], name: 'Twin Day', from: '2026-07-01', to: '2026-07-02' }, fakeDeps());
     expect(res.ok).toBe(true);
     if (!res.ok) return;
     expect(res.record.department.holidays).toEqual([FITR, twin, { name: 'Twin Day', from: '2026-07-01', to: '2026-07-02' }]);
+  });
+
+  it('does not edit an identical twin when the edited row was deleted while its form was open (plan 209w edge case)', () => {
+    // Same name and start, different end: the edited row's own Delete removes it.
+    const edited: Holiday = { name: 'Twin Day', from: '2026-07-01', to: '2026-07-03' };
+    const twin: Holiday = { name: 'Twin Day', from: '2026-07-01', to: '2026-07-05' };
+    const deleted = withHolidays(FITR, edited, twin); // the edited row was at index 1
+    const afterDeletion = { ...deleted, department: { ...deleted.department, holidays: [FITR, twin] } };
+    const res = editHolidayAt(afterDeletion, { original: edited, index: 1, prefix: [FITR], name: 'Twin Day', from: edited.from, to: '2026-07-04' }, fakeDeps());
+    expect(res.ok).toBe(true);
+    if (!res.ok) return;
+    // The twin keeps its own end date: nothing was edited in the deleted row's place.
+    expect(res.record.department.holidays.filter((h) => h.name === 'Twin Day')).toEqual([twin]);
+    expect(res.record).toBe(afterDeletion);
   });
 
   it('falls back to the identity when earlier rows were deleted meanwhile (plan 018c finding 15)', () => {
@@ -557,7 +571,7 @@ describe('editHolidayAt', () => {
     const founding = r.department.holidays[0]!;
     const original = r.department.holidays[1]!; // National Day, at index 1 when Edit was pressed
     const shifted = { ...r, department: { ...r.department, holidays: r.department.holidays.filter((h) => h !== founding) } };
-    const res = editHolidayAt(shifted, { original, index: 1, name: 'National Day', from: original.from, to: '2026-09-24' }, fakeDeps());
+    const res = editHolidayAt(shifted, { original, index: 1, prefix: [founding], name: 'National Day', from: original.from, to: '2026-09-24' }, fakeDeps());
     expect(res.ok).toBe(true);
     if (!res.ok) return;
     expect(res.record.department.holidays.find((h) => h.name === 'National Day')).toEqual({ name: 'National Day', from: '2026-09-23', to: '2026-09-24' });
@@ -567,7 +581,7 @@ describe('editHolidayAt', () => {
     const r = saudiHolidaysRecord();
     const original = r.department.holidays[2]!; // Eid al-Fitr
     const deleted = { ...r, department: { ...r.department, holidays: r.department.holidays.filter((h) => h.name !== 'Eid al-Fitr') } };
-    const res = editHolidayAt(deleted, { original, index: 2, name: 'Eid al-Fitr', from: original.from, to: '2026-03-25' }, fakeDeps());
+    const res = editHolidayAt(deleted, { original, index: 2, prefix: r.department.holidays.slice(0, 2), name: 'Eid al-Fitr', from: original.from, to: '2026-03-25' }, fakeDeps());
     expect(res.ok).toBe(true);
     if (!res.ok) return;
     expect(res.record).toBe(deleted);
@@ -577,10 +591,11 @@ describe('editHolidayAt', () => {
   it('maintains the estimate keys: moving an estimated Eid drops its key; only `to` keeps it', () => {
     const r = saudiHolidaysRecord();
     const fitr = r.department.holidays[2]!;
-    const moved = editHolidayAt(r, { original: fitr, index: 2, name: 'Eid al-Fitr', from: '2026-03-21', to: '2026-03-23' }, fakeDeps());
+    const prefix = r.department.holidays.slice(0, 2);
+    const moved = editHolidayAt(r, { original: fitr, index: 2, prefix, name: 'Eid al-Fitr', from: '2026-03-21', to: '2026-03-23' }, fakeDeps());
     expect(moved.ok && moved.record.estimatedHolidays['Eid al-Fitr|2026-03-20']).toBeUndefined();
     expect(moved.ok && moved.record.estimatedHolidays['Eid al-Fitr|2026-03-21']).toBeUndefined();
-    const extended = editHolidayAt(r, { original: fitr, index: 2, name: 'Eid al-Fitr', from: fitr.from, to: '2026-03-23' }, fakeDeps());
+    const extended = editHolidayAt(r, { original: fitr, index: 2, prefix, name: 'Eid al-Fitr', from: fitr.from, to: '2026-03-23' }, fakeDeps());
     expect(extended.ok && extended.record.estimatedHolidays['Eid al-Fitr|2026-03-20']).toBe(true);
     expect(extended.ok && extended.record.estimatedHolidays['Eid al-Adha|2026-05-26']).toBe(true);
   });

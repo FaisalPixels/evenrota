@@ -15,13 +15,16 @@ interface HolidayDraft {
    * The Holiday being edited, as it was when Edit was pressed — null when
    * adding. At save time the row is resolved by its list index while that
    * index still holds this Holiday (two identical Holidays are two rows —
-   * plan 206y step 17); when other rows were deleted while the form was
-   * open, the name and start find it instead, so the save cannot hit a
-   * shifted row (plan 018c finding 15).
+   * plan 206y step 17); when the rows before the index changed while the
+   * form was open, the name and start find it instead (plan 018c finding
+   * 15), and when they did not, the row was deleted and stays deleted —
+   * never an identical twin in its place (plan 209w edge case).
    */
   original: Holiday | null;
   /** The row's index in department.holidays when Edit was pressed; null when adding. */
   index: number | null;
+  /** The rows before the index, as they were when Edit was pressed: the save's proof of whether the list shifted. */
+  prefix: Holiday[] | null;
   name: string;
   from: ISODate;
   to: ISODate;
@@ -46,7 +49,11 @@ export function HolidaysTab({ record, month }: { record: DepartmentRecord; month
     const res: UpsertHolidayResult =
       draft.original === null || draft.index === null
         ? addHoliday(record, { name: draft.name, from: draft.from, to: draft.to }, webOpDeps)
-        : editHolidayAt(record, { original: draft.original, index: draft.index, name: draft.name, from: draft.from, to: draft.to }, webOpDeps);
+        : editHolidayAt(
+            record,
+            { original: draft.original, index: draft.index, prefix: draft.prefix ?? [], name: draft.name, from: draft.from, to: draft.to },
+            webOpDeps,
+          );
     if (!res.ok) return;
     updateRecord(() => res.record);
     setDraft(null);
@@ -74,7 +81,7 @@ export function HolidaysTab({ record, month }: { record: DepartmentRecord; month
             </Button>
           </div>
         )}
-        <Button onClick={() => setDraft({ original: null, index: null, name: '', from: `${month}-01`, to: `${month}-01` })}>
+        <Button onClick={() => setDraft({ original: null, index: null, prefix: null, name: '', from: `${month}-01`, to: `${month}-01` })}>
           {t('inputs.holidays.add')}
         </Button>
       </div>
@@ -106,7 +113,7 @@ export function HolidaysTab({ record, month }: { record: DepartmentRecord; month
                 <td>{shortDateOrNull(h.to) ?? <Badge variant="hard">{t('inputs.invalidDate')}</Badge>}</td>
                 <td>
                   <div className="flex gap-2">
-                    <Button variant="ghost" onClick={() => setDraft({ original: h, index: i, name: h.name, from: h.from, to: h.to })}>
+                    <Button variant="ghost" onClick={() => setDraft({ original: h, index: i, prefix: record.department.holidays.slice(0, i), name: h.name, from: h.from, to: h.to })}>
                       {t('inputs.edit')}
                     </Button>
                     <Button variant="ghost" onClick={() => remove(h)}>

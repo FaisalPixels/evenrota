@@ -409,4 +409,35 @@ describe('Inputs removal and persistence', () => {
     // The untouched Eid al-Fitr estimate is intact.
     expect(screen.getByTestId('estimated-Eid al-Fitr')).not.toBeNull();
   });
+
+  it('a Holiday deleted while its form was open stays deleted, even beside an identical twin (plan 209w edge case)', async () => {
+    await clickTab('Holidays');
+    // Two rows sharing name and start, differing only in their end date, so
+    // the edited row's own Delete button removes that row, not its twin.
+    useAppStore.getState().updateRecord(useAppStore.getState().state.activeDepartmentId!, (r) => ({
+      ...r,
+      department: {
+        ...r.department,
+        holidays: [
+          ...r.department.holidays,
+          { name: 'Department Day', from: '2026-07-01', to: '2026-07-03' },
+          { name: 'Department Day', from: '2026-07-01', to: '2026-07-05' },
+        ],
+      },
+    }));
+    const rows = await screen.findAllByRole('row', { name: /Department Day/ });
+    expect(rows).toHaveLength(2);
+
+    // Edit the first (extending it to 4 July), then delete that same row.
+    fireEvent.click(within(rows[0]!).getByRole('button', { name: 'Edit' }));
+    fireEvent.change(screen.getByLabelText('To'), { target: { value: '2026-07-04' } });
+    fireEvent.click(within(rows[0]!).getByRole('button', { name: 'Delete' }));
+    await waitFor(() => expect(storedRecord().department.holidays).toHaveLength(5));
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+    // The save found the row gone: the twin is not edited in its place.
+    await waitFor(() => expect(storedRecord().department.holidays.filter((h) => h.name === 'Department Day')).toEqual([
+      { name: 'Department Day', from: '2026-07-01', to: '2026-07-05' },
+    ]));
+  });
 });
