@@ -463,3 +463,10 @@ Entries 22–26 are the owner questions of brief §3.3, asked together on 2026-1
 
   Tests: the plan's three "Unit New" spellings make one Unit; "Unit 1"/"Unit 2" stay two; "وحدة ١"/"وحدة ۱" make one and "وحدة ٢" stays separate; "UNIT  old" matches the existing "Unit Old"; and the 206w pinned test is replaced.
 - **Affected plans:** 206x (resumed), 206 (the Apple parity goldens follow), 207 (rota-import Unit matching, to decide there).
+
+## 47. Time-limit parity risk is a checkpoint-2 gate (plan 206e; owner gate, no code change now)
+
+- **Date:** 2026-10-11
+- **Risk:** the engine's seeded `generate` must reach `optimal` in every stage for the DMC-sized fixture on a real iPhone, or the stage time limit (default 20 s per stage) or the solving approach must be revisited before plan 210. A seeded generate on a real iPhone that falls back to `time-limit` (or worse, `failed`) would break web/Apple parity of Calls (ADR 0002).
+- **Gate:** at checkpoint 2, run a seeded generate on a real iPhone over the DMC-sized fixture and require `optimal` in all three stages. If it is not optimal, revisit the time limit or the approach before plan 210.
+- **Affected plans:** 206e (records it), 210, checkpoint 2.
