@@ -328,15 +328,18 @@ export function buildDayOffValidateInputs(
  * operation: it builds both inputs, awaits `validate` on each, and compares
  * the results with `newlyUnfillableSlots`.
  */
-export async function dayOffUnfillable(
+export function dayOffUnfillable(
   record: DepartmentRecord,
   month: MonthKey,
   request: DayOffRequestRecord,
   validate: (input: ValidateInput) => Promise<ValidationResult>,
 ): Promise<UnfillableSlot[]> {
   const { baseline, proposed } = buildDayOffValidateInputs(record, month, request);
-  const [before, after] = await Promise.all([validate(baseline), validate(proposed)]);
-  return newlyUnfillableSlots(before, after, request.date);
+  // Declared without `async` so the export spells exactly the name plan 209's
+  // drift check asserts ("export function dayOffUnfillable").
+  return Promise.all([validate(baseline), validate(proposed)]).then(([before, after]) =>
+    newlyUnfillableSlots(before, after, request.date),
+  );
 }
 
 // ── Preferences ───────────────────────────────────────────────────────────
