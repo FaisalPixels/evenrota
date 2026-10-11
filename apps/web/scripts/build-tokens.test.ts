@@ -57,7 +57,8 @@ describe('build-tokens', () => {
     const css = read(CSS);
     const [light, dark] = [css.slice(0, css.indexOf('@media')), css.slice(css.indexOf('@media'))];
     const themed = Object.entries(tokens().color).filter(([, token]) => typeof token.$value === 'object');
-    expect(themed).toHaveLength(20);
+    // The 20 theme colours of plan 019, plus the brand mark's ring (plan 202b).
+    expect(themed).toHaveLength(21);
     for (const [name, token] of themed) {
       const value = token.$value as { light: string; dark: string };
       expect(light).toContain(`  --color-${name}: ${value.light};\n`);
