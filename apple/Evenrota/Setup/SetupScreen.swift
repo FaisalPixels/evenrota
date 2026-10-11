@@ -47,24 +47,46 @@ struct SetupScreen: View {
 
     var body: some View {
         let dept = model.snapshot(of: session.state)
-        ScrollView {
-            VStack(alignment: .leading, spacing: Tokens.Spacing.base * 4) {
-                Wordmark()
-                DocumentBanners()
-                header(dept)
-                if let error = model.editError {
-                    SetupError(text: Text(verbatim: error)).accessibilityIdentifier("setup.editError")
+        Group {
+            if horizontalSizeClass == .compact {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: Tokens.Spacing.base * 4) {
+                        Wordmark()
+                        DocumentBanners()
+                        header(dept)
+                        if let error = model.editError {
+                            SetupError(text: Text(verbatim: error)).accessibilityIdentifier("setup.editError")
+                        }
+                        content(dept)
+                    }
+                    .frame(maxWidth: 640, alignment: .leading)
+                    .padding(Tokens.Spacing.base * 4)
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 }
-                content(dept)
+                .scrollDismissesKeyboard(.interactively)
+            } else {
+                // iPad and the Mac keep the stepper on screen while the step
+                // scrolls beside (or below) it, so tall steps never push the
+                // stepper out of the window.
+                VStack(alignment: .leading, spacing: Tokens.Spacing.base * 4) {
+                    Wordmark()
+                    DocumentBanners()
+                    header(dept)
+                    if let error = model.editError {
+                        SetupError(text: Text(verbatim: error)).accessibilityIdentifier("setup.editError")
+                    }
+                    content(dept)
+                        .frame(maxHeight: .infinity, alignment: .top)
+                }
+                .frame(maxWidth: 1100, alignment: .leading)
+                .padding(Tokens.Spacing.base * 4)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
             }
-            .frame(maxWidth: horizontalSizeClass == .compact ? 640 : 1100, alignment: .leading)
-            .padding(Tokens.Spacing.base * 4)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
         }
-        .scrollDismissesKeyboard(.interactively)
         .background(Color("Canvas"))
         .navigationTitle(Text(.sectionSetup))
+        .navigationBarTitleDisplayMode(.inline)
         .onAppear { model.attach(session) }
         .task(id: session.state) { await model.refreshView(session.state) }
         .navigationDestination(item: $pushed) { step in
@@ -115,12 +137,18 @@ struct SetupScreen: View {
                     HStack(alignment: .top, spacing: Tokens.Spacing.base * 6) {
                         stepList(dept, compact: false)
                             .frame(width: 250)
-                        stepCard(dept)
+                        ScrollView { stepCard(dept) }
+                            .scrollDismissesKeyboard(.interactively)
+                            .accessibilityElement(children: .contain)
+                            .accessibilityIdentifier("section.card")
                     }
                 } else {
                     VStack(alignment: .leading, spacing: Tokens.Spacing.base * 4) {
                         stepList(dept, compact: false)
-                        stepCard(dept)
+                        ScrollView { stepCard(dept) }
+                            .scrollDismissesKeyboard(.interactively)
+                            .accessibilityElement(children: .contain)
+                            .accessibilityIdentifier("section.card")
                     }
                 }
             } else {
@@ -132,8 +160,6 @@ struct SetupScreen: View {
     private func stepCard(_ dept: DepartmentSnapshot) -> some View {
         SetupStepContent(step: current, dept: dept, model: model) { current = $0 }
             .id(current)
-            .accessibilityElement(children: .contain)
-            .accessibilityIdentifier("section.card")
     }
 
     /// The numbered stepper. iPhone: each row pushes its step.
