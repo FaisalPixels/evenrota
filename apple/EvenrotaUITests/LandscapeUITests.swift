@@ -42,7 +42,7 @@ final class LandscapeUITests: XCTestCase {
             for (id, title) in ShellUITests.sections {
                 app.collectionViews.firstMatch.buttons[title].firstMatch.tap()
                 XCTAssertTrue(app.staticTexts["screen.\(id)"].waitForExistence(timeout: 5), "\(title) is on screen")
-                let card = app.otherElements["section.card"].firstMatch
+                let card = app.descendants(matching: .any)["section.card"].firstMatch
                 XCTAssertTrue(card.waitForExistence(timeout: 5), "\(title): the main card exists")
                 let cardFrame = card.frame
                 print("LANDSCAPE \(id): card \(cardFrame) inside window \(windowFrame): \(windowFrame.contains(cardFrame))")

@@ -281,7 +281,7 @@ final class SetupUITests: XCTestCase {
             XCTAssertTrue(app.staticTexts["setup.departmentName"].waitForExistence(timeout: 15))
             for step in ["department", "people", "residents"] {
                 goToStep(app, step)
-                let card = app.otherElements["section.card"].firstMatch
+                let card = app.descendants(matching: .any)["section.card"].firstMatch
                 XCTAssertTrue(card.waitForExistence(timeout: 5), "\(step): the step card exists")
                 XCTAssertFalse(card.frame.isEmpty, "\(step): the card has a size")
                 XCTAssertTrue(window.frame.contains(card.frame), "\(step): card \(card.frame) lies inside window \(window.frame)")
