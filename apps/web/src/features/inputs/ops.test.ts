@@ -21,11 +21,14 @@ import {
   monthRequests,
   overlappingLeaves,
   previewLeaveBalances,
+  preferenceRows,
   removeDayOffRequest,
   removeLeave,
+  removePreference,
   setLeaveEntitlement,
   setRequestStatus,
   upsertLeave,
+  upsertPreference,
 } from './ops';
 
 /** Ids id-1, id-2…, a fixed instant and a fixed today, so every result is exact. */
@@ -398,5 +401,84 @@ describe('dayOffUnfillable', () => {
     const validate = (input: ValidateInput) =>
       Promise.resolve(result(input.dayOffRequests?.some((d) => d.status === 'approved') ? [emptyOn('2026-04-15', 'ward', [note('blocked', 'dr-2')])] : []));
     expect(await dayOffUnfillable(r, '2026-04', r.dayOffRequests[0]!, validate)).toEqual([]);
+  });
+});
+
+// ── Preferences ───────────────────────────────────────────────────────────
+
+import type { PreferenceRecord } from '../../state/types';
+
+function withPreferences(...preferences: PreferenceRecord[]): DepartmentRecord {
+  return { ...record(), preferences };
+}
+
+describe('upsertPreference', () => {
+  it('gate b: saves an Arabic doctor’s want-date with the record’s key order and shape', () => {
+    const r = { ...record() };
+    r.department.doctors = [...r.department.doctors, { id: 'dr-9', name: 'أحمد التميمي', gradeId: 'junior' }];
+    const res = upsertPreference(r, { draft: { id: null, doctorId: 'dr-9', kind: 'want-date', date: '2026-04-09', weekday: 0, weight: 3 } }, fakeDeps());
+    expect(res.ok).toBe(true);
+    if (!res.ok) return;
+    expect(JSON.stringify(res.record.preferences[0])).toBe('{"id":"id-1","doctorId":"dr-9","weight":3,"kind":"want-date","date":"2026-04-09"}');
+  });
+
+  it('the kind decides the shape: avoid-date carries a date, avoid-weekday a weekday, never both', () => {
+    const avoidDate = upsertPreference(record(), { draft: { id: null, doctorId: 'dr-1', kind: 'avoid-date', date: '2026-04-20', weekday: 5, weight: 1 } }, fakeDeps());
+    expect(avoidDate.ok && JSON.stringify(avoidDate.record.preferences[0])).toBe('{"id":"id-1","doctorId":"dr-1","weight":1,"kind":"avoid-date","date":"2026-04-20"}');
+    const avoidWeekday = upsertPreference(record(), { draft: { id: null, doctorId: 'dr-1', kind: 'avoid-weekday', date: '', weekday: 5, weight: 2 } }, fakeDeps());
+    expect(avoidWeekday.ok && JSON.stringify(avoidWeekday.record.preferences[0])).toBe('{"id":"id-1","doctorId":"dr-1","weight":2,"kind":"avoid-weekday","weekday":5}');
+  });
+
+  it('replaces the edited Preference and keeps the others', () => {
+    const p1: PreferenceRecord = { id: 'p1', doctorId: 'dr-1', kind: 'avoid-date', date: '2026-04-20', weight: 2 };
+    const p2: PreferenceRecord = { id: 'p2', doctorId: 'dr-2', kind: 'want-date', date: '2026-04-02', weight: 1 };
+    const res = upsertPreference(withPreferences(p1, p2), { draft: { id: 'p1', doctorId: 'dr-1', kind: 'avoid-date', date: '2026-04-21', weekday: 0, weight: 2 } }, fakeDeps());
+    expect(res.ok).toBe(true);
+    if (!res.ok) return;
+    expect(res.record.preferences.find((p) => p.id === 'p1')).toEqual({ id: 'p1', doctorId: 'dr-1', kind: 'avoid-date', date: '2026-04-21', weight: 2 });
+    expect(res.record.preferences.find((p) => p.id === 'p2')).toEqual(p2);
+  });
+
+  it('refuses a date kind whose date is not a real calendar date, and a draft with no doctor', () => {
+    const r = withPreferences({ id: 'p1', doctorId: 'dr-1', kind: 'avoid-date', date: '2026-04-20', weight: 2 });
+    expect(upsertPreference(r, { draft: { id: null, doctorId: 'dr-1', kind: 'avoid-date', date: '', weekday: 0, weight: 2 } }, fakeDeps())).toEqual({
+      ok: false,
+      errors: { date: 'invalid' },
+    });
+    expect(upsertPreference(r, { draft: { id: null, doctorId: '', kind: 'avoid-date', date: '2026-04-20', weekday: 0, weight: 2 } }, fakeDeps())).toEqual({ ok: false, errors: {} });
+    expect(r.preferences).toHaveLength(1);
+  });
+});
+
+describe('removePreference', () => {
+  it('gate a: removes the Preference; the others stay', () => {
+    const p1: PreferenceRecord = { id: 'p1', doctorId: 'dr-1', kind: 'avoid-date', date: '2026-04-20', weight: 2 };
+    const p2: PreferenceRecord = { id: 'p2', doctorId: 'dr-2', kind: 'want-date', date: '2026-04-02', weight: 1 };
+    expect(removePreference(withPreferences(p1, p2), { id: 'p1' }, fakeDeps()).preferences).toEqual([p2]);
+  });
+});
+
+describe('preferenceRows', () => {
+  it('structures every row: doctor name, kind, the kind’s value, weight, invalid flag', () => {
+    const r = withPreferences(
+      { id: 'p1', doctorId: 'dr-1', kind: 'avoid-date', date: '2026-04-20', weight: 2 },
+      { id: 'p2', doctorId: 'dr-2', kind: 'want-date', date: '2026-04-02', weight: 3 },
+      { id: 'p3', doctorId: 'dr-1', kind: 'avoid-weekday', weekday: 5 },
+      { id: 'p4', doctorId: 'dr-1', kind: 'want-date', date: '' },
+    );
+    expect(preferenceRows(r)).toEqual([
+      { id: 'p1', doctorId: 'dr-1', doctorName: 'Resident One', kind: 'avoid-date', date: '2026-04-20', weekday: null, weight: 2, invalid: false },
+      { id: 'p2', doctorId: 'dr-2', doctorName: 'Consultant One', kind: 'want-date', date: '2026-04-02', weekday: null, weight: 3, invalid: false },
+      { id: 'p3', doctorId: 'dr-1', doctorName: 'Resident One', kind: 'avoid-weekday', date: null, weekday: 5, weight: 2, invalid: false },
+      { id: 'p4', doctorId: 'dr-1', doctorName: 'Resident One', kind: 'want-date', date: '', weekday: null, weight: 2, invalid: true },
+    ]);
+  });
+
+  it('marks an out-of-range weekday invalid, and falls back to the doctor id', () => {
+    const r = withPreferences(
+      { id: 'p1', doctorId: 'dr-x', kind: 'avoid-weekday', weekday: 9 as never, weight: 1 },
+    );
+    const rows = preferenceRows(r);
+    expect(rows[0]).toMatchObject({ doctorName: 'dr-x', weekday: 9, invalid: true });
   });
 });

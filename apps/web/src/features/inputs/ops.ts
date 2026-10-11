@@ -22,10 +22,10 @@
  * composes them.
  */
 import { diffDays, monthDates, monthOf } from '@rota/engine';
-import type { ISODate, MonthKey, ValidateInput, ValidationResult } from '@rota/engine';
+import type { ISODate, MonthKey, ValidateInput, ValidationResult, Weekday } from '@rota/engine';
 import { presetLeaveEntitlements } from '../../state/factory';
 import { monthInput } from '../../state/selectors';
-import type { DayOffRequestRecord, DepartmentRecord, LeaveEntitlement, LeaveRecord } from '../../state/types';
+import type { DayOffRequestRecord, DepartmentRecord, LeaveEntitlement, LeaveRecord, PreferenceRecord } from '../../state/types';
 import { asciiDigits } from '../../import/names';
 import { isValidDate, rangeErrors, type RangeErrors } from '../../lib/validDates';
 import { leaveBalances, residentDoctors } from './leaveBalance';
@@ -328,4 +328,94 @@ export async function dayOffUnfillable(
   const { baseline, proposed } = buildDayOffValidateInputs(record, month, request);
   const [before, after] = await Promise.all([validate(baseline), validate(proposed)]);
   return newlyUnfillableSlots(before, after, request.date);
+}
+
+// ── Preferences ───────────────────────────────────────────────────────────
+
+/** The three kinds of Preference, as the screens and the record spell them. */
+export type PreferenceKind = 'want-date' | 'avoid-date' | 'avoid-weekday';
+
+/** A Preference form draft as the screens hold it: both value fields, used per kind. */
+export interface PreferenceDraftInput {
+  /** The Preference being edited, or null for a new one. */
+  id: string | null;
+  doctorId: string;
+  kind: PreferenceKind;
+  date: string;
+  weekday: Weekday;
+  /** Light 1, Normal 2, Strong 3. */
+  weight: 1 | 2 | 3;
+}
+
+export type UpsertPreferenceResult =
+  | { ok: true; record: DepartmentRecord }
+  | { ok: false; errors: { date?: 'invalid' } };
+
+/**
+ * The Preference form's save: the kind decides the record's shape — a date
+ * for the two date kinds, a weekday for avoid-weekday, never both — and the
+ * base keys come first (id, doctorId, weight). A date kind with a date that
+ * is not a real calendar date is refused, as the screen refuses it.
+ */
+export function upsertPreference(
+  record: DepartmentRecord,
+  input: { draft: PreferenceDraftInput },
+  deps: InputsOpDeps,
+): UpsertPreferenceResult {
+  const { draft } = input;
+  const invalidDate = draft.kind !== 'avoid-weekday' && !isValidDate(draft.date);
+  if (!draft.doctorId || invalidDate) return { ok: false, errors: invalidDate ? { date: 'invalid' } : {} };
+  const base = { id: draft.id ?? deps.newId(), doctorId: draft.doctorId, weight: draft.weight };
+  const saved: PreferenceRecord =
+    draft.kind === 'want-date'
+      ? { ...base, kind: 'want-date', date: draft.date }
+      : draft.kind === 'avoid-date'
+        ? { ...base, kind: 'avoid-date', date: draft.date }
+        : { ...base, kind: 'avoid-weekday', weekday: draft.weekday };
+  return {
+    ok: true,
+    record: {
+      ...record,
+      preferences: draft.id ? record.preferences.map((p) => (p.id === saved.id ? saved : p)) : [...record.preferences, saved],
+    },
+  };
+}
+
+/** Removes one Preference by id. */
+export function removePreference(record: DepartmentRecord, input: { id: string }, _deps: InputsOpDeps): DepartmentRecord {
+  return { ...record, preferences: record.preferences.filter((p) => p.id !== input.id) };
+}
+
+/** One row of the Preferences list: the stored Preference plus what the row shows. */
+export interface PreferenceRow {
+  id: string;
+  doctorId: string;
+  doctorName: string;
+  kind: PreferenceKind;
+  /** The stored date, for the two date kinds; null for avoid-weekday. */
+  date: string | null;
+  /** The stored weekday, for avoid-weekday; null for the date kinds. */
+  weekday: number | null;
+  /** Light 1, Normal 2, Strong 3; a stored weight of none is Normal. */
+  weight: 1 | 2 | 3;
+  /** True when the stored value cannot be shown (a blank date, an out-of-range weekday). */
+  invalid: boolean;
+}
+
+/** The list rows, in stored order: structured data; the screen formats the date and weekday. */
+export function preferenceRows(record: DepartmentRecord): PreferenceRow[] {
+  const dept = record.department;
+  return record.preferences.map((p) => {
+    const avoidWeekday = p.kind === 'avoid-weekday';
+    return {
+      id: p.id,
+      doctorId: p.doctorId,
+      doctorName: dept.doctors.find((d) => d.id === p.doctorId)?.name ?? p.doctorId,
+      kind: p.kind,
+      date: avoidWeekday ? null : p.date,
+      weekday: avoidWeekday ? p.weekday : null,
+      weight: (p.weight ?? 2) as 1 | 2 | 3,
+      invalid: avoidWeekday ? !(Number.isInteger(p.weekday) && p.weekday >= 0 && p.weekday <= 6) : !isValidDate(p.date),
+    };
+  });
 }
