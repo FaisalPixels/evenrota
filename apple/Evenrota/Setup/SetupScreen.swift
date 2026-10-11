@@ -161,12 +161,10 @@ struct SetupScreen: View {
                             }
                         }
                         .frame(width: 30, height: 30)
-                        .accessibilityHidden(true)
                         Text(verbatim: step.title(units: units))
                             .font(.system(Tokens.TextStyle.base, weight: .medium))
                             .foregroundStyle(Color(isCurrent ? "AccentStrong" : "Text"))
                             .frame(maxWidth: .infinity, alignment: .leading)
-                            .fixedSize(horizontal: false, vertical: true)
                         if compact {
                             Image(systemName: "chevron.forward")
                                 .foregroundStyle(Color("Muted"))
@@ -180,8 +178,6 @@ struct SetupScreen: View {
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel(Text(verbatim: "\(String(localized: .setupStepOf(step.rawValue + 1, SetupStep.allCases.count))), \(step.title(units: units))"
-                    + (done ? ", \(String(localized: .setupStepDone))" : "")))
                 .accessibilityAddTraits(isCurrent ? [.isSelected] : [])
                 .accessibilityIdentifier("setup.step.\(step.id)")
             }
