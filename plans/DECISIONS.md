@@ -277,6 +277,13 @@ Entries 22–26 are the owner questions of brief §3.3, asked together on 2026-1
 - **Email setting:** GitHub first refused the push under the owner's email-privacy setting. The owner turned off "Block command line pushes that expose my email". History was not rewritten, so every quoted SHA stays valid.
 - **Rule from now on:** before every push, the planner runs the full local `check:privacy -- --ref <branch>` and pushes only when it reports 0 hits. Nothing derived from the real files is ever committed.
 
+## 29, update (2026-10-11): everything is on the private repository (owner decision)
+
+- The owner asked for all the code to be on the private repository `FaisalPixels/evenrota` (checked: `PRIVATE`). This widens §29's scope: `main`, `phase-1`, every `plan/*` branch and the six tags (`legacy-local-first`, `phase-1.1`–`1.3`, `phase-1-complete`, `phase-2-complete`) are now pushed too.
+- **Before the push:** `check:privacy -- --history` gave 0 hits over 640 commits reachable from every ref, stash and reflog entry.
+- **Still never pushed:** the git-ignored files (the real DMC files, `dmc-gs.names.local.ts`, `rota-backup-*.json`, build output and `node_modules`), and the temporary `worktree-agent-*` and `claude/*` helper branches.
+- **Rule from now on:** the planner pushes `phase-2` after every merge, so cloud agents test the current code, and pushes a `plan/*` branch when it is created or finished. Before every push, run `check:privacy -- --ref <branch>` and push only on 0 hits, as §29 requires.
+
 ## 27, update (2026-10-02): the Xcode prerequisite is met
 
 - Xcode 27.0 (27A266a) is installed and its licence accepted.
