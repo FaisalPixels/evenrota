@@ -529,6 +529,13 @@ describe('addHoliday', () => {
     expect(res.record.department.holidays).toEqual([FITR, { name: 'Department Day', from: '2026-07-01', to: '2026-07-02' }]);
   });
 
+  it('gate b: appends an Arabic-named Holiday verbatim — names are data, compared across years', () => {
+    const res = addHoliday(withHolidays(FITR), { name: '  مهرجان القسم  ', from: '2026-07-01', to: '2026-07-02' }, fakeDeps());
+    expect(res.ok).toBe(true);
+    if (!res.ok) return;
+    expect(res.record.department.holidays.at(-1)).toEqual({ name: 'مهرجان القسم', from: '2026-07-01', to: '2026-07-02' });
+  });
+
   it('refuses a blank name or date, and a from past its to; the record does not move', () => {
     for (const [name, from, to] of [
       ['', '2026-07-01', '2026-07-02'],
