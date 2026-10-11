@@ -110,6 +110,23 @@ final class SetupUITests: XCTestCase {
         settle(app)
         attachScreen(app, "setup-doctor-saved")
         try auditScreen(app)
+
+        // Dark mode at the largest accessibility text size: the form again.
+        app.terminate()
+        XCUIDevice.shared.appearance = .dark
+        let dark = XCUIApplication()
+        dark.launchArguments += ["-EvenrotaResetStore", "YES", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL", "-EvenrotaAppearance", "dark"]
+        dark.launch()
+        openSetup(dark)
+        tapVisible(dark.buttons["newDepartment.sample"], in: dark)
+        XCTAssertTrue(dark.staticTexts["setup.departmentName"].waitForExistence(timeout: 15))
+        goToStep(dark, "people")
+        tapVisible(dark.buttons["setup.doctor.add"], in: dark)
+        XCTAssertTrue(dark.otherElements["doctor.form"].waitForExistence(timeout: 10))
+        pause(dark)
+        attachScreen(dark, "setup-doctor-form-dark-AX5")
+        try auditScreen(dark)
+        XCUIDevice.shared.appearance = .light
     }
 
     // MARK: Import from pasted text
@@ -145,6 +162,33 @@ final class SetupUITests: XCTestCase {
         tapVisible(app.buttons["import.close"], in: app)
         XCTAssertTrue(app.staticTexts["Test Doctor J"].waitForExistence(timeout: 10))
         XCTAssertTrue(app.staticTexts["Test Doctor K"].waitForExistence(timeout: 10))
+
+        // Dark mode at the largest accessibility text size: source, columns
+        // and review again.
+        app.terminate()
+        XCUIDevice.shared.appearance = .dark
+        let dark = XCUIApplication()
+        dark.launchArguments += ["-EvenrotaResetStore", "YES", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL", "-EvenrotaAppearance", "dark"]
+        dark.launch()
+        openSetup(dark)
+        tapVisible(dark.buttons["newDepartment.sample"], in: dark)
+        XCTAssertTrue(dark.staticTexts["setup.departmentName"].waitForExistence(timeout: 15))
+        goToStep(dark, "people")
+        tapVisible(dark.buttons["setup.importDoctors"], in: dark)
+        let darkPaste = dark.textViews["import.paste"]
+        XCTAssertTrue(darkPaste.waitForExistence(timeout: 10))
+        focusAndType(darkPaste, "Name,Grade,Phone\nTest Doctor J,Consultant,0500000010\n", in: dark)
+        tapVisible(dark.buttons["import.continue"], in: dark)
+        XCTAssertTrue(dark.otherElements["import.columns"].waitForExistence(timeout: 15))
+        pause(dark)
+        attachScreen(dark, "setup-import-columns-dark-AX5")
+        try auditScreen(dark)
+        tapVisible(dark.buttons["import.continue"], in: dark)
+        XCTAssertTrue(dark.staticTexts["import.summary"].waitForExistence(timeout: 15))
+        pause(dark)
+        attachScreen(dark, "setup-import-review-dark-AX5")
+        try auditScreen(dark)
+        XCUIDevice.shared.appearance = .light
     }
 
     // MARK: Import from an invented .xlsx
