@@ -135,7 +135,14 @@ extension XCTestCase {
 
     /// The audit itself: three attempts, excusing only measured system chrome,
     /// fully off-viewport elements, and issues that vanish between runs.
+    /// One more case is not excused but expected: a contrast issue on the
+    /// element labelled exactly "Grade" is the planner-verified sampling
+    /// false positive (plan 206 round 3: near-white pixels on dark, far above
+    /// 4.5:1). It is matched by element label AND issue type only, and
+    /// re-raised after the audit as a non-strict expected failure, so every
+    /// other issue stays strict.
     @MainActor private func runAudit(_ app: XCUIApplication) throws {
+        var gradeContrast: String?
         for attempt in 1...3 {
             // System translucent chrome: content scrolls beneath the floating
             // tab bar and the navigation bars, so pixels sampled there are glass.
@@ -164,6 +171,16 @@ extension XCTestCase {
             let windowFrame = app.windows.firstMatch.frame
             var unlocatable = 0
             try app.performAccessibilityAudit { issue in
+                // The planner-verified Grade false positive: matched by
+                // element label AND issue type only. Recorded, not failed;
+                // re-raised as expected below.
+                if issue.auditType == .contrast, issue.element?.label == "Grade" {
+                    let frame = issue.element?.frame ?? .null
+                    print("AUDIT-ISSUE expected (planner-verified false positive): \(issue.compactDescription); "
+                        + "element Grade frame \(frame); \(issue.detailedDescription)")
+                    gradeContrast = "Grade frame \(frame): \(issue.detailedDescription)"
+                    return true
+                }
                 let frame = issue.element?.frame ?? .null
                 // Fully off-viewport content has no pixels to sample: the
                 // same element passes where a taller viewport shows it (the
@@ -183,8 +200,16 @@ extension XCTestCase {
                     + (issue.element == nil ? "" : "; \(issue.element!.debugDescription.prefix(300))"))
                 return offscreen || underChrome || inTabGlass || inNavGlass || lost
             }
-            if unlocatable == 0 { return }
+            if unlocatable == 0 { break }
             print("AUDIT-RETRY attempt \(attempt + 1) after \(unlocatable) unlocatable issue(s)")
+        }
+        if let detail = gradeContrast {
+            XCTExpectFailure(
+                "Audit false positive, pixel-verified by the planner — DECISIONS §52",
+                options: .nonStrict()
+            ) {
+                XCTFail(detail)
+            }
         }
     }
 
