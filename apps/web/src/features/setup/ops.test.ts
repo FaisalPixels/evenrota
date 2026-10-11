@@ -391,7 +391,7 @@ describe('doctorFromForm', () => {
     expect(JSON.stringify(wasResident.doctor)).toContain('"trainingLevel":3');
     const demoted = doctorFromForm(form({ initial: wasResident.doctor, gradeId: 'attending' }), deps);
     if (!demoted.ok) throw new Error('expected ok');
-    expect('trainingLevel' in demoted.doctor).toBe(false);
+    expect(demoted.doctor.trainingLevel).toBeUndefined();
     expect(JSON.stringify(demoted.doctor)).toBe('{"id":"id-1","name":"Dr New","gradeId":"attending"}');
   });
 });
