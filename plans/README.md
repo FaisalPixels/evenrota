@@ -91,7 +91,7 @@ Supervised by the planner, one builder at a time. Each builder works on `plan/NN
 |------|-------|------------|--------|
 | 201 | `design/tokens.json` drives the web; committed axe baseline | phase-1.3 | DONE (4 builder runs; STOPs resolved by DECISIONS §30, §31, §33, §34) |
 | 202 | The Evenrota identity: name, mark, wordmark, favicon, app icon art, export small print | 201 | DONE |
-| 202b | The seven-day mark: seven pieces (days of the week) around today, top-right open; replaces the month-grid mark (owner choice) | 202 | TODO (written by the planner) |
+| 202b | The seven-day mark: seven pieces (days of the week) around today, top-right open; replaces the month-grid mark (owner choice) | 202 | BUILT on `plan/202b-seven-day-mark`; STOPPED — two planner decisions open (in-app `Logo.tsx`, privacy `--ref` icon policy): `plans/reports/202b.md` |
 | 203 | ADR 0002 and the Apple spike (options A, B, C); reviewer checkpoint 1; owner decides | 202, Xcode (DECISIONS §27) | DONE (spike merged; ADR 0002 proposed; checkpoint 1 pending, then owner decision) |
 | 203x | Correct ADR 0002 after checkpoint 1; separate font/icon checksum maps | 203 | DONE |
 | 204a | HiGHS WebAssembly with the duplicate-cut hash fix (DECISIONS §37): reproduce, patch, measure, adopt; draft the upstream report | 203x | DONE (STOP cleared on the Mac, §40; upstream issue ERGO-Code/HiGHS#3345, §41) |

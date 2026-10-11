@@ -524,3 +524,11 @@ Entries 22–26 are the owner questions of brief §3.3, asked together on 2026-1
 - **Off-viewport excuse** narrowed to elements that do not intersect the window at all.
 - **Recheck:** on a real iPad and a later simulator runtime at checkpoint 2, together with §43's two-window check.
 - **Affected plans:** 206 (merged), every later Apple plan's gate j.
+
+## 53. The seven-day mark (owner decision, 2026-10-11)
+
+- **The mark.** The Evenrota mark is **the seven days of the week around "today"**: seven pieces of a rounded square ring around a square centre, with the **top-right position left open**. It supersedes plan 202's month grid with one lit cell everywhere the generator draws it: the favicon and `design/brand/mark.svg`, the three app-icon variants, the two Icon Composer layers, the lockup's mark and the 180 px apple-touch-icon. The owner chose the geometry from round 4 of the icon explorations (`icon-open1-*`) and variant B's colours.
+- **The gap.** The ring has the eight positions of a rounded square (outer edge 4..28, thickness 4.4, gaps 2.4), numbered clockwise from the top; **position 1, the top-right, is the open one** — the empty place is part of the mark.
+- **The colours.** Light: `accent` background, `mark-ring` light (`#8fe3d1`, a new token) and a white centre. Dark: `on-accent`'s dark value (`#052520`) background, `mark-ring`'s dark value (`#3cc7ae`, = `accent.dark`) and the same white centre. Tinted: the greyscale ramp iOS expects — `#9a9a9a` ring, white centre, on transparent. The centre is white in every appearance: "today" is the lit square.
+- **Left open by plan 202b (see `plans/reports/202b.md`):** the in-app `Logo.tsx` still draws the month grid — bringing it to the seven-day geometry needs an owner-visible colour mapping the plan did not specify — and the privacy scan's `--ref`/`--history` binary policy assumes committed icon bytes never change, so the superseded month-grid icon blobs fail it; both need a planner decision.
+- **Affected plans:** 202b (implemented), the in-app mark (a web plan), plan 204 (consumes the new appiconset and layers).
