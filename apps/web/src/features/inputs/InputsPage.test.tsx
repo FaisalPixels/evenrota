@@ -363,6 +363,35 @@ describe('Inputs removal and persistence', () => {
     ]);
   });
 
+  it('edits the second of two identical Holidays, not the first (plan 206y step 17)', async () => {
+    await clickTab('Holidays');
+    // Two rows with the same name and dates: only their list position differs.
+    useAppStore.getState().updateRecord(useAppStore.getState().state.activeDepartmentId!, (r) => ({
+      ...r,
+      department: {
+        ...r.department,
+        holidays: [
+          ...r.department.holidays,
+          { name: 'Department Day', from: '2026-07-01', to: '2026-07-01' },
+          { name: 'Department Day', from: '2026-07-01', to: '2026-07-01' },
+        ],
+      },
+    }));
+    const rows = await screen.findAllByRole('row', { name: /Department Day/ });
+    expect(rows).toHaveLength(2);
+
+    // Edit the second one and extend it by a day.
+    fireEvent.click(within(rows[1]!).getByRole('button', { name: 'Edit' }));
+    fireEvent.change(screen.getByLabelText('To'), { target: { value: '2026-07-02' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() =>
+      expect(storedRecord().department.holidays.filter((h) => h.name === 'Department Day')).toEqual([
+        { name: 'Department Day', from: '2026-07-01', to: '2026-07-01' },
+        { name: 'Department Day', from: '2026-07-01', to: '2026-07-02' },
+      ]),
+    );
+  });
+
   it('drops the estimate key when an estimated holiday is moved, and keeps the badge off', async () => {
     await clickTab('Holidays');
     const row = screen.getByRole('row', { name: /Eid al-Adha/ });
