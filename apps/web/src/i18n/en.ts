@@ -199,6 +199,7 @@ export const en = {
   'importRota.rowsOutside': '{n} rows outside {month} were ignored ({counts}).',
   'importRota.warning.noDatedRows': 'The sheet has a Date header but no dated rows.',
   'importRota.error.gradeRequired': 'These imported people need a Grade before the import can be applied: {names}.',
+  'importRota.error.slotGradeRequired': 'These included Slots need a Grade before the import can be applied: {names}.',
   'importRota.warning.ambiguousDate': 'Some day/month cells were ambiguous; they were read as day/month.',
   'importRota.warning.invalidDate': 'Some date cells are not real calendar dates, so their rows were skipped: {cells}.',
   'importRota.warning.unreadableDate': '{n} date cells could not be read as dates, so their rows were skipped: {cells}.',

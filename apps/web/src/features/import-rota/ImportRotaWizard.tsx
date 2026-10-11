@@ -344,6 +344,10 @@ export function ImportRotaWizard({ onClose }: { onClose(): void }) {
   const gradeIds = new Set(dept.grades.map((g) => g.id));
   const gradeless = people.filter((p) => !p.mergedIntoKey && (p.gradeId === undefined || !gradeIds.has(p.gradeId)));
   const gradeError = gradeless.length > 0 ? t('importRota.error.gradeRequired', { names: gradeless.map((p) => p.name).join(', ') }) : null;
+  // 206i: every included Slot needs a Grade too, with the same style of
+  // message and the same Confirm gate.
+  const gradelessSlots = slotChoices.filter((slot) => slot.include && (slot.gradeId === undefined || !gradeIds.has(slot.gradeId)));
+  const slotGradeError = gradelessSlots.length > 0 ? t('importRota.error.slotGradeRequired', { names: gradelessSlots.map((slot) => slot.name).join(', ') }) : null;
 
   function buildPlan(converted: Map<SlotChoiceState, ImportSlotChoice>): ImportPlan {
     const all = files.map((f) => f.rota);
@@ -578,6 +582,11 @@ export function ImportRotaWizard({ onClose }: { onClose(): void }) {
                 ))}
               </tbody>
             </Table>
+            {slotGradeError && (
+              <p className="text-sm text-hard" role="alert">
+                {slotGradeError}
+              </p>
+            )}
             <div className="flex justify-between">
               <Button variant="secondary" onClick={() => setStage('files')}>
                 {t('importRota.back')}
@@ -820,6 +829,11 @@ export function ImportRotaWizard({ onClose }: { onClose(): void }) {
                 {gradeError}
               </p>
             )}
+            {slotGradeError && (
+              <p className="text-sm text-hard" role="alert">
+                {slotGradeError}
+              </p>
+            )}
             <div className="flex justify-between">
               <Button variant="secondary" onClick={() => setStage('units')}>
                 {t('importRota.back')}
@@ -828,6 +842,7 @@ export function ImportRotaWizard({ onClose }: { onClose(): void }) {
                 disabled={
                   !firstMonth ||
                   gradeless.length > 0 ||
+                  gradelessSlots.length > 0 ||
                   // An unticked existing month is skipped and the others import
                   // (as the note says); only a choice with no eligible month at
                   // all — every month exists and none is ticked — is locked.

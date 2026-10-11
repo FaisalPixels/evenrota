@@ -473,6 +473,40 @@ describe('ImportRotaWizard file loading', () => {
     expect(months['2026-05']!.draft).toHaveLength(10);
   });
 
+  it('blocks Confirm until every included Slot has a Grade (206i)', async () => {
+    await openWizard();
+    useAppStore.getState().createDepartment('Generic Slot Gate', 'generic');
+    chooseFiles([await goodFile('april.xlsx')]); // columns "Consultant " and "Senior "
+    await screen.findByText(/2026-04:/);
+    const dialog = within(screen.getByRole('dialog'));
+    fireEvent.click(dialog.getByRole('button', { name: 'Continue' })); // files → slots
+    await dialog.findByText(/Check the Call Hours/);
+    fireEvent.click(dialog.getByRole('button', { name: 'Continue' })); // slots → doctors
+    // The people need Grades on the generic Preset; give them, so only the
+    // Slot gate can block.
+    fireEvent.change(screen.getByLabelText('Grade for Dr Test'), { target: { value: 'attending' } });
+    fireEvent.change(screen.getByLabelText('Grade for Dr Other'), { target: { value: 'attending' } });
+    fireEvent.click(dialog.getByRole('button', { name: 'Continue' })); // doctors → units
+    fireEvent.click(dialog.getByRole('button', { name: 'Continue' })); // units → summary
+    await screen.findByLabelText('Start scheduling in');
+    // "Consultant" matches no generic Grade: the Slot is named and Confirm stays locked.
+    const alert = screen.getByRole('alert');
+    expect(alert.textContent).toContain('included Slots need a Grade');
+    expect(alert.textContent).toContain('Consultant');
+    expect((dialog.getByRole('button', { name: 'Confirm import' }) as HTMLButtonElement).disabled).toBe(true);
+    // Choose the Grade and the gate opens.
+    fireEvent.click(dialog.getByRole('button', { name: 'Back' })); // summary → units
+    fireEvent.click(dialog.getByRole('button', { name: 'Back' })); // units → doctors
+    fireEvent.click(dialog.getByRole('button', { name: 'Back' })); // doctors → slots
+    fireEvent.change(dialog.getByLabelText(/Grade for Consultant/), { target: { value: 'attending' } });
+    fireEvent.click(dialog.getByRole('button', { name: 'Continue' })); // slots → doctors
+    fireEvent.click(dialog.getByRole('button', { name: 'Continue' })); // doctors → units
+    fireEvent.click(dialog.getByRole('button', { name: 'Continue' })); // units → summary
+    await screen.findByLabelText('Start scheduling in');
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect((dialog.getByRole('button', { name: 'Confirm import' }) as HTMLButtonElement).disabled).toBe(false);
+  });
+
   it('renders both applied spill warnings without a React key collision', async () => {
     const consoleErrors: unknown[][] = [];
     const spy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
