@@ -721,6 +721,7 @@ export const en = {
   'rota.generate.elsewhere': 'Generating {month} — finish or cancel that one first',
   'rota.generatingLocked': 'A Draft is being generated. Wait for it to finish, or cancel it, before changing the Rota.',
   'rota.generate.discardedChanged': 'The Draft changed while generating, so the result was not applied. Generate again.',
+  'rota.generate.discardedInputs': "The month's inputs changed while generating, so the result was not applied. Generate again.",
   'rota.generate.discardedNotShown': 'The department was removed while generating, so the result was not applied.',
   'rota.generate.discardedPublished': 'This month was published while generating, so the result was not applied.',
 

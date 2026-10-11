@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { Call, GenerateResult, ISODate, MonthKey, MonthInput, ValidationResult } from '@rota/engine';
 import { getEngine } from '../../engine/client';
 import { t } from '../../i18n';
-import { cancelGenerate, generationKey, isGenerating, noticeText, runGenerate, showMonth, useGenerationJobs } from './generationJobs';
+import { cancelGenerate, generationKey, inputFingerprint, isGenerating, noticeText, runGenerate, showMonth, useGenerationJobs } from './generationJobs';
 import type { ChangeKind } from '../publish/revisions';
 import { hasUnpublishedChanges } from '../publish/revisions';
 import { emptyMonth } from '../../state/factory';
@@ -204,8 +204,9 @@ export function useRotaMonth(month: MonthKey): RotaMonthState {
     // official Calls before that boundary are protected; whole-month
     // regeneration stays an unpublished-month tool.
     if (published && !opts?.from) throw new Error(t('rota.publishedPartialOnly'));
+    const engineInput = monthInput(record, month);
     const input: MonthInput & { pinned: Call[]; keep?: Call[]; regenerateFrom?: ISODate; options: { seed: number } } = {
-      ...monthInput(record, month),
+      ...engineInput,
       pinned: monthRecord.pinned,
       options: { seed: opts?.seed ?? newSeed() },
     };
@@ -223,7 +224,12 @@ export function useRotaMonth(month: MonthKey): RotaMonthState {
       month,
       input,
       seed: input.options.seed,
-      base: { draft: monthRecord.draft, pinned: monthRecord.pinned, revisions: monthRecord.revisions.length },
+      base: {
+        draft: monthRecord.draft,
+        pinned: monthRecord.pinned,
+        revisions: monthRecord.revisions.length,
+        inputFingerprint: inputFingerprint(engineInput),
+      },
       from: opts?.from,
     });
     if (outcome !== 'applied' || !result) {

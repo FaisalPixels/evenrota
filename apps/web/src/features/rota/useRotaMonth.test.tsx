@@ -472,6 +472,31 @@ describe('useRotaMonth', () => {
       expect(ref.current!.generating).toBeNull();
     });
 
+    it('a result is discarded when the month\'s inputs changed while generating, with a notice saying so (plan 206y step 12)', async () => {
+      const INPUTS_CHANGED = "The month's inputs changed while generating, so the result was not applied. Generate again.";
+      const { id, release } = await seedWithPendingGenerate();
+      mount();
+      const rota = () => ref.current!;
+      await waitFor(() => expect(rota().calls).toHaveLength(1));
+
+      const running = rota().generate();
+      await waitFor(() => expect(rota().generating).not.toBeNull());
+
+      // A Leave is added on the Inputs page while the slow solve runs. The
+      // Draft and its Pins are untouched, so only the new fingerprint catches it.
+      useAppStore.getState().updateRecord(id, (r) => ({
+        ...r,
+        leaves: [{ id: 'l-1', doctorId: 'dr-1', from: '2026-04-10', to: '2026-04-12', type: 'annual' }],
+      }));
+      release([call('dr-1', '2026-04-10'), call('dr-2', '2026-04-11')]);
+      await running;
+
+      await waitFor(() => expect(rota().generating).toBeNull());
+      expect(rota().generateNotice).toBe(INPUTS_CHANGED);
+      expect(monthRecordOf(id, MONTH).draft).toEqual([call('dr-1', '2026-04-01')]);
+      expect(monthRecordOf(id, MONTH).lastGeneration).toBeUndefined();
+    });
+
     it('a whole-month generate never lands on a month that was published while it ran (review finding 2)', async () => {
       const { id, release } = await seedWithPendingGenerate();
       mount();

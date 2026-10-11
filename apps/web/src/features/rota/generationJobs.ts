@@ -12,16 +12,16 @@
  * so a discard is the rare case, not the normal one.
  */
 import { create } from 'zustand';
-import type { Call, GenerateInput, GenerateResult, ISODate, MonthKey } from '@rota/engine';
+import type { Call, GenerateInput, GenerateResult, ISODate, MonthInput, MonthKey } from '@rota/engine';
 import { getEngine } from '../../engine/client';
 import { t } from '../../i18n';
 import { emptyMonth } from '../../state/factory';
-import { isPublished } from '../../state/selectors';
+import { isPublished, monthInput } from '../../state/selectors';
 import { useAppStore } from '../../state/store';
 import { sameCells } from '../publish/revisions';
 
 /** Why a finished generate was not applied. */
-export type GenerateNotice = 'draftChanged' | 'notShown' | 'published';
+export type GenerateNotice = 'draftChanged' | 'inputsChanged' | 'notShown' | 'published';
 
 /** The generate state of one (department, month). */
 export interface MonthGeneration {
@@ -106,9 +106,32 @@ export function showMonth(key: string): () => void {
 /** Notice text for a discarded result. */
 export function noticeText(notice: GenerateNotice | null): string | null {
   if (notice === 'draftChanged') return t('rota.generate.discardedChanged');
+  if (notice === 'inputsChanged') return t('rota.generate.discardedInputs');
   if (notice === 'notShown') return t('rota.generate.discardedNotShown');
   if (notice === 'published') return t('rota.generate.discardedPublished');
   return null;
+}
+
+/** JSON with every object's keys sorted, so equal content always serialises identically. */
+function canonicalJson(value: unknown): string {
+  if (Array.isArray(value)) return `[${value.map(canonicalJson).join(',')}]`;
+  if (value && typeof value === 'object') {
+    const entries = Object.entries(value as Record<string, unknown>).filter(([, v]) => v !== undefined);
+    entries.sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+    return `{${entries.map(([k, v]) => `${JSON.stringify(k)}:${canonicalJson(v)}`).join(',')}}`;
+  }
+  return JSON.stringify(value) ?? 'null';
+}
+
+/**
+ * A stable fingerprint of the month's engine input (plan 206y step 12): the
+ * `monthInput` result — department, Leave, Requests, Preferences, history,
+ * Opening Balance — without the Draft and Pins, which `base.draft` and
+ * `base.pinned` already cover. A result is applied only while the input it
+ * was built from is still the input the month has.
+ */
+export function inputFingerprint(input: MonthInput): string {
+  return canonicalJson(input);
 }
 
 export type GenerateOutcome = 'applied' | 'failed' | 'cancelled' | 'discarded' | 'error' | 'busy';
@@ -118,8 +141,11 @@ export interface GenerateJob {
   month: MonthKey;
   input: GenerateInput;
   seed: number;
-  /** The Draft, Pins and Revision count the job was built from; the result applies only while they are unchanged. */
-  base: { draft: Call[]; pinned: Call[]; revisions: number };
+  /**
+   * The Draft, Pins, Revision count and input fingerprint the job was built
+   * from; the result applies only while they are unchanged.
+   */
+  base: { draft: Call[]; pinned: Call[]; revisions: number; inputFingerprint: string };
   from?: ISODate;
 }
 
@@ -166,6 +192,10 @@ export async function runGenerate(job: GenerateJob): Promise<{ outcome: Generate
     // must never land on a Published Rota.
     if (m.revisions.length !== job.base.revisions || (!job.from && isPublished(m))) return discard('published');
     if (!sameCells(m.draft, job.base.draft) || !sameCells(m.pinned, job.base.pinned)) return discard('draftChanged');
+    // The month's inputs (Leave, Requests, Preferences, the department, the
+    // history) changed while the solve ran: the result answers a question
+    // the department is no longer asking (plan 206y step 12).
+    if (inputFingerprint(monthInput(record, job.month)) !== job.base.inputFingerprint) return discard('inputsChanged');
 
     useAppStore.getState().updateRecord(job.recordId, (r) => {
       const month = r.months[job.month] ?? emptyMonth(job.month);
