@@ -289,14 +289,24 @@ function EntitlementsEditor({ record }: { record: DepartmentRecord }) {
 function EntitlementField({ type, entitlement, presetId }: { type: LeaveType; entitlement: LeaveEntitlement | undefined; presetId: string }) {
   const { updateRecord } = useDepartmentEditor();
   const [typed, setTyped] = useState<string | null>(null);
+  /** Set while the typed value is unreadable: the error shows inline, like the Leave date fields (plan 206y step 16). */
+  const [invalid, setInvalid] = useState(false);
   const days = entitlement?.days ?? 0;
 
   function commit() {
     if (typed === null) return;
-    const parsed = Number(asciiDigits(typed).trim());
+    const trimmed = asciiDigits(typed).trim();
+    const parsed = Number(trimmed);
+    // Bad input is never dropped silently: it stays in the field, with an
+    // inline error, until it is corrected.
+    if (trimmed !== '' && (!Number.isInteger(parsed) || parsed < 0)) {
+      setInvalid(true);
+      return;
+    }
+    setInvalid(false);
     setTyped(null);
-    // An empty or unreadable value keeps what was there.
-    if (asciiDigits(typed).trim() === '' || !Number.isInteger(parsed) || parsed < 0 || parsed === days) return;
+    // An empty value keeps what was there.
+    if (trimmed === '' || parsed === days) return;
     updateRecord((r) => {
       const current = r.leaveEntitlements ?? presetLeaveEntitlements(presetId);
       const next: LeaveEntitlement = { type, days: parsed, source: '' };
@@ -310,6 +320,7 @@ function EntitlementField({ type, entitlement, presetId }: { type: LeaveType; en
       <Field
         label={t('inputs.leave.entitlement.label', { type: typeLabel(type) })}
         hint={sourceLabel(entitlement?.source ?? '')}
+        error={invalid ? t('inputs.leave.entitlement.error') : undefined}
         type="text"
         inputMode="numeric"
         value={typed ?? String(days)}
