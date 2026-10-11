@@ -7,7 +7,60 @@ import Foundation
 nonisolated struct DepartmentSnapshot: Equatable, Sendable {
     struct Grade: Equatable, Sendable, Identifiable { let id: String; let name: String; let isResident: Bool }
     struct Unit: Equatable, Sendable, Identifiable { let id: String; let name: String }
-    struct Slot: Equatable, Sendable, Identifiable { let id: String; let name: String }
+    struct CallHours: Equatable, Sendable { let start: String; let hours: Double }
+    struct NightFloat: Equatable, Sendable {
+        let blockLength: Int?
+        let restDaysBefore: Int?
+        let restDaysAfter: Int?
+        let releasedFromDayWork: Bool?
+    }
+    struct Slot: Equatable, Sendable, Identifiable {
+        let id: String
+        let name: String
+        let gradeIds: [String]
+        let weekdayHours: CallHours
+        let weekendHours: CallHours?
+        let holidayHours: CallHours?
+        /// Nil means every day.
+        let weekdays: [Int]?
+        let balanceGroup: String?
+        let weekendBlock: Bool
+        let nightFloat: NightFloat?
+        /// Nil means the default (true, except Night Float Slots, which default to false).
+        let countsAsCall: Bool?
+    }
+    struct AcademicDay: Equatable, Sendable {
+        let weekday: Int
+        let start: String
+        let end: String
+        /// Nil means every resident Grade.
+        let releasedGradeIds: [String]?
+        let alsoReleased: [String]
+        let notReleased: [String]
+        let noCallDayBefore: Bool
+    }
+    /// One rule's settings. Members the rule does not have stay nil, so an
+    /// emptied limit reads as nil exactly as the JSON omits it.
+    struct Rule: Equatable, Sendable {
+        let id: String
+        let strength: String?
+        let weight: Double?
+        let source: String?
+        let minDays: Double?
+        let hours: Double?
+        let preferredGapDays: Double?
+        let maxAverage: Double?
+        let windowDays: Double?
+        let defaultLimit: Double?
+        let byGrade: [String: Double]?
+        let byTrainingLevel: [String: Double]?
+        let parts: [String]?
+        let gradeIds: [String]?
+        let carryOver: Bool?
+        let total: Double?
+        let weekend: Double?
+        let holiday: Double?
+    }
     struct Attachment: Equatable, Sendable { let residentId: String; let consultantId: String; let from: String; let to: String }
     struct Clinic: Equatable, Sendable { let weekday: Int; let part: String }
     struct ClinicDate: Equatable, Sendable { let date: String; let part: String }
@@ -44,6 +97,8 @@ nonisolated struct DepartmentSnapshot: Equatable, Sendable {
     let doctors: [Doctor]
     let attachments: [Attachment]
     let slots: [Slot]
+    let academicDay: AcademicDay?
+    let rules: [String: Rule]
 
     /// The active department of an AppState, or nil when there is none.
     static func active(in state: Data) -> DepartmentSnapshot? {
@@ -71,7 +126,13 @@ nonisolated struct DepartmentSnapshot: Equatable, Sendable {
             Grade(id: $0["id"] as? String ?? "", name: $0["name"] as? String ?? "", isResident: ($0["isResident"] as? NSNumber)?.boolValue ?? false)
         }
         units = Self.objects(dept["units"]).map { Unit(id: $0["id"] as? String ?? "", name: $0["name"] as? String ?? "") }
-        slots = Self.objects(dept["slots"]).map { Slot(id: $0["id"] as? String ?? "", name: $0["name"] as? String ?? "") }
+        slots = Self.objects(dept["slots"]).map { Self.slot($0) }
+        academicDay = (dept["academicDay"] as? [String: Any]).map { Self.academicDay($0) }
+        var parsedRules: [String: Rule] = [:]
+        for (id, value) in (dept["rules"] as? [String: Any] ?? [:]) {
+            if let obj = value as? [String: Any] { parsedRules[id] = Self.rule(id: id, obj) }
+        }
+        rules = parsedRules
         attachments = Self.objects(dept["attachments"]).map {
             Attachment(residentId: $0["residentId"] as? String ?? "", consultantId: $0["consultantId"] as? String ?? "",
                        from: $0["from"] as? String ?? "", to: $0["to"] as? String ?? "")
@@ -104,6 +165,88 @@ nonisolated struct DepartmentSnapshot: Equatable, Sendable {
 
     private static func objects(_ value: Any?) -> [[String: Any]] { value as? [[String: Any]] ?? [] }
     private static func ints(_ value: Any?) -> [Int] { (value as? [NSNumber])?.map(\.intValue) ?? [] }
+
+    /// A JSON number that is not a bool, as a Double.
+    private static func num(_ value: Any?) -> Double? {
+        guard let number = value as? NSNumber, CFGetTypeID(number) != CFBooleanGetTypeID() else { return nil }
+        return number.doubleValue
+    }
+
+    private static func int(_ value: Any?) -> Int? { num(value).map(Int.init) }
+
+    private static func numberMap(_ value: Any?) -> [String: Double]? {
+        guard let obj = value as? [String: Any] else { return nil }
+        var out: [String: Double] = [:]
+        for (key, member) in obj {
+            guard let n = num(member) else { return nil }
+            out[key] = n
+        }
+        return out
+    }
+
+    private static func callHours(_ value: Any?) -> CallHours? {
+        guard let obj = value as? [String: Any] else { return nil }
+        return CallHours(start: obj["start"] as? String ?? "", hours: num(obj["hours"]) ?? 0)
+    }
+
+    private static func slot(_ obj: [String: Any]) -> Slot {
+        let hours = obj["hours"] as? [String: Any] ?? [:]
+        let night: NightFloat?
+        if let raw = obj["nightFloat"] as? [String: Any] {
+            night = NightFloat(blockLength: int(raw["blockLength"]), restDaysBefore: int(raw["restDaysBefore"]),
+                               restDaysAfter: int(raw["restDaysAfter"]), releasedFromDayWork: raw["releasedFromDayWork"] as? Bool)
+        } else {
+            night = nil
+        }
+        return Slot(
+            id: obj["id"] as? String ?? "",
+            name: obj["name"] as? String ?? "",
+            gradeIds: obj["gradeIds"] as? [String] ?? [],
+            weekdayHours: callHours(hours["weekday"]) ?? CallHours(start: "", hours: 0),
+            weekendHours: callHours(hours["weekend"]),
+            holidayHours: callHours(hours["holiday"]),
+            weekdays: obj["weekdays"] as? [Int],
+            balanceGroup: obj["balanceGroup"] as? String,
+            weekendBlock: (obj["weekendBlock"] as? Bool) ?? false,
+            nightFloat: night,
+            countsAsCall: obj["countsAsCall"] as? Bool
+        )
+    }
+
+    private static func academicDay(_ obj: [String: Any]) -> AcademicDay {
+        AcademicDay(
+            weekday: (obj["weekday"] as? NSNumber)?.intValue ?? 0,
+            start: obj["start"] as? String ?? "",
+            end: obj["end"] as? String ?? "",
+            releasedGradeIds: obj["releasedGradeIds"] as? [String],
+            alsoReleased: obj["alsoReleased"] as? [String] ?? [],
+            notReleased: obj["notReleased"] as? [String] ?? [],
+            noCallDayBefore: (obj["noCallDayBefore"] as? Bool) ?? false
+        )
+    }
+
+    private static func rule(id: String, _ obj: [String: Any]) -> Rule {
+        Rule(
+            id: id,
+            strength: obj["strength"] as? String,
+            weight: num(obj["weight"]),
+            source: obj["source"] as? String,
+            minDays: num(obj["minDays"]),
+            hours: num(obj["hours"]),
+            preferredGapDays: num(obj["preferredGapDays"]),
+            maxAverage: num(obj["maxAverage"]),
+            windowDays: num(obj["windowDays"]),
+            defaultLimit: num(obj["default"]),
+            byGrade: numberMap(obj["byGrade"]),
+            byTrainingLevel: numberMap(obj["byTrainingLevel"]),
+            parts: obj["parts"] as? [String],
+            gradeIds: obj["gradeIds"] as? [String],
+            carryOver: obj["carryOver"] as? Bool,
+            total: num(obj["total"]),
+            weekend: num(obj["weekend"]),
+            holiday: num(obj["holiday"])
+        )
+    }
 
     // MARK: What the steps list
 
