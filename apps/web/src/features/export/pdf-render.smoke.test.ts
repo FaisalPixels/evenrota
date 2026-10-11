@@ -101,4 +101,17 @@ describe('rendered PDF smoke', () => {
     // An ordinary test run leaves no files behind.
     if (!process.env.ROTA_PDF_SMOKE_DIR) expect(writes).toEqual([]);
   });
+
+  it('renders a month with no signatures to one page, with no empty signature table (206i)', async () => {
+    const pdfMake = await loadPdfMake();
+    const record = bigDepartment(false);
+    record.exportLayout = { ...record.exportLayout, signatures: [] };
+    const def = buildPdfDefinition(buildExportModel(record, '2026-05'));
+    expect(def.content).toHaveLength(3); // header, body, units
+    const buffer = await pdfMake.createPdf(def).getBuffer();
+    const bytes = Buffer.from(buffer as unknown as ArrayBuffer);
+    expect(bytes.length).toBeGreaterThan(10_000);
+    expect(bytes.toString('latin1').match(/\/Type\s*\/Page[^s]/g) ?? []).toHaveLength(1);
+    if (!process.env.ROTA_PDF_SMOKE_DIR) expect(writes).toEqual([]);
+  });
 });

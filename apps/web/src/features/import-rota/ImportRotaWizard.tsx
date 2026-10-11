@@ -6,7 +6,7 @@ import { t } from '../../i18n';
 import { Badge, Button, Card, Dialog, Select, Table } from '../../ui';
 import { readTableFile, type Sheet } from '../../import/table';
 import { nameKey } from '../../import/names';
-import { hasRotaHeader, parseRotaGrid, spillRows, type GradeHint, type ParsedRota } from '../../import/rota/parse';
+import { hasRotaHeader, parseRotaGrid, spillRows, spillSummary, type GradeHint, type ParsedRota } from '../../import/rota/parse';
 import { readRotaPdf, ScannedPdfError, type PdfRota } from '../../import/rota/pdf';
 import { collectPeople, personKey, suggestMerges, suggestPerson, type Person } from '../../import/rota/identity';
 import { applyRotaImport, thirdMonthEnd, uniqueSignatures, type ImportPlan, type ImportSlotChoice, type SlotHours } from '../../import/rota/apply';
@@ -181,6 +181,36 @@ export function ImportRotaWizard({ onClose }: { onClose(): void }) {
     try {
       const next: FileState[] = [];
       const errors: FileError[] = [];
+      /**
+       * One parsed rota can hold two months (a two-month sheet, 206i): each
+       * month enters review on its own, with the per-month duplicate check.
+       * `skipMessage` is the already-formed rejection message, or null when
+       * the rota is usable.
+       */
+      const addRota = (rota: ParsedRota, labelFor: (month: MonthKey) => string, skipMessage: string | null): void => {
+        const usable = rota.month !== null && skipMessage === null;
+        const parts: { month: MonthKey; rows: ParsedRota['rows'] }[] =
+          usable && rota.extraMonth
+            ? [
+                { month: rota.month!, rows: rota.rows },
+                { month: rota.extraMonth.month, rows: rota.extraMonth.rows },
+              ]
+            : usable
+              ? [{ month: rota.month!, rows: rota.rows }]
+              : [];
+        if (parts.length === 0) {
+          errors.push({ fileName: labelFor(rota.month ?? ('' as MonthKey)), message: skipMessage ?? t('importRota.reason.noMonth') });
+          return;
+        }
+        for (const part of parts) {
+          const fileName = parts.length > 1 ? labelFor(part.month) : labelFor(rota.month!);
+          if (monthsFound.includes(part.month) || next.some((f) => f.rota.month === part.month)) {
+            errors.push({ fileName, message: t('importRota.duplicateMonth', { month: part.month, name: fileName }) });
+            continue;
+          }
+          next.push({ fileName, rota: { ...rota, month: part.month, rows: part.rows, extraMonth: undefined } });
+        }
+      };
       for (const file of Array.from(list)) {
         // Each file fails on its own: a good file can never clear a
         // sibling's error, and a bad one never loses the good months.
@@ -189,7 +219,7 @@ export function ImportRotaWizard({ onClose }: { onClose(): void }) {
         if (file.name.toLowerCase().endsWith('.pdf')) {
           let rotas: PdfRota[];
           try {
-            rotas = await readRotaPdf(file);
+            rotas = await readRotaPdf(file, undefined, dept!.grades);
           } catch (error) {
             errors.push({
               fileName: file.name,
@@ -205,17 +235,16 @@ export function ImportRotaWizard({ onClose }: { onClose(): void }) {
           // repeated over pages is merged), so the duplicate check below only
           // ever rejects a month that another FILE already brought.
           rotas.forEach((rota) => {
-            const fileName = rotas.length > 1 ? t('importRota.pdfPart', { file: file.name, pages: rota.pages.join(', ') }) : file.name;
+            const pdfPart = t('importRota.pdfPart', { file: file.name, pages: rota.pages.join(', ') });
+            // Only a two-month table needs the month spelled out in its name;
+            // a month-per-page PDF is already named by its pages.
+            const labelFor = (month: MonthKey): string =>
+              rota.extraMonth ? `${pdfPart} — ${month}` : rotas.length > 1 ? pdfPart : file.name;
             const reason = skipReason(rota);
-            if (reason !== null || rota.month === null) {
-              errors.push({ fileName, message: t('importRota.skippedFile', { file: fileName, reason: reason ?? t('importRota.reason.noMonth') }) });
-              return;
-            }
-            if (monthsFound.includes(rota.month) || next.some((f) => f.rota.month === rota.month)) {
-              errors.push({ fileName, message: t('importRota.duplicateMonth', { month: rota.month, name: fileName }) });
-              return;
-            }
-            next.push({ fileName, rota: { ...rota, month: rota.month } });
+            const skipMessage = reason !== null || rota.month === null
+              ? t('importRota.skippedFile', { file: labelFor(rota.month ?? ('' as MonthKey)), reason: reason ?? t('importRota.reason.noMonth') })
+              : null;
+            addRota(rota, labelFor, skipMessage);
           });
           continue;
         }
@@ -227,22 +256,18 @@ export function ImportRotaWizard({ onClose }: { onClose(): void }) {
           continue;
         }
         sheets.forEach((sheet, index) => {
-          const rota = parseRotaGrid(sheet.grid);
+          const rota = parseRotaGrid(sheet.grid, undefined, dept!.grades);
           const sheetLabel = sheet.sheetName ?? String(index + 1);
-          const fileName = sheets.length > 1 ? `${file.name} — ${sheetLabel}` : file.name;
+          const baseName = sheets.length > 1 ? `${file.name} — ${sheetLabel}` : file.name;
           // An unusable sheet (no header, no dated rows, no Slot columns) is
           // rejected before any date arithmetic (F6) with a message naming
           // the file, the sheet and the reason; valid sibling sheets still load.
           const reason = skipReason(rota, sheet.grid);
-          if (reason !== null || rota.month === null) {
-            errors.push({ fileName, message: t('importRota.skippedSheet', { file: file.name, sheet: sheetLabel, reason: reason ?? t('importRota.reason.noMonth') }) });
-            return;
-          }
-          if (monthsFound.includes(rota.month) || next.some((f) => f.rota.month === rota.month)) {
-            errors.push({ fileName, message: t('importRota.duplicateMonth', { month: rota.month, name: fileName }) });
-            return;
-          }
-          next.push({ fileName, rota: { ...rota, month: rota.month } });
+          const skipMessage =
+            reason !== null || rota.month === null
+              ? t('importRota.skippedSheet', { file: file.name, sheet: sheetLabel, reason: reason ?? t('importRota.reason.noMonth') })
+              : null;
+          addRota(rota, (month) => (rota.extraMonth ? `${baseName} — ${month}` : baseName), skipMessage);
         });
       }
       if (next.length) setFiles((prev) => [...prev, ...next]);
@@ -319,6 +344,10 @@ export function ImportRotaWizard({ onClose }: { onClose(): void }) {
   const gradeIds = new Set(dept.grades.map((g) => g.id));
   const gradeless = people.filter((p) => !p.mergedIntoKey && (p.gradeId === undefined || !gradeIds.has(p.gradeId)));
   const gradeError = gradeless.length > 0 ? t('importRota.error.gradeRequired', { names: gradeless.map((p) => p.name).join(', ') }) : null;
+  // 206i: every included Slot needs a Grade too, with the same style of
+  // message and the same Confirm gate.
+  const gradelessSlots = slotChoices.filter((slot) => slot.include && (slot.gradeId === undefined || !gradeIds.has(slot.gradeId)));
+  const slotGradeError = gradelessSlots.length > 0 ? t('importRota.error.slotGradeRequired', { names: gradelessSlots.map((slot) => slot.name).join(', ') }) : null;
 
   function buildPlan(converted: Map<SlotChoiceState, ImportSlotChoice>): ImportPlan {
     const all = files.map((f) => f.rota);
@@ -475,10 +504,11 @@ export function ImportRotaWizard({ onClose }: { onClose(): void }) {
               )),
             )}
             {files
-              .filter((file) => spillRows(file.rota).length > 0)
-              .map((file, ordinal) => (
-                <p key={`${file.fileName}-spill-${ordinal}`} className="text-xs text-strict">
-                  {t('importRota.rowsOutside', { n: spillRows(file.rota).length, month: file.rota.month })}
+              .map((file) => spillSummary(file.rota))
+              .filter((warning): warning is string => warning !== null)
+              .map((warning, ordinal) => (
+                <p key={`spill-${ordinal}`} className="text-xs text-strict">
+                  {warning}
                 </p>
               ))}
             <div className="flex justify-end gap-2">
@@ -552,6 +582,11 @@ export function ImportRotaWizard({ onClose }: { onClose(): void }) {
                 ))}
               </tbody>
             </Table>
+            {slotGradeError && (
+              <p className="text-sm text-hard" role="alert">
+                {slotGradeError}
+              </p>
+            )}
             <div className="flex justify-between">
               <Button variant="secondary" onClick={() => setStage('files')}>
                 {t('importRota.back')}
@@ -576,7 +611,7 @@ export function ImportRotaWizard({ onClose }: { onClose(): void }) {
               </thead>
               <tbody>
                 {people.map((person) => {
-                  const flagged = person.hint === 'unknown' || person.appearances === 0;
+                  const flagged = person.hint === 'unknown' || person.appearances === 0 || person.suspect === true;
                   const existing = dept.doctors.find(
                     (doc) => nameKey(doc.name) === nameKey(person.name) && person.gradeId && doc.gradeId === person.gradeId,
                   );
@@ -794,6 +829,11 @@ export function ImportRotaWizard({ onClose }: { onClose(): void }) {
                 {gradeError}
               </p>
             )}
+            {slotGradeError && (
+              <p className="text-sm text-hard" role="alert">
+                {slotGradeError}
+              </p>
+            )}
             <div className="flex justify-between">
               <Button variant="secondary" onClick={() => setStage('units')}>
                 {t('importRota.back')}
@@ -802,6 +842,7 @@ export function ImportRotaWizard({ onClose }: { onClose(): void }) {
                 disabled={
                   !firstMonth ||
                   gradeless.length > 0 ||
+                  gradelessSlots.length > 0 ||
                   // An unticked existing month is skipped and the others import
                   // (as the note says); only a choice with no eligible month at
                   // all — every month exists and none is ticked — is locked.
@@ -818,8 +859,8 @@ export function ImportRotaWizard({ onClose }: { onClose(): void }) {
                   // (skipped Attachments) for direct callers. Shown instead of
                   // the summary, so Confirm cannot fire a second time.
                   const spillWarnings = files
-                    .filter((file) => spillRows(file.rota).length > 0)
-                    .map((file) => t('importRota.rowsOutside', { n: spillRows(file.rota).length, month: file.rota.month }));
+                    .map((file) => spillSummary(file.rota))
+                    .filter((warning): warning is string => warning !== null);
                   setAppliedReports([...spillWarnings, ...warnings]);
                   setStage('applied');
                 }}

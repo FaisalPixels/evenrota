@@ -101,6 +101,7 @@ Supervised by the planner, one builder at a time. Each builder works on `plan/NN
 | 206x | Web: the current Attachment uses the local date; doctor import groups Units by unitNameKey (found by 206w; §46) | 206w | DONE |
 | 206e | Engine fixes from the 2026-10-11 review: seed in whatWouldItTake, failed Strict stage, month check, client timeout, fairness dead code, missing tests, Night-Float warning (§47) | 206x | DONE (merged 2026-10-11) |
 | 206d | Empty-Slot badge contrast, stale documents, gate d budget (§48) | 206x | DONE (merged 2026-10-11) |
+| 206i | Web: rota import and export fixes from the 2026-10-11 review (markers, Units header by Grade names, unreadable dates, two-month sheets, cross-hint merges, Slot Grade gate, linked phones, Units blank rows, PDF with no signatures; §49) | 206x | DONE (merged 2026-10-11) |
 | 206 | Apple: setup part 1 (Department, people, residents, Attachments) and doctor import (paste/CSV/Excel), via the core's operations | 206w | IN PROGRESS (steps 2–4 being finished) |
 | 206b | Apple: setup part 2 (Slots and Call Hours, Academic Day, Rules, Opening Balance, set-up checks) via the core (§44) | 206, 206y | TODO (written; drafted by Step 5, reviewed by the planner) |
 | 207–214 | Apple app, option A (DECISIONS §36): setup part 2, imports, scan import, inputs, editor (checkpoint 2; real iPhone first, §38), publish, exports, fairness and compare, acceptance (final checkpoint) | 204a | 204 next; the rest written one at a time |

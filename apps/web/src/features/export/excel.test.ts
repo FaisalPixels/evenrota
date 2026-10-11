@@ -105,7 +105,8 @@ async function roundTrip(record: DepartmentRecord, buffer: ArrayBuffer, fileName
   const file = new File([buffer], fileName);
   const sheets = await readTableFile(file);
   expect(sheets).toHaveLength(1);
-  const parsed = parseRotaGrid(sheets[0]!.grid);
+  // The Grades ride along, as the wizard passes them (206i).
+  const parsed = parseRotaGrid(sheets[0]!.grid, undefined, record.department.grades);
   expect(parsed.warnings).toEqual([]);
   return applyRotaImport(record, planFromParsed(record, parsed, fileName));
 }
@@ -209,6 +210,66 @@ describe('Excel round trip', () => {
     expect(callsKey(latestCalls(reimported.months['2026-05']!))).toEqual(callsKey(latestCalls(record.months['2026-05']!)));
   });
 
+  it("round-trips the generic Preset's own Unit label and Grade names (206i)", async () => {
+    // A department whose Unit label is "Team" and whose consultant Grade is
+    // "Attending": the old reader looked only for "Unit(s)" and "Consultant",
+    // so our own export re-imported with no Units and no Attachments.
+    const record = newDepartmentRecord('Generic Round Trip', 'generic');
+    record.unitLabel = 'Team';
+    record.exportLayout = { organisation: 'TEST HEALTH NETWORK', title: 'GENERAL SURGERY ROTA', signatures: [], includePhonesInHtml: false };
+    record.department.units.push({ id: 't1', name: 'Team A' }, { id: 't2', name: 'Team B' });
+    const roster: [string, string, string, string?][] = [
+      ['oakes', 'Dr. Oakes', 'attending', 't1'],
+      ['rios', 'Dr. Rios', 'attending', 't2'],
+      ['perez', 'Dr. Perez', 'senior', 't1'],
+      ['quinn', 'Dr. Quinn', 'junior', 't1'],
+      ['vale', 'Dr. Vale', 'junior', 't2'],
+    ];
+    for (const [id, name, gradeId, unitId] of roster) record.department.doctors.push({ id, name, gradeId, ...(unitId ? { unitId } : {}) });
+    record.department.attachments.push(
+      { residentId: 'perez', consultantId: 'oakes', from: '2026-01-01', to: '2026-12-31' },
+      { residentId: 'quinn', consultantId: 'oakes', from: '2026-01-01', to: '2026-12-31' },
+      { residentId: 'vale', consultantId: 'rios', from: '2026-01-01', to: '2026-12-31' },
+    );
+    const slotSpec: [string, string, string[]][] = [
+      ['sc', 'Consultant', ['oakes', 'rios']],
+      ['ss', 'Senior', ['perez']],
+      ['sj1', 'Junior 1', ['quinn', 'vale']],
+    ];
+    for (const [id, name] of slotSpec) record.department.slots.push({ id, name, gradeIds: [], hours: { weekday: { start: '16:00', hours: 15 } } });
+    const calls: Call[] = [];
+    for (let day = 1; day <= 30; day++) {
+      const date = `2026-04-${String(day).padStart(2, '0')}` as Call['date'];
+      for (const [slotId, , pool] of slotSpec) calls.push({ date, slotId, doctorId: pool[day % pool.length]! });
+    }
+    record.months['2026-04'] = { month: '2026-04', draft: calls, pinned: [], revisions: [{ number: 1, publishedAt: '2026-04-04T12:00:00', calls, changes: [] }] };
+
+    const model = buildExportModel(record, '2026-04');
+    const buffer = await (await buildWorkbook(model)).xlsx.writeBuffer();
+    const sheets = await readTableFile(new File([buffer as ArrayBuffer], 'generic.xlsx'));
+    const parsed = parseRotaGrid(sheets[0]!.grid, undefined, record.department.grades);
+
+    // The Units table survives under the department's own words, and the
+    // DMC-style vocabulary keeps working beside it (the saudi tests above).
+    expect(parsed.warnings).toEqual([]);
+    expect(parsed.units.map((u) => [u.unit, u.consultant, u.seniors, u.juniors])).toEqual([
+      ['Team A', 'Oakes', ['Dr. Perez'], ['Dr. Quinn']],
+      ['Team B', 'Rios', [], ['Dr. Vale']],
+    ]);
+
+    // Re-imported into a fresh generic department, the Attachments rebuild.
+    const fresh = newDepartmentRecord('Fresh Generic', 'generic');
+    const plan = planFromParsed(fresh, parsed, 'generic.xlsx');
+    // The generic Preset's Grade names never matched the parsed hints; the
+    // Scheduler picks them in review, as here.
+    plan.people = plan.people.map((p) => ({ ...p, gradeId: p.gradeId ?? (p.hint === 'consultant' ? 'attending' : p.hint) }));
+    const applied = applyRotaImport(fresh, plan);
+    const nameOf = (r: DepartmentRecord) => (id: string) => r.department.doctors.find((doctor) => doctor.id === id)?.name;
+    const pairs = (r: DepartmentRecord) => r.department.attachments.map((a) => `${nameOf(r)(a.residentId)} → ${nameOf(r)(a.consultantId)}`).sort();
+    expect(pairs(applied)).toEqual(pairs(record));
+    expect(applied.department.units.map((unit) => unit.name)).toEqual(['Team A', 'Team B']);
+  });
+
   it('carries the heading and signatures back into the export layout', async () => {
     const record = department();
     const model = buildExportModel(record, '2026-05');
@@ -276,7 +337,7 @@ describe('Excel round trip', () => {
     const model = buildExportModel(record, '2026-05');
     const buffer = await (await buildWorkbook(model)).xlsx.writeBuffer();
     const sheets = await readTableFile(new File([buffer as ArrayBuffer], 'round-trip.xlsx'));
-    const parsed = parseRotaGrid(sheets[0]!.grid);
+    const parsed = parseRotaGrid(sheets[0]!.grid, undefined, record.department.grades);
 
     // Re-parsed: the same Slots, Calls (blank cells included), contacts with
     // their sections, signatures exactly as stored, and the heading.

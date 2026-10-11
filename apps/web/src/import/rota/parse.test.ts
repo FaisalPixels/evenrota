@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Grid } from '../table';
-import { parseDateCell, parseRotaGrid, SIGNATURES_LABEL } from './parse';
+import { parseDateCell, parseRotaGrid, SIGNATURES_LABEL, spillSummary } from './parse';
 
 const EMPTY = '';
 /** A DMC-shaped sheet, structure preserved, all names and numbers made up. */
@@ -367,5 +367,278 @@ describe('parseRotaGrid', () => {
     ]);
     expect(units[0]!.juniors).toEqual(['Fawwaz', 'Zumar', 'Jumana']);
     expect(units[1]!.rows).toEqual([{ consultant: 'Gharbi', assistant: [], seniors: ['Shibli'], juniors: [] }]);
+  });
+
+  it('reads marker cells under Slot columns as empty and warns with their distinct tokens', () => {
+    const grid: Grid = [
+      ['Date', 'Day', 'Consultant', 'Senior'],
+      ['1/4/2026', 'Wed', 'OFF', 'Hatal'],
+      ['2/4/2026', 'Thu', '-', 'Hatal'],
+      ['3/4/2026', 'Fri', 'OFF', 'Hatal'],
+      ['4/4/2026', 'Sat', 'n/a', 'Hatal'],
+      ['5/4/2026', 'Sun', 'Dr. Hamdi', 'standby'],
+    ];
+    const result = parseRotaGrid(grid);
+    expect(result.rows.map((row) => row.names)).toEqual([
+      [null, 'Hatal'],
+      [null, 'Hatal'],
+      [null, 'Hatal'],
+      [null, 'Hatal'],
+      ['Dr. Hamdi', null],
+    ]);
+    // Five marker cells, four distinct tokens, all listed; the people are
+    // never created, and the column of markers only stays empty.
+    const warning = result.warnings.find((w) => w.includes('markers such as'));
+    expect(warning).toBe('5 cells held markers such as "OFF", "-", "n/a", "standby" and were read as empty.');
+  });
+
+  it('lists at most five distinct marker tokens, with a trailing ellipsis', () => {
+    const grid: Grid = [
+      ['Date', 'Day', 'Consultant'],
+      ...['off', '-', 'x', 'nil', 'tbd', 'vacant', 'none'].map((marker, i) => [`${i + 1}/4/2026`, 'Wed', marker]),
+    ];
+    const result = parseRotaGrid(grid);
+    expect(result.warnings).toContainEqual(expect.stringMatching(/^7 cells held markers such as "off", "-", "x", "nil", "tbd", … and were read as empty\.$/));
+    expect(result.rows.every((row) => row.names[0] === null)).toBe(true);
+  });
+
+  it('reads Arabic markers as empty and keeps Arabic names, in both Arabic digit families', () => {
+    const grid: Grid = [
+      ['Date', 'Day', 'Consultant'],
+      ['٠١/٠٤/٢٠٢٦', 'Wed', 'لا يوجد'],
+      ['٢/٤/٢٠٢٦', 'Thu', '—'],
+      ['٣/٤/٢٠٢٦', 'Fri', '٠٥٠٠٠٠٠٠٠١'], // digits only: never a person
+      ['۴/۴/۲۰۲۶', 'Sat', '۰۵۰۰۰۰۰۰۰۱'], // Eastern Arabic-Indic digits: same
+      ['۵/۴/۲۰۲٦', 'Sun', 'محمد أحمد'],
+    ];
+    const result = parseRotaGrid(grid);
+    expect(result.rows.map((row) => row.names[0])).toEqual([null, null, null, null, 'محمد أحمد']);
+    const warning = result.warnings.find((w) => w.includes('markers such as'));
+    expect(warning).toContain('لا يوجد');
+    expect(warning).toContain('—');
+    expect(warning).toContain('٠٥٠٠٠٠٠٠٠١');
+    expect(warning).toContain('۰۵۰۰۰۰۰۰۰۱');
+  });
+
+  describe('Units table via the "Units distribution" label', () => {
+    /** The generic Preset's Grades: a renamed consultant Grade and two resident Grades. */
+    const grades = [
+      { name: 'Attending', isResident: false },
+      { name: 'Senior Resident', isResident: true },
+      { name: 'Junior Resident', isResident: true },
+    ];
+
+    it('reads the next non-blank row as the header, whatever its words, mapping columns by Grade name', () => {
+      const grid: Grid = [
+        ['Date', 'Day', 'Consultant', 'Junior'],
+        ['2026-04-13', 'Mon', 'Oakes', 'Quinn'],
+        [EMPTY, EMPTY, EMPTY, EMPTY],
+        ['Units distribution', EMPTY, EMPTY, EMPTY],
+        [EMPTY, EMPTY, EMPTY, EMPTY], // a blank row before the header is allowed
+        ['Team', 'Attending', 'Senior Resident', 'Junior Resident'],
+        ['Team A', 'Oakes', 'Perez', 'Quinn'],
+        ['Team B', 'Rios', EMPTY, 'Vale'],
+      ];
+      const result = parseRotaGrid(grid, { top: [], bottom: [] }, grades);
+      expect(result.warnings).toEqual([]);
+      expect(result.units.map((u) => [u.unit, u.consultant, u.seniors, u.juniors])).toEqual([
+        ['Team A', 'Oakes', ['Perez'], ['Quinn']],
+        ['Team B', 'Rios', [], ['Vale']],
+      ]);
+    });
+
+    it('keeps mapping by the regex vocabulary when no Grades are given', () => {
+      const grid: Grid = [
+        ['Date', 'Day', 'Consultant'],
+        ['2026-04-13', 'Mon', 'Oakes'],
+        ['Units distribution', EMPTY, EMPTY],
+        ['Team', 'Consultant', 'Senior', 'Junior'],
+        ['Team A', 'Oakes', 'Perez', 'Quinn'],
+      ];
+      const result = parseRotaGrid(grid);
+      expect(result.units.map((u) => [u.unit, u.consultant, u.seniors, u.juniors])).toEqual([
+        ['Team A', 'Oakes', ['Perez'], ['Quinn']],
+      ]);
+    });
+
+    it('warns when a Units table was found but its header could not be read', () => {
+      const message = 'A Units table was found but its columns could not be matched; Units and Attachments were not imported.';
+      // The label is the last row: no header follows.
+      const noHeader = parseRotaGrid([
+        ['Date', 'Day', 'Consultant'],
+        ['2026-04-13', 'Mon', 'Oakes'],
+        ['Units distribution', EMPTY, EMPTY],
+      ]);
+      expect(noHeader.units).toEqual([]);
+      expect(noHeader.warnings).toContain(message);
+      // A next non-blank row with a single cell is not a header either.
+      const loneCell = parseRotaGrid([
+        ['Date', 'Day', 'Consultant'],
+        ['2026-04-13', 'Mon', 'Oakes'],
+        ['Units distribution', EMPTY, EMPTY],
+        [EMPTY, 'Team A', EMPTY],
+      ]);
+      expect(loneCell.units).toEqual([]);
+      expect(loneCell.warnings).toContain(message);
+    });
+
+    it('stops the contact reader at the label wherever it sits in the row', () => {
+      const grid: Grid = [
+        ['Date', 'Day', 'Consultant', EMPTY, EMPTY, 'NAME', 'MOBILE'],
+        ['2026-04-13', 'Mon', 'Oakes', EMPTY, EMPTY, 'Dr. Ness', '0500000031'],
+        // The label sits left of the contact block's first column.
+        ['Units distribution', EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY],
+        ['Team', 'Attending', 'Senior Resident', 'Junior Resident', EMPTY, EMPTY, EMPTY],
+        ['Team A', 'Oakes', 'Perez', 'Quinn', EMPTY, 'Vale', 'Watts'],
+      ];
+      const result = parseRotaGrid(grid, { top: [], bottom: [] }, grades);
+      expect(result.contacts.map((c) => c.name)).toEqual(['Ness']);
+      expect(result.units).toHaveLength(1);
+    });
+  });
+
+  it('counts date cells it cannot read, with up to three examples', () => {
+    const grid: Grid = [
+      ['Date', 'Day', 'Consultant'],
+      ['2026-04-13', 'Mon', 'Oakes'],
+      ['25/6/26', 'Thu', 'Rios'], // two-digit year: not a shape we read
+      ['June 25', 'Wed', 'Perez'], // month name first: not a shape we read
+    ];
+    const result = parseRotaGrid(grid);
+    expect(result.rows.map((row) => row.names[0])).toEqual(['Oakes']);
+    const warning = result.warnings.find((w) => w.includes('could not be read as dates'));
+    expect(warning).toBe('2 date cells could not be read as dates, so their rows were skipped: "25/6/26", "June 25".');
+    // An impossible calendar date is date-shaped and keeps its own warning.
+    expect(warning).not.toContain('31/04/2026');
+
+    const many = parseRotaGrid([
+      ['Date', 'Day', 'Consultant'],
+      ...['June 1', 'June 2', 'June 3', 'June 4', '25/6/26'].map((cell, i) => [cell, 'Wed', `Dr ${i}`]),
+    ]);
+    expect(many.rows).toHaveLength(0);
+    expect(many.warnings).toContainEqual(
+      '5 date cells could not be read as dates, so their rows were skipped: "June 1", "June 2", "June 3", ….',
+    );
+  });
+
+  it('does not count the Units table below a blank row as unreadable dates', () => {
+    // Our own export writes the Units table from the first column, under a
+    // blank separator row: its Unit names are not date cells.
+    const grid: Grid = [
+      ['Date', 'Day', 'Consultant'],
+      ['2026-04-13', 'Mon', 'Oakes'],
+      [EMPTY, EMPTY, EMPTY],
+      ['Units distribution', EMPTY, EMPTY],
+      ['Team', 'Attending'],
+      ['Team A', 'Oakes'],
+    ];
+    const result = parseRotaGrid(grid);
+    expect(result.warnings.filter((w) => w.includes('could not be read as dates'))).toEqual([]);
+    expect(result.units.map((u) => u.unit)).toEqual(['Team A']);
+  });
+
+  describe('a sheet holding two months', () => {
+    const day = (month: string, d: number): string => `${month}-${String(d).padStart(2, '0')}`;
+
+    /** April 1–30 with `spill` extra dated rows in another month appended. */
+    function twoMonthGrid(spill: { month: string; days: number }[]): Grid {
+      const rows: Grid = [['Date', 'Day', 'Consultant']];
+      for (let d = 1; d <= 30; d++) rows.push([day('2026-04', d), 'Wed', d % 2 ? 'Oakes' : 'Rios']);
+      for (const extra of spill) for (let d = 1; d <= extra.days; d++) rows.push([day(extra.month, d), 'Thu', 'Perez']);
+      return rows;
+    }
+
+    it('splits a minority month of seven or more rows into a second parsed month', () => {
+      const result = parseRotaGrid(twoMonthGrid([{ month: '2026-05', days: 10 }]));
+      expect(result.month).toBe('2026-04');
+      expect(result.rows).toHaveLength(30);
+      expect(result.rows.every((row) => row.date.startsWith('2026-04'))).toBe(true);
+      expect(result.extraMonth).toMatchObject({ month: '2026-05' });
+      expect(result.extraMonth!.rows).toHaveLength(10);
+      expect(result.extraMonth!.rows.every((row) => row.date.startsWith('2026-05'))).toBe(true);
+    });
+
+    it('keeps one sheet in one month: no split, no empty extra month', () => {
+      const result = parseRotaGrid(twoMonthGrid([]));
+      expect(result.rows).toHaveLength(30);
+      expect(result.extraMonth).toBeUndefined();
+    });
+
+    it('does not split a short minority: the rows stay and the summary names the months', () => {
+      const result = parseRotaGrid(twoMonthGrid([{ month: '2026-05', days: 3 }]));
+      expect(result.extraMonth).toBeUndefined();
+      expect(result.rows).toHaveLength(33);
+      expect(spillSummary(result)).toBe('3 rows outside 2026-04 were ignored (2026-05: 3).');
+    });
+
+    it('does not split rows spread over two other months, and names both', () => {
+      const result = parseRotaGrid(twoMonthGrid([
+        { month: '2026-03', days: 1 },
+        { month: '2026-05', days: 8 },
+      ]));
+      expect(result.extraMonth).toBeUndefined();
+      expect(result.rows).toHaveLength(39);
+      expect(spillSummary(result)).toBe('9 rows outside 2026-04 were ignored (2026-03: 1, 2026-05: 8).');
+    });
+  });
+
+  it('tolerates one blank row inside the Units table and ends it at two', () => {
+    const grid: Grid = [
+      ['Date', 'Day', 'Consultant'],
+      ['2026-04-13', 'Mon', 'Oakes'],
+      ['Units', 'Consultant', 'Senior', 'Junior'],
+      ['Unit A', 'Oakes', 'Perez', 'Quinn'],
+      [EMPTY, EMPTY, EMPTY, EMPTY], // one blank row inside the table
+      [EMPTY, 'Rios', EMPTY, 'Vale'], // a continuation row after the blank
+      ['Unit B', 'Ness', EMPTY, 'Wale'],
+      [EMPTY, EMPTY, EMPTY, EMPTY], // first blank after the table
+      [EMPTY, EMPTY, EMPTY, EMPTY], // second: the table ends
+      ['Stray Text', 'Not A Person', EMPTY, EMPTY],
+    ];
+    const units = parseRotaGrid(grid).units;
+    expect(units.map((u) => [u.unit, u.consultant])).toEqual([
+      ['Unit A', 'Oakes'],
+      ['Unit B', 'Ness'],
+    ]);
+    expect(units[0]!.juniors).toEqual(['Quinn', 'Vale']);
+    expect(units.some((u) => u.consultant === 'Not A Person')).toBe(false);
+  });
+
+  it('reads every senior and junior column, not just the first', () => {
+    const grid: Grid = [
+      ['Date', 'Day', 'Consultant'],
+      ['2026-04-13', 'Mon', 'Oakes'],
+      ['Units', 'Consultant', 'Senior', 'Junior', 'Jonior ER'],
+      ['Unit A', 'Oakes', 'Perez', 'Quinn', 'Vale'],
+      ['Unit B', 'Rios', 'Tess', 'Wale', 'Yuri'],
+    ];
+    const units = parseRotaGrid(grid).units;
+    expect(units[0]).toMatchObject({ seniors: ['Perez'], juniors: ['Quinn', 'Vale'] });
+    expect(units[1]).toMatchObject({ seniors: ['Tess'], juniors: ['Wale', 'Yuri'] });
+  });
+
+  it('ends the Units table at the signatures label and the export footer', () => {
+    const labelled: Grid = [
+      ['Date', 'Day', 'Consultant'],
+      ['2026-04-13', 'Mon', 'Oakes'],
+      ['Units', 'Consultant', 'Junior'],
+      ['Unit A', 'Oakes', 'Quinn'],
+      [EMPTY, EMPTY, EMPTY], // one blank row: tolerated, so the stop must be explicit
+      [SIGNATURES_LABEL, EMPTY, EMPTY],
+      ['A. B. Sample', 'Chairman', EMPTY],
+      [EMPTY, EMPTY, EMPTY],
+      ['Exported from Evenrota. Changes made here are not seen by the app.', EMPTY, EMPTY],
+    ];
+    expect(parseRotaGrid(labelled).units.map((u) => u.unit)).toEqual(['Unit A']);
+
+    const footerOnly: Grid = [
+      ['Date', 'Day', 'Consultant'],
+      ['2026-04-13', 'Mon', 'Oakes'],
+      ['Units', 'Consultant', 'Junior'],
+      ['Unit A', 'Oakes', 'Quinn'],
+      [EMPTY, EMPTY, EMPTY], // one blank row before the footer
+      ['Exported from Evenrota. Changes made here are not seen by the app.', EMPTY, EMPTY],
+    ];
+    expect(parseRotaGrid(footerOnly).units.map((u) => u.unit)).toEqual(['Unit A']);
   });
 });

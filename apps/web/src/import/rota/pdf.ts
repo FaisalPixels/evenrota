@@ -11,7 +11,7 @@ import type * as PdfjsLib from 'pdfjs-dist';
 import { t } from '../../i18n';
 import { uniqueSignatures } from './apply';
 import { itemsToGrid, type GridLayout, type TextItem } from './pdfGrid';
-import { parseRotaGrid, type ParsedRota } from './parse';
+import { parseRotaGrid, type ParsedRota, type UnitsGrade } from './parse';
 
 export type PdfjsModule = typeof PdfjsLib;
 
@@ -110,10 +110,22 @@ function mergeRotas(a: PdfRota, b: PdfRota): PdfRota {
   const contactKey = (c: ParsedRota['contacts'][number]): string => `${c.name}|${c.phone ?? ''}|${c.section ?? ''}`;
   const contacts = [...a.contacts, ...b.contacts.filter((c) => !a.contacts.some((existing) => contactKey(existing) === contactKey(c)))];
   const units = [...a.units, ...b.units.filter((u) => !a.units.some((existing) => JSON.stringify(existing) === JSON.stringify(u)))];
+  // A two-month sheet's minority month travels with its rota; when both
+  // halves hold one, the same month's rows join without repeating dates.
+  const extraMonth =
+    a.extraMonth && b.extraMonth
+      ? a.extraMonth.month === b.extraMonth.month
+        ? {
+            month: a.extraMonth.month,
+            rows: [...a.extraMonth.rows, ...b.extraMonth.rows.filter((row) => !a.extraMonth!.rows.some((seen) => seen.date === row.date))],
+          }
+        : a.extraMonth
+      : (a.extraMonth ?? b.extraMonth);
   const warnings = [...new Set([...a.warnings, ...b.warnings])];
   if (repeated > 0) warnings.push(t('importRota.warning.repeatedDates', { n: repeated, pages: b.pages.join(', ') }));
   return {
     month: a.month,
+    extraMonth,
     slotColumns,
     rows,
     contacts,
@@ -133,7 +145,7 @@ function mergeRotas(a: PdfRota, b: PdfRota): PdfRota {
  * rota — a file never offers the same month twice. Every page whose text
  * could not all be placed adds a visible warning to its rota.
  */
-export async function readRotaPdf(file: File, pdfjs?: PdfjsModule): Promise<PdfRota[]> {
+export async function readRotaPdf(file: File, pdfjs?: PdfjsModule, grades?: readonly UnitsGrade[]): Promise<PdfRota[]> {
   const { pages } = await readPdfText(await file.arrayBuffer(), pdfjs);
   const segments: Segment[] = [];
   /** Notes about pages before the first table, given to the first rota. */
@@ -160,7 +172,7 @@ export async function readRotaPdf(file: File, pdfjs?: PdfjsModule): Promise<PdfR
 
   const rotas: PdfRota[] = [];
   for (const segment of segments) {
-    const parsed = parseRotaGrid(segment.grid, { top: segment.top, bottom: segment.bottom });
+    const parsed = parseRotaGrid(segment.grid, { top: segment.top, bottom: segment.bottom }, grades);
     const rota: PdfRota = { ...parsed, warnings: [...parsed.warnings, ...segment.notes], pages: segment.pages };
     const sameMonth = rota.month === null ? -1 : rotas.findIndex((existing) => existing.month === rota.month);
     if (sameMonth === -1) rotas.push(rota);

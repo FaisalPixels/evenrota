@@ -328,7 +328,7 @@ describe('ImportRotaWizard file loading', () => {
     await screen.findByLabelText('Start scheduling in');
     fireEvent.click(dialogButton('Confirm import'));
     await screen.findByText('The import was applied.');
-    expect(screen.queryByText(/Attachment was skipped/)).toBeNull();
+    expect(screen.queryByText(/was skipped because/)).toBeNull();
     expect(attachmentRanges()).toEqual(['Fawwaz → Hamdi 2026-04-01..2026-04-30', 'Fawwaz → Qabbas 2026-05-01..2026-08-31']);
   });
 
@@ -357,7 +357,7 @@ describe('ImportRotaWizard file loading', () => {
     await screen.findByLabelText('Start scheduling in');
     fireEvent.click(dialogButton('Confirm import'));
     await screen.findByText('The import was applied.');
-    expect(screen.queryByText(/Attachment was skipped/)).toBeNull();
+    expect(screen.queryByText(/was skipped because/)).toBeNull();
     expect(attachmentRanges().map((line) => line.split(' 2026')[0]).sort()).toEqual(['Fawwaz → Hamdi', 'Jumana → Qabbas', 'Zumar → Qabbas']);
   });
 
@@ -373,8 +373,53 @@ describe('ImportRotaWizard file loading', () => {
     await screen.findByLabelText('Start scheduling in');
     fireEvent.click(dialogButton('Confirm import'));
     await screen.findByText('The import was applied.');
-    expect(screen.queryByText(/Attachment was skipped/)).toBeNull();
+    expect(screen.queryByText(/was skipped because/)).toBeNull();
     expect(attachmentRanges()).toEqual(['Fawwaz → Hamdi 2026-04-01..2026-09-30']);
+  });
+
+  it('gives a non-name, non-marker Slot cell the Check badge in review', async () => {
+    await openWizard();
+    const days = Array.from({ length: 30 }, (_, i) => [
+      `2026-04-${String(i + 1).padStart(2, '0')}`,
+      'Wed',
+      i % 2 ? 'Dr Test' : 'Please swap with a colleague soon',
+      'Dr Third',
+    ]);
+    chooseFiles([await workbookFile('april.xlsx', { April: [['Date', 'Day', 'Consultant', 'Senior'], ...days] })]);
+    await screen.findByText(/2026-04:/);
+    fireEvent.click(dialogButton('Continue')); // files → slots
+    await within(screen.getByRole('dialog')).findByText(/Check the Call Hours/);
+    fireEvent.click(dialogButton('Continue')); // slots → doctors
+    // The six-word cell is kept for review, never silently dropped, and is
+    // flagged for the Scheduler beside a normal unnamed person.
+    const suspectRow = screen.getByLabelText('Name of consultant:pleaseswapwithacolleaguesoon').closest('tr')!;
+    expect(within(suspectRow).getByText('Check')).not.toBeNull();
+    const testRow = screen.getByLabelText('Name of consultant:test').closest('tr')!;
+    expect(within(testRow).queryByText('Check')).toBeNull();
+  });
+
+  it('maps a "Units distribution" table by the department Grades (206i)', async () => {
+    await openWizard();
+    useAppStore.getState().createDepartment('Generic Wizard Department', 'generic');
+    const days = Array.from({ length: 30 }, (_, i) => [`2026-04-${String(i + 1).padStart(2, '0')}`, 'Wed', 'Oakes', 'Quinn']);
+    chooseFiles([
+      await workbookFile('generic.xlsx', {
+        April: [
+          ['Date', 'Day', 'Consultant', 'Junior'],
+          ...days,
+          [],
+          ['Units distribution', '', '', ''],
+          ['Team', 'Attending', 'Senior Resident', 'Junior Resident'],
+          ['Team A', 'Oakes', '', 'Quinn'],
+        ],
+      }),
+    ]);
+    await screen.findByText(/2026-04:/);
+    await toUnits();
+    // "Attending" is this department's consultant Grade: Quinn attaches to
+    // Oakes through it, which the old Unit(s)/Consultant reader never found.
+    expect(screen.getByText('Quinn → Oakes')).not.toBeNull();
+    expect(screen.getByText('from 2026-04-01 to')).not.toBeNull();
   });
 
   it('blocks Confirm while a person has no Grade and succeeds once one is chosen', async () => {
@@ -404,13 +449,71 @@ describe('ImportRotaWizard file loading', () => {
     expect((dialog.getByRole('button', { name: 'Confirm import' }) as HTMLButtonElement).disabled).toBe(false);
   });
 
+  it('splits a two-month sheet into two reviewed months, per-month duplicates included', async () => {
+    await openWizard();
+    const rows: unknown[][] = [['Date', 'Day', 'Consultant']];
+    for (let d = 1; d <= 30; d++) rows.push([`2026-04-${String(d).padStart(2, '0')}`, 'Wed', d % 2 ? 'Dr Test' : 'Dr Other']);
+    for (let d = 1; d <= 10; d++) rows.push([`2026-05-${String(d).padStart(2, '0')}`, 'Thu', 'Dr Test']);
+    chooseFiles([await workbookFile('two-months.xlsx', { Sheet1: rows })]);
+    // Both months of the one sheet enter review, each named after its month.
+    expect(await screen.findByText('two-months.xlsx — 2026-04')).not.toBeNull();
+    expect(screen.getByText('two-months.xlsx — 2026-05')).not.toBeNull();
+    expect(screen.getByText('2026-04: 30 days, 30 Calls')).not.toBeNull();
+    expect(screen.getByText('2026-05: 31 days, 10 Calls')).not.toBeNull();
+    expect(screen.queryByText(/rows outside/)).toBeNull();
+    // A second file bringing 2026-05 is a duplicate of the split-out month.
+    chooseFiles([await goodFile('may.xlsx', false, 'may')]);
+    expect(await screen.findByText(/a file for 2026-05 was already added/)).not.toBeNull();
+
+    await toSummary();
+    fireEvent.click(dialogButton('Confirm import'));
+    await screen.findByText('The import was applied.');
+    const months = activeMonths();
+    expect(months['2026-04']!.draft).toHaveLength(30);
+    expect(months['2026-05']!.draft).toHaveLength(10);
+  });
+
+  it('blocks Confirm until every included Slot has a Grade (206i)', async () => {
+    await openWizard();
+    useAppStore.getState().createDepartment('Generic Slot Gate', 'generic');
+    chooseFiles([await goodFile('april.xlsx')]); // columns "Consultant " and "Senior "
+    await screen.findByText(/2026-04:/);
+    const dialog = within(screen.getByRole('dialog'));
+    fireEvent.click(dialog.getByRole('button', { name: 'Continue' })); // files → slots
+    await dialog.findByText(/Check the Call Hours/);
+    fireEvent.click(dialog.getByRole('button', { name: 'Continue' })); // slots → doctors
+    // The people need Grades on the generic Preset; give them, so only the
+    // Slot gate can block.
+    fireEvent.change(screen.getByLabelText('Grade for Dr Test'), { target: { value: 'attending' } });
+    fireEvent.change(screen.getByLabelText('Grade for Dr Other'), { target: { value: 'attending' } });
+    fireEvent.click(dialog.getByRole('button', { name: 'Continue' })); // doctors → units
+    fireEvent.click(dialog.getByRole('button', { name: 'Continue' })); // units → summary
+    await screen.findByLabelText('Start scheduling in');
+    // "Consultant" matches no generic Grade: the Slot is named and Confirm stays locked.
+    const alert = screen.getByRole('alert');
+    expect(alert.textContent).toContain('included Slots need a Grade');
+    expect(alert.textContent).toContain('Consultant');
+    expect((dialog.getByRole('button', { name: 'Confirm import' }) as HTMLButtonElement).disabled).toBe(true);
+    // Choose the Grade and the gate opens.
+    fireEvent.click(dialog.getByRole('button', { name: 'Back' })); // summary → units
+    fireEvent.click(dialog.getByRole('button', { name: 'Back' })); // units → doctors
+    fireEvent.click(dialog.getByRole('button', { name: 'Back' })); // doctors → slots
+    fireEvent.change(dialog.getByLabelText(/Grade for Consultant/), { target: { value: 'attending' } });
+    fireEvent.click(dialog.getByRole('button', { name: 'Continue' })); // slots → doctors
+    fireEvent.click(dialog.getByRole('button', { name: 'Continue' })); // doctors → units
+    fireEvent.click(dialog.getByRole('button', { name: 'Continue' })); // units → summary
+    await screen.findByLabelText('Start scheduling in');
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect((dialog.getByRole('button', { name: 'Confirm import' }) as HTMLButtonElement).disabled).toBe(false);
+  });
+
   it('renders both applied spill warnings without a React key collision', async () => {
     const consoleErrors: unknown[][] = [];
     const spy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     try {
       await openWizard();
       chooseFiles([await goodFile('april.xlsx', true), await goodFile('may.xlsx', true, 'may')]);
-      await screen.findByText(/2026-04:/);
+      await screen.findByText(/^2026-04:/);
       fireEvent.click(dialogButton('Continue')); // files → slots
       await within(screen.getByRole('dialog')).findByText(/Check the Call Hours/);
       fireEvent.click(dialogButton('Continue')); // slots → doctors
@@ -418,8 +521,8 @@ describe('ImportRotaWizard file loading', () => {
       fireEvent.click(dialogButton('Continue')); // units → summary
       await screen.findByLabelText('Start scheduling in');
       fireEvent.click(dialogButton('Confirm import'));
-      expect(await screen.findByText('2 rows outside 2026-04 were ignored.')).not.toBeNull();
-      expect(screen.getByText('2 rows outside 2026-05 were ignored.')).not.toBeNull();
+      expect(await screen.findByText('2 rows outside 2026-04 were ignored (2026-03: 1, 2026-05: 1).')).not.toBeNull();
+      expect(screen.getByText('2 rows outside 2026-05 were ignored (2026-04: 1, 2026-06: 1).')).not.toBeNull();
       expect(consoleErrors.some((args) => args.some((a) => String(a).includes('key')))).toBe(false);
     } finally {
       spy.mockRestore();
@@ -429,7 +532,7 @@ describe('ImportRotaWizard file loading', () => {
   it('warns about spill rows in review and stores only the month through Confirm', async () => {
     await openWizard();
     chooseFiles([await goodFile('april.xlsx', true)]);
-    expect(await screen.findByText('2 rows outside 2026-04 were ignored.')).not.toBeNull();
+    expect(await screen.findByText('2 rows outside 2026-04 were ignored (2026-03: 1, 2026-05: 1).')).not.toBeNull();
 
     fireEvent.click(screen.getByRole('button', { name: 'Continue' })); // files → slots
     await screen.findByText(/Check the Call Hours/);
@@ -441,7 +544,7 @@ describe('ImportRotaWizard file loading', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Confirm import' }));
 
     expect(await screen.findByText('The import was applied.')).not.toBeNull();
-    expect(screen.getByText('2 rows outside 2026-04 were ignored.')).not.toBeNull();
+    expect(screen.getByText('2 rows outside 2026-04 were ignored (2026-03: 1, 2026-05: 1).')).not.toBeNull();
     // The wizard and a direct applyRotaImport agree: only April's own rows land.
     const state = useAppStore.getState().state;
     const record = state.departments.find((r) => r.department.id === state.activeDepartmentId)!;

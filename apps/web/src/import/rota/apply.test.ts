@@ -111,6 +111,27 @@ describe('applyRotaImport', () => {
     expect(applied.months['2026-04']!.draft.every((call) => call.doctorId !== '' && applied.department.doctors.some((doc) => doc.id === call.doctorId))).toBe(true);
   });
 
+  it("fills a linked Doctor's missing phone, with the leading zero restored", () => {
+    const record = newDepartmentRecord('Apply Test', 'saudi-scfhs');
+    record.department.doctors.push({ id: 'existing-dahban', name: 'Dahban', gradeId: 'consultant' }); // no phone
+    // A 9-digit number starting with 5, as the Saudi sheets carry them.
+    const people = PEOPLE.map((p) => (p.key === 'consultant:dahban' ? { ...p, phone: '500000001', restoreLeadingZero: true } : p));
+    const applied = applyRotaImport(record, plan({ people }));
+
+    expect(applied.department.doctors.find((doc) => doc.id === 'existing-dahban')!.phone).toBe('0500000001');
+  });
+
+  it("keeps a linked Doctor's own phone and names them in a warning", () => {
+    const record = newDepartmentRecord('Apply Test', 'saudi-scfhs');
+    record.department.doctors.push({ id: 'existing-hatal', name: 'Hatal', gradeId: 'senior', phone: '0500000010' });
+    const people = PEOPLE.map((p) => (p.key === 'senior:hatal' ? { ...p, phone: '0500000099' } : p));
+    const warnings: string[] = [];
+    const applied = applyRotaImport(record, plan({ people }), warnings);
+
+    expect(applied.department.doctors.find((doc) => doc.id === 'existing-hatal')!.phone).toBe('0500000010');
+    expect(warnings.filter((w) => w.includes('was kept'))).toEqual(['The existing phone of Hatal was kept; the import listed a different number.']);
+  });
+
   it('skips an overlapping Attachment and reports it', () => {
     const record = newDepartmentRecord('Apply Test', 'saudi-scfhs');
     record.department.doctors.push({ id: 'existing-dahban', name: 'Dahban', gradeId: 'consultant' });
@@ -122,7 +143,17 @@ describe('applyRotaImport', () => {
     const applied = applyRotaImport(record, plan({ ...unitPlan }), warnings);
 
     expect(applied.department.attachments).toHaveLength(1); // only the pre-existing one
-    expect(warnings.some((w) => w.includes('Attachment was skipped'))).toBe(true);
+    expect(warnings.some((w) => w.includes('was skipped because'))).toBe(true);
+    // The warning names the resident and the consultant, as callUnmatched does.
+    expect(warnings.some((w) => w.includes('Fawwaz') && w.includes('Dahban'))).toBe(true);
+  });
+
+  it('names both people in an Attachment skipped for an unknown resident or consultant', () => {
+    const record = newDepartmentRecord('Apply Test', 'saudi-scfhs');
+    const warnings: string[] = [];
+    const units = [{ name: 'Unit 1', attachments: [{ residentKey: 'junior:ghost', consultantKey: 'consultant:dahban', end: '2026-07-31' as const }] }];
+    applyRotaImport(record, plan({ units }), warnings);
+    expect(warnings).toContain('The Attachment of junior:ghost to Dahban was skipped because one of them is not among the imported Doctors.');
   });
 
   it('skips an overlapping Attachment whichever consultant it is with, and keeps the original', () => {
@@ -140,7 +171,7 @@ describe('applyRotaImport', () => {
 
     expect(applied.department.attachments).toHaveLength(1); // only the pre-existing one
     expect(applied.department.attachments[0]!.consultantId).toBe('existing-dahban');
-    expect(warnings.some((w) => w.includes('Attachment was skipped'))).toBe(true);
+    expect(warnings.some((w) => w.includes('was skipped because') && w.includes('Fawwaz'))).toBe(true);
   });
 
   it('keeps a sequential Attachment that starts the day after the existing one', () => {
@@ -155,7 +186,7 @@ describe('applyRotaImport', () => {
 
     expect(applied.department.attachments).toHaveLength(2);
     expect(applied.department.attachments.some((a) => a.from === '2026-04-01' && a.to === '2026-07-31')).toBe(true);
-    expect(warnings.some((w) => w.includes('Attachment was skipped'))).toBe(false);
+    expect(warnings.some((w) => w.includes('was skipped because'))).toBe(false);
   });
 
   it('starts each Attachment on its own from date, so consecutive months with different consultants both land', () => {
@@ -172,7 +203,7 @@ describe('applyRotaImport', () => {
     ];
     const applied = applyRotaImport(record, plan({ units }), warnings);
     expect(applied.department.attachments.map((a) => `${a.from}..${a.to}`)).toEqual(['2026-04-01..2026-04-30', '2026-05-01..2026-08-31']);
-    expect(warnings.some((w) => w.includes('Attachment was skipped'))).toBe(false);
+    expect(warnings.some((w) => w.includes('was skipped because'))).toBe(false);
   });
 
   it('keeps an existing month byte-identical unless the plan replaces it explicitly', () => {
