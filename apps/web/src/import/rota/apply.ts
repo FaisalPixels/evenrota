@@ -218,7 +218,12 @@ export function applyRotaImport(record: DepartmentRecord, plan: ImportPlan, warn
     }
     const keptRows = month.rows.filter((row) => monthOf(row.date) === month.month);
     if (keptRows.length !== month.rows.length) {
-      warnings.push(t('importRota.rowsOutside', { n: month.rows.length - keptRows.length, month: month.month }));
+      // The months the dropped rows fell in, with their counts (206i).
+      const dropped = month.rows.filter((row) => monthOf(row.date) !== month.month);
+      const byMonth = new Map<MonthKey, number>();
+      for (const row of dropped) byMonth.set(monthOf(row.date), (byMonth.get(monthOf(row.date)) ?? 0) + 1);
+      const detail = [...byMonth.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([m, n]) => `${m}: ${n}`).join(', ');
+      warnings.push(t('importRota.rowsOutside', { n: dropped.length, month: month.month, counts: detail }));
     }
     const calls: Call[] = [];
     for (const row of keptRows) {

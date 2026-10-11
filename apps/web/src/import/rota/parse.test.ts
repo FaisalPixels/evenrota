@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Grid } from '../table';
-import { parseDateCell, parseRotaGrid, SIGNATURES_LABEL } from './parse';
+import { parseDateCell, parseRotaGrid, SIGNATURES_LABEL, spillSummary } from './parse';
 
 const EMPTY = '';
 /** A DMC-shaped sheet, structure preserved, all names and numbers made up. */
@@ -535,5 +535,50 @@ describe('parseRotaGrid', () => {
     const result = parseRotaGrid(grid);
     expect(result.warnings.filter((w) => w.includes('could not be read as dates'))).toEqual([]);
     expect(result.units.map((u) => u.unit)).toEqual(['Team A']);
+  });
+
+  describe('a sheet holding two months', () => {
+    const day = (month: string, d: number): string => `${month}-${String(d).padStart(2, '0')}`;
+
+    /** April 1–30 with `spill` extra dated rows in another month appended. */
+    function twoMonthGrid(spill: { month: string; days: number }[]): Grid {
+      const rows: Grid = [['Date', 'Day', 'Consultant']];
+      for (let d = 1; d <= 30; d++) rows.push([day('2026-04', d), 'Wed', d % 2 ? 'Oakes' : 'Rios']);
+      for (const extra of spill) for (let d = 1; d <= extra.days; d++) rows.push([day(extra.month, d), 'Thu', 'Perez']);
+      return rows;
+    }
+
+    it('splits a minority month of seven or more rows into a second parsed month', () => {
+      const result = parseRotaGrid(twoMonthGrid([{ month: '2026-05', days: 10 }]));
+      expect(result.month).toBe('2026-04');
+      expect(result.rows).toHaveLength(30);
+      expect(result.rows.every((row) => row.date.startsWith('2026-04'))).toBe(true);
+      expect(result.extraMonth).toMatchObject({ month: '2026-05' });
+      expect(result.extraMonth!.rows).toHaveLength(10);
+      expect(result.extraMonth!.rows.every((row) => row.date.startsWith('2026-05'))).toBe(true);
+    });
+
+    it('keeps one sheet in one month: no split, no empty extra month', () => {
+      const result = parseRotaGrid(twoMonthGrid([]));
+      expect(result.rows).toHaveLength(30);
+      expect(result.extraMonth).toBeUndefined();
+    });
+
+    it('does not split a short minority: the rows stay and the summary names the months', () => {
+      const result = parseRotaGrid(twoMonthGrid([{ month: '2026-05', days: 3 }]));
+      expect(result.extraMonth).toBeUndefined();
+      expect(result.rows).toHaveLength(33);
+      expect(spillSummary(result)).toBe('3 rows outside 2026-04 were ignored (2026-05: 3).');
+    });
+
+    it('does not split rows spread over two other months, and names both', () => {
+      const result = parseRotaGrid(twoMonthGrid([
+        { month: '2026-03', days: 1 },
+        { month: '2026-05', days: 8 },
+      ]));
+      expect(result.extraMonth).toBeUndefined();
+      expect(result.rows).toHaveLength(39);
+      expect(spillSummary(result)).toBe('9 rows outside 2026-04 were ignored (2026-03: 1, 2026-05: 8).');
+    });
   });
 });

@@ -196,7 +196,7 @@ export const en = {
   'importRota.warning.attachmentUnknown': 'An Attachment was skipped because its resident or consultant is not among the imported Doctors.',
   'importRota.warning.attachmentOverlap': 'An Attachment was skipped because the resident already has an overlapping Attachment.',
   'importRota.warning.callUnmatched': '{date}: "{name}" could not be matched to a Doctor and was skipped.',
-  'importRota.rowsOutside': '{n} rows outside {month} were ignored.',
+  'importRota.rowsOutside': '{n} rows outside {month} were ignored ({counts}).',
   'importRota.warning.noDatedRows': 'The sheet has a Date header but no dated rows.',
   'importRota.error.gradeRequired': 'These imported people need a Grade before the import can be applied: {names}.',
   'importRota.warning.ambiguousDate': 'Some day/month cells were ambiguous; they were read as day/month.',

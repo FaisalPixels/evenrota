@@ -27,6 +27,13 @@ export interface UnitRow {
 export interface ParsedRota {
   /** The majority month of the parsed rows; null when nothing parsed (F8). */
   month: MonthKey | null;
+  /**
+   * A second month the sheet also held, when every row outside the majority
+   * month falls in it with at least seven dated rows (plan 206i): the
+   * minority month goes through review like any other, instead of being
+   * spilled. Its rows are excluded from `rows`.
+   */
+  extraMonth?: { month: MonthKey; rows: { date: ISODate; names: (string | null)[] }[] };
   slotColumns: SlotColumn[];
   rows: { date: ISODate; names: (string | null)[] }[];
   contacts: { name: string; phone?: string; section?: GradeHint }[];
@@ -145,6 +152,19 @@ export function parseDateCell(cell: string, warnings: string[]): ISODate | null 
 export function spillRows(rota: ParsedRota): ParsedRota['rows'] {
   if (!rota.month) return [];
   return rota.rows.filter((row) => monthOf(row.date) !== rota.month);
+}
+
+/**
+ * The spill warning for a parsed rota: how many rows were ignored, and —
+ * from plan 206i — the months they fell in, with their counts.
+ */
+export function spillSummary(rota: ParsedRota): string | null {
+  const spill = spillRows(rota);
+  if (rota.month === null || spill.length === 0) return null;
+  const counts = new Map<MonthKey, number>();
+  for (const row of spill) counts.set(monthOf(row.date), (counts.get(monthOf(row.date)) ?? 0) + 1);
+  const detail = [...counts.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([m, n]) => `${m}: ${n}`).join(', ');
+  return t('importRota.rowsOutside', { n: spill.length, month: rota.month, counts: detail });
 }
 
 function sectionHint(cell: string): GradeHint | null {
@@ -605,6 +625,22 @@ export function parseRotaGrid(
   // No rows means no month: never an invented date or a century string (F8).
   const month = [...counts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
 
+  // A sheet that holds two whole months keeps both (206i): when every row
+  // outside the majority month falls in one other month of seven or more
+  // dated rows, that minority becomes a second parsed month. Anything less
+  // is spill, warned about by name in the review.
+  let extraMonth: ParsedRota['extraMonth'];
+  if (month !== null) {
+    const outside = rows.filter((row) => monthOf(row.date) !== month);
+    const byMonth = new Map<MonthKey, number>();
+    for (const row of outside) byMonth.set(monthOf(row.date), (byMonth.get(monthOf(row.date)) ?? 0) + 1);
+    if (byMonth.size === 1 && [...byMonth.values()][0]! >= 7) {
+      const [secondMonth] = byMonth.keys();
+      extraMonth = { month: secondMonth!, rows: outside };
+      rows = rows.filter((row) => monthOf(row.date) === month);
+    }
+  }
+
   // One generic ambiguous-day/month warning per file, however many cells
   // were ambiguous; the day/month interpretation itself is retained.
   const ambiguous = warnings.filter((warning) => warning === AMBIGUOUS_DAY_MONTH).length;
@@ -618,5 +654,5 @@ export function parseRotaGrid(
     finalWarnings.push(t('importRota.warning.invalidDate', { cells: invalidCells.length > 5 ? `${shown}, …` : shown }));
   }
 
-  return { month, slotColumns, rows, contacts, units, header, signatures, warnings: finalWarnings };
+  return { month, extraMonth, slotColumns, rows, contacts, units, header, signatures, warnings: finalWarnings };
 }

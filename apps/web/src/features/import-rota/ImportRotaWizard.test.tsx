@@ -449,13 +449,37 @@ describe('ImportRotaWizard file loading', () => {
     expect((dialog.getByRole('button', { name: 'Confirm import' }) as HTMLButtonElement).disabled).toBe(false);
   });
 
+  it('splits a two-month sheet into two reviewed months, per-month duplicates included', async () => {
+    await openWizard();
+    const rows: unknown[][] = [['Date', 'Day', 'Consultant']];
+    for (let d = 1; d <= 30; d++) rows.push([`2026-04-${String(d).padStart(2, '0')}`, 'Wed', d % 2 ? 'Dr Test' : 'Dr Other']);
+    for (let d = 1; d <= 10; d++) rows.push([`2026-05-${String(d).padStart(2, '0')}`, 'Thu', 'Dr Test']);
+    chooseFiles([await workbookFile('two-months.xlsx', { Sheet1: rows })]);
+    // Both months of the one sheet enter review, each named after its month.
+    expect(await screen.findByText('two-months.xlsx — 2026-04')).not.toBeNull();
+    expect(screen.getByText('two-months.xlsx — 2026-05')).not.toBeNull();
+    expect(screen.getByText('2026-04: 30 days, 30 Calls')).not.toBeNull();
+    expect(screen.getByText('2026-05: 31 days, 10 Calls')).not.toBeNull();
+    expect(screen.queryByText(/rows outside/)).toBeNull();
+    // A second file bringing 2026-05 is a duplicate of the split-out month.
+    chooseFiles([await goodFile('may.xlsx', false, 'may')]);
+    expect(await screen.findByText(/a file for 2026-05 was already added/)).not.toBeNull();
+
+    await toSummary();
+    fireEvent.click(dialogButton('Confirm import'));
+    await screen.findByText('The import was applied.');
+    const months = activeMonths();
+    expect(months['2026-04']!.draft).toHaveLength(30);
+    expect(months['2026-05']!.draft).toHaveLength(10);
+  });
+
   it('renders both applied spill warnings without a React key collision', async () => {
     const consoleErrors: unknown[][] = [];
     const spy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     try {
       await openWizard();
       chooseFiles([await goodFile('april.xlsx', true), await goodFile('may.xlsx', true, 'may')]);
-      await screen.findByText(/2026-04:/);
+      await screen.findByText(/^2026-04:/);
       fireEvent.click(dialogButton('Continue')); // files → slots
       await within(screen.getByRole('dialog')).findByText(/Check the Call Hours/);
       fireEvent.click(dialogButton('Continue')); // slots → doctors
@@ -463,8 +487,8 @@ describe('ImportRotaWizard file loading', () => {
       fireEvent.click(dialogButton('Continue')); // units → summary
       await screen.findByLabelText('Start scheduling in');
       fireEvent.click(dialogButton('Confirm import'));
-      expect(await screen.findByText('2 rows outside 2026-04 were ignored.')).not.toBeNull();
-      expect(screen.getByText('2 rows outside 2026-05 were ignored.')).not.toBeNull();
+      expect(await screen.findByText('2 rows outside 2026-04 were ignored (2026-03: 1, 2026-05: 1).')).not.toBeNull();
+      expect(screen.getByText('2 rows outside 2026-05 were ignored (2026-04: 1, 2026-06: 1).')).not.toBeNull();
       expect(consoleErrors.some((args) => args.some((a) => String(a).includes('key')))).toBe(false);
     } finally {
       spy.mockRestore();
@@ -474,7 +498,7 @@ describe('ImportRotaWizard file loading', () => {
   it('warns about spill rows in review and stores only the month through Confirm', async () => {
     await openWizard();
     chooseFiles([await goodFile('april.xlsx', true)]);
-    expect(await screen.findByText('2 rows outside 2026-04 were ignored.')).not.toBeNull();
+    expect(await screen.findByText('2 rows outside 2026-04 were ignored (2026-03: 1, 2026-05: 1).')).not.toBeNull();
 
     fireEvent.click(screen.getByRole('button', { name: 'Continue' })); // files → slots
     await screen.findByText(/Check the Call Hours/);
@@ -486,7 +510,7 @@ describe('ImportRotaWizard file loading', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Confirm import' }));
 
     expect(await screen.findByText('The import was applied.')).not.toBeNull();
-    expect(screen.getByText('2 rows outside 2026-04 were ignored.')).not.toBeNull();
+    expect(screen.getByText('2 rows outside 2026-04 were ignored (2026-03: 1, 2026-05: 1).')).not.toBeNull();
     // The wizard and a direct applyRotaImport agree: only April's own rows land.
     const state = useAppStore.getState().state;
     const record = state.departments.find((r) => r.department.id === state.activeDepartmentId)!;
