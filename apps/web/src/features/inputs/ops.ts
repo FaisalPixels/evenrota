@@ -25,12 +25,13 @@ import { diffDays, monthDates, monthOf } from '@rota/engine';
 import type { Holiday, ISODate, MonthKey, ValidateInput, ValidationResult, Weekday } from '@rota/engine';
 import { presetLeaveEntitlements } from '../../state/factory';
 import { monthInput } from '../../state/selectors';
-import type { DayOffRequestRecord, DepartmentRecord, LeaveEntitlement, LeaveRecord, PreferenceRecord } from '../../state/types';
+import type { DayOffRequestRecord, DepartmentRecord, LeaveEntitlement, LeaveRecord, MonthRecord, PreferenceRecord } from '../../state/types';
 import { asciiDigits } from '../../import/names';
 import { isValidDate, rangeErrors, type RangeErrors } from '../../lib/validDates';
 import { deleteHolidayAt, estimateKey, replaceHolidayAt } from './holidays';
 import { leaveBalances, residentDoctors } from './leaveBalance';
 import type { LeaveBalanceRow } from './leaveBalance';
+import { withMonthRecord } from './monthRecord';
 import { newlyUnfillableSlots } from './requests';
 import type { UnfillableSlot } from './requests';
 
@@ -497,4 +498,63 @@ export function holidayRows(record: DepartmentRecord): HolidayRow[] {
   return record.department.holidays
     .map((holiday, index) => ({ holiday, index, estimated: !!record.estimatedHolidays[estimateKey(holiday.name, holiday.from)] }))
     .sort((a, b) => (a.holiday.from < b.holiday.from ? -1 : 1));
+}
+
+// ── Deadlines ─────────────────────────────────────────────────────────────
+
+/** One of the month's two deadlines. */
+export type DeadlineField = 'requestDeadline' | 'dueDate';
+
+/**
+ * Sets (or, with undefined, clears) one deadline of one month. Clearing
+ * removes the field entirely — never an empty string — and the month's
+ * record is created on first save, as `withMonthRecord` does.
+ */
+export function setDeadline(
+  record: DepartmentRecord,
+  input: { month: MonthKey; field: DeadlineField; value: ISODate | undefined },
+  _deps: InputsOpDeps,
+): DepartmentRecord {
+  return withMonthRecord(record, input.month, (m) => {
+    const next: MonthRecord = { ...m };
+    if (input.value === undefined) delete next[input.field];
+    else next[input.field] = input.value;
+    return next;
+  });
+}
+
+export type SetRequestCapResult =
+  | { ok: true; record: DepartmentRecord }
+  | { ok: false };
+
+/**
+ * The cap field's commit: empty text means no cap (null, which never
+ * blocks); a whole number in ASCII or either Arabic digit family saves — 0
+ * stays 0, blocking every approval — and unreadable or negative text is
+ * refused, the record untouched.
+ */
+export function setRequestCap(record: DepartmentRecord, input: { raw: string }, _deps: InputsOpDeps): SetRequestCapResult {
+  const typed = asciiDigits(input.raw).trim();
+  if (typed === '') return { ok: true, record: { ...record, requestCapPerMonth: null } };
+  const parsed = Number(typed);
+  if (Number.isInteger(parsed) && parsed >= 0) return { ok: true, record: { ...record, requestCapPerMonth: parsed } };
+  return { ok: false };
+}
+
+/** A deadline's countdown: the days and the colour variant; the words stay in the screen. */
+export interface DeadlineCountdownParts {
+  /** Calendar days from today to the deadline: 0 on the day, negative once passed. */
+  days: number;
+  /** Hard once passed, strict from three days out, muted beyond. */
+  variant: 'hard' | 'strict' | 'muted';
+}
+
+/**
+ * Countdown for a deadline on an ISO calendar day. The difference is
+ * calendar days on ISO strings (the engine's diffDays), so the host time
+ * zone cannot shift it.
+ */
+export function deadlineCountdown(deadline: ISODate, today: ISODate): DeadlineCountdownParts {
+  const days = diffDays(today, deadline);
+  return { days, variant: days < 0 ? 'hard' : days <= 3 ? 'strict' : 'muted' };
 }

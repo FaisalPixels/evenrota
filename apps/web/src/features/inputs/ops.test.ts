@@ -16,6 +16,9 @@ import {
   balancesRows,
   buildDayOffValidateInputs,
   dayOffUnfillable,
+  deadlineCountdown,
+  setDeadline,
+  setRequestCap,
   addHoliday,
   emptyLeaveDraft,
   entitlementsFields,
@@ -597,5 +600,75 @@ describe('holidayRows', () => {
     expect(rows.map((row) => row.holiday.name)).toEqual(['Founding Day', 'Eid al-Fitr', 'Eid al-Adha', 'National Day']);
     expect(rows.map((row) => row.index)).toEqual([0, 2, 3, 1]);
     expect(rows.map((row) => row.estimated)).toEqual([false, true, true, false]);
+  });
+});
+
+// ── Deadlines ─────────────────────────────────────────────────────────────
+
+describe('setDeadline', () => {
+  it('sets each deadline, creating the month record on first save', () => {
+    const r = record();
+    const withRequest = setDeadline(r, { month: '2026-04', field: 'requestDeadline', value: '2026-04-01' }, fakeDeps());
+    expect(withRequest.months['2026-04']!.requestDeadline).toBe('2026-04-01');
+    const withDue = setDeadline(withRequest, { month: '2026-04', field: 'dueDate', value: '2026-04-25' }, fakeDeps());
+    expect(withDue.months['2026-04']!.dueDate).toBe('2026-04-25');
+    expect(withDue.months['2026-04']!.requestDeadline).toBe('2026-04-01');
+  });
+
+  it('gate a: clearing removes the field itself, never an empty string; the month record survives', () => {
+    let r = setDeadline(record(), { month: '2026-04', field: 'requestDeadline', value: '2026-04-01' }, fakeDeps());
+    r = setDeadline(r, { month: '2026-04', field: 'dueDate', value: '2026-04-25' }, fakeDeps());
+    for (const field of ['requestDeadline', 'dueDate'] as const) {
+      r = setDeadline(r, { month: '2026-04', field, value: undefined }, fakeDeps());
+      expect(r.months['2026-04']![field]).toBeUndefined();
+      expect(Object.hasOwn(r.months['2026-04']!, field)).toBe(false);
+    }
+    expect(r.months['2026-04']!.month).toBe('2026-04');
+  });
+});
+
+describe('setRequestCap', () => {
+  it('gate a: empty text means no cap (null), never 0', () => {
+    const r = { ...record(), requestCapPerMonth: 2 };
+    const res = setRequestCap(r, { raw: '' }, fakeDeps());
+    expect(res.ok).toBe(true);
+    if (!res.ok) return;
+    expect(res.record.requestCapPerMonth).toBeNull();
+  });
+
+  it('gate a: zero stays a real 0, which blocks every approval', () => {
+    const res = setRequestCap({ ...record(), requestCapPerMonth: 2 }, { raw: '0' }, fakeDeps());
+    expect(res.ok).toBe(true);
+    if (!res.ok) return;
+    expect(res.record.requestCapPerMonth).toBe(0);
+  });
+
+  it('gate b: saves whole numbers from both Arabic digit families', () => {
+    for (const [raw, cap] of [
+      ['4', 4],
+      ['٤', 4], // Arabic-Indic
+      ['۴', 4], // Eastern Arabic-Indic
+      ['١٢', 12],
+    ] as const) {
+      const res = setRequestCap(record(), { raw }, fakeDeps());
+      expect(res.ok).toBe(true);
+      if (!res.ok) return;
+      expect(res.record.requestCapPerMonth).toBe(cap);
+    }
+  });
+
+  it('refuses unreadable, negative and fractional text; the record does not move', () => {
+    for (const raw of ['twelve', '-1', '2.5', '٤.٥']) {
+      expect(setRequestCap(record(), { raw }, fakeDeps())).toEqual({ ok: false });
+    }
+  });
+});
+
+describe('deadlineCountdown', () => {
+  it('counts calendar days, with today on the deadline day and the day after', () => {
+    expect(deadlineCountdown('2026-04-10', '2026-04-10')).toEqual({ days: 0, variant: 'strict' });
+    expect(deadlineCountdown('2026-04-10', '2026-04-11')).toEqual({ days: -1, variant: 'hard' });
+    expect(deadlineCountdown('2026-04-10', '2026-04-07')).toEqual({ days: 3, variant: 'strict' });
+    expect(deadlineCountdown('2026-04-10', '2026-04-06')).toEqual({ days: 4, variant: 'muted' });
   });
 });
