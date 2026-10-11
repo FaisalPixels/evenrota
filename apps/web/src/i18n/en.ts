@@ -193,8 +193,9 @@ export const en = {
   'importRota.reason.noMonth': 'no month could be read from its dates.',
   'importRota.scannedPdf':
     'This PDF has no readable text — it looks like a scan or photo. The app reads text PDFs only and refuses scans rather than guessing.',
-  'importRota.warning.attachmentUnknown': 'An Attachment was skipped because its resident or consultant is not among the imported Doctors.',
-  'importRota.warning.attachmentOverlap': 'An Attachment was skipped because the resident already has an overlapping Attachment.',
+  'importRota.warning.attachmentUnknown': 'The Attachment of {resident} to {consultant} was skipped because one of them is not among the imported Doctors.',
+  'importRota.warning.attachmentOverlap': 'The Attachment of {resident} to {consultant} was skipped because {resident} already has an overlapping Attachment.',
+  'importRota.warning.phoneKept': 'The existing phone of {name} was kept; the import listed a different number.',
   'importRota.warning.callUnmatched': '{date}: "{name}" could not be matched to a Doctor and was skipped.',
   'importRota.rowsOutside': '{n} rows outside {month} were ignored ({counts}).',
   'importRota.warning.noDatedRows': 'The sheet has a Date header but no dated rows.',

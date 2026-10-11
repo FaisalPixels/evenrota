@@ -328,7 +328,7 @@ describe('ImportRotaWizard file loading', () => {
     await screen.findByLabelText('Start scheduling in');
     fireEvent.click(dialogButton('Confirm import'));
     await screen.findByText('The import was applied.');
-    expect(screen.queryByText(/Attachment was skipped/)).toBeNull();
+    expect(screen.queryByText(/was skipped because/)).toBeNull();
     expect(attachmentRanges()).toEqual(['Fawwaz → Hamdi 2026-04-01..2026-04-30', 'Fawwaz → Qabbas 2026-05-01..2026-08-31']);
   });
 
@@ -357,7 +357,7 @@ describe('ImportRotaWizard file loading', () => {
     await screen.findByLabelText('Start scheduling in');
     fireEvent.click(dialogButton('Confirm import'));
     await screen.findByText('The import was applied.');
-    expect(screen.queryByText(/Attachment was skipped/)).toBeNull();
+    expect(screen.queryByText(/was skipped because/)).toBeNull();
     expect(attachmentRanges().map((line) => line.split(' 2026')[0]).sort()).toEqual(['Fawwaz → Hamdi', 'Jumana → Qabbas', 'Zumar → Qabbas']);
   });
 
@@ -373,7 +373,7 @@ describe('ImportRotaWizard file loading', () => {
     await screen.findByLabelText('Start scheduling in');
     fireEvent.click(dialogButton('Confirm import'));
     await screen.findByText('The import was applied.');
-    expect(screen.queryByText(/Attachment was skipped/)).toBeNull();
+    expect(screen.queryByText(/was skipped because/)).toBeNull();
     expect(attachmentRanges()).toEqual(['Fawwaz → Hamdi 2026-04-01..2026-09-30']);
   });
 

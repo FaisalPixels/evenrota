@@ -7,7 +7,7 @@
 import type { Call, ISODate, MonthKey } from '@rota/engine';
 import { monthDates, monthOf } from '@rota/engine';
 import { t } from '../../i18n';
-import { nameKey } from '../names';
+import { nameKey, normalisePhone } from '../names';
 import { personKey } from './identity';
 import type { GradeHint } from './parse';
 import type { DepartmentRecord, Revision } from '../../state/types';
@@ -128,12 +128,21 @@ export function applyRotaImport(record: DepartmentRecord, plan: ImportPlan, warn
   for (const person of plan.people) {
     const targetKey = person.mergedIntoKey ?? person.key;
     if (person.mergedIntoKey) continue; // merges resolve through their target
+    const importedPhone =
+      person.phone && person.restoreLeadingZero && /^5\d{8}$/.test(person.phone) ? `0${person.phone}` : person.phone;
     const existing = doctors.find((doc) => nameKey(doc.name) === nameKey(person.name) && doc.gradeId === person.gradeId);
     if (existing) {
       resolvedIds.set(targetKey, existing.id);
+      // A linked Doctor keeps their identity: the phone is only ever filled
+      // in, never overwritten, and a difference is named (206i).
+      if (!existing.phone && importedPhone) {
+        doctors[doctors.indexOf(existing)] = { ...existing, phone: importedPhone };
+      } else if (existing.phone && importedPhone && normalisePhone(existing.phone) !== normalisePhone(importedPhone)) {
+        warnings.push(t('importRota.warning.phoneKept', { name: existing.name }));
+      }
       continue;
     }
-    const phone = person.phone && person.restoreLeadingZero && /^5\d{8}$/.test(person.phone) ? `0${person.phone}` : person.phone;
+    const phone = importedPhone;
     const id = crypto.randomUUID();
     resolvedIds.set(targetKey, id);
     doctors.push({
@@ -181,9 +190,11 @@ export function applyRotaImport(record: DepartmentRecord, plan: ImportPlan, warn
 
   // Attachments: from their own first day (else the first day of the
   // earliest imported month) to the chosen end. Skip overlaps and unknown
-  // people, with a warning each. An overlap is per RESIDENT, whichever
-  // consultant they are attached to.
+  // people, with a warning each that names both people, as callUnmatched
+  // does. An overlap is per RESIDENT, whichever consultant they are
+  // attached to.
   const attachments = [...record.department.attachments];
+  const nameOfKey = (key: string): string => plan.people.find((p) => p.key === key)?.name ?? key;
   const earliest = plan.months.length
     ? plan.months.flatMap((m) => monthDates(m.month)).sort()[0]!
     : (plan.firstMonth + '-01' as ISODate);
@@ -192,7 +203,12 @@ export function applyRotaImport(record: DepartmentRecord, plan: ImportPlan, warn
       const residentId = resolveId(attachment.residentKey);
       const consultantId = resolveId(attachment.consultantKey);
       if (!residentId || !consultantId) {
-        warnings.push(t('importRota.warning.attachmentUnknown'));
+        warnings.push(
+          t('importRota.warning.attachmentUnknown', {
+            resident: nameOfKey(attachment.residentKey),
+            consultant: nameOfKey(attachment.consultantKey),
+          }),
+        );
         continue;
       }
       const from = attachment.from ?? earliest;
@@ -200,7 +216,12 @@ export function applyRotaImport(record: DepartmentRecord, plan: ImportPlan, warn
         (existing) => existing.residentId === residentId && existing.from <= attachment.end && existing.to >= from,
       );
       if (overlaps) {
-        warnings.push(t('importRota.warning.attachmentOverlap'));
+        warnings.push(
+          t('importRota.warning.attachmentOverlap', {
+            resident: nameOfKey(attachment.residentKey),
+            consultant: nameOfKey(attachment.consultantKey),
+          }),
+        );
         continue;
       }
       attachments.push({ residentId, consultantId, from, to: attachment.end });
