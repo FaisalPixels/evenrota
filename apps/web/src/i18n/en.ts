@@ -201,6 +201,7 @@ export const en = {
   'importRota.error.gradeRequired': 'These imported people need a Grade before the import can be applied: {names}.',
   'importRota.warning.ambiguousDate': 'Some day/month cells were ambiguous; they were read as day/month.',
   'importRota.warning.invalidDate': 'Some date cells are not real calendar dates, so their rows were skipped: {cells}.',
+  'importRota.warning.unreadableDate': '{n} date cells could not be read as dates, so their rows were skipped: {cells}.',
   'importRota.warning.markers': '{n} cells held markers such as {tokens} and were read as empty.',
   'importRota.warning.markerOne': '1 cell held a marker such as {tokens} and was read as empty.',
   'importRota.warning.unitsUnmatched': 'A Units table was found but its columns could not be matched; Units and Attachments were not imported.',

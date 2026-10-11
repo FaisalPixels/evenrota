@@ -496,4 +496,44 @@ describe('parseRotaGrid', () => {
       expect(result.units).toHaveLength(1);
     });
   });
+
+  it('counts date cells it cannot read, with up to three examples', () => {
+    const grid: Grid = [
+      ['Date', 'Day', 'Consultant'],
+      ['2026-04-13', 'Mon', 'Oakes'],
+      ['25/6/26', 'Thu', 'Rios'], // two-digit year: not a shape we read
+      ['June 25', 'Wed', 'Perez'], // month name first: not a shape we read
+    ];
+    const result = parseRotaGrid(grid);
+    expect(result.rows.map((row) => row.names[0])).toEqual(['Oakes']);
+    const warning = result.warnings.find((w) => w.includes('could not be read as dates'));
+    expect(warning).toBe('2 date cells could not be read as dates, so their rows were skipped: "25/6/26", "June 25".');
+    // An impossible calendar date is date-shaped and keeps its own warning.
+    expect(warning).not.toContain('31/04/2026');
+
+    const many = parseRotaGrid([
+      ['Date', 'Day', 'Consultant'],
+      ...['June 1', 'June 2', 'June 3', 'June 4', '25/6/26'].map((cell, i) => [cell, 'Wed', `Dr ${i}`]),
+    ]);
+    expect(many.rows).toHaveLength(0);
+    expect(many.warnings).toContainEqual(
+      '5 date cells could not be read as dates, so their rows were skipped: "June 1", "June 2", "June 3", ….',
+    );
+  });
+
+  it('does not count the Units table below a blank row as unreadable dates', () => {
+    // Our own export writes the Units table from the first column, under a
+    // blank separator row: its Unit names are not date cells.
+    const grid: Grid = [
+      ['Date', 'Day', 'Consultant'],
+      ['2026-04-13', 'Mon', 'Oakes'],
+      [EMPTY, EMPTY, EMPTY],
+      ['Units distribution', EMPTY, EMPTY],
+      ['Team', 'Attending'],
+      ['Team A', 'Oakes'],
+    ];
+    const result = parseRotaGrid(grid);
+    expect(result.warnings.filter((w) => w.includes('could not be read as dates'))).toEqual([]);
+    expect(result.units.map((u) => u.unit)).toEqual(['Team A']);
+  });
 });

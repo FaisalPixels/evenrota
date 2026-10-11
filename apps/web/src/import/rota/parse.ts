@@ -526,10 +526,25 @@ export function parseRotaGrid(
 
     let markerCells = 0;
     const markerTokens = new Map<string, string>();
-    grid.slice(headerRow + 1).forEach((row) => {
+    // Date-column cells whose shape the parser cannot read ("25/6/26",
+    // "June 25") drop their rows: counted and named, never silent (206i).
+    const unreadableDates: string[] = [];
+    // The Units table and everything below it are not date rows; a blank row
+    // after the main table (as our own export writes) ends the counting.
+    const unitsHeader = findUnitsHeader(grid, grades);
+    let mainTableEnded = false;
+    grid.slice(headerRow + 1).forEach((row, offset) => {
+      const rowIndex = headerRow + 1 + offset;
+      if (row.every((cell) => !cell.trim())) mainTableEnded = true;
       // The dates live under the Date header, whatever column it is in.
+      const cell = (row[dateCol] ?? '').trim();
       const date = parseDateCell(row[dateCol] ?? '', warnings);
-      if (!date) return;
+      if (!date) {
+        // A date-shaped cell that failed (31/04/2026) already has its own
+        // warning; only unreadable shapes are counted here.
+        if (cell !== '' && !mainTableEnded && !(unitsHeader && rowIndex >= unitsHeader.row) && !looksLikeDateCell(cell)) unreadableDates.push(cell);
+        return;
+      }
       const names = slotColumns.map((slot) => {
         const value = (row[slot.col] ?? '').trim();
         if (!value) return null;
@@ -545,6 +560,11 @@ export function parseRotaGrid(
       });
       rows.push({ date, names });
     });
+    if (unreadableDates.length > 0) {
+      const cells = [...new Set(unreadableDates)];
+      const shown = cells.slice(0, 3).map((cellText) => `"${cellText}"`).join(', ');
+      warnings.push(t('importRota.warning.unreadableDate', { n: unreadableDates.length, cells: cells.length > 3 ? `${shown}, …` : shown }));
+    }
     if (markerCells > 0) {
       const tokens = [...markerTokens.values()];
       const shown = tokens.slice(0, 5).map((token) => `"${token}"`).join(', ');
@@ -560,7 +580,6 @@ export function parseRotaGrid(
     const contactBlock = findContactPairs(grid);
     if (contactBlock.row >= 0) contacts = readContacts(grid, contactBlock.row, contactBlock.pairs);
 
-    const unitsHeader = findUnitsHeader(grid, grades);
     if (unitsHeader) {
       units = readUnits(grid, unitsHeader.row, unitsHeader.columns);
       belowTables = grid
