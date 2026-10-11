@@ -463,3 +463,12 @@ Entries 22–26 are the owner questions of brief §3.3, asked together on 2026-1
 
   Tests: the plan's three "Unit New" spellings make one Unit; "Unit 1"/"Unit 2" stay two; "وحدة ١"/"وحدة ۱" make one and "وحدة ٢" stays separate; "UNIT  old" matches the existing "Unit Old"; and the 206w pinned test is replaced.
 - **Affected plans:** 206x (resumed), 206 (the Apple parity goldens follow), 207 (rota-import Unit matching, to decide there).
+
+## 50. Plan 206d: the empty-Slot badge's text colour, and gate d's replacement bundle budget (planner plan)
+
+- **Date:** 2026-10-11
+- **Step 1 — the empty-Slot badge.** `OnCallToday`'s empty badge drew its "?" with the identity avatar's text colour (white) on `--color-hard`: 6.40:1 in light but 2.72:1 in dark, below WCAG 2.1 AA's 4.5:1. axe never saw it from two directions: no e2e rota covered "today", and — found while closing that gap — axe's color-contrast rule runs with `ignoreUnicode: true`, so text whose only content is "?" is reported as unreviewable (incomplete), never a violation.
+- **Decision (step 1):** the badge uses the existing `on-hard` token pair, the one the destructive Buttons already use for text on a hard ground: 6.40:1 light, 6.78:1 dark. No token change. The coverage blind spot is closed by `apps/web/e2e/today.spec.ts`: the clock is fixed to a date inside the seeded rota (Playwright `clock.setFixedTime`, timers running), the sample month is generated, one Slot is cleared, and Home is axe-scanned in light and dark in Chromium; because axe cannot judge the "?" itself, the spec also asserts the badge's rendered pair in each scheme (pinned 6.40 / 6.78). The 360-hue identity sweep (`identityContrast.test.ts`) is untouched.
+- **Decision (step 4):** plan 206w's ±2 kB budget was accepted as broken (§45) and no limit replaced it. Gate d of `plans/EXECUTOR-PROMPT-P23.md` now reads: main chunk growth over 5 kB gzip, or any new chunk over 50 kB gzip, is a STOP to the planner; record raw and gzip sizes. **Baseline (2026-10-11, `plan/206d-docs-contrast`):** main chunk 382.47 kB raw / 107.12 kB gzip; `selectors` 175.75 / 56.24; CSS 46.38 / 9.20. The other large chunks are the pre-existing lazy vendor chunks (pdfmake 971.35 / 346.20, exceljs 929.56 / 256.44, pdfjsBrowser 431.81 / 129.59, the two Droid Naskh faces 284.78 / 149.49 and 292.43 / 155.42, jszip 95.96 / 28.50), loaded only on their features.
+- **Affected plans:** 206 (its status row), and every plan that grows the main chunk or adds one.
+
