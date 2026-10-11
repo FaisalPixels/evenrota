@@ -91,6 +91,10 @@ export function buildRows(grid: Grid, columns: DetectedColumns, dept: Department
   const existingByKey = new Map(dept.doctors.map((doc) => [nameKey(doc.name), doc.id]));
   const unitIdsByKey = new Map(dept.units.map((unit) => [unitNameKey(unit.name), unit.id]));
   const rows: ImportRow[] = [];
+  // The rows already built, by nameKey: a later row naming the same person
+  // as an earlier row of this file is unticked, not saved twice (plan 206y
+  // step 2). The number is the row's position in this review list.
+  const rowNumberOfKey = new Map<string, number>();
 
   grid.forEach((cells, index) => {
     if (index === 0 && columns.headerRow) return;
@@ -105,13 +109,17 @@ export function buildRows(grid: Grid, columns: DetectedColumns, dept: Department
     const phoneCell = columns.phone !== undefined ? (cells[columns.phone] ?? '') : '';
     const unitName = columns.unit !== undefined ? (cells[columns.unit] ?? '').trim() || undefined : undefined;
 
-    const duplicateOf = existingByKey.get(nameKey(name));
+    const key = nameKey(name);
+    const duplicateOf = existingByKey.get(key);
+    const duplicateInFile = rowNumberOfKey.get(key);
     const problems: string[] = [];
     if (duplicateOf) problems.push(t('importDoctors.problem.duplicate'));
+    if (duplicateInFile !== undefined) problems.push(t('importDoctors.problem.duplicateInFile', { n: duplicateInFile }));
     if (!gradeId) problems.push(t('importDoctors.problem.noGrade'));
+    if (duplicateInFile === undefined) rowNumberOfKey.set(key, rows.length + 1);
 
     rows.push({
-      include: !duplicateOf,
+      include: !duplicateOf && duplicateInFile === undefined,
       name,
       gradeId,
       gradeConfidence: gradeId ? confidence : undefined,

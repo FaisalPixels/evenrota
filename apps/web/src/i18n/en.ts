@@ -263,6 +263,7 @@ export const en = {
 
   'import.unsupportedType': 'Please save the file as .xlsx, .csv or .txt — the old .xls format is not supported.',
   'importDoctors.problem.duplicate': 'Already in the department',
+  'importDoctors.problem.duplicateInFile': 'Same name as row {n} in this file',
   'importDoctors.problem.noGrade': 'No Grade recognised',
   'importDoctors.heading': 'Import doctors',
   'importDoctors.button': 'Import doctors',
