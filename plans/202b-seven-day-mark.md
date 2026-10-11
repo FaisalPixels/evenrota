@@ -8,7 +8,7 @@
 >
 > **Drift check:**
 > ```
-> grep -q "month grid with one cell lit" apps/web/scripts/build-icons.mjs && test -d design/generated/apple/AppIcon.appiconset && echo OK
+> grep -q "a month grid with" apps/web/scripts/build-icons.mjs && test -d design/generated/apple/AppIcon.appiconset && echo OK
 > ```
 
 ## Why
