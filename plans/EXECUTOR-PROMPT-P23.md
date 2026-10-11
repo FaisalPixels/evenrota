@@ -54,7 +54,7 @@ The gates are unchanged from phase 1:
 - **(a)** removal and zero;
 - **(b)** Arabic text and both Arabic digit families;
 - **(c)** time zones (`TZ=America/New_York` and `TZ=Asia/Riyadh`);
-- **(d)** the web build: no new warnings; record the main-chunk sizes;
+- **(d)** the web build: no new warnings; record the main-chunk sizes. Main chunk growth over 5 kB gzip, or any new chunk over 50 kB gzip, is a STOP to the planner; record raw and gzip sizes. (Plan 206d: the ±2 kB rule of plan 206w was accepted as broken in DECISIONS §45 and no limit replaced it; this is the replacement, and report 206d records the baseline sizes.)
 - **(e)** real files: counts only; a missing prerequisite is an owner STOP;
 - **(f)** privacy: `npm run check:privacy` and `npm run check:privacy -- --ref plan/2NN-slug` both exit 0.
 
