@@ -14,7 +14,7 @@ result.calls;      // the month's Calls: { date, slotId, doctorId }
 result.empty;      // empty Slots, each with a plain-language message and the candidates who could not take it
 result.breaks;     // every broken rule: Hard (only from Pinned Calls), Strict and Soft, with a message
 result.fairness;   // per doctor: Calls, weekends worked, Holiday Calls, fair-share target, per-Slot counts
-result.status;     // 'optimal' | 'time-limit' | 'failed'
+result.status;     // 'optimal' | 'time-limit' | 'failed' ('failed' keeps the fixed Calls and the stage reports)
 ```
 
 - **`validateRota({ department, month, calls, … })`** checks a Rota that was edited by hand. It uses the same rules and produces the same messages.
@@ -22,6 +22,7 @@ result.status;     // 'optimal' | 'time-limit' | 'failed'
 - **Pinned Calls:** pass `pinned: Call[]`. They are kept even when they break a rule, and the break is reported.
 - **Partial regeneration:** pass `keep: currentDraftCalls` and `regenerateFrom: '2026-05-15'`. Dates before that are left exactly as they were.
 - **Variety:** `options.seed` produces a different Rota that is equally good. Leave it out to get the same result every run.
+- **`failed`:** no Rota could be produced — a solving stage errored or was infeasible with no earlier solution to fall back on. The result keeps the fixed (Pinned or kept) Calls, the stage reports so far, and a warning saying why. A genuine time limit that still has a solution in hand stays `time-limit`, never `failed`.
 
 ## How it decides
 
@@ -62,7 +63,7 @@ To add a rule:
 ## Checks
 
 ```bash
-npm test                       # 38 tests, ~10 s, uses the real solver
+npm test                       # 61 tests, ~50 s, uses the real solver
 npm run typecheck
 npm run bench                  # 60 doctors × 8 Slots: ~4 s
 npx tsx bench/compare-dmc.mts  # side by side with DMC General Surgery's real April–June 2026 rotas
@@ -83,3 +84,5 @@ const result = await generate(input, solver);
 ```
 
 Every input and output is plain JSON, so it passes through `postMessage` unchanged. Verified in Chromium and WebKit by `apps/web/e2e/engine.spec.ts`.
+
+Requests through the web client (`apps/web/src/engine/client.ts`) time out instead of hanging: `generate` and `whatWouldItTake` get 3 × the stage time limit + 30 s (the stage limit defaults to 20 s, as here), everything else gets 30 s. A timeout rejects with `Error('timeout')` and the worker is terminated and replaced, exactly as on cancel; the UI shows `rota.generate.timeout` rather than hanging.

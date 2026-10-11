@@ -4,6 +4,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { MonthContext } from '../src/context';
+import { checkDepartment } from '../src/check';
 import { validateRota, slotCandidates } from '../src/validate';
 import type { Call, ValidateInput } from '../src/types';
 import { department, doctor, slot } from './helpers';
@@ -280,6 +281,28 @@ describe('Night Float', () => {
     expect(split[0]!.message).toContain('Nf Night Float Block 5 Apr–9 Apr is split');
     expect(of(r, 'nightFloatRest').map((b) => b.doctorId)).toEqual(['j2']);
     expect(of(r, 'callGap')).toHaveLength(0); // Night Float nights do not count toward the Call Gap
+  });
+
+  it('an every-day Night Float block crossing a month boundary is checked differently each month (plan 206e)', () => {
+    const everyDay = department({
+      doctors: [doctor('j1', 'junior'), doctor('j2', 'junior'), doctor('j3', 'junior')],
+      slots: [slot('nf', ['junior'], { nightFloat: { restDaysAfter: 0, blockLength: 7 } })],
+    });
+    const march = ['2026-03-29', '2026-03-30', '2026-03-31'].map((date) => call('j1', date, 'nf'));
+    const april = [
+      ...['2026-04-01', '2026-04-02', '2026-04-03', '2026-04-04'].map((date) => call('j1', date, 'nf')),
+      ...['2026-04-05', '2026-04-06', '2026-04-07'].map((date) => call('j2', date, 'nf')),
+    ];
+    // March sees its block Mar 29–Apr 4 whole in its month's nights; April
+    // cuts its own blocks from Apr 1 and flags Apr 1–7 split. Same nights,
+    // different verdicts: the model is left unchanged, and the set-up check
+    // warns instead.
+    expect(of(validateRota({ month: '2026-03', department: everyDay, calls: march }), 'nightFloatBlock')).toEqual([]);
+    const inApril = validateRota({ month: '2026-04', department: everyDay, history: march, calls: april });
+    expect(of(inApril, 'nightFloatBlock')).toHaveLength(1);
+    expect(checkDepartment(everyDay)).toContain(
+      'Nf: Night Float runs every day, so a block that crosses a month boundary may not be checked the same way in each month.',
+    );
   });
 });
 

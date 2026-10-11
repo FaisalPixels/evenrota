@@ -34,11 +34,13 @@ function HoursInputs({
   draft,
   onChange,
   error,
+  startError,
 }: {
   label: string;
   draft: HoursDraft;
   onChange(next: HoursDraft): void;
   error?: string;
+  startError?: string;
 }) {
   const callHours = { start: draft.start || '07:00', hours: Number(draft.hours || 0) };
   return (
@@ -50,6 +52,7 @@ function HoursInputs({
           aria-label={`${label} — ${t('setup.slot.start')}`}
           type="time"
           value={draft.start}
+          error={startError}
           onChange={(e) => onChange({ ...draft, start: e.target.value })}
         />
         <Field
@@ -107,11 +110,17 @@ export function SlotForm({ initial, grades, slots, maxContinuousHours, onSave, o
     weekend: false,
     holiday: false,
   });
+  const [timesError, setTimesError] = useState<Record<'weekday' | 'weekend' | 'holiday', boolean>>({
+    weekday: false,
+    weekend: false,
+    holiday: false,
+  });
 
   function setHoursOf(group: 'weekday' | 'weekend' | 'holiday', next: HoursDraft) {
     const write = group === 'weekday' ? setWeekdayHours : group === 'weekend' ? setWeekendHours : setHolidayHours;
     write(next);
     setHoursError((prev) => ({ ...prev, [group]: false }));
+    setTimesError((prev) => ({ ...prev, [group]: false }));
   }
 
   function toggleNightFloat(on: boolean) {
@@ -159,6 +168,8 @@ export function SlotForm({ initial, grades, slots, maxContinuousHours, onSave, o
       setNameError(t('setup.slot.nameTaken'));
     } else if (result.error === 'hours') {
       setHoursError(result.badHours);
+    } else if (result.error === 'times') {
+      setTimesError(result.badTimes);
     } else {
       setGradeError(true);
     }
@@ -250,6 +261,7 @@ export function SlotForm({ initial, grades, slots, maxContinuousHours, onSave, o
           draft={weekdayHours}
           onChange={(next) => setHoursOf('weekday', next)}
           error={hoursError.weekday ? t('setup.slot.hours.required') : undefined}
+          startError={timesError.weekday ? t('setup.slot.time.invalid') : undefined}
         />
         <Checkbox
           label={t('setup.slot.weekendDifferent')}
@@ -262,6 +274,7 @@ export function SlotForm({ initial, grades, slots, maxContinuousHours, onSave, o
             draft={weekendHours}
             onChange={(next) => setHoursOf('weekend', next)}
             error={hoursError.weekend ? t('setup.slot.hours.required') : undefined}
+            startError={timesError.weekend ? t('setup.slot.time.invalid') : undefined}
           />
         )}
         <Checkbox label={t('setup.slot.holidayDifferent')} checked={holidayDifferent} onChange={setHolidayDifferent} />
@@ -271,6 +284,7 @@ export function SlotForm({ initial, grades, slots, maxContinuousHours, onSave, o
             draft={holidayHours}
             onChange={(next) => setHoursOf('holiday', next)}
             error={hoursError.holiday ? t('setup.slot.hours.required') : undefined}
+            startError={timesError.holiday ? t('setup.slot.time.invalid') : undefined}
           />
         )}
         {limits.map((h) => (

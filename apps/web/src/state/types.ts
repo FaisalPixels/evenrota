@@ -74,6 +74,14 @@ export interface MonthRecord {
   dueDate?: ISODate;
   /** Empty until the first publish. The last one is the Published Rota. */
   revisions: Revision[];
+  /**
+   * Session change kinds that outlive a reload (plan 206y step 13), keyed
+   * `${date}|${slotId}`: a Swap or Find cover made in the working copy that
+   * is not published yet. Optional and omitted when empty, so a record
+   * without changes serialises exactly as before; no schema version bump —
+   * an older reader simply drops it.
+   */
+  pendingKinds?: Record<string, 'swap' | 'cover'>;
 }
 
 export interface DepartmentRecord {

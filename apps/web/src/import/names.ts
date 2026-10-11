@@ -43,6 +43,28 @@ export function normalisePhone(raw: string): string {
   return (plus ? '+' : '') + digits.replaceAll('+', '');
 }
 
+/**
+ * The marker words that mean "nobody holds this Call" (plan 206i), never a
+ * Doctor. Arabic "لا يوجد" belongs here beside the English set.
+ */
+const MARKER_WORDS = new Set([
+  'off', 'n/a', 'na', 'nil', 'none', 'tbd', 'tba', 'vacant', 'empty', 'leave', 'holiday', 'standby', 'لا يوجد',
+]);
+
+/**
+ * Whether a Slot cell holds a marker ("OFF", "-", "لا يوجد", a stray digit
+ * run) instead of a person: read as empty, counted in a warning, never a
+ * Doctor. Names — Arabic included — stay false.
+ */
+export function isMarkerCell(raw: string): boolean {
+  const text = asciiDigits(cleanName(raw)).toLowerCase();
+  if (text === '') return true;
+  if (MARKER_WORDS.has(text)) return true;
+  // Only punctuation, dashes, slashes or crossed-out x's.
+  if (/^[-–—/?.,;:!\s xX]+$/.test(text)) return true;
+  return (text.match(/\p{L}/gu) ?? []).length < 2;
+}
+
 /** At least 2 letters, at most 5 words, and not a header word. */
 export function looksLikeName(raw: string): boolean {
   const cleaned = cleanName(raw);

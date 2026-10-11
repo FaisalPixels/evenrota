@@ -60,4 +60,21 @@ describe('ImportDoctorsDialog', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
     expect(screen.getByText('2 doctors will be added, 1 new Units.')).not.toBeNull();
   });
+
+  it('marks the review table\'s header cells as column headers (plan 206y step 10)', async () => {
+    renderSetup();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Import doctors' }));
+    fireEvent.change(screen.getByLabelText('Paste from a spreadsheet'), {
+      target: { value: 'Name\tGrade\nTest A\tJunior Resident' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+    await screen.findByText('First row is a header');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+
+    const headers = screen.getAllByRole('columnheader');
+    expect(headers.length).toBeGreaterThan(0);
+    for (const header of headers) expect(header.getAttribute('scope')).toBe('col');
+  });
 });

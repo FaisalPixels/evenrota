@@ -4,14 +4,16 @@ import type { ISODate, MonthKey } from '@rota/engine';
 import { t } from '../../i18n';
 import { Badge, Button, Card, Dialog, Field, Select, Table } from '../../ui';
 import { getEngine } from '../../engine/client';
-import { monthInput } from '../../state/selectors';
+import { getActiveRecord } from '../../state/store';
 import { useDepartmentEditor } from '../setup/useDepartment';
 import type { DayOffRequestRecord, DepartmentRecord } from '../../state/types';
 import { shortDateOrNull } from '../../lib/validDates';
-import { canApprove, deadlinePassed, newlyUnfillableSlots } from './requests';
+import { approvedCount, canApprove, deadlinePassed } from './requests';
+import { addDayOffRequest, dayOffUnfillable, monthRequests, removeDayOffRequest, setRequestStatus } from './ops';
 import type { UnfillableSlot } from './requests';
 import { todayISO } from './months';
 import { DeadlineEditor } from './DeadlinesPanel';
+import { webOpDeps } from './opDeps';
 
 interface RequestDraft {
   doctorId: string;
@@ -19,18 +21,26 @@ interface RequestDraft {
   note: string;
 }
 
+
 /**
  * The Day-off Requests tab: the month's requests with their approval gates.
  * Approving runs, in order: the monthly cap (blocks, changes nothing), then
  * the slot-level unfillable check against the engine (a Dialog with
- * "Approve anyway" / "Cancel"), and only then persists the approval.
+ * "Approve anyway" / "Cancel"), and only then persists the approval. The
+ * check is asynchronous, so both the confirm and the final update re-read
+ * the request from the store: one deleted, or whose status or dates
+ * changed, while the check ran is never approved (plan 206y step 14), and
+ * the final update re-checks the cap against the record it is writing, so
+ * a second approval made meanwhile cannot take a doctor over it.
  */
 export function DayOffRequests({ record, month }: { record: DepartmentRecord; month: MonthKey }) {
   const { updateRecord } = useDepartmentEditor();
   const [draft, setDraft] = useState<RequestDraft | null>(null);
   const [lateOk, setLateOk] = useState(false);
-  const [capMessage, setCapMessage] = useState<string | null>(null);
-  const [checking, setChecking] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
+  /** The request whose unfillable check is running; its row's actions are disabled meanwhile. */
+  const [checkingId, setCheckingId] = useState<string | null>(null);
+  const checking = checkingId !== null;
   const [pendingApproval, setPendingApproval] = useState<{ request: DayOffRequestRecord; unfillable: UnfillableSlot[] } | null>(null);
 
   const dept = record.department;
@@ -39,59 +49,76 @@ export function DayOffRequests({ record, month }: { record: DepartmentRecord; mo
   const days = monthDates(month);
   const monthStart = days[0]!;
   const monthEnd = days[days.length - 1]!;
-  const requests = record.dayOffRequests
-    .filter((r) => monthOf(r.date) === month)
-    .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : a.createdAt < b.createdAt ? -1 : 1));
+  const requests = monthRequests(record, month);
   const doctorName = (id: string) => dept.doctors.find((d) => d.id === id)?.name ?? id;
   const slotName = (id: string) => dept.slots.find((s) => s.id === id)?.name ?? id;
 
   function setStatus(id: string, status: DayOffRequestRecord['status']) {
-    updateRecord((r) => ({
-      ...r,
-      dayOffRequests: r.dayOffRequests.map((d) => (d.id === id ? { ...d, status } : d)),
-    }));
+    updateRecord((r) => {
+      const res = setRequestStatus(r, { id, status }, webOpDeps);
+      return res.ok ? res.record : r;
+    });
+  }
+
+  /** True when the request is still in the store exactly as the snapshot knows it: not deleted, same status and dates. */
+  function requestIsCurrent(snapshot: DayOffRequestRecord): boolean {
+    const now = getActiveRecord()?.dayOffRequests.find((d) => d.id === snapshot.id);
+    return !!now && now.status === snapshot.status && now.date === snapshot.date;
+  }
+
+  /**
+   * Applies the approval only when the request is still exactly the
+   * snapshot the check approved, and the doctor is still under the cap in
+   * the record being written: the record is re-read from the store inside
+   * the update, and one that was deleted, whose status or dates changed, or
+   * whose doctor reached the cap meanwhile, is left alone (plan 206y step
+   * 14; the cap re-check is plan 209w's edge case).
+   */
+  function approveIfCurrent(snapshot: DayOffRequestRecord): void {
+    const capInfo: { count?: number; cap?: number } = {};
+    let stale = false;
+    updateRecord((r) => {
+      const res = setRequestStatus(r, { id: snapshot.id, status: 'approved', snapshot }, webOpDeps);
+      if (res.ok) return res.record;
+      if (res.reason === 'cap') {
+        capInfo.count = approvedCount(r, snapshot.doctorId, monthOf(snapshot.date));
+        capInfo.cap = r.requestCapPerMonth ?? 0;
+      } else stale = true;
+      return r;
+    });
+    if (capInfo.count !== undefined) {
+      setNotice(
+        t('inputs.requests.capReached', {
+          name: doctorName(snapshot.doctorId),
+          count: capInfo.count,
+          cap: capInfo.cap ?? 0,
+        }),
+      );
+    } else if (stale) setNotice(t('inputs.requests.changedDuringCheck'));
   }
 
   function addRequest() {
     if (!draft || !draft.doctorId || !draft.date) return;
-    const request: DayOffRequestRecord = {
-      id: crypto.randomUUID(),
-      doctorId: draft.doctorId,
-      date: draft.date,
-      status: 'pending',
-      note: draft.note.trim() === '' ? undefined : draft.note.trim(),
-      createdAt: new Date().toISOString(),
-    };
-    updateRecord((r) => ({ ...r, dayOffRequests: [...r.dayOffRequests, request] }));
+    updateRecord((r) => addDayOffRequest(r, { doctorId: draft.doctorId, date: draft.date, note: draft.note }, webOpDeps));
     setDraft(null);
     setLateOk(false);
   }
 
   function remove(id: string) {
-    updateRecord((r) => ({ ...r, dayOffRequests: r.dayOffRequests.filter((d) => d.id !== id) }));
+    updateRecord((r) => removeDayOffRequest(r, { id }, webOpDeps));
   }
 
   /** The department validated twice with no Calls: as stored, and with this request approved. */
   async function unfillableIfApproved(request: DayOffRequestRecord): Promise<UnfillableSlot[]> {
     const engine = getEngine();
-    const base = monthInput(record, month);
-    const baseline = { ...base, calls: [] };
-    const proposed = {
-      ...base,
-      calls: [],
-      dayOffRequests: (base.dayOffRequests ?? []).map((d) =>
-        d.doctorId === request.doctorId && d.date === request.date ? { ...d, status: 'approved' as const } : d,
-      ),
-    };
-    const [before, after] = await Promise.all([engine.validate(baseline), engine.validate(proposed)]);
-    return newlyUnfillableSlots(before, after, request.date);
+    return dayOffUnfillable(record, month, request, (input) => engine.validate(input));
   }
 
   async function approve(request: DayOffRequestRecord) {
-    setCapMessage(null);
+    setNotice(null);
     const gate = canApprove(record, request);
     if (!gate.ok) {
-      setCapMessage(
+      setNotice(
         t('inputs.requests.capReached', {
           name: doctorName(request.doctorId),
           count: approvedCountSafe(record, request),
@@ -101,13 +128,19 @@ export function DayOffRequests({ record, month }: { record: DepartmentRecord; mo
       );
       return;
     }
-    setChecking(true);
+    setCheckingId(request.id);
     try {
       const unfillable = await unfillableIfApproved(request);
+      // The check ran while the store could change (another tab, another
+      // action): re-read the request before anything is applied.
+      if (!requestIsCurrent(request)) {
+        setNotice(t('inputs.requests.changedDuringCheck'));
+        return;
+      }
       if (unfillable.length > 0) setPendingApproval({ request, unfillable });
-      else setStatus(request.id, 'approved');
+      else approveIfCurrent(request);
     } finally {
-      setChecking(false);
+      setCheckingId(null);
     }
   }
 
@@ -120,9 +153,9 @@ export function DayOffRequests({ record, month }: { record: DepartmentRecord; mo
         </Button>
       </div>
 
-      {capMessage && (
+      {notice && (
         <p role="alert" className="rounded-md border border-hard/30 bg-hard/10 p-2 text-sm text-hard">
-          {capMessage}
+          {notice}
         </p>
       )}
 
@@ -158,16 +191,16 @@ export function DayOffRequests({ record, month }: { record: DepartmentRecord; mo
                       </Button>
                     )}
                     {r.status === 'pending' && (
-                      <Button variant="ghost" onClick={() => setStatus(r.id, 'declined')}>
+                      <Button variant="ghost" disabled={checkingId === r.id} onClick={() => setStatus(r.id, 'declined')}>
                         {t('inputs.requests.decline')}
                       </Button>
                     )}
                     {r.status !== 'pending' && (
-                      <Button variant="ghost" onClick={() => setStatus(r.id, 'pending')}>
+                      <Button variant="ghost" disabled={checkingId === r.id} onClick={() => setStatus(r.id, 'pending')}>
                         {t('inputs.requests.reset')}
                       </Button>
                     )}
-                    <Button variant="ghost" onClick={() => remove(r.id)}>
+                    <Button variant="ghost" disabled={checkingId === r.id} onClick={() => remove(r.id)}>
                       {t('inputs.delete')}
                     </Button>
                   </div>
@@ -249,7 +282,10 @@ export function DayOffRequests({ record, month }: { record: DepartmentRecord; mo
             <div className="flex gap-2">
               <Button
                 onClick={() => {
-                  setStatus(pendingApproval.request.id, 'approved');
+                  // Re-read at confirm time too: the request may have changed
+                  // or gone while the Dialog was open, and the cap may have
+                  // been reached meanwhile.
+                  approveIfCurrent(pendingApproval.request);
                   setPendingApproval(null);
                 }}
               >

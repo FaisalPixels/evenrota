@@ -1,23 +1,14 @@
 import { useState } from 'react';
-import type { ISODate, Weekday } from '@rota/engine';
+import type { Weekday } from '@rota/engine';
 import { t } from '../../i18n';
 import { Badge, Button, Card, Field, Select, Table } from '../../ui';
 import { useDepartmentEditor } from '../setup/useDepartment';
 import { WEEKDAY_NAMES } from '@rota/engine';
-import type { PreferenceRecord } from '../../state/types';
 import type { DepartmentRecord } from '../../state/types';
 import { isValidDate, shortDateOrNull } from '../../lib/validDates';
-
-type Kind = 'want-date' | 'avoid-date' | 'avoid-weekday';
-
-interface PreferenceDraft {
-  id: string | null;
-  doctorId: string;
-  kind: Kind;
-  date: ISODate;
-  weekday: Weekday;
-  weight: 1 | 2 | 3;
-}
+import { preferenceRows, removePreference, upsertPreference } from './ops';
+import type { PreferenceDraftInput, PreferenceKind, PreferenceRow } from './ops';
+import { webOpDeps } from './opDeps';
 
 const WEIGHT_LABEL: Record<1 | 2 | 3, 'inputs.preferences.strength.light' | 'inputs.preferences.strength.normal' | 'inputs.preferences.strength.strong'> = {
   1: 'inputs.preferences.strength.light',
@@ -25,61 +16,59 @@ const WEIGHT_LABEL: Record<1 | 2 | 3, 'inputs.preferences.strength.light' | 'inp
   3: 'inputs.preferences.strength.strong',
 };
 
-function kindLabel(kind: Kind): string {
+function kindLabel(kind: PreferenceKind): string {
   if (kind === 'want-date') return t('inputs.preferences.kind.wantDate');
   if (kind === 'avoid-date') return t('inputs.preferences.kind.avoidDate');
   return t('inputs.preferences.kind.avoidWeekday');
 }
 
 /** The weekday or short date, or null when the stored value is not valid (shown as invalid, never a crash). */
-function describe(p: PreferenceRecord): string | null {
-  if (p.kind === 'avoid-weekday') return WEEKDAY_NAMES[p.weekday] ?? null;
-  return shortDateOrNull(p.date);
+function describe(row: PreferenceRow): string | null {
+  if (row.kind === 'avoid-weekday') return row.invalid ? null : (WEEKDAY_NAMES[row.weekday!] ?? null);
+  return shortDateOrNull(row.date);
 }
 
 /** The Preferences tab: Soft wishes only; a Day-off Request is how a day off is guaranteed. */
 export function PreferencesTab({ record }: { record: DepartmentRecord }) {
   const { updateRecord } = useDepartmentEditor();
-  const [draft, setDraft] = useState<PreferenceDraft | null>(null);
+  const [draft, setDraft] = useState<PreferenceDraftInput | null>(null);
   // Field errors show once the date was edited or a save was attempted.
   const [showErrors, setShowErrors] = useState(false);
   const dept = record.department;
+  const rows = preferenceRows(record);
   const dateError = draft && draft.kind !== 'avoid-weekday' && !isValidDate(draft.date) ? t('inputs.error.date') : undefined;
 
   /** Opens (or closes, with null) the form with fresh error state. */
-  function openDraft(next: PreferenceDraft | null) {
+  function openDraft(next: PreferenceDraftInput | null) {
     setShowErrors(false);
     setDraft(next);
   }
-  const doctorName = (id: string) => dept.doctors.find((d) => d.id === id)?.name ?? id;
 
-  function toDraft(p: PreferenceRecord): PreferenceDraft {
-    const base: PreferenceDraft = { id: p.id, doctorId: p.doctorId, kind: p.kind, date: p.kind === 'avoid-weekday' ? '' : p.date, weekday: p.kind === 'avoid-weekday' ? p.weekday : 0, weight: (p.weight ?? 2) as 1 | 2 | 3 };
-    return base;
+  /** The row as the form holds it: both value fields, used per kind. */
+  function toDraft(row: PreferenceRow): PreferenceDraftInput {
+    return {
+      id: row.id,
+      doctorId: row.doctorId,
+      kind: row.kind,
+      date: row.kind === 'avoid-weekday' ? '' : row.date!,
+      weekday: (row.kind === 'avoid-weekday' ? row.weekday! : 0) as Weekday,
+      weight: row.weight,
+    };
   }
 
   function save() {
-    if (!draft || !draft.doctorId) return;
-    if (dateError) {
+    if (!draft) return;
+    const res = upsertPreference(record, { draft }, webOpDeps);
+    if (!res.ok) {
       setShowErrors(true);
       return;
     }
-    const base = { id: draft.id ?? crypto.randomUUID(), doctorId: draft.doctorId, weight: draft.weight };
-    const saved: PreferenceRecord =
-      draft.kind === 'want-date'
-        ? { ...base, kind: 'want-date', date: draft.date }
-        : draft.kind === 'avoid-date'
-          ? { ...base, kind: 'avoid-date', date: draft.date }
-          : { ...base, kind: 'avoid-weekday', weekday: draft.weekday };
-    updateRecord((r) => ({
-      ...r,
-      preferences: draft.id ? r.preferences.map((p) => (p.id === saved.id ? saved : p)) : [...r.preferences, saved],
-    }));
+    updateRecord(() => res.record);
     openDraft(null);
   }
 
   function remove(id: string) {
-    updateRecord((r) => ({ ...r, preferences: r.preferences.filter((p) => p.id !== id) }));
+    updateRecord((r) => removePreference(r, { id }, webOpDeps));
   }
 
   return (
@@ -95,7 +84,7 @@ export function PreferencesTab({ record }: { record: DepartmentRecord }) {
         </Button>
       </div>
 
-      {record.preferences.length === 0 ? (
+      {rows.length === 0 ? (
         <p className="text-sm text-muted">{t('inputs.preferences.none')}</p>
       ) : (
         <Table>
@@ -109,13 +98,13 @@ export function PreferencesTab({ record }: { record: DepartmentRecord }) {
             </tr>
           </thead>
           <tbody>
-            {record.preferences.map((p) => (
+            {rows.map((p) => (
               <tr key={p.id}>
-                <td>{doctorName(p.doctorId)}</td>
+                <td>{p.doctorName}</td>
                 <td>{kindLabel(p.kind)}</td>
                 <td>{describe(p) ?? <Badge variant="hard">{t('inputs.invalidDate')}</Badge>}</td>
                 <td>
-                  <Badge variant="soft">{t(WEIGHT_LABEL[(p.weight ?? 2) as 1 | 2 | 3])}</Badge>
+                  <Badge variant="soft">{t(WEIGHT_LABEL[p.weight])}</Badge>
                 </td>
                 <td>
                   <div className="flex gap-2">
@@ -146,7 +135,7 @@ export function PreferencesTab({ record }: { record: DepartmentRecord }) {
             <Select
               label={t('inputs.preferences.kind')}
               value={draft.kind}
-              onChange={(e) => setDraft({ ...draft, kind: e.target.value as Kind })}
+              onChange={(e) => setDraft({ ...draft, kind: e.target.value as PreferenceKind })}
               options={[
                 { value: 'want-date', label: t('inputs.preferences.kind.wantDate') },
                 { value: 'avoid-date', label: t('inputs.preferences.kind.avoidDate') },

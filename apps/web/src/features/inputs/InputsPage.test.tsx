@@ -224,6 +224,33 @@ describe('Inputs removal and persistence', () => {
     expect(screen.getByRole('row', { name: /Annual 40 33 7/ })).not.toBeNull();
   });
 
+  it('shows an inline error for an unreadable entitlement value, and keeps it for correcting (plan 206y step 16)', async () => {
+    await clickTab('Leave');
+    fireEvent.click(screen.getByRole('button', { name: 'Balances' }));
+    const annual = (await screen.findByLabelText('Annual days per Training Year')) as HTMLInputElement;
+    expect(annual.value).toBe('28');
+
+    // Unreadable input is not silently dropped: the field shows the error
+    // pattern of the Leave date fields, and keeps what was typed.
+    fireEvent.change(annual, { target: { value: 'plenty' } });
+    fireEvent.blur(annual);
+    expect(annual.getAttribute('aria-invalid')).toBe('true');
+    expect(screen.getByText('Enter a whole number of days, 0 or more.')).not.toBeNull();
+    expect(annual.value).toBe('plenty');
+    expect(storedRecord().leaveEntitlements?.find((e) => e.type === 'annual')?.days ?? 28).toBe(28);
+
+    // A negative is equally refused.
+    fireEvent.change(annual, { target: { value: '-5' } });
+    fireEvent.blur(annual);
+    expect(annual.getAttribute('aria-invalid')).toBe('true');
+
+    // Correcting it commits as before, and the error clears.
+    fireEvent.change(annual, { target: { value: '40' } });
+    fireEvent.blur(annual);
+    await waitFor(() => expect(storedRecord().leaveEntitlements!.find((e) => e.type === 'annual')!.days).toBe(40));
+    expect(annual.getAttribute('aria-invalid')).toBeNull();
+  });
+
   it('warns about the balance overrun but still saves the Leave', async () => {
     await clickTab('Leave');
     fireEvent.click(screen.getByRole('button', { name: 'Add Leave' }));
@@ -336,6 +363,35 @@ describe('Inputs removal and persistence', () => {
     ]);
   });
 
+  it('edits the second of two identical Holidays, not the first (plan 206y step 17)', async () => {
+    await clickTab('Holidays');
+    // Two rows with the same name and dates: only their list position differs.
+    useAppStore.getState().updateRecord(useAppStore.getState().state.activeDepartmentId!, (r) => ({
+      ...r,
+      department: {
+        ...r.department,
+        holidays: [
+          ...r.department.holidays,
+          { name: 'Department Day', from: '2026-07-01', to: '2026-07-01' },
+          { name: 'Department Day', from: '2026-07-01', to: '2026-07-01' },
+        ],
+      },
+    }));
+    const rows = await screen.findAllByRole('row', { name: /Department Day/ });
+    expect(rows).toHaveLength(2);
+
+    // Edit the second one and extend it by a day.
+    fireEvent.click(within(rows[1]!).getByRole('button', { name: 'Edit' }));
+    fireEvent.change(screen.getByLabelText('To'), { target: { value: '2026-07-02' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() =>
+      expect(storedRecord().department.holidays.filter((h) => h.name === 'Department Day')).toEqual([
+        { name: 'Department Day', from: '2026-07-01', to: '2026-07-01' },
+        { name: 'Department Day', from: '2026-07-01', to: '2026-07-02' },
+      ]),
+    );
+  });
+
   it('drops the estimate key when an estimated holiday is moved, and keeps the badge off', async () => {
     await clickTab('Holidays');
     const row = screen.getByRole('row', { name: /Eid al-Adha/ });
@@ -352,5 +408,36 @@ describe('Inputs removal and persistence', () => {
     expect(screen.queryByTestId('estimated-Eid al-Adha')).toBeNull();
     // The untouched Eid al-Fitr estimate is intact.
     expect(screen.getByTestId('estimated-Eid al-Fitr')).not.toBeNull();
+  });
+
+  it('a Holiday deleted while its form was open stays deleted, even beside an identical twin (plan 209w edge case)', async () => {
+    await clickTab('Holidays');
+    // Two rows sharing name and start, differing only in their end date, so
+    // the edited row's own Delete button removes that row, not its twin.
+    useAppStore.getState().updateRecord(useAppStore.getState().state.activeDepartmentId!, (r) => ({
+      ...r,
+      department: {
+        ...r.department,
+        holidays: [
+          ...r.department.holidays,
+          { name: 'Department Day', from: '2026-07-01', to: '2026-07-03' },
+          { name: 'Department Day', from: '2026-07-01', to: '2026-07-05' },
+        ],
+      },
+    }));
+    const rows = await screen.findAllByRole('row', { name: /Department Day/ });
+    expect(rows).toHaveLength(2);
+
+    // Edit the first (extending it to 4 July), then delete that same row.
+    fireEvent.click(within(rows[0]!).getByRole('button', { name: 'Edit' }));
+    fireEvent.change(screen.getByLabelText('To'), { target: { value: '2026-07-04' } });
+    fireEvent.click(within(rows[0]!).getByRole('button', { name: 'Delete' }));
+    await waitFor(() => expect(storedRecord().department.holidays).toHaveLength(5));
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+    // The save found the row gone: the twin is not edited in its place.
+    await waitFor(() => expect(storedRecord().department.holidays.filter((h) => h.name === 'Department Day')).toEqual([
+      { name: 'Department Day', from: '2026-07-01', to: '2026-07-05' },
+    ]));
   });
 });

@@ -97,7 +97,11 @@ export function publish(m: MonthRecord, now: string, note?: string, kindOverride
     changes: last ? diffCalls(last.calls, calls, 'assign', kindOverrides) : [],
     ...(note ? { note } : {}),
   };
-  return { ...m, draft: calls, pinned: [], revisions: [...m.revisions, revision] };
+  // The pending kinds described this publication's changes: they are spent,
+  // and the key leaves the JSON (plan 206y step 13).
+  const published = { ...m };
+  delete published.pendingKinds;
+  return { ...published, draft: calls, pinned: [], revisions: [...m.revisions, revision] };
 }
 
 /**

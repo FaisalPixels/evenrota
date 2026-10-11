@@ -10,7 +10,7 @@ import { getEngine } from '../../engine/client';
 import { monthTitle, shiftMonth } from '../inputs/months';
 import { isPublished, latestCalls, monthInput, revisionLabel } from '../../state/selectors';
 import { useActiveDepartmentId, useActiveRecord, useAppStore } from '../../state/store';
-import { rotaMetrics, type RotaMetrics } from './metrics';
+import { rotaMetrics, liveSlotCalls, type RotaMetrics } from './metrics';
 
 /** The real side's validation: loading on arrival, then ready or failed. */
 type RealState = 'loading' | 'ready' | 'error';
@@ -80,7 +80,7 @@ export default function CompareScreen({ month }: { month: MonthKey }) {
       setRealState('loading');
       return;
     }
-    const calls = latestCalls(record.months[month]);
+    const calls = liveSlotCalls(record.department, latestCalls(record.months[month]));
     const epoch = ++realEpoch.current;
     setRealResult(null);
     setRealState('loading');
@@ -160,7 +160,7 @@ export default function CompareScreen({ month }: { month: MonthKey }) {
     });
   }
 
-  const realCalls = eligible ? latestCalls(monthRecord) : [];
+  const realCalls = eligible ? liveSlotCalls(record.department, latestCalls(monthRecord)) : [];
   const realMetrics = realResult ? rotaMetrics(record.department, realResult, realCalls) : null;
   const engineMetrics = engineRun ? rotaMetrics(record.department, engineRun.result, engineRun.calls) : null;
 

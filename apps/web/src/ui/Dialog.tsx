@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useLayoutEffect, useId, useRef } from 'react';
 import type { ReactNode } from 'react';
 
 export interface DialogProps {
@@ -8,9 +8,16 @@ export interface DialogProps {
   className?: string;
 }
 
-/** Wraps the native <dialog> element as a controlled modal. */
+/**
+ * Wraps the native <dialog> element as a controlled modal. The dialog is
+ * labelled by its heading (plan 206y step 10): after every render, the first
+ * heading inside gets the dialog's id and aria-labelledby points at it, so
+ * screen readers announce the title. A dialog whose content has no heading
+ * yet claims no label, rather than a dangling reference.
+ */
 export function Dialog({ open, onClose, children, className = '' }: DialogProps) {
   const ref = useRef<HTMLDialogElement>(null);
+  const headingId = useId();
 
   useEffect(() => {
     const el = ref.current;
@@ -18,6 +25,18 @@ export function Dialog({ open, onClose, children, className = '' }: DialogProps)
     if (open && !el.open) el.showModal();
     if (!open && el.open) el.close();
   }, [open]);
+
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const heading = el.querySelector('h2, h3, h4');
+    if (!heading) {
+      el.removeAttribute('aria-labelledby');
+      return;
+    }
+    heading.id = headingId;
+    el.setAttribute('aria-labelledby', headingId);
+  });
 
   return (
     <dialog

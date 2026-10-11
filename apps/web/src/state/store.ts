@@ -90,7 +90,8 @@ function checkStorage() {
 
 function saveFailed() {
   // Never lock the Scheduler out over a failed save: keep the app usable so they can download a backup.
-  useAppStore.setState({ saveError: t('state.saveFailed') });
+  // The failure also ends the "Saving…" state — no save is coming any more (plan 206y step 3).
+  useAppStore.setState({ saveError: t('state.saveFailed'), pendingSave: false });
 }
 
 function saveSucceeded() {

@@ -15,6 +15,8 @@ import type { DepartmentRecord, UnitLabel } from '../../state/types';
 import { departmentWithoutDoctor } from './departmentWithoutDoctor';
 import { ALL_WEEKDAYS, unitLabel } from './labels';
 import { lastDaysBefore, setHistoryForDates } from './openingBalance';
+// apply.ts imports only types from this module, so this is no runtime cycle.
+import { unitNameKey } from '../import-doctors/apply';
 
 export interface OpDeps {
   /** A new, unique id (the web passes crypto.randomUUID). */
@@ -106,10 +108,15 @@ export function reapplyPreset(record: DepartmentRecord, _input: Record<string, n
 
 // ── Units, consultants and residents ─────────────────────────────────────
 
-/** Adds a Unit named after the department's unit word and its position: "Unit 3". */
+/** Adds a Unit named after the department's unit word, with the lowest free number: "Unit 3". */
 export function addUnit(record: DepartmentRecord, _input: Record<string, never>, deps: OpDeps): DepartmentRecord {
   const unitWord = unitLabel(record);
-  return withDepartment(record, (d) => ({ ...d, units: [...d.units, { id: deps.newId(), name: `${unitWord} ${d.units.length + 1}` }] }));
+  // The lowest "Unit N" not taken, by the §46 name key, so a deletion's
+  // number is reused instead of repeated (plan 206y step 7).
+  const taken = new Set(record.department.units.map((u) => unitNameKey(u.name)));
+  let n = 1;
+  while (taken.has(unitNameKey(`${unitWord} ${n}`))) n++;
+  return withDepartment(record, (d) => ({ ...d, units: [...d.units, { id: deps.newId(), name: `${unitWord} ${n}` }] }));
 }
 
 export function renameUnit(record: DepartmentRecord, input: { unitId: Id; name: string }, _deps: OpDeps): DepartmentRecord {
@@ -216,7 +223,16 @@ export function doctorFromForm(input: DoctorFormInput, deps: OpDeps): DoctorForm
     phone: input.phone.trim() || undefined,
     activeFrom: input.activeFrom || undefined,
     activeTo: input.activeTo || undefined,
-    ...(resident && input.trainingLevel ? { trainingLevel: Number(input.trainingLevel) } : resident ? { trainingLevel: undefined } : {}),
+    ...(resident
+      ? input.trainingLevel
+        ? { trainingLevel: Number(input.trainingLevel) }
+        : { trainingLevel: undefined }
+      : // A doctor saved as a non-resident drops the Training Level they had
+        // as a resident: undefined leaves the JSON (plan 206y step 5). A
+        // non-resident who never had the key does not gain it.
+        initial?.trainingLevel !== undefined
+        ? { trainingLevel: undefined }
+        : {}),
     // Written unconditionally so emptied sessions/exception override the initial spread.
     sessions: Object.keys(cleanSessions).length ? cleanSessions : undefined,
     exception: Object.keys(exception).length ? exception : undefined,
@@ -351,18 +367,34 @@ export function upsertSlot(record: DepartmentRecord, input: { slot: Slot }, _dep
   }));
 }
 
-/** Removes a Slot and strips it from every doctor's Exception "never fills" list. */
+/**
+ * Removes a Slot and cleans up after it (plan 206y step 4): the Slot goes,
+ * every doctor's Exception "never fills" list loses it, and every month's
+ * working Draft and Pins lose its Calls. Published `revisions` and the
+ * Opening-Balance `history` are never rewritten — they are the record; the
+ * readers tolerate their now-dangling Calls (ignored by the engine, "Removed
+ * Slot" in the history views).
+ */
 export function removeSlot(record: DepartmentRecord, input: { slotId: Id }, _deps: OpDeps): DepartmentRecord {
   const id = input.slotId;
-  return withDepartment(record, (d) => ({
-    ...d,
-    slots: d.slots.filter((s) => s.id !== id),
-    doctors: d.doctors.map((doc) =>
-      doc.exception?.excludedSlotIds?.includes(id)
-        ? { ...doc, exception: { ...doc.exception, excludedSlotIds: doc.exception.excludedSlotIds.filter((s) => s !== id) } }
-        : doc,
-    ),
-  }));
+  const months = Object.fromEntries(
+    Object.entries(record.months).map(([key, m]) => [
+      key,
+      { ...m, draft: m.draft.filter((call) => call.slotId !== id), pinned: m.pinned.filter((call) => call.slotId !== id) },
+    ]),
+  );
+  return {
+    ...withDepartment(record, (d) => ({
+      ...d,
+      slots: d.slots.filter((s) => s.id !== id),
+      doctors: d.doctors.map((doc) =>
+        doc.exception?.excludedSlotIds?.includes(id)
+          ? { ...doc, exception: { ...doc.exception, excludedSlotIds: doc.exception.excludedSlotIds.filter((s) => s !== id) } }
+          : doc,
+      ),
+    })),
+    months,
+  };
 }
 
 export interface HoursDraft {
@@ -397,12 +429,18 @@ export interface SlotFormInput {
 export type SlotFormResult =
   | { ok: true; slot: Slot }
   | { ok: false; error: 'nameRequired' | 'nameTaken' | 'gradesRequired' }
-  | { ok: false; error: 'hours'; badHours: Record<'weekday' | 'weekend' | 'holiday', boolean> };
+  | { ok: false; error: 'hours'; badHours: Record<'weekday' | 'weekend' | 'holiday', boolean> }
+  | { ok: false; error: 'times'; badTimes: Record<'weekday' | 'weekend' | 'holiday', boolean> };
+
+/** A start time as the engine reads it: HH:MM, 00–23 hours and 00–59 minutes. */
+export function validTime(start: string): boolean {
+  return /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(start);
+}
 
 /**
- * The Slot form's save: a unique, trimmed name, at least one Grade, positive
- * hours for every group shown, and only the optional keys that differ from
- * their defaults.
+ * The Slot form's save: a unique, trimmed name, at least one Grade, real
+ * HH:MM start times for the groups shown, positive hours for every group
+ * shown, and only the optional keys that differ from their defaults.
  */
 export function slotFromForm(input: SlotFormInput, deps: OpDeps): SlotFormResult {
   const { initial } = input;
@@ -412,6 +450,15 @@ export function slotFromForm(input: SlotFormInput, deps: OpDeps): SlotFormResult
     return { ok: false, error: 'nameTaken' };
   }
   if (input.gradeIds.length === 0) return { ok: false, error: 'gradesRequired' };
+
+  // An empty start still falls back to 07:00 below; anything else must be a
+  // real HH:MM time (plan 206y step 6).
+  const badTimes: Record<'weekday' | 'weekend' | 'holiday', boolean> = {
+    weekday: input.weekdayHours.start !== '' && !validTime(input.weekdayHours.start),
+    weekend: input.weekendDifferent && input.weekendHours.start !== '' && !validTime(input.weekendHours.start),
+    holiday: input.holidayDifferent && input.holidayHours.start !== '' && !validTime(input.holidayHours.start),
+  };
+  if (badTimes.weekday || badTimes.weekend || badTimes.holiday) return { ok: false, error: 'times', badTimes };
 
   const weekdayH = Number(input.weekdayHours.hours || 0);
   const weekendH = Number(input.weekendHours.hours || 0);
@@ -456,8 +503,13 @@ export function setAcademicDayEnabled(record: DepartmentRecord, input: { on: boo
   return withDepartment(record, (d) => ({ ...d, academicDay: next }));
 }
 
-/** Changes some Academic Day fields; a field set to undefined is omitted from the JSON. */
+/**
+ * Changes some Academic Day fields; a field set to undefined is omitted from
+ * the JSON. With the Academic Day off there is nothing to patch: the same
+ * record comes back, and no partial object is fabricated (plan 206y step 8).
+ */
 export function patchAcademicDay(record: DepartmentRecord, input: { change: Partial<AcademicDay> }, _deps: OpDeps): DepartmentRecord {
+  if (!record.department.academicDay) return record;
   return withDepartment(record, (d) => ({ ...d, academicDay: { ...d.academicDay!, ...input.change } }));
 }
 
@@ -605,9 +657,11 @@ export function setOpeningTotal(
 ): DepartmentRecord {
   const { doctorId, field, raw } = input;
   const saved = record.openingTotals.find((row) => row.doctorId === doctorId);
+  const parsed = Number(raw);
   const next: OpeningTotals = {
     ...(saved ?? { doctorId, total: 0, weekend: 0, holiday: 0 }),
-    [field]: raw === '' ? 0 : Math.max(0, Number(raw)),
+    // Unreadable input is 0, never NaN: Math.max(0, NaN) is NaN (plan 206y step 1).
+    [field]: Number.isFinite(parsed) ? Math.max(0, parsed) : 0,
   };
   // A row of all zeros carries no information; drop it.
   const isEmpty = next.total === 0 && next.weekend === 0 && next.holiday === 0;

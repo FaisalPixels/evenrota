@@ -2,6 +2,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { render, waitFor } from '@testing-library/react';
 import type { Call, GenerateResult, MonthKey, ValidateInput, ValidationResult } from '@rota/engine';
 import { setEngineForTests, type EngineClient } from '../../engine/client';
+import { t } from '../../i18n';
 import { useAppStore } from '../../state/store';
 import type { MonthRecord } from '../../state/types';
 import { useRotaMonth, type RotaMonthState } from './useRotaMonth';
@@ -247,6 +248,21 @@ describe('useRotaMonth', () => {
     expect(monthRecordOf(id, MONTH).draft).toEqual([]);
   });
 
+  it('a timed-out generate shows the timeout message, not a hang, and leaves the Draft unchanged', async () => {
+    const id = await seedDepartment();
+    setEngineForTests(fakeEngine({ generate: vi.fn(async () => { throw new Error('timeout'); }) }));
+    mount();
+    const rota = () => ref.current!;
+    await waitFor(() => expect(monthRecordOf(id, MONTH)).toBeDefined());
+    await rota().generate();
+    await waitFor(() => expect(rota().generateError).toBe(t('rota.generate.timeout')));
+    expect(rota().generating).toBeNull();
+    expect(monthRecordOf(id, MONTH).draft).toEqual([]);
+    // The timed-out job frees the engine (206e's timeout with 206y's one
+    // job at a time): otherwise no month could ever generate again.
+    expect(useGenerationJobs.getState().running).toBeNull();
+  });
+
   it('every generate pushes an undo snapshot: Another version and partial regeneration can be undone', async () => {
     const id = await seedDepartment();
     const versions: Call[][] = [
@@ -331,6 +347,122 @@ describe('useRotaMonth', () => {
     expect(ref.current!.generating).toBeNull();
   });
 
+  it('Swap and Cover kinds survive a reload, and the next Revision records them; publish and Discard clear them (plan 206y step 13)', async () => {
+    const id = await seedDepartment();
+    setEngineForTests(fakeEngine());
+    // A published month whose Draft still equals the official Calls: the
+    // Swap/Cover world starts with "Make changes".
+    useAppStore.getState().updateRecord(id, (r) => ({
+      ...r,
+      months: {
+        ...r.months,
+        [MONTH]: {
+          month: MONTH,
+          draft: [call('dr-1', '2026-04-01'), call('dr-2', '2026-04-02')],
+          pinned: [],
+          revisions: [{ number: 0, publishedAt: '2026-03-31T10:00:00.000Z', calls: [call('dr-1', '2026-04-01'), call('dr-2', '2026-04-02')], changes: [] }],
+        },
+      },
+    }));
+    const first = render(<Harness month={MONTH} />);
+    await waitFor(() => expect(ref.current!.calls).toHaveLength(2));
+    ref.current!.makeChanges();
+    await waitFor(() => expect(ref.current!.editing).toBe(true));
+
+    // A Swap of the two junior cells…
+    ref.current!.commitSwap([call('dr-2', '2026-04-01'), call('dr-1', '2026-04-02')], [
+      { date: '2026-04-01', slotId: 'jr' },
+      { date: '2026-04-02', slotId: 'jr' },
+    ]);
+    await waitFor(() => expect(monthRecordOf(id, MONTH).pendingKinds).toEqual({ '2026-04-01|jr': 'swap', '2026-04-02|jr': 'swap' }));
+
+    // …a reload (the editor unmounts and remounts; the kinds come back from the record)…
+    first.unmount();
+    render(<Harness month={MONTH} />);
+    await waitFor(() => expect(ref.current!.kindOverrides.get('2026-04-01|jr')).toBe('swap'));
+
+    // …then publish, exactly as PublishDialog does: the Revision's changes are Swaps.
+    useAppStore.getState().updateRecord(id, (r) => ({
+      ...r,
+      months: { ...r.months, [MONTH]: publish(r.months[MONTH]!, '2026-04-05T10:00:00.000Z', undefined, ref.current!.kindOverrides) },
+    }));
+    ref.current!.kindOverrides.clear();
+    const revision = monthRecordOf(id, MONTH).revisions[1]!;
+    expect(revision.changes.map((c) => [c.date, c.kind])).toEqual([
+      ['2026-04-01', 'swap'],
+      ['2026-04-02', 'swap'],
+    ]);
+    expect('pendingKinds' in monthRecordOf(id, MONTH)).toBe(false);
+    expect(ref.current!.kindOverrides.size).toBe(0);
+
+    // A later Cover-kind edit persists again, and Discard changes clears it.
+    ref.current!.makeChanges();
+    await waitFor(() => expect(ref.current!.editing).toBe(true));
+    ref.current!.markCover('2026-04-01', 'jr');
+    await waitFor(() => expect(monthRecordOf(id, MONTH).pendingKinds).toEqual({ '2026-04-01|jr': 'cover' }));
+    ref.current!.discardChanges();
+    await waitFor(() => expect('pendingKinds' in monthRecordOf(id, MONTH)).toBe(false));
+  });
+
+  it('one generation job at a time: May cannot start while April runs; cancelling April frees May (plan 206y step 11)', async () => {
+    const id = await seedDepartment();
+    const MAY = '2026-05' as MonthKey;
+    const resolvers: ((r: GenerateResult) => void)[] = [];
+    const generate = vi.fn(() => new Promise<GenerateResult>((resolve) => resolvers.push(resolve)));
+    const cancel = vi.fn();
+    setEngineForTests(fakeEngine({ generate, cancel }));
+
+    const states: Partial<Record<MonthKey, RotaMonthState>> = {};
+    function TwoMonths() {
+      return (
+        <>
+          <Harness month={MONTH} />
+          <Harness month={MAY} />
+        </>
+      );
+    }
+    function Harness({ month }: { month: MonthKey }) {
+      states[month] = useRotaMonth(month);
+      return null;
+    }
+    render(<TwoMonths />);
+    await waitFor(() => expect(monthRecordOf(id, MONTH)).toBeDefined());
+    await waitFor(() => expect(monthRecordOf(id, MAY)).toBeDefined());
+    const april = () => states[MONTH]!;
+    const may = () => states[MAY]!;
+
+    // Start April and let it run.
+    const aprilRun = april().generate();
+    await waitFor(() => expect(april().generating).not.toBeNull());
+    await waitFor(() => expect(useGenerationJobs.getState().running?.month).toBe(MONTH));
+
+    // May cannot start: no engine call, no job, nothing written.
+    await may().generate();
+    expect(generate).toHaveBeenCalledTimes(1);
+    expect(may().generating).toBeNull();
+    expect(useGenerationJobs.getState().running?.month).toBe(MONTH);
+    expect(monthRecordOf(id, MAY).draft).toEqual([]);
+    expect(monthRecordOf(id, MAY).lastGeneration).toBeUndefined();
+
+    // Cancel April: only that job ends, and May can generate now.
+    april().cancel();
+    expect(cancel).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(useGenerationJobs.getState().running).toBeNull());
+    await waitFor(() => expect(april().generating).toBeNull());
+
+    const mayRun = may().generate();
+    await waitFor(() => expect(may().generating).not.toBeNull());
+    await waitFor(() => expect(resolvers.length).toBe(2));
+    resolvers[1]!(generateResult([call('dr-1', '2026-05-02')]));
+    await mayRun;
+    await waitFor(() => expect(monthRecordOf(id, MAY).draft).toEqual([call('dr-1', '2026-05-02')]));
+    // April's cancelled promise never lands anywhere.
+    expect(monthRecordOf(id, MONTH).draft).toEqual([]);
+    resolvers[0]!(generateResult([call('dr-2', '2026-04-02')]));
+    await aprilRun;
+    await waitFor(() => expect(monthRecordOf(id, MONTH).draft).toEqual([]));
+  });
+
   describe('a generate and edits made while it runs (review finding 1)', () => {
     const DISCARDED = 'The Draft changed while generating, so the result was not applied. Generate again.';
 
@@ -411,6 +543,31 @@ describe('useRotaMonth', () => {
       await waitFor(() => expect(ref.current!.calls).toEqual([call('dr-1', '2026-04-10')]));
       expect(ref.current!.generateNotice).toBeNull();
       expect(ref.current!.generating).toBeNull();
+    });
+
+    it('a result is discarded when the month\'s inputs changed while generating, with a notice saying so (plan 206y step 12)', async () => {
+      const INPUTS_CHANGED = "The month's inputs changed while generating, so the result was not applied. Generate again.";
+      const { id, release } = await seedWithPendingGenerate();
+      mount();
+      const rota = () => ref.current!;
+      await waitFor(() => expect(rota().calls).toHaveLength(1));
+
+      const running = rota().generate();
+      await waitFor(() => expect(rota().generating).not.toBeNull());
+
+      // A Leave is added on the Inputs page while the slow solve runs. The
+      // Draft and its Pins are untouched, so only the new fingerprint catches it.
+      useAppStore.getState().updateRecord(id, (r) => ({
+        ...r,
+        leaves: [{ id: 'l-1', doctorId: 'dr-1', from: '2026-04-10', to: '2026-04-12', type: 'annual' }],
+      }));
+      release([call('dr-1', '2026-04-10'), call('dr-2', '2026-04-11')]);
+      await running;
+
+      await waitFor(() => expect(rota().generating).toBeNull());
+      expect(rota().generateNotice).toBe(INPUTS_CHANGED);
+      expect(monthRecordOf(id, MONTH).draft).toEqual([call('dr-1', '2026-04-01')]);
+      expect(monthRecordOf(id, MONTH).lastGeneration).toBeUndefined();
     });
 
     it('a whole-month generate never lands on a month that was published while it ran (review finding 2)', async () => {

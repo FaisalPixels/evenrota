@@ -93,6 +93,15 @@ describe('buildPdfDefinition', () => {
     expect(signatures[0]!.stack!.map((line) => line.text)).toEqual(['Dr. A. B. Sample', 'Chairman']);
   });
 
+  it('omits the signature table when there are no signatures (206i)', () => {
+    const none = department((r) => {
+      r.exportLayout = { ...r.exportLayout, signatures: [] };
+    });
+    const def = buildPdfDefinition(buildExportModel(none, '2026-05'));
+    // Header, body, units — no empty fourth table.
+    expect(content(def)).toHaveLength(3);
+  });
+
   it('watermarks a Draft and labels the revision block instead', () => {
     const unpublished = department((r) => {
       r.months['2026-05'] = { ...emptyMonth('2026-05'), draft: [] };

@@ -15,6 +15,7 @@ import { revisionLabel } from '../../state/selectors';
 import { BreaksPanel } from './BreaksPanel';
 import { RotaGrid, type SelectedCell } from './RotaGrid';
 import { SlotPanel } from './SlotPanel';
+import { useRunningJob } from './generationJobs';
 import { useRotaMonth } from './useRotaMonth';
 
 /**
@@ -35,6 +36,10 @@ export default function RotaScreen({ month }: { month: MonthKey }) {
   const [viewingRevision, setViewingRevision] = useState<number | null>(null);
 
   const generating = rota.generating !== null;
+  // The engine solves one month at a time (plan 206y step 11): while another
+  // month generates, this month's generation actions wait.
+  const runningJob = useRunningJob();
+  const busyElsewhere = runningJob !== null && !generating;
 
   // Start the engine worker (and its WebAssembly compile) while the
   // Scheduler is looking at the page, instead of on the first request.
@@ -142,19 +147,20 @@ export default function RotaScreen({ month }: { month: MonthKey }) {
 
       {!rota.published && !viewed && (
         <div className="flex flex-wrap items-center gap-2 rounded-xl border border-line bg-surface p-2 shadow-[var(--shadow-card)]">
-          <Button onClick={askGenerate} disabled={generating} data-testid="generate" icon={<WandSparkles />}>
+          <Button onClick={askGenerate} disabled={generating || busyElsewhere} data-testid="generate" icon={<WandSparkles />}>
             {t('rota.generate')}
           </Button>
-          <Button variant="secondary" onClick={() => setRegenerateOpen(true)} disabled={generating} data-testid="regenerate" icon={<RotateCcw />}>
+          <Button variant="secondary" onClick={() => setRegenerateOpen(true)} disabled={generating || busyElsewhere} data-testid="regenerate" icon={<RotateCcw />}>
             {t('rota.regenerate')}
           </Button>
-          <Button variant="secondary" onClick={() => void rota.generate()} disabled={generating} data-testid="another-version" icon={<Sparkles />}>
+          <Button variant="secondary" onClick={() => void rota.generate()} disabled={generating || busyElsewhere} data-testid="another-version" icon={<Sparkles />}>
             {t('rota.anotherVersion')}
           </Button>
           <Button variant="ghost" onClick={rota.undo} disabled={!rota.canUndo || generating} data-testid="undo" icon={<Undo2 className="rtl:-scale-x-100" />}>
             {t('rota.undo')}
           </Button>
           {generatingIndicator}
+          {busyElsewhereNote(runningJob, month)}
         </div>
       )}
 
@@ -165,13 +171,14 @@ export default function RotaScreen({ month }: { month: MonthKey }) {
       */}
       {rota.published && rota.editing && !viewed && (
         <div className="flex flex-wrap items-center gap-2 rounded-xl border border-line bg-surface p-2 shadow-[var(--shadow-card)]">
-          <Button variant="secondary" onClick={() => setRegenerateOpen(true)} disabled={generating} data-testid="regenerate" icon={<RotateCcw />}>
+          <Button variant="secondary" onClick={() => setRegenerateOpen(true)} disabled={generating || busyElsewhere} data-testid="regenerate" icon={<RotateCcw />}>
             {t('rota.regenerate')}
           </Button>
           <Button variant="ghost" onClick={rota.undo} disabled={!rota.canUndo || generating} data-testid="undo" icon={<Undo2 className="rtl:-scale-x-100" />}>
             {t('rota.undo')}
           </Button>
           {generatingIndicator}
+          {busyElsewhereNote(runningJob, month)}
         </div>
       )}
 
@@ -305,5 +312,19 @@ export default function RotaScreen({ month }: { month: MonthKey }) {
         </div>
       </Dialog>
     </div>
+  );
+}
+
+/** A short note naming the month the engine is busy with, as a link to it (plan 206y step 11). */
+function busyElsewhereNote(running: ReturnType<typeof useRunningJob>, month: MonthKey) {
+  if (!running || running.month === month) return null;
+  return (
+    <Link
+      to={`/rota/${running.month}`}
+      data-testid="generating-elsewhere"
+      className="min-w-0 truncate rounded-lg px-2 py-1 text-xs font-medium text-muted underline decoration-dotted hover:bg-surface-2 hover:text-text"
+    >
+      {t('rota.generate.elsewhere', { month: monthTitle(running.month) })}
+    </Link>
   );
 }
