@@ -1,0 +1,218 @@
+/**
+ * Monthly-inputs edits as pure operations (plan 209w, DECISIONS §44). Every
+ * rule that changes a department's Leave, Day-off Requests, Preferences,
+ * Holidays or deadlines lives here, so the web screens and the Apple core
+ * run one implementation and write identical records: the same values, the
+ * same omitted fields and the same key order (the 206w pattern, applied to
+ * the inputs).
+ *
+ * Record operations take `(record, input, deps)` and return a result holding
+ * a new DepartmentRecord; nothing is mutated. View operations return
+ * structured data, never words — labels stay in the screens. `deps` supplies
+ * new ids, the current instant (`now`, the ISO timestamp a Day-off Request
+ * stores as `createdAt`) and today's local date, so callers (and tests)
+ * decide where those come from.
+ *
+ * `dayOffUnfillable` is the only async operation: the validator is injected,
+ * so the web passes the engine client and the Apple core passes `validateRota`
+ * over the same inputs.
+ *
+ * `requests.ts`, `holidays.ts`, `leaveBalance.ts`, `months.ts` and
+ * `monthRecord.ts` stay as the modules both sides import; this module
+ * composes them.
+ */
+import { diffDays, monthDates } from '@rota/engine';
+import type { ISODate, MonthKey } from '@rota/engine';
+import { presetLeaveEntitlements } from '../../state/factory';
+import type { DepartmentRecord, LeaveEntitlement, LeaveRecord } from '../../state/types';
+import { asciiDigits } from '../../import/names';
+import { isValidDate, rangeErrors, type RangeErrors } from '../../lib/validDates';
+import { leaveBalances, residentDoctors } from './leaveBalance';
+import type { LeaveBalanceRow } from './leaveBalance';
+
+export interface InputsOpDeps {
+  /** A new, unique id (the web passes crypto.randomUUID). */
+  newId(): string;
+  /** The current instant as an ISO timestamp (a Day-off Request's `createdAt`). */
+  now(): string;
+  /** Today on the Scheduler's own clock, as YYYY-MM-DD. */
+  today(): ISODate;
+}
+
+// ── Leave ─────────────────────────────────────────────────────────────────
+
+/** The Leave types the screens offer, in the order the type list shows. */
+export const LEAVE_TYPES = ['annual', 'eid', 'conference', 'emergency', 'sick', 'maternity', 'other'] as const;
+export type LeaveType = (typeof LEAVE_TYPES)[number];
+
+/** A Leave form draft as the screens hold it: strings for the date inputs. */
+export interface LeaveDraftInput {
+  /** The Leave being edited, or null for a new one. */
+  id: string | null;
+  doctorId: string;
+  type: string;
+  from: string;
+  to: string;
+}
+
+/** One row of the Leave list: the stored Leave plus what the row shows. */
+export interface LeaveRow {
+  id: string;
+  doctorId: string;
+  doctorName: string;
+  /** The stored type, 'other' when the record has none. */
+  type: string;
+  from: string;
+  to: string;
+  /** Calendar days from `from` to `to`; null when the dates are not real dates (rendered '—'). */
+  days: number | null;
+  /** True when either stored date is not a real calendar date: listed in every month, never reaching the engine. */
+  invalid: boolean;
+}
+
+/** The Leaves overlapping `month`, plus every stored Leave whose dates are not real dates, so it can always be found and deleted. */
+export function overlappingLeaves(record: DepartmentRecord, month: MonthKey): LeaveRow[] {
+  const dept = record.department;
+  const days = monthDates(month);
+  const monthStart = days[0]!;
+  const monthEnd = days[days.length - 1]!;
+  const validRange = (from: string, to: string) => isValidDate(from) && isValidDate(to);
+  return record.leaves
+    .filter((l) => !validRange(l.from, l.to) || (l.from <= monthEnd && l.to >= monthStart))
+    .map((l) => ({
+      id: l.id,
+      doctorId: l.doctorId,
+      doctorName: dept.doctors.find((d) => d.id === l.doctorId)?.name ?? l.doctorId,
+      type: l.type ?? 'other',
+      from: l.from,
+      to: l.to,
+      days: validRange(l.from, l.to) ? diffDays(l.from, l.to) + 1 : null,
+      invalid: !validRange(l.from, l.to),
+    }));
+}
+
+/** A fresh add-form draft: the month's own span, so a one-field save covers the whole month. */
+export function emptyLeaveDraft(doctorId: string, month: MonthKey): LeaveDraftInput {
+  const days = monthDates(month);
+  return { id: null, doctorId, type: 'annual', from: days[0]!, to: days[days.length - 1]! };
+}
+
+/** The from-field rule: `to` follows a `from` moved past it; anything else leaves `to` alone. */
+export function applyLeaveFrom(draft: LeaveDraftInput, from: string): LeaveDraftInput {
+  return { ...draft, from, to: isValidDate(from) && from > draft.to ? from : draft.to };
+}
+
+export type UpsertLeaveResult =
+  | { ok: true; record: DepartmentRecord }
+  | { ok: false; errors: RangeErrors };
+
+/**
+ * The Leave form's save: refuses the dates the screen refuses (`rangeErrors`,
+ * which the screen then shows) and a draft with no doctor chosen (empty
+ * errors — the screen shows nothing for that today); otherwise replaces the
+ * Leave with the draft's id, or appends a new one.
+ */
+export function upsertLeave(record: DepartmentRecord, input: { draft: LeaveDraftInput }, deps: InputsOpDeps): UpsertLeaveResult {
+  const { draft } = input;
+  const errors = rangeErrors(draft.from, draft.to);
+  if (!draft.doctorId || errors.from || errors.to) return { ok: false, errors };
+  const saved: LeaveRecord = {
+    id: draft.id ?? deps.newId(),
+    doctorId: draft.doctorId,
+    from: draft.from,
+    to: draft.to,
+    type: draft.type,
+  };
+  return {
+    ok: true,
+    record: {
+      ...record,
+      leaves: draft.id ? record.leaves.map((l) => (l.id === saved.id ? saved : l)) : [...record.leaves, saved],
+    },
+  };
+}
+
+/** Removes one Leave by id; the others keep their places. */
+export function removeLeave(record: DepartmentRecord, input: { id: string }, _deps: InputsOpDeps): DepartmentRecord {
+  return { ...record, leaves: record.leaves.filter((l) => l.id !== input.id) };
+}
+
+/**
+ * Balances with the draft Leave applied, so the warning reflects the save
+ * the user is about to make; [] while the draft could not save (no doctor,
+ * or the dates refuse). A warning, never a block.
+ */
+export function previewLeaveBalances(record: DepartmentRecord, draft: LeaveDraftInput): LeaveBalanceRow[] {
+  const errors = rangeErrors(draft.from, draft.to);
+  if (!draft.doctorId || errors.from || errors.to) return [];
+  const preview: DepartmentRecord = {
+    ...record,
+    leaves: [
+      ...record.leaves.filter((l) => l.id !== draft.id),
+      { id: draft.id ?? 'draft', doctorId: draft.doctorId, from: draft.from, to: draft.to, type: draft.type },
+    ],
+  };
+  return leaveBalances(preview, draft.doctorId, draft.from);
+}
+
+/** The Balances sub-view's rows: every resident's per-type balances, with names, in resident order. */
+export function balancesRows(record: DepartmentRecord, month: MonthKey): (LeaveBalanceRow & { doctor: string | undefined })[] {
+  return residentDoctors(record.department).flatMap((doc) =>
+    leaveBalances(record, doc.id, `${month}-01`).map((r) => ({ doctor: doc.name as string | undefined, ...r })),
+  );
+}
+
+/** One editable entitlement field per type ('other' is not an entitlement). */
+export interface EntitlementField {
+  type: LeaveType;
+  days: number;
+  /** The Preset's citation, or '' once the department edited the value. */
+  source: string;
+}
+
+/** The editable entitlement fields, from the record or — for a document saved before they were stored — its Preset. */
+export function entitlementsFields(record: DepartmentRecord): EntitlementField[] {
+  const entitlements = record.leaveEntitlements ?? presetLeaveEntitlements(record.presetId);
+  return LEAVE_TYPES.filter((ty) => ty !== 'other').map((ty) => {
+    const found = entitlements.find((e) => e.type === ty);
+    return { type: ty, days: found?.days ?? 0, source: found?.source ?? '' };
+  });
+}
+
+export type SetLeaveEntitlementResult =
+  | { ok: true; record: DepartmentRecord }
+  | { ok: false; reason: 'unreadable' };
+
+/**
+ * The entitlement field's commit. Empty text keeps the current value (and
+ * still reports ok, so the screen resets its draft); unreadable or negative
+ * text is refused and the record does not move; a readable value replaces
+ * the type's row (source '', "set by the department"). A value equal to the
+ * current one returns the same record, so callers skip a no-op write.
+ */
+export function setLeaveEntitlement(
+  record: DepartmentRecord,
+  input: { type: string; raw: string },
+  _deps: InputsOpDeps,
+): SetLeaveEntitlementResult {
+  const entitlements = record.leaveEntitlements ?? presetLeaveEntitlements(record.presetId);
+  const days = entitlements.find((e) => e.type === input.type)?.days ?? 0;
+  const trimmed = asciiDigits(input.raw).trim();
+  if (trimmed !== '') {
+    const parsed = Number(trimmed);
+    if (!Number.isInteger(parsed) || parsed < 0) return { ok: false, reason: 'unreadable' };
+    if (parsed !== days) {
+      const next: LeaveEntitlement = { type: input.type, days: parsed, source: '' };
+      return {
+        ok: true,
+        record: {
+          ...record,
+          leaveEntitlements: entitlements.some((e) => e.type === input.type)
+            ? entitlements.map((e) => (e.type === input.type ? next : e))
+            : [...entitlements, next],
+        },
+      };
+    }
+  }
+  return { ok: true, record };
+}
