@@ -411,7 +411,9 @@ export function buildPdfDefinition(model: ExportModel): TDocumentDefinitions {
   ];
   // The Units distribution sits below the month table, still on the one page.
   if (model.units.rows.length > 0) content.push(unitsTable(model, fontSize));
-  content.push(signatureRow(model));
+  // No signatures, no signature table: an empty table would render as a
+  // stray rule at the foot of the page (206i).
+  if (model.signatures.length > 0) content.push(signatureRow(model));
   return {
     defaultStyle: { font: FONT_FAMILY, fontSize, lineHeight: 1 },
     pageSize: 'A4',
