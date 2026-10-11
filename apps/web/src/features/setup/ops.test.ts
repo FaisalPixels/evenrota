@@ -219,6 +219,24 @@ describe('Units and doctors operations', () => {
     expect(r.department.units[0]).toEqual({ id: 'id-1', name: 'فريق ٣' });
   });
 
+  it('addUnit reuses the lowest free "Unit N" after a deletion, by unitNameKey (plan 206y step 7)', () => {
+    const deps = fakeDeps();
+    let r = generic();
+    r = addUnit(r, {}, deps);
+    r = addUnit(r, {}, deps);
+    r = addUnit(r, {}, deps);
+    expect(r.department.units.map((u) => u.name)).toEqual(['Unit 1', 'Unit 2', 'Unit 3']);
+    r = removeUnit(r, { unitId: r.department.units[1]!.id }, deps);
+    // The gap fills: not "Unit 3" again.
+    r = addUnit(r, {}, deps);
+    expect(r.department.units.map((u) => u.name)).toEqual(['Unit 1', 'Unit 3', 'Unit 2']);
+    // A differently-spelt or cased "unit 2" still takes the number (DECISIONS §46 key).
+    r = removeUnit(r, { unitId: r.department.units[2]!.id }, deps);
+    r = renameUnit(r, { unitId: r.department.units[1]!.id, name: 'UNIT  2' }, deps);
+    r = addUnit(r, {}, deps);
+    expect(r.department.units.map((u) => u.name)).toEqual(['Unit 1', 'UNIT  2', 'Unit 3']);
+  });
+
   it('gate a: removeUnit clears that Unit from its doctors, down to zero Units', () => {
     const deps = fakeDeps();
     const base = generic();

@@ -15,6 +15,8 @@ import type { DepartmentRecord, UnitLabel } from '../../state/types';
 import { departmentWithoutDoctor } from './departmentWithoutDoctor';
 import { ALL_WEEKDAYS, unitLabel } from './labels';
 import { lastDaysBefore, setHistoryForDates } from './openingBalance';
+// apply.ts imports only types from this module, so this is no runtime cycle.
+import { unitNameKey } from '../import-doctors/apply';
 
 export interface OpDeps {
   /** A new, unique id (the web passes crypto.randomUUID). */
@@ -106,10 +108,15 @@ export function reapplyPreset(record: DepartmentRecord, _input: Record<string, n
 
 // ── Units, consultants and residents ─────────────────────────────────────
 
-/** Adds a Unit named after the department's unit word and its position: "Unit 3". */
+/** Adds a Unit named after the department's unit word, with the lowest free number: "Unit 3". */
 export function addUnit(record: DepartmentRecord, _input: Record<string, never>, deps: OpDeps): DepartmentRecord {
   const unitWord = unitLabel(record);
-  return withDepartment(record, (d) => ({ ...d, units: [...d.units, { id: deps.newId(), name: `${unitWord} ${d.units.length + 1}` }] }));
+  // The lowest "Unit N" not taken, by the §46 name key, so a deletion's
+  // number is reused instead of repeated (plan 206y step 7).
+  const taken = new Set(record.department.units.map((u) => unitNameKey(u.name)));
+  let n = 1;
+  while (taken.has(unitNameKey(`${unitWord} ${n}`))) n++;
+  return withDepartment(record, (d) => ({ ...d, units: [...d.units, { id: deps.newId(), name: `${unitWord} ${n}` }] }));
 }
 
 export function renameUnit(record: DepartmentRecord, input: { unitId: Id; name: string }, _deps: OpDeps): DepartmentRecord {
