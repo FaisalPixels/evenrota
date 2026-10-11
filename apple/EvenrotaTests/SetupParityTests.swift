@@ -9,6 +9,9 @@ import Foundation
 import XCTest
 @testable import Evenrota
 
+/// A malformed parity-script literal (the test bug, never the app).
+private enum ParityScriptError: Error { case message(String) }
+
 final class SetupParityTests: XCTestCase {
 
     @MainActor func testTheSetupScriptIsByteIdenticalToTheWebsOperations() async throws {
@@ -29,7 +32,12 @@ final class SetupParityTests: XCTestCase {
         var identical = 0
         for (index, step) in steps.enumerated() {
             let op = try XCTUnwrap(step["op"] as? String)
-            state = try await apply(step, op: op, to: state, core: core)
+            do {
+                state = try await apply(step, op: op, to: state, core: core)
+            } catch {
+                XCTFail("step \(index) (\(op)): \(error)")
+                break
+            }
             let golden = Data(try XCTUnwrap(expected[index]["state"] as? String).utf8)
             XCTAssertEqual(expected[index]["op"] as? String, op)
             if state == golden {
@@ -39,6 +47,11 @@ final class SetupParityTests: XCTestCase {
                 break
             }
             XCTAssertEqual(ids.used, expected[index]["idsUsed"] as? Int, "step \(index) (\(op)): ids used")
+            // The set-up checks after every step: setupView's checkProblems
+            // must read exactly what the web's SetupChecks reads.
+            let dept = try XCTUnwrap(DepartmentSnapshot.active(in: state)?.id, "step \(index) (\(op)): no active department")
+            let problems = try await core.setupView(state, dept).checkProblems
+            XCTAssertEqual(problems, expected[index]["checks"] as? [String], "step \(index) (\(op)): setup checks")
         }
         TestResults.record("setup-parity", ["steps": steps.count, "byteIdentical": identical, "idsUsed": ids.used, "bytes": state.count])
     }
@@ -48,6 +61,8 @@ final class SetupParityTests: XCTestCase {
     @MainActor private func apply(_ step: [String: Any], op: String, to state: Data, core: SetupCore) async throws -> Data {
         let dept = DepartmentSnapshot.active(in: state)?.id ?? ""
         func string(_ key: String) throws -> String { try XCTUnwrap(step[key] as? String, "\(op): \(key)") }
+        func int(_ key: String) throws -> Int { try XCTUnwrap(step[key] as? Int, "\(op): \(key)") }
+        func bool(_ key: String) throws -> Bool { try XCTUnwrap(step[key] as? Bool, "\(op): \(key)") }
         switch op {
         case "createDepartment": return try await core.createDepartment(state, name: string("name"), presetId: string("presetId"))
         case "setDepartmentName": return try await core.setDepartmentName(state, dept, name: string("name"))
@@ -70,10 +85,90 @@ final class SetupParityTests: XCTestCase {
             case .failure: return state // the form shows its error; nothing is saved
             }
         case "importDoctors": return try await importDoctors(step, state: state, dept: dept, core: core)
+        case "addTemplateSlots": return try await core.addTemplateSlots(state, dept, templateId: string("templateId"))
+        case "saveSlot":
+            let form = try Self.slotFields(try XCTUnwrap(step["form"] as? [String: Any]))
+            switch try await core.saveSlot(state, dept, slotId: step["slotId"] as? String, form: form) {
+            case .success(let next): return next
+            case .failure: return state // the form shows its error; nothing is saved
+            }
+        case "moveSlot": return try await core.moveSlot(state, dept, index: int("index"), delta: int("delta"))
+        case "upsertSlot":
+            // The screens only reach upsertSlot through their forms; the
+            // script carries the raw Slot, sent with its keys in the script's
+            // order (JSON.parse keeps insertion order, so the order decides
+            // the state's bytes).
+            let slot = try Self.orderedSlotJSON(try XCTUnwrap(step["slot"] as? [String: Any]))
+            return try await core.call(.upsertSlot, [("state", .raw(state)), ("departmentId", .string(dept)), ("input", .object([("slot", .raw(slot))]))])
+        case "removeSlot": return try await core.removeSlot(state, dept, slotId: string("slotId"))
+        case "setAcademicDayEnabled": return try await core.setAcademicDayEnabled(state, dept, on: bool("on"))
+        case "patchAcademicDay":
+            return try await core.patchAcademicDay(state, dept, change: try Self.orderedChangeJSON(
+                try XCTUnwrap(step["change"] as? [String: Any]), order: ["weekday", "start", "end", "releasedGradeIds", "alsoReleased", "notReleased", "noCallDayBefore"]))
+        case "setAcademicGradeReleased":
+            return try await core.setAcademicGradeReleased(state, dept, gradeId: string("gradeId"), on: bool("on"))
+        case "addAcademicDoctor": return try await core.addAcademicDoctor(state, dept, list: string("list"), doctorId: string("doctorId"))
+        case "removeAcademicDoctor": return try await core.removeAcademicDoctor(state, dept, list: string("list"), doctorId: string("doctorId"))
+        case "patchRule":
+            return try await core.patchRule(state, dept, id: string("id"), change: try Self.orderedChangeJSON(
+                try XCTUnwrap(step["change"] as? [String: Any]), order: ["strength", "weight", "minDays", "hours", "preferredGapDays", "maxAverage", "windowDays", "byGrade", "byTrainingLevel", "parts", "gradeIds", "carryOver", "total", "weekend", "holiday"]))
+        case "setRuleGradeLimit":
+            return try await core.setRuleGradeLimit(state, dept, rule: string("rule"), gradeId: string("gradeId"), value: step["value"] as? Int)
+        case "setTrainingLevelLimit":
+            return try await core.setTrainingLevelLimit(state, dept, key: string("key"), value: step["value"] as? Int)
+        case "setClinicPostCallPart": return try await core.setClinicPostCallPart(state, dept, part: string("part"), on: bool("on"))
+        case "resetRulesToPreset": return try await core.resetRulesToPreset(state, dept)
+        case "ensureFirstMonth": return try await core.ensureFirstMonth(state, dept)
+        case "setFirstMonth": return try await core.setFirstMonth(state, dept, month: step["month"] as? String)
+        case "setOpeningCell": return try await core.setOpeningCell(state, dept, date: string("date"), slotId: string("slotId"), doctorId: step["doctorId"] as? String ?? "")
+        case "setOpeningTotal":
+            return try await core.setOpeningTotal(state, dept, doctorId: string("doctorId"), field: string("field"), raw: string("raw"))
+        case "setHolidayWorked":
+            return try await core.setHolidayWorked(state, dept, holidayName: string("holidayName"), doctorId: string("doctorId"), on: bool("on"))
+        case "skipOpeningBalance": return try await core.skipOpeningBalance(state, dept)
+        case "completeSetup": return try await core.completeSetup(state, dept)
+        case "seedMonth": return try Self.seedMonth(step, state: state)
         default:
             XCTFail("unknown step \(op)")
             return state
         }
+    }
+
+    /// The `seedMonth` fixture: no setup operation writes a MonthRecord, so
+    /// both runners perform the same text replacement, and the month's keys
+    /// stay in the script's fixed order on both sides.
+    private static func seedMonth(_ step: [String: Any], state: Data) throws -> Data {
+        let text = String(decoding: state, as: UTF8.self)
+        guard text.contains("\"months\":{}") else {
+            XCTFail("seedMonth: the record already has months")
+            return state
+        }
+        func callJSON(_ call: [String: Any]) throws -> String {
+            "{\"date\":\(quoted(try XCTUnwrap(call["date"] as? String))),"
+                + "\"slotId\":\(quoted(try XCTUnwrap(call["slotId"] as? String))),"
+                + "\"doctorId\":\(quoted(try XCTUnwrap(call["doctorId"] as? String)))}"
+        }
+        let calls = { (key: String) throws -> String in
+            try (step[key] as? [[String: Any]] ?? []).map(callJSON).joined(separator: ",")
+        }
+        let revisions = try (step["revisions"] as? [[String: Any]] ?? []).map { revision -> String in
+            "{\"calls\":[\(try (revision["calls"] as? [[String: Any]] ?? []).map(callJSON).joined(separator: ","))],\"changes\":[]}"
+        }.joined(separator: ",")
+        let kinds = (step["pendingKinds"] as? [String: String] ?? [:]).sorted(by: { $0.key < $1.key })
+            .map { "\(quoted($0.key)):\(quoted($0.value))" }.joined(separator: ",")
+        let month = try XCTUnwrap(step["month"] as? String)
+        let replacement = "\"months\":{\(quoted(month)):"
+            + "{\"month\":\(quoted(month)),\"draft\":[\(try calls("draft"))],\"pinned\":[\(try calls("pinned"))],"
+            + "\"revisions\":[\(revisions)],\"pendingKinds\":{\(kinds)}}}"
+        guard let range = text.range(of: "\"months\":{}") else {
+            XCTFail("seedMonth: months block not found")
+            return state
+        }
+        return Data(text.replacingCharacters(in: range, with: replacement).utf8)
+    }
+
+    private static func quoted(_ text: String) -> String {
+        String(decoding: JSONText.quoted(text), as: UTF8.self)
     }
 
     /// The import sheet's path: read, detect the columns, review with the Scheduler's edits, Confirm.
@@ -119,6 +214,95 @@ final class SetupParityTests: XCTestCase {
             if let unit = patch["unit"] as? String { rows[i] = ImportRowEdit.unit(rows[i], unit, units: units) }
         }
         return try await core.applyDoctorImport(state, dept, rows: rows)
+    }
+
+    /// A script scalar: a string, number or bool as JSONInput (null is handled by the caller).
+    static func scalarJSON(_ value: Any, key: String) throws -> JSONInput {
+        if let text = value as? String { return .string(text) }
+        if let number = value as? NSNumber {
+            if CFGetTypeID(number) == CFBooleanGetTypeID() { return .bool(number.boolValue) }
+            if number.doubleValue == Double(number.intValue) { return .int(number.intValue) }
+            return .raw(Data(String(number.doubleValue).utf8))
+        }
+        throw ParityScriptError.message("scalarJSON: \(key) is not a scalar (\(value))")
+    }
+
+    /// A patch object with its members in the script's fixed order (a spread
+    /// keeps insertion order, so the order decides the state's bytes). JSON
+    /// null members stay null: the core reads them as omitted keys.
+    static func orderedChangeJSON(_ change: [String: Any], order: [String]) throws -> JSONInput {
+        var members: [(String, JSONInput)] = []
+        for key in order {
+            guard let value = change[key] else { continue }
+            if value is NSNull { members.append((key, .null)) } else { members.append((key, try scalarJSON(value, key: key))) }
+        }
+        let extra = Set(change.keys).subtracting(order)
+        if !extra.isEmpty { throw ParityScriptError.message("orderedChangeJSON: no order for \(extra.sorted())") }
+        return .object(members)
+    }
+
+    /// A raw Slot with its keys in the script literal's order (id, name,
+    /// gradeIds, hours, then the optionals in the operation's order).
+    static func orderedSlotJSON(_ slot: [String: Any]) throws -> Data {
+        func hoursJSON(_ hours: [String: Any]) throws -> String {
+            var parts: [String] = []
+            for group in ["weekday", "weekend", "holiday"] {
+                guard let draft = hours[group] as? [String: Any] else { continue }
+                let start = try XCTUnwrap(draft["start"] as? String, "slot hours \(group)")
+                let length = draft["hours"]
+                let lengthText: String
+                if let n = length as? NSNumber, CFGetTypeID(n) != CFBooleanGetTypeID() {
+                    lengthText = n.doubleValue == Double(n.intValue) ? String(n.intValue) : String(n.doubleValue)
+                } else {
+                    throw ParityScriptError.message("orderedSlotJSON: hours.\(group).hours is not a number")
+                }
+                parts.append("\"\(group)\":{\"start\":\(quoted(start)),\"hours\":\(lengthText)}")
+            }
+            return "{\(parts.joined(separator: ","))}"
+        }
+        var out = "{"
+        out += "\"id\":\(quoted(try XCTUnwrap(slot["id"] as? String)))"
+        out += ",\"name\":\(quoted(try XCTUnwrap(slot["name"] as? String)))"
+        let gradeIds = try XCTUnwrap(slot["gradeIds"] as? [String])
+        out += ",\"gradeIds\":[\(gradeIds.map(quoted).joined(separator: ","))]"
+        out += ",\"hours\":\(try hoursJSON(try XCTUnwrap(slot["hours"] as? [String: Any])))"
+        if let weekdays = slot["weekdays"] as? [Int] {
+            out += ",\"weekdays\":[\(weekdays.map(String.init).joined(separator: ","))]"
+        }
+        if let group = slot["balanceGroup"] as? String { out += ",\"balanceGroup\":\(quoted(group))" }
+        if let block = slot["weekendBlock"] as? Bool, block { out += ",\"weekendBlock\":true" }
+        if let counts = slot["countsAsCall"] as? Bool { out += ",\"countsAsCall\":\(counts ? "true" : "false")" }
+        let known = ["id", "name", "gradeIds", "hours", "weekdays", "balanceGroup", "weekendBlock", "nightFloat", "countsAsCall"]
+        let extra = Set(slot.keys).subtracting(known)
+        if !extra.isEmpty { throw ParityScriptError.message("orderedSlotJSON: no order for \(extra.sorted())") }
+        if slot["nightFloat"] != nil { throw ParityScriptError.message("orderedSlotJSON: nightFloat not needed by the script") }
+        return Data((out + "}").utf8)
+    }
+
+    /// The Slot form's fields from the script (the web's SlotFormInput without `initial` and `otherSlots`).
+    static func slotFields(_ form: [String: Any]) throws -> SlotFormFields {
+        func hours(_ key: String) throws -> SlotFormFields.HoursDraft {
+            let draft = try XCTUnwrap(form[key] as? [String: Any], "slot form: \(key)")
+            return .init(start: draft["start"] as? String ?? "", hours: draft["hours"] as? String ?? "")
+        }
+        var f = SlotFormFields()
+        f.name = form["name"] as? String ?? ""
+        f.gradeIds = form["gradeIds"] as? [String] ?? []
+        f.weekdayHours = try hours("weekdayHours")
+        f.weekendDifferent = form["weekendDifferent"] as? Bool ?? false
+        f.weekendHours = try hours("weekendHours")
+        f.holidayDifferent = form["holidayDifferent"] as? Bool ?? false
+        f.holidayHours = try hours("holidayHours")
+        f.runsOn = form["runsOn"] as? [Int] ?? []
+        f.balanceGroup = form["balanceGroup"] as? String ?? ""
+        f.weekendBlock = form["weekendBlock"] as? Bool ?? false
+        f.nightFloat = form["nightFloat"] as? Bool ?? false
+        f.blockLength = form["blockLength"] as? String ?? ""
+        f.restDaysBefore = form["restDaysBefore"] as? String ?? ""
+        f.restDaysAfter = form["restDaysAfter"] as? String ?? ""
+        f.releasedFromDayWork = form["releasedFromDayWork"] as? Bool ?? true
+        f.countsAsCall = form["countsAsCall"] as? Bool ?? true
+        return f
     }
 
     /// The doctor form's fields from the script (the web's DoctorFormInput without `initial`).

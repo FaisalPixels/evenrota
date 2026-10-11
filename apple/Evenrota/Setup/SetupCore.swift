@@ -228,10 +228,130 @@ nonisolated struct SetupViewData: Decodable, Equatable, Sendable {
     let gradeUsers: [String: [String]]
     let currentAttachments: [String: CurrentAttachment]
     let attachmentRanges: [String]
+    /// The set-up checks, already readable (setup.ts `checkProblems`).
+    let checkProblems: [String]
+}
+
+/// The Slot form's fields as typed (the web's SlotFormInput without `initial`
+/// and `otherSlots`): strings for text inputs, "" for blank.
+nonisolated struct SlotFormFields: Equatable, Sendable {
+    struct HoursDraft: Equatable, Sendable {
+        var start = ""
+        var hours = ""
+        var json: JSONInput { .object([("start", .string(start)), ("hours", .string(hours))]) }
+    }
+
+    var name = ""
+    var gradeIds: [String] = []
+    var weekdayHours = HoursDraft()
+    var weekendDifferent = false
+    var weekendHours = HoursDraft()
+    var holidayDifferent = false
+    var holidayHours = HoursDraft()
+    var runsOn: [Int] = []
+    var balanceGroup = ""
+    var weekendBlock = false
+    var nightFloat = false
+    var blockLength = ""
+    var restDaysBefore = ""
+    var restDaysAfter = ""
+    var releasedFromDayWork = true
+    var countsAsCall = true
+
+    var members: [(String, JSONInput)] {
+        [
+            ("name", .string(name)),
+            ("gradeIds", .strings(gradeIds)),
+            ("weekdayHours", weekdayHours.json),
+            ("weekendDifferent", .bool(weekendDifferent)),
+            ("weekendHours", weekendHours.json),
+            ("holidayDifferent", .bool(holidayDifferent)),
+            ("holidayHours", holidayHours.json),
+            ("runsOn", .ints(runsOn)),
+            ("balanceGroup", .string(balanceGroup)),
+            ("weekendBlock", .bool(weekendBlock)),
+            ("nightFloat", .bool(nightFloat)),
+            ("blockLength", .string(blockLength)),
+            ("restDaysBefore", .string(restDaysBefore)),
+            ("restDaysAfter", .string(restDaysAfter)),
+            ("releasedFromDayWork", .bool(releasedFromDayWork)),
+            ("countsAsCall", .bool(countsAsCall)),
+        ]
+    }
+
+    var json: JSONInput { .object(members) }
+}
+
+/// One entry of the "Start from a template" menu (setup.ts `templateSlots`).
+nonisolated struct SlotTemplate: Decodable, Equatable, Sendable {
+    let id: String
+    let name: String
+}
+
+/// One row of the rules catalogue (setup.ts `rulesCatalog`).
+nonisolated struct RuleCatalogEntry: Decodable, Equatable, Sendable {
+    let id: String
+    let title: String
+    let description: String
+    let structural: Bool
+}
+
+/// One Call of the Opening Balance window.
+nonisolated struct OpeningCall: Decodable, Equatable, Sendable {
+    let date: String
+    let slotId: String
+    let doctorId: String
+}
+
+/// One year-to-date totals row.
+nonisolated struct OpeningTotal: Decodable, Equatable, Sendable {
+    let doctorId: String
+    let total: Double
+    let weekend: Double
+    let holiday: Double
+}
+
+/// One doctor who worked a Holiday last year.
+nonisolated struct HolidayWorked: Decodable, Equatable, Sendable {
+    let doctorId: String
+    let holidayName: String
+    let year: Int
+}
+
+/// Everything the Opening Balance step reads (setup.ts `openingBalanceView`).
+nonisolated struct OpeningBalanceView: Decodable, Equatable, Sendable {
+    struct ViewSlot: Decodable, Equatable, Sendable {
+        let id: String
+        let name: String
+        let doctorIds: [String]
+    }
+    struct ViewDoctor: Decodable, Equatable, Sendable {
+        let id: String
+        let name: String
+    }
+    let firstMonth: String?
+    let dates: [String]
+    let previousMonth: String?
+    let imported: Bool
+    let importedCalls: [OpeningCall]
+    let slots: [ViewSlot]
+    let totalsDoctors: [ViewDoctor]
+    let holidayNames: [String]
+    let carryOver: Bool
+    let trainingYearStart: String?
+    let resolved: Bool
+    let skipped: Bool
+    let cells: [OpeningCall]
+    let totals: [OpeningTotal]
+    let holidaysWorked: [HolidayWorked]
 }
 
 nonisolated enum DoctorFormError: String, Error, Equatable, Sendable {
     case nameRequired, gradeRequired
+}
+
+nonisolated enum SlotFormError: String, Error, Equatable, Sendable {
+    case nameRequired, nameTaken, gradesRequired, hours, times
 }
 
 /// The setup operations, through the core.
@@ -361,10 +481,156 @@ final class SetupCore {
         return .success(try await recordOp(.upsertDoctor, state, dept, .object([("doctor", .raw(doctor))])))
     }
 
+    // MARK: Step 4, Slots and Call Hours; the Academic Day
+
+    func addTemplateSlots(_ state: Data, _ dept: String, templateId: String) async throws -> Data {
+        try await recordOp(.addTemplateSlots, state, dept, .object([("templateId", .string(templateId))]), newIds: 2)
+    }
+
+    func moveSlot(_ state: Data, _ dept: String, index: Int, delta: Int) async throws -> Data {
+        try await recordOp(.moveSlot, state, dept, .object([("index", .int(index)), ("delta", .int(delta))]))
+    }
+
+    func removeSlot(_ state: Data, _ dept: String, slotId: String) async throws -> Data {
+        try await recordOp(.removeSlot, state, dept, .object([("slotId", .string(slotId))]))
+    }
+
+    /// The Slot form's save, as SlotsStep and SlotForm do it: slotFromForm,
+    /// then the upsert with the Slot it returned, byte for byte. A new Slot
+    /// peeks one id; a re-edit peeks none.
+    func saveSlot(_ state: Data, _ dept: String, slotId: String?, form: SlotFormFields) async throws -> Result<Data, SlotFormError> {
+        let result = try await call(.slotFromForm, [
+            ("state", .raw(state)), ("departmentId", .string(dept)),
+            ("slotId", slotId.map { .string($0) } ?? .null),
+        ] + form.members, newIds: slotId == nil ? 1 : 0)
+        guard let ok = try JSONText.member("ok", of: result), ok == Data("true".utf8),
+              let slot = try JSONText.member("slot", of: result) else {
+            let error = try JSONText.member("error", of: result).flatMap { try? JSONDecoder().decode(String.self, from: $0) }
+            return .failure(SlotFormError(rawValue: error ?? "") ?? .nameRequired)
+        }
+        return .success(try await recordOp(.upsertSlot, state, dept, .object([("slot", .raw(slot))])))
+    }
+
+    func setAcademicDayEnabled(_ state: Data, _ dept: String, on: Bool) async throws -> Data {
+        try await recordOp(.setAcademicDayEnabled, state, dept, .object([("on", .bool(on))]))
+    }
+
+    func patchAcademicDay(_ state: Data, _ dept: String, change: JSONInput) async throws -> Data {
+        try await recordOp(.patchAcademicDay, state, dept, .object([("change", change)]))
+    }
+
+    func setAcademicGradeReleased(_ state: Data, _ dept: String, gradeId: String, on: Bool) async throws -> Data {
+        try await recordOp(.setAcademicGradeReleased, state, dept, .object([("gradeId", .string(gradeId)), ("on", .bool(on))]))
+    }
+
+    func addAcademicDoctor(_ state: Data, _ dept: String, list: String, doctorId: String) async throws -> Data {
+        try await recordOp(.addAcademicDoctor, state, dept, .object([("list", .string(list)), ("doctorId", .string(doctorId))]))
+    }
+
+    func removeAcademicDoctor(_ state: Data, _ dept: String, list: String, doctorId: String) async throws -> Data {
+        try await recordOp(.removeAcademicDoctor, state, dept, .object([("list", .string(list)), ("doctorId", .string(doctorId))]))
+    }
+
+    // MARK: Step 5, Rules
+
+    func patchRule(_ state: Data, _ dept: String, id: String, change: JSONInput) async throws -> Data {
+        try await recordOp(.patchRule, state, dept, .object([("id", .string(id)), ("change", change)]))
+    }
+
+    /// A Grade's monthly limit, or nil to clear it.
+    func setRuleGradeLimit(_ state: Data, _ dept: String, rule: String, gradeId: String, value: Int?) async throws -> Data {
+        let json: JSONInput = value.map { .int($0) } ?? .null
+        return try await recordOp(.setRuleGradeLimit, state, dept, .object([("rule", .string(rule)), ("gradeId", .string(gradeId)), ("value", json)]))
+    }
+
+    /// A Training Level's monthly Call limit, or nil to clear it.
+    func setTrainingLevelLimit(_ state: Data, _ dept: String, key: String, value: Int?) async throws -> Data {
+        let json: JSONInput = value.map { .int($0) } ?? .null
+        return try await recordOp(.setTrainingLevelLimit, state, dept, .object([("key", .string(key)), ("value", json)]))
+    }
+
+    func setClinicPostCallPart(_ state: Data, _ dept: String, part: String, on: Bool) async throws -> Data {
+        try await recordOp(.setClinicPostCallPart, state, dept, .object([("part", .string(part)), ("on", .bool(on))]))
+    }
+
+    func resetRulesToPreset(_ state: Data, _ dept: String) async throws -> Data {
+        try await recordOp(.resetRulesToPreset, state, dept)
+    }
+
+    // MARK: Step 6, the Opening Balance
+
+    func ensureFirstMonth(_ state: Data, _ dept: String) async throws -> Data {
+        try await recordOp(.ensureFirstMonth, state, dept)
+    }
+
+    /// The first month, or nil to clear it (a cleared field stays cleared).
+    func setFirstMonth(_ state: Data, _ dept: String, month: String?) async throws -> Data {
+        try await recordOp(.setFirstMonth, state, dept, .object([("month", month.map { .string($0) } ?? .null)]))
+    }
+
+    /// One required Opening Balance cell; an empty doctor clears it.
+    func setOpeningCell(_ state: Data, _ dept: String, date: String, slotId: String, doctorId: String) async throws -> Data {
+        try await recordOp(.setOpeningCell, state, dept, .object([("date", .string(date)), ("slotId", .string(slotId)), ("doctorId", .string(doctorId))]))
+    }
+
+    /// One year-to-date total, as typed.
+    func setOpeningTotal(_ state: Data, _ dept: String, doctorId: String, field: String, raw: String) async throws -> Data {
+        try await recordOp(.setOpeningTotal, state, dept, .object([("doctorId", .string(doctorId)), ("field", .string(field)), ("raw", .string(raw))]))
+    }
+
+    func setHolidayWorked(_ state: Data, _ dept: String, holidayName: String, doctorId: String, on: Bool) async throws -> Data {
+        try await recordOp(.setHolidayWorked, state, dept, .object([("holidayName", .string(holidayName)), ("doctorId", .string(doctorId)), ("on", .bool(on))]))
+    }
+
+    func skipOpeningBalance(_ state: Data, _ dept: String) async throws -> Data {
+        try await recordOp(.skipOpeningBalance, state, dept)
+    }
+
+    func completeSetup(_ state: Data, _ dept: String) async throws -> Data {
+        try await recordOp(.completeSetup, state, dept)
+    }
+
     // MARK: Read-only helpers
 
     func setupView(_ state: Data, _ dept: String) async throws -> SetupViewData {
         try decode(SetupViewData.self, try await call(.setupView, [("state", .raw(state)), ("departmentId", .string(dept))]))
+    }
+
+    /// The "Start from a template" menu's entries.
+    func templateSlots() async throws -> [SlotTemplate] {
+        try decode([SlotTemplate].self, try await call(.templateSlots, []))
+    }
+
+    /// A Call Hours group's end time, from the web's own arithmetic.
+    func callHoursEnd(start: String, hours: Int) async throws -> (time: String, nextDay: Bool) {
+        struct End: Decodable { let time: String; let nextDay: Bool }
+        let end = try decode(End.self, try await call(.callHoursEnd, [("start", .string(start)), ("hours", .int(hours))]))
+        return (end.time, end.nextDay)
+    }
+
+    /// Whether the Call ends after midnight, creating a Post-call Day.
+    func createsPostCallDay(start: String, hours: Int) async throws -> Bool {
+        try decode(Bool.self, try await call(.createsPostCallDay, [("start", .string(start)), ("hours", .int(hours))]))
+    }
+
+    /// The seventeen configurable rules.
+    func rulesCatalog() async throws -> [RuleCatalogEntry] {
+        try decode([RuleCatalogEntry].self, try await call(.rulesCatalog, []))
+    }
+
+    /// A rule's Grade list after ticking or unticking one Grade, in
+    /// department order — or nil when it is exactly the resident Grades.
+    func gradeSelection(grades: [(id: String, name: String, isResident: Bool)], selected: [String]?, gradeId: String, on: Bool) async throws -> [String]? {
+        let gradesJSON = JSONInput.array(grades.map { .object([("id", .string($0.id)), ("name", .string($0.name)), ("isResident", .bool($0.isResident))]) })
+        let selectedJSON: JSONInput = selected.map { .strings($0) } ?? .null
+        return try decode([String]?.self, try await call(.gradeSelection, [
+            ("grades", gradesJSON), ("selected", selectedJSON), ("gradeId", .string(gradeId)), ("on", .bool(on)),
+        ]))
+    }
+
+    /// Everything the Opening Balance step reads.
+    func openingBalanceView(_ state: Data, _ dept: String) async throws -> OpeningBalanceView {
+        try decode(OpeningBalanceView.self, try await call(.openingBalanceView, [("state", .raw(state)), ("departmentId", .string(dept))]))
     }
 
     func currentAttachment(_ state: Data, _ dept: String, residentId: String) async throws -> Data {

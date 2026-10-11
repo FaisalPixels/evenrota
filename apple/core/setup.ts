@@ -21,12 +21,16 @@
  * apple/scripts/make-setup-goldens.mts calls these same functions in Node,
  * which is how the parity goldens prove Apple and the web write the same bytes.
  */
-import type { Department, Id, ISODate } from '@rota/engine';
+import { RULES, checkDepartment, monthOf } from '@rota/engine';
+import type { AcademicDay, Department, Grade, Id, ISODate, RuleSettings, Slot } from '@rota/engine';
 import { inheritedSummary } from '../../apps/web/src/features/setup/DoctorForm';
+import { createsPostCallDay, endTime } from '../../apps/web/src/features/setup/callHours';
 import { dateRange, thisMonthRange, thisQuarterRange } from '../../apps/web/src/features/setup/dates';
 import { UNIT_LABELS, unitLabel, unitLabelPlural } from '../../apps/web/src/features/setup/labels';
+import { lastDaysBefore, openingBalanceResolved, trainingYearStart } from '../../apps/web/src/features/setup/openingBalance';
 import * as ops from '../../apps/web/src/features/setup/ops';
-import type { DoctorFormInput, OpDeps } from '../../apps/web/src/features/setup/ops';
+import type { DoctorFormInput, OpDeps, SlotFormInput } from '../../apps/web/src/features/setup/ops';
+import { latestCalls } from '../../apps/web/src/state/selectors';
 import { applyDoctorImport, includedRows, unitNameKey } from '../../apps/web/src/features/import-doctors/apply';
 import { buildRows, detectColumns, type DetectedColumns, type ImportRow } from '../../apps/web/src/features/import-doctors/model';
 import { readPastedText, readTableFile, type Grid } from '../../apps/web/src/import/table';
@@ -114,7 +118,47 @@ const RECORD_OPS = {
   upsertResident: ops.upsertResident,
   deleteDoctor: ops.deleteDoctor,
   applyDoctorImport: (record: DepartmentRecord, input: { rows: ImportRow[] }, deps: OpDeps) => applyDoctorImport(record, input.rows, deps),
+  addTemplateSlots: ops.addTemplateSlots,
+  moveSlot: ops.moveSlot,
+  upsertSlot: ops.upsertSlot,
+  removeSlot: ops.removeSlot,
+  setAcademicDayEnabled: ops.setAcademicDayEnabled,
+  patchAcademicDay: (record: DepartmentRecord, input: { change: Partial<AcademicDay> }, deps: OpDeps) =>
+    ops.patchAcademicDay(record, { change: withoutNulls(input.change) }, deps),
+  setAcademicGradeReleased: ops.setAcademicGradeReleased,
+  addAcademicDoctor: ops.addAcademicDoctor,
+  removeAcademicDoctor: ops.removeAcademicDoctor,
+  patchRule: (record: DepartmentRecord, input: { id: keyof RuleSettings; change: Record<string, unknown> }, deps: OpDeps) =>
+    ops.patchRule(record, { id: input.id, change: withoutNulls(input.change) } as never, deps),
+  setRuleGradeLimit: (
+    record: DepartmentRecord,
+    input: { rule: 'maxCallsPerMonth' | 'maxWeekendsPerMonth'; gradeId: Id; value: number | null },
+    deps: OpDeps,
+  ) => ops.setRuleGradeLimit(record, { ...input, value: input.value ?? undefined }, deps),
+  setTrainingLevelLimit: (record: DepartmentRecord, input: { key: string; value: number | null }, deps: OpDeps) =>
+    ops.setTrainingLevelLimit(record, { ...input, value: input.value ?? undefined }, deps),
+  setClinicPostCallPart: ops.setClinicPostCallPart,
+  resetRulesToPreset: ops.resetRulesToPreset,
+  ensureFirstMonth: ops.ensureFirstMonth,
+  setFirstMonth: (record: DepartmentRecord, input: { month: string | null }, deps: OpDeps) =>
+    ops.setFirstMonth(record, { month: input.month ?? null }, deps),
+  setOpeningCell: ops.setOpeningCell,
+  setOpeningTotal: ops.setOpeningTotal,
+  setHolidayWorked: ops.setHolidayWorked,
+  skipOpeningBalance: ops.skipOpeningBalance,
+  completeSetup: ops.completeSetup,
 } as const satisfies Record<string, (record: DepartmentRecord, input: never, deps: OpDeps) => DepartmentRecord>;
+
+/**
+ * JSON has no undefined: Swift sends null for an omitted patch member, and
+ * the web reads undefined as "omit this key". Shallow: the patch members are
+ * scalars, arrays and grade maps the operations replace whole.
+ */
+function withoutNulls<T extends Record<string, unknown>>(change: T): { [K in keyof T]: Exclude<T[K], null> | undefined } {
+  return Object.fromEntries(Object.entries(change).map(([key, value]) => [key, value ?? undefined])) as {
+    [K in keyof T]: Exclude<T[K], null> | undefined;
+  };
+}
 
 export type RecordOpKind = keyof typeof RECORD_OPS;
 export const RECORD_OP_KINDS = Object.keys(RECORD_OPS) as RecordOpKind[];
@@ -139,6 +183,13 @@ export const SETUP_HELPER_KINDS = [
   'detectColumns',
   'buildRows',
   'importSummary',
+  'slotFromForm',
+  'gradeSelection',
+  'templateSlots',
+  'callHoursEnd',
+  'createsPostCallDay',
+  'rulesCatalog',
+  'openingBalanceView',
 ] as const;
 
 export type SetupHelperKind = (typeof SETUP_HELPER_KINDS)[number];
@@ -255,6 +306,42 @@ async function run(kind: SetupKind, p: Record<string, unknown>, deps: Deps): Pro
       const newUnits = new Set(included.filter((row) => row.unitName && !row.unitId).map((row) => unitNameKey(row.unitName!))).size;
       return { doctors: included.length, newUnits };
     }
+    case 'slotFromForm': {
+      // SlotForm's save: the Slot edited (null for a new one) is looked up
+      // in the department, as the web form receives it, and the unique-name
+      // check runs against the department's Slots, as SlotsStep passes them
+      // (minus the Slot edited, which the operation excludes by id anyway).
+      const { state, departmentId, slotId, ...fields } = p as unknown as StateInput & {
+        slotId: Id | null;
+      } & Omit<SlotFormInput, 'initial' | 'otherSlots'>;
+      const dept = recordOf(state, departmentId).department;
+      const initial: Slot | null | undefined = slotId === null ? null : dept.slots.find((s) => s.id === slotId);
+      if (initial === undefined) throw new Error(`There is no slot "${slotId}".`);
+      return ops.slotFromForm({ ...fields, initial, otherSlots: dept.slots }, deps);
+    }
+    case 'gradeSelection': {
+      const { grades, selected, gradeId, on } = p as unknown as { grades: Grade[]; selected: Id[] | null; gradeId: Id; on: boolean };
+      return ops.gradeSelection(grades, selected ?? undefined, gradeId, on) ?? null;
+    }
+    case 'templateSlots':
+      // The "Start from a template" menu's entries, names as the core's t() writes them (206y §18(iv)).
+      return ops.templateSlots().map(({ id, name }) => ({ id, name }));
+    case 'callHoursEnd': {
+      const { start, hours } = p as { start: string; hours: number };
+      return endTime({ start, hours });
+    }
+    case 'createsPostCallDay': {
+      const { start, hours } = p as { start: string; hours: number };
+      return createsPostCallDay({ start, hours });
+    }
+    case 'rulesCatalog':
+      // The seventeen configurable rules (RULES minus the structural rows):
+      // fairness and maxContinuousHours keep their words in the String Catalog.
+      return Object.values(RULES)
+        .filter((rule) => !rule.structural)
+        .map(({ id, title, description, structural }) => ({ id, title, description, structural }));
+    case 'openingBalanceView':
+      return openingBalanceView(p as unknown as StateInput);
   }
 }
 
@@ -279,6 +366,10 @@ function setupView({ state, departmentId }: StateInput, deps: Deps) {
       currentAttachments[doctor.id] = { consultantId: attachment.consultantId, from: attachment.from, to: attachment.to, range: dateRange(attachment.from, attachment.to) };
     }
   }
+  // The set-up checks (SetupChecks.tsx): the engine's problems with ids
+  // replaced by names, so the card needs no second call and stays in step
+  // with every autosave.
+  const names = new Map(dept.doctors.map((doc) => [doc.id, doc.name]));
   return {
     unitLabel: unitLabel(record),
     unitLabelPlural: unitLabelPlural(record),
@@ -288,5 +379,42 @@ function setupView({ state, departmentId }: StateInput, deps: Deps) {
     gradeUsers,
     currentAttachments,
     attachmentRanges: dept.attachments.map((a) => dateRange(a.from, a.to)),
+    checkProblems: checkDepartment(dept).map((problem) => ops.readable(problem, names)),
+  };
+}
+
+/**
+ * Everything OpeningBalanceStep derives from the record on every render,
+ * in one call so Swift stays out of the arithmetic: the required window,
+ * the previous month's imported Calls when they exist, each Slot's eligible
+ * doctors, the totals doctors, the holiday names, the carry-over badge, the
+ * Training Year hint, whether the step is resolved or skipped, the typed
+ * Calls on the window's dates, the saved totals and the Holidays worked.
+ */
+function openingBalanceView({ state, departmentId }: StateInput) {
+  const record = recordOf(state, departmentId);
+  const dept: Department = record.department;
+  const firstMonth = record.firstMonth ?? null;
+  const dates = firstMonth ? lastDaysBefore(firstMonth) : [];
+  const previousMonth = firstMonth && dates[0] ? monthOf(dates[0]) : null;
+  const importedMonth = previousMonth ? record.months[previousMonth] : undefined;
+  const eligible = (slotGradeIds: string[]) => dept.doctors.filter((doc) => slotGradeIds.includes(doc.gradeId)).map((doc) => doc.id);
+  const slotDoctors = new Set(dept.slots.flatMap((slot) => eligible(slot.gradeIds)));
+  return {
+    firstMonth,
+    dates,
+    previousMonth,
+    imported: importedMonth !== undefined,
+    importedCalls: importedMonth ? latestCalls(importedMonth) : [],
+    slots: dept.slots.map((slot) => ({ id: slot.id, name: slot.name, doctorIds: eligible(slot.gradeIds) })),
+    totalsDoctors: dept.doctors.filter((doc) => slotDoctors.has(doc.id)).map((doc) => ({ id: doc.id, name: doc.name })),
+    holidayNames: [...new Set(dept.holidays.map((holiday) => holiday.name))],
+    carryOver: dept.rules.fairness.carryOver,
+    trainingYearStart: firstMonth ? trainingYearStart(firstMonth, dept.trainingYearStartMonth) : null,
+    resolved: openingBalanceResolved(record),
+    skipped: record.openingBalanceSkipped,
+    cells: record.history.filter((call) => dates.includes(call.date)),
+    totals: record.openingTotals,
+    holidaysWorked: record.holidayHistory,
   };
 }

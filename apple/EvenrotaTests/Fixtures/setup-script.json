@@ -449,6 +449,783 @@
     {
       "op": "setUnitLabel",
       "unitLabel": "Subspecialty"
+    },
+    {
+      "op": "importDoctors",
+      "source": {
+        "name": "invented-dupes.csv",
+        "text": "Name,Grade\nA. Kareem,Consultant\nA Kareem,Consultant\nأحمد ١,Consultant\nأحمد ۱,Consultant\n"
+      }
+    },
+    {
+      "op": "saveDoctor",
+      "doctorId": null,
+      "form": {
+        "resident": true,
+        "name": "Test Lambda",
+        "gradeId": "junior",
+        "unitId": "",
+        "phone": "",
+        "activeFrom": "",
+        "activeTo": "",
+        "trainingLevel": "3",
+        "sessions": {
+          "orWeekdays": [],
+          "orDates": [],
+          "orCancelled": [],
+          "clinics": [],
+          "clinicDates": [],
+          "clinicCancelled": []
+        },
+        "maxCalls": "",
+        "maxWeekends": "",
+        "blockedWeekdays": [],
+        "excludedSlotIds": [],
+        "attachments": []
+      }
+    },
+    {
+      "op": "saveDoctor",
+      "doctorId": "id-21",
+      "form": {
+        "resident": false,
+        "name": "Test Lambda",
+        "gradeId": "consultant",
+        "unitId": "",
+        "phone": "",
+        "activeFrom": "",
+        "activeTo": "",
+        "trainingLevel": "",
+        "sessions": {
+          "orWeekdays": [],
+          "orDates": [],
+          "orCancelled": [],
+          "clinics": [],
+          "clinicDates": [],
+          "clinicCancelled": []
+        },
+        "maxCalls": "",
+        "maxWeekends": "",
+        "blockedWeekdays": [],
+        "excludedSlotIds": [],
+        "attachments": []
+      }
+    },
+    {
+      "op": "addUnit"
+    },
+    {
+      "op": "addUnit"
+    },
+    {
+      "op": "addUnit"
+    },
+    {
+      "op": "removeUnit",
+      "unitId": "id-23"
+    },
+    {
+      "op": "addUnit"
+    },
+    {
+      "op": "addTemplateSlots",
+      "templateId": "consultant"
+    },
+    {
+      "op": "addTemplateSlots",
+      "templateId": "senior"
+    },
+    {
+      "op": "addTemplateSlots",
+      "templateId": "junior-balanced"
+    },
+    {
+      "op": "addTemplateSlots",
+      "templateId": "night-float"
+    },
+    {
+      "op": "addTemplateSlots",
+      "templateId": "day-float"
+    },
+    {
+      "op": "saveSlot",
+      "slotId": null,
+      "form": {
+        "name": "Test Ward",
+        "gradeIds": [
+          "junior"
+        ],
+        "weekdayHours": {
+          "start": "16:00",
+          "hours": "15"
+        },
+        "weekendDifferent": true,
+        "weekendHours": {
+          "start": "07:00",
+          "hours": "24"
+        },
+        "holidayDifferent": false,
+        "holidayHours": {
+          "start": "07:00",
+          "hours": "24"
+        },
+        "runsOn": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6
+        ],
+        "balanceGroup": "junior",
+        "weekendBlock": false,
+        "nightFloat": false,
+        "blockLength": "",
+        "restDaysBefore": "0",
+        "restDaysAfter": "2",
+        "releasedFromDayWork": true,
+        "countsAsCall": true
+      }
+    },
+    {
+      "op": "saveSlot",
+      "slotId": "id-31",
+      "form": {
+        "name": "Test Ward",
+        "gradeIds": [
+          "junior"
+        ],
+        "weekdayHours": {
+          "start": "07:00",
+          "hours": "12"
+        },
+        "weekendDifferent": false,
+        "weekendHours": {
+          "start": "07:00",
+          "hours": "24"
+        },
+        "holidayDifferent": false,
+        "holidayHours": {
+          "start": "07:00",
+          "hours": "24"
+        },
+        "runsOn": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6
+        ],
+        "balanceGroup": "",
+        "weekendBlock": false,
+        "nightFloat": false,
+        "blockLength": "",
+        "restDaysBefore": "0",
+        "restDaysAfter": "2",
+        "releasedFromDayWork": true,
+        "countsAsCall": true
+      }
+    },
+    {
+      "op": "saveSlot",
+      "slotId": null,
+      "form": {
+        "name": "",
+        "gradeIds": [
+          "junior"
+        ],
+        "weekdayHours": {
+          "start": "07:00",
+          "hours": "24"
+        },
+        "weekendDifferent": false,
+        "weekendHours": {
+          "start": "07:00",
+          "hours": "24"
+        },
+        "holidayDifferent": false,
+        "holidayHours": {
+          "start": "07:00",
+          "hours": "24"
+        },
+        "runsOn": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6
+        ],
+        "balanceGroup": "",
+        "weekendBlock": false,
+        "nightFloat": false,
+        "blockLength": "",
+        "restDaysBefore": "0",
+        "restDaysAfter": "2",
+        "releasedFromDayWork": true,
+        "countsAsCall": true
+      }
+    },
+    {
+      "op": "saveSlot",
+      "slotId": null,
+      "form": {
+        "name": "Consultant",
+        "gradeIds": [
+          "junior"
+        ],
+        "weekdayHours": {
+          "start": "07:00",
+          "hours": "24"
+        },
+        "weekendDifferent": false,
+        "weekendHours": {
+          "start": "07:00",
+          "hours": "24"
+        },
+        "holidayDifferent": false,
+        "holidayHours": {
+          "start": "07:00",
+          "hours": "24"
+        },
+        "runsOn": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6
+        ],
+        "balanceGroup": "",
+        "weekendBlock": false,
+        "nightFloat": false,
+        "blockLength": "",
+        "restDaysBefore": "0",
+        "restDaysAfter": "2",
+        "releasedFromDayWork": true,
+        "countsAsCall": true
+      }
+    },
+    {
+      "op": "saveSlot",
+      "slotId": null,
+      "form": {
+        "name": "No Grades",
+        "gradeIds": [],
+        "weekdayHours": {
+          "start": "07:00",
+          "hours": "24"
+        },
+        "weekendDifferent": false,
+        "weekendHours": {
+          "start": "07:00",
+          "hours": "24"
+        },
+        "holidayDifferent": false,
+        "holidayHours": {
+          "start": "07:00",
+          "hours": "24"
+        },
+        "runsOn": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6
+        ],
+        "balanceGroup": "",
+        "weekendBlock": false,
+        "nightFloat": false,
+        "blockLength": "",
+        "restDaysBefore": "0",
+        "restDaysAfter": "2",
+        "releasedFromDayWork": true,
+        "countsAsCall": true
+      }
+    },
+    {
+      "op": "saveSlot",
+      "slotId": null,
+      "form": {
+        "name": "No Hours",
+        "gradeIds": [
+          "junior"
+        ],
+        "weekdayHours": {
+          "start": "07:00",
+          "hours": "0"
+        },
+        "weekendDifferent": false,
+        "weekendHours": {
+          "start": "07:00",
+          "hours": "24"
+        },
+        "holidayDifferent": false,
+        "holidayHours": {
+          "start": "07:00",
+          "hours": "24"
+        },
+        "runsOn": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6
+        ],
+        "balanceGroup": "",
+        "weekendBlock": false,
+        "nightFloat": false,
+        "blockLength": "",
+        "restDaysBefore": "0",
+        "restDaysAfter": "2",
+        "releasedFromDayWork": true,
+        "countsAsCall": true
+      }
+    },
+    {
+      "op": "saveSlot",
+      "slotId": null,
+      "form": {
+        "name": "Bad Time",
+        "gradeIds": [
+          "junior"
+        ],
+        "weekdayHours": {
+          "start": "25:00",
+          "hours": "12"
+        },
+        "weekendDifferent": false,
+        "weekendHours": {
+          "start": "07:00",
+          "hours": "24"
+        },
+        "holidayDifferent": false,
+        "holidayHours": {
+          "start": "07:00",
+          "hours": "24"
+        },
+        "runsOn": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6
+        ],
+        "balanceGroup": "",
+        "weekendBlock": false,
+        "nightFloat": false,
+        "blockLength": "",
+        "restDaysBefore": "0",
+        "restDaysAfter": "2",
+        "releasedFromDayWork": true,
+        "countsAsCall": true
+      }
+    },
+    {
+      "op": "saveSlot",
+      "slotId": null,
+      "form": {
+        "name": "Short Time",
+        "gradeIds": [
+          "junior"
+        ],
+        "weekdayHours": {
+          "start": "9:5",
+          "hours": "12"
+        },
+        "weekendDifferent": false,
+        "weekendHours": {
+          "start": "07:00",
+          "hours": "24"
+        },
+        "holidayDifferent": false,
+        "holidayHours": {
+          "start": "07:00",
+          "hours": "24"
+        },
+        "runsOn": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6
+        ],
+        "balanceGroup": "",
+        "weekendBlock": false,
+        "nightFloat": false,
+        "blockLength": "",
+        "restDaysBefore": "0",
+        "restDaysAfter": "2",
+        "releasedFromDayWork": true,
+        "countsAsCall": true
+      }
+    },
+    {
+      "op": "moveSlot",
+      "index": 0,
+      "delta": 1
+    },
+    {
+      "op": "moveSlot",
+      "index": 5,
+      "delta": -1
+    },
+    {
+      "op": "moveSlot",
+      "index": 0,
+      "delta": -1
+    },
+    {
+      "op": "moveSlot",
+      "index": 5,
+      "delta": 1
+    },
+    {
+      "op": "upsertSlot",
+      "slot": {
+        "id": "id-29",
+        "name": "Junior ER North",
+        "gradeIds": [
+          "junior"
+        ],
+        "hours": {
+          "weekday": {
+            "start": "16:00",
+            "hours": 15
+          },
+          "weekend": {
+            "start": "07:00",
+            "hours": 24
+          },
+          "holiday": {
+            "start": "07:00",
+            "hours": 24
+          }
+        },
+        "balanceGroup": "junior"
+      }
+    },
+    {
+      "op": "saveDoctor",
+      "doctorId": "id-12",
+      "form": {
+        "resident": false,
+        "name": "Test Epsilon",
+        "gradeId": "junior",
+        "unitId": "",
+        "phone": "",
+        "activeFrom": "",
+        "activeTo": "",
+        "trainingLevel": "",
+        "sessions": {
+          "orWeekdays": [],
+          "orDates": [],
+          "orCancelled": [],
+          "clinics": [],
+          "clinicDates": [],
+          "clinicCancelled": []
+        },
+        "maxCalls": "",
+        "maxWeekends": "",
+        "blockedWeekdays": [],
+        "excludedSlotIds": [
+          "id-26"
+        ],
+        "attachments": []
+      }
+    },
+    {
+      "op": "setFirstMonth",
+      "month": "2026-04"
+    },
+    {
+      "op": "setOpeningCell",
+      "date": "2026-03-30",
+      "slotId": "id-26",
+      "doctorId": "id-11"
+    },
+    {
+      "op": "seedMonth",
+      "month": "2026-03",
+      "draft": [
+        {
+          "date": "2026-03-30",
+          "slotId": "id-26",
+          "doctorId": "id-11"
+        }
+      ],
+      "pinned": [
+        {
+          "date": "2026-03-30",
+          "slotId": "id-26",
+          "doctorId": "id-11"
+        }
+      ],
+      "revisions": [
+        {
+          "calls": [
+            {
+              "date": "2026-03-29",
+              "slotId": "id-26",
+              "doctorId": "id-18"
+            }
+          ],
+          "changes": []
+        }
+      ],
+      "pendingKinds": {
+        "2026-03-30|id-26": "swap"
+      }
+    },
+    {
+      "op": "removeSlot",
+      "slotId": "id-26"
+    },
+    {
+      "op": "patchAcademicDay",
+      "change": {
+        "weekday": 0,
+        "start": "08:00",
+        "end": "12:00",
+        "noCallDayBefore": true
+      }
+    },
+    {
+      "op": "patchAcademicDay",
+      "change": {
+        "noCallDayBefore": false
+      }
+    },
+    {
+      "op": "setAcademicGradeReleased",
+      "gradeId": "senior",
+      "on": false
+    },
+    {
+      "op": "setAcademicGradeReleased",
+      "gradeId": "junior",
+      "on": false
+    },
+    {
+      "op": "setAcademicGradeReleased",
+      "gradeId": "senior",
+      "on": true
+    },
+    {
+      "op": "setAcademicGradeReleased",
+      "gradeId": "junior",
+      "on": true
+    },
+    {
+      "op": "addAcademicDoctor",
+      "list": "alsoReleased",
+      "doctorId": "id-8"
+    },
+    {
+      "op": "addAcademicDoctor",
+      "list": "notReleased",
+      "doctorId": "id-12"
+    },
+    {
+      "op": "removeAcademicDoctor",
+      "list": "alsoReleased",
+      "doctorId": "id-8"
+    },
+    {
+      "op": "removeAcademicDoctor",
+      "list": "notReleased",
+      "doctorId": "id-12"
+    },
+    {
+      "op": "setAcademicDayEnabled",
+      "on": false
+    },
+    {
+      "op": "patchAcademicDay",
+      "change": {
+        "weekday": 2
+      }
+    },
+    {
+      "op": "setAcademicDayEnabled",
+      "on": true
+    },
+    {
+      "op": "patchRule",
+      "id": "callGap",
+      "change": {
+        "strength": "soft"
+      }
+    },
+    {
+      "op": "patchRule",
+      "id": "callGap",
+      "change": {
+        "weight": 50
+      }
+    },
+    {
+      "op": "patchRule",
+      "id": "callGap",
+      "change": {
+        "minDays": 5
+      }
+    },
+    {
+      "op": "patchRule",
+      "id": "orDay",
+      "change": {
+        "strength": null
+      }
+    },
+    {
+      "op": "setRuleGradeLimit",
+      "rule": "maxCallsPerMonth",
+      "gradeId": "junior",
+      "value": 5
+    },
+    {
+      "op": "setRuleGradeLimit",
+      "rule": "maxCallsPerMonth",
+      "gradeId": "junior",
+      "value": null
+    },
+    {
+      "op": "setTrainingLevelLimit",
+      "key": "1",
+      "value": 8
+    },
+    {
+      "op": "setTrainingLevelLimit",
+      "key": "1",
+      "value": null
+    },
+    {
+      "op": "setClinicPostCallPart",
+      "part": "am",
+      "on": true
+    },
+    {
+      "op": "setClinicPostCallPart",
+      "part": "am",
+      "on": false
+    },
+    {
+      "op": "setClinicPostCallPart",
+      "part": "pm",
+      "on": false
+    },
+    {
+      "op": "setClinicPostCallPart",
+      "part": "pm",
+      "on": true
+    },
+    {
+      "op": "resetRulesToPreset"
+    },
+    {
+      "op": "setFirstMonth",
+      "month": null
+    },
+    {
+      "op": "ensureFirstMonth"
+    },
+    {
+      "op": "setOpeningCell",
+      "date": "2026-03-29",
+      "slotId": "id-27",
+      "doctorId": "id-16"
+    },
+    {
+      "op": "setOpeningCell",
+      "date": "2026-03-29",
+      "slotId": "id-27",
+      "doctorId": ""
+    },
+    {
+      "op": "setOpeningCell",
+      "date": "2026-03-31",
+      "slotId": "id-27",
+      "doctorId": "id-16"
+    },
+    {
+      "op": "setOpeningTotal",
+      "doctorId": "id-11",
+      "field": "total",
+      "raw": "12"
+    },
+    {
+      "op": "setOpeningTotal",
+      "doctorId": "id-11",
+      "field": "weekend",
+      "raw": ""
+    },
+    {
+      "op": "setOpeningTotal",
+      "doctorId": "id-11",
+      "field": "holiday",
+      "raw": "-3"
+    },
+    {
+      "op": "setOpeningTotal",
+      "doctorId": "id-12",
+      "field": "total",
+      "raw": "999999"
+    },
+    {
+      "op": "setOpeningTotal",
+      "doctorId": "id-12",
+      "field": "weekend",
+      "raw": "abc"
+    },
+    {
+      "op": "setOpeningTotal",
+      "doctorId": "id-11",
+      "field": "total",
+      "raw": "0"
+    },
+    {
+      "op": "setHolidayWorked",
+      "holidayName": "Eid Al-Fitr",
+      "doctorId": "id-11",
+      "on": true
+    },
+    {
+      "op": "setHolidayWorked",
+      "holidayName": "عيد الفطر",
+      "doctorId": "id-12",
+      "on": true
+    },
+    {
+      "op": "setHolidayWorked",
+      "holidayName": "Eid Al-Fitr",
+      "doctorId": "id-11",
+      "on": false
+    },
+    {
+      "op": "skipOpeningBalance"
+    },
+    {
+      "op": "setOpeningCell",
+      "date": "2026-03-30",
+      "slotId": "id-27",
+      "doctorId": "id-16"
+    },
+    {
+      "op": "completeSetup"
     }
   ]
 }

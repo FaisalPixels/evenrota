@@ -25,10 +25,11 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import ExcelJS from 'exceljs';
-import type { Doctor } from '@rota/engine';
+import { checkDepartment } from '@rota/engine';
+import type { Call, Doctor, MonthKey, Slot } from '@rota/engine';
 import { t } from '../../apps/web/src/i18n';
 import * as ops from '../../apps/web/src/features/setup/ops';
-import type { DoctorFormInput, OpDeps } from '../../apps/web/src/features/setup/ops';
+import type { DoctorFormInput, OpDeps, OpeningTotalField, SlotFormInput } from '../../apps/web/src/features/setup/ops';
 import { applyDoctorImport } from '../../apps/web/src/features/import-doctors/apply';
 import { buildRows, detectColumns, type ImportRow } from '../../apps/web/src/features/import-doctors/model';
 import { readPastedText, readTableFile, type Grid } from '../../apps/web/src/import/table';
@@ -67,7 +68,30 @@ type Step =
   | { op: 'removeUnit'; unitId: string }
   | { op: 'saveDoctor'; doctorId: string | null; form: Form }
   | { op: 'deleteDoctor'; doctorId: string }
-  | { op: 'importDoctors'; source: Source; sheet?: number; headerRow?: boolean; columns?: Partial<Record<'name' | 'grade' | 'level' | 'phone' | 'unit', number | null>>; patches?: Patch[] };
+  | { op: 'importDoctors'; source: Source; sheet?: number; headerRow?: boolean; columns?: Partial<Record<'name' | 'grade' | 'level' | 'phone' | 'unit', number | null>>; patches?: Patch[] }
+  | { op: 'addTemplateSlots'; templateId: string }
+  | { op: 'saveSlot'; slotId: string | null; form: SlotForm }
+  | { op: 'moveSlot'; index: number; delta: -1 | 1 }
+  | { op: 'upsertSlot'; slot: Slot }
+  | { op: 'removeSlot'; slotId: string }
+  | { op: 'setAcademicDayEnabled'; on: boolean }
+  | { op: 'patchAcademicDay'; change: Record<string, unknown> }
+  | { op: 'setAcademicGradeReleased'; gradeId: string; on: boolean }
+  | { op: 'addAcademicDoctor'; list: 'alsoReleased' | 'notReleased'; doctorId: string }
+  | { op: 'removeAcademicDoctor'; list: 'alsoReleased' | 'notReleased'; doctorId: string }
+  | { op: 'patchRule'; id: string; change: Record<string, unknown> }
+  | { op: 'setRuleGradeLimit'; rule: 'maxCallsPerMonth' | 'maxWeekendsPerMonth'; gradeId: string; value: number | null }
+  | { op: 'setTrainingLevelLimit'; key: string; value: number | null }
+  | { op: 'setClinicPostCallPart'; part: 'am' | 'pm'; on: boolean }
+  | { op: 'resetRulesToPreset' }
+  | { op: 'ensureFirstMonth' }
+  | { op: 'setFirstMonth'; month: string | null }
+  | { op: 'setOpeningCell'; date: string; slotId: string; doctorId: string }
+  | { op: 'setOpeningTotal'; doctorId: string; field: OpeningTotalField; raw: string }
+  | { op: 'setHolidayWorked'; holidayName: string; doctorId: string; on: boolean }
+  | { op: 'skipOpeningBalance' }
+  | { op: 'completeSetup' }
+  | { op: 'seedMonth'; month: string; draft: Call[]; pinned: Call[]; revisions: { calls: Call[]; changes: never[] }[]; pendingKinds: Record<string, 'swap' | 'cover'> };
 
 const sessions = (s: Partial<Form['sessions']> = {}): Form['sessions'] => ({
   orWeekdays: [], orDates: [], orCancelled: [], clinics: [], clinicDates: [], clinicCancelled: [], ...s,
@@ -76,6 +100,18 @@ const sessions = (s: Partial<Form['sessions']> = {}): Form['sessions'] => ({
 const form = (f: Partial<Form>): Form => ({
   resident: false, name: '', gradeId: '', unitId: '', phone: '', activeFrom: '', activeTo: '', trainingLevel: '',
   sessions: sessions(), maxCalls: '', maxWeekends: '', blockedWeekdays: [], excludedSlotIds: [], attachments: [], ...f,
+});
+
+type SlotForm = Omit<SlotFormInput, 'initial' | 'otherSlots'>;
+
+const slotHours = (start: string, hours: string) => ({ start, hours });
+
+const slotForm = (f: Partial<SlotForm>): SlotForm => ({
+  name: '', gradeIds: [], weekdayHours: slotHours('07:00', '24'),
+  weekendDifferent: false, weekendHours: slotHours('07:00', '24'),
+  holidayDifferent: false, holidayHours: slotHours('07:00', '24'),
+  runsOn: [0, 1, 2, 3, 4, 5, 6], balanceGroup: '', weekendBlock: false, nightFloat: false,
+  blockLength: '', restDaysBefore: '0', restDaysAfter: '2', releasedFromDayWork: true, countsAsCall: true, ...f,
 });
 
 /** The script: every operation steps 1–3 and the doctor import use, with invented data. */
@@ -156,6 +192,133 @@ const SCRIPT: Step[] = [
   { op: 'importDoctors', source: { paste: 'Test Iota\tAttending\nTest Kappa\tConsultant\n' }, headerRow: false, columns: { grade: 1 } },
   { op: 'reapplyPreset' },
   { op: 'setUnitLabel', unitLabel: 'Subspecialty' },
+  // The three 206y step-1 paths plan 206's script never reaches: a duplicate
+  // inside one file in both languages (the later row unticked), a resident
+  // with a Training Level re-saved as a non-resident (the key absent from
+  // the JSON), and addUnit after deleting "Unit 2" of three.
+  {
+    op: 'importDoctors',
+    source: { name: 'invented-dupes.csv', text: 'Name,Grade\nA. Kareem,Consultant\nA Kareem,Consultant\nأحمد ١,Consultant\nأحمد ۱,Consultant\n' },
+  },
+  {
+    op: 'saveDoctor', doctorId: null,
+    form: form({ resident: true, name: 'Test Lambda', gradeId: 'junior', trainingLevel: '3' }),
+  },
+  {
+    op: 'saveDoctor', doctorId: 'id-21',
+    form: form({ name: 'Test Lambda', gradeId: 'consultant' }), // was a resident: trainingLevel leaves the JSON
+  },
+  { op: 'addUnit' }, // Subspecialty 1
+  { op: 'addUnit' }, // Subspecialty 2
+  { op: 'addUnit' }, // Subspecialty 3
+  { op: 'removeUnit', unitId: 'id-23' }, // Subspecialty 2 goes
+  { op: 'addUnit' }, // Subspecialty 2 again
+  // Step 4: the template menu, all four templates and an unknown id.
+  { op: 'addTemplateSlots', templateId: 'consultant' },
+  { op: 'addTemplateSlots', templateId: 'senior' },
+  { op: 'addTemplateSlots', templateId: 'junior-balanced' },
+  { op: 'addTemplateSlots', templateId: 'night-float' },
+  { op: 'addTemplateSlots', templateId: 'day-float' }, // unknown: nothing
+  // A new Slot, then a re-edit emptying every optional key.
+  {
+    op: 'saveSlot', slotId: null,
+    form: slotForm({
+      name: 'Test Ward', gradeIds: ['junior'],
+      weekdayHours: slotHours('16:00', '15'), weekendDifferent: true, weekendHours: slotHours('07:00', '24'),
+      balanceGroup: 'junior',
+    }),
+  },
+  {
+    op: 'saveSlot', slotId: 'id-31',
+    form: slotForm({ name: 'Test Ward', gradeIds: ['junior'], weekdayHours: slotHours('07:00', '12') }),
+  },
+  // The refusals: nothing is saved.
+  { op: 'saveSlot', slotId: null, form: slotForm({ name: '', gradeIds: ['junior'] }) }, // nameRequired
+  { op: 'saveSlot', slotId: null, form: slotForm({ name: 'Consultant', gradeIds: ['junior'] }) }, // nameTaken
+  { op: 'saveSlot', slotId: null, form: slotForm({ name: 'No Grades', gradeIds: [] }) }, // gradesRequired
+  { op: 'saveSlot', slotId: null, form: slotForm({ name: 'No Hours', gradeIds: ['junior'], weekdayHours: slotHours('07:00', '0') }) }, // hours
+  { op: 'saveSlot', slotId: null, form: slotForm({ name: 'Bad Time', gradeIds: ['junior'], weekdayHours: slotHours('25:00', '12') }) }, // times
+  { op: 'saveSlot', slotId: null, form: slotForm({ name: 'Short Time', gradeIds: ['junior'], weekdayHours: slotHours('9:5', '12') }) }, // times
+  // Reordering, past both ends.
+  { op: 'moveSlot', index: 0, delta: 1 },
+  { op: 'moveSlot', index: 5, delta: -1 },
+  { op: 'moveSlot', index: 0, delta: -1 }, // past the start: nothing
+  { op: 'moveSlot', index: 5, delta: 1 }, // past the end: nothing
+  // A direct upsert: Junior ER gains a Night Float-free rename.
+  {
+    op: 'upsertSlot',
+    slot: {
+      id: 'id-29', name: 'Junior ER North', gradeIds: ['junior'],
+      hours: { weekday: { start: '16:00', hours: 15 }, weekend: { start: '07:00', hours: 24 }, holiday: { start: '07:00', hours: 24 } },
+      balanceGroup: 'junior',
+    },
+  },
+  // The Consultant Slot names an Exception, a Draft, Pins, history and a
+  // Revision: removing it must strip the working Calls and keep the record.
+  {
+    op: 'saveDoctor', doctorId: 'id-12',
+    form: form({ name: 'Test Epsilon', gradeId: 'junior', excludedSlotIds: ['id-26'] }),
+  },
+  { op: 'setFirstMonth', month: '2026-04' },
+  { op: 'setOpeningCell', date: '2026-03-30', slotId: 'id-26', doctorId: 'id-11' },
+  {
+    op: 'seedMonth', month: '2026-03',
+    draft: [{ date: '2026-03-30', slotId: 'id-26', doctorId: 'id-11' }],
+    pinned: [{ date: '2026-03-30', slotId: 'id-26', doctorId: 'id-11' }],
+    revisions: [{ calls: [{ date: '2026-03-29', slotId: 'id-26', doctorId: 'id-18' }], changes: [] }],
+    pendingKinds: { '2026-03-30|id-26': 'swap' },
+  },
+  { op: 'removeSlot', slotId: 'id-26' },
+  // The Academic Day: on, patched, Grades unticked and reticked, both doctor
+  // lists filled and emptied, off (a patch then changes nothing), on again.
+  { op: 'patchAcademicDay', change: { weekday: 0, start: '08:00', end: '12:00', noCallDayBefore: true } },
+  { op: 'patchAcademicDay', change: { noCallDayBefore: false } },
+  { op: 'setAcademicGradeReleased', gradeId: 'senior', on: false },
+  { op: 'setAcademicGradeReleased', gradeId: 'junior', on: false },
+  { op: 'setAcademicGradeReleased', gradeId: 'senior', on: true },
+  { op: 'setAcademicGradeReleased', gradeId: 'junior', on: true },
+  { op: 'addAcademicDoctor', list: 'alsoReleased', doctorId: 'id-8' },
+  { op: 'addAcademicDoctor', list: 'notReleased', doctorId: 'id-12' },
+  { op: 'removeAcademicDoctor', list: 'alsoReleased', doctorId: 'id-8' },
+  { op: 'removeAcademicDoctor', list: 'notReleased', doctorId: 'id-12' },
+  { op: 'setAcademicDayEnabled', on: false },
+  { op: 'patchAcademicDay', change: { weekday: 2 } }, // off: a no-op
+  { op: 'setAcademicDayEnabled', on: true },
+  // Step 5: a strength, a weight, a parameter and a null member; Grade and
+  // Training Level limits set and cleared; both clinic parts both ways; reset.
+  { op: 'patchRule', id: 'callGap', change: { strength: 'soft' } },
+  { op: 'patchRule', id: 'callGap', change: { weight: 50 } },
+  { op: 'patchRule', id: 'callGap', change: { minDays: 5 } },
+  { op: 'patchRule', id: 'orDay', change: { strength: null } },
+  { op: 'setRuleGradeLimit', rule: 'maxCallsPerMonth', gradeId: 'junior', value: 5 },
+  { op: 'setRuleGradeLimit', rule: 'maxCallsPerMonth', gradeId: 'junior', value: null },
+  { op: 'setTrainingLevelLimit', key: '1', value: 8 },
+  { op: 'setTrainingLevelLimit', key: '1', value: null },
+  { op: 'setClinicPostCallPart', part: 'am', on: true },
+  { op: 'setClinicPostCallPart', part: 'am', on: false },
+  { op: 'setClinicPostCallPart', part: 'pm', on: false },
+  { op: 'setClinicPostCallPart', part: 'pm', on: true },
+  { op: 'resetRulesToPreset' },
+  // Step 6: the first month cleared and defaulted, cells filled and cleared,
+  // totals as typed (blank, zero, negative, huge, unreadable), Holidays both
+  // ways, Skip (a fill un-skips it), Finish.
+  { op: 'setFirstMonth', month: null },
+  { op: 'ensureFirstMonth' },
+  { op: 'setOpeningCell', date: '2026-03-29', slotId: 'id-27', doctorId: 'id-16' },
+  { op: 'setOpeningCell', date: '2026-03-29', slotId: 'id-27', doctorId: '' },
+  { op: 'setOpeningCell', date: '2026-03-31', slotId: 'id-27', doctorId: 'id-16' },
+  { op: 'setOpeningTotal', doctorId: 'id-11', field: 'total', raw: '12' },
+  { op: 'setOpeningTotal', doctorId: 'id-11', field: 'weekend', raw: '' },
+  { op: 'setOpeningTotal', doctorId: 'id-11', field: 'holiday', raw: '-3' },
+  { op: 'setOpeningTotal', doctorId: 'id-12', field: 'total', raw: '999999' },
+  { op: 'setOpeningTotal', doctorId: 'id-12', field: 'weekend', raw: 'abc' },
+  { op: 'setOpeningTotal', doctorId: 'id-11', field: 'total', raw: '0' },
+  { op: 'setHolidayWorked', holidayName: 'Eid Al-Fitr', doctorId: 'id-11', on: true },
+  { op: 'setHolidayWorked', holidayName: 'عيد الفطر', doctorId: 'id-12', on: true },
+  { op: 'setHolidayWorked', holidayName: 'Eid Al-Fitr', doctorId: 'id-11', on: false },
+  { op: 'skipOpeningBalance' },
+  { op: 'setOpeningCell', date: '2026-03-30', slotId: 'id-27', doctorId: 'id-16' },
+  { op: 'completeSetup' },
 ];
 
 // ── Running the script through the web's operations ─────────────────────
@@ -255,16 +418,82 @@ async function apply(state: AppState, step: Step): Promise<AppState> {
       for (const patch of step.patches ?? []) rows = patchRow(rows, patch, dept);
       return updateRecord(state, (r) => applyDoctorImport(r, rows, deps));
     }
+    case 'addTemplateSlots': return updateRecord(state, (r) => ops.addTemplateSlots(r, { templateId: step.templateId as never }, deps));
+    case 'saveSlot': {
+      // SlotForm's save, then SlotsStep's upsertSlot.
+      const initial: Slot | null = step.slotId ? active(state).department.slots.find((s) => s.id === step.slotId)! : null;
+      const result = ops.slotFromForm({ ...step.form, initial, otherSlots: active(state).department.slots }, deps);
+      if (!result.ok) return state;
+      return updateRecord(state, (r) => ops.upsertSlot(r, { slot: result.slot }, deps));
+    }
+    case 'moveSlot': return updateRecord(state, (r) => ops.moveSlot(r, { index: step.index, delta: step.delta }, deps));
+    case 'upsertSlot': return updateRecord(state, (r) => ops.upsertSlot(r, { slot: step.slot }, deps));
+    case 'removeSlot': return updateRecord(state, (r) => ops.removeSlot(r, { slotId: step.slotId }, deps));
+    case 'setAcademicDayEnabled': return updateRecord(state, (r) => ops.setAcademicDayEnabled(r, { on: step.on }, deps));
+    case 'patchAcademicDay': return updateRecord(state, (r) => ops.patchAcademicDay(r, { change: withoutNulls(step.change) }, deps));
+    case 'setAcademicGradeReleased': return updateRecord(state, (r) => ops.setAcademicGradeReleased(r, { gradeId: step.gradeId, on: step.on }, deps));
+    case 'addAcademicDoctor': return updateRecord(state, (r) => ops.addAcademicDoctor(r, { list: step.list, doctorId: step.doctorId }, deps));
+    case 'removeAcademicDoctor': return updateRecord(state, (r) => ops.removeAcademicDoctor(r, { list: step.list, doctorId: step.doctorId }, deps));
+    case 'patchRule': return updateRecord(state, (r) => ops.patchRule(r, { id: step.id, change: withoutNulls(step.change) } as never, deps));
+    case 'setRuleGradeLimit':
+      return updateRecord(state, (r) => ops.setRuleGradeLimit(r, { rule: step.rule, gradeId: step.gradeId, value: step.value ?? undefined }, deps));
+    case 'setTrainingLevelLimit':
+      return updateRecord(state, (r) => ops.setTrainingLevelLimit(r, { key: step.key, value: step.value ?? undefined }, deps));
+    case 'setClinicPostCallPart': return updateRecord(state, (r) => ops.setClinicPostCallPart(r, { part: step.part, on: step.on }, deps));
+    case 'resetRulesToPreset': return updateRecord(state, (r) => ops.resetRulesToPreset(r, {}, deps));
+    case 'ensureFirstMonth': return updateRecord(state, (r) => ops.ensureFirstMonth(r, {}, deps));
+    case 'setFirstMonth': return updateRecord(state, (r) => ops.setFirstMonth(r, { month: step.month as MonthKey | null }, deps));
+    case 'setOpeningCell':
+      return updateRecord(state, (r) => ops.setOpeningCell(r, { date: step.date as never, slotId: step.slotId, doctorId: step.doctorId }, deps));
+    case 'setOpeningTotal':
+      return updateRecord(state, (r) => ops.setOpeningTotal(r, { doctorId: step.doctorId, field: step.field, raw: step.raw }, deps));
+    case 'setHolidayWorked':
+      return updateRecord(state, (r) => ops.setHolidayWorked(r, { holidayName: step.holidayName, doctorId: step.doctorId, on: step.on }, deps));
+    case 'skipOpeningBalance': return updateRecord(state, (r) => ops.skipOpeningBalance(r, {}, deps));
+    case 'completeSetup': return updateRecord(state, (r) => ops.completeSetup(r, {}, deps));
+    case 'seedMonth': {
+      // Test-only fixture: no setup operation writes a MonthRecord, so the
+      // removeSlot step's month is seeded here as literal JSON, key by key in
+      // a fixed order. The Swift runner performs the same text replacement,
+      // so both sides hold the same bytes before removeSlot runs.
+      const text = JSON.stringify(state);
+      if (!text.includes('"months":{}')) throw new Error('seedMonth: the record already has months.');
+      const month = JSON.stringify({ month: step.month, draft: step.draft, pinned: step.pinned, revisions: step.revisions, pendingKinds: step.pendingKinds });
+      return JSON.parse(text.replace('"months":{}', `"months":{${JSON.stringify(step.month)}:${month}}`)) as AppState;
+    }
   }
+}
+
+/**
+ * JSON has no undefined: the Swift side sends null for an omitted patch
+ * member, and the core reads it as omitted (apple/core/setup.ts
+ * `withoutNulls`). The script replays the core's input path, so it applies
+ * the same translation before calling the operation.
+ */
+function withoutNulls(change: Record<string, unknown>): Record<string, unknown> {
+  return Object.fromEntries(Object.entries(change).map(([key, value]) => [key, value ?? undefined]));
+}
+
+/** The set-up checks for the state after a step: SetupChecks, in the core. */
+function checks(state: AppState): string[] {
+  const record = state.departments.find((r) => r.department.id === state.activeDepartmentId)!;
+  const names = new Map(record.department.doctors.map((doc) => [doc.id, doc.name]));
+  return checkDepartment(record.department).map((problem) => ops.readable(problem, names));
 }
 
 async function goldens(): Promise<Map<string, string>> {
   counter = 0;
   let state = emptyState();
-  const steps: { op: string; idsUsed: number; state: string }[] = [];
+  const steps: { op: string; idsUsed: number; state: string; checks: string[] }[] = [];
   for (const step of SCRIPT) {
     state = await apply(state, step);
-    steps.push({ op: step.op, idsUsed: counter, state: JSON.stringify(state) });
+    // The core (like the persisted document) holds JSON text: every request
+    // re-parses it, so a key the operations leave undefined is gone, not
+    // kept in place. Live objects would keep such a hidden key and put it
+    // back in the middle when it is re-filled (setAcademicDayEnabled off
+    // then on); the round-trip normalises the oracle to the stored form.
+    state = JSON.parse(JSON.stringify(state)) as AppState;
+    steps.push({ op: step.op, idsUsed: counter, state: JSON.stringify(state), checks: checks(state) });
   }
   return new Map([
     ['setup-script.json', JSON.stringify({ today: TODAY, steps: SCRIPT }, null, 2) + '\n'],
