@@ -779,6 +779,7 @@ export const en = {
   'publish.dialog.changesTitle': 'Changes',
   'publish.dialog.change': '{slot} on {date}: {from} → {to}',
   'publish.dialog.nobody': 'nobody',
+  'publish.removedSlot': 'Removed Slot',
   'publish.dialog.confirm': 'Publish',
   'publish.badge': 'Published · {label} · {date}',
   'publish.badge.first': 'Published · {date}',

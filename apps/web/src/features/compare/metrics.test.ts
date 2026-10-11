@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Call, Department, EmptySlot, FairnessRow, RuleBreak, ValidationResult } from '@rota/engine';
 import { defaultRuleSettings, validateRota } from '@rota/engine';
-import { rotaMetrics } from './metrics';
+import { liveSlotCalls, rotaMetrics } from './metrics';
 
 const GRADES = [
   { id: 'consultant', name: 'Consultant', isResident: false },
@@ -143,6 +143,23 @@ describe('rotaMetrics', () => {
     });
     const calls = [call('d1', '2026-04-01', 'nf'), call('d1', '2026-04-02', 'nf'), call('d1', '2026-04-14', 'ward')];
     expect(rotaMetrics(d, result(), calls).shortestGapDays).toBe(1);
+  });
+
+  it('ignores Calls whose Slot no longer exists: no crash, and they never count as gaps (plan 206y step 4)', () => {
+    const v = result({ fairness: [row({ doctorId: 'd1', total: 2 })] });
+    const calls = [
+      call('d1', '2026-04-01', 'ward'),
+      call('d1', '2026-04-02', 's-gone'), // dangling: would give a 1-day gap if it counted
+      call('d1', '2026-04-11', 'ward'),
+      call('d1', '2026-04-15', 'ward'),
+    ];
+    expect(rotaMetrics(dept(), v, calls).shortestGapDays).toBe(4);
+  });
+
+  it('liveSlotCalls drops exactly the Calls of removed Slots, keeping the rest in order', () => {
+    const calls = [call('d1', '2026-04-01', 'ward'), call('d1', '2026-04-02', 's-gone'), call('d2', '2026-04-03', 'er')];
+    expect(liveSlotCalls(dept(), calls)).toEqual([calls[0], calls[2]]);
+    expect(liveSlotCalls(dept(), [])).toEqual([]);
   });
 
   it('never lets a gap cross a month boundary', () => {

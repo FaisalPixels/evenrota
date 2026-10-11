@@ -351,18 +351,34 @@ export function upsertSlot(record: DepartmentRecord, input: { slot: Slot }, _dep
   }));
 }
 
-/** Removes a Slot and strips it from every doctor's Exception "never fills" list. */
+/**
+ * Removes a Slot and cleans up after it (plan 206y step 4): the Slot goes,
+ * every doctor's Exception "never fills" list loses it, and every month's
+ * working Draft and Pins lose its Calls. Published `revisions` and the
+ * Opening-Balance `history` are never rewritten — they are the record; the
+ * readers tolerate their now-dangling Calls (ignored by the engine, "Removed
+ * Slot" in the history views).
+ */
 export function removeSlot(record: DepartmentRecord, input: { slotId: Id }, _deps: OpDeps): DepartmentRecord {
   const id = input.slotId;
-  return withDepartment(record, (d) => ({
-    ...d,
-    slots: d.slots.filter((s) => s.id !== id),
-    doctors: d.doctors.map((doc) =>
-      doc.exception?.excludedSlotIds?.includes(id)
-        ? { ...doc, exception: { ...doc.exception, excludedSlotIds: doc.exception.excludedSlotIds.filter((s) => s !== id) } }
-        : doc,
-    ),
-  }));
+  const months = Object.fromEntries(
+    Object.entries(record.months).map(([key, m]) => [
+      key,
+      { ...m, draft: m.draft.filter((call) => call.slotId !== id), pinned: m.pinned.filter((call) => call.slotId !== id) },
+    ]),
+  );
+  return {
+    ...withDepartment(record, (d) => ({
+      ...d,
+      slots: d.slots.filter((s) => s.id !== id),
+      doctors: d.doctors.map((doc) =>
+        doc.exception?.excludedSlotIds?.includes(id)
+          ? { ...doc, exception: { ...doc.exception, excludedSlotIds: doc.exception.excludedSlotIds.filter((s) => s !== id) } }
+          : doc,
+      ),
+    })),
+    months,
+  };
 }
 
 export interface HoursDraft {

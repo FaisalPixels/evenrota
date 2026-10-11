@@ -468,6 +468,46 @@ describe('Slot operations', () => {
     expect(zero.department.doctors[0]!.exception!.excludedSlotIds).toEqual([]);
   });
 
+  it('removeSlot strips the Slot\'s Calls from every month\'s draft and pins, and never rewrites Revisions or history (plan 206y step 4)', () => {
+    const deps = fakeDeps();
+    const base = generic();
+    const revisionCalls = [
+      { date: '2026-03-02', slotId: 's-ward', doctorId: 'dr-x' },
+      { date: '2026-03-02', slotId: 's-er', doctorId: 'dr-z' },
+    ];
+    const before = frozen({
+      ...base,
+      history: [{ date: '2026-02-28', slotId: 's-ward', doctorId: 'dr-x' }],
+      department: { ...base.department, slots: [WARD, ER] },
+      months: {
+        '2026-03': {
+          month: '2026-03',
+          draft: [
+            { date: '2026-03-02', slotId: 's-ward', doctorId: 'dr-x' },
+            { date: '2026-03-02', slotId: 's-er', doctorId: 'dr-z' },
+          ],
+          pinned: [{ date: '2026-03-02', slotId: 's-ward', doctorId: 'dr-x' }],
+          revisions: [{ number: 0, publishedAt: '2026-03-01T10:00:00.000Z', calls: revisionCalls, changes: [] }],
+        },
+        '2026-04': {
+          month: '2026-04',
+          draft: [{ date: '2026-04-01', slotId: 's-ward', doctorId: 'dr-z' }],
+          pinned: [],
+          revisions: [],
+        },
+      },
+    });
+    const after = removeSlot(before, { slotId: 's-ward' }, deps);
+    expect(after.department.slots.map((s) => s.id)).toEqual(['s-er']);
+    // The working Drafts and Pins lose the Slot's Calls everywhere…
+    expect(after.months['2026-03']!.draft).toEqual([{ date: '2026-03-02', slotId: 's-er', doctorId: 'dr-z' }]);
+    expect(after.months['2026-03']!.pinned).toEqual([]);
+    expect(after.months['2026-04']!.draft).toEqual([]);
+    // …but published Revisions and the Opening-Balance history are the record: untouched, references and all.
+    expect(after.months['2026-03']!.revisions).toBe(before.months['2026-03']!.revisions);
+    expect(after.history).toBe(before.history);
+  });
+
   it('slotFromForm validates name, uniqueness, Grades and hours in that order', () => {
     const deps = fakeDeps();
     expect(slotFromForm(slotForm({ name: '  ', gradeIds: [] }), deps)).toEqual({ ok: false, error: 'nameRequired' });

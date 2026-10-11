@@ -44,6 +44,17 @@ function slotCounts(dept: Department, slotId: string): boolean {
 }
 
 /**
+ * Only the Calls whose Slot still exists (plan 206y step 4): a published
+ * Revision can still name a removed Slot — Revisions are the record — and
+ * judging those by the validator would report "inactive" breaks for a Slot
+ * the department deliberately removed. They are ignored instead, exactly as
+ * generation and fairness ignore them.
+ */
+export function liveSlotCalls(dept: Department, calls: Call[]): Call[] {
+  return calls.filter((c) => dept.slots.some((s) => s.id === c.slotId));
+}
+
+/**
  * The engine's Weekend Block exemption from the Call Gap (evaluate.ts
  * `pairCosts`: `sameBlock`): two Calls in the same Weekend Block Slot whose
  * dates lie in one unbroken run of weekend days are one stretch.

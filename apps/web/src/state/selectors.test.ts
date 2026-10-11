@@ -1,4 +1,5 @@
-import type { Call } from '@rota/engine';
+import type { Call, Department } from '@rota/engine';
+import { validateRota } from '@rota/engine';
 import { describe, expect, it } from 'vitest';
 import { emptyMonth, newDepartmentRecord } from './factory';
 import { isPublished, latestCalls, monthInput, revisionLabel } from './selectors';
@@ -100,5 +101,77 @@ describe('monthInput', () => {
   it('says which dates the Opening Balance totals cover: up to the day before the first month (plan 018c finding 10)', () => {
     expect(monthInput({ ...record(), firstMonth: '2026-04' }, '2026-06').openingTotalsThrough).toBe('2026-03-31');
     expect(monthInput({ ...record(), firstMonth: null }, '2026-06').openingTotalsThrough).toBeUndefined();
+  });
+});
+
+describe('readers tolerate Calls whose Slot no longer exists (plan 206y step 4)', () => {
+  /** A small department with real doctors and one Slot, so the engine can judge it. */
+  function deptWithRemovedSlot(): DepartmentRecord {
+    const r = newDepartmentRecord('Tolerance', 'generic');
+    const department: Department = {
+      ...r.department,
+      doctors: [
+        { id: 'dr-a', name: 'Doctor A', gradeId: 'junior' },
+        { id: 'dr-b', name: 'Doctor B', gradeId: 'junior' },
+      ],
+      slots: [{ id: 's-live', name: 'Live Slot', gradeIds: ['junior'], hours: { weekday: { start: '07:00', hours: 24 } } }],
+    };
+    return {
+      ...r,
+      department,
+      firstMonth: '2026-04',
+      // Opening-Balance history is never rewritten: it still names the removed Slot.
+      history: [
+        { date: '2026-03-30', slotId: 's-gone', doctorId: 'dr-a' },
+        { date: '2026-03-31', slotId: 's-live', doctorId: 'dr-b' },
+      ],
+      months: {
+        '2026-04': {
+          month: '2026-04',
+          draft: [],
+          pinned: [],
+          // A published Revision keeps the removed Slot's Calls: they are the record.
+          revisions: [
+            {
+              number: 0,
+              publishedAt: '2026-03-31T10:00:00.000Z',
+              calls: [
+                { date: '2026-04-01', slotId: 's-gone', doctorId: 'dr-a' },
+                { date: '2026-04-01', slotId: 's-live', doctorId: 'dr-b' },
+              ],
+              changes: [],
+            },
+          ],
+        },
+      },
+    };
+  }
+
+  it('monthInput still carries the dangling Calls in history, and the engine ignores them there', () => {
+    const r = deptWithRemovedSlot();
+    const input = monthInput(r, '2026-05');
+    expect(input.history?.map((c) => `${c.date}|${c.slotId}`)).toEqual(['2026-03-30|s-gone', '2026-03-31|s-live', '2026-04-01|s-gone', '2026-04-01|s-live']);
+    // Validating the same month with and without the dangling history Calls
+    // gives exactly the same result: ignored, not crashed on, not counted.
+    const without = validateRota({ ...input, history: input.history!.filter((c) => c.slotId === 's-live'), calls: [] });
+    const withDangling = validateRota({ ...input, calls: [] });
+    expect(withDangling).toEqual(without);
+  });
+
+  it('the engine reports a dangling Call among the month\'s Calls as inactive, and its fairness totals ignore it', () => {
+    const r = deptWithRemovedSlot();
+    const input = monthInput(r, '2026-04');
+    // The published Calls, as the Fairness and Compare pages read them.
+    const calls = latestCalls(r.months['2026-04']);
+    const result = validateRota({ ...input, calls });
+    // Tolerated, honestly labelled: one inactive Hard break naming the removed Slot.
+    expect(result.breaks.filter((b) => b.ruleId === 'inactive')).toHaveLength(1);
+    expect(result.breaks.filter((b) => b.ruleId === 'inactive')[0]!.slotIds).toEqual(['s-gone']);
+    // Fairness totals count only the live Slot's Calls. (bySlot may still
+    // carry the removed id, but every reader keys by the department's live
+    // Slots, so it is invisible.)
+    expect(result.fairness.find((f) => f.doctorId === 'dr-a')!.total).toBe(0);
+    expect(result.fairness.find((f) => f.doctorId === 'dr-b')!.total).toBe(1);
+    for (const row of result.fairness) expect(row.total).toBe(row.bySlot['s-live'] ?? 0);
   });
 });
