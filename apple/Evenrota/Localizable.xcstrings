@@ -2293,6 +2293,18 @@
         }
       }
     },
+    "setupDepartmentNameRequired" : {
+      "comment" : "Setup: creating a department with an empty name (the web's required field).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Name is required"
+          }
+        }
+      }
+    },
     "setupDepartmentShortName" : {
       "comment" : "Setup: short field title for the department name (the visible label keeps the full words).",
       "extractionState" : "manual",

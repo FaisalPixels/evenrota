@@ -288,6 +288,7 @@ struct NewDepartmentCard: View {
     @State private var name = ""
     @State private var presetId = "generic"
     @State private var working = false
+    @State private var nameError = false
 
     var body: some View {
         SetupCard(identifier: "section.card") {
@@ -296,7 +297,9 @@ struct NewDepartmentCard: View {
             Divider().overlay(Color("Line"))
             SetupHeading(Text(.homeNewDepartmentHeading))
             SetupHint(Text(.homeNewDepartmentHint))
-            SetupFormField(label: String(localized: .homeNewDepartmentName), text: $name, identifier: "newDepartment.name")
+            SetupFormField(label: String(localized: .homeNewDepartmentName), text: $name, identifier: "newDepartment.name",
+                           error: nameError ? String(localized: .setupDepartmentNameRequired) : nil)
+                .onChange(of: name) { nameError = false }
             SetupPicker(label: String(localized: .homeNewDepartmentPreset), selection: $presetId,
                         options: [("saudi-scfhs", SetupWords.preset("saudi-scfhs")), ("generic", SetupWords.preset("generic"))],
                         identifier: "newDepartment.preset")
@@ -307,7 +310,13 @@ struct NewDepartmentCard: View {
     @ViewBuilder private var buttons: some View {
         Button {
             let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
-            guard !trimmed.isEmpty else { return }
+            guard !trimmed.isEmpty else {
+                // The web's required field: an enabled submit with an inline
+                // error, never a disabled button (whose long label the
+                // accessibility audit flags as unclippable).
+                nameError = true
+                return
+            }
             working = true
             let core = model.core
             let preset = presetId
@@ -319,7 +328,7 @@ struct NewDepartmentCard: View {
             Text(.homeNewDepartmentCreate)
         }
         .buttonStyle(SetupButtonStyle(kind: .primary))
-        .disabled(working || name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+        .disabled(working)
         .accessibilityIdentifier("newDepartment.create")
         Button {
             working = true

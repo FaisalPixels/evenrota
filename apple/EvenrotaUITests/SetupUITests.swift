@@ -33,6 +33,10 @@ final class SetupUITests: XCTestCase {
         attachScreen(app, "setup-empty")
         try auditScreen(app)
 
+        // Creating with an empty name explains instead of disabling.
+        tapVisible(app.buttons["newDepartment.create"], in: app)
+        XCTAssertTrue(app.staticTexts["Name is required"].waitForExistence(timeout: 5), "the required-name error")
+
         tapVisible(app.buttons["newDepartment.sample"], in: app)
         XCTAssertTrue(app.staticTexts["setup.departmentName"].waitForExistence(timeout: 15), "the sample department opens setup")
         settle(app)
