@@ -35,6 +35,10 @@ DECISIONS §44: the Apple app edits departments with the web's own rules, in the
 
    **`dayOffUnfillable(record, month, request, validate)`** takes the validator as a parameter. It builds both inputs, awaits `validate` on each, and returns `newlyUnfillableSlots(before, after, request.date)`. The web passes `getEngine().validate`; the Apple core and Node pass `validateRota`. This is the only async operation.
 
+   **Two edge cases found in the 206y spot-check, fixed here with tests that fail first:**
+   - The cap is checked only before the asynchronous unfillable check. The final approval update must re-check `canApprove` against the record it is writing, so a second approval made meanwhile cannot take a doctor over the cap. Abort with the cap message.
+   - `editHolidayAt` falls back to `(name, from)` when the index no longer holds the original. If the edited row was deleted and an identical twin remains, the twin is edited. The fallback must not apply when the row was deleted: compare the list length and the rows before the index, or drop the fallback and treat a moved index as deleted. Pick the simpler one and test both cases.
+
    `requests.ts`, `holidays.ts`, `leaveBalance.ts`, `months.ts` and `monthRecord.ts` stay where they are; `ops.ts` imports them.
 3. **The components call the operations.** Pass `deps = { newId: () => crypto.randomUUID(), now: () => new Date().toISOString(), today: todayISO }`. A component keeps only its local UI state: drafts, touched flags, the "checking" set and dialogs. The labels (`typeLabel`, `kindLabel`, `monthTitle`) stay in the components. The operations return structured data and never words, except Holiday names, which are data.
 4. **Tests:**
