@@ -216,7 +216,14 @@ export function doctorFromForm(input: DoctorFormInput, deps: OpDeps): DoctorForm
     phone: input.phone.trim() || undefined,
     activeFrom: input.activeFrom || undefined,
     activeTo: input.activeTo || undefined,
-    ...(resident && input.trainingLevel ? { trainingLevel: Number(input.trainingLevel) } : resident ? { trainingLevel: undefined } : {}),
+    ...(resident
+      ? input.trainingLevel
+        ? { trainingLevel: Number(input.trainingLevel) }
+        : { trainingLevel: undefined }
+      : // A doctor saved as a non-resident drops the Training Level they had
+        // as a resident: the key must leave the JSON, and the initial spread
+        // would keep it (plan 206y step 5).
+        { trainingLevel: undefined }),
     // Written unconditionally so emptied sessions/exception override the initial spread.
     sessions: Object.keys(cleanSessions).length ? cleanSessions : undefined,
     exception: Object.keys(exception).length ? exception : undefined,

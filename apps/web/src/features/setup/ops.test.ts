@@ -383,6 +383,17 @@ describe('doctorFromForm', () => {
     expect('trainingLevel' in consultant.doctor).toBe(false);
     expect(consultant.attachments).toEqual([]);
   });
+
+  it('a doctor saved as a non-resident drops the Training Level they had as a resident: the key leaves the JSON (plan 206y step 5)', () => {
+    const deps = fakeDeps();
+    const wasResident = doctorFromForm(form({ resident: true, gradeId: 'junior', trainingLevel: '3' }), deps);
+    if (!wasResident.ok) throw new Error('expected ok');
+    expect(JSON.stringify(wasResident.doctor)).toContain('"trainingLevel":3');
+    const demoted = doctorFromForm(form({ initial: wasResident.doctor, gradeId: 'attending' }), deps);
+    if (!demoted.ok) throw new Error('expected ok');
+    expect('trainingLevel' in demoted.doctor).toBe(false);
+    expect(JSON.stringify(demoted.doctor)).toBe('{"id":"id-1","name":"Dr New","gradeId":"attending"}');
+  });
 });
 
 function slotForm(overrides: Partial<Parameters<typeof slotFromForm>[0]> = {}): Parameters<typeof slotFromForm>[0] {
