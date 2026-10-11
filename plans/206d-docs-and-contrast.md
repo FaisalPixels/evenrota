@@ -23,7 +23,7 @@
    - Replace the reference to the non-existent `features/publish/CoverDialog` with where Find cover lives (`features/rota/SlotPanel.tsx`, `useRotaMonth.ts`).
 3. **`plans/README.md`:** row 206 → "IN PROGRESS (steps 2–4 being finished)". Leave the rows the other builders own (206y, 206e, 206i) to them.
 4. **Gate d's budget:** plan 206w's ±2 kB rule was accepted as broken (DECISIONS §45), and no limit replaced it. Add to `EXECUTOR-PROMPT-P23.md` gate d: "Main chunk growth over 5 kB gzip, or any new chunk over 50 kB gzip, is a STOP to the planner; record raw and gzip sizes". Record the size today as the baseline.
-5. Append DECISIONS §50, recording steps 1 and 4. Write `plans/reports/206d.md` in the P23 format.
+5. Append DECISIONS §48, recording steps 1 and 4. Write `plans/reports/206d.md` in the P23 format.
 
 ## Done when
 

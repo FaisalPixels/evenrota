@@ -464,7 +464,7 @@ Entries 22–26 are the owner questions of brief §3.3, asked together on 2026-1
   Tests: the plan's three "Unit New" spellings make one Unit; "Unit 1"/"Unit 2" stay two; "وحدة ١"/"وحدة ۱" make one and "وحدة ٢" stays separate; "UNIT  old" matches the existing "Unit Old"; and the 206w pinned test is replaced.
 - **Affected plans:** 206x (resumed), 206 (the Apple parity goldens follow), 207 (rota-import Unit matching, to decide there).
 
-## 50. Plan 206d: the empty-Slot badge's text colour, and gate d's replacement bundle budget (planner plan)
+## 48. Plan 206d: the empty-Slot badge's text colour, and gate d's replacement bundle budget (planner plan)
 
 - **Date:** 2026-10-11
 - **Step 1 — the empty-Slot badge.** `OnCallToday`'s empty badge drew its "?" with the identity avatar's text colour (white) on `--color-hard`: 6.40:1 in light but 2.72:1 in dark, below WCAG 2.1 AA's 4.5:1. axe never saw it from two directions: no e2e rota covered "today", and — found while closing that gap — axe's color-contrast rule runs with `ignoreUnicode: true`, so text whose only content is "?" is reported as unreviewable (incomplete), never a violation.
