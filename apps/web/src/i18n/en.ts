@@ -759,6 +759,8 @@ export const en = {
   'rota.panel.rejected': 'Not applied — it would add Hard breaks:',
   'rota.panel.strictTrade': 'Applied with Strict trades:',
   'rota.panel.guardChecking': 'Checking the whole month…',
+  'rota.panel.checkError': 'The rules could not be checked. Try again.',
+  'rota.panel.retry': 'Retry',
   'rota.panel.staleDraft': 'The Draft changed while this change was being checked, so it was not applied. Choose again.',
 
   'rota.breaks.title': 'Breaks',

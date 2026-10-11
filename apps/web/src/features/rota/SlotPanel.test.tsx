@@ -269,8 +269,50 @@ describe('SlotPanel', () => {
     expect(screen.getByTestId('guard-aborted').textContent).toContain('The Draft changed while this change was being checked');
   });
 
-  it('hides mutating controls for a published month', () => {
-    setEngineForTests(engineWith([], validateByProposed([], [])));
+  it('shows an error with Retry when the candidates check fails, and Retry recovers (plan 206y step 15)', async () => {
+    const candidates = vi.fn<() => Promise<CandidateNote[]>>()
+      .mockRejectedValueOnce(new Error('the worker crashed'))
+      .mockResolvedValue([note('dr-free', 'free', [], 'Free Doctor')]);
+    setEngineForTests({ ...engineWith([], validateByProposed([], [])), candidates });
+    render(<SlotPanel record={{ ...newDepartmentRecord('D', 'saudi-scfhs'), department: department() } as DepartmentRecord} month={MONTH} rota={fakeRota()} selected={CELL} onClose={vi.fn()} />);
+
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toContain('The rules could not be checked. Try again.');
+    // Not "Checking rules…" forever: the loading line is gone once the failure is known.
+    expect(screen.queryByText('Checking rules…')).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    await screen.findByRole('button', { name: /^Free Doctor/ });
+    expect(candidates).toHaveBeenCalledTimes(2);
+  });
+
+  it('shows an error with Retry when "What would it take?" fails, and Retry recovers (plan 206y step 15)', async () => {
+    const whatWouldItTake = vi.fn<() => Promise<WhatWouldItTake>>()
+      .mockRejectedValueOnce(new Error('the worker crashed'))
+      .mockResolvedValue({ date: CELL.date, slotId: CELL.slotId, possible: false, message: 'Nothing fills it.', addedBreaks: [], newlyEmpty: [] });
+    setEngineForTests({ ...engineWith([], validateByProposed([], [])), whatWouldItTake });
+    render(<SlotPanel record={{ ...newDepartmentRecord('D', 'saudi-scfhs'), department: department() } as DepartmentRecord} month={MONTH} rota={fakeRota()} selected={CELL} onClose={vi.fn()} />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'What would it take?' }));
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toContain('The rules could not be checked. Try again.');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    await waitFor(() => expect(screen.getByText('Nothing fills it.')).not.toBeNull());
+    expect(whatWouldItTake).toHaveBeenCalledTimes(2);
+  });
+
+  it('treats a cancelled engine request as still checking, not an error (plan 206y step 15)', async () => {
+    const candidates = vi.fn(async () => Promise.reject(new Error('cancelled')));
+    setEngineForTests({ ...engineWith([], validateByProposed([], [])), candidates });
+    render(<SlotPanel record={{ ...newDepartmentRecord('D', 'saudi-scfhs'), department: department() } as DepartmentRecord} month={MONTH} rota={fakeRota()} selected={CELL} onClose={vi.fn()} />);
+
+    await waitFor(() => expect(candidates).toHaveBeenCalled());
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.getByText('Checking rules…')).not.toBeNull();
+  });
+
+  it('hides mutating controls for a published month', () => {    setEngineForTests(engineWith([], validateByProposed([], [])));
     const concerning = strict('Holder Doctor has Calls on Thu 9 Apr and Fri 10 Apr, 1 day apart (minimum 3)');
     const rota = fakeRota({ published: true, validation: validation([concerning]) });
     render(<SlotPanel record={{ ...newDepartmentRecord('D', 'saudi-scfhs'), department: department() } as DepartmentRecord} month={MONTH} rota={rota} selected={CELL} onClose={vi.fn()} />);

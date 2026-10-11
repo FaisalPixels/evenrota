@@ -99,7 +99,11 @@ export function SlotPanel({ record, month, rota, selected, onClose }: SlotPanelP
   const emptyNote = validation?.empty.find((e) => e.date === date && e.slotId === selected.slotId);
 
   const [candidates, setCandidates] = useState<CandidateNote[] | null>(null);
+  const [candidatesError, setCandidatesError] = useState(false);
+  /** Bumped by Retry: the candidates effect re-runs without waiting for a Draft change. */
+  const [candidatesAttempt, setCandidatesAttempt] = useState(0);
   const [whatItTakes, setWhatItTakes] = useState<WhatWouldItTake | null>(null);
+  const [whatItTakesError, setWhatItTakesError] = useState(false);
   const [guard, setGuard] = useState<GuardOutcome | null>(null);
   const [busy, setBusy] = useState(false);
   const [swapOpen, setSwapOpen] = useState(false);
@@ -124,24 +128,36 @@ export function SlotPanel({ record, month, rota, selected, onClose }: SlotPanelP
   useEffect(() => {
     requestEpoch.current++;
     setCandidates(null);
+    setCandidatesError(false);
     setWhatItTakes(null);
+    setWhatItTakesError(false);
     setGuard(null);
   }, [month, date, selected.slotId]);
+
+  // True when the engine rejected a panel request for a reason other than
+  // cancellation: a worker crash is an error the Scheduler can retry, not a
+  // "Checking rules…" that never ends (plan 206y step 15).
+  function isRealError(err: unknown): boolean {
+    return !(err instanceof Error && err.message === 'cancelled');
+  }
 
   // Candidates for the current cell and current Draft; the latest answer wins.
   useEffect(() => {
     if (!slot) return;
     const epoch = requestEpoch.current;
+    setCandidatesError(false);
     getEngine()
       .candidates({ ...monthInput(record, month), calls: rota.calls }, date, selected.slotId)
       .then((notes) => {
         if (requestEpoch.current === epoch) setCandidates(notes);
       })
-      .catch(() => {
-        /* a cancelled generate also rejects this request; the effect re-runs on the next change */
+      .catch((err) => {
+        // A cancelled generate also rejects this request; the effect re-runs on the next change.
+        if (requestEpoch.current !== epoch || !isRealError(err)) return;
+        setCandidatesError(true);
       });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [record, month, rota.calls, date, selected.slotId]);
+  }, [record, month, rota.calls, date, selected.slotId, candidatesAttempt]);
 
   /** A guard outcome survives only while the Draft it judged (or produced) is still current. */
   const activeGuard = guard && sameCalls(guard.draft, rota.calls) ? guard : null;
@@ -221,12 +237,14 @@ export function SlotPanel({ record, month, rota, selected, onClose }: SlotPanelP
   async function askWhatItTakes(): Promise<void> {
     const epoch = ++requestEpoch.current;
     setWhatItTakes(null);
+    setWhatItTakesError(false);
     setGuard(null);
     try {
       const result = await getEngine().whatWouldItTake({ ...monthInput(record, month), pinned: rota.pinned }, rota.calls, date, selected.slotId);
       if (requestEpoch.current === epoch) setWhatItTakes(result);
-    } catch {
-      /* cancellation is not an error */
+    } catch (err) {
+      // Cancellation is not an error; anything else must be retryable, not silent.
+      if (requestEpoch.current === epoch && isRealError(err)) setWhatItTakesError(true);
     }
   }
 
@@ -320,7 +338,15 @@ export function SlotPanel({ record, month, rota, selected, onClose }: SlotPanelP
       {(coverMode || !published) && (
         <div className="flex flex-col gap-1">
           <h4 className="text-xs font-semibold text-muted">{coverMode ? t('publish.cover.title') : t('rota.panel.chooseSomeone')}</h4>
-          {candidates === null && <p className="text-muted">{t('rota.status.validating')}</p>}
+          {candidates === null && !candidatesError && <p className="text-muted">{t('rota.status.validating')}</p>}
+          {candidatesError && (
+            <div role="alert" className="flex flex-col gap-1">
+              <p className="text-hard">{t('rota.panel.checkError')}</p>
+              <Button variant="secondary" onClick={() => setCandidatesAttempt((n) => n + 1)}>
+                {t('rota.panel.retry')}
+              </Button>
+            </div>
+          )}
           {groups.map((status) => {
             // Find cover presents the fairest recipient first; an unpublished
             // Draft keeps the engine's own order.
@@ -354,7 +380,14 @@ export function SlotPanel({ record, month, rota, selected, onClose }: SlotPanelP
         <div className="flex flex-col gap-1">
           <h4 className="text-xs font-semibold text-muted">{t('rota.panel.whatWouldItTakeTitle')}</h4>
           {emptyNote && <p className="text-muted">{emptyNote.message}</p>}
-          {whatItTakes === null ? (
+          {whatItTakesError ? (
+            <div role="alert" className="flex flex-col gap-1">
+              <p className="text-hard">{t('rota.panel.checkError')}</p>
+              <Button variant="secondary" onClick={() => void askWhatItTakes()} disabled={locked}>
+                {t('rota.panel.retry')}
+              </Button>
+            </div>
+          ) : whatItTakes === null ? (
             <Button variant="secondary" onClick={() => void askWhatItTakes()} disabled={locked}>
               {t('rota.panel.whatWouldItTake')}
             </Button>
