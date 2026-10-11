@@ -361,6 +361,12 @@ export function useRotaMonth(month: MonthKey): RotaMonthState {
         validationTimer.current = setTimeout(() => void runValidation(next), VALIDATION_DEBOUNCE_MS);
         return;
       }
+      if (err instanceof Error && err.message === 'timeout') {
+        // The worker was already replaced; show the message, never retry in a
+        // loop and never hang on "Checking rules…".
+        setValidationError(t('rota.generate.timeout'));
+        return;
+      }
       setValidationError(err instanceof Error ? err.message : String(err));
     } finally {
       if (alive.current && validationEpoch.current === epoch) setValidating(false);

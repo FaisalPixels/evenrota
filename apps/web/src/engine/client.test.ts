@@ -228,6 +228,55 @@ describe('WorkerEngineClient against a stubbed Worker', () => {
     await expect(next).resolves.toEqual([]);
   });
 
+  it('a generate whose worker never answers rejects with timeout and respawns the worker', async () => {
+    stubWorker();
+    vi.resetModules();
+    const { getEngine, setEngineForTests } = await import('./client');
+    setEngineForTests(null);
+    const engine = getEngine();
+    vi.useFakeTimers();
+    try {
+      const input = { options: { stageTimeLimitSeconds: 1 } } as Parameters<EngineClient['generate']>[0];
+      const first = engine.generate(input);
+      const firstSettled = expect(first).rejects.toThrow('timeout');
+      // A second request joins later; the timeout rejects every pending request the same way.
+      await vi.advanceTimersByTimeAsync(10_000);
+      const second = engine.validate({} as Parameters<EngineClient['validate']>[0]);
+      const secondSettled = expect(second).rejects.toThrow('timeout');
+      // 3 × 1 s stage limit + 30 s: nothing yet at 32 s, timeout at 33 s.
+      await vi.advanceTimersByTimeAsync(22_000);
+      expect(FakeWorker.instances[0].terminated).toBe(false);
+      await vi.advanceTimersByTimeAsync(1_000);
+      await firstSettled;
+      await secondSettled;
+      // Terminated and respawned, like cancel(): the next request is answered.
+      expect(FakeWorker.instances[0].terminated).toBe(true);
+      expect(FakeWorker.instances).toHaveLength(2);
+      const next = engine.validate({} as Parameters<EngineClient['validate']>[0]);
+      FakeWorker.instances[1].respond(true, anyValidationResult);
+      await expect(next).resolves.toEqual(anyValidationResult);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('a validate that never answers times out after 30 s', async () => {
+    stubWorker();
+    vi.resetModules();
+    const { getEngine, setEngineForTests } = await import('./client');
+    setEngineForTests(null);
+    const engine = getEngine();
+    vi.useFakeTimers();
+    try {
+      const pending = engine.validate({} as Parameters<EngineClient['validate']>[0]);
+      const settled = expect(pending).rejects.toThrow('timeout');
+      await vi.advanceTimersByTimeAsync(30_000);
+      await settled;
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('ready() asks the worker to load the solver, and a failed load can be retried (plan 018c finding 17)', async () => {
     stubWorker();
     vi.resetModules();

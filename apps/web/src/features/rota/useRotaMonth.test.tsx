@@ -2,6 +2,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { render, waitFor } from '@testing-library/react';
 import type { Call, GenerateResult, MonthKey, ValidateInput, ValidationResult } from '@rota/engine';
 import { setEngineForTests, type EngineClient } from '../../engine/client';
+import { t } from '../../i18n';
 import { useAppStore } from '../../state/store';
 import type { MonthRecord } from '../../state/types';
 import { useRotaMonth, type RotaMonthState } from './useRotaMonth';
@@ -243,6 +244,18 @@ describe('useRotaMonth', () => {
     await waitFor(() => expect(monthRecordOf(id, MONTH)).toBeDefined());
     await rota().generate();
     await waitFor(() => expect(rota().generateError).toBe('the solver failed'));
+    expect(rota().generating).toBeNull();
+    expect(monthRecordOf(id, MONTH).draft).toEqual([]);
+  });
+
+  it('a timed-out generate shows the timeout message, not a hang, and leaves the Draft unchanged', async () => {
+    const id = await seedDepartment();
+    setEngineForTests(fakeEngine({ generate: vi.fn(async () => { throw new Error('timeout'); }) }));
+    mount();
+    const rota = () => ref.current!;
+    await waitFor(() => expect(monthRecordOf(id, MONTH)).toBeDefined());
+    await rota().generate();
+    await waitFor(() => expect(rota().generateError).toBe(t('rota.generate.timeout')));
     expect(rota().generating).toBeNull();
     expect(monthRecordOf(id, MONTH).draft).toEqual([]);
   });
