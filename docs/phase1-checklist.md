@@ -14,8 +14,8 @@ Companion documents: the licence inventory lives under
 | Spec item (short quote) | Status | Where (file) | Proven by (test) |
 |---|---|---|---|
 | "A worldwide, highly customisable on-call rota product … nothing is hard-coded … every value comes from an editable Preset" | Done | `packages/engine/src/presets.ts`; `features/setup/DepartmentStep.tsx` | e2e `setup-slots-rules.spec.ts` (Saudi vs Generic values); engine preset tests; e2e `journey.spec.ts` (values flow into generation) |
-| "Phases: 1. A web app … 2. Brand … 3. The Apple app … 4. Payments" | Later | — | Phase 1 (the web app) is proven by this checklist; phases 2–4 are future work by definition |
-| "Only free building blocks … No paid APIs or services, so no AI-based PDF reader" | Pending owner review (DECISIONS entry 15) | package.json trees; `import/rota/pdf*` | Licence inventory below (all runtime+transitive deps checked against installed licence text; four transitive families recorded as pending owner-review exceptions); e2e `guarantees.spec.ts` (no external requests across load/generate/import/export); reports 008/012 (no OCR anywhere) |
+| "Phases: 1. A web app … 2. Brand … 3. The Apple app … 4. Payments" | Phase 2 done; phase 3 in progress | [plans/README.md](../plans/README.md) | Phase 1 (the web app) is proven by this checklist; phase 2 (the Evenrota identity, plans 201–202) shipped on `phase-2`; phase 3 (the Apple app, from plan 203) is under way — per-plan status in [plans/README.md](../plans/README.md) |
+| "Only free building blocks … No paid APIs or services, so no AI-based PDF reader" | Done (accepted, DECISIONS §19) | package.json trees; `import/rota/pdf*` | Licence inventory below (all runtime+transitive deps checked against installed licence text; the four transitive families recorded as exceptions were accepted by the owner, DECISIONS §19); e2e `guarantees.spec.ts` (no external requests across load/generate/import/export); reports 008/012 (no OCR anywhere) |
 | "English first … Screens should not block adding right-to-left text later" | Done | `apps/web/src/main.tsx` (`?dir=rtl` hook); `scripts/check-rtl.mjs` | e2e `guarantees.spec.ts` RTL smoke over every route; `npm run lint:rtl -w @rota/web` |
 | "Never any patient data … doctors' names, grades, phone numbers and schedules only" | Done | the whole persisted model (`state/types.ts`) | `npm run check:privacy` (017's gate over all tracked files); e2e `guarantees.spec.ts` field-aware check over stored/backup field names |
 | "The old code was deleted … recoverable from git tag `legacy-local-first` but must not be reused" | Done | repository state | `npm run check:privacy -- --ref` gates every branch; no imports from the legacy tag (nothing references it but the tag itself) |
@@ -90,7 +90,7 @@ Companion documents: the licence inventory lives under
 | "The Scheduler reviews and edits it in the app, with live rule checks. There is no approval step inside the app" | Done | `features/rota/` (debounced live validation) | e2e `rota-editor.spec.ts` (live status counts on edit) |
 | "The Scheduler publishes it, making it a Published Rota" | Done | `features/publish/` | e2e `publish.spec.ts`; e2e `journey.spec.ts` (read-only publication) |
 | "Later changes become numbered Revisions ('1st revise', dated), each listing what changed and whom it affects" | Done | `features/publish/revisions.ts` | unit `revisions.test.ts`; e2e `publish.spec.ts` (backup payload holds Revision 1 with kinds) |
-| "Swaps and Find cover are available after publishing. Fairness counts the Calls actually worked" | Done | `features/publish/{SwapDialog,CoverDialog}`; fairness reads official Calls | e2e `publish.spec.ts` (cover+swap recorded); e2e `fairness.spec.ts` |
+| "Swaps and Find cover are available after publishing. Fairness counts the Calls actually worked" | Done | `features/publish/SwapDialog.tsx`; Find cover lives in `features/rota/SlotPanel.tsx` + `useRotaMonth.ts`; fairness reads official Calls | e2e `publish.spec.ts` (cover+swap recorded); e2e `fairness.spec.ts` |
 | "A Due Date banner counts down to publishing" | Done | `features/inputs/DeadlineCountdown.tsx`, `components/DueDateBanner.tsx` | e2e `inputs.spec.ts` (today/in-1-days under Asia/Riyadh and America/New_York) |
 
 ## 7. Outputs and data
@@ -153,13 +153,13 @@ BlueOak-1.0.0 1 (`sax` 1.6.1 via pdfmake → xmldoc) · public domain/Unlicense 
 (`big-integer`, `buffers`, both via exceljs → unzipper) · no licence field 2 (the
 first-party `@rota/web`, `@rota/engine`, private).
 
-**Pending owner review (DECISIONS entry 15) — recorded as exceptions, §2 not loosened:** all
+**Accepted (DECISIONS §19; first recorded as exceptions in entry 15) — §2 not loosened:** all
 transitive, never imported directly by app code: `sax@1.6.1` (BlueOak-1.0.0, via pdfmake →
 xmldoc), `big-integer@1.6.52` + `buffers@0.1.1` (public domain/Unlicense, via exceljs →
 unzipper; buffers has no licence FIELD, its README grants public domain), `pako@0.2.9` +
-`pako@1.0.11` ((MIT **and** Zlib — the Zlib component; via pdfmake and jszip). The owner's
-completion review decides accept/replace; replacing any of them means replacing exceljs or
-pdfmake wholesale.
+`pako@1.0.11` ((MIT **and** Zlib — the Zlib component; via pdfmake and jszip). Accepted by
+the owner's completion review: permissive, OSI- or FSF-recognised, and replacing any of
+them would mean replacing exceljs or pdfmake wholesale.
 
 **Bundled assets (worker/fonts/wasm) and their notices:**
 - `highs` 1.15.3 (MIT) — HiGHS solver WASM, loaded from the app's own origin only.
@@ -185,8 +185,8 @@ close it before the phase-1 final review signs off.
 |---|---|---|---|
 | G1 | Real-Safari publish backup download (§7 automatic backup on publish) | The on-owner-machine Safari download could not be exercised by plan 011 (Safari Developer-toggle walls); the underlying empty-shell defect is fixed and regression-tested. | Owner-directed re-attempt at the final review per `plans/DECISIONS.md` entry 10; no code follow-up open. |
 | G2 | First-use offline generation (§1/§7 local-only guarantee) | **Closed for the app loaded online (plan 018c finding 17):** the app pre-warms the engine soon after it starts (`engine/prewarm.ts`: spawns the worker and loads the HiGHS WebAssembly, marking `<html data-engine="ready">`), and a failed load is retried by the next use instead of sticking until a reload (`engine/warmSolver.ts`). Proven by e2e `guarantees.spec.ts` ("offline generation on first use, once the app has loaded online" and "a failed engine load is retried by the next Generate, with no reload", Chromium + WebKit) and unit `warmSolver.test.ts` (real HiGHS: a failed load is not kept). **Still open:** offline before the warm-up has finished (or a page first opened offline), and offline after Cancel (Cancel starts a fresh worker, whose script and WebAssembly must be fetched again) — both need a service worker or bundled worker, not planned in phase 1. | Owner decides whether the remaining cases need a service-worker plan. |
-| G3 | Licence families pending owner review (§1 free building blocks) | `sax` (BlueOak), `big-integer`/`buffers` (public domain/Unlicense), `pako` ×2 (MIT AND Zlib) — transitive deps of exceljs/pdfmake, recorded as PENDING exceptions in `plans/DECISIONS.md` entry 15. | The owner's completion review decides accept/replace; a replacement is a scoped follow-up plan. |
-| G4 | Attachments under-count on real import (§3 Attachments) | The real April–June import forms 7 Attachments, all pointing at Unit 1's consultant; the fixture models 20. Root cause forwarded from plan 017w: the files' Units table names Unit 2's consultant by an alias spelling, so no resident–consultant pair forms for it; identical pre/post 017w (out of its scope). | Owner review at completion: accept the alias spelling as data, or extend the ignored mapping's alias table and re-import (a small scoped follow-up plan). |
+| G3 | Licence families pending owner review (§1 free building blocks) | **Accepted (DECISIONS §19):** `sax` (BlueOak-1.0.0), `big-integer`/`buffers` (Unlicense / public domain), `pako` ×2 (MIT AND Zlib) — all transitive deps of exceljs/pdfmake, permissive and OSI/FSF-recognised, never imported directly by app code. | None — closed by the owner's decision (§19). |
+| G4 | Attachments under-count on real import (§3 Attachments) | **Fixed, 20/20** (DECISIONS §21; `plans/reports/FINAL-2.md` §7). The real cause was not alias spelling: every Units-table row of a Unit was folded into one entry, keeping only the last consultant, so a Unit's residents all attached to one consultant. Fixed by 018b findings 14 and 17 (each month's Units table covers its own month; same-pairing months merge; unknown Units-table names are mappable in the wizard) and FINAL-2 §7 (rows are kept; residents attach to their own row's consultant; merged consultant cells take the one above). The real re-import forms 20 Attachments, 20 of 20 matching the reference, 0 wrong. | None — closed at the phase-1 final review. |
 
 (No other spec §§1–9 item is Partial or Gap: every other row above is Done or Later with a
-named test that would fail if the item broke — licence rows carry the entry-15 exception.)
+named test that would fail if the item broke — the licence families are accepted, DECISIONS §19.)

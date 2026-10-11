@@ -64,7 +64,7 @@ export function OnCallToday({ record, date = today() }: { record: DepartmentReco
                 className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-xs font-bold"
                 style={{
                   backgroundColor: call ? identityColor('avatar', call.doctorId) : 'var(--color-hard)',
-                  color: IDENTITY.avatar.text ?? undefined,
+                  color: call ? (IDENTITY.avatar.text ?? undefined) : 'var(--color-on-hard)',
                 }}
               >
                 {(doctor?.name ?? '?').slice(0, 2).toUpperCase()}
