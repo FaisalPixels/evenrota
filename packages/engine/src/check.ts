@@ -41,6 +41,11 @@ export function checkDepartment(dept: Department): string[] {
     if (s.nightFloat?.blockLength !== undefined && s.nightFloat.blockLength < 1) {
       out.push(`${s.name}'s Night Float Block length must be at least 1.`);
     }
+    if (s.nightFloat?.blockLength && !s.weekdays) {
+      out.push(
+        `${s.name}: Night Float blocks of ${s.nightFloat.blockLength} days don't line up with weeks; blocks crossing a month boundary may not be checked the same way in each month.`,
+      );
+    }
   }
   if (!dept.slots.length) out.push('The department has no Slots.');
 
