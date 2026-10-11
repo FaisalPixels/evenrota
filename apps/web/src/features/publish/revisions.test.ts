@@ -150,6 +150,20 @@ describe('publish', () => {
     expect(published.revisions[1]!.number).toBe(1);
     expect(published.revisions[1]!.changes).toEqual([{ date: '2026-04-01', slotId: 'jr', from: 'dr-7', to: 'dr-8', kind: 'assign' }]);
   });
+
+  it('clears the persisted pending kinds on publish, and a record without any serialises exactly as before (plan 206y step 13)', () => {
+    const m = monthRecord({
+      draft: [call('dr-3', '2026-04-01')],
+      revisions: [{ number: 0, publishedAt: '2026-04-01T00:00:00Z', calls: [call('dr-1', '2026-04-01')], changes: [] }],
+    });
+    expect(JSON.stringify(m)).not.toContain('pendingKinds');
+
+    const withKinds = { ...m, pendingKinds: { '2026-04-01|jr': 'swap' as const } };
+    const published = publish(withKinds, '2026-04-04T10:00:00Z', undefined, new Map([['2026-04-01|jr', 'swap']]));
+    expect(published.revisions[1]!.changes[0]!.kind).toBe('swap');
+    expect('pendingKinds' in published).toBe(false);
+    expect(JSON.stringify(published)).not.toContain('pendingKinds');
+  });
 });
 
 describe('swapCalls', () => {

@@ -15,7 +15,9 @@ export function ChangeLine({ change, department }: { change: RevisionChange; dep
     if (!id) return t('publish.dialog.nobody');
     return department.doctors.find((d) => d.id === id)?.name ?? t('publish.unknownDoctor', { id });
   };
-  const slotName = department.slots.find((s) => s.id === change.slotId)?.name ?? change.slotId;
+  // A change can name a Slot the department has since removed: Revisions are
+  // the record, so the change stays and says so (plan 206y step 4).
+  const slotName = department.slots.find((s) => s.id === change.slotId)?.name ?? t('publish.removedSlot');
   return (
     <li className="flex flex-wrap items-center gap-1.5">
       <span>

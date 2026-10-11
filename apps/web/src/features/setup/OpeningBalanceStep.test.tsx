@@ -21,7 +21,7 @@ beforeAll(() => {
 
 function renderSetup() {
   const router = createMemoryRouter(routes, { initialEntries: ['/setup?step=opening'] });
-  render(<RouterProvider router={router} />);
+  return render(<RouterProvider router={router} />);
 }
 
 function activeRecord() {
@@ -139,5 +139,37 @@ describe('OpeningBalanceStep', () => {
     expect(totals).toHaveLength(1);
     expect(totals[0]).toEqual({ doctorId: 'dr-a', total: 5, weekend: 0, holiday: 0 });
     expect(activeRecord().setupComplete).toBe(true);
+  });
+
+  it('clearing "First month" keeps it cleared: no snap back to the current month (plan 206y step 9)', () => {
+    renderSetup();
+    expect(activeRecord().firstMonth).not.toBeNull(); // the fresh record got the default once
+
+    fireEvent.change(screen.getByLabelText('First month to schedule'), { target: { value: '' } });
+
+    // The cleared field stays cleared until the Scheduler picks a month…
+    expect(activeRecord().firstMonth).toBeNull();
+    expect((screen.getByLabelText('First month to schedule') as HTMLInputElement).value).toBe('');
+    // …and nothing downstream assumes a value: the step lists it as missing
+    // (Finish setup needs the Opening Balance resolved, and it cannot be
+    // without a month).
+    expect((screen.getByRole('button', { name: 'Finish setup' }) as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.getByText('The first days of the new month are checked against these Calls (Call Gap, Post-call, rest).')).not.toBeNull();
+  });
+
+  it('a record that already carries Opening-Balance data never gets a re-defaulted month', () => {
+    // A department whose history was entered and whose month was then cleared.
+    useAppStore.getState().updateRecord(useAppStore.getState().state.activeDepartmentId!, (r) => ({
+      ...r,
+      history: [{ date: '2026-03-29', slotId: 's-con', doctorId: 'dr-a' }],
+      firstMonth: null,
+    }));
+    const { unmount } = renderSetup();
+    expect(activeRecord().firstMonth).toBeNull();
+    // Arriving again (the step remounts on wizard navigation) still does not default it.
+    unmount();
+    renderSetup();
+    expect(activeRecord().firstMonth).toBeNull();
+    expect((screen.getByLabelText('First month to schedule') as HTMLInputElement).value).toBe('');
   });
 });

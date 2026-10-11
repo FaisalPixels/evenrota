@@ -219,6 +219,24 @@ describe('Units and doctors operations', () => {
     expect(r.department.units[0]).toEqual({ id: 'id-1', name: 'فريق ٣' });
   });
 
+  it('addUnit reuses the lowest free "Unit N" after a deletion, by unitNameKey (plan 206y step 7)', () => {
+    const deps = fakeDeps();
+    let r = generic();
+    r = addUnit(r, {}, deps);
+    r = addUnit(r, {}, deps);
+    r = addUnit(r, {}, deps);
+    expect(r.department.units.map((u) => u.name)).toEqual(['Unit 1', 'Unit 2', 'Unit 3']);
+    r = removeUnit(r, { unitId: r.department.units[1]!.id }, deps);
+    // The gap fills: not "Unit 3" again.
+    r = addUnit(r, {}, deps);
+    expect(r.department.units.map((u) => u.name)).toEqual(['Unit 1', 'Unit 3', 'Unit 2']);
+    // A differently-spelt or cased "unit 2" still takes the number (DECISIONS §46 key).
+    r = removeUnit(r, { unitId: r.department.units[2]!.id }, deps);
+    r = renameUnit(r, { unitId: r.department.units[1]!.id, name: 'UNIT  2' }, deps);
+    r = addUnit(r, {}, deps);
+    expect(r.department.units.map((u) => u.name)).toEqual(['Unit 1', 'UNIT  2', 'Unit 3']);
+  });
+
   it('gate a: removeUnit clears that Unit from its doctors, down to zero Units', () => {
     const deps = fakeDeps();
     const base = generic();
@@ -383,6 +401,17 @@ describe('doctorFromForm', () => {
     expect('trainingLevel' in consultant.doctor).toBe(false);
     expect(consultant.attachments).toEqual([]);
   });
+
+  it('a doctor saved as a non-resident drops the Training Level they had as a resident: the key leaves the JSON (plan 206y step 5)', () => {
+    const deps = fakeDeps();
+    const wasResident = doctorFromForm(form({ resident: true, gradeId: 'junior', trainingLevel: '3' }), deps);
+    if (!wasResident.ok) throw new Error('expected ok');
+    expect(JSON.stringify(wasResident.doctor)).toContain('"trainingLevel":3');
+    const demoted = doctorFromForm(form({ initial: wasResident.doctor, gradeId: 'attending' }), deps);
+    if (!demoted.ok) throw new Error('expected ok');
+    expect(demoted.doctor.trainingLevel).toBeUndefined();
+    expect(JSON.stringify(demoted.doctor)).toBe('{"id":"id-1","name":"Dr New","gradeId":"attending"}');
+  });
 });
 
 function slotForm(overrides: Partial<Parameters<typeof slotFromForm>[0]> = {}): Parameters<typeof slotFromForm>[0] {
@@ -468,6 +497,46 @@ describe('Slot operations', () => {
     expect(zero.department.doctors[0]!.exception!.excludedSlotIds).toEqual([]);
   });
 
+  it('removeSlot strips the Slot\'s Calls from every month\'s draft and pins, and never rewrites Revisions or history (plan 206y step 4)', () => {
+    const deps = fakeDeps();
+    const base = generic();
+    const revisionCalls = [
+      { date: '2026-03-02', slotId: 's-ward', doctorId: 'dr-x' },
+      { date: '2026-03-02', slotId: 's-er', doctorId: 'dr-z' },
+    ];
+    const before = frozen({
+      ...base,
+      history: [{ date: '2026-02-28', slotId: 's-ward', doctorId: 'dr-x' }],
+      department: { ...base.department, slots: [WARD, ER] },
+      months: {
+        '2026-03': {
+          month: '2026-03',
+          draft: [
+            { date: '2026-03-02', slotId: 's-ward', doctorId: 'dr-x' },
+            { date: '2026-03-02', slotId: 's-er', doctorId: 'dr-z' },
+          ],
+          pinned: [{ date: '2026-03-02', slotId: 's-ward', doctorId: 'dr-x' }],
+          revisions: [{ number: 0, publishedAt: '2026-03-01T10:00:00.000Z', calls: revisionCalls, changes: [] }],
+        },
+        '2026-04': {
+          month: '2026-04',
+          draft: [{ date: '2026-04-01', slotId: 's-ward', doctorId: 'dr-z' }],
+          pinned: [],
+          revisions: [],
+        },
+      },
+    });
+    const after = removeSlot(before, { slotId: 's-ward' }, deps);
+    expect(after.department.slots.map((s) => s.id)).toEqual(['s-er']);
+    // The working Drafts and Pins lose the Slot's Calls everywhere…
+    expect(after.months['2026-03']!.draft).toEqual([{ date: '2026-03-02', slotId: 's-er', doctorId: 'dr-z' }]);
+    expect(after.months['2026-03']!.pinned).toEqual([]);
+    expect(after.months['2026-04']!.draft).toEqual([]);
+    // …but published Revisions and the Opening-Balance history are the record: untouched, references and all.
+    expect(after.months['2026-03']!.revisions).toBe(before.months['2026-03']!.revisions);
+    expect(after.history).toBe(before.history);
+  });
+
   it('slotFromForm validates name, uniqueness, Grades and hours in that order', () => {
     const deps = fakeDeps();
     expect(slotFromForm(slotForm({ name: '  ', gradeIds: [] }), deps)).toEqual({ ok: false, error: 'nameRequired' });
@@ -479,6 +548,31 @@ describe('Slot operations', () => {
       error: 'hours',
       badHours: { weekday: true, weekend: true, holiday: false },
     });
+    // An empty start still defaults to 07:00, the existing behaviour.
+    expect(slotFromForm(slotForm({ weekdayHours: { start: '', hours: '24' } }), deps)).toMatchObject({ ok: true, slot: { hours: { weekday: { start: '07:00', hours: 24 } } } });
+  });
+
+  it('slotFromForm accepts only HH:MM start times, and flags exactly the bad groups (plan 206y step 6)', () => {
+    const deps = fakeDeps();
+    expect(slotFromForm(slotForm({ weekdayHours: { start: '25:00', hours: '24' } }), deps)).toEqual({
+      ok: false,
+      error: 'times',
+      badTimes: { weekday: true, weekend: false, holiday: false },
+    });
+    expect(slotFromForm(slotForm({ weekendDifferent: true, weekendHours: { start: '9:5', hours: '24' } }), deps)).toEqual({
+      ok: false,
+      error: 'times',
+      badTimes: { weekday: false, weekend: true, holiday: false },
+    });
+    expect(slotFromForm(slotForm({ holidayDifferent: true, holidayHours: { start: '12:60', hours: '24' } }), deps)).toEqual({
+      ok: false,
+      error: 'times',
+      badTimes: { weekday: false, weekend: false, holiday: true },
+    });
+    expect(slotFromForm(slotForm({ weekdayHours: { start: '23:59', hours: '24' } }), deps).ok).toBe(true);
+    expect(slotFromForm(slotForm({ weekdayHours: { start: '00:00', hours: '24' } }), deps).ok).toBe(true);
+    // A group that is not shown is not judged.
+    expect(slotFromForm(slotForm({ weekendHours: { start: '99:99', hours: '24' } }), deps).ok).toBe(true);
   });
 
   it('slotFromForm writes only the keys that differ from defaults, in a fixed order', () => {
@@ -522,6 +616,17 @@ describe('Academic Day operations', () => {
     const unticked = patchAcademicDay(patched, { change: { noCallDayBefore: undefined } }, deps);
     expect(JSON.stringify(unticked.department.academicDay)).toBe('{"weekday":3,"start":"12:00","end":"15:00"}');
     const off = setAcademicDayEnabled(unticked, { on: false }, deps);
+    expect(JSON.parse(JSON.stringify(off.department))).not.toHaveProperty('academicDay');
+  });
+
+  it('with the Academic Day off, patching it changes nothing: the same record, no fabricated object (plan 206y step 8)', () => {
+    const deps = fakeDeps();
+    const off = frozen(setAcademicDayEnabled(generic(), { on: false }, deps));
+    expect(patchAcademicDay(off, { change: { start: '13:00' } }, deps)).toBe(off);
+    // The operations built on patchAcademicDay are no-ops too, not fabricators.
+    expect(setAcademicGradeReleased(off, { gradeId: 'junior', on: false }, deps)).toBe(off);
+    expect(addAcademicDoctor(off, { list: 'alsoReleased', doctorId: 'dr-1' }, deps)).toBe(off);
+    expect(removeAcademicDoctor(off, { list: 'alsoReleased', doctorId: 'dr-1' }, deps)).toBe(off);
     expect(JSON.parse(JSON.stringify(off.department))).not.toHaveProperty('academicDay');
   });
 
@@ -657,6 +762,22 @@ describe('Opening Balance operations', () => {
     r = setOpeningTotal(r, { doctorId: 'dr-1', field: 'total', raw: '' }, deps);
     r = setOpeningTotal(r, { doctorId: 'dr-1', field: 'holiday', raw: '0' }, deps);
     expect(r.openingTotals).toEqual([]);
+  });
+
+  it('gate a: setOpeningTotal stores 0 for any non-finite value, never NaN (plan 206y step 1)', () => {
+    const deps = fakeDeps();
+    let r = withWindow();
+    r = setOpeningTotal(r, { doctorId: 'dr-1', field: 'total', raw: '4' }, deps);
+    r = setOpeningTotal(r, { doctorId: 'dr-1', field: 'weekend', raw: 'abc' }, deps);
+    r = setOpeningTotal(r, { doctorId: 'dr-2', field: 'total', raw: '4x' }, deps);
+    expect(r.openingTotals).toEqual([{ doctorId: 'dr-1', total: 4, weekend: 0, holiday: 0 }]);
+    // A lone unreadable edit on an empty row leaves nothing behind either.
+    r = setOpeningTotal(r, { doctorId: 'dr-3', field: 'holiday', raw: 'oops' }, deps);
+    expect(r.openingTotals).toEqual([{ doctorId: 'dr-1', total: 4, weekend: 0, holiday: 0 }]);
+    // Number() reads no Arabic digit family, so those are non-finite too: 0, never NaN.
+    r = setOpeningTotal(r, { doctorId: 'dr-1', field: 'weekend', raw: '٤' }, deps);
+    r = setOpeningTotal(r, { doctorId: 'dr-1', field: 'weekend', raw: '۴' }, deps);
+    expect(r.openingTotals).toEqual([{ doctorId: 'dr-1', total: 4, weekend: 0, holiday: 0 }]);
   });
 
   it('gate a and b: setHolidayWorked ticks and unticks, down to none, with an Arabic Holiday name', () => {

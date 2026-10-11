@@ -75,6 +75,57 @@ describe('buildRows', () => {
     expect(rows[0]!.include).toBe(true);
   });
 
+  it('gate b: unticks a later row naming the same person twice in one file, pointing at the first row (plan 206y step 2)', () => {
+    const columns = detectColumns(['Name', 'Grade']);
+    const rows = buildRows(
+      [
+        ['Name', 'Grade'],
+        ['Test Two', 'Consultant'],
+        ['Test Two', 'Senior Resident'],
+        ['Test Three', 'Consultant'],
+      ],
+      columns,
+      dept,
+    );
+    expect(rows.map((r) => r.include)).toEqual([true, false, true]);
+    expect(rows[0]!.problems).toEqual([]);
+    expect(rows[1]!.problems).toEqual(['Same name as row 1 in this file']);
+    expect(rows[2]!.problems).toEqual([]);
+  });
+
+  it('gate b: Arabic spellings sharing a nameKey are within-file duplicates too, across both Arabic digit families', () => {
+    const columns = detectColumns(['Name', 'Grade']);
+    const rows = buildRows(
+      [
+        ['Name', 'Grade'],
+        ['أحمد ١', 'Consultant'],
+        ['أحمد ۱', 'Consultant'],
+        ['سارة ٢', 'Consultant'],
+      ],
+      columns,
+      dept,
+    );
+    // nameKey keeps letters only, so Arabic-Indic ١ and Eastern Arabic-Indic ۱ both vanish: the second أحمد duplicates the first; سارة is a different name.
+    expect(rows.map((r) => r.include)).toEqual([true, false, true]);
+    expect(rows[1]!.problems).toEqual(['Same name as row 1 in this file']);
+    expect(rows[2]!.problems).toEqual([]);
+  });
+
+  it('gate b: English spellings sharing a nameKey are within-file duplicates too', () => {
+    const columns = detectColumns(['Name', 'Grade']);
+    const rows = buildRows(
+      [
+        ['Name', 'Grade'],
+        ['A. Kareem', 'Consultant'],
+        ['A Kareem', 'Consultant'],
+      ],
+      columns,
+      dept,
+    );
+    expect(rows.map((r) => r.include)).toEqual([true, false]);
+    expect(rows[1]!.problems).toEqual(['Same name as row 1 in this file']);
+  });
+
   it('reads Arabic-Indic digits in levels', () => {
     expect(matchLevel('R٢')).toBe(2);
     expect(matchLevel('۳')).toBe(3);

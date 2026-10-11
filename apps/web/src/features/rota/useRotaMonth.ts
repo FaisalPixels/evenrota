@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { Call, GenerateResult, ISODate, MonthKey, MonthInput, ValidationResult } from '@rota/engine';
 import { getEngine } from '../../engine/client';
 import { t } from '../../i18n';
-import { cancelGenerate, generationKey, isGenerating, noticeText, runGenerate, showMonth, useGenerationJobs } from './generationJobs';
+import { cancelGenerate, generationKey, inputFingerprint, isGenerating, noticeText, runGenerate, showMonth, useGenerationJobs } from './generationJobs';
 import type { ChangeKind } from '../publish/revisions';
 import { hasUnpublishedChanges } from '../publish/revisions';
 import { emptyMonth } from '../../state/factory';
@@ -54,11 +54,15 @@ export interface RotaMonthState {
   /**
    * Session change kinds for cells changed since the last publish (keyed
    * `date|slotId`): Find cover marks its cell 'cover', Swap marks both cells
-   * 'swap'. A direct later edit of a cell clears its stale override.
+   * 'swap'. A direct later edit of a cell clears its stale override. The
+   * kinds persist on the MonthRecord as `pendingKinds`, so they survive a
+   * reload (plan 206y step 13).
    */
   kindOverrides: Map<string, ChangeKind>;
   /** Applies a previewed Swap: the resulting Calls, with both swapped cells' Pins replaced and marked 'swap'. One undo snapshot. */
   commitSwap(calls: Call[], cells: { date: ISODate; slotId: string }[]): void;
+  /** Marks a cell as changed by Find cover, and persists the kind (plan 206y step 13). */
+  markCover(date: ISODate, slotId: string): void;
 }
 
 function newSeed(): number {
@@ -96,7 +100,8 @@ export function useRotaMonth(month: MonthKey): RotaMonthState {
   const [undoDepth, setUndoDepth] = useState(0);
   /** "Make changes" on a published month; session-only, never persisted. */
   const [editMode, setEditMode] = useState(false);
-  const kindOverrides = useRef(new Map<string, ChangeKind>());
+  // Restored from the record's persisted `pendingKinds`, when there are any.
+  const kindOverrides = useRef(new Map<string, ChangeKind>(Object.entries(monthRecord.pendingKinds ?? {})));
 
   const undoStack = useRef<Snapshot[]>([]);
   const validationEpoch = useRef(0);
@@ -131,7 +136,7 @@ export function useRotaMonth(month: MonthKey): RotaMonthState {
     lastRouteKey.current = routeKey;
     validationEpoch.current++;
     undoStack.current = [];
-    kindOverrides.current = new Map();
+    kindOverrides.current = new Map(Object.entries(monthRecord.pendingKinds ?? {}));
     if (alive.current) {
       setUndoDepth(0);
       setValidation(null);
@@ -196,6 +201,18 @@ export function useRotaMonth(month: MonthKey): RotaMonthState {
     }));
   }
 
+  /** Writes the session change kinds onto the month (`pendingKinds`), or omits the key when empty (plan 206y step 13). */
+  function withKinds(m: MonthRecord): MonthRecord {
+    if (kindOverrides.current.size === 0) {
+      if (m.pendingKinds === undefined) return m;
+      const without = { ...m };
+      delete without.pendingKinds;
+      return without;
+    }
+    const pending = Object.fromEntries([...kindOverrides.current].filter(([, kind]) => kind !== 'assign')) as MonthRecord['pendingKinds'];
+    return pending && Object.keys(pending).length ? { ...m, pendingKinds: pending } : m;
+  }
+
   /** Full or partial generation. `from` regenerates that date onward (inclusive), keeping the earlier Draft; `seed` replays or varies a version. */
   async function generate(opts?: { from?: ISODate; seed?: number }): Promise<void> {
     if (!record || !recordId) return;
@@ -204,8 +221,9 @@ export function useRotaMonth(month: MonthKey): RotaMonthState {
     // official Calls before that boundary are protected; whole-month
     // regeneration stays an unpublished-month tool.
     if (published && !opts?.from) throw new Error(t('rota.publishedPartialOnly'));
+    const engineInput = monthInput(record, month);
     const input: MonthInput & { pinned: Call[]; keep?: Call[]; regenerateFrom?: ISODate; options: { seed: number } } = {
-      ...monthInput(record, month),
+      ...engineInput,
       pinned: monthRecord.pinned,
       options: { seed: opts?.seed ?? newSeed() },
     };
@@ -223,7 +241,12 @@ export function useRotaMonth(month: MonthKey): RotaMonthState {
       month,
       input,
       seed: input.options.seed,
-      base: { draft: monthRecord.draft, pinned: monthRecord.pinned, revisions: monthRecord.revisions.length },
+      base: {
+        draft: monthRecord.draft,
+        pinned: monthRecord.pinned,
+        revisions: monthRecord.revisions.length,
+        inputFingerprint: inputFingerprint(engineInput),
+      },
       from: opts?.from,
     });
     if (outcome !== 'applied' || !result) {
@@ -236,6 +259,7 @@ export function useRotaMonth(month: MonthKey): RotaMonthState {
     for (const cell of [...kindOverrides.current.keys()]) {
       if (!opts?.from || cell >= `${opts.from}|`) kindOverrides.current.delete(cell);
     }
+    persistMonth(withKinds);
     setValidation(result);
   }
 
@@ -250,15 +274,17 @@ export function useRotaMonth(month: MonthKey): RotaMonthState {
     // or Cover kind no longer describes it).
     kindOverrides.current.delete(`${date}|${slotId}`);
     pushUndo();
-    persistMonth((m) => ({
-      ...m,
-      draft: doctorId
-        ? [...m.draft.filter((c) => !(c.date === date && c.slotId === slotId)), { doctorId, date, slotId }]
-        : m.draft.filter((c) => !(c.date === date && c.slotId === slotId)),
-      pinned: doctorId
-        ? [...m.pinned.filter((c) => !(c.date === date && c.slotId === slotId)), { doctorId, date, slotId }]
-        : m.pinned.filter((c) => !(c.date === date && c.slotId === slotId)),
-    }));
+    persistMonth((m) =>
+      withKinds({
+        ...m,
+        draft: doctorId
+          ? [...m.draft.filter((c) => !(c.date === date && c.slotId === slotId)), { doctorId, date, slotId }]
+          : m.draft.filter((c) => !(c.date === date && c.slotId === slotId)),
+        pinned: doctorId
+          ? [...m.pinned.filter((c) => !(c.date === date && c.slotId === slotId)), { doctorId, date, slotId }]
+          : m.pinned.filter((c) => !(c.date === date && c.slotId === slotId)),
+      }),
+    );
   }
 
   /** Pins or unpins the Call in the cell. An empty cell has nothing to pin. */
@@ -281,7 +307,7 @@ export function useRotaMonth(month: MonthKey): RotaMonthState {
     kindOverrides.current = new Map();
     pushUndo();
     const present = new Set(calls.map((c) => `${c.date}|${c.slotId}`));
-    persistMonth((m) => ({ ...m, draft: calls, pinned: m.pinned.filter((p) => present.has(`${p.date}|${p.slotId}`)) }));
+    persistMonth((m) => withKinds({ ...m, draft: calls, pinned: m.pinned.filter((p) => present.has(`${p.date}|${p.slotId}`)) }));
   }
 
   /** Applies a previewed Swap atomically: one undo snapshot, both cells' Pins replaced by the resulting Calls, both marked 'swap'. */
@@ -290,12 +316,21 @@ export function useRotaMonth(month: MonthKey): RotaMonthState {
     pushUndo();
     const swappedKeys = new Set(cells.map((c) => `${c.date}|${c.slotId}`));
     const newPins = cells.map((c) => calls.find((call) => call.date === c.date && call.slotId === c.slotId)).filter((c) => c !== undefined);
-    persistMonth((m) => ({
-      ...m,
-      draft: calls,
-      pinned: [...m.pinned.filter((p) => !swappedKeys.has(`${p.date}|${p.slotId}`)), ...newPins],
-    }));
     for (const cell of cells) kindOverrides.current.set(`${cell.date}|${cell.slotId}`, 'swap');
+    persistMonth((m) =>
+      withKinds({
+        ...m,
+        draft: calls,
+        pinned: [...m.pinned.filter((p) => !swappedKeys.has(`${p.date}|${p.slotId}`)), ...newPins],
+      }),
+    );
+  }
+
+  /** Marks a cell as changed by Find cover, and persists the kind (plan 206y step 13). */
+  function markCover(date: ISODate, slotId: string): void {
+    assertMutable();
+    kindOverrides.current.set(`${date}|${slotId}`, 'cover');
+    persistMonth(withKinds);
   }
 
   /** "Make changes": a published month's persisted Draft becomes the working copy for the next Revision. */
@@ -316,7 +351,7 @@ export function useRotaMonth(month: MonthKey): RotaMonthState {
     // too, so undo cannot restore what was discarded.
     undoStack.current = [];
     setUndoDepth(0);
-    persistMonth((m) => ({ ...m, draft: [...latestCalls(m)], pinned: [] }));
+    persistMonth((m) => withKinds({ ...m, draft: [...latestCalls(m)], pinned: [] }));
   }
 
   function undo(): void {
@@ -398,5 +433,6 @@ export function useRotaMonth(month: MonthKey): RotaMonthState {
     discardChanges,
     kindOverrides: kindOverrides.current,
     commitSwap,
+    markCover,
   };
 }

@@ -199,13 +199,13 @@ export function ImportDoctorsDialog({ onClose }: { onClose(): void }) {
             <table>
               <thead>
                 <tr className="border-b border-surface-2 text-start">
-                  <th className="p-2 text-start">{t('importDoctors.col.include')}</th>
-                  <th className="p-2 text-start">{t('setup.col.name')}</th>
-                  <th className="p-2 text-start">{t('setup.col.grade')}</th>
-                  <th className="p-2 text-start">{t('setup.col.trainingLevel')}</th>
-                  <th className="p-2 text-start">{t('setup.col.phone')}</th>
-                  <th className="p-2 text-start">{t('importDoctors.col.unit')}</th>
-                  <th className="p-2 text-start">{t('importDoctors.col.problems')}</th>
+                  <th scope="col" className="p-2 text-start">{t('importDoctors.col.include')}</th>
+                  <th scope="col" className="p-2 text-start">{t('setup.col.name')}</th>
+                  <th scope="col" className="p-2 text-start">{t('setup.col.grade')}</th>
+                  <th scope="col" className="p-2 text-start">{t('setup.col.trainingLevel')}</th>
+                  <th scope="col" className="p-2 text-start">{t('setup.col.phone')}</th>
+                  <th scope="col" className="p-2 text-start">{t('importDoctors.col.unit')}</th>
+                  <th scope="col" className="p-2 text-start">{t('importDoctors.col.problems')}</th>
                 </tr>
               </thead>
               <tbody>

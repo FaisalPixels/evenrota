@@ -52,6 +52,19 @@ describe('RotaGrid', () => {
     expect(screen.getAllByRole('row')).toHaveLength(31);
   });
 
+  it('ignores Calls whose Slot no longer exists: no crash, no phantom column (plan 206y step 4)', () => {
+    // A published Revision still names the removed Slot; the grid shows the view it is given.
+    const dangling: Call[] = [
+      { date: '2026-04-02', slotId: 'jr', doctorId: 'dr-1' },
+      { date: '2026-04-02', slotId: 's-gone', doctorId: 'dr-2' },
+    ];
+    renderGrid(departmentWith(), dangling);
+    const headers = screen.getAllByRole('columnheader').map((h) => h.textContent);
+    expect(headers).toEqual(['Date', 'Junior Ward', 'Junior ER']);
+    expect(screen.getByTestId('cell-2026-04-02-jr').textContent).toContain('سالم الحربي');
+    expect(screen.queryByTestId('cell-2026-04-02-s-gone')).toBeNull();
+  });
+
   it('shows the holder and maps a doctorId-less aggregate break to every cell in its slotIds on its dates', () => {
     const aggregate: RuleBreak = {
       ruleId: 'orDay',

@@ -74,6 +74,17 @@ describe('buildExportModel', () => {
     const model = buildExportModel(record, '2026-05');
     expect(model.rows[1]!.cells[0]).toBe('');
   });
+
+  it('ignores Calls whose Slot no longer exists: no crash, no phantom column (plan 206y step 4)', () => {
+    const record = department((r) => {
+      // A Revision keeps the removed Slot's Calls: they are the record.
+      const calls = [...r.months['2026-05']!.revisions[0]!.calls, { date: '2026-05-12', slotId: 'slot-removed', doctorId: r.department.doctors[0]!.id }];
+      r.months['2026-05'] = { ...r.months['2026-05']!, revisions: [{ number: 1, publishedAt: '2026-05-04T12:00:00', calls, changes: [] }] };
+    });
+    const model = buildExportModel(record, '2026-05');
+    expect(model.slotNames).toEqual(['Consultant', 'Junior Ward']);
+    expect(model.rows[11]!.cells).toEqual(['Dr. Cons One', 'Dr. Jun One']);
+  });
 });
 
 describe('buildHtmlExportModel', () => {

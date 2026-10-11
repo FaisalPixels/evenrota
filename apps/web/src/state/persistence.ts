@@ -13,7 +13,7 @@ import type { Department } from '@rota/engine';
 import { validDated, validHolidays, validLeaves, validPreferences } from '../lib/validDates';
 import { defaultDepartmentRecordFields, presetLeaveEntitlements } from './factory';
 import { SCHEMA_VERSION } from './types';
-import type { AppState, DepartmentRecord, ExportLayout, LeaveEntitlement } from './types';
+import type { AppState, DepartmentRecord, ExportLayout, LeaveEntitlement, MonthRecord } from './types';
 
 const STORAGE_KEY = 'rota:state';
 
@@ -80,14 +80,18 @@ function migrateDepartmentRecord(raw: unknown): DepartmentRecord {
   const name = typeof raw.department.name === 'string' ? raw.department.name : '';
   const presetId = typeof raw.presetId === 'string' ? raw.presetId : 'generic';
   const department = raw.department as unknown as Department;
-  return repairInputDates({
-    ...defaultDepartmentRecordFields(name),
-    ...raw,
-    department,
-    presetId,
-    exportLayout: migrateExportLayout(raw.exportLayout, name),
-    leaveEntitlements: migrateLeaveEntitlements(raw.leaveEntitlements, presetId),
-  } as unknown as DepartmentRecord);
+  return repairOpeningTotals(
+    repairPendingKinds(
+      repairInputDates({
+        ...defaultDepartmentRecordFields(name),
+        ...raw,
+        department,
+        presetId,
+        exportLayout: migrateExportLayout(raw.exportLayout, name),
+        leaveEntitlements: migrateLeaveEntitlements(raw.leaveEntitlements, presetId),
+      } as unknown as DepartmentRecord),
+    ),
+  );
 }
 
 /**
@@ -116,6 +120,56 @@ function repairInputDates(r: DepartmentRecord): DepartmentRecord {
     dayOffRequests: validDated(r.dayOffRequests),
     preferences: validPreferences(r.preferences),
   };
+}
+
+/**
+ * Opening totals a NaN bug stored are repaired (plan 206y step 1): each
+ * field becomes 0 unless it is a finite number (negative floors at 0), and
+ * a row that ends up all zeros carries no information, so it is dropped —
+ * exactly what setOpeningTotal already does.
+ */
+function repairOpeningTotals(r: DepartmentRecord): DepartmentRecord {
+  const repaired = r.openingTotals.map((row) => ({
+    doctorId: row.doctorId,
+    total: repairTotal(row.total),
+    weekend: repairTotal(row.weekend),
+    holiday: repairTotal(row.holiday),
+  }));
+  const kept = repaired.filter((row) => row.total !== 0 || row.weekend !== 0 || row.holiday !== 0);
+  return kept.length === r.openingTotals.length && kept.every((row, i) => row === r.openingTotals[i]) ? r : { ...r, openingTotals: kept };
+}
+
+function repairTotal(value: number): number {
+  const n = Number(value);
+  return Number.isFinite(n) ? Math.max(0, n) : 0;
+}
+
+/**
+ * Pending change kinds on months (plan 206y step 13): kept only when the
+ * value is a real object whose entries are all 'swap' or 'cover' keyed by
+ * non-empty strings; an empty or invalid map is omitted, so a record without
+ * changes serialises exactly as before.
+ */
+function repairPendingKinds(r: DepartmentRecord): DepartmentRecord {
+  let changed = false;
+  const months = Object.fromEntries(
+    Object.entries(r.months).map(([key, m]) => {
+      const raw = m.pendingKinds;
+      if (raw === undefined) return [key, m];
+      const entries = isRecord(raw) ? Object.entries(raw) : [];
+      const valid = entries.filter(([cell, kind]) => cell !== '' && (kind === 'swap' || kind === 'cover'));
+      const allValid = isRecord(raw) && valid.length === entries.length && valid.length > 0;
+      changed = changed || !allValid;
+      if (allValid) return [key, m];
+      if (valid.length === 0) {
+        const without = { ...m };
+        delete without.pendingKinds;
+        return [key, without];
+      }
+      return [key, { ...m, pendingKinds: Object.fromEntries(valid) as MonthRecord['pendingKinds'] }];
+    }),
+  );
+  return changed ? { ...r, months } : r;
 }
 
 /**
