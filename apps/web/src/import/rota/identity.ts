@@ -5,6 +5,7 @@
  */
 import type { GradeHint, ParsedRota } from './parse';
 import { nameKey, looksLikeName } from '../names';
+import { t } from '../../i18n';
 
 export function personKey(name: string, hint: GradeHint): string {
   return `${hint}:${nameKey(name)}`;
@@ -58,16 +59,29 @@ function closeDistance(keyA: string, keyB: string): number | null {
 }
 
 /** Same hint, and the name keys are 1 edit apart (2 when both are 6+ letters). */
-export function suggestMerges(people: { key: string; name: string; hint: GradeHint }[]): MergeSuggestion[] {
+export function suggestMerges(people: { key: string; name: string; hint: GradeHint; appearances?: number }[]): MergeSuggestion[] {
   const suggestions: MergeSuggestion[] = [];
   for (let i = 0; i < people.length; i++) {
     for (let j = i + 1; j < people.length; j++) {
       const a = people[i]!;
       const b = people[j]!;
-      if (a.hint !== b.hint || a.key === b.key) continue;
-      const distance = closeDistance(a.key.slice(a.hint.length + 1), b.key.slice(b.hint.length + 1));
-      if (distance !== null) {
-        suggestions.push({ keep: a.key, merge: b.key, reason: `"${a.name}" and "${b.name}" are ${distance} edit${distance > 1 ? 's' : ''} apart` });
+      if (a.key === b.key) continue;
+      const nameA = a.key.slice(a.hint.length + 1);
+      const nameB = b.key.slice(b.hint.length + 1);
+      if (a.hint === b.hint) {
+        const distance = closeDistance(nameA, nameB);
+        if (distance !== null) {
+          suggestions.push({ keep: a.key, merge: b.key, reason: `"${a.name}" and "${b.name}" are ${distance} edit${distance > 1 ? 's' : ''} apart` });
+        }
+        continue;
+      }
+      // The same name under two different Grade hints — a Consultant column
+      // and a "Specialist" contact naming one person (206i). Suggested only,
+      // never automatic; the person with more Calls keeps the identity.
+      if (nameA === nameB) {
+        const keep = (a.appearances ?? 0) >= (b.appearances ?? 0) ? a : b;
+        const merge = keep === a ? b : a;
+        suggestions.push({ keep: keep.key, merge: merge.key, reason: t('importRota.merges.crossHint', { a: a.name, b: b.name }) });
       }
     }
   }

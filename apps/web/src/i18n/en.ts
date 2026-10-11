@@ -238,6 +238,7 @@ export const en = {
   'importRota.unit.none': 'No Unit',
   'importRota.linked': 'Already in the department: will be linked',
   'importRota.merges': 'Possible duplicate people',
+  'importRota.merges.crossHint': '"{a}" and "{b}" are the same name under two different Grades',
   'importRota.merge': 'Merge',
   'importRota.keepSeparate': 'Keep separate',
   'importRota.merged': 'Will be merged',

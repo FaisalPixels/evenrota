@@ -37,6 +37,24 @@ describe('suggestMerges', () => {
     expect(suggestions.every((s) => s.keep.split(':')[0] === s.merge.split(':')[0])).toBe(true);
     expect(suggestions.find((s) => s.keep === 'junior:fgharbi' && s.merge === 'consultant:gharbi')).toBeUndefined();
   });
+
+  it('suggests a merge for the same name under two different hints (206i)', () => {
+    // A Consultant column and a "Specialist" contact can name one person;
+    // the suggestion is offered, never applied.
+    const mixed = [
+      ...people,
+      { key: 'assistant:qabbas', name: 'Qabbas', hint: 'assistant' as const, appearances: 0 },
+      { key: 'consultant:qabbas', name: 'Qabbas', hint: 'consultant' as const, appearances: 5 },
+    ];
+    const suggestions = suggestMerges(mixed);
+    expect(suggestions).toContainEqual({
+      keep: 'consultant:qabbas',
+      merge: 'assistant:qabbas',
+      reason: expect.stringContaining('two different Grades'),
+    });
+    // A merely similar name across hints is not one.
+    expect(suggestions.find((s) => s.merge === 'junior:hamdy' && s.keep === 'consultant:hamdi')).toBeUndefined();
+  });
 });
 
 describe('collectPeople', () => {
