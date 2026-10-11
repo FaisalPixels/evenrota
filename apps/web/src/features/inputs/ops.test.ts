@@ -340,6 +340,20 @@ describe('setRequestStatus', () => {
     const moved = { ...snapshot, date: '2026-04-20' };
     expect(setRequestStatus(withRequests(moved), { id: 'r1', status: 'approved', snapshot }, fakeDeps())).toEqual({ ok: false, reason: 'changed' });
   });
+
+  it('re-checks the cap at the final approval update, against the record it is writing (plan 209w edge case)', () => {
+    // Cap 1; a second approval for the same doctor landed while the check ran.
+    const snapshot = request('dr-1', '2026-04-05', '2026-03-01T09:00:00.000Z', 'pending', 'r1');
+    const r = {
+      ...withRequests(snapshot, request('dr-1', '2026-04-08', '2026-03-01T09:00:00.000Z', 'approved', 'r2')),
+      requestCapPerMonth: 1,
+    };
+    expect(setRequestStatus(r, { id: 'r1', status: 'approved', snapshot }, fakeDeps())).toEqual({ ok: false, reason: 'cap' });
+    // Declining and resetting never meet the cap, and an approval still under it passes.
+    expect(setRequestStatus(r, { id: 'r1', status: 'declined', snapshot }, fakeDeps()).ok).toBe(true);
+    const under = { ...r, requestCapPerMonth: 2 };
+    expect(setRequestStatus(under, { id: 'r1', status: 'approved', snapshot }, fakeDeps()).ok).toBe(true);
+  });
 });
 
 describe('removeDayOffRequest', () => {

@@ -32,7 +32,7 @@ import { deleteHolidayAt, estimateKey, replaceHolidayAt } from './holidays';
 import { leaveBalances, residentDoctors } from './leaveBalance';
 import type { LeaveBalanceRow } from './leaveBalance';
 import { withMonthRecord } from './monthRecord';
-import { newlyUnfillableSlots } from './requests';
+import { canApprove, newlyUnfillableSlots } from './requests';
 import type { UnfillableSlot } from './requests';
 
 export interface InputsOpDeps {
@@ -255,7 +255,7 @@ export function addDayOffRequest(
 
 export type SetRequestStatusResult =
   | { ok: true; record: DepartmentRecord }
-  | { ok: false; reason: 'gone' | 'changed' };
+  | { ok: false; reason: 'gone' | 'changed' | 'cap' };
 
 /**
  * Sets one request's status. Without a snapshot it is the row button's
@@ -263,7 +263,10 @@ export type SetRequestStatusResult =
  * when its approval check started — the update is applied only if the
  * stored request is still exactly that one: one deleted in the meantime
  * ('gone'), or whose status or dates changed ('changed'), is left alone
- * (plan 206y step 14).
+ * (plan 206y step 14). An approval additionally re-checks the monthly cap
+ * against the record it is writing, so a second approval made while the
+ * check ran cannot take a doctor over the cap ('cap', plan 209w edge case);
+ * Decline and Reset never meet the cap.
  */
 export function setRequestStatus(
   record: DepartmentRecord,
@@ -274,6 +277,10 @@ export function setRequestStatus(
   if (!now) return { ok: false, reason: 'gone' };
   const { snapshot } = input;
   if (snapshot && (now.status !== snapshot.status || now.date !== snapshot.date)) return { ok: false, reason: 'changed' };
+  if (input.status === 'approved') {
+    const gate = canApprove(record, now);
+    if (!gate.ok) return { ok: false, reason: 'cap' };
+  }
   return {
     ok: true,
     record: { ...record, dayOffRequests: record.dayOffRequests.map((d) => (d.id === input.id ? { ...d, status: input.status } : d)) },

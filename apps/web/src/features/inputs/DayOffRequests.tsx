@@ -8,7 +8,7 @@ import { getActiveRecord } from '../../state/store';
 import { useDepartmentEditor } from '../setup/useDepartment';
 import type { DayOffRequestRecord, DepartmentRecord } from '../../state/types';
 import { shortDateOrNull } from '../../lib/validDates';
-import { canApprove, deadlinePassed } from './requests';
+import { approvedCount, canApprove, deadlinePassed } from './requests';
 import { addDayOffRequest, dayOffUnfillable, monthRequests, removeDayOffRequest, setRequestStatus } from './ops';
 import type { UnfillableSlot } from './requests';
 import { todayISO } from './months';
@@ -29,7 +29,9 @@ interface RequestDraft {
  * "Approve anyway" / "Cancel"), and only then persists the approval. The
  * check is asynchronous, so both the confirm and the final update re-read
  * the request from the store: one deleted, or whose status or dates
- * changed, while the check ran is never approved (plan 206y step 14).
+ * changed, while the check ran is never approved (plan 206y step 14), and
+ * the final update re-checks the cap against the record it is writing, so
+ * a second approval made meanwhile cannot take a doctor over it.
  */
 export function DayOffRequests({ record, month }: { record: DepartmentRecord; month: MonthKey }) {
   const { updateRecord } = useDepartmentEditor();
@@ -65,19 +67,34 @@ export function DayOffRequests({ record, month }: { record: DepartmentRecord; mo
   }
 
   /**
-   * Applies the status only when the request is still exactly the snapshot
-   * the check approved: the record is re-read from the store inside the
-   * update, and one that was deleted, or whose status or dates changed
-   * meanwhile, is left alone. Returns whether the status was applied.
+   * Applies the approval only when the request is still exactly the
+   * snapshot the check approved, and the doctor is still under the cap in
+   * the record being written: the record is re-read from the store inside
+   * the update, and one that was deleted, whose status or dates changed, or
+   * whose doctor reached the cap meanwhile, is left alone (plan 206y step
+   * 14; the cap re-check is plan 209w's edge case).
    */
-  function setStatusIfCurrent(snapshot: DayOffRequestRecord, status: DayOffRequestRecord['status']): boolean {
-    let applied = false;
+  function approveIfCurrent(snapshot: DayOffRequestRecord): void {
+    const capInfo: { count?: number; cap?: number } = {};
+    let stale = false;
     updateRecord((r) => {
-      const res = setRequestStatus(r, { id: snapshot.id, status, snapshot }, webOpDeps);
-      applied = res.ok;
-      return res.ok ? res.record : r;
+      const res = setRequestStatus(r, { id: snapshot.id, status: 'approved', snapshot }, webOpDeps);
+      if (res.ok) return res.record;
+      if (res.reason === 'cap') {
+        capInfo.count = approvedCount(r, snapshot.doctorId, monthOf(snapshot.date));
+        capInfo.cap = r.requestCapPerMonth ?? 0;
+      } else stale = true;
+      return r;
     });
-    return applied;
+    if (capInfo.count !== undefined) {
+      setNotice(
+        t('inputs.requests.capReached', {
+          name: doctorName(snapshot.doctorId),
+          count: capInfo.count,
+          cap: capInfo.cap ?? 0,
+        }),
+      );
+    } else if (stale) setNotice(t('inputs.requests.changedDuringCheck'));
   }
 
   function addRequest() {
@@ -121,7 +138,7 @@ export function DayOffRequests({ record, month }: { record: DepartmentRecord; mo
         return;
       }
       if (unfillable.length > 0) setPendingApproval({ request, unfillable });
-      else if (!setStatusIfCurrent(request, 'approved')) setNotice(t('inputs.requests.changedDuringCheck'));
+      else approveIfCurrent(request);
     } finally {
       setCheckingId(null);
     }
@@ -266,8 +283,9 @@ export function DayOffRequests({ record, month }: { record: DepartmentRecord; mo
               <Button
                 onClick={() => {
                   // Re-read at confirm time too: the request may have changed
-                  // or gone while the Dialog was open.
-                  if (!setStatusIfCurrent(pendingApproval.request, 'approved')) setNotice(t('inputs.requests.changedDuringCheck'));
+                  // or gone while the Dialog was open, and the cap may have
+                  // been reached meanwhile.
+                  approveIfCurrent(pendingApproval.request);
                   setPendingApproval(null);
                 }}
               >
