@@ -203,6 +203,7 @@ export const en = {
   'importRota.warning.invalidDate': 'Some date cells are not real calendar dates, so their rows were skipped: {cells}.',
   'importRota.warning.markers': '{n} cells held markers such as {tokens} and were read as empty.',
   'importRota.warning.markerOne': '1 cell held a marker such as {tokens} and was read as empty.',
+  'importRota.warning.unitsUnmatched': 'A Units table was found but its columns could not be matched; Units and Attachments were not imported.',
   'importRota.warning.pageNoTable': 'Page {page} has no rota table and does not continue one; its text was not imported.',
   'importRota.warning.pageUnplaced': 'Page {page}: {n} text items could not be placed in the table and were not imported.',
   'importRota.warning.pageUnplacedOne': 'Page {page}: 1 text item could not be placed in the table and was not imported.',

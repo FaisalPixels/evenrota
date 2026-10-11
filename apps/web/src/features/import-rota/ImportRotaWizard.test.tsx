@@ -398,6 +398,30 @@ describe('ImportRotaWizard file loading', () => {
     expect(within(testRow).queryByText('Check')).toBeNull();
   });
 
+  it('maps a "Units distribution" table by the department Grades (206i)', async () => {
+    await openWizard();
+    useAppStore.getState().createDepartment('Generic Wizard Department', 'generic');
+    const days = Array.from({ length: 30 }, (_, i) => [`2026-04-${String(i + 1).padStart(2, '0')}`, 'Wed', 'Oakes', 'Quinn']);
+    chooseFiles([
+      await workbookFile('generic.xlsx', {
+        April: [
+          ['Date', 'Day', 'Consultant', 'Junior'],
+          ...days,
+          [],
+          ['Units distribution', '', '', ''],
+          ['Team', 'Attending', 'Senior Resident', 'Junior Resident'],
+          ['Team A', 'Oakes', '', 'Quinn'],
+        ],
+      }),
+    ]);
+    await screen.findByText(/2026-04:/);
+    await toUnits();
+    // "Attending" is this department's consultant Grade: Quinn attaches to
+    // Oakes through it, which the old Unit(s)/Consultant reader never found.
+    expect(screen.getByText('Quinn → Oakes')).not.toBeNull();
+    expect(screen.getByText('from 2026-04-01 to')).not.toBeNull();
+  });
+
   it('blocks Confirm while a person has no Grade and succeeds once one is chosen', async () => {
     await openWizard();
     chooseFiles([await goodFile('april.xlsx')]);

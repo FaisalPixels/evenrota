@@ -189,7 +189,7 @@ export function ImportRotaWizard({ onClose }: { onClose(): void }) {
         if (file.name.toLowerCase().endsWith('.pdf')) {
           let rotas: PdfRota[];
           try {
-            rotas = await readRotaPdf(file);
+            rotas = await readRotaPdf(file, undefined, dept!.grades);
           } catch (error) {
             errors.push({
               fileName: file.name,
@@ -227,7 +227,7 @@ export function ImportRotaWizard({ onClose }: { onClose(): void }) {
           continue;
         }
         sheets.forEach((sheet, index) => {
-          const rota = parseRotaGrid(sheet.grid);
+          const rota = parseRotaGrid(sheet.grid, undefined, dept!.grades);
           const sheetLabel = sheet.sheetName ?? String(index + 1);
           const fileName = sheets.length > 1 ? `${file.name} — ${sheetLabel}` : file.name;
           // An unusable sheet (no header, no dated rows, no Slot columns) is

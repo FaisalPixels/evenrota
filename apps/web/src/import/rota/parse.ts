@@ -5,7 +5,7 @@
 import type { ISODate, MonthKey } from '@rota/engine';
 import { fromDayNumber, monthOf, toDayNumber } from '@rota/engine';
 import { t } from '../../i18n';
-import { asciiDigits, cleanName, isMarkerCell, looksLikeName, normalisePhone } from '../names';
+import { asciiDigits, cleanName, isMarkerCell, looksLikeName, nameKey, normalisePhone } from '../names';
 
 export type GradeHint = 'consultant' | 'assistant' | 'senior' | 'junior' | 'unknown';
 
@@ -208,8 +208,9 @@ function readContacts(grid: string[][], startRow: number, pairs: ContactPair[]):
   const firstCol = Math.min(...pairs.map((p) => p.nameCol));
   for (let r = startRow + 1; r < grid.length; r++) {
     const row = grid[r]!;
-    const blockText = row.slice(firstCol).join(' ');
-    if (/units distribution/i.test(blockText)) break;
+    // The stop label ends the contact block wherever in the row it sits —
+    // our own export writes it in the first column, left of every pair.
+    if (UNITS_LABEL.test(row.join(' '))) break;
     // Section labels (plan 017w). One label on a row is a stacked-section
     // header — the workbooks put it in the first pair's name cell, the PDF
     // text layer shifts it one grid column right — and switches every pair
@@ -255,6 +256,90 @@ function findUnitsHeaderRow(grid: string[][]): number {
   });
 }
 
+/** The label that heads the Units table on our own exports and the department's sheets. */
+const UNITS_LABEL = /units distribution/i;
+
+/** The Grades a Units-table header is mapped against (plan 206i). */
+export interface UnitsGrade {
+  name: string;
+  isResident: boolean;
+}
+
+/** Which grid column plays which role in a Units table. */
+interface UnitsColumns {
+  unitCol: number;
+  consultantCol: number;
+  assistantCol: number;
+  seniorCol: number;
+  juniorCol: number;
+}
+
+/**
+ * Maps a Units-table header's columns to roles. The department's own Grade
+ * names come first (the export writes exactly those, so they round-trip
+ * whatever the department calls its Grades and its Units); today's regex
+ * vocabulary (plan 007) stays the fallback for sheets written in the DMC
+ * words or without Grades to match against.
+ */
+function classifyUnitsColumns(header: string[], unitCol: number, grades?: readonly UnitsGrade[]): Omit<UnitsColumns, 'unitCol'> {
+  let consultantCol = -1;
+  let assistantCol = -1;
+  let seniorCol = -1;
+  let juniorCol = -1;
+  header.forEach((cell, col) => {
+    const text = cell.trim();
+    if (col === unitCol || text === '') return;
+    const grade = grades?.find((candidate) => nameKey(candidate.name) === nameKey(text));
+    if (grade) {
+      // A second non-resident Grade column takes the assistant role, the
+      // shape Consultant / Assistant Consultant already has.
+      if (!grade.isResident) {
+        if (consultantCol === -1) consultantCol = col;
+        else if (assistantCol === -1) assistantCol = col;
+      } else if (seniorCol === -1 && /senior/i.test(grade.name)) seniorCol = col;
+      else if (juniorCol === -1) juniorCol = col;
+      return;
+    }
+    if (assistantCol === -1 && /assi|a\.?\s?consultant|specialist/i.test(text)) assistantCol = col;
+    else if (consultantCol === -1 && /^consultant$/i.test(text)) consultantCol = col;
+    else if (seniorCol === -1 && /senior/i.test(text)) seniorCol = col;
+    else if (juniorCol === -1 && /jun|jon/i.test(text)) juniorCol = col;
+  });
+  return { consultantCol, assistantCol, seniorCol, juniorCol };
+}
+
+const nonBlankCount = (row: string[]): number => row.filter((cell) => cell.trim() !== '').length;
+
+/**
+ * Where the Units table's header row sits and what its columns are. First
+ * the plan 007 shape (a "Unit(s)" column with "Consultant" after it); then,
+ * from plan 206i, the "Units distribution" label: the next non-blank row is
+ * the header whatever its words. Null when neither is found.
+ */
+function findUnitsHeader(grid: string[][], grades?: readonly UnitsGrade[]): { row: number; columns: UnitsColumns } | null {
+  const legacyRow = findUnitsHeaderRow(grid);
+  if (legacyRow >= 0) {
+    const header = grid[legacyRow]!;
+    const unitCol = header.findIndex((cell) => /^units?$/i.test(cell.trim()));
+    return { row: legacyRow, columns: { unitCol, ...classifyUnitsColumns(header, unitCol, grades) } };
+  }
+  const labelRow = grid.findIndex((row) => row.some((cell) => UNITS_LABEL.test(cell)));
+  if (labelRow === -1) return null;
+  let headerRow = -1;
+  for (let r = labelRow + 1; r < grid.length; r++) {
+    if (nonBlankCount(grid[r]!) > 0) {
+      headerRow = r;
+      break;
+    }
+  }
+  // A header needs a Unit column and at least one more column; anything
+  // less is a table whose columns could not be matched (warned by the caller).
+  if (headerRow === -1 || nonBlankCount(grid[headerRow]!) < 2) return null;
+  const header = grid[headerRow]!;
+  const unitCol = header.findIndex((cell) => cell.trim() !== '');
+  return { row: headerRow, columns: { unitCol, ...classifyUnitsColumns(header, unitCol, grades) } };
+}
+
 /** "Hazim OR" → name "Hazim" with the note "Hazim: OR"; cells split on "/". */
 function readPeopleCell(cell: string, notes: string[]): string[] {
   return cell
@@ -274,13 +359,8 @@ function readPeopleCell(cell: string, notes: string[]): string[] {
     .filter((token) => parseDateCell(token, []) === null && looksLikeName(token));
 }
 
-function readUnits(grid: string[][], headerRow: number): ParsedRota['units'] {
-  const header = grid[headerRow]!;
-  const unitCol = header.findIndex((cell) => /^units?$/i.test(cell.trim()));
-  const consultantCol = header.findIndex((cell) => /^consultant$/i.test(cell.trim()));
-  const assistantCol = header.findIndex((cell) => /assi|a\.?\s?consultant|specialist/i.test(cell.trim()) && cell.trim() !== '');
-  const seniorCol = header.findIndex((cell) => /senior/i.test(cell.trim()));
-  const juniorCol = header.findIndex((cell) => /jun|jon/i.test(cell.trim()));
+function readUnits(grid: string[][], headerRow: number, columns: UnitsColumns): ParsedRota['units'] {
+  const { unitCol, consultantCol, assistantCol, seniorCol, juniorCol } = columns;
   const units: ParsedRota['units'] = [];
   for (let r = headerRow + 1; r < grid.length; r++) {
     const row = grid[r]!;
@@ -412,7 +492,11 @@ function readSignatures(lines: string[]): ParsedRota['signatures'] {
   return signatures;
 }
 
-export function parseRotaGrid(grid: string[][], extraLines: { top: string[]; bottom: string[] } = { top: [], bottom: [] }): ParsedRota {
+export function parseRotaGrid(
+  grid: string[][],
+  extraLines: { top: string[]; bottom: string[] } = { top: [], bottom: [] },
+  grades?: readonly UnitsGrade[],
+): ParsedRota {
   const warnings: string[] = [];
   const { row: headerRow, dateCol } = findHeader(grid);
 
@@ -476,12 +560,16 @@ export function parseRotaGrid(grid: string[][], extraLines: { top: string[]; bot
     const contactBlock = findContactPairs(grid);
     if (contactBlock.row >= 0) contacts = readContacts(grid, contactBlock.row, contactBlock.pairs);
 
-    const unitsHeaderRow = findUnitsHeaderRow(grid);
-    if (unitsHeaderRow >= 0) {
-      units = readUnits(grid, unitsHeaderRow);
+    const unitsHeader = findUnitsHeader(grid, grades);
+    if (unitsHeader) {
+      units = readUnits(grid, unitsHeader.row, unitsHeader.columns);
       belowTables = grid
-        .slice(unitsHeaderRow + units.length + 1)
+        .slice(unitsHeader.row + units.length + 1)
         .flatMap((row) => row.filter((cell) => cell.trim()));
+    } else if (grid.some((row) => row.some((cell) => UNITS_LABEL.test(cell)))) {
+      // The label promised a table the reader could not use: say so, never
+      // drop it silently (plan 206i).
+      warnings.push(t('importRota.warning.unitsUnmatched'));
     }
   }
 

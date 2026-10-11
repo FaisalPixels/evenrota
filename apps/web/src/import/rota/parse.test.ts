@@ -419,4 +419,81 @@ describe('parseRotaGrid', () => {
     expect(warning).toContain('٠٥٠٠٠٠٠٠٠١');
     expect(warning).toContain('۰۵۰۰۰۰۰۰۰۱');
   });
+
+  describe('Units table via the "Units distribution" label', () => {
+    /** The generic Preset's Grades: a renamed consultant Grade and two resident Grades. */
+    const grades = [
+      { name: 'Attending', isResident: false },
+      { name: 'Senior Resident', isResident: true },
+      { name: 'Junior Resident', isResident: true },
+    ];
+
+    it('reads the next non-blank row as the header, whatever its words, mapping columns by Grade name', () => {
+      const grid: Grid = [
+        ['Date', 'Day', 'Consultant', 'Junior'],
+        ['2026-04-13', 'Mon', 'Oakes', 'Quinn'],
+        [EMPTY, EMPTY, EMPTY, EMPTY],
+        ['Units distribution', EMPTY, EMPTY, EMPTY],
+        [EMPTY, EMPTY, EMPTY, EMPTY], // a blank row before the header is allowed
+        ['Team', 'Attending', 'Senior Resident', 'Junior Resident'],
+        ['Team A', 'Oakes', 'Perez', 'Quinn'],
+        ['Team B', 'Rios', EMPTY, 'Vale'],
+      ];
+      const result = parseRotaGrid(grid, { top: [], bottom: [] }, grades);
+      expect(result.warnings).toEqual([]);
+      expect(result.units.map((u) => [u.unit, u.consultant, u.seniors, u.juniors])).toEqual([
+        ['Team A', 'Oakes', ['Perez'], ['Quinn']],
+        ['Team B', 'Rios', [], ['Vale']],
+      ]);
+    });
+
+    it('keeps mapping by the regex vocabulary when no Grades are given', () => {
+      const grid: Grid = [
+        ['Date', 'Day', 'Consultant'],
+        ['2026-04-13', 'Mon', 'Oakes'],
+        ['Units distribution', EMPTY, EMPTY],
+        ['Team', 'Consultant', 'Senior', 'Junior'],
+        ['Team A', 'Oakes', 'Perez', 'Quinn'],
+      ];
+      const result = parseRotaGrid(grid);
+      expect(result.units.map((u) => [u.unit, u.consultant, u.seniors, u.juniors])).toEqual([
+        ['Team A', 'Oakes', ['Perez'], ['Quinn']],
+      ]);
+    });
+
+    it('warns when a Units table was found but its header could not be read', () => {
+      const message = 'A Units table was found but its columns could not be matched; Units and Attachments were not imported.';
+      // The label is the last row: no header follows.
+      const noHeader = parseRotaGrid([
+        ['Date', 'Day', 'Consultant'],
+        ['2026-04-13', 'Mon', 'Oakes'],
+        ['Units distribution', EMPTY, EMPTY],
+      ]);
+      expect(noHeader.units).toEqual([]);
+      expect(noHeader.warnings).toContain(message);
+      // A next non-blank row with a single cell is not a header either.
+      const loneCell = parseRotaGrid([
+        ['Date', 'Day', 'Consultant'],
+        ['2026-04-13', 'Mon', 'Oakes'],
+        ['Units distribution', EMPTY, EMPTY],
+        [EMPTY, 'Team A', EMPTY],
+      ]);
+      expect(loneCell.units).toEqual([]);
+      expect(loneCell.warnings).toContain(message);
+    });
+
+    it('stops the contact reader at the label wherever it sits in the row', () => {
+      const grid: Grid = [
+        ['Date', 'Day', 'Consultant', EMPTY, EMPTY, 'NAME', 'MOBILE'],
+        ['2026-04-13', 'Mon', 'Oakes', EMPTY, EMPTY, 'Dr. Ness', '0500000031'],
+        // The label sits left of the contact block's first column.
+        ['Units distribution', EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY],
+        ['Team', 'Attending', 'Senior Resident', 'Junior Resident', EMPTY, EMPTY, EMPTY],
+        ['Team A', 'Oakes', 'Perez', 'Quinn', EMPTY, 'Vale', 'Watts'],
+      ];
+      const result = parseRotaGrid(grid, { top: [], bottom: [] }, grades);
+      expect(result.contacts.map((c) => c.name)).toEqual(['Ness']);
+      expect(result.units).toHaveLength(1);
+    });
+  });
 });
