@@ -283,7 +283,10 @@ enum NumberText {
 
 // MARK: Pickers
 
-/// A labelled menu picker over string values.
+/// A labelled menu picker over string values. The value sits on its own
+/// full-width line below the label: at the largest text sizes a long value
+/// ("— not read —") wraps, and the button must grow with it instead of
+/// drawing over the label (plan 206 round 3).
 struct SetupPicker: View {
     let label: String
     @Binding var selection: String
@@ -291,7 +294,7 @@ struct SetupPicker: View {
     var identifier: String?
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Tokens.Spacing.base) {
+        VStack(alignment: .leading, spacing: Tokens.Spacing.base * 2) {
             SetupLabel(Text(verbatim: label))
                 .accessibilityHidden(true)
             Picker(selection: $selection) {
@@ -302,7 +305,9 @@ struct SetupPicker: View {
                 Text(verbatim: label)
             }
             .pickerStyle(.menu)
-            .frame(minHeight: 44)
+            .multilineTextAlignment(.leading)
+            .frame(minHeight: 44, maxWidth: .infinity, alignment: .leading)
+            .fixedSize(horizontal: false, vertical: true)
             .modifier(OptionalIdentifier(identifier: identifier))
         }
     }

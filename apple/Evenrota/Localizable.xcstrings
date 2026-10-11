@@ -560,7 +560,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "— not read —"
+            "value" : "— not read —"
           }
         }
       }
@@ -680,7 +680,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "— choose a Grade —"
+            "value" : "— choose a Grade —"
           }
         }
       }
