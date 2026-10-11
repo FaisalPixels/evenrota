@@ -3,6 +3,7 @@
 // (plan 019) and Dynamic Type styles. Everything the Scheduler reads is in
 // the String Catalog; leading and trailing only.
 import SwiftUI
+import UIKit
 
 // MARK: Words the engine and the web keep in code
 
@@ -283,33 +284,84 @@ enum NumberText {
 
 // MARK: Pickers
 
-/// A labelled menu picker over string values. The value sits on its own
-/// full-width line below the label: at the largest text sizes a long value
-/// ("— not read —") wraps, and the button must grow with it instead of
-/// drawing over the label (plan 206 round 3).
+/// A labelled menu picker over string values: the label above, the value on
+/// its own full-width line below it. A Menu with an owned label, not a
+/// menu-style Picker: the Picker's button keeps a single-line height while a
+/// long value ("— not read —") wraps, so at the largest text sizes the value
+/// draws over the label. The Menu's own text wraps inside the layout, so the
+/// label and the value can never meet (plan 206 round 3). Same options,
+/// VoiceOver label ("label, value") and identifier as before.
 struct SetupPicker: View {
     let label: String
     @Binding var selection: String
     let options: [(value: String, label: String)]
     var identifier: String?
 
+    private var selectedLabel: String {
+        options.first { $0.value == selection }?.label ?? selection
+    }
+
     var body: some View {
-        VStack(alignment: .leading, spacing: Tokens.Spacing.base * 2) {
+        VStack(alignment: .leading, spacing: Tokens.Spacing.base) {
             SetupLabel(Text(verbatim: label))
                 .accessibilityHidden(true)
-            Picker(selection: $selection) {
+            Menu {
                 ForEach(options, id: \.value) { option in
-                    Text(verbatim: option.label).tag(option.value)
+                    Button {
+                        selection = option.value
+                    } label: {
+                        if option.value == selection {
+                            Label {
+                                Text(verbatim: option.label)
+                            } icon: {
+                                Image(systemName: "checkmark")
+                            }
+                        } else {
+                            Text(verbatim: option.label)
+                        }
+                    }
                 }
             } label: {
-                Text(verbatim: label)
+                HStack(spacing: Tokens.Spacing.base * 2) {
+                    PickerValueText(text: selectedLabel)
+                        .accessibilityHidden(true)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(minWidth: 44, maxWidth: .infinity, alignment: .leading)
+                    Image(systemName: "chevron.up.chevron.down")
+                        .font(.system(Tokens.TextStyle.base, weight: .semibold))
+                        .accessibilityHidden(true)
+                }
+                .foregroundStyle(Color("AccentStrong"))
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .pickerStyle(.menu)
-            .multilineTextAlignment(.leading)
-            .frame(minHeight: 44, maxWidth: .infinity, alignment: .leading)
-            .fixedSize(horizontal: false, vertical: true)
+            .frame(minHeight: 44)
+            .accessibilityLabel(Text(verbatim: "\(label), \(selectedLabel)"))
             .modifier(OptionalIdentifier(identifier: identifier))
         }
+    }
+}
+
+/// A picker's value as a UIKit label: it wraps to its full height (a long
+/// value never draws over the picker's own label) with UIKit-exact frames,
+/// which the accessibility audit samples correctly. Hidden from VoiceOver
+/// like SetupLabel: the Menu announces "label, value" (plan 206 round 3).
+private struct PickerValueText: UIViewRepresentable {
+    var text: String
+
+    func makeUIView(context: Context) -> UILabel {
+        let label = UILabel()
+        label.numberOfLines = 0
+        label.lineBreakMode = .byWordWrapping
+        label.textAlignment = .natural
+        label.backgroundColor = .clear
+        label.font = .preferredFont(forTextStyle: .body)
+        label.adjustsFontForContentSizeCategory = true
+        label.textColor = UIColor(named: "AccentStrong")
+        return label
+    }
+
+    func updateUIView(_ view: UILabel, context: Context) {
+        view.text = text
     }
 }
 
