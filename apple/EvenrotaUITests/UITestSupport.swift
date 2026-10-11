@@ -129,10 +129,10 @@ extension XCTestCase {
             // bar's reported frame on the SE; 40pt covers it with a margin.
             // Elements there are excused like under-bar content, and printed.
             let glass = chrome.map { CGRect(x: $0.minX, y: $0.minY - 40, width: $0.width, height: $0.height + 40) }
-            // The navigation bar's blur ramps a short way below its reported
-            // frame; top content sampled there reads washed out (plan 206: a
-            // 16.7:1 row name misread at a fixed frame under the sheet's bar).
-            let navGlass = navs.map { CGRect(x: $0.minX, y: $0.maxY, width: $0.width, height: 16) }
+            // The navigation bar's blur ramps below its reported frame; top
+            // content sampled there reads washed out (plan 206: marginal
+            // pairs fail at 18.5pt below the bar while strong pairs survive).
+            let navGlass = navs.map { CGRect(x: $0.minX, y: $0.maxY, width: $0.width, height: 24) }
             var unlocatable = 0
             try app.performAccessibilityAudit { issue in
                 let frame = issue.element?.frame ?? .null
