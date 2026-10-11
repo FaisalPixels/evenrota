@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { render } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
+import { MARK_COLOURS } from '../styles/tokens.generated';
 import { Logo } from './Logo';
 
 /** The rects of an SVG, as comparable strings: x, y, width, height, rx. */
@@ -19,21 +20,57 @@ describe('Logo', () => {
     expect(rects(container)).toEqual(rects(mark));
   });
 
-  it('keeps cells at least 3 px at 16 px, with the lit cell at full contrast and the rest at 35%', () => {
+  it('draws the corner pieces and group transforms of design/brand/mark.svg too', () => {
     const { container } = render(<Logo />);
-    const cells = [...container.querySelectorAll('rect')].slice(1);
-    expect(cells).toHaveLength(9);
-    for (const cell of cells) expect(Number(cell.getAttribute('width')) / 2).toBeGreaterThanOrEqual(3);
-    expect(container.querySelector('g')!.getAttribute('opacity')).toBe('0.35');
-    expect(container.querySelector('g')!.querySelectorAll('rect')).toHaveLength(8);
+    // The rects alone (above) cannot see the three corner paths; compare them
+    // and every group transform, so the whole geometry agrees, not just the rects.
+    const paths = (root: ParentNode) => [...root.querySelectorAll('path')].map((p) => `${p.getAttribute('d')}|${p.getAttribute('transform')}`);
+    expect(paths(container)).toEqual(paths(mark));
+    const groups = (root: ParentNode) => [...root.querySelectorAll('g')].map((g) => g.getAttribute('transform') ?? '');
+    expect(groups(container)).toEqual(groups(mark));
   });
 
-  it('uses token classes, the sidebar pair on dark, and stays hidden from assistive technology', () => {
+  it('draws seven ring pieces around one centre, with the top-right open (plan 202b)', () => {
+    const { container } = render(<Logo />);
+    const pieces = [...container.querySelectorAll('g[transform^="rotate("]')];
+    expect(pieces).toHaveLength(7);
+    expect(pieces.filter((g) => g.querySelector('rect'))).toHaveLength(4);
+    expect(pieces.filter((g) => g.querySelector('path'))).toHaveLength(3);
+    // Position 1 (top-right) is the open one: the mirrored corner would sit at rotate(0).
+    expect(container.querySelector('g[transform="rotate(0 16 16)"]')!.querySelector('rect')).not.toBeNull();
+    expect(container.querySelector('g[transform="rotate(0 16 16)"]')!.querySelector('path')).toBeNull();
+    for (const angle of [90, 180, 270]) {
+      expect(container.querySelectorAll(`g[transform="rotate(${angle} 16 16)"] rect`)).toHaveLength(1);
+      expect(container.querySelectorAll(`g[transform="rotate(${angle} 16 16)"] path`)).toHaveLength(1);
+    }
+    // One square "today" centre, the only rect directly inside a group of the margin group.
+    expect(container.querySelectorAll('g[transform^="translate(16 16) scale(0.84)"] > g > rect')).toHaveLength(1);
+  });
+
+  it('uses the three mark token classes, and pins the DARK values on the sidebar (plan 202b round 2)', () => {
     const light = render(<Logo />).container.querySelector('svg')!;
     expect(light.getAttribute('aria-hidden')).toBe('true');
-    expect(light.querySelector('rect')!.getAttribute('class')).toBe('fill-accent');
+    expect(light.querySelector('rect')!.getAttribute('class')).toBe('fill-mark-tile');
+    const [lightRing, lightCentre] = [...light.querySelector('g[transform^="translate(16 16) scale(0.84)"]')!.querySelectorAll(':scope > g')];
+    expect(lightRing!.getAttribute('class')).toBe('fill-mark-ring');
+    expect(lightCentre!.getAttribute('class')).toBe('fill-mark-centre');
+    // onDark (the sidebar) always uses the DARK values, whatever the page scheme
+    // is: no scheme-following class, the dark fills themselves.
     const dark = render(<Logo onDark />).container.querySelector('svg')!;
-    expect(dark.querySelector('rect')!.getAttribute('class')).toBe('fill-sidebar-accent');
-    expect(dark.querySelector('g')!.getAttribute('class')).toBe('fill-sidebar');
+    expect(dark.getAttribute('aria-hidden')).toBe('true');
+    expect(dark.querySelector('[class*="fill-"]')).toBeNull();
+    expect(dark.querySelector('rect')!.getAttribute('fill')).toBe(MARK_COLOURS.tile.dark);
+    const [ringG, centreG] = [...dark.querySelector('g[transform^="translate(16 16) scale(0.84)"]')!.querySelectorAll(':scope > g')];
+    expect(ringG!.getAttribute('fill')).toBe(MARK_COLOURS.ring.dark);
+    expect(centreG!.getAttribute('fill')).toBe(MARK_COLOURS.centre.dark);
+  });
+
+  it('uses the same values as the favicon in both schemes (design/brand/mark.svg)', () => {
+    const light = /\.t\{fill:(#[0-9a-f]{6})\}\.r\{fill:(#[0-9a-f]{6})\}\.c\{fill:(#[0-9a-f]{6})\}/.exec(markSvg);
+    const dark = /@media \(prefers-color-scheme:dark\)\{\.t\{fill:(#[0-9a-f]{6})\}\.r\{fill:(#[0-9a-f]{6})\}\.c\{fill:(#[0-9a-f]{6})\}\}/.exec(markSvg);
+    expect(light).not.toBeNull();
+    expect(dark).not.toBeNull();
+    expect([light![1], light![2], light![3]]).toEqual([MARK_COLOURS.tile.light, MARK_COLOURS.ring.light, MARK_COLOURS.centre.light]);
+    expect([dark![1], dark![2], dark![3]]).toEqual([MARK_COLOURS.tile.dark, MARK_COLOURS.ring.dark, MARK_COLOURS.centre.dark]);
   });
 });
