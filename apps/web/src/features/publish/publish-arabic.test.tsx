@@ -86,6 +86,7 @@ function rotaWithChanges(): RotaMonthState {
     discardChanges: vi.fn(),
     kindOverrides: new Map(),
     commitSwap: vi.fn(),
+    markCover: vi.fn(),
   };
 }
 

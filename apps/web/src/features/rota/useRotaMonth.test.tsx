@@ -331,6 +331,63 @@ describe('useRotaMonth', () => {
     expect(ref.current!.generating).toBeNull();
   });
 
+  it('Swap and Cover kinds survive a reload, and the next Revision records them; publish and Discard clear them (plan 206y step 13)', async () => {
+    const id = await seedDepartment();
+    setEngineForTests(fakeEngine());
+    // A published month whose Draft still equals the official Calls: the
+    // Swap/Cover world starts with "Make changes".
+    useAppStore.getState().updateRecord(id, (r) => ({
+      ...r,
+      months: {
+        ...r.months,
+        [MONTH]: {
+          month: MONTH,
+          draft: [call('dr-1', '2026-04-01'), call('dr-2', '2026-04-02')],
+          pinned: [],
+          revisions: [{ number: 0, publishedAt: '2026-03-31T10:00:00.000Z', calls: [call('dr-1', '2026-04-01'), call('dr-2', '2026-04-02')], changes: [] }],
+        },
+      },
+    }));
+    const first = render(<Harness month={MONTH} />);
+    await waitFor(() => expect(ref.current!.calls).toHaveLength(2));
+    ref.current!.makeChanges();
+    await waitFor(() => expect(ref.current!.editing).toBe(true));
+
+    // A Swap of the two junior cells…
+    ref.current!.commitSwap([call('dr-2', '2026-04-01'), call('dr-1', '2026-04-02')], [
+      { date: '2026-04-01', slotId: 'jr' },
+      { date: '2026-04-02', slotId: 'jr' },
+    ]);
+    await waitFor(() => expect(monthRecordOf(id, MONTH).pendingKinds).toEqual({ '2026-04-01|jr': 'swap', '2026-04-02|jr': 'swap' }));
+
+    // …a reload (the editor unmounts and remounts; the kinds come back from the record)…
+    first.unmount();
+    render(<Harness month={MONTH} />);
+    await waitFor(() => expect(ref.current!.kindOverrides.get('2026-04-01|jr')).toBe('swap'));
+
+    // …then publish, exactly as PublishDialog does: the Revision's changes are Swaps.
+    useAppStore.getState().updateRecord(id, (r) => ({
+      ...r,
+      months: { ...r.months, [MONTH]: publish(r.months[MONTH]!, '2026-04-05T10:00:00.000Z', undefined, ref.current!.kindOverrides) },
+    }));
+    ref.current!.kindOverrides.clear();
+    const revision = monthRecordOf(id, MONTH).revisions[1]!;
+    expect(revision.changes.map((c) => [c.date, c.kind])).toEqual([
+      ['2026-04-01', 'swap'],
+      ['2026-04-02', 'swap'],
+    ]);
+    expect('pendingKinds' in monthRecordOf(id, MONTH)).toBe(false);
+    expect(ref.current!.kindOverrides.size).toBe(0);
+
+    // A later Cover-kind edit persists again, and Discard changes clears it.
+    ref.current!.makeChanges();
+    await waitFor(() => expect(ref.current!.editing).toBe(true));
+    ref.current!.markCover('2026-04-01', 'jr');
+    await waitFor(() => expect(monthRecordOf(id, MONTH).pendingKinds).toEqual({ '2026-04-01|jr': 'cover' }));
+    ref.current!.discardChanges();
+    await waitFor(() => expect('pendingKinds' in monthRecordOf(id, MONTH)).toBe(false));
+  });
+
   it('one generation job at a time: May cannot start while April runs; cancelling April frees May (plan 206y step 11)', async () => {
     const id = await seedDepartment();
     const MAY = '2026-05' as MonthKey;

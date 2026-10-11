@@ -122,5 +122,6 @@ function fake_empty_rota(): RotaMonthState {
     discardChanges: vi.fn(),
     kindOverrides: new Map(),
     commitSwap: vi.fn(),
+    markCover: vi.fn(),
   };
 }

@@ -13,7 +13,7 @@ import type { Department } from '@rota/engine';
 import { validDated, validHolidays, validLeaves, validPreferences } from '../lib/validDates';
 import { defaultDepartmentRecordFields, presetLeaveEntitlements } from './factory';
 import { SCHEMA_VERSION } from './types';
-import type { AppState, DepartmentRecord, ExportLayout, LeaveEntitlement } from './types';
+import type { AppState, DepartmentRecord, ExportLayout, LeaveEntitlement, MonthRecord } from './types';
 
 const STORAGE_KEY = 'rota:state';
 
@@ -81,14 +81,16 @@ function migrateDepartmentRecord(raw: unknown): DepartmentRecord {
   const presetId = typeof raw.presetId === 'string' ? raw.presetId : 'generic';
   const department = raw.department as unknown as Department;
   return repairOpeningTotals(
-    repairInputDates({
-      ...defaultDepartmentRecordFields(name),
-      ...raw,
-      department,
-      presetId,
-      exportLayout: migrateExportLayout(raw.exportLayout, name),
-      leaveEntitlements: migrateLeaveEntitlements(raw.leaveEntitlements, presetId),
-    } as unknown as DepartmentRecord),
+    repairPendingKinds(
+      repairInputDates({
+        ...defaultDepartmentRecordFields(name),
+        ...raw,
+        department,
+        presetId,
+        exportLayout: migrateExportLayout(raw.exportLayout, name),
+        leaveEntitlements: migrateLeaveEntitlements(raw.leaveEntitlements, presetId),
+      } as unknown as DepartmentRecord),
+    ),
   );
 }
 
@@ -140,6 +142,34 @@ function repairOpeningTotals(r: DepartmentRecord): DepartmentRecord {
 function repairTotal(value: number): number {
   const n = Number(value);
   return Number.isFinite(n) ? Math.max(0, n) : 0;
+}
+
+/**
+ * Pending change kinds on months (plan 206y step 13): kept only when the
+ * value is a real object whose entries are all 'swap' or 'cover' keyed by
+ * non-empty strings; an empty or invalid map is omitted, so a record without
+ * changes serialises exactly as before.
+ */
+function repairPendingKinds(r: DepartmentRecord): DepartmentRecord {
+  let changed = false;
+  const months = Object.fromEntries(
+    Object.entries(r.months).map(([key, m]) => {
+      const raw = m.pendingKinds;
+      if (raw === undefined) return [key, m];
+      const entries = isRecord(raw) ? Object.entries(raw) : [];
+      const valid = entries.filter(([cell, kind]) => cell !== '' && (kind === 'swap' || kind === 'cover'));
+      const allValid = isRecord(raw) && valid.length === entries.length && valid.length > 0;
+      changed = changed || !allValid;
+      if (allValid) return [key, m];
+      if (valid.length === 0) {
+        const without = { ...m };
+        delete without.pendingKinds;
+        return [key, without];
+      }
+      return [key, { ...m, pendingKinds: Object.fromEntries(valid) as MonthRecord['pendingKinds'] }];
+    }),
+  );
+  return changed ? { ...r, months } : r;
 }
 
 /**

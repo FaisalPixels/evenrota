@@ -202,6 +202,32 @@ describe('migrate', () => {
     ]);
   });
 
+  it('keeps valid pending kinds on months, drops junk, and omits empty maps (plan 206y step 13)', () => {
+    const record = newDepartmentRecord('Surgery', 'generic');
+    const doctored = {
+      ...record,
+      months: {
+        '2026-04': {
+          month: '2026-04',
+          draft: [],
+          pinned: [],
+          revisions: [],
+          pendingKinds: { '2026-04-02|s1': 'swap', '2026-04-03|s1': 'cover', '2026-04-04|s1': 'assign', '2026-04-05|s1': 7, '': 'swap' },
+        },
+        '2026-05': { month: '2026-05', draft: [], pinned: [], revisions: [], pendingKinds: {} },
+        '2026-06': { month: '2026-06', draft: [], pinned: [], revisions: [], pendingKinds: 'swap' },
+        '2026-07': { month: '2026-07', draft: [], pinned: [], revisions: [] },
+      },
+    };
+    const migrated = migrate({ schemaVersion: SCHEMA_VERSION, departments: [doctored], activeDepartmentId: null, lastBackupAt: null });
+    const months = migrated.departments[0]!.months;
+    expect(months['2026-04']!.pendingKinds).toEqual({ '2026-04-02|s1': 'swap', '2026-04-03|s1': 'cover' });
+    expect('pendingKinds' in months['2026-05']!).toBe(false);
+    expect('pendingKinds' in months['2026-06']!).toBe(false);
+    expect('pendingKinds' in months['2026-07']!).toBe(false);
+    expect(JSON.stringify(months['2026-07']!)).toBe('{"month":"2026-07","draft":[],"pinned":[],"revisions":[]}');
+  });
+
   it('rejects things that are not app-state documents', () => {
     expect(() => migrate(null)).toThrow();
     expect(() => migrate({ departments: [] })).toThrow();

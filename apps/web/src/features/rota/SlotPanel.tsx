@@ -208,7 +208,7 @@ export function SlotPanel({ record, month, rota, selected, onClose }: SlotPanelP
       current.assign(date, selected.slotId, note.doctorId);
       // Find cover records how the cell came to change: the next Revision's
       // change for this cell is a Cover, until a later direct edit supersedes it.
-      if (coverMode) current.kindOverrides.set(`${date}|${selected.slotId}`, 'cover');
+      if (coverMode) current.markCover(date, selected.slotId);
     });
   }
 

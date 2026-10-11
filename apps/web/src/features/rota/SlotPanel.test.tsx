@@ -65,6 +65,7 @@ function fakeRota(parts: Partial<RotaMonthState> = {}): RotaMonthState {
     discardChanges: vi.fn(),
     kindOverrides: new Map(),
     commitSwap: vi.fn(),
+    markCover: vi.fn(),
     ...parts,
   };
 }
