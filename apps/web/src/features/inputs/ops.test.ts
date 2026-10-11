@@ -5,19 +5,26 @@
  * write identical records.
  */
 import { describe, expect, it } from 'vitest';
+import type { CandidateNote, EmptySlot, ValidateInput, ValidationResult } from '@rota/engine';
 import { newDepartmentRecord } from '../../state/factory';
-import type { DepartmentRecord, LeaveRecord } from '../../state/types';
+import type { DayOffRequestRecord, DepartmentRecord, LeaveRecord } from '../../state/types';
 import type { InputsOpDeps } from './ops';
 import {
   LEAVE_TYPES,
+  addDayOffRequest,
   applyLeaveFrom,
   balancesRows,
+  buildDayOffValidateInputs,
+  dayOffUnfillable,
   emptyLeaveDraft,
   entitlementsFields,
+  monthRequests,
   overlappingLeaves,
   previewLeaveBalances,
+  removeDayOffRequest,
   removeLeave,
   setLeaveEntitlement,
+  setRequestStatus,
   upsertLeave,
 } from './ops';
 
@@ -251,5 +258,145 @@ describe('setLeaveEntitlement', () => {
     for (const raw of ['plenty', '-5', '2.5']) {
       expect(setLeaveEntitlement(record(), { type: 'annual', raw }, fakeDeps())).toEqual({ ok: false, reason: 'unreadable' });
     }
+  });
+});
+
+// ── Day-off Requests ──────────────────────────────────────────────────────
+
+function request(doctorId: string, date: string, createdAt: string, status: DayOffRequestRecord['status'] = 'pending', id = `r-${date}-${createdAt}`): DayOffRequestRecord {
+  return { id, doctorId, date, status, createdAt };
+}
+
+function withRequests(...requests: DayOffRequestRecord[]): DepartmentRecord {
+  return { ...record(), dayOffRequests: requests };
+}
+
+describe('monthRequests', () => {
+  it('keeps the month’s requests, sorted by date then createdAt', () => {
+    const r = withRequests(
+      request('dr-1', '2026-04-14', '2026-03-02T09:00:00.000Z'),
+      request('dr-1', '2026-04-07', '2026-03-05T09:00:00.000Z'),
+      request('dr-2', '2026-04-07', '2026-03-01T09:00:00.000Z'),
+      request('dr-1', '2026-05-02', '2026-03-01T09:00:00.000Z'),
+    );
+    expect(monthRequests(r, '2026-04').map((d) => d.id)).toEqual(['r-2026-04-07-2026-03-01T09:00:00.000Z', 'r-2026-04-07-2026-03-05T09:00:00.000Z', 'r-2026-04-14-2026-03-02T09:00:00.000Z']);
+    expect(monthRequests(r, '2026-05').map((d) => d.id)).toEqual(['r-2026-05-02-2026-03-01T09:00:00.000Z']);
+    // The stored list keeps its own order.
+    expect(r.dayOffRequests[0]!.date).toBe('2026-04-14');
+  });
+});
+
+describe('addDayOffRequest', () => {
+  it('adds a pending request: id and createdAt from deps, the note trimmed', () => {
+    const deps = fakeDeps('2026-04-15T12:00:00.000Z');
+    const res = addDayOffRequest(withRequests(), { doctorId: 'dr-1', date: '2026-04-20', note: '  wedding  ' }, deps);
+    expect(res.dayOffRequests).toHaveLength(1);
+    expect(JSON.stringify(res.dayOffRequests[0])).toBe(
+      '{"id":"id-1","doctorId":"dr-1","date":"2026-04-20","status":"pending","note":"wedding","createdAt":"2026-04-15T12:00:00.000Z"}',
+    );
+  });
+
+  it('omits an empty note from the JSON entirely', () => {
+    const res = addDayOffRequest(withRequests(), { doctorId: 'dr-1', date: '2026-04-20', note: '   ' }, fakeDeps());
+    expect(JSON.stringify(res.dayOffRequests[0])).toBe('{"id":"id-1","doctorId":"dr-1","date":"2026-04-20","status":"pending","createdAt":"2026-04-15T12:00:00.000Z"}');
+  });
+
+  it('adds nothing without a doctor or a date (the screen keeps the form)', () => {
+    const r = withRequests();
+    expect(addDayOffRequest(r, { doctorId: '', date: '2026-04-20', note: '' }, fakeDeps())).toBe(r);
+    expect(addDayOffRequest(r, { doctorId: 'dr-1', date: '', note: '' }, fakeDeps())).toBe(r);
+  });
+});
+
+describe('setRequestStatus', () => {
+  it('sets the status by id, keeping the request’s other fields', () => {
+    const r = withRequests(request('dr-1', '2026-04-05', '2026-03-01T09:00:00.000Z', 'pending', 'r1'));
+    const res = setRequestStatus(r, { id: 'r1', status: 'declined' }, fakeDeps());
+    expect(res.ok).toBe(true);
+    if (!res.ok) return;
+    expect(res.record.dayOffRequests[0]).toEqual({ id: 'r1', doctorId: 'dr-1', date: '2026-04-05', status: 'declined', createdAt: '2026-03-01T09:00:00.000Z' });
+  });
+
+  it('with a snapshot, applies the approval only when the request is still exactly that one (plan 206y step 14)', () => {
+    const snapshot = request('dr-1', '2026-04-05', '2026-03-01T09:00:00.000Z', 'pending', 'r1');
+    // Unchanged: applied.
+    expect(setRequestStatus(withRequests(snapshot), { id: 'r1', status: 'approved', snapshot }, fakeDeps()).ok).toBe(true);
+    // Deleted meanwhile: gone, record does not move.
+    expect(setRequestStatus(withRequests(), { id: 'r1', status: 'approved', snapshot }, fakeDeps())).toEqual({ ok: false, reason: 'gone' });
+    // Status changed meanwhile: changed.
+    const declined = { ...snapshot, status: 'declined' as const };
+    expect(setRequestStatus(withRequests(declined), { id: 'r1', status: 'approved', snapshot }, fakeDeps())).toEqual({ ok: false, reason: 'changed' });
+    // Dates changed meanwhile: changed.
+    const moved = { ...snapshot, date: '2026-04-20' };
+    expect(setRequestStatus(withRequests(moved), { id: 'r1', status: 'approved', snapshot }, fakeDeps())).toEqual({ ok: false, reason: 'changed' });
+  });
+});
+
+describe('removeDayOffRequest', () => {
+  it('gate a: removes the request; the others stay', () => {
+    const r1 = request('dr-1', '2026-04-05', '2026-03-01T09:00:00.000Z', 'pending', 'r1');
+    const r2 = request('dr-2', '2026-04-06', '2026-03-01T09:00:00.000Z', 'pending', 'r2');
+    expect(removeDayOffRequest(withRequests(r1, r2), { id: 'r1' }, fakeDeps()).dayOffRequests).toEqual([r2]);
+  });
+});
+
+describe('buildDayOffValidateInputs', () => {
+  it('builds the two calls-free inputs: as stored, and with the matching requests approved', () => {
+    const r = withRequests(
+      request('dr-1', '2026-04-05', '2026-03-01T09:00:00.000Z', 'pending', 'r1'),
+      request('dr-1', '2026-04-05', '2026-03-02T09:00:00.000Z', 'declined', 'r2'),
+      request('dr-2', '2026-04-05', '2026-03-03T09:00:00.000Z', 'pending', 'r3'),
+    );
+    const { baseline, proposed } = buildDayOffValidateInputs(r, '2026-04', r.dayOffRequests[0]!);
+    expect(baseline.calls).toEqual([]);
+    expect(proposed.calls).toEqual([]);
+    expect(baseline.dayOffRequests?.map((d) => d.status)).toEqual(['pending', 'declined', 'pending']);
+    // Every doctor-and-date match is approved, whatever its status today —
+    // the same rule the screen’s check has always used; everyone else stays.
+    expect(proposed.dayOffRequests?.map((d) => d.status)).toEqual(['approved', 'approved', 'pending']);
+    // The rest of the month input is carried through untouched.
+    expect(proposed.department).toBe(baseline.department);
+    expect(proposed.month).toBe('2026-04');
+  });
+});
+
+describe('dayOffUnfillable', () => {
+  function note(status: CandidateNote['status'], id: string): CandidateNote {
+    return { doctorId: id, doctorName: id, status, reasons: status === 'blocked' ? [`on Leave (${id})`] : [] };
+  }
+
+  function emptyOn(date: string, slotId: string, candidates: CandidateNote[]): EmptySlot {
+    return { date, slotId, message: `${slotId} on ${date} is empty`, candidates };
+  }
+
+  function result(empty: EmptySlot[]): ValidationResult {
+    return { breaks: [], empty, fairness: [], strictCost: 0, softCost: 0 };
+  }
+
+  it('returns the Slot the approval makes unfillable, with the blocked candidates’ reasons', async () => {
+    const r = withRequests(request('dr-1', '2026-04-14', '2026-03-01T09:00:00.000Z', 'pending', 'r1'));
+    const validate = (input: ValidateInput) =>
+      Promise.resolve(result(input.dayOffRequests?.some((d) => d.status === 'approved')
+        ? [emptyOn('2026-04-14', 'ward', [note('blocked', 'dr-2'), note('blocked', 'dr-1')])]
+        : [emptyOn('2026-04-14', 'ward', [note('blocked', 'dr-2'), note('free', 'dr-1')])]));
+    const unfillable = await dayOffUnfillable(r, '2026-04', r.dayOffRequests[0]!, validate);
+    expect(unfillable).toEqual([
+      { slotId: 'ward', date: '2026-04-14', message: 'ward on 2026-04-14 is empty', reasons: ['on Leave (dr-2)', 'on Leave (dr-1)'] },
+    ]);
+  });
+
+  it('returns [] when another doctor still covers the Slot', async () => {
+    const r = withRequests(request('dr-1', '2026-04-14', '2026-03-01T09:00:00.000Z', 'pending', 'r1'));
+    // The requester becomes blocked, but dr-2 still covers: no warning.
+    const validate = (input: ValidateInput) =>
+      Promise.resolve(result([emptyOn('2026-04-14', 'ward', input.dayOffRequests?.some((d) => d.status === 'approved') ? [note('blocked', 'dr-1'), note('free', 'dr-2')] : [note('free', 'dr-1'), note('free', 'dr-2')])]));
+    expect(await dayOffUnfillable(r, '2026-04', r.dayOffRequests[0]!, validate)).toEqual([]);
+  });
+
+  it('never looks at Slots on other dates', async () => {
+    const r = withRequests(request('dr-1', '2026-04-14', '2026-03-01T09:00:00.000Z', 'pending', 'r1'));
+    const validate = (input: ValidateInput) =>
+      Promise.resolve(result(input.dayOffRequests?.some((d) => d.status === 'approved') ? [emptyOn('2026-04-15', 'ward', [note('blocked', 'dr-2')])] : []));
+    expect(await dayOffUnfillable(r, '2026-04', r.dayOffRequests[0]!, validate)).toEqual([]);
   });
 });

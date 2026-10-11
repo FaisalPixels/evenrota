@@ -21,14 +21,17 @@
  * `monthRecord.ts` stay as the modules both sides import; this module
  * composes them.
  */
-import { diffDays, monthDates } from '@rota/engine';
-import type { ISODate, MonthKey } from '@rota/engine';
+import { diffDays, monthDates, monthOf } from '@rota/engine';
+import type { ISODate, MonthKey, ValidateInput, ValidationResult } from '@rota/engine';
 import { presetLeaveEntitlements } from '../../state/factory';
-import type { DepartmentRecord, LeaveEntitlement, LeaveRecord } from '../../state/types';
+import { monthInput } from '../../state/selectors';
+import type { DayOffRequestRecord, DepartmentRecord, LeaveEntitlement, LeaveRecord } from '../../state/types';
 import { asciiDigits } from '../../import/names';
 import { isValidDate, rangeErrors, type RangeErrors } from '../../lib/validDates';
 import { leaveBalances, residentDoctors } from './leaveBalance';
 import type { LeaveBalanceRow } from './leaveBalance';
+import { newlyUnfillableSlots } from './requests';
+import type { UnfillableSlot } from './requests';
 
 export interface InputsOpDeps {
   /** A new, unique id (the web passes crypto.randomUUID). */
@@ -215,4 +218,114 @@ export function setLeaveEntitlement(
     }
   }
   return { ok: true, record };
+}
+
+// ── Day-off Requests ──────────────────────────────────────────────────────
+
+/** The month's requests: this month's dates only, sorted by date, then by when each was made. */
+export function monthRequests(record: DepartmentRecord, month: MonthKey): DayOffRequestRecord[] {
+  return record.dayOffRequests
+    .filter((r) => monthOf(r.date) === month)
+    .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : a.createdAt < b.createdAt ? -1 : 1));
+}
+
+/**
+ * Adds a Day-off Request as pending: the id and `createdAt` come from deps,
+ * the note is trimmed, and an empty note is omitted from the JSON entirely.
+ * A draft with no doctor or date adds nothing (the screen keeps the form).
+ */
+export function addDayOffRequest(
+  record: DepartmentRecord,
+  input: { doctorId: string; date: ISODate; note: string },
+  deps: InputsOpDeps,
+): DepartmentRecord {
+  if (!input.doctorId || !input.date) return record;
+  const request: DayOffRequestRecord = {
+    id: deps.newId(),
+    doctorId: input.doctorId,
+    date: input.date,
+    status: 'pending',
+    note: input.note.trim() === '' ? undefined : input.note.trim(),
+    createdAt: deps.now(),
+  };
+  return { ...record, dayOffRequests: [...record.dayOffRequests, request] };
+}
+
+export type SetRequestStatusResult =
+  | { ok: true; record: DepartmentRecord }
+  | { ok: false; reason: 'gone' | 'changed' };
+
+/**
+ * Sets one request's status. Without a snapshot it is the row button's
+ * plain update (Decline, Reset). With a snapshot — the request as it was
+ * when its approval check started — the update is applied only if the
+ * stored request is still exactly that one: one deleted in the meantime
+ * ('gone'), or whose status or dates changed ('changed'), is left alone
+ * (plan 206y step 14).
+ */
+export function setRequestStatus(
+  record: DepartmentRecord,
+  input: { id: string; status: DayOffRequestRecord['status']; snapshot?: DayOffRequestRecord },
+  _deps: InputsOpDeps,
+): SetRequestStatusResult {
+  const now = record.dayOffRequests.find((d) => d.id === input.id);
+  if (!now) return { ok: false, reason: 'gone' };
+  const { snapshot } = input;
+  if (snapshot && (now.status !== snapshot.status || now.date !== snapshot.date)) return { ok: false, reason: 'changed' };
+  return {
+    ok: true,
+    record: { ...record, dayOffRequests: record.dayOffRequests.map((d) => (d.id === input.id ? { ...d, status: input.status } : d)) },
+  };
+}
+
+/** Removes one request by id. */
+export function removeDayOffRequest(record: DepartmentRecord, input: { id: string }, _deps: InputsOpDeps): DepartmentRecord {
+  return { ...record, dayOffRequests: record.dayOffRequests.filter((d) => d.id !== input.id) };
+}
+
+/** The two engine inputs of the unfillable check: the department as stored, and with this request approved. */
+export interface DayOffValidateInputs {
+  baseline: ValidateInput;
+  proposed: ValidateInput;
+}
+
+/**
+ * The department validated twice with no Calls: once as stored (`baseline`),
+ * once with every request matching this doctor and date approved
+ * (`proposed`). Both keep `calls: []`, so the comparison sees only the
+ * approval's effect on candidates.
+ */
+export function buildDayOffValidateInputs(
+  record: DepartmentRecord,
+  month: MonthKey,
+  request: DayOffRequestRecord,
+): DayOffValidateInputs {
+  const base = monthInput(record, month);
+  const baseline = { ...base, calls: [] };
+  const proposed = {
+    ...base,
+    calls: [],
+    dayOffRequests: (base.dayOffRequests ?? []).map((d) =>
+      d.doctorId === request.doctorId && d.date === request.date ? { ...d, status: 'approved' as const } : d,
+    ),
+  };
+  return { baseline, proposed };
+}
+
+/**
+ * The Slots on the request's date that approving it would make impossible to
+ * fill. The validator is injected (the web passes the engine client; the
+ * Apple core and Node pass `validateRota`), so this is the only async
+ * operation: it builds both inputs, awaits `validate` on each, and compares
+ * the results with `newlyUnfillableSlots`.
+ */
+export async function dayOffUnfillable(
+  record: DepartmentRecord,
+  month: MonthKey,
+  request: DayOffRequestRecord,
+  validate: (input: ValidateInput) => Promise<ValidationResult>,
+): Promise<UnfillableSlot[]> {
+  const { baseline, proposed } = buildDayOffValidateInputs(record, month, request);
+  const [before, after] = await Promise.all([validate(baseline), validate(proposed)]);
+  return newlyUnfillableSlots(before, after, request.date);
 }
