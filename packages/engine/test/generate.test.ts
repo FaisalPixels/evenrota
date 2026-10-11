@@ -7,6 +7,7 @@ import { generate, whatWouldItTake } from '../src/generate';
 import { validateRota } from '../src/validate';
 import type { Solver } from '../src/solver';
 import type { Call, Department, GenerateInput, GenerateResult } from '../src/types';
+import { dmcGeneralSurgery } from './fixtures/dmc-gs';
 import { department, doctor, juniors, seniors, slot } from './helpers';
 
 const month = '2026-04';
@@ -290,6 +291,44 @@ describe('what would it take', () => {
     expect(r.status).toBe('failed');
     expect(r.stages.map((s) => s.stage)).toEqual(['cover', 'strict']);
     expect(r.stages[1]!.status).toBe('error');
+  }, T);
+
+  it('replays the same Rota for the same seed', async () => {
+    const input = { department: standardDepartment(), options: { seed: 7 } };
+    const a = await run(input);
+    const b = await run(input);
+    expect(JSON.stringify(a.calls)).toBe(JSON.stringify(b.calls));
+  }, T);
+
+  it('a tiny stage time limit falls back to time-limit with a whole Rota', async () => {
+    const r = await run({ department: dmcGeneralSurgery(), options: { stageTimeLimitSeconds: 1 } });
+    expect(r.status).toBe('time-limit');
+    expect(r.calls.length).toBeGreaterThan(0);
+  }, T);
+
+  it('degenerate inputs give a clear result, not a crash', async () => {
+    const none = await run({ department: department({ doctors: [], slots: [slot('jr', ['junior'])] }) });
+    expect(none.calls).toEqual([]);
+    expect(none.empty).toHaveLength(30);
+    const one = await run({ department: department({ doctors: juniors(1), slots: [slot('jr', ['junior'])] }) });
+    expect(one.empty).toEqual([]);
+    const noWeekends = await run({
+      department: department({ doctors: juniors(2), slots: [slot('jr', ['junior'])], weekendDays: [] }),
+    });
+    expect(noWeekends.empty).toEqual([]);
+  }, T);
+
+  it('whatWouldItTake on a Pinned slot-date explains instead of crashing', async () => {
+    const dept = department({ doctors: juniors(2), slots: [slot('jr', ['junior'])] });
+    const input: GenerateInput = {
+      month,
+      department: dept,
+      pinned: [{ doctorId: 'j1', date: '2026-04-07', slotId: 'jr' }],
+    };
+    const r = await generate(input);
+    const w = await whatWouldItTake(input, r.calls, '2026-04-07', 'jr');
+    expect(w.possible).toBe(false);
+    expect(w.message).toContain('Nobody can take Jr on Tue 7 Apr');
   }, T);
 
   it('says which other Slot would be left empty instead', async () => {
