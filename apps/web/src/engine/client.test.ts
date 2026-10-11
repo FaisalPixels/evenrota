@@ -277,6 +277,151 @@ describe('WorkerEngineClient against a stubbed Worker', () => {
     }
   });
 
+  // Progress watchdog (plan 206e round 2): only the oldest pending request
+  // owns a clock, and its budget runs from the worker's last reply — not
+  // from when each request was sent. A request queued behind a long solve
+  // must not time out the solve.
+  it('(a) a validate queued behind a long generate waits for worker progress, then gets a fresh budget', async () => {
+    stubWorker();
+    vi.resetModules();
+    const { getEngine, setEngineForTests } = await import('./client');
+    setEngineForTests(null);
+    const engine = getEngine();
+    vi.useFakeTimers();
+    try {
+      // Default stage limit 20 s, so the generate budget is 3 × 20 + 30 = 90 s.
+      const generate = engine.generate({} as Parameters<EngineClient['generate']>[0]);
+      await vi.advanceTimersByTimeAsync(5_000);
+      const validate = engine.validate({} as Parameters<EngineClient['validate']>[0]);
+      let validateState = 'pending';
+      validate.then(
+        () => {
+          validateState = 'resolved';
+        },
+        () => {
+          validateState = 'rejected';
+        },
+      );
+      const validateDone = expect(validate).rejects.toThrow('timeout');
+
+      await vi.advanceTimersByTimeAsync(35_000); // t = 40 s
+      expect(validateState).toBe('pending');
+      expect(FakeWorker.instances[0]!.terminated).toBe(false);
+
+      await vi.advanceTimersByTimeAsync(20_000); // t = 60 s: the solve answers
+      const generateId = FakeWorker.instances[0]!.posted[0]!.id;
+      FakeWorker.instances[0]!.respond(true, { calls: [] }, generateId);
+      await expect(generate).resolves.toEqual({ calls: [] });
+
+      await vi.advanceTimersByTimeAsync(25_000); // t = 85 s: fresh 30 s budget still running
+      expect(validateState).toBe('pending');
+      expect(FakeWorker.instances[0]!.terminated).toBe(false);
+
+      await vi.advanceTimersByTimeAsync(5_000); // t = 90 s: 30 s of silence → timeout
+      await validateDone;
+      expect(validateState).toBe('rejected');
+      expect(FakeWorker.instances[0]!.terminated).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('(b) a lone validate still times out after 30 s of silence', async () => {
+    stubWorker();
+    vi.resetModules();
+    const { getEngine, setEngineForTests } = await import('./client');
+    setEngineForTests(null);
+    const engine = getEngine();
+    vi.useFakeTimers();
+    try {
+      const pending = engine.validate({} as Parameters<EngineClient['validate']>[0]);
+      let state = 'pending';
+      pending.then(
+        () => {
+          state = 'resolved';
+        },
+        () => {
+          state = 'rejected';
+        },
+      );
+      const done = expect(pending).rejects.toThrow('timeout');
+      await vi.advanceTimersByTimeAsync(29_000);
+      expect(state).toBe('pending');
+      await vi.advanceTimersByTimeAsync(1_000);
+      await done;
+      expect(state).toBe('rejected');
+      expect(FakeWorker.instances[0]!.terminated).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('(c) a reply to the head restarts the clock while another request stays pending', async () => {
+    stubWorker();
+    vi.resetModules();
+    const { getEngine, setEngineForTests } = await import('./client');
+    setEngineForTests(null);
+    const engine = getEngine();
+    vi.useFakeTimers();
+    try {
+      const first = engine.validate({} as Parameters<EngineClient['validate']>[0]);
+      const firstDone = expect(first).resolves.toEqual(anyValidationResult);
+      await vi.advanceTimersByTimeAsync(5_000); // t = 5 s
+      const second = engine.validate({} as Parameters<EngineClient['validate']>[0]);
+      let secondState = 'pending';
+      second.then(
+        () => {
+          secondState = 'resolved';
+        },
+        () => {
+          secondState = 'rejected';
+        },
+      );
+      const secondDone = expect(second).rejects.toThrow('timeout');
+
+      await vi.advanceTimersByTimeAsync(15_000); // t = 20 s: the head answers
+      const firstId = FakeWorker.instances[0]!.posted[0]!.id;
+      FakeWorker.instances[0]!.respond(true, anyValidationResult, firstId);
+      await firstDone;
+
+      await vi.advanceTimersByTimeAsync(25_000); // t = 45 s: fresh 30 s budget still running
+      expect(secondState).toBe('pending');
+      expect(FakeWorker.instances[0]!.terminated).toBe(false);
+
+      await vi.advanceTimersByTimeAsync(5_000); // t = 50 s: 30 s of silence → timeout
+      await secondDone;
+      expect(secondState).toBe('rejected');
+      expect(FakeWorker.instances[0]!.terminated).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('(d) cancel() leaves no watchdog behind', async () => {
+    stubWorker();
+    vi.resetModules();
+    const { getEngine, setEngineForTests } = await import('./client');
+    setEngineForTests(null);
+    const engine = getEngine();
+    vi.useFakeTimers();
+    try {
+      const pending = engine.validate({} as Parameters<EngineClient['validate']>[0]);
+      engine.cancel();
+      await expect(pending).rejects.toThrow('cancelled');
+      expect(FakeWorker.instances).toHaveLength(2);
+      await vi.advanceTimersByTimeAsync(180_000);
+      // No stray timeout: nothing else is spawned or terminated …
+      expect(FakeWorker.instances).toHaveLength(2);
+      expect(FakeWorker.instances[1]!.terminated).toBe(false);
+      // … and the replacement worker still answers.
+      const next = engine.validate({} as Parameters<EngineClient['validate']>[0]);
+      FakeWorker.instances[1]!.respond(true, anyValidationResult);
+      await expect(next).resolves.toEqual(anyValidationResult);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('ready() asks the worker to load the solver, and a failed load can be retried (plan 018c finding 17)', async () => {
     stubWorker();
     vi.resetModules();

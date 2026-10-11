@@ -29,7 +29,7 @@ export interface EngineClient {
 interface Pending {
   resolve: (result: unknown) => void;
   reject: (error: Error) => void;
-  timer: ReturnType<typeof setTimeout>;
+  request: EngineRequest;
 }
 
 /** Must match the engine's own default stage limit (packages/engine/src/generate.ts). */
@@ -54,6 +54,14 @@ class WorkerEngineClient implements EngineClient {
   private worker: Worker | null = null;
   private nextId = 1;
   private readonly pending = new Map<number, Pending>();
+  /**
+   * The single watchdog timer. The worker answers serially in practice (each
+   * HiGHS solve blocks its thread), so a request queued behind a running
+   * solve must not be timed from its own send time — that would kill the
+   * solve it is waiting for. Only the oldest pending request owns a clock,
+   * and its budget runs from the worker's last reply.
+   */
+  private watchdog: ReturnType<typeof setTimeout> | null = null;
 
   private spawn(): Worker {
     const worker = new Worker(new URL('./engine.worker.ts', import.meta.url), { type: 'module' });
@@ -62,9 +70,10 @@ class WorkerEngineClient implements EngineClient {
       const pending = this.pending.get(res.id);
       if (!pending) return;
       this.pending.delete(res.id);
-      clearTimeout(pending.timer);
       if (res.ok) pending.resolve(res.result);
       else pending.reject(new Error(res.error));
+      // Any reply proves the worker is alive: the new head gets a fresh budget.
+      this.armWatchdog();
     };
     worker.onerror = (event: ErrorEvent) => {
       // Errors from a worker that has already been replaced (by cancel() or a
@@ -76,8 +85,8 @@ class WorkerEngineClient implements EngineClient {
     worker.onmessageerror = () => {
       if (this.worker !== worker) return;
       const error = new Error('The engine worker sent a message that could not be read.');
-      for (const [, p] of [...this.pending]) {
-        clearTimeout(p.timer);
+      this.disarmWatchdog();
+      for (const p of this.pending.values()) {
         p.reject(error);
       }
       this.pending.clear();
@@ -85,10 +94,32 @@ class WorkerEngineClient implements EngineClient {
     return worker;
   }
 
-  /** Rejects every pending request, clears their timers, and replaces the worker. */
+  /** Stops the watchdog without touching the pending requests. */
+  private disarmWatchdog(): void {
+    if (this.watchdog !== null) {
+      clearTimeout(this.watchdog);
+      this.watchdog = null;
+    }
+  }
+
+  /**
+   * (Re)starts the watchdog for the oldest pending request with that
+   * request's own budget, counted from now — the send time when the queue
+   * was empty, or the worker's last reply otherwise. Clears it when nothing
+   * is pending. Never relies on replies arriving in send order.
+   */
+  private armWatchdog(): void {
+    this.disarmWatchdog();
+    for (const [id, head] of this.pending) {
+      this.watchdog = setTimeout(() => this.timeOut(id), timeoutMs(head.request));
+      break;
+    }
+  }
+
+  /** Rejects every pending request, clears the watchdog, and replaces the worker. */
   private failAll(error: Error, respawn: 'eager' | 'lazy'): void {
+    this.disarmWatchdog();
     for (const p of this.pending.values()) {
-      clearTimeout(p.timer);
       p.reject(error);
     }
     this.pending.clear();
@@ -97,9 +128,10 @@ class WorkerEngineClient implements EngineClient {
     this.worker = respawn === 'eager' ? this.spawn() : null;
   }
 
-  /** A request that went unanswered for its whole timeout: stop the worker and reject everything, like cancel(). */
+  /** The head request saw no reply for its whole budget: stop the worker and reject everything, like cancel(). */
   private timeOut(id: number): void {
-    if (!this.pending.has(id)) return;
+    const head = this.pending.keys().next();
+    if (head.done || head.value !== id) return;
     this.failAll(new Error('timeout'), 'eager');
   }
 
@@ -107,9 +139,12 @@ class WorkerEngineClient implements EngineClient {
     return new Promise<T>((resolve, reject) => {
       const worker = this.worker ?? this.spawn();
       this.worker = worker;
-      const timer = setTimeout(() => this.timeOut(req.id), timeoutMs(req));
-      this.pending.set(req.id, { resolve: resolve as (result: unknown) => void, reject, timer });
+      const wasHead = this.pending.size === 0;
+      this.pending.set(req.id, { resolve: resolve as (result: unknown) => void, reject, request: req });
       worker.postMessage(req);
+      // A request sent behind pending work owns no clock yet: its budget
+      // starts when it becomes the head, via the next reply's re-arm.
+      if (wasHead) this.armWatchdog();
     });
   }
 
