@@ -105,4 +105,6 @@ Supervised by the planner, one builder at a time. Each builder works on `plan/NN
 | 206 | Apple: setup part 1 (Department, people, residents, Attachments) and doctor import (paste/CSV/Excel), via the core's operations | 206w | IN PROGRESS (steps 2–4 being finished) |
 | 206b | Apple: setup part 2 (Slots and Call Hours, Academic Day, Rules, Opening Balance, set-up checks) via the core (§44) | 206, 206y | TODO (written; drafted by Step 5, reviewed by the planner) |
 | 207 | Apple: rota import from Excel and text PDFs (pdf.js in the core, R1; Unit matching by unitNameKey, R2) | 206, 206b, 206i | TODO (written; planner-approved) |
-| 208–214 | Apple app, option A (DECISIONS §36): photo and scan import, inputs, editor (checkpoint 2; real iPhone first, §38), publish, exports, fairness and compare, acceptance (final checkpoint) | 204a | 204 next; the rest written one at a time |
+| 209w | Web: monthly-inputs edits as shared pure operations (§44; refactor, no behaviour change; validator injected for the Day-off check) | 206y | TODO (written by the planner) |
+| 209 | Apple: monthly inputs (Leave and balances, Day-off Requests, Preferences, Holidays incl. Umm al-Qura in the core, deadlines) via the core | 206, 206b, 206y, 209w | TODO (written; drafted by GLM-5.3, planner-approved) |
+| 208, 210–214 | Apple app, option A (DECISIONS §36): photo and scan import, editor (checkpoint 2; real iPhone first, §38), publish, exports, fairness and compare, acceptance (final checkpoint) | 204a | 204 next; the rest written one at a time |
