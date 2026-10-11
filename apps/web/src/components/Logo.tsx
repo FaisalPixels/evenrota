@@ -20,21 +20,25 @@ const SIDE = <rect x="12.67" y="4" width="6.66" height="4.4" rx="0.6" />;
 const CORNER_PATH =
   'M4.6 10.27Q4 10.27 4 9.67A5.67 5.67 0 0 1 9.67 4Q10.27 4 10.27 4.6L10.27 7.8Q10.27 8.4 9.67 8.4A1.27 1.27 0 0 0 8.4 9.67Q8.4 10.27 7.8 10.27Z';
 
-/** One ring piece: the element at `inner`, rotated about (16, 16) by `angle`. */
-function piece(angle: 0 | 90 | 180 | 270, inner: ReactElement) {
-  return <g transform={`rotate(${angle} 16 16)`}>{inner}</g>;
+/** One ring piece: the element at `inner`, at ring `position`, rotated about (16, 16). */
+function piece(position: 0 | 2 | 3 | 4 | 5 | 6 | 7, angle: 0 | 90 | 180 | 270, inner: ReactElement) {
+  return (
+    <g key={position} transform={`rotate(${angle} 16 16)`}>
+      {inner}
+    </g>
+  );
 }
 
 // The seven ring positions, clockwise from the top, with position 1 (the
 // top-right) omitted: the open place is part of the mark.
 const RING = [
-  piece(0, SIDE),
-  piece(90, SIDE),
-  piece(90, <path d={CORNER_PATH} transform={MIRROR_TO_TOP_RIGHT} />),
-  piece(180, SIDE),
-  piece(180, <path d={CORNER_PATH} transform={MIRROR_TO_TOP_RIGHT} />),
-  piece(270, SIDE),
-  piece(270, <path d={CORNER_PATH} transform={MIRROR_TO_TOP_RIGHT} />),
+  piece(0, 0, SIDE),
+  piece(2, 90, SIDE),
+  piece(3, 90, <path d={CORNER_PATH} transform={MIRROR_TO_TOP_RIGHT} />),
+  piece(4, 180, SIDE),
+  piece(5, 180, <path d={CORNER_PATH} transform={MIRROR_TO_TOP_RIGHT} />),
+  piece(6, 270, SIDE),
+  piece(7, 270, <path d={CORNER_PATH} transform={MIRROR_TO_TOP_RIGHT} />),
 ];
 
 export function Logo({ className = 'h-8 w-8', onDark = false }: { className?: string; onDark?: boolean }) {
