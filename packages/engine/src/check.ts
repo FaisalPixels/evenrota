@@ -43,7 +43,7 @@ export function checkDepartment(dept: Department): string[] {
     }
     if (s.nightFloat?.blockLength && !s.weekdays) {
       out.push(
-        `${s.name}: Night Float blocks of ${s.nightFloat.blockLength} days don't line up with weeks; blocks crossing a month boundary may not be checked the same way in each month.`,
+        `${s.name}: Night Float runs every day, so a block that crosses a month boundary may not be checked the same way in each month.`,
       );
     }
   }

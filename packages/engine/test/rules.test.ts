@@ -301,7 +301,7 @@ describe('Night Float', () => {
     const inApril = validateRota({ month: '2026-04', department: everyDay, history: march, calls: april });
     expect(of(inApril, 'nightFloatBlock')).toHaveLength(1);
     expect(checkDepartment(everyDay)).toContain(
-      "Nf: Night Float blocks of 7 days don't line up with weeks; blocks crossing a month boundary may not be checked the same way in each month.",
+      'Nf: Night Float runs every day, so a block that crosses a month boundary may not be checked the same way in each month.',
     );
   });
 });
