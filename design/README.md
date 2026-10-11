@@ -33,7 +33,7 @@ The file follows the W3C design-tokens format (every token has a `$value` and a 
 
 ## Apple naming
 
-- **Colour sets:** one per themed colour, 20 in all, named in UpperCamelCase (`accent-strong` becomes `AccentStrong.colorset`). Each has a universal entry and a `luminosity: dark` appearance, as sRGB floats with 3 decimals and alpha `1.000`. `backdrop` (alpha 0.45) and `themeColor` (web chrome) have no colour set.
+- **Colour sets:** one per themed colour, 23 in all (the 20 theme colours of plan 019 plus the mark's three, plan 202b), named in UpperCamelCase (`accent-strong` becomes `AccentStrong.colorset`). Each has a universal entry and a `luminosity: dark` appearance, as sRGB floats with 3 decimals and alpha `1.000`. `backdrop` (alpha 0.45) and `themeColor` (web chrome) have no colour set.
 - **The "do not edit" header:** JSON cannot hold a comment, so each `Contents.json` carries it in `info.author`. `Tokens.swift` has it as a comment.
 - **`Tokens.swift`:** Swift identifiers cannot start with a digit, so `2xl`, `3xl` and `4xl` become `xl2`, `xl3` and `xl4` in `Tokens.Radius` and `Tokens.TextStyle`. Sizes are points at 1 rem = 16 pt.
 
@@ -60,7 +60,9 @@ On Apple, the name is the bundle display name (plan 204).
 
 ## The mark
 
-A month grid with one cell lit: the Call someone covers tonight. Nine 6-unit cells with 2-unit gaps on a 32-unit tile, so each cell is 3 px at 16 px. The lit cell is at full contrast, the others at 35%. Colours: `accent` and `on-accent` (dark mode: their dark values); on the dark sidebar, `sidebar-accent` and `sidebar`. `apps/web/src/components/Logo.tsx` draws it inline with token classes, and `Logo.test.tsx` checks its geometry against `design/brand/mark.svg`.
+The seven days of the week around "today": seven pieces of a rounded square ring around a square centre, with the top-right position left open (DECISIONS §53, owner decision 2026-10-11 — it supersedes plan 202's month grid with one lit cell). On a 32-unit canvas the ring's outer edge runs 4..28 at thickness 4.4 with 2.4 gaps, the centre is a 9.6-unit square, and both sit inside an 0.84 margin so the gaps breathe at 16 px. Colours, the same values in the icons and in the app: the three mark tokens — `mark-tile` background (light `accent`'s value, dark `on-accent`'s dark value), `mark-ring` pieces and the white `mark-centre` — with the tinted icon keeping the greyscale ramp iOS expects.
+
+`apps/web/src/components/Logo.tsx` draws the same geometry: the scheme-following logo uses the `fill-mark-*` classes (what the favicon's `prefers-color-scheme` rule does), and `onDark` (the sidebar) pins the DARK values from `MARK_COLOURS` in `tokens.generated.ts`, which the scheme-swapping classes cannot express. `Logo.test.tsx` checks the geometry and the values against `design/brand/mark.svg`; `markContrast.test.ts` holds every piece at WCAG 1.4.11's 3:1 against the tile in both schemes.
 
 ## The wordmark
 
@@ -74,7 +76,7 @@ A month grid with one cell lit: the Call someone covers tonight. Nine 6-unit cel
 |---|---|
 | `design/brand/mark.svg` | the mark, light and dark (`prefers-color-scheme`) |
 | `design/brand/wordmark.svg`, `lockup.svg` | documentation only (live text in the app) |
-| `design/brand/app-icon.svg`, `-dark.svg`, `-tinted.svg` | the app icon at full bleed on 1024×1024, no text: a teal tile with light cells; a dark tile with teal cells; a greyscale mark on transparent |
+| `design/brand/app-icon.svg`, `-dark.svg`, `-tinted.svg` | the app icon at full bleed on 1024×1024, no text: the light colours on `accent`; the dark colours on `on-accent`'s dark value; the greyscale tinted mark on transparent |
 | `design/brand/app-icon-layer-background.svg`, `-layer-mark.svg` | the two layers, for Icon Composer in plan 204 |
 | `design/generated/apple/AppIcon.appiconset/` | `AppIcon-1024.png`, `-dark.png`, `-tinted.png`, Xcode's single-size `Contents.json` and `CHECKSUMS.txt` |
 | `apps/web/public/apple-touch-icon.png` | 180×180, light, with `CHECKSUMS.txt` beside it |

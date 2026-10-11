@@ -5,8 +5,9 @@
  * type-scale value, and writes:
  *
  * - apps/web/src/styles/tokens.generated.css (the web's CSS variables);
- * - apps/web/src/styles/tokens.generated.ts (the export palettes, THEME_COLOR and
- *   the per-doctor and per-department IDENTITY colours);
+ * - apps/web/src/styles/tokens.generated.ts (the export palettes, THEME_COLOR,
+ *   the per-doctor and per-department IDENTITY colours, and the brand mark's
+ *   MARK_COLOURS for the in-app Logo);
  * - design/generated/apple/ (the colour catalogue and Tokens.swift, for plan 204);
  * - the theme-color value in apps/web/index.html, rewritten in place between
  *   its two marker comments (HTML cannot import a token).
@@ -202,9 +203,18 @@ ${dark.join('\n')}
 }
 
 function buildTs(tokens) {
-  const { singleColours } = colourTokens(tokens);
+  const { singleColours, themedColours } = colourTokens(tokens);
   const themeColor = singleColours.find((c) => c.name === 'themeColor');
   if (!themeColor) fail('color.themeColor is missing');
+  // The brand mark's three colours (plan 202b): components/Logo.tsx draws
+  // the scheme-following mark with the fill-mark-* classes, but the sidebar
+  // (onDark) pins the DARK values whatever the page scheme is — which the
+  // scheme-swapping custom properties cannot express.
+  const mark = ['mark-tile', 'mark-ring', 'mark-centre'].map((name) => {
+    const token = themedColours.find((c) => c.name === name);
+    if (!token) fail(`color.${name} is missing`);
+    return `  ${name.slice('mark-'.length)}: { light: '${token.light}', dark: '${token.dark}' },`;
+  });
   const pdfTokens = entries('export.pdf', tokens.export?.pdf);
   const htmlTokens = entries('export.html', tokens.export?.html);
   const identity = identityTokens(tokens);
@@ -236,6 +246,17 @@ ${html.join('\n')}
  */
 export const IDENTITY: Readonly<Record<${identity.map((i) => `'${i.name}'`).join(' | ')}, { readonly l: number; readonly c: number; readonly text: string | null }>> = {
 ${identity.map((i) => `  ${i.name}: { l: ${i.l}, c: ${i.c}, text: ${i.text === null ? 'null' : `'${i.text}'`} },`).join('\n')}
+};
+
+/**
+ * The brand mark's colours (components/Logo.tsx): the tile, the seven-day
+ * ring and the "today" centre, light and dark. The app draws the
+ * scheme-following logo with the fill-mark-* classes; onDark (the sidebar)
+ * pins the dark values, which the scheme-swapping custom properties cannot
+ * express.
+ */
+export const MARK_COLOURS: Readonly<Record<'tile' | 'ring' | 'centre', { readonly light: string; readonly dark: string }>> = {
+${mark.join('\n')}
 };
 `;
 }

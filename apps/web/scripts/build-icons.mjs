@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 /**
- * The brand generator (plan 202). Draws the Evenrota mark, a month grid with
- * one cell lit (the Call someone covers tonight), from one geometry and the
- * colours in design/tokens.json, and writes:
+ * The brand generator (plan 202; the mark from plan 202b). Draws the Evenrota
+ * mark — the seven days of the week around a square "today", with the
+ * top-right place left open — from one geometry and the colours in
+ * design/tokens.json, and writes:
  *
  * - design/brand/*.svg: the mark, the wordmark and lockup (documentation
  *   only: in the app the wordmark is live text), the app icon variants and
@@ -36,18 +37,34 @@ const HTML_MARKER_START = '<!-- icons:favicon -->';
 const HTML_MARKER_END = '<!-- /icons:favicon -->';
 
 /**
- * The mark on a 32-unit canvas. Cells are 6 units (3 px at 16 px) with
- * 2-unit gaps, centred in a 30-unit tile. The lit cell is drawn at full
- * contrast, the others at DIM_OPACITY. Logo.tsx draws the same geometry
- * (Logo.test.tsx checks it against mark.svg).
+ * The mark on a 32-unit canvas (plan 202b): the seven days of the week around
+ * a square "today". The ring is the eight positions of a rounded square,
+ * outer edge 4..28, thickness 4.4, gaps 2.4, clockwise from the top: 0 top,
+ * 1 top-right, 2 right, 3 bottom-right, 4 bottom, 5 bottom-left, 6 left,
+ * 7 top-left. Position 1, the top-right, is left open. The ring and the
+ * centre sit inside MARK.marginScale, so the gaps breathe at 16 px.
  */
 export const MARK = {
+  /** The rounded tile behind the mark (the favicon; the app icons bleed full size). */
   tile: { x: 1, y: 1, size: 30, rx: 9 },
-  cell: { size: 6, rx: 1.5 },
-  origins: [5, 13, 21],
-  lit: { row: 1, column: 1 },
+  /** The side piece, as drawn at position 0 (the top); the others rotate about (16, 16). */
+  side: { x: 12.67, y: 4, width: 6.66, height: 4.4, rx: 0.6 },
+  /**
+   * The corner piece, as drawn at position 7 (the top-left). The other corner
+   * pieces mirror it to the top-right about x = 16 and rotate it about
+   * (16, 16) into positions 3 and 5.
+   */
+  cornerPath:
+    'M4.6 10.27Q4 10.27 4 9.67A5.67 5.67 0 0 1 9.67 4Q10.27 4 10.27 4.6L10.27 7.8Q10.27 8.4 9.67 8.4A1.27 1.27 0 0 0 8.4 9.67Q8.4 10.27 7.8 10.27Z',
+  /** The square "today" centre. */
+  centre: { x: 11.2, y: 11.2, size: 9.6, rx: 2 },
+  marginScale: 0.84,
 };
-export const DIM_OPACITY = 0.35;
+
+/** The centre is "today", white in every appearance (plans/202b-seven-day-mark.md, DECISIONS §53). */
+const CENTRE = '#ffffff';
+/** The tinted variant keeps the grey ramp iOS expects for a single-colour icon. */
+const TINTED_RING = '#9a9a9a';
 
 /** @param {string} message */
 function fail(message) {
@@ -74,41 +91,62 @@ function font(tokens, name) {
   return value;
 }
 
-/** The brand palette, every value from a token. */
+/** The brand palette, every value from a token (the centre white and the tinted grey are constants). */
 function palette(tokens) {
   const accent = colour(tokens, 'accent');
   const onAccent = colour(tokens, 'on-accent');
-  const sidebar = colour(tokens, 'sidebar');
+  const markRing = colour(tokens, 'mark-ring');
   const text = colour(tokens, 'text');
   return {
-    light: { tile: accent.light, cell: onAccent.light },
-    dark: { tile: accent.dark, cell: onAccent.dark },
-    iconDark: { tile: sidebar.dark, cell: accent.dark },
-    tinted: { cell: onAccent.light },
+    light: { tile: accent.light, ring: markRing.light, centre: CENTRE },
+    dark: { tile: onAccent.dark, ring: markRing.dark, centre: CENTRE },
+    tinted: { ring: TINTED_RING, centre: CENTRE },
     text,
     display: font(tokens, 'display'),
   };
 }
 
-/** @returns {{ x: number, y: number, lit: boolean }[]} the nine cells, row by row */
-export function markCells() {
-  const cells = [];
-  MARK.origins.forEach((y, row) =>
-    MARK.origins.forEach((x, column) => cells.push({ x, y, lit: row === MARK.lit.row && column === MARK.lit.column })),
-  );
-  return cells;
+const MIRROR_TO_TOP_RIGHT = 'scale(-1 1) translate(-32 0)';
+
+function sidePiece() {
+  const { x, y, width, height, rx } = MARK.side;
+  return `<rect x="${x}" y="${y}" width="${width}" height="${height}" rx="${rx}"/>`;
 }
 
-function cellRect({ x, y }, attrs = '') {
-  return `<rect x="${x}" y="${y}" width="${MARK.cell.size}" height="${MARK.cell.size}" rx="${MARK.cell.rx}"${attrs}/>`;
+function cornerPiece() {
+  return `<path d="${MARK.cornerPath}" transform="${MIRROR_TO_TOP_RIGHT}"/>`;
 }
 
-/** The nine cells: the dim ones grouped at DIM_OPACITY, then the lit one. */
-function cellsSvg(fill) {
-  const cells = markCells();
-  const dim = cells.filter((c) => !c.lit).map((c) => cellRect(c)).join('');
-  const lit = cells.filter((c) => c.lit).map((c) => cellRect(c, ` ${fill}`)).join('');
-  return `<g ${fill} opacity="${DIM_OPACITY}">${dim}</g>${lit}`;
+/**
+ * The seven ring pieces, in position order with position 1 (the top-right)
+ * omitted. Even positions are rotated side pieces; corners are the mirrored
+ * path rotated into place, matching the reference renderings.
+ * @returns {{ position: number, svg: string }[]}
+ */
+export function ringPieces() {
+  const rotate = (angle) => `rotate(${angle} 16 16)`;
+  return [
+    { position: 0, svg: `<g transform="${rotate(0)}">${sidePiece()}</g>` },
+    { position: 2, svg: `<g transform="${rotate(90)}">${sidePiece()}</g>` },
+    { position: 3, svg: `<g transform="${rotate(90)}">${cornerPiece()}</g>` },
+    { position: 4, svg: `<g transform="${rotate(180)}">${sidePiece()}</g>` },
+    { position: 5, svg: `<g transform="${rotate(180)}">${cornerPiece()}</g>` },
+    { position: 6, svg: `<g transform="${rotate(270)}">${sidePiece()}</g>` },
+    { position: 7, svg: `<g transform="${rotate(270)}">${cornerPiece()}</g>` },
+  ];
+}
+
+/**
+ * The mark: the seven ring pieces in `ringFill`, then the centre in
+ * `centreFill`, both inside the margin transform.
+ */
+function markGroup(ringFill, centreFill) {
+  const ring = ringPieces()
+    .map((piece) => piece.svg)
+    .join('');
+  const { x, y, size, rx } = MARK.centre;
+  const centre = `<rect x="${x}" y="${y}" width="${size}" height="${size}" rx="${rx}"/>`;
+  return `<g transform="translate(16 16) scale(${MARK.marginScale}) translate(-16 -16)"><g ${ringFill}>${ring}</g><g ${centreFill}>${centre}</g></g>`;
 }
 
 function tileSvg(fill) {
@@ -121,20 +159,21 @@ function tileSvg(fill) {
  * minified SVG: the favicon, and design/brand/mark.svg.
  */
 export function themedMarkSvg(p) {
-  const style = `.t{fill:${p.light.tile}}.c{fill:${p.light.cell}}@media (prefers-color-scheme:dark){.t{fill:${p.dark.tile}}.c{fill:${p.dark.cell}}}`;
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><style>${style}</style>${tileSvg('class="t"')}${cellsSvg('class="c"')}</svg>`;
+  const style = `.t{fill:${p.light.tile}}.r{fill:${p.light.ring}}.c{fill:${p.light.centre}}@media (prefers-color-scheme:dark){.t{fill:${p.dark.tile}}.r{fill:${p.dark.ring}}.c{fill:${p.dark.centre}}}`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><style>${style}</style>${tileSvg('class="t"')}${markGroup('class="r"', 'class="c"')}</svg>`;
 }
 
 /**
  * The app icon at full bleed on 1024×1024: the tile fills the square (the
- * system applies its own mask) and carries no text.
- * @param {{ tile?: string, cell?: string }} fills a missing fill leaves that layer out
+ * system applies its own mask) and carries no text. The tinted icon is the
+ * greyscale mark on transparent, as Apple's tinted mode expects.
+ * @param {{ tile?: string, ring?: string, centre?: string }} fills a missing fill leaves that layer out
  */
-function appIconSvg({ tile, cell }) {
+function appIconSvg({ tile, ring, centre }) {
   const { x, y, size } = MARK.tile;
   const background = tile ? `<rect x="${x}" y="${y}" width="${size}" height="${size}" fill="${tile}"/>` : '';
-  const cells = cell ? cellsSvg(`fill="${cell}"`) : '';
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="${x} ${y} ${size} ${size}"><!-- ${HEADER} -->${background}${cells}</svg>\n`;
+  const mark = ring ? markGroup(`fill="${ring}"`, `fill="${centre}"`) : '';
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="${x} ${y} ${size} ${size}"><!-- ${HEADER} -->${background}${mark}</svg>\n`;
 }
 
 const WORDMARK_NOTE =
@@ -155,10 +194,10 @@ function brandSvgs(p) {
     [`${BRAND_DIR}/wordmark.svg`]: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 48"><!-- ${HEADER} ${WORDMARK_NOTE} -->${textStyle(p)}${wordmarkText(p, 0)}</svg>\n`,
     [`${BRAND_DIR}/lockup.svg`]: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 208 48"><!-- ${HEADER} ${WORDMARK_NOTE} -->${textStyle(p)}<svg x="0" y="4" width="40" height="40" viewBox="0 0 32 32">${themedMarkSvg(p).replace(/^<svg[^>]*>/, '').replace(/<\/svg>$/, '')}</svg>${wordmarkText(p, 52)}</svg>\n`,
     [`${BRAND_DIR}/app-icon.svg`]: appIconSvg(p.light),
-    [`${BRAND_DIR}/app-icon-dark.svg`]: appIconSvg(p.iconDark),
-    [`${BRAND_DIR}/app-icon-tinted.svg`]: appIconSvg({ cell: p.tinted.cell }),
+    [`${BRAND_DIR}/app-icon-dark.svg`]: appIconSvg(p.dark),
+    [`${BRAND_DIR}/app-icon-tinted.svg`]: appIconSvg(p.tinted),
     [`${BRAND_DIR}/app-icon-layer-background.svg`]: appIconSvg({ tile: p.light.tile }),
-    [`${BRAND_DIR}/app-icon-layer-mark.svg`]: appIconSvg({ cell: p.light.cell }),
+    [`${BRAND_DIR}/app-icon-layer-mark.svg`]: appIconSvg({ ring: p.light.ring, centre: p.light.centre }),
   };
 }
 
