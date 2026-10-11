@@ -2293,6 +2293,54 @@
         }
       }
     },
+    "setupDepartmentShortName" : {
+      "comment" : "Setup: short field title for the department name (the visible label keeps the full words).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Name"
+          }
+        }
+      }
+    },
+    "setupDoctorExceptionMaxCallsShort" : {
+      "comment" : "Setup: short field title for the maximum Calls per month (the visible label keeps the full words).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Calls"
+          }
+        }
+      }
+    },
+    "setupDoctorExceptionMaxWeekendsShort" : {
+      "comment" : "Setup: short field title for the maximum weekends per month (the visible label keeps the full words).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Weekends"
+          }
+        }
+      }
+    },
+    "importDoctorsPhoneShort" : {
+      "comment" : "Setup: short field title for one imported row's phone (the visible label names the doctor).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Phone"
+          }
+        }
+      }
+    },
     "setupNotSaved" : {
       "comment" : "Setup: an edit that never landed (stale copy, reload); no argument.",
       "extractionState" : "manual",

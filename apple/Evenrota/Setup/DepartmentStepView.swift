@@ -15,7 +15,7 @@ struct DepartmentStepView: View {
         let id = dept.id
         VStack(alignment: .leading, spacing: Tokens.Spacing.base * 4) {
             SetupCard {
-                SetupTextField(label: String(localized: .setupDepartmentName), value: dept.name, identifier: "setup.department.name") { name in
+                SetupTextField(label: String(localized: .setupDepartmentName), value: dept.name, identifier: "setup.department.name", shortTitle: String(localized: .setupDepartmentShortName)) { name in
                     model.send("department.name") { state in try await core.setDepartmentName(state, id, name: name) }
                 }
                 VStack(alignment: .leading, spacing: Tokens.Spacing.base) {
@@ -23,7 +23,6 @@ struct DepartmentStepView: View {
                     Text(verbatim: SetupWords.preset(dept.presetId))
                         .font(.system(Tokens.TextStyle.base))
                         .foregroundStyle(Color("Text"))
-                        .accessibilityLabel(Text(verbatim: "\(String(localized: .setupDepartmentPreset)): \(SetupWords.preset(dept.presetId))"))
                         .accessibilityIdentifier("setup.department.preset")
                 }
                 Button {

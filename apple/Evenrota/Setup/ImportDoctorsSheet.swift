@@ -55,6 +55,9 @@ struct ImportDoctorsSheet: View {
                     }
                 }
                 .padding(Tokens.Spacing.base * 4)
+                // Breathing room below the navigation bar: the first row must
+                // sit clear of its blur, or the audit samples glass.
+                .padding(.top, Tokens.Spacing.base * 4)
             }
             .scrollDismissesKeyboard(.interactively)
             .background(Color("Canvas"))
@@ -330,7 +333,7 @@ struct ImportReviewRow: View {
                 SetupFormField(label: String(localized: .importDoctorsPhoneOf(row.name)), text: Binding(
                     get: { row.phone ?? "" },
                     set: { update(ImportRowEdit.phone(row, $0)) }
-                ), identifier: "import.row.\(index).phone", keyboard: .phonePad)
+                ), identifier: "import.row.\(index).phone", keyboard: .phonePad, shortTitle: String(localized: .importDoctorsPhoneShort))
                 SetupPicker(label: String(localized: .importDoctorsUnitOf(row.name)), selection: Binding(
                     get: { row.unitId ?? row.unitName ?? "" },
                     set: { update(ImportRowEdit.unit(row, $0, units: dept?.units ?? [])) }

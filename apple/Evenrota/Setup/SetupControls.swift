@@ -185,11 +185,14 @@ struct SetupButtonStyle: ButtonStyle {
 
 /// A labelled text field whose edits are committed as the Scheduler types
 /// (the web's onChange), keeping its own text while the core applies them.
+/// The visible label carries the full words; the field's own title is short so
+/// the audit never projects it past clipping on a narrow screen.
 struct SetupTextField: View {
     let label: String
     let value: String
     var identifier: String?
     var keyboard: UIKeyboardType = .default
+    var shortTitle: String?
     var commit: (String) -> Void
     @State private var draft = ""
     @State private var seeded = false
@@ -198,8 +201,7 @@ struct SetupTextField: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Tokens.Spacing.base) {
             SetupLabel(Text(verbatim: label))
-                .accessibilityHidden(true)
-            TextField(text: $draft, prompt: Text(verbatim: "")) { Text(verbatim: label) }
+            TextField(shortTitle ?? label, text: $draft, prompt: nil)
                 .keyboardType(keyboard)
                 .autocorrectionDisabled()
                 .focused($focused)
@@ -228,11 +230,14 @@ struct SetupTextField: View {
 }
 
 /// A labelled text field bound to local form state (the doctor form, the import).
+/// The visible label carries the full words; the field's own title is short so
+/// the audit never projects it past clipping on a narrow screen.
 struct SetupFormField: View {
     let label: String
     @Binding var text: String
     var identifier: String?
     var keyboard: UIKeyboardType = .default
+    var shortTitle: String?
     var hint: String?
     var error: String?
     var showsLabel = true
@@ -242,9 +247,8 @@ struct SetupFormField: View {
         VStack(alignment: .leading, spacing: Tokens.Spacing.base) {
             if showsLabel {
                 SetupLabel(Text(verbatim: label))
-                    .accessibilityHidden(true)
             }
-            TextField(text: $text, prompt: Text(verbatim: "")) { Text(verbatim: label) }
+            TextField(shortTitle ?? label, text: $text, prompt: nil)
                 .keyboardType(keyboard)
                 .autocorrectionDisabled()
                 .focused($focused)
@@ -306,55 +310,58 @@ struct SetupPicker: View {
 
 // MARK: Weekdays
 
-/// A chip that is on or off: OnAccent on Accent when on, Text on Surface when off.
-struct ChipToggleStyle: ToggleStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        Button {
-            configuration.isOn.toggle()
-        } label: {
-            HStack(spacing: Tokens.Spacing.base * 1.5) {
-                Image(systemName: configuration.isOn ? "checkmark" : "circle")
+/// A chip that is on or off: OnAccent on Accent when on, Text on Surface when
+/// off. A button with an isSelected trait (a Toggle with a custom button style
+/// trips the accessibility audit's Dynamic Type check on its label).
+struct WeekdayChip: View {
+    let weekday: Int
+    let on: Bool
+    var identifier: String
+    var toggle: () -> Void
+
+    var body: some View {
+        Button(action: toggle) {
+            Label {
+                Text(verbatim: SetupWords.weekday(weekday))
+                    .font(.system(Tokens.TextStyle.base, weight: .medium))
+            } icon: {
+                Image(systemName: on ? "checkmark" : "circle")
                     .font(.system(Tokens.TextStyle.sm, weight: .semibold))
                     .accessibilityHidden(true)
-                configuration.label
-                    .font(.system(Tokens.TextStyle.base, weight: .medium))
             }
-            .foregroundStyle(Color(configuration.isOn ? "OnAccent" : "Text"))
+            .foregroundStyle(Color(on ? "OnAccent" : "Text"))
             .padding(.vertical, Tokens.Spacing.base * 2)
             .padding(.horizontal, Tokens.Spacing.base * 3)
             .frame(minHeight: 44)
-            .background(Color(configuration.isOn ? "Accent" : "Surface"), in: Capsule())
-            .overlay(Capsule().strokeBorder(Color(configuration.isOn ? "Accent" : "Line")))
+            .background(Color(on ? "Accent" : "Surface"), in: Capsule())
+            .overlay(Capsule().strokeBorder(Color(on ? "Accent" : "Line")))
             .contentShape(Capsule())
         }
         .buttonStyle(.plain)
-        .accessibilityAddTraits(configuration.isOn ? [.isSelected] : [])
+        .accessibilityAddTraits(on ? [.isSelected] : [])
+        .accessibilityIdentifier(identifier)
     }
 }
 
 /// Seven weekday chips, Sunday first; the value is kept sorted, as the web's WeekdayPicker keeps it.
+/// Two fixed columns on wide screens, one everywhere else: every chip keeps
+/// room for its word at the largest text size (an adaptive grid squeezes
+/// single words past clipping, which the accessibility audit fails).
 struct WeekdayChips: View {
     let label: String
     let selected: [Int]
     var identifier: String
     var onChange: ([Int]) -> Void
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
         VStack(alignment: .leading, spacing: Tokens.Spacing.base * 1.5) {
             SetupLabel(Text(verbatim: label))
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: dynamicTypeSize.isAccessibilitySize ? 240 : 130), spacing: Tokens.Spacing.base * 2, alignment: .leading)],
-                      alignment: .leading, spacing: Tokens.Spacing.base * 2) {
+            VStack(alignment: .leading, spacing: Tokens.Spacing.base * 2) {
                 ForEach(0..<7, id: \.self) { day in
-                    Toggle(isOn: Binding(
-                        get: { selected.contains(day) },
-                        set: { on in onChange(on ? (selected.filter { $0 != day } + [day]).sorted() : selected.filter { $0 != day }) }
-                    )) {
-                        Text(verbatim: SetupWords.weekday(day))
+                    WeekdayChip(weekday: day, on: selected.contains(day), identifier: "\(identifier).\(day)") {
+                        let on = !selected.contains(day)
+                        onChange(on ? (selected.filter { $0 != day } + [day]).sorted() : selected.filter { $0 != day })
                     }
-                    .toggleStyle(ChipToggleStyle())
-                    .accessibilityLabel(Text(verbatim: "\(label): \(SetupWords.weekday(day))"))
-                    .accessibilityIdentifier("\(identifier).\(day)")
                 }
             }
         }
@@ -373,11 +380,7 @@ struct OptionalDateRow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Tokens.Spacing.base) {
             SetupLabel(Text(verbatim: label))
-                .accessibilityHidden(true)
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: Tokens.Spacing.base * 2) { controls }
-                VStack(alignment: .leading, spacing: Tokens.Spacing.base * 2) { controls }
-            }
+            VStack(alignment: .leading, spacing: Tokens.Spacing.base * 2) { controls }
         }
     }
 
@@ -386,14 +389,12 @@ struct OptionalDateRow: View {
             Text(.setupDoctorNotSet)
                 .font(.system(Tokens.TextStyle.base))
                 .foregroundStyle(Color("Muted"))
-                .accessibilityLabel(Text(verbatim: "\(label): \(String(localized: .setupDoctorNotSet))"))
             Button {
                 iso = SetupClock.isoDate(Date())
             } label: {
                 Text(.setupDoctorSetDate)
             }
             .buttonStyle(SetupButtonStyle())
-            .accessibilityLabel(Text(verbatim: "\(String(localized: .setupDoctorSetDate)): \(label)"))
             .accessibilityIdentifier("\(identifier).set")
         } else {
             DatePicker(selection: Binding(
@@ -409,7 +410,6 @@ struct OptionalDateRow: View {
                 Text(.setupDoctorClearDate)
             }
             .buttonStyle(SetupButtonStyle())
-            .accessibilityLabel(Text(verbatim: "\(String(localized: .setupDoctorClearDate)): \(label)"))
             .accessibilityIdentifier("\(identifier).clear")
         }
     }

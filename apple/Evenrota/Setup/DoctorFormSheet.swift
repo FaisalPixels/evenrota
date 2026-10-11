@@ -208,10 +208,10 @@ struct DoctorFormSheet: View {
         SetupHint(Text(.setupDoctorExceptionHint))
         SetupFormField(label: String(localized: .setupDoctorExceptionMaxCalls), text: Binding(
             get: { fields.maxCalls }, set: { fields.maxCalls = NumberText.digits($0) }
-        ), identifier: "doctor.maxCalls", keyboard: .numberPad)
+        ), identifier: "doctor.maxCalls", keyboard: .numberPad, shortTitle: String(localized: .setupDoctorExceptionMaxCallsShort))
         SetupFormField(label: String(localized: .setupDoctorExceptionMaxWeekends), text: Binding(
             get: { fields.maxWeekends }, set: { fields.maxWeekends = NumberText.digits($0) }
-        ), identifier: "doctor.maxWeekends", keyboard: .numberPad)
+        ), identifier: "doctor.maxWeekends", keyboard: .numberPad, shortTitle: String(localized: .setupDoctorExceptionMaxWeekendsShort))
         WeekdayChips(label: String(localized: .setupDoctorExceptionBlockedWeekdays), selected: fields.blockedWeekdays, identifier: "doctor.blocked") {
             fields.blockedWeekdays = $0
         }

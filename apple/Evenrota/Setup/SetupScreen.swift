@@ -199,10 +199,7 @@ struct SetupStepContent: View {
     var body: some View {
         let units = model.view?.unitLabelPlural ?? dept.unitLabel
         VStack(alignment: .leading, spacing: Tokens.Spacing.base * 4) {
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: Tokens.Spacing.base * 3) { titleRow(units) }
-                VStack(alignment: .leading, spacing: Tokens.Spacing.base * 2) { titleRow(units) }
-            }
+            VStack(alignment: .leading, spacing: Tokens.Spacing.base * 2) { titleRow(units) }
             ProgressView(value: Double(step.rawValue + 1), total: Double(SetupStep.allCases.count))
                 .tint(Color("Accent"))
                 .accessibilityHidden(true)
@@ -281,10 +278,7 @@ struct NewDepartmentCard: View {
             SetupPicker(label: String(localized: .homeNewDepartmentPreset), selection: $presetId,
                         options: [("saudi-scfhs", SetupWords.preset("saudi-scfhs")), ("generic", SetupWords.preset("generic"))],
                         identifier: "newDepartment.preset")
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: Tokens.Spacing.base * 3) { buttons }
-                VStack(alignment: .leading, spacing: Tokens.Spacing.base * 3) { buttons }
-            }
+            VStack(alignment: .leading, spacing: Tokens.Spacing.base * 3) { buttons }
         }
     }
 

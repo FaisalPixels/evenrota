@@ -52,10 +52,7 @@ struct PeopleStepView: View {
 
             SetupCard {
                 SetupHeading(Text(.setupPeopleDoctors))
-                ViewThatFits(in: .horizontal) {
-                    HStack(spacing: Tokens.Spacing.base * 3) { doctorButtons }
-                    VStack(alignment: .leading, spacing: Tokens.Spacing.base * 3) { doctorButtons }
-                }
+                VStack(alignment: .leading, spacing: Tokens.Spacing.base * 3) { doctorButtons }
                 let doctors = dept.consultants
                 if doctors.isEmpty {
                     SetupHint(Text(.setupPeopleNoDoctors))
@@ -116,10 +113,7 @@ struct ResidentsStepView: View {
     var body: some View {
         SetupCard {
             SetupHeading(Text(.setupResidentsHeading))
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: Tokens.Spacing.base * 3) { buttons }
-                VStack(alignment: .leading, spacing: Tokens.Spacing.base * 3) { buttons }
-            }
+            VStack(alignment: .leading, spacing: Tokens.Spacing.base * 3) { buttons }
             let residents = dept.residents
             if residents.isEmpty {
                 SetupHint(Text(.setupResidentsNone))

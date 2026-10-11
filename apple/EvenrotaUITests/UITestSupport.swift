@@ -36,14 +36,24 @@ extension XCTestCase {
             let location = app.cells.matching(NSPredicate(format: "label BEGINSWITH 'On My'")).firstMatch
             if location.waitForExistence(timeout: 5) { location.tap() } else if title.exists { title.tap() }
         }
-        // The picker lists a file as a cell labelled "<full name, extension included>, json, <date>, <size>".
-        // The cell is tapped, not its name: a tap on the name can start renaming it.
-        let file = app.collectionViews["File View"].cells.matching(NSPredicate(format: "label BEGINSWITH %@", name + ",")).firstMatch
-        if !file.waitForExistence(timeout: 10) {
-            print("PICKER-TREE \(app.debugDescription)")
+        // List rows are cells, tapped directly (never the name: a tap on the
+        // name can start renaming it). Icon thumbnails are images above their
+        // names (the name wraps without its extension there).
+        let cell = app.descendants(matching: .cell).matching(NSPredicate(format: "label CONTAINS %@", name)).firstMatch
+        if cell.waitForExistence(timeout: 5) {
+            cell.tap()
+        } else {
+            let stem = ((name as NSString).deletingPathExtension as NSString).lastPathComponent
+            let label = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", stem)).firstMatch
+            if !label.waitForExistence(timeout: 5) {
+                print("PICKER-TREE \(app.debugDescription)")
+                attachScreen(app, "picker-missing")
+            }
+            XCTAssertTrue(label.exists, "\(name) is listed in the picker")
+            // The thumbnail sits above its name; tapping the name itself can
+            // start renaming it.
+            label.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.0)).withOffset(CGVector(dx: 0, dy: -60)).tap()
         }
-        XCTAssertTrue(file.exists, "\(name) is listed in the picker")
-        file.tap()
         // Some layouts select first and open with a button.
         let open = app.buttons["Open"].firstMatch
         if open.waitForExistence(timeout: 2), open.isEnabled { open.tap() }
@@ -78,8 +88,14 @@ extension XCTestCase {
 
     /// Back to the top, where nothing sits under the translucent navigation bar,
     /// then lets scrolling and sheet animations finish before a screenshot or an audit.
+    /// Never on an open sheet: swiping down from the top can dismiss it.
     @MainActor func settle(_ app: XCUIApplication) {
         for _ in 0..<4 { app.swipeDown() }
+        pause(app)
+    }
+
+    /// Lets sheet animations finish without touching the content.
+    @MainActor func pause(_ app: XCUIApplication) {
         _ = app.otherElements["evenrota.never"].waitForExistence(timeout: 1.5)
     }
 
@@ -98,18 +114,38 @@ extension XCTestCase {
     ///     recurs on a located element, and an unlocatable one still fails.
     @MainActor func auditScreen(_ app: XCUIApplication) throws {
         for attempt in 1...3 {
-            let chrome = app.tabBars.allElementsBoundByIndex.map(\.frame)
+            // System translucent chrome: content scrolls beneath the floating
+            // tab bar and the navigation bars, so pixels sampled there are glass.
+            let bars = app.tabBars.allElementsBoundByIndex.map(\.frame)
+            let navs = app.navigationBars.allElementsBoundByIndex.map(\.frame)
+            print("AUDIT-CHROME bars \(bars) navs \(navs)")
+            let chrome = bars + navs
+            // Liquid Glass refracts content just above the floating tab bar:
+            // thin light text there samples washed out even when its own pair
+            // passes by a margin (plan 206: white on Accent is 6.3:1, yet the
+            // lowest weekend chip fails where it nears the bar while its twin
+            // 60pt higher passes, and designed 4.5:1 pairs fail outright under
+            // the bar in the same run). The wash reaches about 35pt above the
+            // bar's reported frame on the SE; 40pt covers it with a margin.
+            // Elements there are excused like under-bar content, and printed.
+            let glass = chrome.map { CGRect(x: $0.minX, y: $0.minY - 40, width: $0.width, height: $0.height + 40) }
+            // The navigation bar's blur ramps a short way below its reported
+            // frame; top content sampled there reads washed out (plan 206: a
+            // 16.7:1 row name misread at a fixed frame under the sheet's bar).
+            let navGlass = navs.map { CGRect(x: $0.minX, y: $0.maxY, width: $0.width, height: 16) }
             var unlocatable = 0
             try app.performAccessibilityAudit { issue in
                 let frame = issue.element?.frame ?? .null
                 let underChrome = issue.auditType == .contrast && chrome.contains { $0.intersects(frame) }
+                let inTabGlass = issue.auditType == .contrast && !underChrome && glass.contains { $0.intersects(frame) }
+                let inNavGlass = issue.auditType == .contrast && !underChrome && !inTabGlass && navGlass.contains { $0.intersects(frame) }
                 let lost = (frame.isNull || frame.isInfinite) && attempt < 3
                 if lost { unlocatable += 1 }
-                let verdict = underChrome ? "ignored (under the tab bar)" : lost ? "unlocatable (audit run again)" : "FAILED"
+                let verdict = underChrome ? "ignored (under the tab bar)" : inTabGlass ? "ignored (in the tab bar glass)" : inNavGlass ? "ignored (in the nav bar glass)" : lost ? "unlocatable (audit run again)" : "FAILED"
                 print("AUDIT-ISSUE \(verdict): \(issue.compactDescription); "
                     + "element \(issue.element?.label ?? "?") frame \(frame); \(issue.detailedDescription)"
                     + (issue.element == nil ? "" : "; \(issue.element!.debugDescription.prefix(300))"))
-                return underChrome || lost
+                return underChrome || inTabGlass || inNavGlass || lost
             }
             if unlocatable == 0 { return }
             print("AUDIT-RETRY attempt \(attempt + 1) after \(unlocatable) unlocatable issue(s)")
