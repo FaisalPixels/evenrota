@@ -5,6 +5,7 @@ import { monthOf, weekdayOf } from '@rota/engine';
 import { t } from '../../i18n';
 import { Badge, Button, Card, Select, Table } from '../../ui';
 import { latestCalls } from '../../state/selectors';
+import type { DepartmentRecord } from '../../state/types';
 import { useDepartmentEditor } from './useDepartment';
 import { lastDaysBefore, openingBalanceResolved, trainingYearStart } from './openingBalance';
 import { Checkbox } from './WeekdayPicker';
@@ -31,6 +32,18 @@ const TOTAL_LABELS: Record<TotalField, 'opening.totals.calls' | 'opening.totals.
 };
 
 /**
+ * Departments that have already had their first month defaulted once, this
+ * session: a cleared "First month" must stay cleared, so the default never
+ * runs twice for one department (plan 206y step 9).
+ */
+const defaultedFirstMonth = new Set<string>();
+
+/** True while the record is fresh: nothing of the Opening Balance exists yet. */
+function openingBalanceUntouched(record: DepartmentRecord): boolean {
+  return record.history.length === 0 && Object.keys(record.months).length === 0 && !record.openingBalanceSkipped;
+}
+
+/**
  * The wizard's Opening Balance step (plan 006): the previous month's last
  * Calls (required), year-to-date totals and last year's Holidays (optional).
  * "Skip for now" records an explicit skip; "Finish setup" needs the step
@@ -42,11 +55,15 @@ export function OpeningBalanceStep() {
 
   const firstMonth = record?.firstMonth ?? null;
 
-  // The whole step depends on a month; a fresh record gets the current one at once.
+  // Only a fresh record gets the default (plan 206y step 9): the effect does
+  // not re-run on every record change, so clearing the field keeps it cleared
+  // until the Scheduler picks a month, and a record that already carries
+  // Opening-Balance data is never defaulted at all.
   useEffect(() => {
-    if (record && !record.firstMonth) {
-      updateRecord((r) => ensureFirstMonth(r, {}, webOpDeps));
-    }
+    if (!record || record.firstMonth) return;
+    if (defaultedFirstMonth.has(record.department.id) || !openingBalanceUntouched(record)) return;
+    defaultedFirstMonth.add(record.department.id);
+    updateRecord((r) => ensureFirstMonth(r, {}, webOpDeps));
   }, [record, updateRecord]);
 
   if (!record || !dept) return null;
