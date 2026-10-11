@@ -1,14 +1,13 @@
 import { useState } from 'react';
 import { t } from '../../i18n';
 import { Button, Card, Field } from '../../ui';
-import { asciiDigits } from '../../import/names';
 import { useDepartmentEditor } from '../setup/useDepartment';
 import type { ISODate, MonthKey } from '@rota/engine';
-import type { DepartmentRecord, MonthRecord } from '../../state/types';
-import { withMonthRecord } from './monthRecord';
+import type { DepartmentRecord } from '../../state/types';
 import { DeadlineCountdown } from './DeadlineCountdown';
-
-export type DeadlineField = 'requestDeadline' | 'dueDate';
+import { setDeadline, setRequestCap } from './ops';
+import type { DeadlineField } from './ops';
+import { webOpDeps } from './opDeps';
 
 const LABEL_KEY: Record<DeadlineField, 'inputs.deadlines.requestDeadline' | 'inputs.deadlines.dueDate'> = {
   requestDeadline: 'inputs.deadlines.requestDeadline',
@@ -29,20 +28,7 @@ export function DeadlineEditor({ record, month, field }: { record: DepartmentRec
   const value = record.months[month]?.[field];
 
   function set(next: ISODate | undefined) {
-    updateRecord((r) =>
-      withMonthRecord(r, month, (m) => {
-        const nextRecord: MonthRecord = { ...m };
-        if (next === undefined) {
-          if (field === 'requestDeadline') delete nextRecord.requestDeadline;
-          else delete nextRecord.dueDate;
-        } else if (field === 'requestDeadline') {
-          nextRecord.requestDeadline = next;
-        } else {
-          nextRecord.dueDate = next;
-        }
-        return nextRecord;
-      }),
-    );
+    updateRecord((r) => setDeadline(r, { month, field, value: next }, webOpDeps));
   }
 
   return (
@@ -89,16 +75,8 @@ function RequestCap({ record }: { record: DepartmentRecord }) {
 
   function commit() {
     if (capDraft === null) return;
-    const typed = asciiDigits(capDraft).trim();
-    if (typed === '') {
-      updateRecord((r) => ({ ...r, requestCapPerMonth: null }));
-      setCapDraft(null);
-      return;
-    }
-    const parsed = Number(typed);
-    if (Number.isInteger(parsed) && parsed >= 0) {
-      updateRecord((r) => ({ ...r, requestCapPerMonth: parsed }));
-    }
+    const res = setRequestCap(record, { raw: capDraft }, webOpDeps);
+    if (res.ok) updateRecord(() => res.record);
     setCapDraft(null);
   }
 

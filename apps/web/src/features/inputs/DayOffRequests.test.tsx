@@ -311,6 +311,59 @@ describe('DayOffRequests approval', () => {
     expect(screen.getAllByRole('button', { name: 'Reset to pending' })).toHaveLength(2);
     expect(storedRecord().dayOffRequests.find((d) => d.id === 'r1')!.status).toBe('approved');
   });
+
+  it('re-checks the cap at the final approval update: a second approval meanwhile aborts with the cap message (plan 209w edge case)', async () => {
+    const slow = slowEngine(result([]), result([]));
+    setEngineForTests(slow.engine);
+    const id = await setup({
+      cap: 1,
+      extraRequests: [{ id: 'r2', doctorId: 'dr-1', date: '2026-04-08', status: 'pending' as const, createdAt: '2026-03-01T09:00:00.000Z' }],
+    });
+
+    // Rows sort by date, so r2 (8 April) comes first; approve r1 (14 April).
+    fireEvent.click(screen.getAllByRole('button', { name: 'Approve' })[1]!);
+    // Another tab approves r2 while the check runs: the doctor is now at the cap.
+    useAppStore.getState().updateRecord(id, (r) => ({
+      ...r,
+      dayOffRequests: r.dayOffRequests.map((d) => (d.id === 'r2' ? { ...d, status: 'approved' as const } : d)),
+    }));
+    slow.resolve();
+
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toBe('Resident One already has 1 approved Day-off Requests this month; the cap is 1. Nothing was changed.');
+    const stored = storedRecord().dayOffRequests;
+    expect(stored.find((d) => d.id === 'r1')!.status).toBe('pending');
+    expect(stored.find((d) => d.id === 'r2')!.status).toBe('approved');
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('"Approve anyway" re-checks the cap too: the dialog’s confirm cannot take the doctor over it (plan 209w edge case)', async () => {
+    const slow = slowEngine(
+      result([emptyOn(REQUEST_DATE, 'ward', [note('free', 'dr-2')])]),
+      result([emptyOn(REQUEST_DATE, 'ward', [note('blocked', 'dr-2')])]),
+    );
+    setEngineForTests(slow.engine);
+    const id = await setup({
+      cap: 1,
+      extraRequests: [{ id: 'r2', doctorId: 'dr-1', date: '2026-04-08', status: 'pending' as const, createdAt: '2026-03-01T09:00:00.000Z' }],
+    });
+
+    fireEvent.click(screen.getAllByRole('button', { name: 'Approve' })[1]!);
+    slow.resolve();
+    await screen.findByRole('dialog');
+    // Another tab approves r2 while the Scheduler reads the dialog.
+    useAppStore.getState().updateRecord(id, (r) => ({
+      ...r,
+      dayOffRequests: r.dayOffRequests.map((d) => (d.id === 'r2' ? { ...d, status: 'approved' as const } : d)),
+    }));
+    fireEvent.click(screen.getByRole('button', { name: 'Approve anyway' }));
+
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toBe('Resident One already has 1 approved Day-off Requests this month; the cap is 1. Nothing was changed.');
+    const stored = storedRecord().dayOffRequests;
+    expect(stored.find((d) => d.id === 'r1')!.status).toBe('pending');
+    expect(stored.find((d) => d.id === 'r2')!.status).toBe('approved');
+  });
 });
 
 describe('adding a request after the Request Deadline', () => {
