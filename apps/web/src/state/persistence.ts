@@ -80,14 +80,16 @@ function migrateDepartmentRecord(raw: unknown): DepartmentRecord {
   const name = typeof raw.department.name === 'string' ? raw.department.name : '';
   const presetId = typeof raw.presetId === 'string' ? raw.presetId : 'generic';
   const department = raw.department as unknown as Department;
-  return repairInputDates({
-    ...defaultDepartmentRecordFields(name),
-    ...raw,
-    department,
-    presetId,
-    exportLayout: migrateExportLayout(raw.exportLayout, name),
-    leaveEntitlements: migrateLeaveEntitlements(raw.leaveEntitlements, presetId),
-  } as unknown as DepartmentRecord);
+  return repairOpeningTotals(
+    repairInputDates({
+      ...defaultDepartmentRecordFields(name),
+      ...raw,
+      department,
+      presetId,
+      exportLayout: migrateExportLayout(raw.exportLayout, name),
+      leaveEntitlements: migrateLeaveEntitlements(raw.leaveEntitlements, presetId),
+    } as unknown as DepartmentRecord),
+  );
 }
 
 /**
@@ -116,6 +118,28 @@ function repairInputDates(r: DepartmentRecord): DepartmentRecord {
     dayOffRequests: validDated(r.dayOffRequests),
     preferences: validPreferences(r.preferences),
   };
+}
+
+/**
+ * Opening totals a NaN bug stored are repaired (plan 206y step 1): each
+ * field becomes 0 unless it is a finite number (negative floors at 0), and
+ * a row that ends up all zeros carries no information, so it is dropped —
+ * exactly what setOpeningTotal already does.
+ */
+function repairOpeningTotals(r: DepartmentRecord): DepartmentRecord {
+  const repaired = r.openingTotals.map((row) => ({
+    doctorId: row.doctorId,
+    total: repairTotal(row.total),
+    weekend: repairTotal(row.weekend),
+    holiday: repairTotal(row.holiday),
+  }));
+  const kept = repaired.filter((row) => row.total !== 0 || row.weekend !== 0 || row.holiday !== 0);
+  return kept.length === r.openingTotals.length && kept.every((row, i) => row === r.openingTotals[i]) ? r : { ...r, openingTotals: kept };
+}
+
+function repairTotal(value: number): number {
+  const n = Number(value);
+  return Number.isFinite(n) ? Math.max(0, n) : 0;
 }
 
 /**

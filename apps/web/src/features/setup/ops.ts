@@ -605,9 +605,11 @@ export function setOpeningTotal(
 ): DepartmentRecord {
   const { doctorId, field, raw } = input;
   const saved = record.openingTotals.find((row) => row.doctorId === doctorId);
+  const parsed = Number(raw);
   const next: OpeningTotals = {
     ...(saved ?? { doctorId, total: 0, weekend: 0, holiday: 0 }),
-    [field]: raw === '' ? 0 : Math.max(0, Number(raw)),
+    // Unreadable input is 0, never NaN: Math.max(0, NaN) is NaN (plan 206y step 1).
+    [field]: Number.isFinite(parsed) ? Math.max(0, parsed) : 0,
   };
   // A row of all zeros carries no information; drop it.
   const isEmpty = next.total === 0 && next.weekend === 0 && next.holiday === 0;

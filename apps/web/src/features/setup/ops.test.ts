@@ -659,6 +659,22 @@ describe('Opening Balance operations', () => {
     expect(r.openingTotals).toEqual([]);
   });
 
+  it('gate a: setOpeningTotal stores 0 for any non-finite value, never NaN (plan 206y step 1)', () => {
+    const deps = fakeDeps();
+    let r = withWindow();
+    r = setOpeningTotal(r, { doctorId: 'dr-1', field: 'total', raw: '4' }, deps);
+    r = setOpeningTotal(r, { doctorId: 'dr-1', field: 'weekend', raw: 'abc' }, deps);
+    r = setOpeningTotal(r, { doctorId: 'dr-2', field: 'total', raw: '4x' }, deps);
+    expect(r.openingTotals).toEqual([{ doctorId: 'dr-1', total: 4, weekend: 0, holiday: 0 }]);
+    // A lone unreadable edit on an empty row leaves nothing behind either.
+    r = setOpeningTotal(r, { doctorId: 'dr-3', field: 'holiday', raw: 'oops' }, deps);
+    expect(r.openingTotals).toEqual([{ doctorId: 'dr-1', total: 4, weekend: 0, holiday: 0 }]);
+    // Number() reads no Arabic digit family, so those are non-finite too: 0, never NaN.
+    r = setOpeningTotal(r, { doctorId: 'dr-1', field: 'weekend', raw: '٤' }, deps);
+    r = setOpeningTotal(r, { doctorId: 'dr-1', field: 'weekend', raw: '۴' }, deps);
+    expect(r.openingTotals).toEqual([{ doctorId: 'dr-1', total: 4, weekend: 0, holiday: 0 }]);
+  });
+
   it('gate a and b: setHolidayWorked ticks and unticks, down to none, with an Arabic Holiday name', () => {
     const deps = fakeDeps('2026-04-15');
     let r = withWindow();

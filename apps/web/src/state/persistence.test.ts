@@ -184,6 +184,24 @@ describe('migrate', () => {
     expect(migrated.departments[2]!.leaveEntitlements).toEqual([{ type: 'annual', days: 30, source: '' }]);
   });
 
+  it('repairs opening totals a NaN bug stored: non-finite or negative become 0, an all-zero row goes (plan 206y step 1)', () => {
+    const record = newDepartmentRecord('Surgery', 'generic');
+    const doctored = {
+      ...record,
+      openingTotals: [
+        { doctorId: 'a', total: NaN, weekend: 0, holiday: 0 },
+        { doctorId: 'b', total: 3, weekend: Infinity, holiday: -2 },
+        { doctorId: 'c', total: 0, weekend: 0, holiday: 0 },
+        { doctorId: 'd', total: '5' as unknown as number, weekend: 1, holiday: 0 },
+      ],
+    };
+    const migrated = migrate({ schemaVersion: SCHEMA_VERSION, departments: [doctored], activeDepartmentId: null, lastBackupAt: null });
+    expect(migrated.departments[0]!.openingTotals).toEqual([
+      { doctorId: 'b', total: 3, weekend: 0, holiday: 0 },
+      { doctorId: 'd', total: 5, weekend: 1, holiday: 0 },
+    ]);
+  });
+
   it('rejects things that are not app-state documents', () => {
     expect(() => migrate(null)).toThrow();
     expect(() => migrate({ departments: [] })).toThrow();
