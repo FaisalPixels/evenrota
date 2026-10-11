@@ -106,6 +106,53 @@ final class DocumentSessionTests: XCTestCase {
         XCTAssertEqual(window.saveVersion, 1)
     }
 
+    /// F5: an edit dropped by a reload mid-operation throws a distinguishable
+    /// error (SetupModel surfaces it as "not saved"), instead of returning
+    /// false silently.
+    @MainActor func testAnEditReloadedMidOperationThrowsDropped() async throws {
+        let folder = try StoreFolder.make()
+        let window = await session(folder)
+        await window.load()
+        let gate = TestGate()
+        let job = Task {
+            try await window.edit { state in
+                await gate.enter()
+                await gate.waitForRelease()
+                return state
+            }
+        }
+        await gate.waitForEnter()
+        await window.load()
+        await gate.release()
+        do {
+            _ = try await job.value
+            XCTFail("a reloaded edit landed")
+        } catch {
+            XCTAssertTrue(error is DocumentSession.EditDropped, "got \(error)")
+        }
+        XCTAssertEqual(window.state, DocumentSession.emptyState, "the dropped result never lands on the new document")
+    }
+
+    /// F5: three interleaving updates drop the edit with the same
+    /// distinguishable error.
+    @MainActor func testThreeInterleavingsDropTheEdit() async throws {
+        let folder = try StoreFolder.make()
+        let window = await session(folder)
+        await window.load()
+        var runs = 0
+        do {
+            _ = try await window.edit { state in
+                runs += 1
+                window.update { _ in Data("{\"v\":\(runs)}".utf8) }
+                return state
+            }
+            XCTFail("a thrice-interleaved edit landed")
+        } catch {
+            XCTAssertTrue(error is DocumentSession.EditDropped, "got \(error)")
+        }
+        XCTAssertEqual(runs, 3, "the edit ran again on each newer copy, then gave up")
+    }
+
     /// A restore replaces the whole document through the compare-and-swap, and a stale window cannot restore over a newer save.
     @MainActor func testARestoreIsWrittenThroughTheCompareAndSwap() async throws {
         let folder = try StoreFolder.make()

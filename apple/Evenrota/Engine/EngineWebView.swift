@@ -137,28 +137,39 @@ final class EngineWebView: NSObject {
     // MARK: Calls
 
     /// Sends one request (CoreRequest as JSON text) and returns the reply text.
+    /// If the caller's task is cancelled first (a non-solve request's timeout,
+    /// or a cancelled solve), the stranded continuation is resumed at once:
+    /// cancellation never resumes a checked continuation, so without this the
+    /// cancelled call would wait on it forever (finding F3).
     func call(_ requestText: String, id: Int) async throws -> String {
         try await ensureReady()
         attachIfNeeded()
         let view: WKWebView = webView
         let generation = generation
-        return try await withCheckedThrowingContinuation { continuation in
-            pending[id] = continuation
-            Task { @MainActor [weak self] in
-                do {
-                    let value = try await view.callAsyncJavaScript(
-                        "return await window.core.call(request);",
-                        arguments: ["request": requestText], in: nil, contentWorld: .page)
-                    guard let self, let continuation = self.pending.removeValue(forKey: id) else { return }
-                    if let text = value as? String {
-                        continuation.resume(returning: text)
-                    } else {
-                        continuation.resume(throwing: EngineError.badReply("expected text, got \(String(describing: value))"))
+        return try await withTaskCancellationHandler {
+            try await withCheckedThrowingContinuation { continuation in
+                pending[id] = continuation
+                Task { @MainActor [weak self] in
+                    do {
+                        let value = try await view.callAsyncJavaScript(
+                            "return await window.core.call(request);",
+                            arguments: ["request": requestText], in: nil, contentWorld: .page)
+                        guard let self, let continuation = self.pending.removeValue(forKey: id) else { return }
+                        if let text = value as? String {
+                            continuation.resume(returning: text)
+                        } else {
+                            continuation.resume(throwing: EngineError.badReply("expected text, got \(String(describing: value))"))
+                        }
+                    } catch {
+                        guard let self, let continuation = self.pending.removeValue(forKey: id) else { return }
+                        continuation.resume(throwing: self.generation != generation ? EngineError.restarted : EngineError.badReply(String(describing: error)))
                     }
-                } catch {
-                    guard let self, let continuation = self.pending.removeValue(forKey: id) else { return }
-                    continuation.resume(throwing: self.generation != generation ? EngineError.restarted : EngineError.badReply(String(describing: error)))
                 }
+            }
+        } onCancel: {
+            Task { @MainActor [weak self] in
+                guard let self, let continuation = self.pending.removeValue(forKey: id) else { return }
+                continuation.resume(throwing: EngineError.cancelled)
             }
         }
     }

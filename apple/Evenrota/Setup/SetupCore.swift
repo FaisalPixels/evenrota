@@ -397,7 +397,12 @@ final class SetupCore {
 
     /// A picked file: .csv, .txt or .xlsx, one entry per sheet.
     func readTableFile(name: String, bytes: Data) async throws -> [ImportSheet] {
-        try decode([ImportSheet].self, try await call(.readTableFile, [("name", .string(name)), ("bytes", .string(bytes.base64EncodedString()))]))
+        try await readTableFile(name: name, base64: bytes.base64EncodedString())
+    }
+
+    /// The same file, read and encoded off the main actor (ImportDoctorsSheet.read, finding F4).
+    func readTableFile(name: String, base64 bytes: String) async throws -> [ImportSheet] {
+        try decode([ImportSheet].self, try await call(.readTableFile, [("name", .string(name)), ("bytes", .string(bytes))]))
     }
 
     func readPastedText(_ text: String) async throws -> [[String]] {

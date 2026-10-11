@@ -190,8 +190,49 @@ final class EngineHostTests: XCTestCase {
         XCTAssertEqual(Data(canonical.utf8), try Fixture.data("reference-none.json"))
     }
 
+    /// Finding F3: a non-solve request the core never answers fails with
+    /// `.timedOut`, so `working` resets and the import sheet can be
+    /// dismissed. Solve kinds are excluded: they run as long as they take.
+    /// The race bounds the proof: without a timeout the request just hangs.
+    @MainActor func testANonSolveRequestThatNeverAnswersTimesOut() async throws {
+        let host = await EngineHost.make()
+        try await host.warmup()
+        let stubbed = try await host.evaluateInHostPage("window.core.call = () => new Promise(() => {}); return 'stubbed';")
+        XCTAssertEqual(stubbed, "stubbed")
+        EngineHost.nonSolveTimeout = .milliseconds(500)
+        defer { EngineHost.nonSolveTimeout = .seconds(30) }
+        let outcome: TimedOutcome = try await withThrowingTaskGroup(of: TimedOutcome.self) { group in
+            group.addTask {
+                do {
+                    _ = try await host.request(.migrate, json: Data("null".utf8))
+                    return .answered
+                } catch let error as EngineError {
+                    return .failed(error)
+                }
+            }
+            group.addTask {
+                try await Task.sleep(for: .seconds(5))
+                return .gaveUp
+            }
+            let first = try await group.next() ?? .gaveUp
+            group.cancelAll()
+            return first
+        }
+        XCTAssertEqual(outcome, .failed(.timedOut), "a wedged core fails fast with .timedOut")
+        XCTAssertTrue(EngineKind.generate.solves && EngineKind.whatWouldItTake.solves, "solves are excluded")
+        XCTAssertFalse(EngineKind.migrate.solves || EngineKind.readTableFile.solves, "table reading and setup ops time out")
+    }
+
     /// JSON with sorted keys, so two documents compare as values (types included), not as text.
     private func normalised(_ data: Data) throws -> Data {
         try JSONSerialization.data(withJSONObject: try JSONSerialization.jsonObject(with: data), options: [.sortedKeys])
     }
+}
+
+/// What the F3 race saw first: the request's own answer, its failure, or the
+/// harness giving up after 5 s (no timeout exists).
+private enum TimedOutcome: Equatable {
+    case answered
+    case failed(EngineError)
+    case gaveUp
 }

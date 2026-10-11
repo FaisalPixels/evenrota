@@ -2293,6 +2293,30 @@
         }
       }
     },
+    "setupNotSaved" : {
+      "comment" : "Setup: an edit that never landed (stale copy, reload); no argument.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not saved: the document changed. Try again."
+          }
+        }
+      }
+    },
+    "setupReadFailed" : {
+      "comment" : "Setup: the step summary could not be read; the argument is the reason.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The setup summary could not be read: %@"
+          }
+        }
+      }
+    },
     "setupEditFailed" : {
       "comment" : "Setup: an edit the core refused; the argument is its reason.",
       "extractionState" : "manual",

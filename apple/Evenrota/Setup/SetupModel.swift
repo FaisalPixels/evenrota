@@ -22,6 +22,9 @@ final class SetupModel {
     @ObservationIgnored private var cachedSnapshot: DepartmentSnapshot?
     /// The newest value of each text field not yet applied: typing coalesces.
     @ObservationIgnored private var pending: [String: Transform] = [:]
+    /// The keys with an edit loop running: later keystrokes coalesce into it
+    /// instead of starting another loop (finding F1).
+    @ObservationIgnored private var running: Set<String> = []
 
     init(core: SetupCore = SetupCore()) {
         self.core = core
@@ -52,44 +55,53 @@ final class SetupModel {
             let next = try await core.setupView(state, dept.id)
             if !Task.isCancelled, session?.state == state { view = next }
         } catch {
-            if !Task.isCancelled { editError = String(describing: error) }
+            if !Task.isCancelled { editError = String(localized: .setupReadFailed(Self.reason(error))) }
         }
     }
 
     // MARK: Edits
 
-    /// Runs one operation on the window's document and waits for it.
+    /// Runs one operation on the window's document and waits for it. An edit
+    /// that never landed (not loaded, stale, or dropped) warns "not saved"
+    /// instead of showing the draft as saved (finding F1).
     @discardableResult
     func run(_ transform: @escaping Transform) async -> Bool {
         guard let session else { return false }
         do {
             let applied = try await session.edit(transform)
-            if applied { editError = nil }
+            if applied {
+                editError = nil
+            } else if editError == nil {
+                editError = String(localized: .setupNotSaved)
+            }
             return applied
         } catch {
-            editError = String(localized: .setupEditFailed(Self.reason(error)))
+            if error is DocumentSession.EditDropped {
+                editError = String(localized: .setupNotSaved)
+            } else {
+                editError = String(localized: .setupEditFailed(Self.reason(error)))
+            }
             return false
         }
     }
 
     /// Queues an operation without waiting. Operations with the same `key`
-    /// (one text field) coalesce: only the newest value not yet applied runs.
+    /// (one text field) coalesce: the loop runs the newest value not yet
+    /// applied, then any newer keystroke that arrived meanwhile, and ends only
+    /// when the key has nothing left. A value the document refused drains like
+    /// any other, so no later keystroke sticks behind it (finding F1).
     func send(_ key: String? = nil, _ transform: @escaping Transform) {
         guard let key else {
             Task { await run(transform) }
             return
         }
-        let queued = pending[key] != nil
         pending[key] = transform
-        if queued { return }
-        // The newest value is taken when the edit starts, and kept if the edit
-        // has to run again on a newer copy of the document.
-        let taken = TakenTransform()
+        guard !running.contains(key) else { return }
+        running.insert(key)
         Task {
-            await run { state in
-                if taken.transform == nil { taken.transform = self.pending.removeValue(forKey: key) }
-                guard let newest = taken.transform else { return state }
-                return try await newest(state)
+            defer { running.remove(key) }
+            while let next = pending.removeValue(forKey: key) {
+                await run(next)
             }
         }
     }
@@ -100,10 +112,6 @@ final class SetupModel {
     }
 
     func clearError() { editError = nil }
-
-    @MainActor private final class TakenTransform {
-        var transform: Transform?
-    }
 
     private static func reason(_ error: any Error) -> String {
         if case EngineError.engine(let message) = error { return message }

@@ -45,6 +45,11 @@ final class DocumentSession {
         case unreadable(String)
     }
 
+    /// An edit that ran but never landed: the document was reloaded or
+    /// restored while the operation ran, or interleaving updates kept moving
+    /// it (plan 206 finding F5). SetupModel surfaces this as "not saved".
+    struct EditDropped: Error {}
+
     /// The debounce between a change and its save (the web's 400 ms).
     static let autosaveDelay: Duration = .milliseconds(400)
 
@@ -141,11 +146,13 @@ final class DocumentSession {
     /// Changes this window's copy through an asynchronous transform: a setup
     /// operation in the core (plan 206). Edits run one at a time, in the order
     /// they were asked for, each on the copy the previous one left, and the
-    /// result autosaves like `update`. Returns false when nothing changed hands:
-    /// the document is not loaded, this window is stale, or the document was
-    /// reloaded or restored while the operation ran (its result is dropped,
-    /// never applied over the newer document). A synchronous `update` that lands
-    /// meanwhile (the backup time) is kept: the operation runs again on the newer copy.
+    /// result autosaves like `update`. Returns false when nothing changed hands
+    /// because the document is not loaded or this window is stale. Throws
+    /// `EditDropped` when the operation ran but its result was dropped, never
+    /// applied over a newer document: the document was reloaded or restored
+    /// while it ran, or interleaving updates kept moving it three times.
+    /// A synchronous `update` that lands meanwhile (the backup time) is kept:
+    /// the operation runs again on the newer copy.
     @discardableResult
     func edit(_ transform: @escaping @MainActor (Data) async throws -> Data) async throws -> Bool {
         let previous = edits
@@ -156,7 +163,7 @@ final class DocumentSession {
                 let generation = loadGeneration
                 let next: Data
                 do { next = try await transform(base) } catch { return .failure(error) }
-                guard generation == loadGeneration, status == .ready, !conflict else { return .success(false) }
+                guard generation == loadGeneration, status == .ready, !conflict else { return .failure(EditDropped()) }
                 guard state == base else { continue }
                 if next != base {
                     setState(next)
@@ -164,7 +171,7 @@ final class DocumentSession {
                 }
                 return .success(true)
             }
-            return .success(false)
+            return .failure(EditDropped())
         }
         edits = Task { _ = await job.value }
         return try await job.value.get()

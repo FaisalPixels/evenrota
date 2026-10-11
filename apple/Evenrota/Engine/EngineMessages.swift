@@ -68,6 +68,9 @@ nonisolated enum EngineError: Error, Equatable, Sendable, CustomStringConvertibl
     /// The web content process ended while the request was running. The engine
     /// has been restarted; the request can be tried again.
     case restarted
+    /// A non-solve request (table reading, setup operations) took longer
+    /// than `EngineHost.nonSolveTimeout`. Solve kinds are excluded.
+    case timedOut
     /// The core's host page could not be loaded.
     case notReady(String)
     /// A reply that does not follow the protocol.
@@ -80,6 +83,7 @@ nonisolated enum EngineError: Error, Equatable, Sendable, CustomStringConvertibl
         case .engine(let message): "The engine reported an error: \(message)"
         case .workerFailed(let message): "The engine worker failed: \(message)"
         case .restarted: "The engine stopped unexpectedly and was restarted. Try again."
+        case .timedOut: "The engine request took too long. Try again."
         case .notReady(let message): "The engine could not start: \(message)"
         case .badReply(let message): "The engine sent a reply that could not be read: \(message)"
         }

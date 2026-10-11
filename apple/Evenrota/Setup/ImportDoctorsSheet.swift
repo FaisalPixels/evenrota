@@ -69,6 +69,14 @@ struct ImportDoctorsSheet: View {
 
     static let fileTypes: [UTType] = [.commaSeparatedText, .plainText, UTType(filenameExtension: "xlsx") ?? .spreadsheet]
 
+    /// The import's error, shown in every stage (finding F2: the Columns and
+    /// Review failures used to be invisible).
+    @ViewBuilder private var errorCard: some View {
+        if let error {
+            SetupError(text: Text(verbatim: error)).accessibilityIdentifier("import.error")
+        }
+    }
+
     // MARK: 1. Source
 
     @ViewBuilder private var sourceStage: some View {
@@ -114,9 +122,7 @@ struct ImportDoctorsSheet: View {
                 SetupHint(Text(.importDoctorsFileLoaded(fileName)))
                     .accessibilityIdentifier("import.fileLoaded")
             }
-            if let error {
-                SetupError(text: Text(verbatim: error)).accessibilityIdentifier("import.error")
-            }
+            errorCard
         }
         HStack {
             Button { dismiss() } label: { Text(.importDoctorsCancel) }
@@ -142,8 +148,11 @@ struct ImportDoctorsSheet: View {
             let scoped = url.startAccessingSecurityScopedResource()
             defer { if scoped { url.stopAccessingSecurityScopedResource() } }
             do {
-                let bytes = try Data(contentsOf: url)
-                let read = try await core.readTableFile(name: name, bytes: bytes)
+                // Bytes and base64 off the main actor (finding F4): an .xlsx can be megabytes.
+                let encoded = try await Task.detached(priority: .userInitiated) {
+                    try Data(contentsOf: url).base64EncodedString()
+                }.value
+                let read = try await core.readTableFile(name: name, base64: encoded)
                 guard generation == sourceGeneration else { return } // the Scheduler moved on
                 sheets = read
                 sheetIndex = 0
@@ -183,6 +192,7 @@ struct ImportDoctorsSheet: View {
 
     @ViewBuilder private var columnsStage: some View {
         SetupCard(identifier: "import.columns") {
+            errorCard
             SetupHint(Text(.importDoctorsColumnsHint))
             columnPicker(.importDoctorsColumnName, \.name, "name")
             columnPicker(.importDoctorsColumnGrade, \.grade, "grade")
@@ -236,6 +246,10 @@ struct ImportDoctorsSheet: View {
     // MARK: 3. Review
 
     @ViewBuilder private var reviewStage: some View {
+        errorCard
+        if let editError = model.editError {
+            SetupError(text: Text(verbatim: editError)).accessibilityIdentifier("import.editError")
+        }
         ForEach(rows.indices, id: \.self) { i in
             ImportReviewRow(index: i, rows: $rows, dept: dept)
         }

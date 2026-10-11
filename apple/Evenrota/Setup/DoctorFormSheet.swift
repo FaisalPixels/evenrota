@@ -25,6 +25,9 @@ struct DoctorFormSheet: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: Tokens.Spacing.base * 4) {
+                    if let editError = model.editError {
+                        SetupError(text: Text(verbatim: editError)).accessibilityIdentifier("doctor.editError")
+                    }
                     SetupCard(identifier: "doctor.form") { main }
                     if target.resident {
                         SetupCard { attachments }
