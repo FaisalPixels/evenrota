@@ -498,11 +498,11 @@ export function ImportRotaWizard({ onClose }: { onClose(): void }) {
             <Table>
               <thead>
                 <tr className="border-b border-surface-2">
-                  <th className="p-2 text-start">{t('importRota.col.include')}</th>
-                  <th className="p-2 text-start">{t('importRota.col.slot')}</th>
-                  <th className="p-2 text-start">{t('setup.col.grade')}</th>
-                  <th className="p-2 text-start">{t('importRota.col.balance')}</th>
-                  <th className="p-2 text-start">{t('importRota.col.weekendBlock')}</th>
+                  <th scope="col" className="p-2 text-start">{t('importRota.col.include')}</th>
+                  <th scope="col" className="p-2 text-start">{t('importRota.col.slot')}</th>
+                  <th scope="col" className="p-2 text-start">{t('setup.col.grade')}</th>
+                  <th scope="col" className="p-2 text-start">{t('importRota.col.balance')}</th>
+                  <th scope="col" className="p-2 text-start">{t('importRota.col.weekendBlock')}</th>
                 </tr>
               </thead>
               <tbody>
@@ -567,11 +567,11 @@ export function ImportRotaWizard({ onClose }: { onClose(): void }) {
             <Table>
               <thead>
                 <tr className="border-b border-surface-2">
-                  <th className="p-2 text-start">{t('setup.col.name')}</th>
-                  <th className="p-2 text-start">{t('setup.col.grade')}</th>
-                  <th className="p-2 text-start">{t('setup.col.phone')}</th>
-                  <th className="p-2 text-start">{t('importRota.col.unit')}</th>
-                  <th className="p-2 text-start">{t('importRota.col.calls')}</th>
+                  <th scope="col" className="p-2 text-start">{t('setup.col.name')}</th>
+                  <th scope="col" className="p-2 text-start">{t('setup.col.grade')}</th>
+                  <th scope="col" className="p-2 text-start">{t('setup.col.phone')}</th>
+                  <th scope="col" className="p-2 text-start">{t('importRota.col.unit')}</th>
+                  <th scope="col" className="p-2 text-start">{t('importRota.col.calls')}</th>
                 </tr>
               </thead>
               <tbody>
