@@ -141,6 +141,10 @@ async function solveStages(
   const coverRow: Row = { terms: model.cover, op: '<=', rhs: empties };
 
   const strict = await solver.solve(lm, model.strict, [coverRow], { timeLimitSeconds: limit });
+  if ((strict.status === 'error' || strict.status === 'infeasible') && !strict.values) {
+    stages.push({ stage: 'strict', status: strict.status, objective: NaN, seconds: strict.seconds });
+    return { status: 'failed', values: null, stages, strictObjective: NaN };
+  }
   const strictValues = strict.values ?? cover.values;
   const strictObjective = lm.evaluate(model.strict, strictValues);
   stages.push({ stage: 'strict', status: strict.status, objective: strictObjective, seconds: strict.seconds });

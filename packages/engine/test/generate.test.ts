@@ -5,6 +5,7 @@
 import { describe, expect, it } from 'vitest';
 import { generate, whatWouldItTake } from '../src/generate';
 import { validateRota } from '../src/validate';
+import type { Solver } from '../src/solver';
 import type { Call, Department, GenerateInput, GenerateResult } from '../src/types';
 import { department, doctor, juniors, seniors, slot } from './helpers';
 
@@ -272,6 +273,23 @@ describe('what would it take', () => {
     // The suggestion is a whole Draft: validating it breaks no Hard rule.
     const check = validateRota({ month, department: dept, calls: a.calls! });
     expect(check.breaks.filter((x) => x.strength === 'hard')).toEqual([]);
+  }, T);
+
+  it('reports failed (not time-limit) when the Strict stage errors', async () => {
+    const dept = department({ doctors: juniors(2), slots: [slot('jr', ['junior'])] });
+    const input: GenerateInput = { month, department: dept };
+    let calls = 0;
+    const fake: Solver = {
+      async solve(model) {
+        calls++;
+        if (calls === 1) return { status: 'optimal', values: new Array(model.size).fill(0), detail: 'Optimal', seconds: 0 };
+        return { status: 'error', values: null, detail: 'boom', seconds: 0 };
+      },
+    };
+    const r = await generate(input, fake);
+    expect(r.status).toBe('failed');
+    expect(r.stages.map((s) => s.stage)).toEqual(['cover', 'strict']);
+    expect(r.stages[1]!.status).toBe('error');
   }, T);
 
   it('says which other Slot would be left empty instead', async () => {
