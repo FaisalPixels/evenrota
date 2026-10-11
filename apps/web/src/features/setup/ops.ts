@@ -422,12 +422,18 @@ export interface SlotFormInput {
 export type SlotFormResult =
   | { ok: true; slot: Slot }
   | { ok: false; error: 'nameRequired' | 'nameTaken' | 'gradesRequired' }
-  | { ok: false; error: 'hours'; badHours: Record<'weekday' | 'weekend' | 'holiday', boolean> };
+  | { ok: false; error: 'hours'; badHours: Record<'weekday' | 'weekend' | 'holiday', boolean> }
+  | { ok: false; error: 'times'; badTimes: Record<'weekday' | 'weekend' | 'holiday', boolean> };
+
+/** A start time as the engine reads it: HH:MM, 00–23 hours and 00–59 minutes. */
+export function validTime(start: string): boolean {
+  return /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(start);
+}
 
 /**
- * The Slot form's save: a unique, trimmed name, at least one Grade, positive
- * hours for every group shown, and only the optional keys that differ from
- * their defaults.
+ * The Slot form's save: a unique, trimmed name, at least one Grade, real
+ * HH:MM start times for the groups shown, positive hours for every group
+ * shown, and only the optional keys that differ from their defaults.
  */
 export function slotFromForm(input: SlotFormInput, deps: OpDeps): SlotFormResult {
   const { initial } = input;
@@ -437,6 +443,15 @@ export function slotFromForm(input: SlotFormInput, deps: OpDeps): SlotFormResult
     return { ok: false, error: 'nameTaken' };
   }
   if (input.gradeIds.length === 0) return { ok: false, error: 'gradesRequired' };
+
+  // An empty start still falls back to 07:00 below; anything else must be a
+  // real HH:MM time (plan 206y step 6).
+  const badTimes: Record<'weekday' | 'weekend' | 'holiday', boolean> = {
+    weekday: input.weekdayHours.start !== '' && !validTime(input.weekdayHours.start),
+    weekend: input.weekendDifferent && input.weekendHours.start !== '' && !validTime(input.weekendHours.start),
+    holiday: input.holidayDifferent && input.holidayHours.start !== '' && !validTime(input.holidayHours.start),
+  };
+  if (badTimes.weekday || badTimes.weekend || badTimes.holiday) return { ok: false, error: 'times', badTimes };
 
   const weekdayH = Number(input.weekdayHours.hours || 0);
   const weekendH = Number(input.weekendHours.hours || 0);

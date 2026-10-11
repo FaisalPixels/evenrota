@@ -530,6 +530,31 @@ describe('Slot operations', () => {
       error: 'hours',
       badHours: { weekday: true, weekend: true, holiday: false },
     });
+    // An empty start still defaults to 07:00, the existing behaviour.
+    expect(slotFromForm(slotForm({ weekdayHours: { start: '', hours: '24' } }), deps)).toMatchObject({ ok: true, slot: { hours: { weekday: { start: '07:00', hours: 24 } } } });
+  });
+
+  it('slotFromForm accepts only HH:MM start times, and flags exactly the bad groups (plan 206y step 6)', () => {
+    const deps = fakeDeps();
+    expect(slotFromForm(slotForm({ weekdayHours: { start: '25:00', hours: '24' } }), deps)).toEqual({
+      ok: false,
+      error: 'times',
+      badTimes: { weekday: true, weekend: false, holiday: false },
+    });
+    expect(slotFromForm(slotForm({ weekendDifferent: true, weekendHours: { start: '9:5', hours: '24' } }), deps)).toEqual({
+      ok: false,
+      error: 'times',
+      badTimes: { weekday: false, weekend: true, holiday: false },
+    });
+    expect(slotFromForm(slotForm({ holidayDifferent: true, holidayHours: { start: '12:60', hours: '24' } }), deps)).toEqual({
+      ok: false,
+      error: 'times',
+      badTimes: { weekday: false, weekend: false, holiday: true },
+    });
+    expect(slotFromForm(slotForm({ weekdayHours: { start: '23:59', hours: '24' } }), deps).ok).toBe(true);
+    expect(slotFromForm(slotForm({ weekdayHours: { start: '00:00', hours: '24' } }), deps).ok).toBe(true);
+    // A group that is not shown is not judged.
+    expect(slotFromForm(slotForm({ weekendHours: { start: '99:99', hours: '24' } }), deps).ok).toBe(true);
   });
 
   it('slotFromForm writes only the keys that differ from defaults, in a fixed order', () => {

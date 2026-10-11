@@ -435,6 +435,7 @@ export const en = {
   'setup.slot.start': 'Start',
   'setup.slot.hours': 'Hours',
   'setup.slot.hours.required': 'Call Hours must be more than zero',
+  'setup.slot.time.invalid': 'Enter the start time as HH:MM, 00:00 to 23:59',
   'setup.slot.hours.weekday': 'Weekday',
   'setup.slot.hours.weekend': 'Weekend',
   'setup.slot.hours.holiday': 'Holiday',
