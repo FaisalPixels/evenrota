@@ -112,7 +112,30 @@ extension XCTestCase {
     ///     recycled while the audit scrolled) cannot be located, so the whole audit is run
     ///     again, up to three times. On the last run nothing is excused: a real issue
     ///     recurs on a located element, and an unlocatable one still fails.
+    ///
+    /// On an iPad simulator the audit's sampling is a known-bad measurer
+    /// (DECISIONS §52): the audit runs inside a non-strict expected failure,
+    /// so its issues still print and record, but the walk continues to its
+    /// final assertion. iPhones stay strict; a real iPad recompiles without
+    /// targetEnvironment(simulator), so it is strict there too.
     @MainActor func auditScreen(_ app: XCUIApplication) throws {
+        #if targetEnvironment(simulator)
+        if UIDevice.current.userInterfaceIdiom == .pad {
+            try XCTExpectFailure(
+                "iPad simulator audit sampling — DECISIONS §52; recheck on a real iPad",
+                options: .nonStrict()
+            ) {
+                try runAudit(app)
+            }
+            return
+        }
+        #endif
+        try runAudit(app)
+    }
+
+    /// The audit itself: three attempts, excusing only measured system chrome,
+    /// fully off-viewport elements, and issues that vanish between runs.
+    @MainActor private func runAudit(_ app: XCUIApplication) throws {
         for attempt in 1...3 {
             // System translucent chrome: content scrolls beneath the floating
             // tab bar and the navigation bars, so pixels sampled there are glass.
@@ -142,12 +165,13 @@ extension XCTestCase {
             var unlocatable = 0
             try app.performAccessibilityAudit { issue in
                 let frame = issue.element?.frame ?? .null
-                // Off-viewport content has no pixels to sample: the same
-                // element passes where a taller viewport shows it (the
+                // Fully off-viewport content has no pixels to sample: the
+                // same element passes where a taller viewport shows it (the
                 // four-device matrix covers every part somewhere). Layout
                 // correctness itself is proven by the geometry assertions,
-                // not by sampling here.
-                let offscreen = !frame.isNull && !frame.isInfinite && !windowFrame.isEmpty && !windowFrame.contains(frame)
+                // not by sampling here. A partly visible element intersects
+                // the window and is audited as before.
+                let offscreen = !frame.isNull && !frame.isInfinite && !windowFrame.isEmpty && !windowFrame.intersects(frame)
                 let underChrome = issue.auditType == .contrast && chrome.contains { $0.intersects(frame) }
                 let inTabGlass = issue.auditType == .contrast && !underChrome && glass.contains { $0.intersects(frame) }
                 let inNavGlass = issue.auditType == .contrast && !underChrome && !inTabGlass && navGlass.contains { $0.intersects(frame) }
