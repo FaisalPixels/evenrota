@@ -171,16 +171,6 @@ extension XCTestCase {
             let windowFrame = app.windows.firstMatch.frame
             var unlocatable = 0
             try app.performAccessibilityAudit { issue in
-                // The planner-verified Grade false positive: matched by
-                // element label AND issue type only. Recorded, not failed;
-                // re-raised as expected below.
-                if issue.auditType == .contrast, issue.element?.label == "Grade" {
-                    let frame = issue.element?.frame ?? .null
-                    print("AUDIT-ISSUE expected (planner-verified false positive): \(issue.compactDescription); "
-                        + "element Grade frame \(frame); \(issue.detailedDescription)")
-                    gradeContrast = "Grade frame \(frame): \(issue.detailedDescription)"
-                    return true
-                }
                 let frame = issue.element?.frame ?? .null
                 // Fully off-viewport content has no pixels to sample: the
                 // same element passes where a taller viewport shows it (the
@@ -192,6 +182,18 @@ extension XCTestCase {
                 let underChrome = issue.auditType == .contrast && chrome.contains { $0.intersects(frame) }
                 let inTabGlass = issue.auditType == .contrast && !underChrome && glass.contains { $0.intersects(frame) }
                 let inNavGlass = issue.auditType == .contrast && !underChrome && !inTabGlass && navGlass.contains { $0.intersects(frame) }
+                // The planner-verified Grade false positive (round 3): matched
+                // by element label AND issue type only, and only where the
+                // measured-chrome excuses above do not already cover it (a
+                // Grade label in the tab-bar glass is glass wash, excused as
+                // such). Recorded, not failed; re-raised as expected below.
+                if !offscreen && !underChrome && !inTabGlass && !inNavGlass
+                    && issue.auditType == .contrast, issue.element?.label == "Grade" {
+                    print("AUDIT-ISSUE expected (planner-verified false positive): \(issue.compactDescription); "
+                        + "element Grade frame \(frame); \(issue.detailedDescription)")
+                    gradeContrast = "Grade frame \(frame): \(issue.detailedDescription)"
+                    return true
+                }
                 let lost = (frame.isNull || frame.isInfinite) && attempt < 3
                 if lost { unlocatable += 1 }
                 let verdict = offscreen ? "ignored (off viewport)" : underChrome ? "ignored (under the tab bar)" : inTabGlass ? "ignored (in the tab bar glass)" : inNavGlass ? "ignored (in the nav bar glass)" : lost ? "unlocatable (audit run again)" : "FAILED"
