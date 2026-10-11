@@ -150,6 +150,12 @@ export async function runGenerate(job: GenerateJob): Promise<{ outcome: Generate
       patch(key, { job: null });
       return { outcome: 'cancelled' };
     }
+    // A timed-out solve is an error with a plain message, never a hang: the
+    // Draft stays exactly as it was, like a failure.
+    if (err instanceof Error && err.message === 'timeout') {
+      patch(key, { job: null, error: t('rota.generate.timeout') });
+      return { outcome: 'error' };
+    }
     patch(key, { job: null, error: err instanceof Error ? err.message : String(err) });
     return { outcome: 'error' };
   }

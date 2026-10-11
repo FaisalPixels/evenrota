@@ -715,6 +715,7 @@ export const en = {
   'rota.warnings': 'Warnings',
   'rota.validationError': 'The rules could not be checked: {message}',
   'rota.generateError': 'Generation failed: {message}',
+  'rota.generate.timeout': 'The engine took too long to answer and was stopped. Try generating again.',
   'rota.generate.draftKept': 'The Draft was left as it was.',
   'rota.generatingLocked': 'A Draft is being generated. Wait for it to finish, or cancel it, before changing the Rota.',
   'rota.generate.discardedChanged': 'The Draft changed while generating, so the result was not applied. Generate again.',

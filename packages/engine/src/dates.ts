@@ -60,6 +60,7 @@ export function yearOf(date: ISODate): number {
 export function monthDates(month: MonthKey): ISODate[] {
   const m = MONTH_RE.exec(month);
   if (!m) throw new Error(`Not a YYYY-MM month: "${month}"`);
+  if (Number(m[2]) < 1 || Number(m[2]) > 12) throw new Error(`Invalid month "${month}"`);
   const first = `${month}-01`;
   const out: ISODate[] = [];
   for (let d = first; monthOf(d) === month; d = addDays(d, 1)) out.push(d);

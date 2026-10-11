@@ -86,7 +86,7 @@ export async function whatWouldItTake(
     return { ...base, possible: false, message: `${formatDate(date)} is outside the part of the month being generated.` };
   }
   const fixed = fixedCalls(ctx, input, scope, []);
-  const model = buildModel(ctx, fixed, scope, { forceCover: [{ date, slotId }] });
+  const model = buildModel(ctx, fixed, scope, { forceCover: [{ date, slotId }], seed: input.options?.seed });
   const u = model.uncovered.find((x) => x.date === date && x.slotId === slotId);
   const candidates = model.xs.filter((x) => !x.fixed && x.date === date && x.slotId === slotId);
   if (!u || candidates.length === 0) {
@@ -141,6 +141,10 @@ async function solveStages(
   const coverRow: Row = { terms: model.cover, op: '<=', rhs: empties };
 
   const strict = await solver.solve(lm, model.strict, [coverRow], { timeLimitSeconds: limit });
+  if ((strict.status === 'error' || strict.status === 'infeasible') && !strict.values) {
+    stages.push({ stage: 'strict', status: strict.status, objective: NaN, seconds: strict.seconds });
+    return { status: 'failed', values: null, stages, strictObjective: NaN };
+  }
   const strictValues = strict.values ?? cover.values;
   const strictObjective = lm.evaluate(model.strict, strictValues);
   stages.push({ stage: 'strict', status: strict.status, objective: strictObjective, seconds: strict.seconds });

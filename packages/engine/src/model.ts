@@ -364,14 +364,14 @@ export function addFairnessTerms(ctx: MonthContext, model: BuiltModel, values: A
       const weight = rules.fairness[measure];
       if (weight <= 0) continue;
       const valueOf = (v: number): number => lm.fixed[v] ?? values[v] ?? 0;
-      // Each doctor's count as terms, plus its value in the Strict-stage solution.
-      const countOf = (d: Doctor): { terms: Term[]; value: number } => {
+      // Each doctor's count as terms.
+      const countOf = (d: Doctor): { terms: Term[] } => {
         const xs = (doctorXs.get(d.id) ?? []).filter(
           (x) => !x.history && ctx.inMonth(x.date) && ctx.countsAsCall(ctx.slotById.get(x.slotId)!),
         );
         if (measure !== 'weekend') {
           const terms = xs.map((x) => ({ v: x.v, c: measuresOf(ctx, callOf(x))[measure] })).filter((t) => t.c !== 0);
-          return { terms, value: terms.reduce((a, t) => a + t.c * valueOf(t.v), 0) };
+          return { terms };
         }
         // Weekends worked: one indicator per weekend, 1 exactly when there is a Call in it.
         // A weekend the doctor already worked last month (a Block crossing the month
@@ -383,15 +383,13 @@ export function addFairnessTerms(ctx: MonthContext, model: BuiltModel, values: A
           if (k && !earlier?.has(k)) push(byWeekend, k, x);
         }
         const terms: Term[] = [];
-        let value = 0;
         for (const inRun of byWeekend.values()) {
           const wk = lm.addVar('binary');
           for (const x of inRun) lm.addRow([{ v: x.v, c: 1 }, { v: wk, c: -1 }], '<=', 0);
           lm.addRow([{ v: wk, c: 1 }, ...inRun.map((x) => ({ v: x.v, c: -1 }))], '<=', 0);
           terms.push({ v: wk, c: 1 });
-          value += Math.min(1, inRun.reduce((a, x) => a + valueOf(x.v), 0));
         }
-        return { terms, value };
+        return { terms };
       };
       const counted = members.map((d) => countOf(d));
       const all = counted.map((c) => c.terms);
