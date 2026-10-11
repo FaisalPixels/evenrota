@@ -270,33 +270,27 @@ struct RuleRow: View {
             SetupHint(Text(.setupRulesGradesHint))
             RuleGradeList(grades: dept.grades, selected: rule?.gradeIds, model: model, deptId: dept.id, ruleId: id, identifier: "setup.rule.orDay")
         case "clinicPostCall":
-            Toggle(isOn: Binding(
+            SetupToggle(on: Binding(
                 get: { rule?.parts?.contains("am") ?? false },
                 set: { setClinicPart(part: "am", on: $0) }
-            )) {
-                Text(.setupRulesClinicPartsAm).font(.system(Tokens.TextStyle.base)).foregroundStyle(Color("Text"))
+            ), identifier: "setup.rule.clinicPostCall.am") {
+                Text(.setupRulesClinicPartsAm)
             }
-            .tint(Color("Accent"))
-            .accessibilityIdentifier("setup.rule.clinicPostCall.am")
-            Toggle(isOn: Binding(
+            SetupToggle(on: Binding(
                 get: { rule?.parts?.contains("pm") ?? false },
                 set: { setClinicPart(part: "pm", on: $0) }
-            )) {
-                Text(.setupRulesClinicPartsPm).font(.system(Tokens.TextStyle.base)).foregroundStyle(Color("Text"))
+            ), identifier: "setup.rule.clinicPostCall.pm") {
+                Text(.setupRulesClinicPartsPm)
             }
-            .tint(Color("Accent"))
-            .accessibilityIdentifier("setup.rule.clinicPostCall.pm")
             SetupHint(Text(.setupRulesGradesHint))
             RuleGradeList(grades: dept.grades, selected: rule?.gradeIds, model: model, deptId: dept.id, ruleId: id, identifier: "setup.rule.clinicPostCall")
         case "fairness":
-            Toggle(isOn: Binding(
+            SetupToggle(on: Binding(
                 get: { rule?.carryOver ?? false },
                 set: { patch(.object([("carryOver", .bool($0))])) }
-            )) {
-                Text(.setupRulesFairnessCarryOver).font(.system(Tokens.TextStyle.base)).foregroundStyle(Color("Text"))
+            ), identifier: "setup.rule.fairness.carryOver") {
+                Text(.setupRulesFairnessCarryOver)
             }
-            .tint(Color("Accent"))
-            .accessibilityIdentifier("setup.rule.fairness.carryOver")
             RuleNumberField(label: String(localized: .setupRulesFairnessTotal), value: rule?.total,
                             identifier: "setup.rule.fairness.total") { n in patch(.object([("total", SetupNumber.json(n ?? 0))])) }
             RuleNumberField(label: String(localized: .setupRulesFairnessWeekend), value: rule?.weekend,
@@ -376,14 +370,12 @@ struct RuleGradeList: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Tokens.Spacing.base * 1.5) {
             ForEach(grades) { grade in
-                Toggle(isOn: Binding(
+                SetupToggle(on: Binding(
                     get: { effective.contains(grade.id) },
                     set: { toggle(gradeId: grade.id, on: $0) }
-                )) {
-                    Text(verbatim: grade.name).font(.system(Tokens.TextStyle.base)).foregroundStyle(Color("Text"))
+                ), identifier: "\(identifier).\(grade.id)") {
+                    Text(verbatim: grade.name)
                 }
-                .tint(Color("Accent"))
-                .accessibilityIdentifier("\(identifier).\(grade.id)")
             }
         }
     }

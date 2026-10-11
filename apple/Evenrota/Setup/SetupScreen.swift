@@ -264,6 +264,7 @@ struct SetupStepContent: View {
                 SetupChecksCard(problems: problems)
             }
         }
+        .modifier(KeyboardDoneBar())
     }
 
     @ViewBuilder private func titleRow(_ units: String) -> some View {

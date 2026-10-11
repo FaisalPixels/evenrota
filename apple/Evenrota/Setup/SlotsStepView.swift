@@ -24,38 +24,15 @@ struct SlotsStepView: View {
         let id = dept.id
         VStack(alignment: .leading, spacing: Tokens.Spacing.base * 4) {
             SetupCard(identifier: "setup.slots") {
-                HStack {
+                VStack(alignment: .leading, spacing: Tokens.Spacing.base * 3) {
                     SetupHeading(Text(.setupSlotsHeading))
-                    Spacer(minLength: Tokens.Spacing.base * 2)
-                    Menu {
-                        ForEach(templates, id: \.id) { template in
-                            Button {
-                                model.send { state in try await core.addTemplateSlots(state, id, templateId: template.id) }
-                            } label: {
-                                Text(verbatim: template.name)
-                            }
-                        }
-                    } label: {
-                        HStack(spacing: Tokens.Spacing.base * 1.5) {
-                            Text(.setupSlotsTemplate)
-                            Image(systemName: "chevron.up.chevron.down")
-                                .accessibilityHidden(true)
-                        }
-                        .font(.system(Tokens.TextStyle.base, weight: .semibold))
-                        .foregroundStyle(Color("AccentStrong"))
-                        .padding(.vertical, Tokens.Spacing.base * 2.5)
-                        .padding(.horizontal, Tokens.Spacing.base * 4)
-                        .frame(minHeight: 44)
-                        .overlay(Capsule().strokeBorder(Color("Line")))
+                    // Side by side where they fit on one line each, stacked
+                    // otherwise: squeezing them into one row turns the
+                    // capsules into circles on a narrow screen.
+                    ViewThatFits(in: .horizontal) {
+                        HStack(spacing: Tokens.Spacing.base * 2) { templateMenu; addButton }
+                        VStack(alignment: .leading, spacing: Tokens.Spacing.base * 2) { templateMenu; addButton }
                     }
-                    .accessibilityIdentifier("setup.slots.template")
-                    Button {
-                        formTarget = SlotFormTarget(slotId: nil)
-                    } label: {
-                        Text(.setupSlotsAdd)
-                    }
-                    .buttonStyle(SetupButtonStyle(kind: .primary))
-                    .accessibilityIdentifier("setup.slots.add")
                 }
                 if dept.slots.isEmpty {
                     SetupHint(Text(.setupSlotsNone))
@@ -92,6 +69,45 @@ struct SlotsStepView: View {
         .sheet(item: $formTarget) { target in
             SlotFormSheet(target: target, dept: dept, model: model)
         }
+    }
+
+    @ViewBuilder private var templateMenu: some View {
+        let core = model.core
+        let id = dept.id
+        Menu {
+            ForEach(templates, id: \.id) { template in
+                Button {
+                    model.send { state in try await core.addTemplateSlots(state, id, templateId: template.id) }
+                } label: {
+                    Text(verbatim: template.name)
+                }
+            }
+        } label: {
+            HStack(spacing: Tokens.Spacing.base * 1.5) {
+                Text(.setupSlotsTemplate)
+                    .fixedSize(horizontal: true, vertical: false)
+                Image(systemName: "chevron.up.chevron.down")
+                    .accessibilityHidden(true)
+            }
+            .font(.system(Tokens.TextStyle.base, weight: .semibold))
+            .foregroundStyle(Color("AccentStrong"))
+            .padding(.vertical, Tokens.Spacing.base * 2.5)
+            .padding(.horizontal, Tokens.Spacing.base * 4)
+            .frame(minHeight: 44)
+            .overlay(Capsule().strokeBorder(Color("Line")))
+        }
+        .accessibilityIdentifier("setup.slots.template")
+    }
+
+    @ViewBuilder private var addButton: some View {
+        Button {
+            formTarget = SlotFormTarget(slotId: nil)
+        } label: {
+            Text(.setupSlotsAdd)
+                .fixedSize(horizontal: true, vertical: false)
+        }
+        .buttonStyle(SetupButtonStyle(kind: .primary))
+        .accessibilityIdentifier("setup.slots.add")
     }
 }
 
@@ -299,6 +315,7 @@ struct SlotFormSheet: View {
             .background(Color("Canvas"))
             .navigationTitle(Text(target.slotId == nil ? .setupSlotsAdd : .setupSlotsEditTitle))
             .navigationBarTitleDisplayMode(.inline)
+            .modifier(KeyboardDoneBar())
         }
         .onAppear(perform: seed)
         .interactiveDismissDisabled(saving)
@@ -407,22 +424,18 @@ struct SlotFormSheet: View {
                        hoursError: hoursError.weekday, timesError: timesError.weekday,
                        limit: maxContinuousHours, model: model, identifier: "setup.slot.hours.weekday",
                        onEdit: { hoursError.weekday = false; timesError.weekday = false })
-        Toggle(isOn: $fields.weekendDifferent) {
-            Text(.setupSlotWeekendDifferent).font(.system(Tokens.TextStyle.base)).foregroundStyle(Color("Text"))
+        SetupToggle(on: $fields.weekendDifferent, identifier: "setup.slot.weekendDifferent") {
+            Text(.setupSlotWeekendDifferent)
         }
-        .tint(Color("Accent"))
-        .accessibilityIdentifier("setup.slot.weekendDifferent")
         if fields.weekendDifferent {
             SlotHoursGroup(label: String(localized: .setupSlotHoursWeekend), draft: $fields.weekendHours,
                            hoursError: hoursError.weekend, timesError: timesError.weekend,
                            limit: maxContinuousHours, model: model, identifier: "setup.slot.hours.weekend",
                            onEdit: { hoursError.weekend = false; timesError.weekend = false })
         }
-        Toggle(isOn: $fields.holidayDifferent) {
-            Text(.setupSlotHolidayDifferent).font(.system(Tokens.TextStyle.base)).foregroundStyle(Color("Text"))
+        SetupToggle(on: $fields.holidayDifferent, identifier: "setup.slot.holidayDifferent") {
+            Text(.setupSlotHolidayDifferent)
         }
-        .tint(Color("Accent"))
-        .accessibilityIdentifier("setup.slot.holidayDifferent")
         if fields.holidayDifferent {
             SlotHoursGroup(label: String(localized: .setupSlotHoursHoliday), draft: $fields.holidayHours,
                            hoursError: hoursError.holiday, timesError: timesError.holiday,
@@ -459,20 +472,16 @@ struct SlotFormSheet: View {
                 }
             }
         }
-        Toggle(isOn: $fields.weekendBlock) {
-            Text(.setupSlotWeekendBlock).font(.system(Tokens.TextStyle.base)).foregroundStyle(Color("Text"))
+        SetupToggle(on: $fields.weekendBlock, identifier: "setup.slot.weekendBlock") {
+            Text(.setupSlotWeekendBlock)
         }
-        .tint(Color("Accent"))
-        .accessibilityIdentifier("setup.slot.weekendBlock")
         SetupHint(Text(.setupSlotWeekendBlockHint))
     }
 
     @ViewBuilder private var nightFloatSection: some View {
-        Toggle(isOn: Binding(get: { fields.nightFloat }, set: { toggleNightFloat($0) })) {
-            Text(.setupSlotNightFloat).font(.system(Tokens.TextStyle.base)).foregroundStyle(Color("Text"))
+        SetupToggle(on: Binding(get: { fields.nightFloat }, set: { toggleNightFloat($0) }), identifier: "setup.slot.nightFloat") {
+            Text(.setupSlotNightFloat)
         }
-        .tint(Color("Accent"))
-        .accessibilityIdentifier("setup.slot.nightFloat")
         if fields.nightFloat {
             SetupFormField(label: String(localized: .setupSlotBlockLength), text: $fields.blockLength,
                            identifier: "setup.slot.blockLength", keyboard: .numberPad,
@@ -483,18 +492,14 @@ struct SlotFormSheet: View {
             SetupFormField(label: String(localized: .setupSlotRestAfter), text: Binding(
                 get: { fields.restDaysAfter }, set: { fields.restDaysAfter = NumberText.digits($0) }
             ), identifier: "setup.slot.restAfter", keyboard: .numberPad)
-            Toggle(isOn: $fields.releasedFromDayWork) {
-                Text(.setupSlotReleasedFromDayWork).font(.system(Tokens.TextStyle.base)).foregroundStyle(Color("Text"))
+            SetupToggle(on: $fields.releasedFromDayWork, identifier: "setup.slot.releasedFromDayWork") {
+                Text(.setupSlotReleasedFromDayWork)
             }
-            .tint(Color("Accent"))
-            .accessibilityIdentifier("setup.slot.releasedFromDayWork")
             SetupHint(Text(.setupSlotReleasedFromDayWorkHint))
         }
-        Toggle(isOn: $fields.countsAsCall) {
-            Text(.setupSlotCountsAsCall).font(.system(Tokens.TextStyle.base)).foregroundStyle(Color("Text"))
+        SetupToggle(on: $fields.countsAsCall, identifier: "setup.slot.countsAsCall") {
+            Text(.setupSlotCountsAsCall)
         }
-        .tint(Color("Accent"))
-        .accessibilityIdentifier("setup.slot.countsAsCall")
         SetupHint(Text(.setupSlotCountsAsCallHint))
     }
 
@@ -573,8 +578,8 @@ struct SlotHoursGroup: View {
                     SetupFormField(label: String(localized: .setupSlotHours), text: Binding(
                         get: { draft.hours }, set: { draft.hours = NumberText.decimal($0); onEdit() }
                     ), identifier: "\(identifier).hours", keyboard: .decimalPad,
-                    error: hoursError ? String(localized: .setupSlotHoursRequired) : nil, showsLabel: false)
-                    .accessibilityLabel(Text(verbatim: "\(label), \(String(localized: .setupSlotHours))"))
+                    error: hoursError ? String(localized: .setupSlotHoursRequired) : nil, showsLabel: false,
+                    accessibilityLabel: "\(label), \(String(localized: .setupSlotHours))")
                 }
             }
             if timesError { SetupError(text: Text(.setupSlotTimeInvalid)) }
@@ -602,6 +607,11 @@ struct SlotHoursGroup: View {
     }
 
     private func load() async {
+        // Debounced: every keystroke re-arms the task, so fast typing makes
+        // one pair of core calls, not one per key. Without it the overlapping
+        // requests back up behind the save that follows.
+        try? await Task.sleep(nanoseconds: 400_000_000)
+        if Task.isCancelled { return }
         let core = model.core
         let start = draft.start.isEmpty ? "07:00" : draft.start
         reading = await SlotHoursText.reading(start: start, hours: hoursValue, core: core)
@@ -629,14 +639,12 @@ struct AcademicDayCard: View {
             HStack {
                 SetupHeading(Text(.setupAcademicHeading))
                 Spacer(minLength: Tokens.Spacing.base * 2)
-                Toggle(isOn: Binding(
+                SetupToggle(on: Binding(
                     get: { academic != nil },
                     set: { on in model.send { state in try await core.setAcademicDayEnabled(state, id, on: on) } }
-                )) {
-                    Text(.setupAcademicToggle).font(.system(Tokens.TextStyle.base)).foregroundStyle(Color("Text"))
+                ), identifier: "setup.academic.toggle") {
+                    Text(.setupAcademicToggle)
                 }
-                .tint(Color("Accent"))
-                .accessibilityIdentifier("setup.academic.toggle")
             }
             SetupHint(Text(.setupAcademicDefinition))
             SetupHint(Text(.setupAcademicHolidayNote))
@@ -662,14 +670,12 @@ struct AcademicDayCard: View {
                 VStack(alignment: .leading, spacing: Tokens.Spacing.base * 1.5) {
                     SetupLabel(Text(.setupAcademicReleasedGrades))
                     ForEach(residentGrades) { grade in
-                        Toggle(isOn: Binding(
+                        SetupToggle(on: Binding(
                             get: { released.contains(grade.id) },
                             set: { on in model.send { state in try await core.setAcademicGradeReleased(state, id, gradeId: grade.id, on: on) } }
-                        )) {
-                            Text(verbatim: grade.name).font(.system(Tokens.TextStyle.base)).foregroundStyle(Color("Text"))
+                        ), identifier: "setup.academic.grade.\(grade.id)") {
+                            Text(verbatim: grade.name)
                         }
-                        .tint(Color("Accent"))
-                        .accessibilityIdentifier("setup.academic.grade.\(grade.id)")
                     }
                 }
                 SetupPicker(label: String(localized: .setupAcademicDoctorList), selection: $listTarget,
@@ -678,15 +684,13 @@ struct AcademicDayCard: View {
                             identifier: "setup.academic.doctorList")
                     .onChange(of: listTarget) { pick = "" }
                 doctorPicker(academic: academic, core: core, id: id)
-                Toggle(isOn: Binding(
+                SetupToggle(on: Binding(
                     get: { academic.noCallDayBefore },
                     // The web writes `on || undefined`: unticking removes the key.
                     set: { on in model.send { state in try await core.patchAcademicDay(state, id, change: .object([("noCallDayBefore", on ? .bool(true) : .null)])) } }
-                )) {
-                    Text(.setupAcademicNoCallDayBefore).font(.system(Tokens.TextStyle.base)).foregroundStyle(Color("Text"))
+                ), identifier: "setup.academic.noCallDayBefore") {
+                    Text(.setupAcademicNoCallDayBefore)
                 }
-                .tint(Color("Accent"))
-                .accessibilityIdentifier("setup.academic.noCallDayBefore")
             }
         }
     }

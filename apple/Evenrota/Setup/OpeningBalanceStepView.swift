@@ -92,7 +92,12 @@ struct OpeningBalanceStepView: View {
     @ViewBuilder private var firstMonthCard: some View {
         SetupCard(identifier: "setup.opening.firstMonth") {
             SetupHeading(Text(.openingFirstMonth))
-            HStack(spacing: Tokens.Spacing.base * 3) {
+            // Stacked, full width, like every other picker on the setup
+            // screens: side by side, the two narrow pickers tripped the
+            // accessibility audit's text detector (an element-less
+            // "potentially inaccessible text" that no element covers; the
+            // stacked shape samples cleanly).
+            VStack(alignment: .leading, spacing: Tokens.Spacing.base * 3) {
                 SetupPicker(label: String(localized: .openingFirstMonthMonth), selection: Binding(
                     get: { String(monthSel) },
                     set: {
@@ -223,6 +228,7 @@ struct OpeningBalanceStepView: View {
                 Spacer(minLength: Tokens.Spacing.base * 2)
                 Text(view.carryOver ? .openingCarryOverOn : .openingCarryOverOff)
                     .font(.system(Tokens.TextStyle.sm, weight: .semibold))
+                    .fixedSize(horizontal: true, vertical: false)
                     .foregroundStyle(Color("AccentStrong"))
                     .padding(.vertical, Tokens.Spacing.base)
                     .padding(.horizontal, Tokens.Spacing.base * 2.5)
@@ -254,6 +260,10 @@ struct OpeningBalanceStepView: View {
                 .padding(Tokens.Spacing.base * 3)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .overlay(RoundedRectangle(cornerRadius: Tokens.Radius.lg).strokeBorder(Color("Line")))
+                // A containment element first: a bare container identifier
+                // propagates down and replaces the fields' own identifiers
+                // (plan 206b walk finding).
+                .accessibilityElement(children: .contain)
                 .accessibilityIdentifier("setup.opening.total.\(doctor.id)")
             }
         }
@@ -282,14 +292,12 @@ struct OpeningBalanceStepView: View {
                             .foregroundStyle(Color("Text"))
                             .accessibilityAddTraits(.isHeader)
                         ForEach(dept.doctors) { doctor in
-                            Toggle(isOn: Binding(
+                            SetupToggle(on: Binding(
                                 get: { view.holidaysWorked.contains { $0.holidayName == name && $0.doctorId == doctor.id } },
                                 set: { toggleHoliday(holidayName: name, doctorId: doctor.id, on: $0) }
-                            )) {
-                                Text(verbatim: doctor.name).font(.system(Tokens.TextStyle.base)).foregroundStyle(Color("Text"))
+                            ), identifier: "setup.opening.holiday.\(doctor.id)") {
+                                Text(verbatim: doctor.name)
                             }
-                            .tint(Color("Accent"))
-                            .accessibilityIdentifier("setup.opening.holiday.\(doctor.id)")
                         }
                     }
                     .accessibilityElement(children: .contain)

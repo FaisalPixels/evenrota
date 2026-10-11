@@ -3428,7 +3428,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$@–%2$@ (%3$@)"
+            "value": "%1$@–%2$@ (%3$@ h)"
           }
         }
       }
@@ -3440,7 +3440,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$@–%2$@ next day (%3$@)"
+            "value": "%1$@–%2$@ next day (%3$@ h)"
           }
         }
       }
@@ -3909,6 +3909,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "No problems found"
+          }
+        }
+      }
+    },
+    "setupKeyboardDone": {
+      "comment": "The keyboard toolbar's Done button (decimal and number pads have no Return key).",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Done"
           }
         }
       }

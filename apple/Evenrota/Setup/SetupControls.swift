@@ -242,6 +242,10 @@ struct SetupFormField: View {
     var hint: String?
     var error: String?
     var showsLabel = true
+    /// A VoiceOver label for the field itself. It goes on the TextField, never
+    /// on the container: a container label swallows the field's error text
+    /// out of the accessibility tree (plan 206b).
+    var accessibilityLabel: String?
     @FocusState private var focused: Bool
 
     var body: some View {
@@ -250,6 +254,7 @@ struct SetupFormField: View {
                 SetupLabel(Text(verbatim: label))
             }
             TextField(shortTitle ?? label, text: $text, prompt: nil)
+                .accessibilityLabel(Text(verbatim: accessibilityLabel ?? shortTitle ?? label))
                 .keyboardType(keyboard)
                 .autocorrectionDisabled()
                 .focused($focused)
@@ -263,6 +268,26 @@ struct SetupFormField: View {
                 .modifier(OptionalIdentifier(identifier: identifier))
             if let error { SetupError(text: Text(verbatim: error)) }
             if let hint { SetupHint(Text(verbatim: hint)) }
+        }
+    }
+}
+
+/// One Done button for the whole screen's keyboard: decimal and number pads
+/// have no Return key, and this puts any pad down. Attached once per screen
+/// (never per field: the keyboard toolbar is shared, and every field adding
+/// its own spread the buttons off the window).
+struct KeyboardDoneBar: ViewModifier {
+    func body(content: Content) -> some View {
+        content.toolbar {
+            ToolbarItemGroup(placement: .keyboard) {
+                Spacer()
+                Button {
+                    UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+                } label: {
+                    Text(.setupKeyboardDone)
+                }
+                .accessibilityIdentifier("setup.keyboard.done")
+            }
         }
     }
 }
@@ -385,6 +410,30 @@ private struct PickerValueText: UIViewRepresentable {
 }
 
 // MARK: Weekdays
+
+/// A checkbox Toggle: the label wraps instead of clipping at the largest
+/// text sizes, and the switch keeps the accent tint.
+struct SetupToggle<Label: View>: View {
+    @Binding var on: Bool
+    var identifier: String
+    @ViewBuilder let label: () -> Label
+
+    var body: some View {
+        Toggle(isOn: $on) {
+            label()
+                .font(.system(Tokens.TextStyle.base))
+                .foregroundStyle(Color("Text"))
+                .fixedSize(horizontal: false, vertical: true)
+                // Wrapping handles phrases; a lone long word (Afternoon, a
+                // Grade name) cannot wrap, so it shrinks slightly instead of
+                // clipping at the largest text sizes.
+                .lineLimit(2)
+                .minimumScaleFactor(0.85)
+        }
+        .tint(Color("Accent"))
+        .accessibilityIdentifier(identifier)
+    }
+}
 
 /// A chip that is on or off: OnAccent on Accent when on, Text on Surface when
 /// off. A button with an isSelected trait (a Toggle with a custom button style
