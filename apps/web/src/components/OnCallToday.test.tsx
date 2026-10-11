@@ -54,6 +54,15 @@ describe('OnCallToday', () => {
     expect(initials.style.color).toBe('rgb(255, 255, 255)');
   });
 
+  it('draws the empty-Slot badge with the on-hard token pair, which passes AA on the hard colour in both modes (plan 206d)', () => {
+    const dept = sampleDepartment();
+    show(recordWith([{ date: '2026-04-02', slotId: dept.slots[0]!.id, doctorId: dept.doctors[0]!.id }]), '2026-04-02');
+    const badges = [...document.querySelectorAll<HTMLElement>('li > span[aria-hidden="true"]')];
+    const empty = badges.filter((el) => el.style.backgroundColor === 'var(--color-hard)');
+    expect(empty.length).toBe(dept.slots.length - 1);
+    for (const badge of empty) expect(badge.style.color).toBe('var(--color-on-hard)');
+  });
+
   it('says so when no rota covers the day', () => {
     show(recordWith([]), '2026-04-02');
     expect(screen.getByText('No rota covers today (Thu 2 Apr) yet.')).not.toBeNull();
