@@ -1,0 +1,292 @@
+/**
+ * The setup operations and table reading in the Evenrota core (plan 206,
+ * DECISIONS §44). Swift collects input and shows results; every change to a
+ * department is made here, by the web's own shared operations
+ * (apps/web/src/features/setup/ops.ts, import-doctors/apply.ts), unchanged.
+ *
+ * This file only adapts them to the core's JSON protocol:
+ *   - `deps` arrives as data: `ids`, the new ids Swift made (UUID, lower case,
+ *     as crypto.randomUUID), handed out in order; `today`, the device's local
+ *     date. Every reply says how many ids it used (`idsUsed`), so a
+ *     deterministic id sequence in the tests advances exactly as the web's
+ *     `newId()` counter would.
+ *   - Record operations take the whole AppState and a department id, and
+ *     return the new AppState: the record is replaced as the web store's
+ *     updateRecord() replaces it. Creating a department appends it and makes
+ *     it active, as the store's createDepartment()/addDepartment() do.
+ *   - Read-only helpers (Grade users, the current Attachment, date ranges,
+ *     the inherited-sessions summary, column detection, the review rows)
+ *     return the web functions' own results.
+ *
+ * apple/scripts/make-setup-goldens.mts calls these same functions in Node,
+ * which is how the parity goldens prove Apple and the web write the same bytes.
+ */
+import type { Department, Id, ISODate } from '@rota/engine';
+import { inheritedSummary } from '../../apps/web/src/features/setup/DoctorForm';
+import { dateRange, thisMonthRange, thisQuarterRange } from '../../apps/web/src/features/setup/dates';
+import { UNIT_LABELS, unitLabel, unitLabelPlural } from '../../apps/web/src/features/setup/labels';
+import * as ops from '../../apps/web/src/features/setup/ops';
+import type { DoctorFormInput, OpDeps } from '../../apps/web/src/features/setup/ops';
+import { applyDoctorImport, includedRows, unitNameKey } from '../../apps/web/src/features/import-doctors/apply';
+import { buildRows, detectColumns, type DetectedColumns, type ImportRow } from '../../apps/web/src/features/import-doctors/model';
+import { readPastedText, readTableFile, type Grid } from '../../apps/web/src/import/table';
+import { newDepartmentRecord, sampleDepartmentRecord } from '../../apps/web/src/state/factory';
+import type { AppState, DepartmentRecord } from '../../apps/web/src/state/types';
+
+/** `deps` as Swift sends it. */
+export interface DepsInput {
+  /** New ids, used in order; a request that needs more than it was given fails. */
+  ids?: string[];
+  /** Today on the device's own clock, YYYY-MM-DD. */
+  today?: ISODate;
+}
+
+/** Every setup reply: the operation's own result, and how many of the given ids it used. */
+export interface SetupReply {
+  value: unknown;
+  idsUsed: number;
+}
+
+class Deps implements OpDeps {
+  used = 0;
+  constructor(private readonly input: DepsInput) {}
+  newId(): string {
+    const ids = this.input.ids ?? [];
+    if (this.used >= ids.length) throw new Error(`The request needed more than the ${ids.length} new id(s) it was given.`);
+    return ids[this.used++]!;
+  }
+  today(): ISODate {
+    if (!this.input.today) throw new Error('The request has no "today".');
+    return this.input.today;
+  }
+}
+
+/** The store's updateRecord(): the department's record replaced, every other byte of the state kept. */
+function updateRecord(state: AppState, departmentId: Id, update: (r: DepartmentRecord) => DepartmentRecord): AppState {
+  if (!state.departments.some((r) => r.department.id === departmentId)) {
+    throw new Error(`There is no department "${departmentId}".`);
+  }
+  return { ...state, departments: state.departments.map((r) => (r.department.id === departmentId ? update(r) : r)) };
+}
+
+/** The store's addDepartment(): appended, and made the active department. */
+function addDepartment(state: AppState, record: DepartmentRecord): AppState {
+  return { ...state, departments: [...state.departments, record], activeDepartmentId: record.department.id };
+}
+
+function recordOf(state: AppState, departmentId: Id): DepartmentRecord {
+  const record = state.departments.find((r) => r.department.id === departmentId);
+  if (!record) throw new Error(`There is no department "${departmentId}".`);
+  return record;
+}
+
+/**
+ * newDepartmentRecord() takes its id from crypto.randomUUID(). The core hands
+ * it the id Swift made instead, by lending crypto a randomUUID for this one call.
+ */
+function withRandomUUID<T>(next: () => string, body: () => T): T {
+  const target = globalThis.crypto as Crypto & { randomUUID: () => string };
+  const own = Object.getOwnPropertyDescriptor(target, 'randomUUID');
+  Object.defineProperty(target, 'randomUUID', { value: next, configurable: true, writable: true });
+  try {
+    return body();
+  } finally {
+    if (own) Object.defineProperty(target, 'randomUUID', own);
+    else delete (target as { randomUUID?: unknown }).randomUUID;
+  }
+}
+
+/** The record operations steps 1–3 and the doctor import use, by request kind. */
+const RECORD_OPS = {
+  setDepartmentName: ops.setDepartmentName,
+  setWeekendDays: ops.setWeekendDays,
+  setTrainingYearStartMonth: ops.setTrainingYearStartMonth,
+  setUnitLabel: ops.setUnitLabel,
+  addGrade: ops.addGrade,
+  renameGrade: ops.renameGrade,
+  setGradeResident: ops.setGradeResident,
+  removeGrade: ops.removeGrade,
+  reapplyPreset: ops.reapplyPreset,
+  addUnit: ops.addUnit,
+  renameUnit: ops.renameUnit,
+  removeUnit: ops.removeUnit,
+  upsertDoctor: ops.upsertDoctor,
+  upsertResident: ops.upsertResident,
+  deleteDoctor: ops.deleteDoctor,
+  applyDoctorImport: (record: DepartmentRecord, input: { rows: ImportRow[] }, deps: OpDeps) => applyDoctorImport(record, input.rows, deps),
+} as const satisfies Record<string, (record: DepartmentRecord, input: never, deps: OpDeps) => DepartmentRecord>;
+
+export type RecordOpKind = keyof typeof RECORD_OPS;
+export const RECORD_OP_KINDS = Object.keys(RECORD_OPS) as RecordOpKind[];
+
+/** The read-only and state-level kinds. */
+export const SETUP_HELPER_KINDS = [
+  'newDepartmentRecord',
+  'sampleDepartmentRecord',
+  'addDepartment',
+  'doctorFromForm',
+  'setupView',
+  'gradeUsers',
+  'presetFor',
+  'currentAttachment',
+  'dateRange',
+  'thisMonthRange',
+  'thisQuarterRange',
+  'inheritedSummary',
+  'readable',
+  'readTableFile',
+  'readPastedText',
+  'detectColumns',
+  'buildRows',
+  'importSummary',
+] as const;
+
+export type SetupHelperKind = (typeof SETUP_HELPER_KINDS)[number];
+export type SetupKind = RecordOpKind | SetupHelperKind;
+export const SETUP_KINDS: readonly SetupKind[] = [...RECORD_OP_KINDS, ...SETUP_HELPER_KINDS];
+
+export function isSetupKind(kind: string): kind is SetupKind {
+  return (SETUP_KINDS as readonly string[]).includes(kind);
+}
+
+/** A local-noon Date on `today` (YYYY-MM-DD): dates.ts reads the local calendar, which then gives `today` in any time zone. */
+function localNoon(today: ISODate): Date {
+  const [y, m, d] = today.split('-').map(Number) as [number, number, number];
+  return new Date(y, m - 1, d, 12);
+}
+
+function base64Bytes(text: string): Uint8Array<ArrayBuffer> {
+  const binary = atob(text);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+  return bytes;
+}
+
+// The payload shapes Swift sends (apple/Evenrota/Setup/SetupCore.swift).
+interface StateInput {
+  state: AppState;
+  departmentId: Id;
+}
+
+/** Runs one setup request. `payload` is the parsed JSON Swift sent. */
+export async function runSetup(kind: SetupKind, payload: unknown): Promise<SetupReply> {
+  const p = payload as Record<string, unknown> & { deps?: DepsInput };
+  const deps = new Deps(p.deps ?? {});
+  const value = await run(kind, p, deps);
+  return { value, idsUsed: deps.used };
+}
+
+async function run(kind: SetupKind, p: Record<string, unknown>, deps: Deps): Promise<unknown> {
+  if (kind in RECORD_OPS) {
+    const { state, departmentId, input } = p as unknown as StateInput & { input: unknown };
+    const op = RECORD_OPS[kind as RecordOpKind] as (record: DepartmentRecord, input: unknown, deps: OpDeps) => DepartmentRecord;
+    return updateRecord(state, departmentId, (r) => op(r, input ?? {}, deps));
+  }
+  switch (kind as SetupHelperKind) {
+    case 'newDepartmentRecord': {
+      const { name, presetId } = p as { name: string; presetId: 'saudi-scfhs' | 'generic' };
+      return withRandomUUID(() => deps.newId(), () => newDepartmentRecord(name, presetId));
+    }
+    case 'sampleDepartmentRecord':
+      return sampleDepartmentRecord(deps);
+    case 'addDepartment': {
+      const { state, record } = p as { state: AppState; record: DepartmentRecord };
+      return addDepartment(state, record);
+    }
+    case 'doctorFromForm': {
+      // The doctor being edited is looked up in the department, as the web
+      // form receives it, so its keys keep their stored order.
+      const { state, departmentId, doctorId, form } = p as unknown as StateInput & {
+        doctorId: Id | null;
+        form: Omit<DoctorFormInput, 'initial'>;
+      };
+      const record = recordOf(state, departmentId);
+      const initial = doctorId === null ? null : record.department.doctors.find((d) => d.id === doctorId);
+      if (initial === undefined) throw new Error(`There is no doctor "${doctorId}".`);
+      return ops.doctorFromForm({ ...form, initial }, deps);
+    }
+    case 'setupView':
+      return setupView(p as unknown as StateInput, deps);
+    case 'gradeUsers': {
+      const { state, departmentId, gradeId } = p as unknown as StateInput & { gradeId: Id };
+      return ops.gradeUsers(recordOf(state, departmentId).department, gradeId);
+    }
+    case 'presetFor':
+      return ops.presetFor((p as { presetId: string }).presetId);
+    case 'currentAttachment': {
+      const { state, departmentId, residentId } = p as unknown as StateInput & { residentId: Id };
+      return ops.currentAttachment(recordOf(state, departmentId).department, residentId, deps.today()) ?? null;
+    }
+    case 'dateRange': {
+      const { from, to } = p as { from: ISODate; to: ISODate };
+      return dateRange(from, to);
+    }
+    case 'thisMonthRange':
+      return thisMonthRange(localNoon(deps.today()));
+    case 'thisQuarterRange':
+      return thisQuarterRange(localNoon(deps.today()));
+    case 'inheritedSummary': {
+      const { state, departmentId, consultantId, from, to } = p as unknown as StateInput & { consultantId: Id; from: ISODate; to: ISODate };
+      const consultant = recordOf(state, departmentId).department.doctors.find((d) => d.id === consultantId);
+      if (!consultant) throw new Error(`There is no doctor "${consultantId}".`);
+      return inheritedSummary(consultant, { from, to });
+    }
+    case 'readable': {
+      const { problem, names } = p as { problem: string; names: Record<string, string> };
+      return ops.readable(problem, new Map(Object.entries(names)));
+    }
+    case 'readTableFile': {
+      // A File built from the bytes, as the web's file input hands it over.
+      const { name, bytes } = p as { name: string; bytes: string };
+      return readTableFile(new File([base64Bytes(bytes)], name));
+    }
+    case 'readPastedText':
+      return readPastedText((p as { text: string }).text);
+    case 'detectColumns':
+      return detectColumns((p as { header: string[] }).header);
+    case 'buildRows': {
+      const { state, departmentId, grid, columns } = p as unknown as StateInput & { grid: Grid; columns: DetectedColumns };
+      return buildRows(grid, columns, recordOf(state, departmentId).department);
+    }
+    case 'importSummary': {
+      // The review's summary line, as ImportDoctorsDialog counts it.
+      const rows = (p as { rows: ImportRow[] }).rows;
+      const included = includedRows(rows);
+      const newUnits = new Set(included.filter((row) => row.unitName && !row.unitId).map((row) => unitNameKey(row.unitName!))).size;
+      return { doctors: included.length, newUnits };
+    }
+  }
+}
+
+/**
+ * What the setup screens show for one department, computed once per change
+ * by the web's own helpers: the Unit words, the Preset's notes and Grades,
+ * who uses each Grade, each resident's current Attachment and every
+ * Attachment's date range.
+ */
+function setupView({ state, departmentId }: StateInput, deps: Deps) {
+  const record = recordOf(state, departmentId);
+  const dept: Department = record.department;
+  const preset = ops.presetFor(record.presetId);
+  const gradeUsers: Record<string, string[]> = {};
+  for (const grade of dept.grades) gradeUsers[grade.id] = ops.gradeUsers(dept, grade.id);
+  const currentAttachments: Record<string, { consultantId: Id; from: ISODate; to: ISODate; range: string }> = {};
+  const residentGradeIds = new Set(dept.grades.filter((g) => g.isResident).map((g) => g.id));
+  for (const doctor of dept.doctors) {
+    if (!residentGradeIds.has(doctor.gradeId)) continue;
+    const attachment = ops.currentAttachment(dept, doctor.id, deps.today());
+    if (attachment) {
+      currentAttachments[doctor.id] = { consultantId: attachment.consultantId, from: attachment.from, to: attachment.to, range: dateRange(attachment.from, attachment.to) };
+    }
+  }
+  return {
+    unitLabel: unitLabel(record),
+    unitLabelPlural: unitLabelPlural(record),
+    unitLabels: UNIT_LABELS,
+    presetNotes: preset.notes,
+    presetGradeIds: preset.grades.map((g) => g.id),
+    gradeUsers,
+    currentAttachments,
+    attachmentRanges: dept.attachments.map((a) => dateRange(a.from, a.to)),
+  };
+}

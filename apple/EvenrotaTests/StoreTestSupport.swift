@@ -33,6 +33,25 @@ func member(_ key: String, of data: Data) throws -> Any? {
     try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])[key]
 }
 
+/// A gate a test holds open until an asynchronous transform is running, then
+/// releases (finding F1/F5: reload or restore mid-edit).
+actor TestGate {
+    private var entered = false
+    private var released = false
+
+    func enter() { entered = true }
+
+    func waitForEnter() async {
+        while !entered { await Task.yield() }
+    }
+
+    func waitForRelease() async {
+        while !released { await Task.yield() }
+    }
+
+    func release() { released = true }
+}
+
 /// Waits until `condition` holds, polling on the main actor.
 @MainActor
 func waitUntil(timeout: Duration = .seconds(10), _ what: String, _ condition: @MainActor () -> Bool) async throws {

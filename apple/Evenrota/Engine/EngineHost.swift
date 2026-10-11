@@ -25,6 +25,9 @@ actor EngineHost {
     static let defaultPlacement: EngineWebView.Placement = .keyWindow(alpha: 0)
 
     private let web: EngineWebView
+    /// How long a non-solve request waits for the core (plan 206 finding F3).
+    /// Tests shorten it; the app never changes it.
+    nonisolated(unsafe) static var nonSolveTimeout: Duration = .seconds(30)
     private var nextId = 1
     private var current: [Lane: Int] = [:]
     /// Results that arrived for a request that was no longer current.
@@ -101,17 +104,22 @@ actor EngineHost {
     // MARK: Requests
 
     /// Sends one request. Every typed method above goes through here.
+    /// Non-solve requests (table reading, setup operations) fail with
+    /// `.timedOut` after `nonSolveTimeout`, so a wedged core cannot leave a
+    /// screen working forever; solves run as long as they take.
     func request(_ kind: EngineKind, json payload: Data, lane: Lane? = nil) async throws -> EngineOutput {
         let id = nextId
         nextId += 1
         if let lane { current[lane] = id }
         let request = EngineRequest(id: id, kind: kind, payload: String(decoding: payload, as: UTF8.self))
         let requestText = String(decoding: try JSONEncoder().encode(request), as: UTF8.self)
-        let web = self.web
-        let replyText = try await withTaskCancellationHandler {
-            try await web.call(requestText, id: id)
-        } onCancel: {
-            Task { await web.cancel(ids: [id]) }
+        let replyText: String
+        if kind.solves {
+            replyText = try await send(requestText, id: id)
+        } else {
+            replyText = try await withTimeout(Self.nonSolveTimeout) { try await self.send(requestText, id: id) } onTimeout: {
+                await self.web.cancel(ids: [id])
+            }
         }
         let reply: EngineReply
         do {
@@ -137,6 +145,17 @@ actor EngineHost {
         return EngineOutput(json: Data(result.utf8), workerMilliseconds: reply.ms ?? 0)
     }
 
+    /// One call to the page, failing with `.cancelled` when the Swift task is
+    /// cancelled first.
+    private func send(_ requestText: String, id: Int) async throws -> String {
+        let web = self.web
+        return try await withTaskCancellationHandler {
+            try await web.call(requestText, id: id)
+        } onCancel: {
+            Task { await web.cancel(ids: [id]) }
+        }
+    }
+
     // MARK: Diagnostics
 
     /// The scheme log: what was served, denied and reported.
@@ -147,6 +166,23 @@ actor EngineHost {
     /// How many times the web view was rebuilt after its process ended.
     func restarts() async -> Int {
         await web.restarts
+    }
+
+    /// Races `operation` against `timeout`: the operation's value, or
+    /// `EngineError.timedOut` after `onTimeout` runs (which stops the request
+    /// in the page, so the stranded worker cannot answer late).
+    private func withTimeout(_ timeout: Duration, operation: @Sendable @escaping () async throws -> String, onTimeout: @Sendable @escaping () async -> Void) async throws -> String {
+        try await withThrowingTaskGroup(of: String.self) { group in
+            group.addTask { try await operation() }
+            group.addTask {
+                try await Task.sleep(for: timeout)
+                await onTimeout()
+                throw EngineError.timedOut
+            }
+            guard let first = try await group.next() else { throw EngineError.timedOut }
+            group.cancelAll()
+            return first
+        }
     }
 
     #if DEBUG

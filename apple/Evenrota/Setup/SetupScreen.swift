@@ -1,0 +1,347 @@
+// The Setup section (plan 206): the web's set-up wizard (SetupWizard.tsx) —
+// a numbered stepper, "Step n of 6" and a progress bar (plan 019). On iPad and
+// the Mac the steps are a list beside the step (or a row above it when the
+// window is narrow); on iPhone they are a list that pushes each step.
+// Steps 1–3 are built here; Slots, Rules and the Opening Balance follow in plan 206b.
+import SwiftUI
+
+enum SetupStep: Int, CaseIterable, Identifiable, Hashable {
+    case department, people, residents, slots, rules, opening
+
+    /// The web's ?step= ids.
+    var id: String {
+        switch self {
+        case .department: "department"
+        case .people: "people"
+        case .residents: "residents"
+        case .slots: "slots"
+        case .rules: "rules"
+        case .opening: "opening"
+        }
+    }
+
+    func title(units: String) -> String {
+        switch self {
+        case .department: String(localized: .setupStepDepartment)
+        case .people: String(localized: .setupStepPeople(units))
+        case .residents: String(localized: .setupStepResidents)
+        case .slots: String(localized: .setupStepSlots)
+        case .rules: String(localized: .setupStepRules)
+        case .opening: String(localized: .setupStepOpening)
+        }
+    }
+
+    var previous: SetupStep? { SetupStep(rawValue: rawValue - 1) }
+    var next: SetupStep? { SetupStep(rawValue: rawValue + 1) }
+}
+
+struct SetupScreen: View {
+    @Environment(DocumentSession.self) private var session
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    @State private var model = SetupModel()
+    /// The step on screen (iPad and the Mac).
+    @State private var current: SetupStep = .department
+    /// The pushed step (iPhone).
+    @State private var pushed: SetupStep?
+    @State private var width: CGFloat = 0
+
+    var body: some View {
+        let dept = model.snapshot(of: session.state)
+        Group {
+            if horizontalSizeClass == .compact {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: Tokens.Spacing.base * 4) {
+                        Wordmark()
+                        DocumentBanners()
+                        header(dept)
+                        if let error = model.editError {
+                            SetupError(text: Text(verbatim: error)).accessibilityIdentifier("setup.editError")
+                        }
+                        content(dept)
+                    }
+                    .frame(maxWidth: 640, alignment: .leading)
+                    .padding(Tokens.Spacing.base * 4)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .scrollDismissesKeyboard(.interactively)
+            } else {
+                // iPad and the Mac keep the stepper on screen while the step
+                // scrolls beside (or below) it, so tall steps never push the
+                // stepper out of the window.
+                VStack(alignment: .leading, spacing: Tokens.Spacing.base * 4) {
+                    Wordmark()
+                    DocumentBanners()
+                    header(dept)
+                    if let error = model.editError {
+                        SetupError(text: Text(verbatim: error)).accessibilityIdentifier("setup.editError")
+                    }
+                    content(dept)
+                        .frame(maxHeight: .infinity, alignment: .top)
+                }
+                .frame(maxWidth: 1100, alignment: .leading)
+                .padding(Tokens.Spacing.base * 4)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+            }
+        }
+        .background(Color("Canvas"))
+        .navigationTitle(Text(.sectionSetup))
+        .navigationBarTitleDisplayMode(.inline)
+        .onAppear { model.attach(session) }
+        .task(id: session.state) { await model.refreshView(session.state) }
+        .navigationDestination(item: $pushed) { step in
+            if let dept = model.snapshot(of: session.state) {
+                ScrollView {
+                    SetupStepContent(step: step, dept: dept, model: model) { pushed = $0 }
+                        .frame(maxWidth: 640, alignment: .leading)
+                        .padding(Tokens.Spacing.base * 4)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .scrollDismissesKeyboard(.interactively)
+                .background(Color("Canvas"))
+                .navigationTitle(Text(verbatim: step.title(units: model.view?.unitLabelPlural ?? dept.unitLabel)))
+                .navigationBarTitleDisplayMode(.inline)
+            }
+        }
+    }
+
+    private func header(_ dept: DepartmentSnapshot?) -> some View {
+        VStack(alignment: .leading, spacing: Tokens.Spacing.base) {
+            Text(.sectionSetup)
+                .font(.system(Tokens.TextStyle.sm, weight: .semibold))
+                .textCase(.uppercase)
+                .foregroundStyle(Color("AccentStrong"))
+                .accessibilityAddTraits(.isHeader)
+                .accessibilityIdentifier("screen.setup")
+            if let dept {
+                Text(verbatim: dept.name)
+                    .font(.system(Tokens.TextStyle.xl2, design: .rounded, weight: .semibold))
+                    .foregroundStyle(Color("Text"))
+                    .accessibilityIdentifier("setup.departmentName")
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func content(_ dept: DepartmentSnapshot?) -> some View {
+        switch session.status {
+        case .loading:
+            ProgressView()
+        case .failed:
+            EmptyView() // the banner says why; Settings can restore a backup
+        case .ready:
+            if let dept {
+                if horizontalSizeClass == .compact {
+                    stepList(dept, compact: true)
+                } else if width >= 760 {
+                    HStack(alignment: .top, spacing: Tokens.Spacing.base * 6) {
+                        stepList(dept, compact: false)
+                            .frame(width: 250)
+                        ScrollView { stepCard(dept) }
+                            .scrollDismissesKeyboard(.interactively)
+                            .accessibilityElement(children: .contain)
+                            .accessibilityIdentifier("section.card")
+                    }
+                } else {
+                    VStack(alignment: .leading, spacing: Tokens.Spacing.base * 4) {
+                        stepList(dept, compact: false)
+                        ScrollView { stepCard(dept) }
+                            .scrollDismissesKeyboard(.interactively)
+                            .accessibilityElement(children: .contain)
+                            .accessibilityIdentifier("section.card")
+                    }
+                }
+            } else {
+                NewDepartmentCard(model: model)
+            }
+        }
+    }
+
+    private func stepCard(_ dept: DepartmentSnapshot) -> some View {
+        SetupStepContent(step: current, dept: dept, model: model) { current = $0 }
+            .id(current)
+    }
+
+    /// The numbered stepper. iPhone: each row pushes its step.
+    private func stepList(_ dept: DepartmentSnapshot, compact: Bool) -> some View {
+        let units = model.view?.unitLabelPlural ?? dept.unitLabel
+        return SetupCard(identifier: compact ? "section.card" : "setup.steps") {
+            SetupLabel(Text(.setupStepsNav))
+                .accessibilityAddTraits(.isHeader)
+            ForEach(SetupStep.allCases) { step in
+                let isCurrent = !compact && step == current
+                let done = !compact && step.rawValue < current.rawValue
+                Button {
+                    if compact { pushed = step } else { current = step }
+                } label: {
+                    HStack(spacing: Tokens.Spacing.base * 3) {
+                        ZStack {
+                            Circle().fill(Color(isCurrent ? "Accent" : done ? "AccentSoft" : "Surface"))
+                            Circle().strokeBorder(Color(isCurrent || done ? "Accent" : "Line"))
+                            if done {
+                                Image(systemName: "checkmark").font(.system(Tokens.TextStyle.sm, weight: .bold))
+                                    .foregroundStyle(Color("AccentStrong"))
+                            } else {
+                                Text(verbatim: "\(step.rawValue + 1)").font(.system(Tokens.TextStyle.sm, weight: .semibold))
+                                    .foregroundStyle(Color(isCurrent ? "OnAccent" : "Text"))
+                            }
+                        }
+                        .frame(width: 30, height: 30)
+                        Text(verbatim: step.title(units: units))
+                            .font(.system(Tokens.TextStyle.base, weight: .medium))
+                            .foregroundStyle(Color(isCurrent ? "AccentStrong" : "Text"))
+                        if compact {
+                            Spacer()
+                            Image(systemName: "chevron.forward")
+                                .foregroundStyle(Color("Muted"))
+                                .accessibilityHidden(true)
+                        }
+                    }
+                    .padding(.vertical, Tokens.Spacing.base * 2)
+                    .padding(.horizontal, Tokens.Spacing.base * 2)
+                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                    .background(isCurrent ? Color("AccentSoft") : Color.clear, in: RoundedRectangle(cornerRadius: Tokens.Radius.lg))
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(isCurrent ? [.isSelected] : [])
+                .accessibilityIdentifier("setup.step.\(step.id)")
+            }
+        }
+    }
+}
+
+/// One step: "Step n of 6", its title, the progress bar, the step itself, and Back / Next.
+struct SetupStepContent: View {
+    let step: SetupStep
+    let dept: DepartmentSnapshot
+    let model: SetupModel
+    var move: (SetupStep) -> Void
+
+    var body: some View {
+        let units = model.view?.unitLabelPlural ?? dept.unitLabel
+        VStack(alignment: .leading, spacing: Tokens.Spacing.base * 4) {
+            VStack(alignment: .leading, spacing: Tokens.Spacing.base * 2) { titleRow(units) }
+            ProgressView(value: Double(step.rawValue + 1), total: Double(SetupStep.allCases.count))
+                .tint(Color("Accent"))
+                .accessibilityHidden(true)
+            switch step {
+            case .department: DepartmentStepView(dept: dept, model: model)
+            case .people: PeopleStepView(dept: dept, model: model)
+            case .residents: ResidentsStepView(dept: dept, model: model)
+            case .slots, .rules, .opening:
+                SetupCard { SetupHint(Text(.setupStepLater)) }
+            }
+            Divider().overlay(Color("Line"))
+            HStack {
+                Button {
+                    if let previous = step.previous { move(previous) }
+                } label: {
+                    Label { Text(.setupBack) } icon: { Image(systemName: "arrow.backward") }
+                }
+                .buttonStyle(SetupButtonStyle())
+                .disabled(step.previous == nil)
+                .accessibilityIdentifier("setup.back")
+                Spacer(minLength: Tokens.Spacing.base * 2)
+                Button {
+                    if let next = step.next { move(next) }
+                } label: {
+                    Label { Text(.setupNext) } icon: { Image(systemName: "arrow.forward") }
+                        .labelStyle(TrailingIconLabelStyle())
+                }
+                .buttonStyle(SetupButtonStyle(kind: .primary))
+                .disabled(step.next == nil)
+                .accessibilityIdentifier("setup.next")
+            }
+        }
+    }
+
+    @ViewBuilder private func titleRow(_ units: String) -> some View {
+        Text(.setupStepOf(step.rawValue + 1, SetupStep.allCases.count))
+            .font(.system(Tokens.TextStyle.sm, weight: .semibold))
+            .foregroundStyle(Color("Text"))
+            .padding(.vertical, Tokens.Spacing.base)
+            .padding(.horizontal, Tokens.Spacing.base * 2.5)
+            .background(Color("Surface2"), in: Capsule())
+            .accessibilityIdentifier("setup.stepOf")
+        Text(verbatim: step.title(units: units))
+            .font(.system(Tokens.TextStyle.xl, design: .rounded, weight: .semibold))
+            .foregroundStyle(Color("Text"))
+            .accessibilityAddTraits(.isHeader)
+            .accessibilityIdentifier("setup.stepTitle")
+    }
+}
+
+/// "Next →": the text first, the arrow after it (both mirror right to left).
+struct TrailingIconLabelStyle: LabelStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(spacing: Tokens.Spacing.base * 1.5) {
+            configuration.title
+            configuration.icon
+        }
+    }
+}
+
+/// No department yet: create one from a Preset, or try the sample (the web's Home cards).
+struct NewDepartmentCard: View {
+    let model: SetupModel
+    @State private var name = ""
+    @State private var presetId = "generic"
+    @State private var working = false
+    @State private var nameError = false
+
+    var body: some View {
+        SetupCard(identifier: "section.card") {
+            SetupHeading(Text(.setupNoDepartmentTitle))
+            SetupHint(Text(.setupNoDepartmentDescription))
+            Divider().overlay(Color("Line"))
+            SetupHeading(Text(.homeNewDepartmentHeading))
+            SetupHint(Text(.homeNewDepartmentHint))
+            SetupFormField(label: String(localized: .homeNewDepartmentName), text: $name, identifier: "newDepartment.name",
+                           error: nameError ? String(localized: .setupDepartmentNameRequired) : nil)
+                .onChange(of: name) { nameError = false }
+            SetupPicker(label: String(localized: .homeNewDepartmentPreset), selection: $presetId,
+                        options: [("saudi-scfhs", SetupWords.preset("saudi-scfhs")), ("generic", SetupWords.preset("generic"))],
+                        identifier: "newDepartment.preset")
+            VStack(alignment: .leading, spacing: Tokens.Spacing.base * 3) { buttons }
+        }
+    }
+
+    @ViewBuilder private var buttons: some View {
+        Button {
+            let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !trimmed.isEmpty else {
+                // The web's required field: an enabled submit with an inline
+                // error, never a disabled button (whose long label the
+                // accessibility audit flags as unclippable).
+                nameError = true
+                return
+            }
+            working = true
+            let core = model.core
+            let preset = presetId
+            Task {
+                await model.run { state in try await core.createDepartment(state, name: trimmed, presetId: preset) }
+                working = false
+            }
+        } label: {
+            Text(.homeNewDepartmentCreate)
+        }
+        .buttonStyle(SetupButtonStyle(kind: .primary))
+        .disabled(working)
+        .accessibilityIdentifier("newDepartment.create")
+        Button {
+            working = true
+            let core = model.core
+            Task {
+                await model.run { state in try await core.addSampleDepartment(state) }
+                working = false
+            }
+        } label: {
+            Text(.homeTrySample)
+        }
+        .buttonStyle(SetupButtonStyle())
+        .disabled(working)
+        .accessibilityIdentifier("newDepartment.sample")
+    }
+}
