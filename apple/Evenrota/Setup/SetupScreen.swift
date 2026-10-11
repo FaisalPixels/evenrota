@@ -190,8 +190,8 @@ struct SetupScreen: View {
                         Text(verbatim: step.title(units: units))
                             .font(.system(Tokens.TextStyle.base, weight: .medium))
                             .foregroundStyle(Color(isCurrent ? "AccentStrong" : "Text"))
-                            .frame(maxWidth: .infinity, alignment: .leading)
                         if compact {
+                            Spacer()
                             Image(systemName: "chevron.forward")
                                 .foregroundStyle(Color("Muted"))
                                 .accessibilityHidden(true)
@@ -199,7 +199,7 @@ struct SetupScreen: View {
                     }
                     .padding(.vertical, Tokens.Spacing.base * 2)
                     .padding(.horizontal, Tokens.Spacing.base * 2)
-                    .frame(minHeight: 44)
+                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                     .background(isCurrent ? Color("AccentSoft") : Color.clear, in: RoundedRectangle(cornerRadius: Tokens.Radius.lg))
                     .contentShape(Rectangle())
                 }
