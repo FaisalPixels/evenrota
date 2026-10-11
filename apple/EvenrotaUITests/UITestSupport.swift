@@ -119,7 +119,12 @@ extension XCTestCase {
             let bars = app.tabBars.allElementsBoundByIndex.map(\.frame)
             let navs = app.navigationBars.allElementsBoundByIndex.map(\.frame)
             print("AUDIT-CHROME bars \(bars) navs \(navs)")
-            let chrome = bars + navs
+            var chrome = bars + navs
+            // The home indicator lives over the bottom edge on every device.
+            let window = app.windows.firstMatch.frame
+            if !window.isEmpty {
+                chrome.append(CGRect(x: window.minX, y: window.maxY - 25, width: window.width, height: 25))
+            }
             // Liquid Glass refracts content just above the floating tab bar:
             // thin light text there samples washed out even when its own pair
             // passes by a margin (plan 206: white on Accent is 6.3:1, yet the
