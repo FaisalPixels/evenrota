@@ -1,6 +1,6 @@
 // A section's placeholder screen (plan 204): the Evenrota branding, the
 // section's purpose, and, in Settings, where the data lives. Each section is
-// built by its own later plan (205–213).
+// built by its own later plan (205–213); Setup is plan 206's SetupScreen.
 import SwiftUI
 
 struct SectionScreen: View {
@@ -11,6 +11,14 @@ struct SectionScreen: View {
     #endif
 
     var body: some View {
+        if section == .setup {
+            SetupScreen()
+        } else {
+            placeholder
+        }
+    }
+
+    private var placeholder: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Tokens.Spacing.base * 4) {
                 Wordmark()

@@ -70,6 +70,11 @@ final class DocumentSession {
     /// The state last loaded or written, so loading never writes the document back unchanged.
     @ObservationIgnored private var persisted: Data?
     @ObservationIgnored private var observer: NSObjectProtocol?
+    /// The asynchronous edits (setup operations), chained one after another.
+    @ObservationIgnored private var edits: Task<Void, Never>?
+    /// Bumped whenever the document is reloaded or replaced, so an edit that
+    /// started on the old document never lands on the new one.
+    @ObservationIgnored private var loadGeneration = 0
 
     init(store: DocumentStore = .shared, engine: @escaping @MainActor () async -> EngineHost = { await AppEngine.get() }) {
         self.store = store
@@ -95,6 +100,7 @@ final class DocumentSession {
         observeOtherWindows()
         saveTimer?.cancel()
         saveTimer = nil
+        loadGeneration += 1
         status = .loading
         await queued { [self] in
             do {
@@ -132,12 +138,50 @@ final class DocumentSession {
         scheduleSave()
     }
 
+    /// Changes this window's copy through an asynchronous transform: a setup
+    /// operation in the core (plan 206). Edits run one at a time, in the order
+    /// they were asked for, each on the copy the previous one left, and the
+    /// result autosaves like `update`. Returns false when nothing changed hands:
+    /// the document is not loaded, this window is stale, or the document was
+    /// reloaded or restored while the operation ran (its result is dropped,
+    /// never applied over the newer document). A synchronous `update` that lands
+    /// meanwhile (the backup time) is kept: the operation runs again on the newer copy.
+    @discardableResult
+    func edit(_ transform: @escaping @MainActor (Data) async throws -> Data) async throws -> Bool {
+        let previous = edits
+        let job = Task { @MainActor () -> Result<Bool, any Error> in
+            await previous?.value
+            for _ in 0..<3 {
+                guard status == .ready, !conflict, let base = state else { return .success(false) }
+                let generation = loadGeneration
+                let next: Data
+                do { next = try await transform(base) } catch { return .failure(error) }
+                guard generation == loadGeneration, status == .ready, !conflict else { return .success(false) }
+                guard state == base else { continue }
+                if next != base {
+                    setState(next)
+                    scheduleSave()
+                }
+                return .success(true)
+            }
+            return .success(false)
+        }
+        edits = Task { _ = await job.value }
+        return try await job.value.get()
+    }
+
+    /// Waits until every edit asked for so far has finished.
+    func editsSettled() async {
+        await edits?.value
+    }
+
     /// Replaces the whole document (a restored backup) and saves it at once.
     /// Allowed after a failed load too: the restore builds on the stored version.
     func replaceState(_ next: Data) async {
         guard !conflict else { return }
         saveTimer?.cancel()
         saveTimer = nil
+        loadGeneration += 1
         setState(next)
         status = .ready
         pendingSave = true
