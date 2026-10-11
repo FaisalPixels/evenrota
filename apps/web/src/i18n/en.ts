@@ -718,6 +718,7 @@ export const en = {
   'rota.validationError': 'The rules could not be checked: {message}',
   'rota.generateError': 'Generation failed: {message}',
   'rota.generate.draftKept': 'The Draft was left as it was.',
+  'rota.generate.elsewhere': 'Generating {month} — finish or cancel that one first',
   'rota.generatingLocked': 'A Draft is being generated. Wait for it to finish, or cancel it, before changing the Rota.',
   'rota.generate.discardedChanged': 'The Draft changed while generating, so the result was not applied. Generate again.',
   'rota.generate.discardedNotShown': 'The department was removed while generating, so the result was not applied.',

@@ -33,13 +33,27 @@ export interface MonthGeneration {
   notice: GenerateNotice | null;
 }
 
+/** The one running generate, wherever it runs (plan 206y step 11). */
+export interface RunningJob {
+  key: string;
+  recordId: string;
+  month: MonthKey;
+  startedAt: number;
+}
+
 interface GenerationJobs {
   months: Record<string, MonthGeneration>;
   /** How many mounted editors show each (department, month) key. */
   viewers: Record<string, number>;
+  /**
+   * The engine solves one month at a time, so exactly one generate may run
+   * across all months (plan 206y step 11); a cancel can then only ever hit
+   * that job.
+   */
+  running: RunningJob | null;
 }
 
-export const useGenerationJobs = create<GenerationJobs>(() => ({ months: {}, viewers: {} }));
+export const useGenerationJobs = create<GenerationJobs>(() => ({ months: {}, viewers: {}, running: null }));
 
 const IDLE: MonthGeneration = { job: null, lastResult: null, error: null, notice: null };
 
@@ -62,6 +76,25 @@ function patch(key: string, change: Partial<MonthGeneration>): void {
   useGenerationJobs.setState((s) => ({ months: { ...s.months, [key]: { ...(s.months[key] ?? IDLE), ...change } } }));
 }
 
+/** The job that holds the engine right now, or null (null-safe for older store snapshots). */
+export function getRunningJob(): RunningJob | null {
+  return useGenerationJobs.getState().running ?? null;
+}
+
+/** React read of the running job, wherever it runs. */
+export function useRunningJob(): RunningJob | null {
+  return useGenerationJobs((s) => s.running ?? null);
+}
+
+/** Ends this key's job and frees the engine, when this job is the one holding it. */
+function endJob(key: string, id: number): void {
+  useGenerationJobs.setState((s) => {
+    const current = s.months[key]?.job;
+    const months = current?.id === id ? { ...s.months, [key]: { ...(s.months[key] ?? IDLE), job: null } } : s.months;
+    return { months, running: s.running?.key === key ? null : s.running };
+  });
+}
+
 /** Registers a mounted editor showing this key; returns the cleanup that unregisters it. */
 export function showMonth(key: string): () => void {
   const change = (delta: number) =>
@@ -78,7 +111,7 @@ export function noticeText(notice: GenerateNotice | null): string | null {
   return null;
 }
 
-export type GenerateOutcome = 'applied' | 'failed' | 'cancelled' | 'discarded' | 'error';
+export type GenerateOutcome = 'applied' | 'failed' | 'cancelled' | 'discarded' | 'error' | 'busy';
 
 export interface GenerateJob {
   recordId: string;
@@ -93,12 +126,17 @@ export interface GenerateJob {
 /**
  * Runs one generate for its (department, month) and applies the result when
  * it is still safe to. Resolves with what happened; never throws for a
- * cancel, a failure or a discard (they are recorded on the key instead).
+ * cancel, a failure, a discard or a busy engine (they are recorded on the
+ * key instead). The engine solves one month at a time, so while any job
+ * runs this returns 'busy' without touching the engine (plan 206y step 11).
  */
 export async function runGenerate(job: GenerateJob): Promise<{ outcome: GenerateOutcome; result?: GenerateResult }> {
   const key = generationKey(job.recordId, job.month);
+  if (getRunningJob()) return { outcome: 'busy' };
   const id = nextJobId++;
-  patch(key, { job: { id, startedAt: performance.now() }, error: null, notice: null });
+  const startedAt = performance.now();
+  patch(key, { job: { id, startedAt }, error: null, notice: null });
+  useGenerationJobs.setState({ running: { key, recordId: job.recordId, month: job.month, startedAt } });
   const current = () => monthGeneration(key).job?.id === id;
   try {
     const result = await getEngine().generate(job.input);
@@ -107,11 +145,13 @@ export async function runGenerate(job: GenerateJob): Promise<{ outcome: Generate
     // failure, not a new Draft: the Draft stays exactly as it was, and the
     // status marker and the engine's warnings say why.
     if (result.status === 'failed') {
-      patch(key, { job: null, lastResult: result, error: t('rota.generate.draftKept') });
+      endJob(key, id);
+      patch(key, { lastResult: result, error: t('rota.generate.draftKept') });
       return { outcome: 'failed', result };
     }
     const discard = (notice: GenerateNotice) => {
-      patch(key, { job: null, notice });
+      endJob(key, id);
+      patch(key, { notice });
       return { outcome: 'discarded' as const };
     };
     const { state } = useAppStore.getState();
@@ -141,23 +181,31 @@ export async function runGenerate(job: GenerateJob): Promise<{ outcome: Generate
         },
       };
     });
-    patch(key, { job: null, lastResult: result, error: null, notice: null });
+    endJob(key, id);
+    patch(key, { lastResult: result, error: null, notice: null });
     return { outcome: 'applied', result };
   } catch (err) {
     if (!current()) return { outcome: 'cancelled' };
     // cancel() is not an error: the Draft stays exactly as it was.
     if (err instanceof Error && err.message === 'cancelled') {
-      patch(key, { job: null });
+      endJob(key, id);
       return { outcome: 'cancelled' };
     }
-    patch(key, { job: null, error: err instanceof Error ? err.message : String(err) });
+    endJob(key, id);
+    patch(key, { error: err instanceof Error ? err.message : String(err) });
     return { outcome: 'error' };
   }
 }
 
-/** Cancels this key's running job. The engine client's cancel stops every pending request; their jobs end as cancelled. */
+/**
+ * Cancels this key's running job. One job runs at a time (plan 206y step 11),
+ * so the engine client's cancel — which rejects every pending request — can
+ * only ever abort this one job; validations it also rejects ask the engine
+ * again on their own.
+ */
 export function cancelGenerate(key: string): void {
-  if (!isGenerating(key)) return;
-  patch(key, { job: null });
+  const job = monthGeneration(key).job;
+  if (!job) return;
+  endJob(key, job.id);
   getEngine().cancel();
 }

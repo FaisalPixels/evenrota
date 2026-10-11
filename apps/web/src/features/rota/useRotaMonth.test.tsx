@@ -331,6 +331,65 @@ describe('useRotaMonth', () => {
     expect(ref.current!.generating).toBeNull();
   });
 
+  it('one generation job at a time: May cannot start while April runs; cancelling April frees May (plan 206y step 11)', async () => {
+    const id = await seedDepartment();
+    const MAY = '2026-05' as MonthKey;
+    const resolvers: ((r: GenerateResult) => void)[] = [];
+    const generate = vi.fn(() => new Promise<GenerateResult>((resolve) => resolvers.push(resolve)));
+    const cancel = vi.fn();
+    setEngineForTests(fakeEngine({ generate, cancel }));
+
+    const states: Partial<Record<MonthKey, RotaMonthState>> = {};
+    function TwoMonths() {
+      return (
+        <>
+          <Harness month={MONTH} />
+          <Harness month={MAY} />
+        </>
+      );
+    }
+    function Harness({ month }: { month: MonthKey }) {
+      states[month] = useRotaMonth(month);
+      return null;
+    }
+    render(<TwoMonths />);
+    await waitFor(() => expect(monthRecordOf(id, MONTH)).toBeDefined());
+    await waitFor(() => expect(monthRecordOf(id, MAY)).toBeDefined());
+    const april = () => states[MONTH]!;
+    const may = () => states[MAY]!;
+
+    // Start April and let it run.
+    const aprilRun = april().generate();
+    await waitFor(() => expect(april().generating).not.toBeNull());
+    await waitFor(() => expect(useGenerationJobs.getState().running?.month).toBe(MONTH));
+
+    // May cannot start: no engine call, no job, nothing written.
+    await may().generate();
+    expect(generate).toHaveBeenCalledTimes(1);
+    expect(may().generating).toBeNull();
+    expect(useGenerationJobs.getState().running?.month).toBe(MONTH);
+    expect(monthRecordOf(id, MAY).draft).toEqual([]);
+    expect(monthRecordOf(id, MAY).lastGeneration).toBeUndefined();
+
+    // Cancel April: only that job ends, and May can generate now.
+    april().cancel();
+    expect(cancel).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(useGenerationJobs.getState().running).toBeNull());
+    await waitFor(() => expect(april().generating).toBeNull());
+
+    const mayRun = may().generate();
+    await waitFor(() => expect(may().generating).not.toBeNull());
+    await waitFor(() => expect(resolvers.length).toBe(2));
+    resolvers[1]!(generateResult([call('dr-1', '2026-05-02')]));
+    await mayRun;
+    await waitFor(() => expect(monthRecordOf(id, MAY).draft).toEqual([call('dr-1', '2026-05-02')]));
+    // April's cancelled promise never lands anywhere.
+    expect(monthRecordOf(id, MONTH).draft).toEqual([]);
+    resolvers[0]!(generateResult([call('dr-2', '2026-04-02')]));
+    await aprilRun;
+    await waitFor(() => expect(monthRecordOf(id, MONTH).draft).toEqual([]));
+  });
+
   describe('a generate and edits made while it runs (review finding 1)', () => {
     const DISCARDED = 'The Draft changed while generating, so the result was not applied. Generate again.';
 
