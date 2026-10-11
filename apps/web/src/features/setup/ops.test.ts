@@ -619,6 +619,17 @@ describe('Academic Day operations', () => {
     expect(JSON.parse(JSON.stringify(off.department))).not.toHaveProperty('academicDay');
   });
 
+  it('with the Academic Day off, patching it changes nothing: the same record, no fabricated object (plan 206y step 8)', () => {
+    const deps = fakeDeps();
+    const off = frozen(setAcademicDayEnabled(generic(), { on: false }, deps));
+    expect(patchAcademicDay(off, { change: { start: '13:00' } }, deps)).toBe(off);
+    // The operations built on patchAcademicDay are no-ops too, not fabricators.
+    expect(setAcademicGradeReleased(off, { gradeId: 'junior', on: false }, deps)).toBe(off);
+    expect(addAcademicDoctor(off, { list: 'alsoReleased', doctorId: 'dr-1' }, deps)).toBe(off);
+    expect(removeAcademicDoctor(off, { list: 'alsoReleased', doctorId: 'dr-1' }, deps)).toBe(off);
+    expect(JSON.parse(JSON.stringify(off.department))).not.toHaveProperty('academicDay');
+  });
+
   it('gate a: released Grades keep Grade order, omit the key for "every resident Grade", and reach zero', () => {
     const deps = fakeDeps();
     let r = setAcademicDayEnabled(frozen(generic()), { on: true }, deps);

@@ -503,8 +503,13 @@ export function setAcademicDayEnabled(record: DepartmentRecord, input: { on: boo
   return withDepartment(record, (d) => ({ ...d, academicDay: next }));
 }
 
-/** Changes some Academic Day fields; a field set to undefined is omitted from the JSON. */
+/**
+ * Changes some Academic Day fields; a field set to undefined is omitted from
+ * the JSON. With the Academic Day off there is nothing to patch: the same
+ * record comes back, and no partial object is fabricated (plan 206y step 8).
+ */
 export function patchAcademicDay(record: DepartmentRecord, input: { change: Partial<AcademicDay> }, _deps: OpDeps): DepartmentRecord {
+  if (!record.department.academicDay) return record;
   return withDepartment(record, (d) => ({ ...d, academicDay: { ...d.academicDay!, ...input.change } }));
 }
 
