@@ -185,6 +185,7 @@ final class SetupUITests: XCTestCase {
         tapVisible(dark.buttons["import.continue"], in: dark)
         XCTAssertTrue(dark.otherElements["import.columns"].waitForExistence(timeout: 15))
         pause(dark)
+        assertColumnPickersClear(dark)
         attachScreen(dark, "setup-import-columns-dark-AX5")
         try auditScreen(dark)
         tapVisible(dark.buttons["import.continue"], in: dark)
@@ -292,6 +293,42 @@ final class SetupUITests: XCTestCase {
     }
 
     // MARK: Menu pickers
+
+    /// The import column pickers keep each label clear of its value: at the
+    /// largest text size "— not read —" wraps onto several lines, and no
+    /// value line may touch the label above it (plan 206 round 3).
+    @MainActor func assertColumnPickersClear(_ app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
+        let labels = ["name": "Name", "grade": "Grade", "level": "Training Level", "phone": "Phone", "unit": "Unit"]
+        var problems: [String] = []
+        for id in ["name", "grade", "level", "phone", "unit"] {
+            let picker = app.buttons["import.column.\(id)"]
+            guard picker.waitForExistence(timeout: 10) else {
+                problems.append("\(id): the picker is missing")
+                continue
+            }
+            let expected = labels[id]!
+            let valueTexts = picker.descendants(matching: .staticText).allElementsBoundByIndex.filter { $0.label != expected }
+            let labelCandidates = app.staticTexts.matching(NSPredicate(format: "label == %@", expected)).allElementsBoundByIndex
+            print("PICKER-GEOMETRY \(id): button \(picker.frame); value "
+                + valueTexts.map { "\($0.label.debugDescription) \($0.frame)" }.joined(separator: " | ")
+                + "; label " + labelCandidates.map { "\($0.frame)" }.joined(separator: " | "))
+            // The label rendered for this row: the match nearest above (or
+            // overlapping) the picker's button.
+            let labelElement = labelCandidates
+                .filter { $0.frame.maxY <= picker.frame.minY + 8 }
+                .max { $0.frame.maxY < $1.frame.maxY } ?? labelCandidates.first
+            guard let label = labelElement, let value = valueTexts.first else {
+                problems.append("\(id): label or value element missing")
+                continue
+            }
+            if label.frame.intersects(value.frame) {
+                problems.append("\(id): label \(label.frame) meets value \(value.frame)")
+            }
+        }
+        XCTAssertTrue(problems.isEmpty,
+                      "every column label stays clear of its value: " + problems.joined(separator: "; "),
+                      file: file, line: line)
+    }
 
     /// Taps a menu picker and chooses the option with this label.
     @MainActor func chooseMenuOption(pickerId: String, option label: String, in app: XCUIApplication) throws {
