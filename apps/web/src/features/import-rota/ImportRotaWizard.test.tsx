@@ -377,6 +377,27 @@ describe('ImportRotaWizard file loading', () => {
     expect(attachmentRanges()).toEqual(['Fawwaz → Hamdi 2026-04-01..2026-09-30']);
   });
 
+  it('gives a non-name, non-marker Slot cell the Check badge in review', async () => {
+    await openWizard();
+    const days = Array.from({ length: 30 }, (_, i) => [
+      `2026-04-${String(i + 1).padStart(2, '0')}`,
+      'Wed',
+      i % 2 ? 'Dr Test' : 'Please swap with a colleague soon',
+      'Dr Third',
+    ]);
+    chooseFiles([await workbookFile('april.xlsx', { April: [['Date', 'Day', 'Consultant', 'Senior'], ...days] })]);
+    await screen.findByText(/2026-04:/);
+    fireEvent.click(dialogButton('Continue')); // files → slots
+    await within(screen.getByRole('dialog')).findByText(/Check the Call Hours/);
+    fireEvent.click(dialogButton('Continue')); // slots → doctors
+    // The six-word cell is kept for review, never silently dropped, and is
+    // flagged for the Scheduler beside a normal unnamed person.
+    const suspectRow = screen.getByLabelText('Name of consultant:pleaseswapwithacolleaguesoon').closest('tr')!;
+    expect(within(suspectRow).getByText('Check')).not.toBeNull();
+    const testRow = screen.getByLabelText('Name of consultant:test').closest('tr')!;
+    expect(within(testRow).queryByText('Check')).toBeNull();
+  });
+
   it('blocks Confirm while a person has no Grade and succeeds once one is chosen', async () => {
     await openWizard();
     chooseFiles([await goodFile('april.xlsx')]);

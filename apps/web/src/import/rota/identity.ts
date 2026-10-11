@@ -4,7 +4,7 @@
  * Units table's columns give the hint where the rota cells do not.
  */
 import type { GradeHint, ParsedRota } from './parse';
-import { nameKey } from '../names';
+import { nameKey, looksLikeName } from '../names';
 
 export function personKey(name: string, hint: GradeHint): string {
   return `${hint}:${nameKey(name)}`;
@@ -32,6 +32,12 @@ export interface Person {
   phone?: string;
   unit?: string;
   appearances: number;
+  /**
+   * A spelling that survived the marker filter but is not a name (a stray
+   * note under a Slot column). Kept for review — never dropped — and shown
+   * with the Check badge (plan 206i).
+   */
+  suspect?: boolean;
 }
 
 export interface MergeSuggestion {
@@ -105,6 +111,7 @@ export function collectPeople(parsed: ParsedRota[]): Person[] {
       people.set(key, person);
       spellings.set(key, new Map());
     }
+    if (!looksLikeName(name)) person.suspect = true;
     const counts = spellings.get(key)!;
     counts.set(name, (counts.get(name) ?? 0) + 1);
     return person;

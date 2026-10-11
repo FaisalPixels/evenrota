@@ -5,7 +5,7 @@
 import type { ISODate, MonthKey } from '@rota/engine';
 import { fromDayNumber, monthOf, toDayNumber } from '@rota/engine';
 import { t } from '../../i18n';
-import { asciiDigits, cleanName, looksLikeName, normalisePhone } from '../names';
+import { asciiDigits, cleanName, isMarkerCell, looksLikeName, normalisePhone } from '../names';
 
 export type GradeHint = 'consultant' | 'assistant' | 'senior' | 'junior' | 'unknown';
 
@@ -440,17 +440,37 @@ export function parseRotaGrid(grid: string[][], extraLines: { top: string[]; bot
       col += 1;
     }
 
+    let markerCells = 0;
+    const markerTokens = new Map<string, string>();
     grid.slice(headerRow + 1).forEach((row) => {
       // The dates live under the Date header, whatever column it is in.
       const date = parseDateCell(row[dateCol] ?? '', warnings);
       if (!date) return;
       const names = slotColumns.map((slot) => {
         const value = (row[slot.col] ?? '').trim();
-        if (value) slot.empty = false;
-        return value || null;
+        if (!value) return null;
+        // A marker ("OFF", "-", "لا يوجد") is read as empty and counted,
+        // never kept as a Doctor (plan 206i).
+        if (isMarkerCell(value)) {
+          markerCells += 1;
+          if (!markerTokens.has(value.toLowerCase())) markerTokens.set(value.toLowerCase(), value);
+          return null;
+        }
+        slot.empty = false;
+        return value;
       });
       rows.push({ date, names });
     });
+    if (markerCells > 0) {
+      const tokens = [...markerTokens.values()];
+      const shown = tokens.slice(0, 5).map((token) => `"${token}"`).join(', ');
+      const listed = tokens.length > 5 ? `${shown}, …` : shown;
+      warnings.push(
+        markerCells === 1
+          ? t('importRota.warning.markerOne', { tokens: listed })
+          : t('importRota.warning.markers', { n: markerCells, tokens: listed }),
+      );
+    }
     if (rows.length === 0) warnings.push(t('importRota.warning.noDatedRows'));
 
     const contactBlock = findContactPairs(grid);

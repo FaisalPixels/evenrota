@@ -576,7 +576,7 @@ export function ImportRotaWizard({ onClose }: { onClose(): void }) {
               </thead>
               <tbody>
                 {people.map((person) => {
-                  const flagged = person.hint === 'unknown' || person.appearances === 0;
+                  const flagged = person.hint === 'unknown' || person.appearances === 0 || person.suspect === true;
                   const existing = dept.doctors.find(
                     (doc) => nameKey(doc.name) === nameKey(person.name) && person.gradeId && doc.gradeId === person.gradeId,
                   );

@@ -368,4 +368,55 @@ describe('parseRotaGrid', () => {
     expect(units[0]!.juniors).toEqual(['Fawwaz', 'Zumar', 'Jumana']);
     expect(units[1]!.rows).toEqual([{ consultant: 'Gharbi', assistant: [], seniors: ['Shibli'], juniors: [] }]);
   });
+
+  it('reads marker cells under Slot columns as empty and warns with their distinct tokens', () => {
+    const grid: Grid = [
+      ['Date', 'Day', 'Consultant', 'Senior'],
+      ['1/4/2026', 'Wed', 'OFF', 'Hatal'],
+      ['2/4/2026', 'Thu', '-', 'Hatal'],
+      ['3/4/2026', 'Fri', 'OFF', 'Hatal'],
+      ['4/4/2026', 'Sat', 'n/a', 'Hatal'],
+      ['5/4/2026', 'Sun', 'Dr. Hamdi', 'standby'],
+    ];
+    const result = parseRotaGrid(grid);
+    expect(result.rows.map((row) => row.names)).toEqual([
+      [null, 'Hatal'],
+      [null, 'Hatal'],
+      [null, 'Hatal'],
+      [null, 'Hatal'],
+      ['Dr. Hamdi', null],
+    ]);
+    // Five marker cells, four distinct tokens, all listed; the people are
+    // never created, and the column of markers only stays empty.
+    const warning = result.warnings.find((w) => w.includes('markers such as'));
+    expect(warning).toBe('5 cells held markers such as "OFF", "-", "n/a", "standby" and were read as empty.');
+  });
+
+  it('lists at most five distinct marker tokens, with a trailing ellipsis', () => {
+    const grid: Grid = [
+      ['Date', 'Day', 'Consultant'],
+      ...['off', '-', 'x', 'nil', 'tbd', 'vacant', 'none'].map((marker, i) => [`${i + 1}/4/2026`, 'Wed', marker]),
+    ];
+    const result = parseRotaGrid(grid);
+    expect(result.warnings).toContainEqual(expect.stringMatching(/^7 cells held markers such as "off", "-", "x", "nil", "tbd", … and were read as empty\.$/));
+    expect(result.rows.every((row) => row.names[0] === null)).toBe(true);
+  });
+
+  it('reads Arabic markers as empty and keeps Arabic names, in both Arabic digit families', () => {
+    const grid: Grid = [
+      ['Date', 'Day', 'Consultant'],
+      ['٠١/٠٤/٢٠٢٦', 'Wed', 'لا يوجد'],
+      ['٢/٤/٢٠٢٦', 'Thu', '—'],
+      ['٣/٤/٢٠٢٦', 'Fri', '٠٥٠٠٠٠٠٠٠١'], // digits only: never a person
+      ['۴/۴/۲۰۲۶', 'Sat', '۰۵۰۰۰۰۰۰۰۱'], // Eastern Arabic-Indic digits: same
+      ['۵/۴/۲۰۲٦', 'Sun', 'محمد أحمد'],
+    ];
+    const result = parseRotaGrid(grid);
+    expect(result.rows.map((row) => row.names[0])).toEqual([null, null, null, null, 'محمد أحمد']);
+    const warning = result.warnings.find((w) => w.includes('markers such as'));
+    expect(warning).toContain('لا يوجد');
+    expect(warning).toContain('—');
+    expect(warning).toContain('٠٥٠٠٠٠٠٠٠١');
+    expect(warning).toContain('۰۵۰۰۰۰۰۰۰۱');
+  });
 });
