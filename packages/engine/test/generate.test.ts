@@ -254,6 +254,26 @@ describe('what would it take', () => {
     expect(w.message).toBe('Nobody can take Jr on Thu 30 Apr without breaking a Hard rule: J1 — on leave; J2 — on leave.');
   }, T);
 
+  it('uses the seed, so the same seed replays and a different seed may vary', async () => {
+    const dept = standardDepartment();
+    const input: GenerateInput = { month, department: dept, options: { seed: 1 } };
+    const r = await generate(input);
+    // Force an empty Slot by pinning-free regeneration of one cell: drop one
+    // Call and ask what filling it would take.
+    const dropped = r.calls.find((c) => c.slotId === 'ward')!;
+    const current = r.calls.filter((c) => !(c.date === dropped.date && c.slotId === dropped.slotId));
+    const a = await whatWouldItTake(input, current, dropped.date, dropped.slotId);
+    const b = await whatWouldItTake(input, current, dropped.date, dropped.slotId);
+    expect(a.possible).toBe(true);
+    expect(JSON.stringify(a.calls)).toBe(JSON.stringify(b.calls));
+    const other = await whatWouldItTake({ ...input, options: { seed: 2 } }, current, dropped.date, dropped.slotId);
+    expect(other.possible).toBe(true);
+    expect(JSON.stringify(other.calls)).not.toBe(JSON.stringify(a.calls));
+    // The suggestion is a whole Draft: validating it breaks no Hard rule.
+    const check = validateRota({ month, department: dept, calls: a.calls! });
+    expect(check.breaks.filter((x) => x.strength === 'hard')).toEqual([]);
+  }, T);
+
   it('says which other Slot would be left empty instead', async () => {
     const dept = department({ doctors: juniors(1), slots: [slot('ward', ['junior']), slot('er', ['junior'])] });
     const input: GenerateInput = { month, department: dept, regenerateFrom: '2026-04-30' };

@@ -86,7 +86,7 @@ export async function whatWouldItTake(
     return { ...base, possible: false, message: `${formatDate(date)} is outside the part of the month being generated.` };
   }
   const fixed = fixedCalls(ctx, input, scope, []);
-  const model = buildModel(ctx, fixed, scope, { forceCover: [{ date, slotId }] });
+  const model = buildModel(ctx, fixed, scope, { forceCover: [{ date, slotId }], seed: input.options?.seed });
   const u = model.uncovered.find((x) => x.date === date && x.slotId === slotId);
   const candidates = model.xs.filter((x) => !x.fixed && x.date === date && x.slotId === slotId);
   if (!u || candidates.length === 0) {
