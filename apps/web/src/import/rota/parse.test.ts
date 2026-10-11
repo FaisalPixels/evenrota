@@ -581,4 +581,64 @@ describe('parseRotaGrid', () => {
       expect(spillSummary(result)).toBe('9 rows outside 2026-04 were ignored (2026-03: 1, 2026-05: 8).');
     });
   });
+
+  it('tolerates one blank row inside the Units table and ends it at two', () => {
+    const grid: Grid = [
+      ['Date', 'Day', 'Consultant'],
+      ['2026-04-13', 'Mon', 'Oakes'],
+      ['Units', 'Consultant', 'Senior', 'Junior'],
+      ['Unit A', 'Oakes', 'Perez', 'Quinn'],
+      [EMPTY, EMPTY, EMPTY, EMPTY], // one blank row inside the table
+      [EMPTY, 'Rios', EMPTY, 'Vale'], // a continuation row after the blank
+      ['Unit B', 'Ness', EMPTY, 'Wale'],
+      [EMPTY, EMPTY, EMPTY, EMPTY], // first blank after the table
+      [EMPTY, EMPTY, EMPTY, EMPTY], // second: the table ends
+      ['Stray Text', 'Not A Person', EMPTY, EMPTY],
+    ];
+    const units = parseRotaGrid(grid).units;
+    expect(units.map((u) => [u.unit, u.consultant])).toEqual([
+      ['Unit A', 'Oakes'],
+      ['Unit B', 'Ness'],
+    ]);
+    expect(units[0]!.juniors).toEqual(['Quinn', 'Vale']);
+    expect(units.some((u) => u.consultant === 'Not A Person')).toBe(false);
+  });
+
+  it('reads every senior and junior column, not just the first', () => {
+    const grid: Grid = [
+      ['Date', 'Day', 'Consultant'],
+      ['2026-04-13', 'Mon', 'Oakes'],
+      ['Units', 'Consultant', 'Senior', 'Junior', 'Jonior ER'],
+      ['Unit A', 'Oakes', 'Perez', 'Quinn', 'Vale'],
+      ['Unit B', 'Rios', 'Tess', 'Wale', 'Yuri'],
+    ];
+    const units = parseRotaGrid(grid).units;
+    expect(units[0]).toMatchObject({ seniors: ['Perez'], juniors: ['Quinn', 'Vale'] });
+    expect(units[1]).toMatchObject({ seniors: ['Tess'], juniors: ['Wale', 'Yuri'] });
+  });
+
+  it('ends the Units table at the signatures label and the export footer', () => {
+    const labelled: Grid = [
+      ['Date', 'Day', 'Consultant'],
+      ['2026-04-13', 'Mon', 'Oakes'],
+      ['Units', 'Consultant', 'Junior'],
+      ['Unit A', 'Oakes', 'Quinn'],
+      [EMPTY, EMPTY, EMPTY], // one blank row: tolerated, so the stop must be explicit
+      [SIGNATURES_LABEL, EMPTY, EMPTY],
+      ['A. B. Sample', 'Chairman', EMPTY],
+      [EMPTY, EMPTY, EMPTY],
+      ['Exported from Evenrota. Changes made here are not seen by the app.', EMPTY, EMPTY],
+    ];
+    expect(parseRotaGrid(labelled).units.map((u) => u.unit)).toEqual(['Unit A']);
+
+    const footerOnly: Grid = [
+      ['Date', 'Day', 'Consultant'],
+      ['2026-04-13', 'Mon', 'Oakes'],
+      ['Units', 'Consultant', 'Junior'],
+      ['Unit A', 'Oakes', 'Quinn'],
+      [EMPTY, EMPTY, EMPTY], // one blank row before the footer
+      ['Exported from Evenrota. Changes made here are not seen by the app.', EMPTY, EMPTY],
+    ];
+    expect(parseRotaGrid(footerOnly).units.map((u) => u.unit)).toEqual(['Unit A']);
+  });
 });

@@ -285,13 +285,15 @@ export interface UnitsGrade {
   isResident: boolean;
 }
 
-/** Which grid column plays which role in a Units table. */
+/** Which grid columns play which role in a Units table. */
 interface UnitsColumns {
   unitCol: number;
   consultantCol: number;
   assistantCol: number;
-  seniorCol: number;
-  juniorCol: number;
+  /** Every column of resident Seniors, in column order (206i). */
+  seniorCols: number[];
+  /** Every column of resident Juniors, in column order (206i). */
+  juniorCols: number[];
 }
 
 /**
@@ -304,8 +306,8 @@ interface UnitsColumns {
 function classifyUnitsColumns(header: string[], unitCol: number, grades?: readonly UnitsGrade[]): Omit<UnitsColumns, 'unitCol'> {
   let consultantCol = -1;
   let assistantCol = -1;
-  let seniorCol = -1;
-  let juniorCol = -1;
+  const seniorCols: number[] = [];
+  const juniorCols: number[] = [];
   header.forEach((cell, col) => {
     const text = cell.trim();
     if (col === unitCol || text === '') return;
@@ -316,16 +318,16 @@ function classifyUnitsColumns(header: string[], unitCol: number, grades?: readon
       if (!grade.isResident) {
         if (consultantCol === -1) consultantCol = col;
         else if (assistantCol === -1) assistantCol = col;
-      } else if (seniorCol === -1 && /senior/i.test(grade.name)) seniorCol = col;
-      else if (juniorCol === -1) juniorCol = col;
+      } else if (/senior/i.test(grade.name)) seniorCols.push(col);
+      else juniorCols.push(col);
       return;
     }
     if (assistantCol === -1 && /assi|a\.?\s?consultant|specialist/i.test(text)) assistantCol = col;
     else if (consultantCol === -1 && /^consultant$/i.test(text)) consultantCol = col;
-    else if (seniorCol === -1 && /senior/i.test(text)) seniorCol = col;
-    else if (juniorCol === -1 && /jun|jon/i.test(text)) juniorCol = col;
+    else if (/senior/i.test(text)) seniorCols.push(col);
+    else if (/jun|jon/i.test(text)) juniorCols.push(col);
   });
-  return { consultantCol, assistantCol, seniorCol, juniorCol };
+  return { consultantCol, assistantCol, seniorCols, juniorCols };
 }
 
 const nonBlankCount = (row: string[]): number => row.filter((cell) => cell.trim() !== '').length;
@@ -379,22 +381,45 @@ function readPeopleCell(cell: string, notes: string[]): string[] {
     .filter((token) => parseDateCell(token, []) === null && looksLikeName(token));
 }
 
-function readUnits(grid: string[][], headerRow: number, columns: UnitsColumns): ParsedRota['units'] {
-  const { unitCol, consultantCol, assistantCol, seniorCol, juniorCol } = columns;
+function readUnits(grid: string[][], headerRow: number, columns: UnitsColumns): { units: ParsedRota['units']; endRow: number } {
+  const { unitCol, consultantCol, assistantCol, seniorCols, juniorCols } = columns;
   const units: ParsedRota['units'] = [];
+  let blanks = 0;
+  let endRow = headerRow;
   for (let r = headerRow + 1; r < grid.length; r++) {
     const row = grid[r]!;
+    endRow = r;
+    // Our own export follows the table with its signature block or the
+    // export-only footer: neither row belongs to the table, so with a
+    // tolerated blank row between, both end it explicitly.
+    if (row.some((cell) => cell.trim().toLowerCase() === SIGNATURES_LABEL.toLowerCase()) || /^exported from/i.test(row.join(' ').trim())) break;
     const unitName = (row[unitCol] ?? '').trim();
+    if (row.every((cell) => !cell.trim())) {
+      // One blank row inside the table is tolerated; two end it (206i).
+      if (units.length === 0) continue;
+      blanks += 1;
+      if (blanks >= 2) break;
+      // A single blank row counts as inside only when a table-shaped row —
+      // one holding a consultant or a resident — follows it. Trailing prose
+      // (a signature block without the label, the export footer) does not.
+      const peopleCols = [consultantCol, assistantCol, ...seniorCols, ...juniorCols];
+      const nextNonBlank = grid.slice(r + 1).find((candidate) => candidate.some((cell) => cell.trim() !== ''));
+      const tableShaped =
+        !!nextNonBlank && peopleCols.some((col) => col >= 0 && (nextNonBlank[col] ?? '').trim() !== '');
+      if (!tableShaped) break;
+      continue;
+    }
+    blanks = 0;
     if (!unitName && units.length === 0) continue;
-    if (!unitName && row.every((cell) => !cell.trim())) break;
     const notes: string[] = [];
     const consultantCell = consultantCol >= 0 ? cleanName((row[consultantCol] ?? '').trim()) || undefined : undefined;
     const consultant = consultantCell && looksLikeName(consultantCell) ? consultantCell : undefined;
     const rowEntry: UnitRow = {
       consultant,
       assistant: assistantCol >= 0 ? readPeopleCell(row[assistantCol] ?? '', notes) : [],
-      seniors: seniorCol >= 0 ? readPeopleCell(row[seniorCol] ?? '', notes) : [],
-      juniors: juniorCol >= 0 ? readPeopleCell(row[juniorCol] ?? '', notes) : [],
+      // Every senior and junior column is read, not just the first (206i).
+      seniors: seniorCols.flatMap((col) => readPeopleCell(row[col] ?? '', notes)),
+      juniors: juniorCols.flatMap((col) => readPeopleCell(row[col] ?? '', notes)),
     };
     const last = units[units.length - 1];
     if (!unitName && last) {
@@ -419,7 +444,7 @@ function readUnits(grid: string[][], headerRow: number, columns: UnitsColumns): 
       });
     }
   }
-  return units;
+  return { units, endRow };
 }
 
 function isAllCapsText(line: string): boolean {
@@ -601,9 +626,10 @@ export function parseRotaGrid(
     if (contactBlock.row >= 0) contacts = readContacts(grid, contactBlock.row, contactBlock.pairs);
 
     if (unitsHeader) {
-      units = readUnits(grid, unitsHeader.row, unitsHeader.columns);
+      const read = readUnits(grid, unitsHeader.row, unitsHeader.columns);
+      units = read.units;
       belowTables = grid
-        .slice(unitsHeader.row + units.length + 1)
+        .slice(read.endRow + 1)
         .flatMap((row) => row.filter((cell) => cell.trim()));
     } else if (grid.some((row) => row.some((cell) => UNITS_LABEL.test(cell)))) {
       // The label promised a table the reader could not use: say so, never
