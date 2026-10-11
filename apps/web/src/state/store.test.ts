@@ -77,6 +77,9 @@ describe('the app store', () => {
       await vi.advanceTimersByTimeAsync(500);
       expect(useAppStore.getState().status).toBe('ready');
       expect(useAppStore.getState().saveError).toBeTruthy();
+      // "Saving…" does not outlive the failed save (plan 206y step 3): the
+      // header must not claim a save is still coming.
+      expect(useAppStore.getState().pendingSave).toBe(false);
     } finally {
       spy.mockRestore();
       vi.useRealTimers();
