@@ -463,3 +463,17 @@ Entries 22–26 are the owner questions of brief §3.3, asked together on 2026-1
 
   Tests: the plan's three "Unit New" spellings make one Unit; "Unit 1"/"Unit 2" stay two; "وحدة ١"/"وحدة ۱" make one and "وحدة ٢" stays separate; "UNIT  old" matches the existing "Unit Old"; and the 206w pinned test is replaced.
 - **Affected plans:** 206x (resumed), 206 (the Apple parity goldens follow), 207 (rota-import Unit matching, to decide there).
+
+## 49. Rota import reading rules fixed after the 2026-10-11 review (planner record, from plan 206i)
+
+- **Date:** 2026-10-11
+- The review found nine defects in the rota import and export; the fixes are recorded here where they settle a reading rule the app now guarantees.
+- **Marker cells (finding 1).** A cell under a Slot column is read as **empty**, never as a Doctor, when — after `cleanName` and `asciiDigits` — it is:
+  - empty, or only punctuation or dashes (`-`, `–`, `—`, `/`, `?`, `.`, `x`, `X`);
+  - one of `off`, `n/a`, `na`, `nil`, `none`, `tbd`, `tba`, `vacant`, `empty`, `leave`, `holiday`, `standby` (case-insensitive), or the Arabic **"لا يوجد"**;
+  - fewer than two letters (`\p{L}`), which covers digit runs in either Arabic digit family.
+  Every such cell is counted in one warning per file, naming up to five distinct tokens. A cell that is neither a marker nor a name (a stray note) is kept for review and flagged with the Check badge — nothing is silently dropped.
+- **Units header (finding 2).** The Units table is found in either of two ways: the plan 007 shape (a "Unit(s)" column with "Consultant" after it) or — new — the **"Units distribution" label in any column**, whose next non-blank row is the header *whatever its words*. The header's columns are mapped to roles by `nameKey` against the importing department's Grade names first (non-resident Grades take the consultant role, the second one the assistant role; resident Grades take the senior/junior roles), falling back to plan 007's regex vocabulary. A label with no readable header after it warns: "A Units table was found but its columns could not be matched; Units and Attachments were not imported." Our own Excel export therefore round-trips whatever the department calls its Units ("Team") and its consultant Grade ("Attending").
+- **Two-month sheets (finding 4).** When every row outside a sheet's majority month falls in **one other month with at least seven dated rows**, that minority month is split into a second parsed month that goes through the same per-month review and duplicate-month check. Anything less stays spill, and the spill warning now names the months and counts ("3 rows outside 2026-04 were ignored (2026-05: 3).").
+- **Note for the owner (not changed by 206i):** fairness `balanceGaps` reports **1-vs-0 across a two-Slot group as even**, because a group only counts as uneven when a Slot is *more than 0.5 from the mean* (`apps/web/src/features/fairness/bands.ts`, the `uneven` line). A doctor with one Junior Ward Call and no Junior ER Call therefore shows no balance gap. Plan 013 is the reference for any change; 206i leaves it as designed.
+- **Affected plans:** 206i (implemented), 207 (rota-import Unit matching still to decide, §46), the Apple parity plans (207+) inherit the same reading rules through the core.
