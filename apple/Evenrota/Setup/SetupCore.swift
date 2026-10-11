@@ -350,8 +350,17 @@ nonisolated enum DoctorFormError: String, Error, Equatable, Sendable {
     case nameRequired, gradeRequired
 }
 
-nonisolated enum SlotFormError: String, Error, Equatable, Sendable {
-    case nameRequired, nameTaken, gradesRequired, hours, times
+/// Which Call Hours groups a refused Slot form misfilled.
+nonisolated struct SlotFormGroups: Decodable, Equatable, Sendable {
+    var weekday = false
+    var weekend = false
+    var holiday = false
+}
+
+nonisolated enum SlotFormError: Error, Equatable, Sendable {
+    case nameRequired, nameTaken, gradesRequired
+    case hours(SlotFormGroups)
+    case times(SlotFormGroups)
 }
 
 /// The setup operations, through the core.
@@ -497,7 +506,8 @@ final class SetupCore {
 
     /// The Slot form's save, as SlotsStep and SlotForm do it: slotFromForm,
     /// then the upsert with the Slot it returned, byte for byte. A new Slot
-    /// peeks one id; a re-edit peeks none.
+    /// peeks one id; a re-edit peeks none. A refusal carries which groups it
+    /// misfilled, as the web form's badHours and badTimes do.
     func saveSlot(_ state: Data, _ dept: String, slotId: String?, form: SlotFormFields) async throws -> Result<Data, SlotFormError> {
         let result = try await call(.slotFromForm, [
             ("state", .raw(state)), ("departmentId", .string(dept)),
@@ -506,7 +516,17 @@ final class SetupCore {
         guard let ok = try JSONText.member("ok", of: result), ok == Data("true".utf8),
               let slot = try JSONText.member("slot", of: result) else {
             let error = try JSONText.member("error", of: result).flatMap { try? JSONDecoder().decode(String.self, from: $0) }
-            return .failure(SlotFormError(rawValue: error ?? "") ?? .nameRequired)
+            switch error {
+            case "nameTaken": return .failure(.nameTaken)
+            case "gradesRequired": return .failure(.gradesRequired)
+            case "hours":
+                let bad = try JSONText.member("badHours", of: result).flatMap { try? JSONDecoder().decode(SlotFormGroups.self, from: $0) }
+                return .failure(.hours(bad ?? SlotFormGroups()))
+            case "times":
+                let bad = try JSONText.member("badTimes", of: result).flatMap { try? JSONDecoder().decode(SlotFormGroups.self, from: $0) }
+                return .failure(.times(bad ?? SlotFormGroups()))
+            default: return .failure(.nameRequired)
+            }
         }
         return .success(try await recordOp(.upsertSlot, state, dept, .object([("slot", .raw(slot))])))
     }
@@ -538,14 +558,14 @@ final class SetupCore {
     }
 
     /// A Grade's monthly limit, or nil to clear it.
-    func setRuleGradeLimit(_ state: Data, _ dept: String, rule: String, gradeId: String, value: Int?) async throws -> Data {
-        let json: JSONInput = value.map { .int($0) } ?? .null
+    func setRuleGradeLimit(_ state: Data, _ dept: String, rule: String, gradeId: String, value: Double?) async throws -> Data {
+        let json: JSONInput = value.map(SetupNumber.json) ?? .null
         return try await recordOp(.setRuleGradeLimit, state, dept, .object([("rule", .string(rule)), ("gradeId", .string(gradeId)), ("value", json)]))
     }
 
     /// A Training Level's monthly Call limit, or nil to clear it.
-    func setTrainingLevelLimit(_ state: Data, _ dept: String, key: String, value: Int?) async throws -> Data {
-        let json: JSONInput = value.map { .int($0) } ?? .null
+    func setTrainingLevelLimit(_ state: Data, _ dept: String, key: String, value: Double?) async throws -> Data {
+        let json: JSONInput = value.map(SetupNumber.json) ?? .null
         return try await recordOp(.setTrainingLevelLimit, state, dept, .object([("key", .string(key)), ("value", json)]))
     }
 
@@ -602,15 +622,15 @@ final class SetupCore {
     }
 
     /// A Call Hours group's end time, from the web's own arithmetic.
-    func callHoursEnd(start: String, hours: Int) async throws -> (time: String, nextDay: Bool) {
+    func callHoursEnd(start: String, hours: Double) async throws -> (time: String, nextDay: Bool) {
         struct End: Decodable { let time: String; let nextDay: Bool }
-        let end = try decode(End.self, try await call(.callHoursEnd, [("start", .string(start)), ("hours", .int(hours))]))
+        let end = try decode(End.self, try await call(.callHoursEnd, [("start", .string(start)), ("hours", SetupNumber.json(hours))]))
         return (end.time, end.nextDay)
     }
 
     /// Whether the Call ends after midnight, creating a Post-call Day.
-    func createsPostCallDay(start: String, hours: Int) async throws -> Bool {
-        try decode(Bool.self, try await call(.createsPostCallDay, [("start", .string(start)), ("hours", .int(hours))]))
+    func createsPostCallDay(start: String, hours: Double) async throws -> Bool {
+        try decode(Bool.self, try await call(.createsPostCallDay, [("start", .string(start)), ("hours", SetupNumber.json(hours))]))
     }
 
     /// The seventeen configurable rules.

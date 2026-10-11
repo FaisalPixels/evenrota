@@ -155,13 +155,13 @@ final class SetupCoreTests: XCTestCase {
         try await refusal(fields("No Grades", []), .gradesRequired, #line)
         var noHours = fields("No Hours", ["senior"])
         noHours.weekdayHours = .init(start: "07:00", hours: "0")
-        try await refusal(noHours, .hours, #line)
+        try await refusal(noHours, .hours(SlotFormGroups(weekday: true)), #line)
         var badTime = fields("Bad Time", ["senior"])
         badTime.weekdayHours = .init(start: "25:00", hours: "12")
-        try await refusal(badTime, .times, #line)
+        try await refusal(badTime, .times(SlotFormGroups(weekday: true)), #line)
         var shortTime = fields("Short Time", ["senior"])
         shortTime.weekdayHours = .init(start: "9:5", hours: "12")
-        try await refusal(shortTime, .times, #line)
+        try await refusal(shortTime, .times(SlotFormGroups(weekday: true)), #line)
         XCTAssertEqual(state, before, "every refusal leaves the state alone")
     }
 

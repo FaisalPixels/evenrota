@@ -1,3006 +1,4782 @@
 {
-  "sourceLanguage" : "en",
-  "strings" : {
-    "appName" : {
-      "comment" : "The product name (DECISIONS §22), shown as the brand on every screen.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Evenrota"
+  "sourceLanguage": "en",
+  "strings": {
+    "appName": {
+      "comment": "The product name (DECISIONS §22), shown as the brand on every screen.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Evenrota"
           }
         }
       }
     },
-    "backupExport" : {
-      "comment" : "Settings: button that saves a backup file to Files or another app.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Export backup"
+    "backupExport": {
+      "comment": "Settings: button that saves a backup file to Files or another app.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Export backup"
           }
         }
       }
     },
-    "backupExportFailed" : {
-      "comment" : "Settings: the backup was refused or could not be written (the web's settings.download.failed).",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No backup file was created. If your data is still loading, wait a moment and try again."
+    "backupExportFailed": {
+      "comment": "Settings: the backup was refused or could not be written (the web's settings.download.failed).",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No backup file was created. If your data is still loading, wait a moment and try again."
           }
         }
       }
     },
-    "backupInvalid" : {
-      "comment" : "Import: the file is not a backup. Argument: the product name (the web's backup.invalid).",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "This file is not an %@ backup."
+    "backupInvalid": {
+      "comment": "Import: the file is not a backup. Argument: the product name (the web's backup.invalid).",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This file is not an %@ backup."
           }
         }
       }
     },
-    "backupLast" : {
-      "comment" : "When the last backup was taken; the argument is a date and time (the web's backup.last).",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Last backup: %@"
+    "backupLast": {
+      "comment": "When the last backup was taken; the argument is a date and time (the web's backup.last).",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Last backup: %@"
           }
         }
       }
     },
-    "backupNone" : {
-      "comment" : "The web's backup.none.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No backup taken yet"
+    "backupNone": {
+      "comment": "The web's backup.none.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No backup taken yet"
           }
         }
       }
     },
-    "backupRestore" : {
-      "comment" : "Settings: button that opens a backup file to restore.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Restore from backup…"
+    "backupRestore": {
+      "comment": "Settings: button that opens a backup file to restore.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Restore from backup…"
           }
         }
       }
     },
-    "backupTooNew" : {
-      "comment" : "Import: the backup is from a newer schema; nothing is restored. Arguments: product name, the backup's version, this app's version.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "This backup was saved by a newer version of %1$@ (version %2$lld; this app understands up to version %3$lld). Update the app, then restore it."
+    "backupTooNew": {
+      "comment": "Import: the backup is from a newer schema; nothing is restored. Arguments: product name, the backup's version, this app's version.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This backup was saved by a newer version of %1$@ (version %2$lld; this app understands up to version %3$lld). Update the app, then restore it."
           }
         }
       }
     },
-    "backupsHeading" : {
-      "comment" : "Settings: heading of the backup card (the web's settings.backup.heading).",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Backups"
+    "backupsHeading": {
+      "comment": "Settings: heading of the backup card (the web's settings.backup.heading).",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Backups"
           }
         }
       }
     },
-    "comingLater" : {
-      "comment" : "Shown under every placeholder section.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "This section arrives in a later update."
+    "comingLater": {
+      "comment": "Shown under every placeholder section.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This section arrives in a later update."
           }
         }
       }
     },
-    "conflictKeepCopy" : {
-      "comment" : "Under the conflict message (the web's state.otherTab.keepCopy, for windows).",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Changes made in this window since then were not saved. To keep them, save this window’s copy as a backup before reloading; you can restore it from Settings."
+    "conflictKeepCopy": {
+      "comment": "Under the conflict message (the web's state.otherTab.keepCopy, for windows).",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Changes made in this window since then were not saved. To keep them, save this window’s copy as a backup before reloading; you can restore it from Settings."
           }
         }
       }
     },
-    "conflictMessage" : {
-      "comment" : "Another window saved first; this window is blocked (the web's state.otherTab, for windows).",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "This Rota was changed in another window. Reload to see the latest version."
+    "conflictMessage": {
+      "comment": "Another window saved first; this window is blocked (the web's state.otherTab, for windows).",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This Rota was changed in another window. Reload to see the latest version."
           }
         }
       }
     },
-    "conflictSaveCopy" : {
-      "comment" : "Button: exports the blocked window's own copy (the web's state.otherTab.download).",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Save this window’s copy as a backup"
+    "conflictSaveCopy": {
+      "comment": "Button: exports the blocked window's own copy (the web's state.otherTab.download).",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save this window’s copy as a backup"
           }
         }
       }
     },
-    "dash" : {
-      "comment" : "An empty table cell or value (the web's —).",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "—"
+    "dash": {
+      "comment": "An empty table cell or value (the web's —).",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "—"
           }
         }
       }
     },
-    "dateListAdd" : {
-      "comment" : "dateList.add",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Add"
+    "dateListAdd": {
+      "comment": "dateList.add",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add"
           }
         }
       }
     },
-    "dateListRemove" : {
-      "comment" : "dateList.remove",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Remove"
+    "dateListRemove": {
+      "comment": "dateList.remove",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove"
           }
         }
       }
     },
-    "dateListRemoveLabel" : {
-      "comment" : "VoiceOver label of a date's Remove button; the argument is the date.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Remove %@"
+    "dateListRemoveLabel": {
+      "comment": "VoiceOver label of a date's Remove button; the argument is the date.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove %@"
           }
         }
       }
     },
-    "debugCloseWindow" : {
-      "comment" : "Debug builds only: closes this window (the iPad two-window UI test).",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Close this window"
+    "debugCloseWindow": {
+      "comment": "Debug builds only: closes this window (the iPad two-window UI test).",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Close this window"
           }
         }
       }
     },
-    "engineCheck" : {
-      "comment" : "Debug builds only: the engine self-test screen.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Engine check"
+    "engineCheck": {
+      "comment": "Debug builds only: the engine self-test screen.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Engine check"
           }
         }
       }
     },
-    "engineCheckCalls" : {
-      "comment" : "Debug builds only: the number of Calls generated.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Calls"
+    "engineCheckCalls": {
+      "comment": "Debug builds only: the number of Calls generated.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Calls"
           }
         }
       }
     },
-    "engineCheckFailed" : {
-      "comment" : "Debug builds only: status.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Failed"
+    "engineCheckFailed": {
+      "comment": "Debug builds only: status.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Failed"
           }
         }
       }
     },
-    "engineCheckGenerate" : {
-      "comment" : "Debug builds only: followed by a duration.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Generate took"
+    "engineCheckGenerate": {
+      "comment": "Debug builds only: followed by a duration.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Generate took"
           }
         }
       }
     },
-    "engineCheckIntro" : {
-      "comment" : "Debug builds only.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Solves a small invented Department in the hidden engine, with no network."
+    "engineCheckIntro": {
+      "comment": "Debug builds only.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Solves a small invented Department in the hidden engine, with no network."
           }
         }
       }
     },
-    "engineCheckNotRun" : {
-      "comment" : "Debug builds only: status.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Not run yet"
+    "engineCheckNotRun": {
+      "comment": "Debug builds only: status.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not run yet"
           }
         }
       }
     },
-    "engineCheckPassed" : {
-      "comment" : "Debug builds only: status.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Passed"
+    "engineCheckPassed": {
+      "comment": "Debug builds only: status.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Passed"
           }
         }
       }
     },
-    "engineCheckRun" : {
-      "comment" : "Debug builds only: button.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Run the engine check"
+    "engineCheckRun": {
+      "comment": "Debug builds only: button.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Run the engine check"
           }
         }
       }
     },
-    "engineCheckRunning" : {
-      "comment" : "Debug builds only: status.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Running…"
+    "engineCheckRunning": {
+      "comment": "Debug builds only: status.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Running…"
           }
         }
       }
     },
-    "engineCheckStatus" : {
-      "comment" : "Debug builds only.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Status"
+    "engineCheckStatus": {
+      "comment": "Debug builds only.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Status"
           }
         }
       }
     },
-    "engineCheckWarmup" : {
-      "comment" : "Debug builds only: followed by a duration.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Engine ready in"
+    "engineCheckWarmup": {
+      "comment": "Debug builds only: followed by a duration.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Engine ready in"
           }
         }
       }
     },
-    "homeNewDepartmentCreate" : {
-      "comment" : "Creates the department (home.newDepartment.create).",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Create department"
+    "homeNewDepartmentCreate": {
+      "comment": "Creates the department (home.newDepartment.create).",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Create department"
           }
         }
       }
     },
-    "homeNewDepartmentHeading" : {
-      "comment" : "Home/Setup: the new-department form (home.newDepartment.heading).",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "New department"
+    "homeNewDepartmentHeading": {
+      "comment": "Home/Setup: the new-department form (home.newDepartment.heading).",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "New department"
           }
         }
       }
     },
-    "homeNewDepartmentHint" : {
-      "comment" : "Home/Setup: under the new-department heading (design.home.newHint).",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Start from a Preset. You can change every value later."
+    "homeNewDepartmentHint": {
+      "comment": "Home/Setup: under the new-department heading (design.home.newHint).",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Start from a Preset. You can change every value later."
           }
         }
       }
     },
-    "homeNewDepartmentName" : {
-      "comment" : "The new department's name field (home.newDepartment.name).",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Name"
+    "homeNewDepartmentName": {
+      "comment": "The new department's name field (home.newDepartment.name).",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Name"
           }
         }
       }
     },
-    "homeNewDepartmentPreset" : {
-      "comment" : "The new department's Preset picker (home.newDepartment.preset).",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Preset"
+    "homeNewDepartmentPreset": {
+      "comment": "The new department's Preset picker (home.newDepartment.preset).",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Preset"
           }
         }
       }
     },
-    "homeTrySample" : {
-      "comment" : "Adds the invented sample department (home.trySample).",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Try a sample department"
+    "homeTrySample": {
+      "comment": "Adds the invented sample department (home.trySample).",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Try a sample department"
           }
         }
       }
     },
-    "importDoctorsBack" : {
-      "comment" : "importDoctors.back",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Back"
+    "importDoctorsBack": {
+      "comment": "importDoctors.back",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Back"
           }
         }
       }
     },
-    "importDoctorsButton" : {
-      "comment" : "importDoctors.button",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Import doctors"
+    "importDoctorsButton": {
+      "comment": "importDoctors.button",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Import doctors"
           }
         }
       }
     },
-    "importDoctorsCancel" : {
-      "comment" : "importDoctors.cancel",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cancel"
+    "importDoctorsCancel": {
+      "comment": "importDoctors.cancel",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cancel"
           }
         }
       }
     },
-    "importDoctorsCheck" : {
-      "comment" : "importDoctors.check",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Check"
+    "importDoctorsCheck": {
+      "comment": "importDoctors.check",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check"
           }
         }
       }
     },
-    "importDoctorsClose" : {
-      "comment" : "importDoctors.close",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Close"
+    "importDoctorsClose": {
+      "comment": "importDoctors.close",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Close"
           }
         }
       }
     },
-    "importDoctorsColProblems" : {
-      "comment" : "importDoctors.col.problems",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Problems"
+    "importDoctorsColProblems": {
+      "comment": "importDoctors.col.problems",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Problems"
           }
         }
       }
     },
-    "importDoctorsColUnit" : {
-      "comment" : "importDoctors.col.unit",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Unit"
+    "importDoctorsColUnit": {
+      "comment": "importDoctors.col.unit",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unit"
           }
         }
       }
     },
-    "importDoctorsColumnGrade" : {
-      "comment" : "importDoctors.column.grade",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Grade"
+    "importDoctorsColumnGrade": {
+      "comment": "importDoctors.column.grade",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Grade"
           }
         }
       }
     },
-    "importDoctorsColumnLevel" : {
-      "comment" : "importDoctors.column.level",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Training Level"
+    "importDoctorsColumnLevel": {
+      "comment": "importDoctors.column.level",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Training Level"
           }
         }
       }
     },
-    "importDoctorsColumnN" : {
-      "comment" : "importDoctors.column.n",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Column %lld"
+    "importDoctorsColumnN": {
+      "comment": "importDoctors.column.n",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Column %lld"
           }
         }
       }
     },
-    "importDoctorsColumnName" : {
-      "comment" : "importDoctors.column.name",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Name"
+    "importDoctorsColumnName": {
+      "comment": "importDoctors.column.name",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Name"
           }
         }
       }
     },
-    "importDoctorsColumnNone" : {
-      "comment" : "importDoctors.column.none",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "— not read —"
+    "importDoctorsColumnNone": {
+      "comment": "importDoctors.column.none",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "— not read —"
           }
         }
       }
     },
-    "importDoctorsColumnPhone" : {
-      "comment" : "importDoctors.column.phone",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Phone"
+    "importDoctorsColumnPhone": {
+      "comment": "importDoctors.column.phone",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Phone"
           }
         }
       }
     },
-    "importDoctorsColumnUnit" : {
-      "comment" : "importDoctors.column.unit",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Unit"
+    "importDoctorsColumnUnit": {
+      "comment": "importDoctors.column.unit",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unit"
           }
         }
       }
     },
-    "importDoctorsColumnsHint" : {
-      "comment" : "importDoctors.columnsHint",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Confirm which column holds what. Only the columns you pick are read."
+    "importDoctorsColumnsHint": {
+      "comment": "importDoctors.columnsHint",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Confirm which column holds what. Only the columns you pick are read."
           }
         }
       }
     },
-    "importDoctorsConfirm" : {
-      "comment" : "importDoctors.confirm",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Import"
+    "importDoctorsConfirm": {
+      "comment": "importDoctors.confirm",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Import"
           }
         }
       }
     },
-    "importDoctorsContinue" : {
-      "comment" : "importDoctors.continue",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Continue"
+    "importDoctorsContinue": {
+      "comment": "importDoctors.continue",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Continue"
           }
         }
       }
     },
-    "importDoctorsDone" : {
-      "comment" : "importDoctors.done",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld doctors added."
+    "importDoctorsDone": {
+      "comment": "importDoctors.done",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld doctors added."
           }
         }
       }
     },
-    "importDoctorsFile" : {
-      "comment" : "importDoctors.file",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Or upload a file"
+    "importDoctorsFile": {
+      "comment": "importDoctors.file",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Or upload a file"
           }
         }
       }
     },
-    "importDoctorsFileError" : {
-      "comment" : "A picked file could not be read (the web's importRota.fileError).",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ could not be read."
+    "importDoctorsFileError": {
+      "comment": "A picked file could not be read (the web's importRota.fileError).",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ could not be read."
           }
         }
       }
     },
-    "importDoctorsFileLoaded" : {
-      "comment" : "importDoctors.fileLoaded",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Loaded %@."
+    "importDoctorsFileLoaded": {
+      "comment": "importDoctors.fileLoaded",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Loaded %@."
           }
         }
       }
     },
-    "importDoctorsGradeNone" : {
-      "comment" : "importDoctors.grade.none",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "— choose a Grade —"
+    "importDoctorsGradeNone": {
+      "comment": "importDoctors.grade.none",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "— choose a Grade —"
           }
         }
       }
     },
-    "importDoctorsGradeOf" : {
-      "comment" : "importDoctors.gradeOf",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Grade for %@"
+    "importDoctorsGradeOf": {
+      "comment": "importDoctors.gradeOf",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Grade for %@"
           }
         }
       }
     },
-    "importDoctorsHeaderRow" : {
-      "comment" : "importDoctors.headerRow",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "First row is a header"
+    "importDoctorsHeaderRow": {
+      "comment": "importDoctors.headerRow",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "First row is a header"
           }
         }
       }
     },
-    "importDoctorsHeading" : {
-      "comment" : "importDoctors.heading",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Import doctors"
+    "importDoctorsHeading": {
+      "comment": "importDoctors.heading",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Import doctors"
           }
         }
       }
     },
-    "importDoctorsInclude" : {
-      "comment" : "importDoctors.include",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Add %@"
+    "importDoctorsInclude": {
+      "comment": "importDoctors.include",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add %@"
           }
         }
       }
     },
-    "importDoctorsLevelOf" : {
-      "comment" : "importDoctors.levelOf",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Training Level for %@"
+    "importDoctorsLevelOf": {
+      "comment": "importDoctors.levelOf",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Training Level for %@"
           }
         }
       }
     },
-    "importDoctorsPaste" : {
-      "comment" : "importDoctors.paste",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Paste from a spreadsheet"
+    "importDoctorsPaste": {
+      "comment": "importDoctors.paste",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Paste from a spreadsheet"
           }
         }
       }
     },
-    "importDoctorsPasteHint" : {
-      "comment" : "importDoctors.paste.hint",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Copy the cells, including the header row, and paste here."
+    "importDoctorsPasteHint": {
+      "comment": "importDoctors.paste.hint",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copy the cells, including the header row, and paste here."
           }
         }
       }
     },
-    "importDoctorsPhoneOf" : {
-      "comment" : "importDoctors.phoneOf",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Phone for %@"
+    "importDoctorsPhoneOf": {
+      "comment": "importDoctors.phoneOf",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Phone for %@"
           }
         }
       }
     },
-    "importDoctorsProblemNoGrade" : {
-      "comment" : "importDoctors.problem.noGrade (the core's buildRows writes the same words).",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No Grade recognised"
+    "importDoctorsProblemNoGrade": {
+      "comment": "importDoctors.problem.noGrade (the core's buildRows writes the same words).",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No Grade recognised"
           }
         }
       }
     },
-    "importDoctorsSheet" : {
-      "comment" : "importDoctors.sheet",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sheet"
+    "importDoctorsSheet": {
+      "comment": "importDoctors.sheet",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sheet"
           }
         }
       }
     },
-    "importDoctorsSheetN" : {
-      "comment" : "importDoctors.sheet.n",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sheet %lld"
+    "importDoctorsSheetN": {
+      "comment": "importDoctors.sheet.n",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sheet %lld"
           }
         }
       }
     },
-    "importDoctorsSummary" : {
-      "comment" : "importDoctors.summary",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$lld doctors will be added, %2$lld new Units."
+    "importDoctorsSummary": {
+      "comment": "importDoctors.summary",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$lld doctors will be added, %2$lld new Units."
           }
         }
       }
     },
-    "importDoctorsUnitNew" : {
-      "comment" : "importDoctors.unit.new",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "New Unit: %@"
+    "importDoctorsUnitNew": {
+      "comment": "importDoctors.unit.new",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "New Unit: %@"
           }
         }
       }
     },
-    "importDoctorsUnitNone" : {
-      "comment" : "importDoctors.unit.none",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No Unit"
+    "importDoctorsUnitNone": {
+      "comment": "importDoctors.unit.none",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No Unit"
           }
         }
       }
     },
-    "importDoctorsUnitOf" : {
-      "comment" : "importDoctors.unitOf",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Unit for %@"
+    "importDoctorsUnitOf": {
+      "comment": "importDoctors.unitOf",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unit for %@"
           }
         }
       }
     },
-    "loadFailed" : {
-      "comment" : "The saved document could not be read; the argument is the reason (the web's state.loadFailed).",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Could not load your saved data: %@"
+    "loadFailed": {
+      "comment": "The saved document could not be read; the argument is the reason (the web's state.loadFailed).",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Could not load your saved data: %@"
           }
         }
       }
     },
-    "monthApril" : {
-      "comment" : "month.april",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "April"
+    "monthApril": {
+      "comment": "month.april",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "April"
           }
         }
       }
     },
-    "monthAugust" : {
-      "comment" : "month.august",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "August"
+    "monthAugust": {
+      "comment": "month.august",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "August"
           }
         }
       }
     },
-    "monthDecember" : {
-      "comment" : "month.december",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "December"
+    "monthDecember": {
+      "comment": "month.december",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "December"
           }
         }
       }
     },
-    "monthFebruary" : {
-      "comment" : "month.february",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "February"
+    "monthFebruary": {
+      "comment": "month.february",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "February"
           }
         }
       }
     },
-    "monthJanuary" : {
-      "comment" : "month.january",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "January"
+    "monthJanuary": {
+      "comment": "month.january",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "January"
           }
         }
       }
     },
-    "monthJuly" : {
-      "comment" : "month.july",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "July"
+    "monthJuly": {
+      "comment": "month.july",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "July"
           }
         }
       }
     },
-    "monthJune" : {
-      "comment" : "month.june",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "June"
+    "monthJune": {
+      "comment": "month.june",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "June"
           }
         }
       }
     },
-    "monthMarch" : {
-      "comment" : "month.march",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "March"
+    "monthMarch": {
+      "comment": "month.march",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "March"
           }
         }
       }
     },
-    "monthMay" : {
-      "comment" : "month.may",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "May"
+    "monthMay": {
+      "comment": "month.may",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "May"
           }
         }
       }
     },
-    "monthNovember" : {
-      "comment" : "month.november",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "November"
+    "monthNovember": {
+      "comment": "month.november",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "November"
           }
         }
       }
     },
-    "monthOctober" : {
-      "comment" : "month.october",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "October"
+    "monthOctober": {
+      "comment": "month.october",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "October"
           }
         }
       }
     },
-    "monthSeptember" : {
-      "comment" : "month.september",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "September"
+    "monthSeptember": {
+      "comment": "month.september",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "September"
           }
         }
       }
     },
-    "more" : {
-      "comment" : "iPhone tab bar: the tab that lists the sections without their own tab.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "More"
+    "more": {
+      "comment": "iPhone tab bar: the tab that lists the sections without their own tab.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "More"
           }
         }
       }
     },
-    "presetGeneric" : {
-      "comment" : "Preset name (preset.generic).",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Generic"
+    "presetGeneric": {
+      "comment": "Preset name (preset.generic).",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Generic"
           }
         }
       }
     },
-    "presetSaudiScfhs" : {
-      "comment" : "Preset name (preset.saudiScfhs).",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Saudi Arabia (SCFHS)"
+    "presetSaudiScfhs": {
+      "comment": "Preset name (preset.saudiScfhs).",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saudi Arabia (SCFHS)"
           }
         }
       }
     },
-    "reload" : {
-      "comment" : "Button: reloads the saved document into this window (the web's state.reload).",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Reload"
+    "reload": {
+      "comment": "Button: reloads the saved document into this window (the web's state.reload).",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reload"
           }
         }
       }
     },
-    "restoreBackupDepartments" : {
-      "comment" : "Restore confirmation: the departments the backup holds, by name.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "In the backup: %@."
+    "restoreBackupDepartments": {
+      "comment": "Restore confirmation: the departments the backup holds, by name.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In the backup: %@."
           }
         }
       }
     },
-    "restoreCancel" : {
-      "comment" : "Restore confirmation button (the web's settings.restore.cancel).",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cancel"
+    "restoreCancel": {
+      "comment": "Restore confirmation button (the web's settings.restore.cancel).",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cancel"
           }
         }
       }
     },
-    "restoreConfirm" : {
-      "comment" : "Restore confirmation button (the web's settings.restore.confirm).",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Restore"
+    "restoreConfirm": {
+      "comment": "Restore confirmation button (the web's settings.restore.confirm).",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Restore"
           }
         }
       }
     },
-    "restoreError" : {
-      "comment" : "Import failed; nothing was changed. The argument is the reason (the web's settings.restore.error).",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Could not restore this file: %@"
+    "restoreError": {
+      "comment": "Import failed; nothing was changed. The argument is the reason (the web's settings.restore.error).",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Could not restore this file: %@"
           }
         }
       }
     },
-    "restoreReplaces" : {
-      "comment" : "Restore confirmation: how many departments the restore replaces.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Now on this device: %lld departments."
+    "restoreReplaces": {
+      "comment": "Restore confirmation: how many departments the restore replaces.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Now on this device: %lld departments."
           }
         }
       }
     },
-    "restoreSummary" : {
-      "comment" : "Restore confirmation. Arguments: departments in the backup, the backup's export time (the web's settings.restore.summary).",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "This replaces everything on this device: %1$lld departments, last saved %2$@."
+    "restoreSummary": {
+      "comment": "Restore confirmation. Arguments: departments in the backup, the backup's export time (the web's settings.restore.summary).",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This replaces everything on this device: %1$lld departments, last saved %2$@."
           }
         }
       }
     },
-    "restoreTitle" : {
-      "comment" : "Restore confirmation title (the web's settings.restore.confirmTitle).",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Restore from backup?"
+    "restoreTitle": {
+      "comment": "Restore confirmation title (the web's settings.restore.confirmTitle).",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Restore from backup?"
           }
         }
       }
     },
-    "restoreUnknownTime" : {
-      "comment" : "Restore confirmation when the backup has no export time (the web's settings.restore.unknownTime).",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "an unknown time"
+    "restoreUnknownTime": {
+      "comment": "Restore confirmation when the backup has no export time (the web's settings.restore.unknownTime).",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "an unknown time"
           }
         }
       }
     },
-    "saveFailed" : {
-      "comment" : "Banner when autosave fails (the web's state.saveFailed, for windows).",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Your changes could not be saved. Keep this window open, or export a backup before closing the app."
+    "saveFailed": {
+      "comment": "Banner when autosave fails (the web's state.saveFailed, for windows).",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your changes could not be saved. Keep this window open, or export a backup before closing the app."
           }
         }
       }
     },
-    "saveSaved" : {
-      "comment" : "Save status once every change is written (the web's state.saved).",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "All changes saved"
+    "saveSaved": {
+      "comment": "Save status once every change is written (the web's state.saved).",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "All changes saved"
           }
         }
       }
     },
-    "saveSaving" : {
-      "comment" : "Save status while a change is waiting to be written (the web's state.saving).",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Saving…"
+    "saveSaving": {
+      "comment": "Save status while a change is waiting to be written (the web's state.saving).",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saving…"
           }
         }
       }
     },
-    "sectionCompare" : {
-      "comment" : "Navigation: the Compare section.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Compare"
+    "sectionCompare": {
+      "comment": "Navigation: the Compare section.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Compare"
           }
         }
       }
     },
-    "sectionFairness" : {
-      "comment" : "Navigation: the Fairness section.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Fairness"
+    "sectionFairness": {
+      "comment": "Navigation: the Fairness section.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fairness"
           }
         }
       }
     },
-    "sectionHome" : {
-      "comment" : "Navigation: the Home section.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Home"
+    "sectionHome": {
+      "comment": "Navigation: the Home section.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Home"
           }
         }
       }
     },
-    "sectionMonthlyInputs" : {
-      "comment" : "Navigation: the Monthly Inputs section.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Monthly Inputs"
+    "sectionMonthlyInputs": {
+      "comment": "Navigation: the Monthly Inputs section.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Monthly Inputs"
           }
         }
       }
     },
-    "sectionRota" : {
-      "comment" : "Navigation: the Rota section. 'Rota' is the domain noun, not the product name.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Rota"
+    "sectionRota": {
+      "comment": "Navigation: the Rota section. 'Rota' is the domain noun, not the product name.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rota"
           }
         }
       }
     },
-    "sectionSettings" : {
-      "comment" : "Navigation: the Settings section.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Settings"
+    "sectionSettings": {
+      "comment": "Navigation: the Settings section.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Settings"
           }
         }
       }
     },
-    "sectionSetup" : {
-      "comment" : "Navigation: the Setup section.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Setup"
+    "sectionSetup": {
+      "comment": "Navigation: the Setup section.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Setup"
           }
         }
       }
     },
-    "setupBack" : {
-      "comment" : "Setup: goes to the previous step (setup.back).",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Back"
+    "setupBack": {
+      "comment": "Setup: goes to the previous step (setup.back).",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Back"
           }
         }
       }
     },
-    "setupColAttachment" : {
-      "comment" : "setup.col.attachment",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Attachment"
+    "setupColAttachment": {
+      "comment": "setup.col.attachment",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Attachment"
           }
         }
       }
     },
-    "setupColClinics" : {
-      "comment" : "setup.col.clinics",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "OPD Sessions"
+    "setupColClinics": {
+      "comment": "setup.col.clinics",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "OPD Sessions"
           }
         }
       }
     },
-    "setupColGrade" : {
-      "comment" : "setup.col.grade",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Grade"
+    "setupColGrade": {
+      "comment": "setup.col.grade",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Grade"
           }
         }
       }
     },
-    "setupColOrDays" : {
-      "comment" : "setup.col.orDays",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "OR Days"
+    "setupColOrDays": {
+      "comment": "setup.col.orDays",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "OR Days"
           }
         }
       }
     },
-    "setupColPhone" : {
-      "comment" : "setup.col.phone",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Phone"
+    "setupColPhone": {
+      "comment": "setup.col.phone",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Phone"
           }
         }
       }
     },
-    "setupColTrainingLevel" : {
-      "comment" : "setup.col.trainingLevel",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Training Level"
+    "setupColTrainingLevel": {
+      "comment": "setup.col.trainingLevel",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Training Level"
           }
         }
       }
     },
-    "setupDepartmentGradeAdd" : {
-      "comment" : "setup.department.grade.add",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Add Grade"
+    "setupDepartmentGradeAdd": {
+      "comment": "setup.department.grade.add",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add Grade"
           }
         }
       }
     },
-    "setupDepartmentGradeName" : {
-      "comment" : "setup.department.grade.name",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Grade name"
+    "setupDepartmentGradeName": {
+      "comment": "setup.department.grade.name",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Grade name"
           }
         }
       }
     },
-    "setupDepartmentGradeRemove" : {
-      "comment" : "setup.department.grade.remove",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Remove"
+    "setupDepartmentGradeRemove": {
+      "comment": "setup.department.grade.remove",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove"
           }
         }
       }
     },
-    "setupDepartmentGradeRemoveLabel" : {
-      "comment" : "VoiceOver label of a Grade's Remove button; the argument is the Grade's name.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Remove %@"
+    "setupDepartmentGradeRemoveLabel": {
+      "comment": "VoiceOver label of a Grade's Remove button; the argument is the Grade's name.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove %@"
           }
         }
       }
     },
-    "setupDepartmentGradeResident" : {
-      "comment" : "setup.department.grade.resident",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Resident Grade"
+    "setupDepartmentGradeResident": {
+      "comment": "setup.department.grade.resident",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Resident Grade"
           }
         }
       }
     },
-    "setupDepartmentGradeUsedBy" : {
-      "comment" : "setup.department.grade.usedBy; the argument lists doctors and Slots.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "In use by: %@"
+    "setupDepartmentGradeUsedBy": {
+      "comment": "setup.department.grade.usedBy; the argument lists doctors and Slots.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In use by: %@"
           }
         }
       }
     },
-    "setupDepartmentGrades" : {
-      "comment" : "setup.department.grades",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Grades"
+    "setupDepartmentGrades": {
+      "comment": "setup.department.grades",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Grades"
           }
         }
       }
     },
-    "setupDepartmentName" : {
-      "comment" : "setup.department.name",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Department name"
+    "setupDepartmentName": {
+      "comment": "setup.department.name",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Department name"
           }
         }
       }
     },
-    "setupDepartmentNotesHeading" : {
-      "comment" : "setup.department.notesHeading",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "About this Preset"
+    "setupDepartmentNotesHeading": {
+      "comment": "setup.department.notesHeading",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "About this Preset"
           }
         }
       }
     },
-    "setupDepartmentPreset" : {
-      "comment" : "setup.department.preset",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Preset"
+    "setupDepartmentPreset": {
+      "comment": "setup.department.preset",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Preset"
           }
         }
       }
     },
-    "setupDepartmentReapply" : {
-      "comment" : "setup.department.reapply",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Re-apply preset rules"
+    "setupDepartmentReapply": {
+      "comment": "setup.department.reapply",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Re-apply preset rules"
           }
         }
       }
     },
-    "setupDepartmentReapplyCancel" : {
-      "comment" : "setup.department.reapply.cancel",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cancel"
+    "setupDepartmentReapplyCancel": {
+      "comment": "setup.department.reapply.cancel",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cancel"
           }
         }
       }
     },
-    "setupDepartmentReapplyConfirm" : {
-      "comment" : "setup.department.reapply.confirm",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Re-apply"
+    "setupDepartmentReapplyConfirm": {
+      "comment": "setup.department.reapply.confirm",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Re-apply"
           }
         }
       }
     },
-    "setupDepartmentReapplyLosing" : {
-      "comment" : "setup.department.reapply.losing",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "These doctors' Grades are not in the Preset and will need a new Grade:"
+    "setupDepartmentReapplyLosing": {
+      "comment": "setup.department.reapply.losing",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "These doctors' Grades are not in the Preset and will need a new Grade:"
           }
         }
       }
     },
-    "setupDepartmentReapplyPrompt" : {
-      "comment" : "setup.department.reapply.prompt; the argument is the Preset's name.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "This replaces the Grades, rules, weekend days and the Academic Day with the %@ Preset's values. Doctors and Slots keep the Grade they name; a Grade that no longer exists is reported in the Set-up checks."
+    "setupDepartmentReapplyPrompt": {
+      "comment": "setup.department.reapply.prompt; the argument is the Preset's name.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This replaces the Grades, rules, weekend days and the Academic Day with the %@ Preset's values. Doctors and Slots keep the Grade they name; a Grade that no longer exists is reported in the Set-up checks."
           }
         }
       }
     },
-    "setupDepartmentReapplyTitle" : {
-      "comment" : "setup.department.reapply.title",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Re-apply preset rules?"
+    "setupDepartmentReapplyTitle": {
+      "comment": "setup.department.reapply.title",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Re-apply preset rules?"
           }
         }
       }
     },
-    "setupDepartmentTrainingYear" : {
-      "comment" : "setup.department.trainingYear",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Training Year start month"
+    "setupDepartmentTrainingYear": {
+      "comment": "setup.department.trainingYear",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Training Year start month"
           }
         }
       }
     },
-    "setupDepartmentUnitLabel" : {
-      "comment" : "setup.department.unitLabel; the argument is the current Unit word.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ label"
+    "setupDepartmentUnitLabel": {
+      "comment": "setup.department.unitLabel; the argument is the current Unit word.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ label"
           }
         }
       }
     },
-    "setupDepartmentWeekend" : {
-      "comment" : "setup.department.weekend",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Weekend days"
+    "setupDepartmentWeekend": {
+      "comment": "setup.department.weekend",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Weekend days"
           }
         }
       }
     },
-    "setupDoctorActiveFrom" : {
-      "comment" : "setup.doctor.activeFrom",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Active from"
+    "setupDoctorActiveFrom": {
+      "comment": "setup.doctor.activeFrom",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Active from"
           }
         }
       }
     },
-    "setupDoctorActiveHint" : {
-      "comment" : "setup.doctor.active.hint",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "For doctors who join or leave partway through."
+    "setupDoctorActiveHint": {
+      "comment": "setup.doctor.active.hint",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "For doctors who join or leave partway through."
           }
         }
       }
     },
-    "setupDoctorActiveTo" : {
-      "comment" : "setup.doctor.activeTo",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Active to"
+    "setupDoctorActiveTo": {
+      "comment": "setup.doctor.activeTo",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Active to"
           }
         }
       }
     },
-    "setupDoctorAttachments" : {
-      "comment" : "setup.doctor.attachments",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Attachments"
+    "setupDoctorAttachments": {
+      "comment": "setup.doctor.attachments",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Attachments"
           }
         }
       }
     },
-    "setupDoctorAttachmentsAdd" : {
-      "comment" : "setup.doctor.attachments.add",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Add Attachment"
+    "setupDoctorAttachmentsAdd": {
+      "comment": "setup.doctor.attachments.add",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add Attachment"
           }
         }
       }
     },
-    "setupDoctorAttachmentsConsultant" : {
-      "comment" : "setup.doctor.attachments.consultant",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Consultant"
+    "setupDoctorAttachmentsConsultant": {
+      "comment": "setup.doctor.attachments.consultant",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Consultant"
           }
         }
       }
     },
-    "setupDoctorAttachmentsFrom" : {
-      "comment" : "setup.doctor.attachments.from",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "From"
+    "setupDoctorAttachmentsFrom": {
+      "comment": "setup.doctor.attachments.from",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "From"
           }
         }
       }
     },
-    "setupDoctorAttachmentsHint" : {
-      "comment" : "setup.doctor.attachments.hint",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "The resident inherits the attached consultant's OR Days and OPD Sessions."
+    "setupDoctorAttachmentsHint": {
+      "comment": "setup.doctor.attachments.hint",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The resident inherits the attached consultant's OR Days and OPD Sessions."
           }
         }
       }
     },
-    "setupDoctorAttachmentsRemove" : {
-      "comment" : "setup.doctor.attachments.remove",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Remove"
+    "setupDoctorAttachmentsRemove": {
+      "comment": "setup.doctor.attachments.remove",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove"
           }
         }
       }
     },
-    "setupDoctorAttachmentsThisMonth" : {
-      "comment" : "setup.doctor.attachments.thisMonth",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "This month"
+    "setupDoctorAttachmentsThisMonth": {
+      "comment": "setup.doctor.attachments.thisMonth",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This month"
           }
         }
       }
     },
-    "setupDoctorAttachmentsThisQuarter" : {
-      "comment" : "setup.doctor.attachments.thisQuarter",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "This quarter"
+    "setupDoctorAttachmentsThisQuarter": {
+      "comment": "setup.doctor.attachments.thisQuarter",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This quarter"
           }
         }
       }
     },
-    "setupDoctorAttachmentsTo" : {
-      "comment" : "setup.doctor.attachments.to",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "To"
+    "setupDoctorAttachmentsTo": {
+      "comment": "setup.doctor.attachments.to",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "To"
           }
         }
       }
     },
-    "setupDoctorCancel" : {
-      "comment" : "setup.doctor.cancel",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cancel"
+    "setupDoctorCancel": {
+      "comment": "setup.doctor.cancel",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cancel"
           }
         }
       }
     },
-    "setupDoctorClearDate" : {
-      "comment" : "Blanks an optional date.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Clear"
+    "setupDoctorClearDate": {
+      "comment": "Blanks an optional date.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Clear"
           }
         }
       }
     },
-    "setupDoctorClinicAm" : {
-      "comment" : "setup.doctor.clinic.am",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "AM"
+    "setupDoctorClinicAm": {
+      "comment": "setup.doctor.clinic.am",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AM"
           }
         }
       }
     },
-    "setupDoctorClinicPm" : {
-      "comment" : "setup.doctor.clinic.pm",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "PM"
+    "setupDoctorClinicPm": {
+      "comment": "setup.doctor.clinic.pm",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PM"
           }
         }
       }
     },
-    "setupDoctorClinics" : {
-      "comment" : "setup.doctor.clinics",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "OPD Sessions"
+    "setupDoctorClinics": {
+      "comment": "setup.doctor.clinics",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "OPD Sessions"
           }
         }
       }
     },
-    "setupDoctorClinicsAdd" : {
-      "comment" : "setup.doctor.clinics.add",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Add session"
+    "setupDoctorClinicsAdd": {
+      "comment": "setup.doctor.clinics.add",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add session"
           }
         }
       }
     },
-    "setupDoctorClinicsHint" : {
-      "comment" : "setup.doctor.clinics.hint",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Outpatient clinics, in the morning or the afternoon."
+    "setupDoctorClinicsHint": {
+      "comment": "setup.doctor.clinics.hint",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Outpatient clinics, in the morning or the afternoon."
           }
         }
       }
     },
-    "setupDoctorClinicsPart" : {
-      "comment" : "setup.doctor.clinics.part",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Part of day"
+    "setupDoctorClinicsPart": {
+      "comment": "setup.doctor.clinics.part",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Part of day"
           }
         }
       }
     },
-    "setupDoctorClinicsRemove" : {
-      "comment" : "setup.doctor.clinics.remove",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Remove"
+    "setupDoctorClinicsRemove": {
+      "comment": "setup.doctor.clinics.remove",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove"
           }
         }
       }
     },
-    "setupDoctorClinicsWeekday" : {
-      "comment" : "setup.doctor.clinics.weekday",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Weekday"
+    "setupDoctorClinicsWeekday": {
+      "comment": "setup.doctor.clinics.weekday",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Weekday"
           }
         }
       }
     },
-    "setupDoctorDeleteAsConsultant" : {
-      "comment" : "setup.doctor.delete.asConsultant",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "the Attachment of Dr %1$@, %2$@"
+    "setupDoctorDeleteAsConsultant": {
+      "comment": "setup.doctor.delete.asConsultant",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "the Attachment of Dr %1$@, %2$@"
           }
         }
       }
     },
-    "setupDoctorDeleteAsResident" : {
-      "comment" : "setup.doctor.delete.asResident",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "the Attachment to Dr %1$@, %2$@"
+    "setupDoctorDeleteAsResident": {
+      "comment": "setup.doctor.delete.asResident",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "the Attachment to Dr %1$@, %2$@"
           }
         }
       }
     },
-    "setupDoctorDeleteConfirm" : {
-      "comment" : "setup.doctor.delete.confirm",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Delete"
+    "setupDoctorDeleteConfirm": {
+      "comment": "setup.doctor.delete.confirm",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete"
           }
         }
       }
     },
-    "setupDoctorDeleteNoAttachments" : {
-      "comment" : "setup.doctor.delete.noAttachments",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No Attachments mention this doctor."
+    "setupDoctorDeleteNoAttachments": {
+      "comment": "setup.doctor.delete.noAttachments",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No Attachments mention this doctor."
           }
         }
       }
     },
-    "setupDoctorDeletePrompt" : {
-      "comment" : "setup.doctor.delete.prompt",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Deleting this doctor also deletes:"
+    "setupDoctorDeletePrompt": {
+      "comment": "setup.doctor.delete.prompt",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deleting this doctor also deletes:"
           }
         }
       }
     },
-    "setupDoctorDeleteTitle" : {
-      "comment" : "setup.doctor.delete.title",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Delete %@?"
+    "setupDoctorDeleteTitle": {
+      "comment": "setup.doctor.delete.title",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete %@?"
           }
         }
       }
     },
-    "setupDoctorException" : {
-      "comment" : "setup.doctor.exception",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Exception"
+    "setupDoctorException": {
+      "comment": "setup.doctor.exception",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Exception"
           }
         }
       }
     },
-    "setupDoctorExceptionBlockedWeekdays" : {
-      "comment" : "setup.doctor.exception.blockedWeekdays",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Weekdays never on call"
+    "setupDoctorExceptionBlockedWeekdays": {
+      "comment": "setup.doctor.exception.blockedWeekdays",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Weekdays never on call"
           }
         }
       }
     },
-    "setupDoctorExceptionExcludedSlots" : {
-      "comment" : "setup.doctor.exception.excludedSlots",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Slots never filled"
+    "setupDoctorExceptionExcludedSlots": {
+      "comment": "setup.doctor.exception.excludedSlots",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Slots never filled"
           }
         }
       }
     },
-    "setupDoctorExceptionExcludedSlotsNone" : {
-      "comment" : "setup.doctor.exception.excludedSlots.none",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Add Slots in step 4 first."
+    "setupDoctorExceptionExcludedSlotsNone": {
+      "comment": "setup.doctor.exception.excludedSlots.none",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add Slots in step 4 first."
           }
         }
       }
     },
-    "setupDoctorExceptionHint" : {
-      "comment" : "setup.doctor.exception.hint",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "A per-doctor change to the department's rules."
+    "setupDoctorExceptionHint": {
+      "comment": "setup.doctor.exception.hint",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A per-doctor change to the department's rules."
           }
         }
       }
     },
-    "setupDoctorExceptionMaxCalls" : {
-      "comment" : "setup.doctor.exception.maxCalls",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Maximum Calls per month"
+    "setupDoctorExceptionMaxCalls": {
+      "comment": "setup.doctor.exception.maxCalls",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Maximum Calls per month"
           }
         }
       }
     },
-    "setupDoctorExceptionMaxWeekends" : {
-      "comment" : "setup.doctor.exception.maxWeekends",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Maximum weekends on call per month"
+    "setupDoctorExceptionMaxWeekends": {
+      "comment": "setup.doctor.exception.maxWeekends",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Maximum weekends on call per month"
           }
         }
       }
     },
-    "setupDoctorExtraSessions" : {
-      "comment" : "setup.doctor.extraSessions",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Extra sessions for this resident"
+    "setupDoctorExtraSessions": {
+      "comment": "setup.doctor.extraSessions",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Extra sessions for this resident"
           }
         }
       }
     },
-    "setupDoctorExtraSessionsHint" : {
-      "comment" : "setup.doctor.extraSessions.hint",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Only if this resident has sessions of their own."
+    "setupDoctorExtraSessionsHint": {
+      "comment": "setup.doctor.extraSessions.hint",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Only if this resident has sessions of their own."
           }
         }
       }
     },
-    "setupDoctorGrade" : {
-      "comment" : "setup.doctor.grade",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Grade"
+    "setupDoctorGrade": {
+      "comment": "setup.doctor.grade",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Grade"
           }
         }
       }
     },
-    "setupDoctorGradeChoose" : {
-      "comment" : "setup.doctor.gradeChoose",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Choose a Grade…"
+    "setupDoctorGradeChoose": {
+      "comment": "setup.doctor.gradeChoose",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose a Grade…"
           }
         }
       }
     },
-    "setupDoctorGradeMissing" : {
-      "comment" : "setup.doctor.gradeMissing",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Grade missing"
+    "setupDoctorGradeMissing": {
+      "comment": "setup.doctor.gradeMissing",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Grade missing"
           }
         }
       }
     },
-    "setupDoctorGradeRequired" : {
-      "comment" : "setup.doctor.gradeRequired",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Choose a Grade"
+    "setupDoctorGradeRequired": {
+      "comment": "setup.doctor.gradeRequired",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose a Grade"
           }
         }
       }
     },
-    "setupDoctorName" : {
-      "comment" : "setup.doctor.name",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Name"
+    "setupDoctorName": {
+      "comment": "setup.doctor.name",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Name"
           }
         }
       }
     },
-    "setupDoctorNameRequired" : {
-      "comment" : "setup.doctor.nameRequired",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Name is required"
+    "setupDoctorNameRequired": {
+      "comment": "setup.doctor.nameRequired",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Name is required"
           }
         }
       }
     },
-    "setupDoctorNotSet" : {
-      "comment" : "An optional date that is blank (Active from/to).",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Not set"
+    "setupDoctorNotSet": {
+      "comment": "An optional date that is blank (Active from/to).",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not set"
           }
         }
       }
     },
-    "setupDoctorOneOff" : {
-      "comment" : "setup.doctor.oneOff",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "One-off changes"
+    "setupDoctorOneOff": {
+      "comment": "setup.doctor.oneOff",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "One-off changes"
           }
         }
       }
     },
-    "setupDoctorOneOffClinicCancelled" : {
-      "comment" : "setup.doctor.oneOff.clinicCancelled",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cancelled OPD Sessions"
+    "setupDoctorOneOffClinicCancelled": {
+      "comment": "setup.doctor.oneOff.clinicCancelled",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cancelled OPD Sessions"
           }
         }
       }
     },
-    "setupDoctorOneOffClinicDates" : {
-      "comment" : "setup.doctor.oneOff.clinicDates",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Extra OPD Sessions"
+    "setupDoctorOneOffClinicDates": {
+      "comment": "setup.doctor.oneOff.clinicDates",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Extra OPD Sessions"
           }
         }
       }
     },
-    "setupDoctorOneOffOrCancelled" : {
-      "comment" : "setup.doctor.oneOff.orCancelled",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cancelled OR Days"
+    "setupDoctorOneOffOrCancelled": {
+      "comment": "setup.doctor.oneOff.orCancelled",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cancelled OR Days"
           }
         }
       }
     },
-    "setupDoctorOneOffOrDates" : {
-      "comment" : "setup.doctor.oneOff.orDates",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Extra OR Days"
+    "setupDoctorOneOffOrDates": {
+      "comment": "setup.doctor.oneOff.orDates",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Extra OR Days"
           }
         }
       }
     },
-    "setupDoctorOrDays" : {
-      "comment" : "setup.doctor.orDays",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "OR Days"
+    "setupDoctorOrDays": {
+      "comment": "setup.doctor.orDays",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "OR Days"
           }
         }
       }
     },
-    "setupDoctorOrDaysHint" : {
-      "comment" : "setup.doctor.orDays.hint",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Weekdays this doctor has an operating list."
+    "setupDoctorOrDaysHint": {
+      "comment": "setup.doctor.orDays.hint",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Weekdays this doctor has an operating list."
           }
         }
       }
     },
-    "setupDoctorPhone" : {
-      "comment" : "setup.doctor.phone",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Phone"
+    "setupDoctorPhone": {
+      "comment": "setup.doctor.phone",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Phone"
           }
         }
       }
     },
-    "setupDoctorPhoneHint" : {
-      "comment" : "setup.doctor.phone.hint",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Shown only on this department's rota and PDF."
+    "setupDoctorPhoneHint": {
+      "comment": "setup.doctor.phone.hint",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Shown only on this department's rota and PDF."
           }
         }
       }
     },
-    "setupDoctorSave" : {
-      "comment" : "setup.doctor.save",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Save"
+    "setupDoctorSave": {
+      "comment": "setup.doctor.save",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save"
           }
         }
       }
     },
-    "setupDoctorSetDate" : {
-      "comment" : "Gives a blank optional date a value.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Set"
+    "setupDoctorSetDate": {
+      "comment": "Gives a blank optional date a value.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Set"
           }
         }
       }
     },
-    "setupDoctorTrainingLevel" : {
-      "comment" : "setup.doctor.trainingLevel",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Training Level"
+    "setupDoctorTrainingLevel": {
+      "comment": "setup.doctor.trainingLevel",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Training Level"
           }
         }
       }
     },
-    "setupDoctorTrainingLevelBlank" : {
-      "comment" : "setup.doctor.trainingLevel.blank",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Not set"
+    "setupDoctorTrainingLevelBlank": {
+      "comment": "setup.doctor.trainingLevel.blank",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not set"
           }
         }
       }
     },
-    "setupDoctorTrainingLevelR" : {
-      "comment" : "A Training Level, R1 to R5.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "R%lld"
+    "setupDoctorTrainingLevelR": {
+      "comment": "A Training Level, R1 to R5.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "R%lld"
           }
         }
       }
     },
-    "setupDepartmentNameRequired" : {
-      "comment" : "Setup: creating a department with an empty name (the web's required field).",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Name is required"
+    "setupDepartmentNameRequired": {
+      "comment": "Setup: creating a department with an empty name (the web's required field).",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Name is required"
           }
         }
       }
     },
-    "setupDepartmentShortName" : {
-      "comment" : "Setup: short field title for the department name (the visible label keeps the full words).",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Name"
+    "setupDepartmentShortName": {
+      "comment": "Setup: short field title for the department name (the visible label keeps the full words).",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Name"
           }
         }
       }
     },
-    "setupDoctorExceptionMaxCallsShort" : {
-      "comment" : "Setup: short field title for the maximum Calls per month (the visible label keeps the full words).",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Calls"
+    "setupDoctorExceptionMaxCallsShort": {
+      "comment": "Setup: short field title for the maximum Calls per month (the visible label keeps the full words).",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Calls"
           }
         }
       }
     },
-    "setupDoctorExceptionMaxWeekendsShort" : {
-      "comment" : "Setup: short field title for the maximum weekends per month (the visible label keeps the full words).",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Weekends"
+    "setupDoctorExceptionMaxWeekendsShort": {
+      "comment": "Setup: short field title for the maximum weekends per month (the visible label keeps the full words).",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Weekends"
           }
         }
       }
     },
-    "importDoctorsPhoneShort" : {
-      "comment" : "Setup: short field title for one imported row's phone (the visible label names the doctor).",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Phone"
+    "importDoctorsPhoneShort": {
+      "comment": "Setup: short field title for one imported row's phone (the visible label names the doctor).",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Phone"
           }
         }
       }
     },
-    "setupNotSaved" : {
-      "comment" : "Setup: an edit that never landed (stale copy, reload); no argument.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Not saved: the document changed. Try again."
+    "setupNotSaved": {
+      "comment": "Setup: an edit that never landed (stale copy, reload); no argument.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not saved: the document changed. Try again."
           }
         }
       }
     },
-    "setupReadFailed" : {
-      "comment" : "Setup: the step summary could not be read; the argument is the reason.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "The setup summary could not be read: %@"
+    "setupReadFailed": {
+      "comment": "Setup: the step summary could not be read; the argument is the reason.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The setup summary could not be read: %@"
           }
         }
       }
     },
-    "setupEditFailed" : {
-      "comment" : "Setup: an edit the core refused; the argument is its reason.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "This change could not be made: %@"
+    "setupEditFailed": {
+      "comment": "Setup: an edit the core refused; the argument is its reason.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This change could not be made: %@"
           }
         }
       }
     },
-    "setupNext" : {
-      "comment" : "Setup: goes to the next step (setup.next).",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Next"
+    "setupNext": {
+      "comment": "Setup: goes to the next step (setup.next).",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Next"
           }
         }
       }
     },
-    "setupNoDepartmentDescription" : {
-      "comment" : "Setup with no department (setup.noDepartment.description).",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Create or choose a department first."
+    "setupNoDepartmentDescription": {
+      "comment": "Setup with no department (setup.noDepartment.description).",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Create or choose a department first."
           }
         }
       }
     },
-    "setupNoDepartmentTitle" : {
-      "comment" : "Setup with no department (setup.noDepartment.title).",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No department selected"
+    "setupNoDepartmentTitle": {
+      "comment": "Setup with no department (setup.noDepartment.title).",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No department selected"
           }
         }
       }
     },
-    "setupPeopleAddDoctor" : {
-      "comment" : "setup.people.addDoctor",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Add doctor"
+    "setupPeopleAddDoctor": {
+      "comment": "setup.people.addDoctor",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add doctor"
           }
         }
       }
     },
-    "setupPeopleAddDoctorTitle" : {
-      "comment" : "setup.people.addDoctorTitle",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Add doctor"
+    "setupPeopleAddDoctorTitle": {
+      "comment": "setup.people.addDoctorTitle",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add doctor"
           }
         }
       }
     },
-    "setupPeopleAddUnit" : {
-      "comment" : "setup.people.addUnit; the argument is the Unit word.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Add %@"
+    "setupPeopleAddUnit": {
+      "comment": "setup.people.addUnit; the argument is the Unit word.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add %@"
           }
         }
       }
     },
-    "setupPeopleDeleteDoctor" : {
-      "comment" : "setup.people.deleteDoctor",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Delete"
+    "setupPeopleDeleteDoctor": {
+      "comment": "setup.people.deleteDoctor",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete"
           }
         }
       }
     },
-    "setupPeopleDeleteDoctorLabel" : {
-      "comment" : "VoiceOver label of a doctor's Delete button; the argument is the doctor's name.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Delete %@"
+    "setupPeopleDeleteDoctorLabel": {
+      "comment": "VoiceOver label of a doctor's Delete button; the argument is the doctor's name.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete %@"
           }
         }
       }
     },
-    "setupPeopleDoctors" : {
-      "comment" : "setup.people.doctors",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Doctors"
+    "setupPeopleDoctors": {
+      "comment": "setup.people.doctors",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Doctors"
           }
         }
       }
     },
-    "setupPeopleEditDoctor" : {
-      "comment" : "setup.people.editDoctor",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Edit"
+    "setupPeopleEditDoctor": {
+      "comment": "setup.people.editDoctor",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Edit"
           }
         }
       }
     },
-    "setupPeopleEditDoctorLabel" : {
-      "comment" : "VoiceOver label of a doctor's Edit button; the argument is the doctor's name.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Edit %@"
+    "setupPeopleEditDoctorLabel": {
+      "comment": "VoiceOver label of a doctor's Edit button; the argument is the doctor's name.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Edit %@"
           }
         }
       }
     },
-    "setupPeopleEditDoctorTitle" : {
-      "comment" : "setup.people.editDoctorTitle",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Edit doctor"
+    "setupPeopleEditDoctorTitle": {
+      "comment": "setup.people.editDoctorTitle",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Edit doctor"
           }
         }
       }
     },
-    "setupPeopleNoDoctors" : {
-      "comment" : "setup.people.noDoctors",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No doctors yet."
+    "setupPeopleNoDoctors": {
+      "comment": "setup.people.noDoctors",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No doctors yet."
           }
         }
       }
     },
-    "setupPeopleRemoveUnit" : {
-      "comment" : "setup.people.removeUnit",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Remove"
+    "setupPeopleRemoveUnit": {
+      "comment": "setup.people.removeUnit",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove"
           }
         }
       }
     },
-    "setupPeopleRemoveUnitConfirm" : {
-      "comment" : "setup.people.removeUnit.confirm",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Remove"
+    "setupPeopleRemoveUnitConfirm": {
+      "comment": "setup.people.removeUnit.confirm",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove"
           }
         }
       }
     },
-    "setupPeopleRemoveUnitLabel" : {
-      "comment" : "VoiceOver label of a Unit's Remove button; the argument is the Unit's name.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Remove %@"
+    "setupPeopleRemoveUnitLabel": {
+      "comment": "VoiceOver label of a Unit's Remove button; the argument is the Unit's name.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove %@"
           }
         }
       }
     },
-    "setupPeopleRemoveUnitPrompt" : {
-      "comment" : "setup.people.removeUnit.prompt",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Removing this %1$@ clears it on %2$lld doctor(s). Nothing else changes."
+    "setupPeopleRemoveUnitPrompt": {
+      "comment": "setup.people.removeUnit.prompt",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Removing this %1$@ clears it on %2$lld doctor(s). Nothing else changes."
           }
         }
       }
     },
-    "setupPeopleRemoveUnitTitle" : {
-      "comment" : "setup.people.removeUnit.title; the argument is the Unit word.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Remove %@?"
+    "setupPeopleRemoveUnitTitle": {
+      "comment": "setup.people.removeUnit.title; the argument is the Unit word.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove %@?"
           }
         }
       }
     },
-    "setupPeopleUnitsHint" : {
-      "comment" : "setup.people.units.hint",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "A group of consultants within the department and the residents attached to them."
+    "setupPeopleUnitsHint": {
+      "comment": "setup.people.units.hint",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A group of consultants within the department and the residents attached to them."
           }
         }
       }
     },
-    "setupResidentsAdd" : {
-      "comment" : "setup.residents.add",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Add resident"
+    "setupResidentsAdd": {
+      "comment": "setup.residents.add",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add resident"
           }
         }
       }
     },
-    "setupResidentsAddTitle" : {
-      "comment" : "setup.residents.addTitle",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Add resident"
+    "setupResidentsAddTitle": {
+      "comment": "setup.residents.addTitle",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add resident"
           }
         }
       }
     },
-    "setupResidentsAttachmentCell" : {
-      "comment" : "setup.residents.attachmentCell: the consultant and the date range.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Dr %1$@, %2$@"
+    "setupResidentsAttachmentCell": {
+      "comment": "setup.residents.attachmentCell: the consultant and the date range.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dr %1$@, %2$@"
           }
         }
       }
     },
-    "setupResidentsEditTitle" : {
-      "comment" : "setup.residents.editTitle",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Edit resident"
+    "setupResidentsEditTitle": {
+      "comment": "setup.residents.editTitle",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Edit resident"
           }
         }
       }
     },
-    "setupResidentsHeading" : {
-      "comment" : "setup.residents.heading",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Residents"
+    "setupResidentsHeading": {
+      "comment": "setup.residents.heading",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Residents"
           }
         }
       }
     },
-    "setupResidentsNone" : {
-      "comment" : "setup.residents.none",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No residents yet."
+    "setupResidentsNone": {
+      "comment": "setup.residents.none",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No residents yet."
           }
         }
       }
     },
-    "setupStepDepartment" : {
-      "comment" : "Setup step 1 title (setup.step.department).",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Department and Preset"
+    "setupStepDepartment": {
+      "comment": "Setup step 1 title (setup.step.department).",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Department and Preset"
           }
         }
       }
     },
-    "setupStepDone" : {
-      "comment" : "Setup: VoiceOver word for a step before the current one (shown as a check).",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Done"
+    "setupStepDone": {
+      "comment": "Setup: VoiceOver word for a step before the current one (shown as a check).",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Done"
           }
         }
       }
     },
-    "setupStepLater" : {
-      "comment" : "Setup steps 4–6 on Apple until plan 206b builds them.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "This step arrives in a later update."
+    "setupStepLater": {
+      "comment": "Setup steps 4–6 on Apple until plan 206b builds them.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This step arrives in a later update."
           }
         }
       }
     },
-    "setupStepOf" : {
-      "comment" : "Setup: the step counter (design.setup.stepOf).",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Step %1$lld of %2$lld"
+    "setupStepOf": {
+      "comment": "Setup: the step counter (design.setup.stepOf).",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Step %1$lld of %2$lld"
           }
         }
       }
     },
-    "setupStepOpening" : {
-      "comment" : "Setup step 6 title (setup.step.opening).",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Opening Balance"
+    "setupStepOpening": {
+      "comment": "Setup step 6 title (setup.step.opening).",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Opening Balance"
           }
         }
       }
     },
-    "setupStepPeople" : {
-      "comment" : "Setup step 2 title; the argument is the department's plural Unit word, e.g. Units (setup.step.people).",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ and consultants"
+    "setupStepPeople": {
+      "comment": "Setup step 2 title; the argument is the department's plural Unit word, e.g. Units (setup.step.people).",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ and consultants"
           }
         }
       }
     },
-    "setupStepResidents" : {
-      "comment" : "Setup step 3 title (setup.step.residents).",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Residents"
+    "setupStepResidents": {
+      "comment": "Setup step 3 title (setup.step.residents).",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Residents"
           }
         }
       }
     },
-    "setupStepRules" : {
-      "comment" : "Setup step 5 title (setup.step.rules).",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Rules"
+    "setupStepRules": {
+      "comment": "Setup step 5 title (setup.step.rules).",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rules"
           }
         }
       }
     },
-    "setupStepSlots" : {
-      "comment" : "Setup step 4 title (setup.step.slots).",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Slots and Call Hours"
+    "setupStepSlots": {
+      "comment": "Setup step 4 title (setup.step.slots).",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Slots and Call Hours"
           }
         }
       }
     },
-    "setupStepsNav" : {
-      "comment" : "Setup: the list of wizard steps (the web's setup.stepsNav).",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Set-up steps"
+    "setupStepsNav": {
+      "comment": "Setup: the list of wizard steps (the web's setup.stepsNav).",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Set-up steps"
           }
         }
       }
     },
-    "storedOnThisDeviceOnly" : {
-      "comment" : "Settings: where the data lives. Matches the web's status.local.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Stored on this device only"
+    "storedOnThisDeviceOnly": {
+      "comment": "Settings: where the data lives. Matches the web's status.local.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stored on this device only"
           }
         }
       }
     },
-    "summaryCompare" : {
-      "comment" : "Compare placeholder.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Compare a Rota with the one that was published."
+    "summaryCompare": {
+      "comment": "Compare placeholder.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Compare a Rota with the one that was published."
           }
         }
       }
     },
-    "summaryFairness" : {
-      "comment" : "Fairness placeholder.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "See how evenly Calls, weekends and Holidays are shared."
+    "summaryFairness": {
+      "comment": "Fairness placeholder.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "See how evenly Calls, weekends and Holidays are shared."
           }
         }
       }
     },
-    "summaryHome" : {
-      "comment" : "Home placeholder.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Your Departments and this month's Rota will appear here."
+    "summaryHome": {
+      "comment": "Home placeholder.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your Departments and this month's Rota will appear here."
           }
         }
       }
     },
-    "summaryMonthlyInputs" : {
-      "comment" : "Monthly Inputs placeholder.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Leave, Day-off Requests and Preferences for each month."
+    "summaryMonthlyInputs": {
+      "comment": "Monthly Inputs placeholder.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Leave, Day-off Requests and Preferences for each month."
           }
         }
       }
     },
-    "summaryRota" : {
-      "comment" : "Rota placeholder.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Generate, check and publish each month's Rota."
+    "summaryRota": {
+      "comment": "Rota placeholder.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Generate, check and publish each month's Rota."
           }
         }
       }
     },
-    "summarySettings" : {
-      "comment" : "Settings placeholder.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Backups and preferences."
+    "summarySettings": {
+      "comment": "Settings placeholder.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Backups and preferences."
           }
         }
       }
     },
-    "summarySetup" : {
-      "comment" : "Setup placeholder.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Set up the Department: its Doctors, Grades, Slots and rules."
+    "summarySetup": {
+      "comment": "Setup placeholder.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Set up the Department: its Doctors, Grades, Slots and rules."
           }
         }
       }
     },
-    "versionTooNew" : {
-      "comment" : "The stored document is from a newer schema (the web's state.versionTooNew). Arguments: product name, stored version, this app's version.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "This data was saved by a newer version of %1$@ (version %2$lld; this app understands up to version %3$lld). Update the app, or restore an older backup."
+    "versionTooNew": {
+      "comment": "The stored document is from a newer schema (the web's state.versionTooNew). Arguments: product name, stored version, this app's version.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This data was saved by a newer version of %1$@ (version %2$lld; this app understands up to version %3$lld). Update the app, or restore an older backup."
           }
         }
       }
     },
-    "weekdayFriday" : {
-      "comment" : "WEEKDAY_NAMES[5]",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Friday"
+    "weekdayFriday": {
+      "comment": "WEEKDAY_NAMES[5]",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Friday"
           }
         }
       }
     },
-    "weekdayMonday" : {
-      "comment" : "WEEKDAY_NAMES[1]",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Monday"
+    "weekdayMonday": {
+      "comment": "WEEKDAY_NAMES[1]",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Monday"
           }
         }
       }
     },
-    "weekdaySaturday" : {
-      "comment" : "WEEKDAY_NAMES[6]",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Saturday"
+    "weekdaySaturday": {
+      "comment": "WEEKDAY_NAMES[6]",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saturday"
           }
         }
       }
     },
-    "weekdaySunday" : {
-      "comment" : "The engine's WEEKDAY_NAMES[0]; short forms are its first three letters, as on the web.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sunday"
+    "weekdaySunday": {
+      "comment": "The engine's WEEKDAY_NAMES[0]; short forms are its first three letters, as on the web.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sunday"
           }
         }
       }
     },
-    "weekdayThursday" : {
-      "comment" : "WEEKDAY_NAMES[4]",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Thursday"
+    "weekdayThursday": {
+      "comment": "WEEKDAY_NAMES[4]",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Thursday"
           }
         }
       }
     },
-    "weekdayTuesday" : {
-      "comment" : "WEEKDAY_NAMES[2]",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tuesday"
+    "weekdayTuesday": {
+      "comment": "WEEKDAY_NAMES[2]",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tuesday"
           }
         }
       }
     },
-    "weekdayWednesday" : {
-      "comment" : "WEEKDAY_NAMES[3]",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Wednesday"
+    "weekdayWednesday": {
+      "comment": "WEEKDAY_NAMES[3]",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wednesday"
+          }
+        }
+      }
+    },
+    "setupSlotsHeading": {
+      "comment": "setup.slots.heading.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "On-call Slots"
+          }
+        }
+      }
+    },
+    "setupSlotsNone": {
+      "comment": "setup.slots.none.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No Slots yet. Add one or start from a template."
+          }
+        }
+      }
+    },
+    "setupSlotsAdd": {
+      "comment": "setup.slots.add; also the sheet title for a new Slot.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add Slot"
+          }
+        }
+      }
+    },
+    "setupSlotsEditTitle": {
+      "comment": "setup.slots.editTitle.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Edit Slot"
+          }
+        }
+      }
+    },
+    "setupSlotsTemplate": {
+      "comment": "setup.slots.template; the template menu.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Start from a template"
+          }
+        }
+      }
+    },
+    "setupSlotsOrderNote": {
+      "comment": "setup.slots.orderNote.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Slot order is the column order in the Rota grid, the PDF and Excel."
+          }
+        }
+      }
+    },
+    "setupSlotsRemoveTitle": {
+      "comment": "setup.slots.remove.title; the argument is the Slot name.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove %@?"
+          }
+        }
+      }
+    },
+    "setupSlotsRemovePrompt": {
+      "comment": "setup.slots.remove.prompt.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Removing this Slot also removes it from every doctor's Exceptions (\"Slots never filled\")."
+          }
+        }
+      }
+    },
+    "setupSlotEditLabel": {
+      "comment": "VoiceOver label; the argument is the Slot name.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Edit %@"
+          }
+        }
+      }
+    },
+    "setupSlotDeleteLabel": {
+      "comment": "VoiceOver label; the argument is the Slot name.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove %@"
+          }
+        }
+      }
+    },
+    "setupSlotName": {
+      "comment": "setup.slot.name.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Name"
+          }
+        }
+      }
+    },
+    "setupSlotNameRequired": {
+      "comment": "setup.slot.nameRequired.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Name is required"
+          }
+        }
+      }
+    },
+    "setupSlotNameTaken": {
+      "comment": "setup.slot.nameTaken.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A Slot with this name already exists"
+          }
+        }
+      }
+    },
+    "setupSlotGrades": {
+      "comment": "setup.slot.grades.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Allowed Grades"
+          }
+        }
+      }
+    },
+    "setupSlotGradesHint": {
+      "comment": "setup.slot.grades.hint.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The first Grade is preferred. Later Grades are used only when needed, and each use counts against the Soft rule \"Fallback Grade\"."
+          }
+        }
+      }
+    },
+    "setupSlotGradesRequired": {
+      "comment": "setup.slot.grades.required.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose at least one Grade"
+          }
+        }
+      }
+    },
+    "setupSlotGradesAdd": {
+      "comment": "setup.slot.grades.add.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add a Grade"
+          }
+        }
+      }
+    },
+    "setupSlotGradesPick": {
+      "comment": "setup.slot.grades.pick.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose a Grade…"
+          }
+        }
+      }
+    },
+    "setupSlotGradesAddButton": {
+      "comment": "setup.slot.grades.addButton.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add"
+          }
+        }
+      }
+    },
+    "setupSlotGradesRemove": {
+      "comment": "setup.slot.grades.remove.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove"
+          }
+        }
+      }
+    },
+    "setupSlotGradesRemoveLabel": {
+      "comment": "VoiceOver label; the argument is the Grade name.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove %@ from the Slot"
+          }
+        }
+      }
+    },
+    "setupSlotFallback": {
+      "comment": "setup.slot.fallback; the argument is the Grade name.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "fallback: %@"
+          }
+        }
+      }
+    },
+    "setupSlotCallHours": {
+      "comment": "setup.slot.callHours.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Call Hours"
+          }
+        }
+      }
+    },
+    "setupSlotStart": {
+      "comment": "setup.slot.start.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Start"
+          }
+        }
+      }
+    },
+    "setupSlotHours": {
+      "comment": "setup.slot.hours.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hours"
+          }
+        }
+      }
+    },
+    "setupSlotHoursRequired": {
+      "comment": "setup.slot.hours.required.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Call Hours must be more than zero"
+          }
+        }
+      }
+    },
+    "setupSlotTimeInvalid": {
+      "comment": "setup.slot.time.invalid.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enter the start time as HH:MM, 00:00 to 23:59"
+          }
+        }
+      }
+    },
+    "setupSlotHoursWeekday": {
+      "comment": "setup.slot.hours.weekday.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Weekday"
+          }
+        }
+      }
+    },
+    "setupSlotHoursWeekend": {
+      "comment": "setup.slot.hours.weekend.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Weekend"
+          }
+        }
+      }
+    },
+    "setupSlotHoursHoliday": {
+      "comment": "setup.slot.hours.holiday.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Holiday"
+          }
+        }
+      }
+    },
+    "setupSlotWeekendDifferent": {
+      "comment": "setup.slot.weekendDifferent.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Different at weekends"
+          }
+        }
+      }
+    },
+    "setupSlotHolidayDifferent": {
+      "comment": "setup.slot.holidayDifferent.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Different on Holidays"
+          }
+        }
+      }
+    },
+    "setupSlotPostCallYes": {
+      "comment": "setup.slot.postCallYes.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Creates a Post-call Day"
+          }
+        }
+      }
+    },
+    "setupSlotPostCallNo": {
+      "comment": "setup.slot.postCallNo.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No Post-call Day"
+          }
+        }
+      }
+    },
+    "setupSlotOverLimit": {
+      "comment": "setup.slot.overLimit; the group label and the two hour counts as text.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ Call lasts %2$@ h, longer than the %3$@ h continuous-duty limit."
+          }
+        }
+      }
+    },
+    "setupSlotHoursReading": {
+      "comment": "A Call Hours reading; start, end and length, as describeHours.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@–%2$@ (%3$@)"
+          }
+        }
+      }
+    },
+    "setupSlotHoursReadingNextDay": {
+      "comment": "A Call Hours reading ending the next day.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@–%2$@ next day (%3$@)"
+          }
+        }
+      }
+    },
+    "setupSlotRunsOn": {
+      "comment": "setup.slot.runsOn.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Runs on"
+          }
+        }
+      }
+    },
+    "setupSlotRunsOnHint": {
+      "comment": "setup.slot.runsOn.hint.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Untick a day to remove this Slot from it."
+          }
+        }
+      }
+    },
+    "setupSlotRunsEveryDay": {
+      "comment": "setup.slot.runsEveryDay.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Every day"
+          }
+        }
+      }
+    },
+    "setupSlotMoveUp": {
+      "comment": "setup.slot.moveUp.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Move up"
+          }
+        }
+      }
+    },
+    "setupSlotMoveDown": {
+      "comment": "setup.slot.moveDown.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Move down"
+          }
+        }
+      }
+    },
+    "setupSlotBalanceGroup": {
+      "comment": "setup.slot.balanceGroup.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Balance group"
+          }
+        }
+      }
+    },
+    "setupSlotBalanceGroupHint": {
+      "comment": "setup.slot.balanceGroup.hint.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Slots in the same group are shared evenly within each doctor, e.g. Ward and ER."
+          }
+        }
+      }
+    },
+    "setupSlotBalanceBadge": {
+      "comment": "setup.slot.balanceBadge; the argument is the group.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Balance group: %@"
+          }
+        }
+      }
+    },
+    "setupSlotWeekendBlock": {
+      "comment": "setup.slot.weekendBlock.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Weekend Block"
+          }
+        }
+      }
+    },
+    "setupSlotWeekendBlockHint": {
+      "comment": "setup.slot.weekendBlock.hint.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Prefer the same person for every weekend day. The days of one Weekend Block count as one stretch for the Call Gap."
+          }
+        }
+      }
+    },
+    "setupSlotNightFloat": {
+      "comment": "setup.slot.nightFloat.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Night Float"
+          }
+        }
+      }
+    },
+    "setupSlotBlockLength": {
+      "comment": "setup.slot.blockLength.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Block length (nights)"
+          }
+        }
+      }
+    },
+    "setupSlotBlockLengthHint": {
+      "comment": "setup.slot.blockLength.hint.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Blank means the whole run of nights."
+          }
+        }
+      }
+    },
+    "setupSlotRestBefore": {
+      "comment": "setup.slot.restBefore.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rest days before"
+          }
+        }
+      }
+    },
+    "setupSlotRestAfter": {
+      "comment": "setup.slot.restAfter.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rest days after"
+          }
+        }
+      }
+    },
+    "setupSlotReleasedFromDayWork": {
+      "comment": "setup.slot.releasedFromDayWork.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Released from day work"
+          }
+        }
+      }
+    },
+    "setupSlotReleasedFromDayWorkHint": {
+      "comment": "setup.slot.releasedFromDayWork.hint.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "OR-Day and clinic rules do not apply to Night Float nights."
+          }
+        }
+      }
+    },
+    "setupSlotCountsAsCall": {
+      "comment": "setup.slot.countsAsCall.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Counts as a Call"
+          }
+        }
+      }
+    },
+    "setupSlotCountsAsCallHint": {
+      "comment": "setup.slot.countsAsCall.hint.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Counts toward the Call Gap, monthly limits and fairness."
+          }
+        }
+      }
+    },
+    "setupAcademicHeading": {
+      "comment": "setup.academic.heading.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Academic Day"
+          }
+        }
+      }
+    },
+    "setupAcademicToggle": {
+      "comment": "setup.academic.toggle.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Academic Day"
+          }
+        }
+      }
+    },
+    "setupAcademicDefinition": {
+      "comment": "setup.academic.definition.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A weekly session during which residents are released from clinical duties for teaching."
+          }
+        }
+      }
+    },
+    "setupAcademicHolidayNote": {
+      "comment": "setup.academic.holidayNote.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "There is no session on a Holiday."
+          }
+        }
+      }
+    },
+    "setupAcademicWeekday": {
+      "comment": "setup.academic.weekday.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Weekday"
+          }
+        }
+      }
+    },
+    "setupAcademicStart": {
+      "comment": "setup.academic.start.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Start"
+          }
+        }
+      }
+    },
+    "setupAcademicEnd": {
+      "comment": "setup.academic.end.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "End"
+          }
+        }
+      }
+    },
+    "setupAcademicReleasedGrades": {
+      "comment": "setup.academic.releasedGrades.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Released Grades"
+          }
+        }
+      }
+    },
+    "setupAcademicDoctorList": {
+      "comment": "setup.academic.doctorList.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Individual doctors"
+          }
+        }
+      }
+    },
+    "setupAcademicPickDoctor": {
+      "comment": "setup.academic.pickDoctor.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pick a doctor…"
+          }
+        }
+      }
+    },
+    "setupAcademicAdd": {
+      "comment": "setup.academic.add.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add"
+          }
+        }
+      }
+    },
+    "setupAcademicRemove": {
+      "comment": "setup.academic.remove.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove"
+          }
+        }
+      }
+    },
+    "setupAcademicRemoveLabel": {
+      "comment": "VoiceOver label; the argument is the doctor name.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove %@ from the list"
+          }
+        }
+      }
+    },
+    "setupAcademicAlsoReleased": {
+      "comment": "setup.academic.alsoReleased.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Also released"
+          }
+        }
+      }
+    },
+    "setupAcademicAlsoReleasedHint": {
+      "comment": "setup.academic.alsoReleased.hint.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Doctors released even if their Grade is not."
+          }
+        }
+      }
+    },
+    "setupAcademicNotReleased": {
+      "comment": "setup.academic.notReleased.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not released"
+          }
+        }
+      }
+    },
+    "setupAcademicNotReleasedHint": {
+      "comment": "setup.academic.notReleased.hint.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Doctors not released even if their Grade is."
+          }
+        }
+      }
+    },
+    "setupAcademicNoCallDayBefore": {
+      "comment": "setup.academic.noCallDayBefore.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Family Medicine style: no Call on the Academic Day or the day before"
+          }
+        }
+      }
+    },
+    "setupChecksHeading": {
+      "comment": "setup.checks.heading.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Set-up checks"
+          }
+        }
+      }
+    },
+    "setupChecksNone": {
+      "comment": "setup.checks.none.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No problems found"
+          }
+        }
+      }
+    },
+    "setupRulesHeading": {
+      "comment": "setup.rules.heading.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rules"
+          }
+        }
+      }
+    },
+    "setupRulesGroupProtected": {
+      "comment": "setup.rules.group.protected.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Protected time"
+          }
+        }
+      }
+    },
+    "setupRulesGroupRest": {
+      "comment": "setup.rules.group.rest.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rest and spacing"
+          }
+        }
+      }
+    },
+    "setupRulesGroupLimits": {
+      "comment": "setup.rules.group.limits.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Monthly limits"
+          }
+        }
+      }
+    },
+    "setupRulesGroupBlocks": {
+      "comment": "setup.rules.group.blocks.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Night Float and blocks"
+          }
+        }
+      }
+    },
+    "setupRulesGroupFairness": {
+      "comment": "setup.rules.group.fairness.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fairness and wishes"
+          }
+        }
+      }
+    },
+    "setupRulesReset": {
+      "comment": "setup.rules.reset.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reset rules to Preset"
+          }
+        }
+      }
+    },
+    "setupRulesResetTitle": {
+      "comment": "setup.rules.reset.title.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reset rules to Preset?"
+          }
+        }
+      }
+    },
+    "setupRulesResetPrompt": {
+      "comment": "setup.rules.reset.prompt; the argument is the Preset name.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Every rule returns to its %@ Preset value. Nothing else in the set-up changes."
+          }
+        }
+      }
+    },
+    "setupRulesResetConfirm": {
+      "comment": "setup.rules.reset.confirm.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reset"
+          }
+        }
+      }
+    },
+    "setupRulesUnconfirmed": {
+      "comment": "setup.rules.unconfirmed.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unconfirmed"
+          }
+        }
+      }
+    },
+    "setupRulesStrength": {
+      "comment": "setup.rules.strength.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Strength"
+          }
+        }
+      }
+    },
+    "setupRulesStrengthHard": {
+      "comment": "setup.rules.strength.hard.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hard"
+          }
+        }
+      }
+    },
+    "setupRulesStrengthStrict": {
+      "comment": "setup.rules.strength.strict.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Strict"
+          }
+        }
+      }
+    },
+    "setupRulesStrengthSoft": {
+      "comment": "setup.rules.strength.soft.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Soft"
+          }
+        }
+      }
+    },
+    "setupRulesStrengthOff": {
+      "comment": "setup.rules.strength.off.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Off"
+          }
+        }
+      }
+    },
+    "setupRulesStrengthExplainHard": {
+      "comment": "setup.rules.strengthExplain.hard.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Never broken; the Slot is left empty instead."
+          }
+        }
+      }
+    },
+    "setupRulesStrengthExplainStrict": {
+      "comment": "setup.rules.strengthExplain.strict.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Broken only if the Slot would otherwise be empty."
+          }
+        }
+      }
+    },
+    "setupRulesStrengthExplainSoft": {
+      "comment": "setup.rules.strengthExplain.soft.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Weighed against fairness and other wishes."
+          }
+        }
+      }
+    },
+    "setupRulesStrengthExplainOff": {
+      "comment": "setup.rules.strengthExplain.off.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ignored."
+          }
+        }
+      }
+    },
+    "setupRulesWeight": {
+      "comment": "setup.rules.weight.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Weight"
+          }
+        }
+      }
+    },
+    "setupRulesWeightNote": {
+      "comment": "setup.rules.weight.note.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Strict rules with lower weight give way first."
+          }
+        }
+      }
+    },
+    "setupRulesSaudiCallout": {
+      "comment": "setup.rules.saudiCallout.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Whoever covers the night before the Academic Day is Post-call on it. With every resident released, this rule is broken every week. Consider Soft or Off."
+          }
+        }
+      }
+    },
+    "setupRulesCallGapMinDays": {
+      "comment": "setup.rules.callGap.minDays.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Minimum days between Calls"
+          }
+        }
+      }
+    },
+    "setupRulesCallGapHint": {
+      "comment": "setup.rules.callGap.hint.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A gap of 3 means a Call on Sunday allows the next Call on Wednesday."
+          }
+        }
+      }
+    },
+    "setupRulesMinRestHours": {
+      "comment": "setup.rules.minRest.hours.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Minimum rest (hours)"
+          }
+        }
+      }
+    },
+    "setupRulesSpacingPreferredGapDays": {
+      "comment": "setup.rules.spacing.preferredGapDays.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Preferred days between Calls"
+          }
+        }
+      }
+    },
+    "setupRulesWeeklyHoursMaxAverage": {
+      "comment": "setup.rules.weeklyHours.maxAverage.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Maximum average hours per week"
+          }
+        }
+      }
+    },
+    "setupRulesWeeklyHoursWindowDays": {
+      "comment": "setup.rules.weeklyHours.windowDays.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Window (days)"
+          }
+        }
+      }
+    },
+    "setupRulesMaxCallsDefault": {
+      "comment": "setup.rules.maxCalls.default.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Default maximum"
+          }
+        }
+      }
+    },
+    "setupRulesMaxCallsByGrade": {
+      "comment": "setup.rules.maxCalls.byGrade; the argument is the Grade name.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Per Grade: %@"
+          }
+        }
+      }
+    },
+    "setupRulesMaxCallsHint": {
+      "comment": "setup.rules.maxCalls.hint.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Training Level limits win over Grade limits; a doctor's Exception wins over both."
+          }
+        }
+      }
+    },
+    "setupRulesMaxWeekendsDefault": {
+      "comment": "setup.rules.maxWeekends.default.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Default maximum"
+          }
+        }
+      }
+    },
+    "setupRulesMaxWeekendsByGrade": {
+      "comment": "setup.rules.maxWeekends.byGrade; the argument is the Grade name.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Per Grade: %@"
+          }
+        }
+      }
+    },
+    "setupRulesGradesHint": {
+      "comment": "setup.rules.grades.hint.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Untick a Grade to change this; blank means every resident Grade."
+          }
+        }
+      }
+    },
+    "setupRulesClinicPartsAm": {
+      "comment": "setup.rules.clinicParts.am.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Morning"
+          }
+        }
+      }
+    },
+    "setupRulesClinicPartsPm": {
+      "comment": "setup.rules.clinicParts.pm.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Afternoon"
+          }
+        }
+      }
+    },
+    "setupRulesTrainingKey": {
+      "comment": "A Training Level limit label; the argument is the level number.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "R%@"
+          }
+        }
+      }
+    },
+    "setupRulesFairnessCarryOver": {
+      "comment": "setup.rules.fairness.carryOver.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Count Calls from earlier in the Training Year"
+          }
+        }
+      }
+    },
+    "setupRulesFairnessTotal": {
+      "comment": "setup.rules.fairness.total.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Total weight"
+          }
+        }
+      }
+    },
+    "setupRulesFairnessWeekend": {
+      "comment": "setup.rules.fairness.weekend.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Weekend weight"
+          }
+        }
+      }
+    },
+    "setupRulesFairnessHoliday": {
+      "comment": "setup.rules.fairness.holiday.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Holiday weight"
+          }
+        }
+      }
+    },
+    "setupRulesMaxContinuousHours": {
+      "comment": "setup.rules.maxContinuousHours.hours.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Continuous-duty limit (hours)"
+          }
+        }
+      }
+    },
+    "setupRulesMaxContinuousHoursNote": {
+      "comment": "setup.rules.maxContinuousHours.note.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not a rule the engine weighs: set-up only warns when a Slot's hours exceed it."
+          }
+        }
+      }
+    },
+    "rulesFairnessTitle": {
+      "comment": "rules.fairness.title.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fairness"
+          }
+        }
+      }
+    },
+    "rulesFairnessDescription": {
+      "comment": "rules.fairness.description.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Total, weekend and Holiday Calls are shared out evenly, in proportion to the days each doctor could work."
+          }
+        }
+      }
+    },
+    "rulesMaxContinuousHoursTitle": {
+      "comment": "rules.maxContinuousHours.title.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Continuous duty"
+          }
+        }
+      }
+    },
+    "rulesMaxContinuousHoursDescription": {
+      "comment": "rules.maxContinuousHours.description.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No Slot's Call Hours may exceed this limit."
+          }
+        }
+      }
+    },
+    "openingFirstMonth": {
+      "comment": "opening.firstMonth.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "First month to schedule"
+          }
+        }
+      }
+    },
+    "openingFirstMonthHint": {
+      "comment": "opening.firstMonth.hint.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Months before this come from here or from an imported rota."
+          }
+        }
+      }
+    },
+    "openingFirstMonthMonth": {
+      "comment": "The month wheel of the first-month picker.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Month"
+          }
+        }
+      }
+    },
+    "openingFirstMonthYear": {
+      "comment": "The year wheel of the first-month picker.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Year"
+          }
+        }
+      }
+    },
+    "openingFirstMonthClear": {
+      "comment": "Clears the first month; a cleared field stays cleared.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Clear"
+          }
+        }
+      }
+    },
+    "openingPreviousMonth": {
+      "comment": "opening.previousMonth.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "End of the previous month (required)"
+          }
+        }
+      }
+    },
+    "openingPreviousMonthWhy": {
+      "comment": "opening.previousMonth.why.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The first days of the new month are checked against these Calls (Call Gap, Post-call, rest)."
+          }
+        }
+      }
+    },
+    "openingFromRota": {
+      "comment": "opening.fromRota; the argument is the previous month.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "From the %@ rota"
+          }
+        }
+      }
+    },
+    "openingDate": {
+      "comment": "opening.date.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Date"
+          }
+        }
+      }
+    },
+    "openingNobody": {
+      "comment": "opening.nobody.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "— nobody —"
+          }
+        }
+      }
+    },
+    "openingTotals": {
+      "comment": "opening.totals.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Totals so far this Training Year, including the days entered above (optional)"
+          }
+        }
+      }
+    },
+    "openingTotalsHint": {
+      "comment": "opening.totals.hint; the argument is the date.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The Training Year started on %@. Count every Call so far, including the days entered above and any imported months: each Call counts once. Only used when \"Count Calls from earlier in the Training Year\" is on in Rules."
+          }
+        }
+      }
+    },
+    "openingTotalsCalls": {
+      "comment": "opening.totals.calls.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Calls"
+          }
+        }
+      }
+    },
+    "openingTotalsWeekends": {
+      "comment": "opening.totals.weekends.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Weekends worked"
+          }
+        }
+      }
+    },
+    "openingTotalsHolidays": {
+      "comment": "opening.totals.holidays.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Holiday Calls"
+          }
+        }
+      }
+    },
+    "openingCarryOverOn": {
+      "comment": "opening.carryOver.on.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Carry-over is on"
+          }
+        }
+      }
+    },
+    "openingCarryOverOff": {
+      "comment": "opening.carryOver.off.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Carry-over is off"
+          }
+        }
+      }
+    },
+    "openingHolidays": {
+      "comment": "opening.holidays.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Holidays worked last year (optional)"
+          }
+        }
+      }
+    },
+    "openingHolidaysHint": {
+      "comment": "opening.holidays.hint.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Whoever worked a Holiday last year is preferred off it this year."
+          }
+        }
+      }
+    },
+    "openingHolidaysNone": {
+      "comment": "opening.holidays.none.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No Holidays are defined yet. Add them under Monthly Inputs later."
+          }
+        }
+      }
+    },
+    "openingHolidaysGroup": {
+      "comment": "opening.holidays.group; the argument is the Holiday name.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Doctors who worked %@ last year"
+          }
+        }
+      }
+    },
+    "openingSkippedWarning": {
+      "comment": "opening.skippedWarning; the argument is the first month.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The Call Gap and fairness will start from zero in %@. You can fill this in later from Settings."
+          }
+        }
+      }
+    },
+    "openingSkip": {
+      "comment": "opening.skip.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Skip for now"
+          }
+        }
+      }
+    },
+    "openingFinish": {
+      "comment": "opening.finish.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Finish setup"
           }
         }
       }
     }
   },
-  "version" : "1.0"
+  "version": "1.0"
 }

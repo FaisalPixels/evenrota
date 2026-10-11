@@ -113,9 +113,9 @@ final class SetupParityTests: XCTestCase {
             return try await core.patchRule(state, dept, id: string("id"), change: try Self.orderedChangeJSON(
                 try XCTUnwrap(step["change"] as? [String: Any]), order: ["strength", "weight", "minDays", "hours", "preferredGapDays", "maxAverage", "windowDays", "byGrade", "byTrainingLevel", "parts", "gradeIds", "carryOver", "total", "weekend", "holiday"]))
         case "setRuleGradeLimit":
-            return try await core.setRuleGradeLimit(state, dept, rule: string("rule"), gradeId: string("gradeId"), value: step["value"] as? Int)
+            return try await core.setRuleGradeLimit(state, dept, rule: string("rule"), gradeId: string("gradeId"), value: step["value"] as? Double)
         case "setTrainingLevelLimit":
-            return try await core.setTrainingLevelLimit(state, dept, key: string("key"), value: step["value"] as? Int)
+            return try await core.setTrainingLevelLimit(state, dept, key: string("key"), value: step["value"] as? Double)
         case "setClinicPostCallPart": return try await core.setClinicPostCallPart(state, dept, part: string("part"), on: bool("on"))
         case "resetRulesToPreset": return try await core.resetRulesToPreset(state, dept)
         case "ensureFirstMonth": return try await core.ensureFirstMonth(state, dept)
