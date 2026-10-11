@@ -99,5 +99,5 @@ Supervised by the planner, one builder at a time. Each builder works on `plan/NN
 | 205w | Web: `parseBackup` rejects backups from a newer schema (found while planning 205) | — (disjoint from 205) | DONE |
 | 206w | Web: setup and doctor-import edits as shared pure operations (§44; refactor, no behaviour change) | 205w | DONE (bundle STOP accepted, §45) |
 | 206x | Web: the current Attachment uses the local date; doctor import groups Units by unitNameKey (found by 206w; §46) | 206w | DONE |
-| 206 | Apple: setup part 1 (Department, people, residents, Attachments) and doctor import (paste/CSV/Excel), via the core's operations | 206w | TODO (written) |
+| 206 | Apple: setup part 1 (Department, people, residents, Attachments) and doctor import (paste/CSV/Excel), via the core's operations | 206w | DONE (pending planner spot-check) |
 | 206b–214 | Apple app, option A (DECISIONS §36): setup part 2, imports, scan import, inputs, editor (checkpoint 2; real iPhone first, §38), publish, exports, fairness and compare, acceptance (final checkpoint) | 204a | 204 next; the rest written one at a time |
