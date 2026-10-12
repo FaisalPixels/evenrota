@@ -273,6 +273,18 @@ final class InputsUITests: XCTestCase {
                              "the date range grows with Dynamic Type, rather than merely passing an audit")
         XCTAssertLessThanOrEqual(largeDates.frame.width, dark.windows.firstMatch.frame.width - 64,
                                 "AX5 wraps inside the existing card gutters")
+        let visibleTop = dark.navigationBars.firstMatch.frame.maxY + 24
+        let visibleBottom = dark.tabBars.firstMatch.frame.minY - 40
+        for _ in 0..<12 {
+            let frame = largeDates.frame
+            if frame.minY >= visibleTop && frame.maxY <= visibleBottom { break }
+            if frame.minY < visibleTop { dark.swipeDown() } else { dark.swipeUp() }
+            pause(dark)
+        }
+        XCTAssertGreaterThanOrEqual(largeDates.frame.minY, visibleTop, "the complete AX5 range is clear of navigation glass")
+        XCTAssertLessThanOrEqual(largeDates.frame.maxY, visibleBottom, "the complete AX5 range is clear of tab glass")
+        attachScreen(dark, "inputs-holidays-dates-dark-ax5")
+        try auditScreen(dark)
         print("INPUTS-DATE-SCALING normal \(normalDateHeight), AX5 \(largeDates.frame), label \(largeDates.label)")
     }
 
