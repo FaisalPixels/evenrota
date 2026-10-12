@@ -724,14 +724,18 @@ final class SetupUITests: XCTestCase {
         }
         XCTAssertFalse(template.frame.intersects(add.frame), "the Slots actions stay separate")
         scrollClearForTap(template, in: app)
+        scrollClearForTap(add, in: app)
+        print("SLOTS-ACTIONS: template \(template.frame); Add \(add.frame)")
+        attachScreen(app, "setup-slots-actions-dark-AX5")
+        let navigationFrames = app.navigationBars.allElementsBoundByIndex.map(\.frame)
         for action in [template, add] {
             XCTAssertTrue(action.isHittable, "both Slots actions are hittable at AX5")
+            XCTAssertFalse(navigationFrames.contains { $0.intersects(action.frame) }, "both actions clear the navigation bar")
             let tabBar = app.tabBars.firstMatch
             if tabBar.exists {
                 XCTAssertFalse(tabBar.frame.intersects(action.frame), "both actions clear the tab bar")
             }
         }
-        attachScreen(app, "setup-slots-actions-dark-AX5")
         try chooseMenuOption(pickerId: "setup.slots.template", option: "Night Float (Sun–Thu)", in: app)
         XCTAssertTrue(app.staticTexts["Night Float"].waitForExistence(timeout: 20), "the AX5 template action works")
         tapVisible(add, in: app)
@@ -1040,13 +1044,36 @@ extension XCTestCase {
 
     @MainActor func scrollClearForTap(_ element: XCUIElement, in app: XCUIApplication) {
         let navigationFrames = app.navigationBars.allElementsBoundByIndex.map(\.frame)
+        let scrollView = app.scrollViews.containing(.any, identifier: element.identifier).allElementsBoundByIndex.last
         for _ in 0..<12 {
-            let bar = app.tabBars.firstMatch
-            let covered = bar.exists && bar.frame.intersects(element.frame)
-            let underNavigation = navigationFrames.contains { $0.intersects(element.frame) }
-            if element.isHittable && !covered && !underNavigation { break }
             let window = app.windows.firstMatch.frame
-            if element.frame.minY < window.midY / 2 { app.swipeDown() } else { app.swipeUp() }
+            let viewport = scrollView?.frame ?? window
+            let frame = element.frame
+            let top = max(viewport.minY, navigationFrames
+                .filter { $0.maxX > frame.minX && $0.minX < frame.maxX }
+                .map(\.maxY).max() ?? viewport.minY) + 8
+            var bottom = viewport.maxY - 8
+            let bar = app.tabBars.firstMatch
+            if bar.exists { bottom = min(bottom, bar.frame.minY - 8) }
+            let keyboard = app.keyboards.firstMatch
+            if keyboard.exists { bottom = min(bottom, keyboard.frame.minY - 8) }
+            if frame.minY >= top && frame.maxY <= bottom && element.isHittable { break }
+            guard bottom > top + 32 else { break }
+
+            // Start in the scroll-view gutter, clear of buttons. A measured
+            // short drag avoids jumping a tall AX5 row between the two bars.
+            let correction: CGFloat
+            if frame.minY < top { correction = frame.minY - top }
+            else if frame.maxY > bottom { correction = frame.maxY - bottom }
+            else { correction = frame.midY > (top + bottom) / 2 ? 80 : -80 }
+            let distance = min(abs(correction), (bottom - top) / 2)
+            let startY = correction > 0 ? bottom - 16 : top + 16
+            let endY = startY + (correction > 0 ? -distance : distance)
+            let origin = app.coordinate(withNormalizedOffset: .zero)
+            let start = origin.withOffset(CGVector(dx: viewport.maxX - window.minX - 12, dy: startY - window.minY))
+            let end = origin.withOffset(CGVector(dx: viewport.maxX - window.minX - 12, dy: endY - window.minY))
+            print("SCROLL-CLEAR \(element.identifier): \(frame), viewport \(top)...\(bottom), correction \(correction)")
+            start.press(forDuration: 0.1, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.1)
         }
     }
 
