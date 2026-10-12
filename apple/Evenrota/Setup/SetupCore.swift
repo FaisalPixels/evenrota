@@ -513,7 +513,6 @@ final class SetupCore {
             ("state", .raw(state)), ("departmentId", .string(dept)),
             ("slotId", slotId.map { .string($0) } ?? .null),
         ] + form.members, newIds: slotId == nil ? 1 : 0)
-        SlotSaveDiagnostic.log("slotFromForm=\(String(decoding: result, as: UTF8.self))")
         guard let ok = try JSONText.member("ok", of: result), ok == Data("true".utf8),
               let slot = try JSONText.member("slot", of: result) else {
             let error = try JSONText.member("error", of: result).flatMap { try? JSONDecoder().decode(String.self, from: $0) }
@@ -529,9 +528,7 @@ final class SetupCore {
             default: return .failure(.nameRequired)
             }
         }
-        let next = try await recordOp(.upsertSlot, state, dept, .object([("slot", .raw(slot))]))
-        SlotSaveDiagnostic.log("upsert unchanged=\(next == state) slots=\(DepartmentSnapshot.active(in: next)?.slots.map(\.name) ?? [])")
-        return .success(next)
+        return .success(try await recordOp(.upsertSlot, state, dept, .object([("slot", .raw(slot))])))
     }
 
     func setAcademicDayEnabled(_ state: Data, _ dept: String, on: Bool) async throws -> Data {
@@ -719,16 +716,5 @@ final class SetupCore {
     /// Confirm: the included rows become doctors (and their new Units).
     func applyDoctorImport(_ state: Data, _ dept: String, rows: [ImportRow]) async throws -> Data {
         try await recordOp(.applyDoctorImport, state, dept, .object([("rows", .raw(try JSONEncoder().encode(rows)))]), newIds: rows.count * 2)
-    }
-}
-
-// TEMPORARY: local invented-data Slot save diagnosis only. Remove before delivery.
-@MainActor enum SlotSaveDiagnostic {
-    static func log(_ line: String) {
-        guard ProcessInfo.processInfo.environment["EVENROTA_SLOT_DIAGNOSTIC"] == "1" else { return }
-        let file = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent("206b-slot-diagnostic.log")
-        let existing = (try? Data(contentsOf: file)) ?? Data()
-        try? (existing + Data("\(Date().timeIntervalSince1970) \(line)\n".utf8)).write(to: file)
     }
 }

@@ -398,7 +398,6 @@ final class SetupUITests: XCTestCase {
 
     @MainActor func testWalkSteps456() throws {
         let app = XCUIApplication()
-        app.launchEnvironment["EVENROTA_SLOT_DIAGNOSTIC"] = "1"
         app.launchArguments += ["-EvenrotaResetStore", "YES"]
         app.launch()
         openSetup(app)

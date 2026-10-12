@@ -90,18 +90,7 @@ struct SetupScreen: View {
         .onAppear { model.attach(session) }
         .task(id: session.state) { await model.refreshView(session.state) }
         .navigationDestination(item: $pushed) { step in
-            if let dept = model.snapshot(of: session.state), let state = session.state {
-                ScrollView {
-                    SetupStepContent(step: step, dept: dept, model: model, state: state) { pushed = $0 }
-                        .frame(maxWidth: 640, alignment: .leading)
-                        .padding(Tokens.Spacing.base * 4)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                }
-                .scrollDismissesKeyboard(.interactively)
-                .background(Color("Canvas"))
-                .navigationTitle(Text(verbatim: step.title(units: model.view?.unitLabelPlural ?? dept.unitLabel)))
-                .navigationBarTitleDisplayMode(.inline)
-            }
+            SetupPhoneStepView(step: step, model: model) { pushed = $0 }
         }
     }
 
@@ -207,6 +196,32 @@ struct SetupScreen: View {
                 .accessibilityAddTraits(isCurrent ? [.isSelected] : [])
                 .accessibilityIdentifier("setup.step.\(step.id)")
             }
+        }
+    }
+}
+
+/// A pushed phone step owns its document observation. Reading state only
+/// inside navigationDestination's builder can leave the destination holding
+/// an older department after a sheet saves and dismisses (iOS 27).
+private struct SetupPhoneStepView: View {
+    let step: SetupStep
+    let model: SetupModel
+    var move: (SetupStep) -> Void
+    @Environment(DocumentSession.self) private var session
+
+    var body: some View {
+        if let state = session.state, let dept = model.snapshot(of: state) {
+            ScrollView {
+                SetupStepContent(step: step, dept: dept, model: model, state: state, move: move)
+                    .frame(maxWidth: 640, alignment: .leading)
+                    .padding(Tokens.Spacing.base * 4)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .scrollDismissesKeyboard(.interactively)
+            .background(Color("Canvas"))
+            .navigationTitle(Text(verbatim: step.title(units: model.view?.unitLabelPlural ?? dept.unitLabel)))
+            .navigationBarTitleDisplayMode(.inline)
+            .task(id: state) { await model.refreshView(state) }
         }
     }
 }
