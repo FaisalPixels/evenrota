@@ -48,6 +48,27 @@ final class InputsUITests: XCTestCase {
         tapVisible(button, in: app)
     }
 
+    /// iOS 26/27 compact pickers open a real calendar, not picker wheels.
+    /// Selecting the previous month's first day guarantees a past deadline
+    /// even on day one, without bypassing the app's DatePicker binding.
+    @MainActor private func choosePastDate(_ app: XCUIApplication, identifier: String) {
+        let picker = app.datePickers[identifier].firstMatch
+        XCTAssertTrue(picker.waitForExistence(timeout: 5), "the date picker")
+        tapVisible(picker, in: app)
+        let previous = app.buttons["DatePicker.PreviousMonth"].firstMatch
+        XCTAssertTrue(previous.waitForExistence(timeout: 5), "the platform calendar")
+        previous.tap()
+        let day = app.collectionViews.buttons.matching(NSPredicate(
+            format: "label MATCHES %@", ".*, 1 [A-Za-z]+( [0-9]{4})?"
+        )).firstMatch
+        XCTAssertTrue(day.waitForExistence(timeout: 5), "the first day in the previous month")
+        day.tap()
+        // Dismiss the compact calendar by clicking the selected section
+        // outside its popover, before navigating to another Inputs tab.
+        if previous.exists { app.tabBars.buttons["Monthly Inputs"].tap() }
+        pause(app)
+    }
+
     @MainActor func testWalkTheFiveTabs() throws {
         let app = XCUIApplication()
         app.launchArguments += ["-EvenrotaResetStore", "YES"]
@@ -113,6 +134,7 @@ final class InputsUITests: XCTestCase {
         goToTab(app, "preferences")
         tapVisible(app.buttons["inputs.preferences.add"], in: app)
         XCTAssertTrue(app.otherElements["inputs.preferences.form"].waitForExistence(timeout: 5))
+        choosePastDate(app, identifier: "inputs.preferences.form.date")
         tapVisible(app.buttons["inputs.preferences.save"], in: app)
         XCTAssertTrue(app.buttons["inputs.preferences.add"].waitForExistence(timeout: 5))
         settle(app)
@@ -138,8 +160,15 @@ final class InputsUITests: XCTestCase {
         // Deadlines: set both, clear both, save the cap 0.
         goToTab(app, "deadlines")
         XCTAssertTrue(app.staticTexts["inputs.deadlines"].waitForExistence(timeout: 5))
-        tapVisible(app.buttons["inputs.deadline.requestDeadline.clear"], in: app)
-        tapVisible(app.buttons["inputs.deadline.dueDate.clear"], in: app)
+        for field in ["requestDeadline", "dueDate"] {
+            choosePastDate(app, identifier: "inputs.deadline.\(field)")
+            let clear = app.buttons["inputs.deadline.\(field).clear"]
+            XCTAssertTrue(clear.isEnabled, "the selected deadline is stored")
+            tapVisible(clear, in: app)
+            let cleared = NSPredicate(format: "enabled == false")
+            XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: cleared, object: clear)], timeout: 5), .completed,
+                           "clearing removes the deadline")
+        }
         let cap = app.textFields["inputs.deadlines.cap"]
         XCTAssertTrue(cap.waitForExistence(timeout: 5))
         tapVisible(cap, in: app)
@@ -159,14 +188,7 @@ final class InputsUITests: XCTestCase {
         app.launch()
         openInputs(app)
         goToTab(app, "deadlines")
-        // A deadline on the month's first day is strictly past today's
-        // mid-month date of any run.
-        let picker = app.datePickers["inputs.deadline.requestDeadline"].firstMatch
-        XCTAssertTrue(picker.waitForExistence(timeout: 5), "the deadline picker")
-        picker.tap()
-        // The wheel's first day of the shown month.
-        picker.pickerWheels.firstMatch.adjust(toPickerWheelValue: "1")
-        pause(app)
+        choosePastDate(app, identifier: "inputs.deadline.requestDeadline")
         goToTab(app, "requests")
         tapVisible(app.buttons["inputs.requests.add"], in: app)
         XCTAssertTrue(app.staticTexts["inputs.requests.form"].waitForExistence(timeout: 5) || app.otherElements["inputs.requests.form"].waitForExistence(timeout: 5))
