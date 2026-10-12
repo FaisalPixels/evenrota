@@ -102,3 +102,11 @@ const result = await generate(input, solver);
 Every input and output is plain JSON, so it passes through `postMessage` unchanged. Verified in Chromium and WebKit by `apps/web/e2e/engine.spec.ts`.
 
 Requests through the web client (`apps/web/src/engine/client.ts`) time out instead of hanging: `generate` and `whatWouldItTake` get 3 × the stage time limit + 30 s (the stage limit defaults to 20 s, as here), everything else gets 30 s. A timeout rejects with `Error('timeout')` and the worker is terminated and replaced, exactly as on cancel; the UI shows `rota.generate.timeout` rather than hanging.
+
+## Department shift codes and Slot Preferences (217a)
+
+`Slot.code?: string` is identity only. `checkDepartment` refuses empty/untrimmed values, values outside 1-4 letters/digits, and department duplicates after case-folding and conversion of Arabic-Indic and Eastern Arabic-Indic digits. Missing code keys remain missing. A code alone changes no LP coefficient, complete solve result or validation byte; the frozen replay supports `--codes --check` without rewriting its expected bytes.
+
+The existing `Preference` union also accepts `{doctorId, kind: 'want-slot' | 'avoid-slot', slotId, weight?}` (two discriminated members). Requests are month-wide. Avoid prices every matching Call; want prices one unmet-month shortage indicator, not each date and not an extra reward per Call. History never satisfies a want. Both inherit the Preferences rule's strength and weight and are inert when Off or absent. Strict and Soft model objectives agree with validator costs, including fixed Calls and doctors without available assignments. Candidate explanations name the department's Slot and optional code; a positive wish does not label a free candidate as breaking a rule.
+
+The pure web/core sibling modules `import/rota/personGrid.ts`, `import/rota/codes.ts`, and `features/export/codesModel.ts` retain reviewed code conventions, a per-cell Call-set diff, and person-major export data. They use no DOM, store, clock or generated ids. No built-in token-to-duty mapping, solver setting, staffing count, date-major parser or name-grid renderer changes here. App controls and the coordinated schema bump are 217b.

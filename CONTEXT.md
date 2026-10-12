@@ -179,3 +179,13 @@ _Avoid_: Quota, target
 **Preset**:
 A named starting set of rule values, e.g. Saudi (SCFHS), that a department picks and then edits.
 _Avoid_: Template, profile, ruleset
+
+## Shift code and per-Slot Preferences (217a)
+
+**Shift code:** an optional, department-defined identity on a Slot, trimmed and 1-4 letters/digits. Case and both Arabic digit families are normalised only when comparing codes. Stored/display spelling is preserved. The code has no scheduling semantics and is absent on old Slots.
+
+**Want-Slot Preference:** a month-wide wish for at least one Call in a Slot; one shortage unit when unmet, scaled by the request weight and Preferences rule weight. History and Calls in another Slot do not meet it. **Avoid-Slot Preference:** prices each Call in that Slot. Off disables both. These add no rule ids or fairness measures.
+
+**Person-grid codes import:** a separate person × date codec which proposes header/person columns and retains every token with source coordinates for Scheduler review. Blank means unknown until the convention is reviewed per file. SL, OFF and all other tokens have no default meaning. Spaced slash/newline transport is shared with the 215b list-codec grammar; plus/comma splitting requires explicit confirmation. Same-person/date multi-Slot Calls remain conflicts, never automatically reconciled.
+
+**Codes export model:** phone-free person rows and date columns, with department-defined code legend, Call Hours, weekly pattern, month title and caller-supplied generated-at. It is a pure data artifact in 217a; wizard controls, apply and renderers are 217b. Remembered conventions belong on DepartmentRecord, outside the engine, and the schema number is allocated when 217b begins (ruling S).
