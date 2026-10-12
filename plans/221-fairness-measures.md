@@ -279,3 +279,8 @@ These override anything above that disagrees. The builder does not re-decide the
 - **Q6: inline second number** beside available days. No tooltip.
 - **Schema (Contract item 9): accepted.** 221b takes the next free `SCHEMA_VERSION` / `DocumentStore.schemaVersion` at build time as one incremental `migrate()` step (ruling S).
 - **Mechanical refreshes are pre-authorised.** Where adding default-absent fields changes snapshots or fixture JSON, the builder may regenerate them, provided a parsed comparison proves the only difference is the added fields and documents without them still load. The frozen `--fairness` golden is never regenerated after capture; a change to it is a STOP.
+
+### Round 2 planner rulings (binding, 2026-10-12)
+
+- **F3:** the proposal in DECISIONS §70 is accepted. `packages/engine/test/calltypes.test.ts` "220a backup Calls count once…" is allocated to 221a. Replace only its obsolete catalogue-size and complete-`measuresOf`-shape assertions with the seven-measure contract (derive the count from `MEASURES`; assert the new measures are 0 for this backup case). Keep every behavioural assertion: total counting once, bySlot separation, FTE-one equivalence.
+- **F4 (standing for 221a):** any existing test that pins the *size or complete key set* of a catalogue that this plan's contract deliberately extends (`MEASURES`, `measuresOf` results, `FairnessRow` keys) may be migrated in the same way without a STOP. Each one must be logged under "Catalogue-pin migrations" with file:line, and its behavioural assertions must stay. Changing any other assertion is still a STOP.
