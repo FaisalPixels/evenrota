@@ -161,7 +161,10 @@ final class SetupUITests: XCTestCase {
         let data = try Data(contentsOf: storeURL)
         let state = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
         let departments = try XCTUnwrap(state["departments"] as? [[String: Any]])
-        let slots = departments.flatMap { $0["slots"] as? [[String: Any]] ?? [] }
+        let active = try XCTUnwrap(state["activeDepartmentId"] as? String)
+        let record = try XCTUnwrap(departments.first { ($0["department"] as? [String: Any])?["id"] as? String == active })
+        let department = try XCTUnwrap(record["department"] as? [String: Any])
+        let slots = try XCTUnwrap(department["slots"] as? [[String: Any]])
         let slot = try XCTUnwrap(slots.first { $0["id"] as? String == slotId })
         let detail = XCTAttachment(data: try JSONSerialization.data(withJSONObject: slot, options: [.prettyPrinted, .sortedKeys]), uniformTypeIdentifier: "public.json")
         detail.name = "216b-\(slotId)-\(phase)-stored-slot"
