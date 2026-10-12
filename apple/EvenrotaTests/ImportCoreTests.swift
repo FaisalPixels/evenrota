@@ -14,6 +14,20 @@ final class ImportCoreTests: XCTestCase {
         XCTAssertEqual(CoreSchemeHandler.mimeType(for: "pdf-fonts/FoxitSans.pfb"), "application/octet-stream")
     }
 
+    /// The Swift fixture writer must preserve the same explicit-cell width
+    /// as ExcelJS, including empty rows and trailing blanks in a wider row.
+    @MainActor func testExcelWriterPreservesTrailingEmptyCells() async throws {
+        let setup = SetupCore(engine: { await SharedEngine.get() })
+        let rows = [["Name", "Mobile"], ["Doctor A", "", "", ""], [], ["Doctor B"]]
+        let sheets = try await setup.readTableFile(name: "blanks.xlsx", bytes: XLSXWriter.workbook([
+            .init(name: "Sheet", rows: rows),
+        ]))
+        XCTAssertEqual(sheets.map(\.grid), [[
+            ["Name", "Mobile", "", ""], ["Doctor A", "", "", ""],
+            ["", "", "", ""], ["Doctor B", "", "", ""],
+        ]])
+    }
+
     /// Draft Call counts per stored month, read off the document (display
     /// parsing for the test, never a second writer).
     static func draftCounts(in state: Data, dept id: String) -> [Int] {
