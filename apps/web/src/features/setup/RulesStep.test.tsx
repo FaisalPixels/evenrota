@@ -1,7 +1,11 @@
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router';
-import { RULES } from '@rota/engine';
+import { resolve } from 'node:path';
+import { createHighsSolver, generate, RULES } from '@rota/engine';
+import backupV1 from '../../../../../apple/EvenrotaTests/Fixtures/backup-v1.json?raw';
+import backupV2 from '../../../../../apple/EvenrotaTests/Fixtures/backup-v2-sample.json?raw';
+import { parseBackup } from '../../state/backup';
 import { routes } from '../../routes';
 import { useAppStore } from '../../state/store';
 
@@ -130,5 +134,101 @@ describe('RulesStep', () => {
 
     fireEvent.change(strength, { target: { value: 'soft' } });
     expect(screen.queryByText(/Whoever covers the night before the Academic Day/)).toBeNull();
+  });
+});
+
+
+describe('216a shift-duty rows', () => {
+  const ids = ['maxConsecutiveNights', 'maxConsecutiveLongShifts', 'maxConsecutiveDays', 'noQuickReturn', 'postCallOff', 'rollingHours', 'dayOffPer7', 'maxShiftLength'] as const;
+  beforeEach(async () => {
+    await useAppStore.getState().load();
+    useAppStore.getState().createDepartment('Shift rules test', 'generic');
+  });
+  it.each([['v1', backupV1], ['v2', backupV2]])('loads and generates the existing %s backup through web parse/migrate without the eight new keys', async (_name, raw) => {
+    const old=JSON.parse(raw);
+    for (const record of old.state.departments) for (const id of ids) delete record.department.rules[id];
+    const parsed=parseBackup(JSON.stringify(old));
+    for (const record of parsed.departments) {
+      for (const id of ids) expect(record.department.rules[id]).toBeUndefined();
+      const result=await generate({ department:record.department, month:'2026-04', regenerateFrom:'2026-04-30', history:record.history }, createHighsSolver({ locateFile: () => resolve('../../packages/highs-wasm/wasm/highs.wasm') }));
+      expect(result.status).toBe('optimal');expect(result.warnings.join()).not.toContain('Internal check failed');
+    }
+  });
+  it('all eight new rules render Off by default', () => {
+    renderSetup();
+    for (const id of ids) expect((screen.getByLabelText(`${RULES[id].title} - Strength`) as HTMLSelectElement).value).toBe('off');
+  });
+  it('old stored rules render Off; enabling one writes only that key with its default parameters', () => {
+    const state=useAppStore.getState().state;
+    const old=structuredClone(activeDepartment());
+    for(const id of ids) delete (old.department.rules as Partial<typeof old.department.rules>)[id];
+    useAppStore.setState({state:{...state,departments:[old]}});
+    renderSetup();
+    for(const id of ids) expect((screen.getByLabelText(`${RULES[id].title} - Strength`) as HTMLSelectElement).value).toBe('off');
+    expect(activeRules()).toEqual(old.department.rules);
+    fireEvent.change(screen.getByLabelText('Maximum consecutive nights - Strength'),{target:{value:'strict'}});
+    expect(activeRules()).toEqual({...old.department.rules,maxConsecutiveNights:{strength:'strict',weight:300,max:4,restHoursAfter:46}});
+  });
+  it('refused zero/fractional caps and partial-day windows revert on blur without changing the stored rule', () => {
+    renderSetup();
+    const cap = screen.getByLabelText('Maximum nights in a row') as HTMLInputElement;
+    for (const value of ['0', '3.5']) {
+      fireEvent.change(cap, { target: { value } });
+      fireEvent.blur(cap);
+      expect(cap.value).toBe('4');
+      expect(activeRules().maxConsecutiveNights.max).toBe(4);
+    }
+    const hours = screen.getByLabelText('Window (hours)') as HTMLInputElement;
+    fireEvent.change(hours, { target: { value: '25' } });
+    fireEvent.blur(hours);
+    expect(hours.value).toBe('168');
+    expect(activeRules().rollingHours.windowHours).toBe(168);
+  });
+  it('strength, cap and day-off mode edits persist through the shared operation', () => {
+    renderSetup();
+    fireEvent.change(screen.getByLabelText('Maximum consecutive nights - Strength'), {target:{value:'strict'}});
+    fireEvent.change(screen.getByLabelText('Maximum nights in a row'),{target:{value:'3'}});
+    fireEvent.change(screen.getByLabelText('Free-day window'),{target:{value:'average-28'}});
+    expect(activeRules().maxConsecutiveNights.max).toBe(3);expect(activeRules().maxConsecutiveNights.strength).toBe('strict');expect(activeRules().dayOffPer7.mode).toBe('average-28');
+  });
+});
+
+describe('220a home-factor inputs', () => {
+  beforeEach(async () => {
+    await useAppStore.getState().load();
+    useAppStore.getState().createDepartment('Factor Test Department', 'generic');
+  });
+  it('shows five absent-default inputs and hints without writing defaults', () => {
+    const before = JSON.stringify(activeRules());
+    renderSetup();
+    expect(screen.getAllByLabelText('Home-call factor')).toHaveLength(5);
+    for (const field of screen.getAllByLabelText('Home-call factor')) {
+      expect((field as HTMLInputElement).value).toBe('');
+      expect((field as HTMLInputElement).placeholder).toBe('1');
+    }
+    expect(screen.getAllByText('A pair involving home call needs this fraction of the rest.')).toHaveLength(3);
+    expect(screen.getAllByText('Home Call hours count at this fraction; session hours stay full.')).toHaveLength(2);
+    expect(JSON.stringify(activeRules())).toBe(before);
+  });
+  it.each(['minRest','noQuickReturn','maxConsecutiveNights','rollingHours','weeklyHours'] as const)('persists %s factor, refuses invalid drafts, and omits cleared/full defaults', id => {
+    renderSetup();
+    const row = document.getElementById(`rule-${id}`)!;
+    const field = within(row).getByLabelText('Home-call factor') as HTMLInputElement;
+    fireEvent.change(field, { target: { value: '0.5' } });
+    expect(activeRules()[id].homeFactor).toBe(0.5);
+    for (const bad of ['1.1','-0.1']) {
+      const before = JSON.stringify(activeRules());
+      fireEvent.change(field, { target: { value: bad } });
+      expect(JSON.stringify(activeRules())).toBe(before);
+      fireEvent.blur(field);
+      expect(field.value).toBe('0.5');
+    }
+    fireEvent.change(field, { target: { value: '0' } });
+    expect(activeRules()[id].homeFactor).toBe(0);
+    fireEvent.change(field, { target: { value: '1' } });
+    expect(JSON.stringify(activeRules()[id])).not.toContain('homeFactor');
+    fireEvent.change(field, { target: { value: '0.25' } });
+    fireEvent.change(field, { target: { value: '' } });
+    expect(JSON.stringify(activeRules()[id])).not.toContain('homeFactor');
   });
 });

@@ -62,7 +62,7 @@ export function PublishDialog({ record, month, rota, open, onClose }: PublishDia
 
   const hardCount = rota.validation?.breaks.filter((b) => b.strength === 'hard').length ?? 0;
   const strictCount = rota.validation?.breaks.filter((b) => b.strength === 'strict').length ?? 0;
-  const emptyCount = rota.validation?.empty.length ?? 0;
+  const emptyCount = rota.validation?.empty.reduce((n, e) => n + (e.missing ?? 1), 0) ?? 0;
 
   /**
    * Synchronous by design (see above): the guard, the store update, then
@@ -134,7 +134,7 @@ export function PublishDialog({ record, month, rota, open, onClose }: PublishDia
         <h3 className="text-base font-semibold">{first ? t('publish.dialog.title') : t('publish.dialog.revisionTitle', { label })}</h3>
 
         <p className="text-sm" data-testid="publish-counts">
-          {t('publish.dialog.empty', { n: emptyCount })} · {t('publish.dialog.strict', { n: strictCount })}
+          {rota.validation?.empty.some(e => e.required !== undefined) ? t('staffing.missing', { places: emptyCount, cells: rota.validation.empty.length }) : t('publish.dialog.empty', { n: emptyCount })} · {t('publish.dialog.strict', { n: strictCount })}
         </p>
         {hardCount > 0 && (
           <p role="alert" className="rounded-md bg-hard/10 p-2 text-sm text-hard" data-testid="publish-hard-warning">

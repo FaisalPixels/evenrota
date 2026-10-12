@@ -184,3 +184,17 @@ describe('swapCalls', () => {
     expect(() => swapCalls(calls, cell, { date: '2026-04-02' as ISODate, slotId: 'jr' })).toThrow(/2026-04-02\|jr/);
   });
 });
+
+describe('team revisions', () => {
+  it('sees a second-holder replacement and preserves unchanged teammates', () => {
+    const a = call('a', '2026-04-01');
+    const b = call('b', '2026-04-01');
+    const c = call('c', '2026-04-01');
+    expect(diffCalls([a, b], [c, a])).toEqual([{ date: a.date, slotId: a.slotId, from: 'b', to: 'c', kind: 'assign' }]);
+    expect(diffCalls([a, b], [b, a])).toEqual([]);
+  });
+  it('refuses an ambiguous swap instead of moving every teammate', () => {
+    const calls = [call('a', '2026-04-01'), call('b', '2026-04-01'), call('c', '2026-04-02')];
+    expect(() => swapCalls(calls, { date: calls[0]!.date, slotId: 'jr' }, { date: calls[2]!.date, slotId: 'jr' })).toThrow();
+  });
+});

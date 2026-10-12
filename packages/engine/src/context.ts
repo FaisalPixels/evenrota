@@ -18,6 +18,8 @@ import {
   yearOf,
   type ISODate,
 } from './dates';
+import { ruleSetting } from './rules';
+import { cycleGrid, cyclePhaseAllows, cycleSegmentAt, type CycleSegment } from './cycles';
 import { slotStaffingCount } from './staffing';
 import type {
   Call,
@@ -98,7 +100,26 @@ export class MonthContext {
     }
     for (const r of input.dayOffRequests ?? []) if (r.status === 'approved') this.approvedOff.add(`${r.doctorId}|${r.date}`);
     this.preferences = input.preferences ?? [];
-    const lookbackStart = addDays(this.firstDate, -HISTORY_LOOKBACK_DAYS);
+    // Off (including absent legacy entries) preserves the frozen 42-day path.
+    // Enabled user-configured windows may need older supplied Calls.
+    const finite = (n: number | undefined): number => n !== undefined && Number.isFinite(n) && n > 0 ? n : 0;
+    const nights = ruleSetting(this.dept.rules, 'maxConsecutiveNights');
+    const long = ruleSetting(this.dept.rules, 'maxConsecutiveLongShifts');
+    const days = ruleSetting(this.dept.rules, 'maxConsecutiveDays');
+    const rolling = ruleSetting(this.dept.rules, 'rollingHours');
+    const quick = ruleSetting(this.dept.rules, 'noQuickReturn');
+    const longest = Math.max(1, ...this.slots.flatMap(s => Object.values(s.hours).map(h => finite(h?.hours))));
+    const restHours = Math.max(nights.strength === 'off' ? 0 : finite(nights.restHoursAfter), quick.strength === 'off' ? 0 : finite(quick.hours));
+    const lookback = Math.ceil(Math.max(
+      HISTORY_LOOKBACK_DAYS,
+      ...this.slots.map(s => s.cycle ? finite(s.cycle.onDays) + finite(s.cycle.offDays) : 0),
+      nights.strength === 'off' ? 0 : finite(nights.max) + 1,
+      long.strength === 'off' ? 0 : finite(long.max) + 1,
+      days.strength === 'off' ? 0 : finite(days.max) + 1,
+      rolling.strength === 'off' ? 0 : finite(rolling.windowHours) / 24,
+      restHours > 0 ? (longest + restHours) / 24 + 1 : 0,
+    ));
+    const lookbackStart = addDays(this.firstDate, -lookback);
     this.history = [...(input.history ?? [])].filter((c) => c.date < this.firstDate).sort(byDate);
     this.recentHistory = this.history.filter((c) => c.date >= lookbackStart);
   }
@@ -147,6 +168,26 @@ export class MonthContext {
     return shift;
   }
 
+  /** Per-date Call contribution for an hours rule; sessions remain separate. */
+  callHours(slot: Slot, date: ISODate, setting: { homeFactor?: number }): number {
+    const hours = this.shift(slot, date).hours;
+    const factor = isHome(slot) ? homeFactor(setting) : 1;
+    return factor === 1 ? hours : hours * factor;
+  }
+
+  isOvernight(slot: Slot, date: ISODate): boolean {
+    return this.shift(slot, date).postCallDate !== undefined;
+  }
+
+  isLongShift(slot: Slot, date: ISODate, threshold: number): boolean {
+    return this.shift(slot, date).hours > threshold;
+  }
+
+  effectiveGapDays(a: Slot, b: Slot): number {
+    if (this.dept.rules.callGap.strength === 'off') return this.dept.rules.callGap.minDays;
+    return Math.min(a.callGapMinDays ?? this.dept.rules.callGap.minDays, b.callGapMinDays ?? this.dept.rules.callGap.minDays);
+  }
+
   /** Both dates fall in one unbroken run of weekend days. */
   sameWeekend(a: ISODate, b: ISODate): boolean {
     const [from, to] = a <= b ? [a, b] : [b, a];
@@ -176,6 +217,15 @@ export class MonthContext {
       else for (let i = 0; i < run.length; i += len) blocks.push(run.slice(i, i + len));
     }
     return blocks.filter((b) => b.some((d) => this.inMonth(d)));
+  }
+
+  /** Whole calendar segments, including the previous repetition for history edges.
+   * Non-running dates contribute no variables, but never move a segment boundary. */
+  cycleSegments(slot: Slot): CycleSegment[] {
+    if (!slot.cycle) return [];
+    const length = slot.cycle.onDays + slot.cycle.offDays;
+    return cycleGrid(slot.cycle, addDays(this.firstDate, -length), this.lastDate)
+      .map(segment => ({ ...segment, dates: segment.dates.filter(date => this.slotRuns(slot, date)) }));
   }
 
   // ── People ─────────────────────────────────────────────────────────────────
@@ -217,6 +267,10 @@ export class MonthContext {
   /** Everything that makes a Call impossible, regardless of the rest of the Rota. */
   hardReasons(doctor: Doctor, date: ISODate, slot: Slot): HardReason[] {
     const out: HardReason[] = [];
+    if (!cyclePhaseAllows(slot, doctor.id, date)) {
+      const segment = cycleSegmentAt(slot.cycle!, date);
+      out.push({ ruleId: 'excludedSlot', message: `their cycle start line excludes line ${segment.line + 1} (${segment.start} to ${segment.end}) of ${slot.name}` });
+    }
     if (!this.slotRuns(slot, date)) {
       out.push({ ruleId: 'slotNotRunning', message: `${slot.name} does not run on ${formatDate(date)}` });
     }
@@ -341,6 +395,29 @@ export class MonthContext {
   }
 }
 
+/**
+ * The doctor's session (day-work) hours on this date: the department's OR-day,
+ * OPD and Academic-Day lengths for the sessions the doctor actually has that
+ * day — their own or their attached consultant's OR Day, their own or
+ * inherited OPD parts, and the Academic Day release. An unconfigured session
+ * kind contributes 0 h. Sessions do not accrue on Leave, an approved day off
+ * or a Holiday: hours that were not worked never break weekly hours (ruling
+ * G1). Call hours are separate: `ctx.shift`.
+ */
+export function sessionHoursOf(ctx: MonthContext, doctorId: Id, date: ISODate): number {
+  const doctor = ctx.doctorById.get(doctorId);
+  const config = ctx.dept.sessionHours;
+  if (!doctor || !config) return 0;
+  if (ctx.leaveOn(doctorId, date) || ctx.hasApprovedDayOff(doctorId, date) || ctx.holidayOn(date)) return 0;
+  let hours = 0;
+  if (config.orDay && ctx.orDayOwner(doctor, date)) hours += config.orDay;
+  if (config.opdAm || config.opdPm) {
+    for (const part of ctx.clinicParts(doctor, date)) hours += part === 'am' ? config.opdAm ?? 0 : config.opdPm ?? 0;
+  }
+  if (config.academicDay && ctx.academicSession(date) && ctx.releasedForAcademicDay(doctor)) hours += config.academicDay;
+  return hours;
+}
+
 function hasOr(doctor: Doctor, date: ISODate): boolean {
   const s = doctor.sessions;
   if (!s) return false;
@@ -372,4 +449,20 @@ function runs(dates: ISODate[]): ISODate[][] {
 
 function byDate(a: Call, b: Call): number {
   return a.date < b.date ? -1 : a.date > b.date ? 1 : 0;
+}
+
+/** Tolerant identity reads never mutate old or future documents. */
+export function slotPresence(slot: Slot): 'inHouse' | 'home' {
+  return slot.presence === 'home' ? 'home' : 'inHouse';
+}
+export function slotTier(slot: Slot): 'primary' | 'backup' | 'escalation' {
+  return slot.tier === 'backup' || slot.tier === 'escalation' ? slot.tier : 'primary';
+}
+export function isHome(slot: Slot): boolean {
+  return slotPresence(slot) === 'home';
+}
+
+/** Absence is full contribution; shape checks report invalid configured values. */
+export function homeFactor(setting: { homeFactor?: number }): number {
+  return setting.homeFactor ?? 1;
 }

@@ -1,3 +1,7 @@
+import { execFileSync } from 'node:child_process';
+import { looksLikeDateCell, parseRotaGrid } from '../../import/rota/parse';
+import { itemsToGrid } from '../../import/rota/pdfGrid';
+import { t } from '../../i18n';
 import { describe, expect, it } from 'vitest';
 import type { Call } from '@rota/engine';
 import { newDepartmentRecord } from '../../state/factory';
@@ -126,4 +130,60 @@ describe('PDF small print', () => {
     expect(joined).toContain('\u062c\u062f\u0648\u0644');
     expect(strings).toContain('Made with Evenrota');
   });
+});
+
+it('round-trips paginated teams and wrapped full names through real pdf.js, review and application', async () => {
+  const { readRotaPdf } = await import('../../import/rota/pdf');
+  const pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs');
+  const { collectPeople } = await import('../../import/rota/identity');
+  const { applyRotaImport } = await import('../../import/rota/apply');
+  const { monthDates } = await import('@rota/engine');
+  const r = newDepartmentRecord('Staffing PDF', 'generic');
+  r.exportLayout.title = 'STAFFING ROTA';
+  r.department.slots = Array.from({ length: 8 }, (_, i) => ({ id: `s${i}`, name: `Junior ${i + 1}`, gradeIds: ['junior'], hours: { weekday: { start: '07:00', hours: 8 } }, ...(i === 0 ? { count: { weekday: 3 } } : {}) }));
+  const names = ['Alexandra Meridian Featherstone', 'Benedict Rowan Vandermeer', 'Cornelius Ocean Hallowell', 'Desmond Arthur Testperson', 'Eleanor Meadow Testperson', 'Felix River Testperson', 'Grace Valley Testperson', 'Helen Aspen Testperson', 'Iris Grove Testperson', 'James Cedar Testperson'];
+  r.department.doctors = names.map((name, i) => ({ id: `d${i}`, name, gradeId: 'junior' }));
+  const calls: Call[] = monthDates('2026-05').flatMap((date, day) => r.department.slots.flatMap((slot, i) => (i === 0 ? day % 2 ? ['d0'] : ['d0', 'd1', 'd2'] : [`d${i + 2}`]).map(doctorId => ({ date, slotId: slot.id, doctorId }))));
+  r.months['2026-05'] = { month: '2026-05', draft: calls, pinned: [], revisions: [] };
+  const bytes = await renderPdf(r);
+  const read = await readBack(bytes);
+  expect(read.pages).toBeGreaterThan(1);
+  expect(read.strings.join(' ')).not.toContain('…');
+  const file = { arrayBuffer: async () => bytes.slice().buffer } as File;
+  const rotas = await readRotaPdf(file, pdfjs as unknown as import('../../import/rota/pdf').PdfjsModule, r.department.grades);
+  expect(rotas).toHaveLength(1);
+  const rota = { ...rotas[0]!, nameModes: r.department.slots.map(() => 'list' as const) };
+  expect(rota.rows).toHaveLength(31);
+  const people = collectPeople([rota]);
+  expect(people.filter(p => p.appearances > 0).map(p => p.name).sort()).toEqual(names.slice().sort());
+  const slots = r.department.slots.map((slot, i) => ({ include: true, name: slot.name, gradeId: 'junior', gradeHint: rota.slotColumns[i]!.gradeHint, hours: slot.hours, count: slot.count, nameMode: 'list' as const }));
+  const warnings: string[] = [];
+  const result = applyRotaImport(r, { slots, people: people.map(p => ({ ...p, gradeId: 'junior' })), units: [], firstMonth: '2026-06', months: [{ month: '2026-05', fileName: 'team.pdf', rows: rota.rows, replaceExisting: true, slotChoices: slots.map((slot, col) => ({ col, slot })) }] }, warnings);
+  expect(warnings).toEqual([]);
+  const keys = (values: Call[]) => values.map(c => `${c.date}|${c.slotId}|${c.doctorId}`).sort();
+  expect(keys(result.months['2026-05']!.draft)).toEqual(keys(calls));
+});
+
+// The pre-215b parser is read from the immutable BASE, never a mutable golden.
+it('deep-compares count-one export → pdf.js → parse against BASE behaviour', async () => {
+  const source = execFileSync('git', ['show', '9ea8548fb57070d69c8d3964f8a0e15cc1963047:apps/web/src/import/rota/pdfGrid.ts'], { encoding: 'utf8' });
+  const code = execFileSync(process.execPath, ['--input-type=module', '-e', "import { readFileSync } from 'node:fs'; import { transformSync } from 'esbuild'; process.stdout.write(transformSync(readFileSync(0, 'utf8'), { loader: 'ts', format: 'cjs' }).code)"], { input: source, encoding: 'utf8' });
+  const baseline = { exports: {} as { itemsToGrid: typeof itemsToGrid } };
+  new Function('require', 'module', 'exports', code)(() => ({ looksLikeDateCell }), baseline, baseline.exports);
+  const { readPdfText, readRotaPdf } = await import('../../import/rota/pdf');
+  const pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs');
+  for (const record of [department(), longNameMonth(5), longNameMonth(8)]) {
+    const bytes = await renderPdf(record);
+    const lib = pdfjs as unknown as import('../../import/rota/pdf').PdfjsModule;
+    const { pages } = await readPdfText(bytes.slice().buffer as ArrayBuffer, lib);
+    expect(pages).toHaveLength(1);
+    const page = pages[0]!;
+    const old = baseline.exports.itemsToGrid(page.items, page.width);
+    const current = itemsToGrid(page.items, page.width);
+    // layout may carry additional geometry; every reconstructed input stays exact.
+    expect({ ...current, layout: undefined }).toEqual({ ...old, layout: undefined });
+    const parsed = parseRotaGrid(old.grid, { top: old.top, bottom: old.bottom }, record.department.grades);
+    const expected = { ...parsed, warnings: [...parsed.warnings, ...(old.unplaced ? [old.unplaced === 1 ? t('importRota.warning.pageUnplacedOne', { page: 1 }) : t('importRota.warning.pageUnplaced', { page: 1, n: old.unplaced })] : [])], pages: [1] };
+    expect(await readRotaPdf({ arrayBuffer: async () => bytes.slice().buffer } as File, lib, record.department.grades)).toEqual([expected]);
+  }
 });

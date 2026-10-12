@@ -3,6 +3,7 @@
  * Weekend Block heuristic is unit-testable.
  */
 import type { ISODate, Weekday } from '@rota/engine';
+import { cellNames, type CellNameMode } from '../../import/rota/cellNames';
 import { addDays, weekdayOf } from '@rota/engine';
 
 /**
@@ -11,8 +12,8 @@ import { addDays, weekdayOf } from '@rota/engine';
  * A weekend pairs as a date whose NEXT calendar day is also a weekend day,
  * counted once, whatever order the weekend days are stored in.
  */
-export function mostWeekendsSingle(rows: { date: ISODate; names: (string | null)[] }[], col: number, weekendDays: Weekday[]): boolean {
-  const byDate = new Map(rows.map((row) => [row.date, row.names[col] ?? null]));
+export function mostWeekendsSingle(rows: { date: ISODate; names: (string | null)[] }[], col: number, weekendDays: Weekday[], mode: CellNameMode = 'single'): boolean {
+  const byDate = new Map(rows.map(row => [row.date, mode === 'single' ? row.names[col] ?? null : [...new Set(cellNames(row.names[col], mode))].sort().join('\u0000') || null]));
   const isWeekend = (date: ISODate): boolean => weekendDays.includes(weekdayOf(date));
   let weekends = 0;
   let single = 0;

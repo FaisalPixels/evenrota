@@ -223,6 +223,55 @@ function monthTable(model: ExportModel, fontSize: number): Content {
   };
 }
 
+/** Multi-holder branch: full names at readable size, uniform date rows and normal pagination. */
+function teamMonthTable(model: ExportModel): Content {
+  const fontSize = 9;
+  const widths = [60, 64, ...model.slotNames.map(() => '*')];
+  const width = (CONTENT_WIDTH - 124 - (model.slotNames.length + 2) * (2 * GRID_PADDING + GRID_RULE)) / model.slotNames.length;
+  function linesOf(name: string): string[] {
+    const lines: string[] = [];
+    let line = '';
+    for (const word of name.split(/\s+/)) {
+      const next = line ? `${line} ${word}` : word;
+      if (line && textWidth(next, fontSize) > width - FIT_SLACK) { lines.push(line); line = word; }
+      else line = next;
+    }
+    if (line) lines.push(line);
+    return lines;
+  }
+  const stacks = model.rows.map(row => row.cells.map((cell, index) => {
+    const names = row.cellNames?.[index] ?? (cell ? [cell] : []);
+    return names.flatMap((name, n) => {
+      const lines = linesOf(name);
+      if (n < names.length - 1 && lines.length) lines[lines.length - 1] += ' / ';
+      return lines;
+    });
+  }));
+  // Every date row uses the same height, including single-holder neighbours.
+  // Centred Date/Day anchors let the name-grid PDF reader attribute every line to its date.
+  const maxLines = Math.max(2, ...stacks.flatMap(row => row.map(lines => lines.length)));
+  const lineHeight = fontSize * 1.91;
+  const centre = (lines: string[]) => ({ stack: (lines.length ? lines : [' ']).map(line => ({ text: pdfText(line) })), margin: [0, Math.max(0, maxLines - Math.max(1, lines.length)) * lineHeight / 2, 0, 0] as [number, number, number, number] });
+  return {
+    layout: GRID_LAYOUT, fontSize, lineHeight: 1,
+    table: {
+      widths, headerRows: 1, dontBreakRows: true,
+      heights: [lineHeight, ...model.rows.map(() => maxLines * lineHeight)],
+      body: [
+        [{ text: 'Date', bold: true, fill: HEADER_FILL }, { text: 'Day', bold: true, fill: HEADER_FILL }, ...model.slotNames.map(name => ({ text: pdfText(name), bold: true, fill: HEADER_FILL }))],
+        ...model.rows.map((row, i) => {
+          const fill = row.holiday ? HOLIDAY_FILL : row.weekend ? WEEKEND_FILL : undefined;
+          return [
+            { ...centre([row.dateLabel]), fill },
+            { ...centre(row.holiday ? [row.day, row.holiday] : [row.day]), fill },
+            ...stacks[i]!.map(lines => ({ ...centre(lines), fill })),
+          ];
+        }),
+      ],
+    },
+  };
+}
+
 /** The width a contact name gets in the rail (its sub-column, less the grid's padding and rules). */
 function contactNameWidth(model: ExportModel): number {
   const columns = contactColumns(model);
@@ -378,6 +427,7 @@ function contactRailWidths(model: ExportModel): string[] {
  * the foot of every page.
  */
 export function buildPdfDefinition(model: ExportModel): TDocumentDefinitions {
+  const multiHolder = model.rows.some(row => row.cellNames?.some(names => names.length > 1));
   const fontSize = tableFontSize(model.slotNames.length);
   const revisionBlock: Content = model.draft
     ? { text: 'DRAFT', bold: true, fontSize: 10, color: PDF_FILLS.draftLabel }
@@ -409,6 +459,13 @@ export function buildPdfDefinition(model: ExportModel): TDocumentDefinitions {
       margin: [0, 0, 0, 0],
     },
   ];
+  if (model.rows.some(row => row.cellNames?.some(names => names.length > 1))) {
+    content.splice(1, 1, teamMonthTable(model));
+    for (const group of model.contacts) {
+      content.push({ text: pdfText(group.heading), bold: true, fontSize: 9, margin: [0, 10, 0, 4] });
+      content.push({ ul: group.people.map(person => ({ text: pdfText(person.name), fontSize: 9 })) });
+    }
+  }
   // The Units distribution sits below the month table, still on the one page.
   if (model.units.rows.length > 0) content.push(unitsTable(model, fontSize));
   // No signatures, no signature table: an empty table would render as a
@@ -419,7 +476,7 @@ export function buildPdfDefinition(model: ExportModel): TDocumentDefinitions {
     pageSize: 'A4',
     pageOrientation: 'landscape',
     pageMargins: [12, 14, 12, 14],
-    ...(model.draft ? { watermark: { text: 'DRAFT', color: PDF_FILLS.watermark, opacity: 0.25, bold: true, font: FONT_FAMILY } } : {}),
+    ...(model.draft && !multiHolder ? { watermark: { text: 'DRAFT', color: PDF_FILLS.watermark, opacity: 0.25, bold: true, font: FONT_FAMILY } } : {}),
     content,
     // The product name in small print only (plan 202): the department's own
     // heading stays the hero. pdfmake has no logical alignment, so 'right' is

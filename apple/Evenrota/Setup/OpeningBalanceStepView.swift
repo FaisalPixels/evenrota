@@ -166,12 +166,27 @@ struct OpeningBalanceStepView: View {
                             .font(.system(Tokens.TextStyle.base, weight: .semibold))
                             .foregroundStyle(Color("Text"))
                         ForEach(view.slots, id: \.id) { slot in
-                            SetupPicker(label: slot.name, selection: Binding(
-                                get: { view.cells.first { $0.date == date && $0.slotId == slot.id }?.doctorId ?? "" },
-                                set: { setCell(date: date, slotId: slot.id, doctorId: $0) }
-                            ), options: [("", String(localized: .openingNobody))]
-                                + slot.doctorIds.compactMap { id in dept.doctor(id).map { ($0.id, $0.name) } },
-                                identifier: "setup.opening.cell.\(date).\(slot.id)")
+                            if let cell = view.listCells.first(where: { $0.date == date && $0.slotId == slot.id }) {
+                                if cell.required <= 1 && cell.holders.count <= 1 {
+                                    SetupPicker(label: slot.name, selection: Binding(get: { cell.holders.first?.doctorId ?? "" }, set: { setCell(date: date, slotId: slot.id, doctorId: $0) }),
+                                        options: [("", String(localized: .openingNobody))] + slot.doctorIds.compactMap { id in dept.doctor(id).map { ($0.id, $0.name) } }, identifier: "setup.opening.cell.\(date).\(slot.id)")
+                                } else {
+                                VStack(alignment: .leading, spacing: Tokens.Spacing.base * 2) {
+                                    Text(verbatim: slot.name).font(.system(Tokens.TextStyle.sm, weight: .semibold))
+                                    ForEach(cell.holders, id: \.doctorId) { call in
+                                        SetupPicker(label: dept.doctor(call.doctorId)?.name ?? call.doctorId,
+                                            selection: Binding(get: { call.doctorId }, set: { setCell(date: date, slotId: slot.id, doctorId: $0, replaceDoctorId: call.doctorId) }),
+                                            options: [("", String(localized: .staffingRemove))] + ([call.doctorId] + cell.doctorIds).compactMap { id in dept.doctor(id).map { ($0.id, $0.name) } },
+                                            identifier: "setup.opening.cell.\(date).\(slot.id).\(call.doctorId)")
+                                    }
+                                    if cell.canAdd {
+                                        SetupPicker(label: String(localized: .staffingAdd), selection: Binding(get: { "" }, set: { if !$0.isEmpty { setCell(date: date, slotId: slot.id, doctorId: $0, mode: "add") } }),
+                                            options: [("", String(localized: .openingNobody))] + cell.doctorIds.compactMap { id in dept.doctor(id).map { ($0.id, $0.name) } },
+                                            identifier: "setup.opening.cell.\(date).\(slot.id)")
+                                    } else { SetupHint(Text(.staffingCapacity)) }
+                                }
+                                }
+                            }
                         }
                     }
                     .padding(Tokens.Spacing.base * 3)
@@ -182,10 +197,10 @@ struct OpeningBalanceStepView: View {
         }
     }
 
-    private func setCell(date: String, slotId: String, doctorId: String) {
+    private func setCell(date: String, slotId: String, doctorId: String, replaceDoctorId: String? = nil, mode: String? = nil) {
         let core = model.core
         model.send("opening.cell.\(date).\(slotId)") { state in
-            try await core.setOpeningCell(state, dept.id, date: date, slotId: slotId, doctorId: doctorId)
+            try await core.setOpeningCell(state, dept.id, date: date, slotId: slotId, doctorId: doctorId, replaceDoctorId: replaceDoctorId, mode: mode)
         }
     }
 
@@ -221,10 +236,7 @@ struct OpeningBalanceStepView: View {
     }
 
     private func importedName(_ view: OpeningBalanceView, date: String, slotId: String) -> String {
-        guard let call = view.importedCalls.first(where: { $0.date == date && $0.slotId == slotId }) else {
-            return SetupWords.dash
-        }
-        return dept.doctor(call.doctorId)?.name ?? call.doctorId
+        view.importedCalls.filter { $0.date == date && $0.slotId == slotId }.map { dept.doctor($0.doctorId)?.name ?? $0.doctorId }.joined(separator: "\n")
     }
 
     // MARK: Totals

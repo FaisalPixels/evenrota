@@ -1,5 +1,5 @@
 import type { Call, EmptySlot, ISODate, MonthKey, RuleBreak, Slot } from '@rota/engine';
-import { formatDate, monthDates, weekdayOf } from '@rota/engine';
+import { formatDate, monthDates, weekdayOf, callsForSlotDate, slotStaffingCount } from '@rota/engine';
 import { t } from '../../i18n';
 import { Pin } from 'lucide-react';
 import { Badge } from '../../ui';
@@ -21,11 +21,6 @@ interface RotaGridProps {
   validation: { breaks: RuleBreak[]; empty: EmptySlot[] } | null;
   selected: SelectedCell | null;
   onSelect: (cell: SelectedCell) => void;
-}
-
-/** A break concerns a cell when it touches its date and Slot, and is about its holder (or about nobody in particular). */
-function breaksConcerning(breaks: RuleBreak[], date: ISODate, slotId: string, holder: string | undefined): RuleBreak[] {
-  return breaks.filter((b) => b.dates.includes(date) && b.slotIds.includes(slotId) && (!b.doctorId || b.doctorId === holder));
 }
 
 const WORST: Record<RuleBreak['strength'], number> = { hard: 0, strict: 1, soft: 2 };
@@ -132,18 +127,17 @@ export function RotaGrid({ record, month, calls, pinned, validation, selected, o
                       </td>
                     );
                   }
-                  const holder = calls.find((c) => c.date === date && c.slotId === slot.id);
-                  const doctor = holder ? dept.doctors.find((d) => d.id === holder.doctorId) : undefined;
-                  const isPinned = !!holder && pinned.some((p) => p.date === date && p.slotId === slot.id);
-                  const cellBreaks = breaksConcerning(validation?.breaks ?? [], date, slot.id, holder?.doctorId);
+                  const holders = callsForSlotDate(calls, date, slot.id).sort((a, b) => a.doctorId.localeCompare(b.doctorId));
+                  const holder = holders[0];
+                  const required = slotStaffingCount(slot, date, dept.weekendDays, !!holiday);
+                  const missing = Math.max(0, required - new Set(holders.map(c => c.doctorId)).size);
+                  const cellBreaks = (validation?.breaks ?? []).filter(b => b.dates.includes(date) && b.slotIds.includes(slot.id));
                   const worst = cellBreaks.length > 0 ? worstStrength(cellBreaks) : null;
                   const isSelected = selected?.date === date && selected.slotId === slot.id;
                   const label = [
-                    holder
-                      ? t('rota.cell.aria.held', { slot: slot.name, date: formatDate(date), doctor: doctor?.name ?? holder.doctorId })
-                      : t('rota.cell.aria.empty', { slot: slot.name, date: formatDate(date) }),
-                    ...(isPinned ? [t('rota.cell.pinned')] : []),
-                    ...breakLabelParts(cellBreaks),
+                    ...(holders.length ? holders.map(c => [t('rota.cell.aria.held', { slot: slot.name, date: formatDate(date), doctor: dept.doctors.find(d => d.id === c.doctorId)?.name ?? c.doctorId }), ...(pinned.some(p => p.date === date && p.slotId === slot.id && p.doctorId === c.doctorId) ? [t('rota.cell.pinned')] : []), ...breakLabelParts(cellBreaks.filter(b => b.doctorId === c.doctorId))].join(', ')) : [t('rota.cell.aria.empty', { slot: slot.name, date: formatDate(date) })]),
+                    ...(required > 1 && missing > 0 ? [t('staffing.partial', { assigned: holders.length, required, missing })] : []),
+                    ...breakLabelParts(cellBreaks.filter(b => !b.doctorId)),
                     ...(isSelected ? [t('rota.grid.selected')] : []),
                   ].join(', ');
                   const tone = !holder
@@ -165,25 +159,21 @@ export function RotaGrid({ record, month, calls, pinned, validation, selected, o
                           isSelected ? 'ring-2 ring-accent ring-offset-1 ring-offset-surface' : ''
                         }`}
                       >
-                        <span className="flex items-center justify-between gap-1.5">
-                          {holder && (
-                            <span
-                              aria-hidden="true"
-                              className="h-2 w-2 shrink-0 rounded-full"
-                              style={{ backgroundColor: doctorColor(holder.doctorId) }}
-                            />
-                          )}
-                          <span className={`min-w-0 flex-1 truncate text-start ${holder ? 'font-medium' : 'font-semibold text-hard'}`}>
-                            {holder ? doctor?.name ?? holder.doctorId : t('rota.cell.empty')}
-                          </span>
-                          <span className="flex shrink-0 items-center gap-0.5">
-                            {isPinned && <PinMarker />}
-                            {cellBreaks.length > 0 && (
-                              <Badge variant={worstStrength(cellBreaks)} aria-hidden="true" className="px-1.5 py-0 text-[10px]">
-                                {cellBreaks.length}
-                              </Badge>
-                            )}
-                          </span>
+                        <span className="flex flex-col gap-2">
+                          {holders.map(call => {
+                            const doctor = dept.doctors.find(d => d.id === call.doctorId);
+                            const isPinned = pinned.some(p => p.date === date && p.slotId === slot.id && p.doctorId === call.doctorId);
+                            const personBreaks = cellBreaks.filter(b => b.doctorId === call.doctorId);
+                            return <span key={call.doctorId} className="flex items-center gap-1.5">
+                              <span aria-hidden="true" className="h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: doctorColor(call.doctorId) }} />
+                              <span className="min-w-0 flex-1 whitespace-normal break-words text-start font-medium">{doctor?.name ?? call.doctorId}</span>
+                              {isPinned && <PinMarker />}
+                              {personBreaks.length > 0 && <Badge variant={worstStrength(personBreaks)} aria-hidden="true" className="px-1.5 py-0 text-[10px]">{personBreaks.length}</Badge>}
+                            </span>;
+                          })}
+                          {!holder && <span className="text-start font-semibold text-hard">{t('rota.cell.empty')}</span>}
+                          {required > 1 && missing > 0 && <span className="text-start text-hard">{t('staffing.partial', { assigned: holders.length, required, missing })}</span>}
+                          {cellBreaks.some(b => !b.doctorId) && <span className="text-start text-xs">{breakLabelParts(cellBreaks.filter(b => !b.doctorId)).join(', ')}</span>}
                         </span>
                       </button>
                     </td>

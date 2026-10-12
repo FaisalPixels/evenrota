@@ -1,12 +1,13 @@
 import { useRef, useState } from 'react';
-import type { Call, ISODate, MonthKey, RuleBreak } from '@rota/engine';
-import { formatDate } from '@rota/engine';
+import type { Call, MonthKey, RuleBreak } from '@rota/engine';
+import { formatDate, callsForSlotDate } from '@rota/engine';
 import { t } from '../../i18n';
 import { Badge, Button, Dialog } from '../../ui';
 import { getEngine } from '../../engine/client';
 import { monthInput } from '../../state/selectors';
 import type { DepartmentRecord } from '../../state/types';
 import type { RotaMonthState } from '../rota/useRotaMonth';
+import type { CellIdentity } from '../rota/ops';
 import { sameCells, swapCalls } from './revisions';
 
 interface SwapDialogProps {
@@ -14,7 +15,7 @@ interface SwapDialogProps {
   month: MonthKey;
   rota: RotaMonthState;
   /** The first Call of the swap: the cell selected in the grid. */
-  first: { date: ISODate; slotId: string };
+  first: CellIdentity;
   onClose: () => void;
 }
 
@@ -25,6 +26,7 @@ interface SwapPreview {
   swapped: Call[];
   /** The Draft the preview checked; Confirm commits only while it is still the current Draft. */
   checked: Call[];
+  input: string;
 }
 
 /** Which break a Swap preview compares: rule, doctor, dates and message (plan 011, Step 4). */
@@ -33,7 +35,7 @@ function swapBreakKey(b: RuleBreak): string {
 }
 
 /** Multiset difference between two validations, both directions: what the swap adds and what it removes. */
-function previewDiff(before: RuleBreak[], after: RuleBreak[]): Omit<SwapPreview, 'swapped' | 'checked'> {
+function previewDiff(before: RuleBreak[], after: RuleBreak[]): Omit<SwapPreview, 'swapped' | 'checked' | 'input'> {
   const beforeCounts = new Map<string, number>();
   for (const b of before) beforeCounts.set(swapBreakKey(b), (beforeCounts.get(swapBreakKey(b)) ?? 0) + 1);
   const newBreaks = after.filter((b) => {
@@ -66,7 +68,7 @@ function previewDiff(before: RuleBreak[], after: RuleBreak[]): Omit<SwapPreview,
  */
 export function SwapDialog({ record, month, rota, first, onClose }: SwapDialogProps) {
   const [filter, setFilter] = useState('');
-  const [second, setSecond] = useState<{ date: ISODate; slotId: string } | null>(null);
+  const [second, setSecond] = useState<CellIdentity | null>(null);
   const [preview, setPreview] = useState<SwapPreview | null>(null);
   const [checking, setChecking] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -83,7 +85,7 @@ export function SwapDialog({ record, month, rota, first, onClose }: SwapDialogPr
     .sort((a, b) => (a.date === b.date ? (a.slotId < b.slotId ? -1 : 1) : a.date < b.date ? -1 : 1));
 
   /** Selects the second Call and previews the swap through the full validator. */
-  async function chooseSecond(cell: { date: ISODate; slotId: string }): Promise<void> {
+  async function chooseSecond(cell: CellIdentity): Promise<void> {
     setError(null);
     setPreview(null);
     setSecond(cell);
@@ -105,7 +107,7 @@ export function SwapDialog({ record, month, rota, first, onClose }: SwapDialogPr
         getEngine().validate({ ...monthInput(record, month), calls: swapped }),
       ]);
       if (epoch.current !== run) return; // a newer selection superseded this preview
-      setPreview({ ...previewDiff(before.breaks, after.breaks), swapped, checked });
+      setPreview({ ...previewDiff(before.breaks, after.breaks), swapped, checked, input: JSON.stringify(monthInput(record, month)) });
     } catch {
       // A cancelled generate also rejects these requests; the preview can be asked again.
     } finally {
@@ -130,7 +132,7 @@ export function SwapDialog({ record, month, rota, first, onClose }: SwapDialogPr
       setSecond(null);
       return;
     }
-    if (!sameCells(preview.checked, rota.calls)) {
+    if (!sameCells(preview.checked, rota.calls) || preview.input !== JSON.stringify(monthInput(record, month))) {
       setError(t('publish.swap.staleDraft'));
       setPreview(null);
       setSecond(null);
@@ -171,10 +173,10 @@ export function SwapDialog({ record, month, rota, first, onClose }: SwapDialogPr
             const slotName = record.department.slots.find((s) => s.id === c.slotId)?.name ?? c.slotId;
             return (
               <Button
-                key={`${c.date}|${c.slotId}`}
-                variant={second?.date === c.date && second?.slotId === c.slotId ? 'primary' : 'secondary'}
-                onClick={() => void chooseSecond({ date: c.date, slotId: c.slotId })}
-                data-testid={`swap-option-${c.date}-${c.slotId}`}
+                key={`${c.date}|${c.slotId}|${c.doctorId}`}
+                variant={second?.date === c.date && second?.slotId === c.slotId && (second.doctorId === undefined || second.doctorId === c.doctorId) ? 'primary' : 'secondary'}
+                onClick={() => void chooseSecond({ date: c.date, slotId: c.slotId, ...(callsForSlotDate(rota.calls, c.date, c.slotId).length > 1 ? { doctorId: c.doctorId } : {}) })}
+                data-testid={`swap-option-${c.date}-${c.slotId}${callsForSlotDate(rota.calls, c.date, c.slotId).length > 1 ? `-${c.doctorId}` : ""}`}
               >
                 {doctorName(c.doctorId)} — {slotName}, {formatDate(c.date)}
               </Button>

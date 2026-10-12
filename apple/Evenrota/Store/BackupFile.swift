@@ -1,7 +1,7 @@
 // Backup files (plan 205), compatible both ways with the web app
 // (apps/web/src/state/backup.ts; brief §3.1):
 //
-//   - a backup is { app: 'rota', schemaVersion: 2, exportedAt, state }, laid
+//   - a backup is { app: 'rota', schemaVersion: 3, exportedAt, state }, laid
 //     out with two-space indentation, byte-identical to the web's
 //     serialiseBackup() for the same state and exportedAt;
 //   - its file name is rota-backup-YYYY-MM-DD-HHmm.json in local time;
@@ -78,6 +78,13 @@ nonisolated enum BackupFile {
         guard let envelope = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
               envelope["app"] as? String == appMarker else {
             throw ImportError.notABackup
+        }
+        for container in [envelope, envelope["state"] as? [String: Any] ?? [:]] {
+            if let value = container["schemaVersion"] {
+                guard let number = value as? NSNumber, CFGetTypeID(number) != CFBooleanGetTypeID(),
+                      number.doubleValue.isFinite, number.doubleValue >= 1,
+                      number.doubleValue.rounded() == number.doubleValue else { throw ImportError.notABackup }
+            }
         }
         if let outer = schemaNumber(envelope["schemaVersion"]), outer > DocumentStore.schemaVersion {
             throw ImportError.versionTooNew(outer)

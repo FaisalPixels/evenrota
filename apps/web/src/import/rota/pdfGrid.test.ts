@@ -288,3 +288,21 @@ describe('itemsToGrid', () => {
     expect(rota.contacts[0]).toMatchObject({ phone: '0500000001' });
   });
 });
+
+
+it('uses tall date-row geometry at both page edges and excludes off-table notes', () => {
+  const centred = (text: string, x: number, y: number): TextItem => item(text, x - text.length * 1.7, y, text.length * 3.4, 7);
+  const result = itemsToGrid([
+    centred('Date', 40, 60), centred('Day', 90, 60), centred('Junior', 180, 60),
+    centred('1-May-26', 40, 120), centred('Fri', 90, 120),
+    centred('Alexandra Meridian', 180, 90), centred('Featherstone / Benedict', 180, 105), centred('Rowan Vandermeer', 180, 120),
+    centred('2-May-26', 40, 200), centred('Sat', 90, 200),
+    centred('Cornelius Ocean', 180, 200), centred('Hallowell / Desmond', 180, 215), centred('Arthur Testperson', 180, 230),
+    centred('Off-table note', 180, 260),
+  ], 842);
+  expect(parseRotaGrid(result.grid).rows).toEqual([
+    { date: '2026-05-01', names: ['Alexandra Meridian Featherstone / Benedict Rowan Vandermeer'] },
+    { date: '2026-05-02', names: ['Cornelius Ocean Hallowell / Desmond Arthur Testperson'] },
+  ]);
+  expect(result.unplaced).toBe(1);
+});

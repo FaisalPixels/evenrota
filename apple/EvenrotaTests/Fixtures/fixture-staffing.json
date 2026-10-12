@@ -1,0 +1,222 @@
+{
+ "month": "2026-04",
+ "regenerateFrom": "2026-04-30",
+ "department": {
+  "id": "dept",
+  "name": "Test department",
+  "weekendDays": [
+   5,
+   6
+  ],
+  "trainingYearStartMonth": 10,
+  "grades": [
+   {
+    "id": "consultant",
+    "name": "Consultant",
+    "isResident": false
+   },
+   {
+    "id": "senior",
+    "name": "Senior Resident",
+    "isResident": true
+   },
+   {
+    "id": "junior",
+    "name": "Junior Resident",
+    "isResident": true
+   }
+  ],
+  "units": [],
+  "doctors": [
+   {
+    "id": "j1",
+    "name": "J1",
+    "gradeId": "junior"
+   },
+   {
+    "id": "j2",
+    "name": "J2",
+    "gradeId": "junior"
+   },
+   {
+    "id": "j3",
+    "name": "J3",
+    "gradeId": "junior"
+   },
+   {
+    "id": "j4",
+    "name": "J4",
+    "gradeId": "junior"
+   }
+  ],
+  "attachments": [],
+  "slots": [
+   {
+    "id": "jr",
+    "name": "Jr",
+    "gradeIds": [
+     "junior"
+    ],
+    "hours": {
+     "weekday": {
+      "start": "07:00",
+      "hours": 8
+     }
+    },
+    "count": {
+     "weekday": 3,
+     "weekend": 2
+    }
+   }
+  ],
+  "holidays": [],
+  "rules": {
+   "maxConsecutiveNights": {
+    "strength": "off",
+    "weight": 300,
+    "max": 4,
+    "restHoursAfter": 46
+   },
+   "maxConsecutiveLongShifts": {
+    "strength": "off",
+    "weight": 300,
+    "max": 4,
+    "longShiftHours": 10
+   },
+   "maxConsecutiveDays": {
+    "strength": "off",
+    "weight": 300,
+    "max": 7
+   },
+   "noQuickReturn": {
+    "strength": "off",
+    "weight": 300,
+    "hours": 16
+   },
+   "postCallOff": {
+    "strength": "off",
+    "weight": 300
+   },
+   "rollingHours": {
+    "strength": "off",
+    "weight": 300,
+    "max": 72,
+    "windowHours": 168
+   },
+   "dayOffPer7": {
+    "strength": "off",
+    "weight": 300,
+    "mode": "each-7"
+   },
+   "maxShiftLength": {
+    "strength": "off",
+    "weight": 300
+   },
+   "orDay": {
+    "strength": "strict",
+    "weight": 1000
+   },
+   "academicDay": {
+    "strength": "strict",
+    "weight": 400
+   },
+   "academicPostCall": {
+    "strength": "strict",
+    "weight": 400
+   },
+   "nightFloatBlock": {
+    "strength": "strict",
+    "weight": 300
+   },
+   "cycleBlock": {
+    "strength": "strict",
+    "weight": 300
+   },
+   "cycleRest": {
+    "strength": "strict",
+    "weight": 300
+   },
+   "cycleRhythm": {
+    "strength": "soft",
+    "weight": 60
+   },
+   "nightFloatRest": {
+    "strength": "strict",
+    "weight": 300
+   },
+   "minRest": {
+    "strength": "strict",
+    "weight": 300,
+    "hours": 8
+   },
+   "callGap": {
+    "strength": "strict",
+    "weight": 200,
+    "minDays": 3
+   },
+   "maxCallsPerMonth": {
+    "strength": "strict",
+    "weight": 150
+   },
+   "maxWeekendsPerMonth": {
+    "strength": "strict",
+    "weight": 150
+   },
+   "clinicPostCall": {
+    "strength": "strict",
+    "weight": 10,
+    "parts": [
+     "pm"
+    ]
+   },
+   "maxContinuousHours": {
+    "hours": 30
+   },
+   "fairness": {
+    "strength": "soft",
+    "carryOver": false,
+    "total": 10,
+    "weekend": 15,
+    "holiday": 15
+   },
+   "balance": {
+    "strength": "soft",
+    "weight": 5
+   },
+   "preferences": {
+    "strength": "soft",
+    "weight": 8
+   },
+   "weekendBlock": {
+    "strength": "soft",
+    "weight": 6
+   },
+   "fallbackGrade": {
+    "strength": "soft",
+    "weight": 20
+   },
+   "holidayEquity": {
+    "strength": "soft",
+    "weight": 10
+   },
+   "weeklyHours": {
+    "strength": "off",
+    "weight": 1,
+    "maxAverage": 80,
+    "windowDays": 28
+   },
+   "spacing": {
+    "strength": "off",
+    "weight": 2,
+    "preferredGapDays": 4
+   }
+  }
+ },
+ "pinned": [
+  {
+   "date": "2026-04-30",
+   "slotId": "jr",
+   "doctorId": "j1"
+  }
+ ]
+}

@@ -257,9 +257,24 @@ nonisolated struct SlotFormFields: Equatable, Sendable {
     var restDaysAfter = ""
     var releasedFromDayWork = true
     var countsAsCall = true
+    // Nil keeps old script/caller fields omitted; the visible form always sends the full set.
+    var weekdayCount: String?
+    var weekendCountDifferent: Bool?
+    var weekendCount: String?
+    var holidayCountDifferent: Bool?
+    var holidayCount: String?
+
+    /// Form seeding only. Inheritance and validation stay in the shared core.
+    mutating func seedStaffing(_ count: DepartmentSnapshot.StaffingCount?) {
+        weekdayCount = String(count?.weekday ?? 1)
+        weekendCountDifferent = count?.weekend != nil
+        weekendCount = count?.weekend.map(String.init) ?? "1"
+        holidayCountDifferent = count?.holiday != nil
+        holidayCount = count?.holiday.map(String.init) ?? "1"
+    }
 
     var members: [(String, JSONInput)] {
-        [
+        var out: [(String, JSONInput)] = [
             ("name", .string(name)),
             ("gradeIds", .strings(gradeIds)),
             ("weekdayHours", weekdayHours.json),
@@ -277,6 +292,12 @@ nonisolated struct SlotFormFields: Equatable, Sendable {
             ("releasedFromDayWork", .bool(releasedFromDayWork)),
             ("countsAsCall", .bool(countsAsCall)),
         ]
+        if let weekdayCount { out.append(("weekdayCount", .string(weekdayCount))) }
+        if let weekendCountDifferent { out.append(("weekendCountDifferent", .bool(weekendCountDifferent))) }
+        if let weekendCount { out.append(("weekendCount", .string(weekendCount))) }
+        if let holidayCountDifferent { out.append(("holidayCountDifferent", .bool(holidayCountDifferent))) }
+        if let holidayCount { out.append(("holidayCount", .string(holidayCount))) }
+        return out
     }
 
     var json: JSONInput { .object(members) }
@@ -329,6 +350,15 @@ nonisolated struct OpeningBalanceView: Decodable, Equatable, Sendable {
         let id: String
         let name: String
     }
+    struct ListCell: Decodable, Equatable, Sendable {
+        let date: String
+        let slotId: String
+        let holders: [OpeningCall]
+        let required: Int
+        let canAdd: Bool
+        let doctorIds: [String]
+    }
+    let listCells: [ListCell]
     let firstMonth: String?
     let dates: [String]
     let previousMonth: String?
@@ -361,6 +391,7 @@ nonisolated enum SlotFormError: Error, Equatable, Sendable {
     case nameRequired, nameTaken, gradesRequired
     case hours(SlotFormGroups)
     case times(SlotFormGroups)
+    case counts(SlotFormGroups)
 }
 
 /// The setup operations, through the core.
@@ -522,6 +553,9 @@ final class SetupCore {
             case "hours":
                 let bad = try JSONText.member("badHours", of: result).flatMap { try? JSONDecoder().decode(SlotFormGroups.self, from: $0) }
                 return .failure(.hours(bad ?? SlotFormGroups()))
+            case "counts":
+                let bad = try JSONText.member("badCounts", of: result).flatMap { try? JSONDecoder().decode(SlotFormGroups.self, from: $0) }
+                return .failure(.counts(bad ?? SlotFormGroups()))
             case "times":
                 let bad = try JSONText.member("badTimes", of: result).flatMap { try? JSONDecoder().decode(SlotFormGroups.self, from: $0) }
                 return .failure(.times(bad ?? SlotFormGroups()))
@@ -589,8 +623,11 @@ final class SetupCore {
     }
 
     /// One required Opening Balance cell; an empty doctor clears it.
-    func setOpeningCell(_ state: Data, _ dept: String, date: String, slotId: String, doctorId: String) async throws -> Data {
-        try await recordOp(.setOpeningCell, state, dept, .object([("date", .string(date)), ("slotId", .string(slotId)), ("doctorId", .string(doctorId))]))
+    func setOpeningCell(_ state: Data, _ dept: String, date: String, slotId: String, doctorId: String, replaceDoctorId: String? = nil, mode: String? = nil) async throws -> Data {
+        var input: [(String, JSONInput)] = [("date", .string(date)), ("slotId", .string(slotId)), ("doctorId", .string(doctorId))]
+        if let replaceDoctorId { input.append(("replaceDoctorId", .string(replaceDoctorId))) }
+        if let mode { input.append(("mode", .string(mode))) }
+        return try await recordOp(.setOpeningCell, state, dept, .object(input))
     }
 
     /// One year-to-date total, as typed.
