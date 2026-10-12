@@ -9,6 +9,7 @@ import { formatDate, type ISODate } from './dates';
 import type { MonthContext } from './context';
 import { callCosts, pairCosts, pairWindowDays, strengthOf } from './evaluate';
 import { weekendsOf } from './fairness';
+import { callsForSlotDate } from './staffing';
 import type { Call, CandidateNote, Doctor, Id } from './types';
 
 const ORDER: Record<CandidateNote['status'], number> = { free: 0, 'would-break': 1, busy: 2, blocked: 3 };
@@ -24,10 +25,11 @@ export function candidatesFor(
   if (!slot) return [];
   const window = pairWindowDays(ctx);
   const notes: CandidateNote[] = [];
-  const holder = calls.find((c) => c.date === date && c.slotId === slotId)?.doctorId;
+  const cell = callsForSlotDate(calls, date, slotId);
+  const holders = new Set((ctx.staffingCount(slot, date) > 1 ? cell : cell.slice(0, 1)).map(c => c.doctorId));
 
   for (const doctor of ctx.doctors) {
-    if (doctor.id === exclude || doctor.id === holder) continue;
+    if (doctor.id === exclude || holders.has(doctor.id)) continue;
     const hard = ctx.hardReasons(doctor, date, slot).filter((r) => r.ruleId !== 'slotNotRunning');
     if (ctx.gradeRank(doctor, slot) < 0) continue; // Not a candidate at all; listing every Grade is noise.
     if (hard.length) {
@@ -99,7 +101,12 @@ export function emptySlotMessage(
   slotId: Id,
   notes: CandidateNote[],
   generated = false,
+  shortage?: { required: number; assigned: number; missing: number },
 ): string {
+  if (shortage) {
+    const head = `${ctx.slotName(slotId)} on ${formatDate(date)} has ${shortage.assigned} of ${shortage.required} doctors; ${shortage.missing} more ${shortage.missing === 1 ? 'is' : 'are'} required.`;
+    return notes.length ? `${head} ${summarise(notes)}.` : head;
+  }
   const head = `${ctx.slotName(slotId)} on ${formatDate(date)} is empty`;
   if (!notes.length) return `${head}: no doctor of an allowed Grade exists.`;
   if (notes.every((n) => n.status === 'blocked')) {

@@ -447,7 +447,12 @@ function expectedCalls(
     for (const slot of ctx.slots) {
       if (slot.gradeIds[0] !== gradeId || !ctx.countsAsCall(slot) || !ctx.slotRuns(slot, date)) continue;
       const k = `${slot.id}|${date}`;
-      if (filled.has(k) || (open.has(k) && !empty.has(k))) n++;
+      const required = ctx.staffingCount(slot, date);
+      if (required > 1) {
+        const u = model.uncovered.find(u => u.slotId === slot.id && u.date === date);
+        const fixed = model.xs.filter(x => x.fixed && !x.history && x.slotId === slot.id && x.date === date).length;
+        n += u ? required - valueOf(u.v) : fixed;
+      } else if (filled.has(k) || (open.has(k) && !empty.has(k))) n++;
     }
   }
   return n;
@@ -465,8 +470,18 @@ function expectedWeekends(ctx: MonthContext, plan: FairnessPlan, gradeId: Id): n
     const dates = run.filter((d) => ctx.inMonth(d));
     for (const slot of ctx.slots) {
       if (slot.gradeIds[0] !== gradeId || !ctx.countsAsCall(slot)) continue;
-      const running = dates.filter((d) => ctx.slotRuns(slot, d)).length;
+      const runningDates = dates.filter(d => ctx.slotRuns(slot, d));
+      const running = runningDates.length;
       if (!running) continue;
+      if (runningDates.some(d => ctx.staffingCount(slot, d) > 1)) {
+        if (!slot.weekendBlock) n += runningDates.reduce((sum, d) => sum + ctx.staffingCount(slot, d), 0);
+        else {
+          const demand = Math.max(...runningDates.map(d => ctx.staffingCount(slot, d)));
+          const continued = new Set(ctx.history.filter(c => c.slotId === slot.id && run.includes(c.date) && plan.earlierWeekends.get(c.doctorId)?.has(run[0]!)).map(c => c.doctorId)).size;
+          n += Math.max(0, demand - continued);
+        }
+        continue;
+      }
       if (!slot.weekendBlock) {
         n += running;
         continue;

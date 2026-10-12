@@ -24,7 +24,7 @@ import type {
 } from './types';
 import { evaluateMonth } from './validate';
 import { checkDepartment } from './check';
-import { staffingCountProblem } from './staffing';
+import { callsForSlotDate, missingPlaces, staffingCountProblem } from './staffing';
 
 const DEFAULT_STAGE_SECONDS = 20;
 const DEFAULT_SOFT_GAP = 0.001;
@@ -94,16 +94,26 @@ export async function whatWouldItTake(
   if (!scope.has(date)) {
     return { ...base, possible: false, message: `${formatDate(date)} is outside the part of the month being generated.` };
   }
+  const slot = ctx.slotById.get(slotId);
+  const required = slot ? ctx.staffingCount(slot, date) : 1;
+  if (required > 1 && new Set(callsForSlotDate(current, date, slotId).filter(c => ctx.doctorById.has(c.doctorId)).map(c => c.doctorId)).size >= required) {
+    return { ...base, possible: true, message: `${slotName} on ${formatDate(date)} is already fully staffed; no change is needed.`, calls: current };
+  }
   const fixed = fixedCalls(ctx, input, scope, []);
   const model = buildModel(ctx, fixed, scope, { forceCover: [{ date, slotId }], seed: input.options?.seed });
   const u = model.uncovered.find((x) => x.date === date && x.slotId === slotId);
   const candidates = model.xs.filter((x) => !x.fixed && x.date === date && x.slotId === slotId);
-  if (!u || candidates.length === 0) {
+  if (required > 1 && u && candidates.length < model.lm.ub[u.v]!) {
+    return { ...base, possible: false, message: `${slotName} on ${formatDate(date)} cannot be fully staffed with ${required} distinct doctors without breaking a Hard rule.` };
+  }
+  if (!u || (required === 1 && candidates.length === 0)) {
     const notes = candidatesFor(ctx, current, date, slotId);
     return {
       ...base,
       possible: false,
-      message: `Nobody can take ${slotName} on ${formatDate(date)} without breaking a Hard rule: ${summarise(notes)}.`,
+      message: required > 1
+        ? `${slotName} on ${formatDate(date)} cannot be fully staffed with ${required} distinct doctors without breaking a Hard rule.`
+        : `Nobody can take ${slotName} on ${formatDate(date)} without breaking a Hard rule: ${summarise(notes)}.`,
     };
   }
   const staged = await solveStages(ctx, model, solver, input.options);
@@ -111,7 +121,9 @@ export async function whatWouldItTake(
     return {
       ...base,
       possible: false,
-      message: `${slotName} on ${formatDate(date)} cannot be filled without breaking a Hard rule elsewhere.`,
+      message: required > 1
+        ? `${slotName} on ${formatDate(date)} cannot be fully staffed with ${required} distinct doctors without breaking a Hard rule elsewhere.`
+        : `${slotName} on ${formatDate(date)} cannot be filled without breaking a Hard rule elsewhere.`,
     };
   }
   const calls = extractCalls(model, staged.values);
@@ -120,11 +132,16 @@ export async function whatWouldItTake(
   const key = (b: RuleBreak): string => `${b.ruleId}|${b.doctorId ?? ''}|${b.dates.join(',')}|${b.message}`;
   const had = new Set(before.breaks.filter((b) => b.strength === 'strict').map(key));
   const addedBreaks = after.breaks.filter((b) => b.strength === 'strict' && !had.has(key(b)));
-  const wasEmpty = new Set(before.empty.map((e) => `${e.slotId}|${e.date}`));
-  const newlyEmpty = after.empty.filter((e) => !wasEmpty.has(`${e.slotId}|${e.date}`));
+  const wasEmpty = new Map(before.empty.map(e => [`${e.slotId}|${e.date}`, missingPlaces(e)]));
+  const newlyEmpty = after.empty.flatMap(e => {
+    const additional = missingPlaces(e) - (wasEmpty.get(`${e.slotId}|${e.date}`) ?? 0);
+    return additional > 0 ? [{ ...e, ...(e.required !== undefined ? { additionalMissing: additional } : {}) }] : [];
+  });
   const parts: string[] = [];
   if (newlyEmpty.length) {
-    parts.push(`leave ${newlyEmpty.map((e) => `${ctx.slotName(e.slotId)} on ${formatDate(e.date)}`).join(', ')} empty instead`);
+    if (newlyEmpty.some(e => e.required !== undefined)) {
+      parts.push(`leave ${newlyEmpty.map(e => `${ctx.slotName(e.slotId)} on ${formatDate(e.date)} short by ${missingPlaces(e)} doctor${missingPlaces(e) === 1 ? '' : 's'} (${e.additionalMissing ?? 1} more missing)`).join(', ')} instead`);
+    } else parts.push(`leave ${newlyEmpty.map((e) => `${ctx.slotName(e.slotId)} on ${formatDate(e.date)}`).join(', ')} empty instead`);
   }
   if (addedBreaks.length) parts.push(`break ${addedBreaks.length} more Strict rule${addedBreaks.length > 1 ? 's' : ''}: ${addedBreaks.map((b) => b.message).join('; ')}`);
   const message = parts.length

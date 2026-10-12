@@ -9,6 +9,7 @@ import { MonthContext } from './context';
 import { callCosts, pairCosts, pairWindowDays, strengthOf, wantedDates, weightOf } from './evaluate';
 import { candidatesFor, emptySlotMessage, weekendsWorked } from './explain';
 import { fairnessPlan, fairnessRows } from './fairness';
+import { callsForSlotDate, staffingCountProblem } from './staffing';
 import type { Call, CandidateNote, EmptySlot, Id, RuleBreak, RuleId, Slot, ValidateInput, ValidationResult } from './types';
 
 export interface EvaluateOptions {
@@ -21,6 +22,10 @@ export interface EvaluateOptions {
 }
 
 export function validateRota(input: ValidateInput): ValidationResult {
+  for (const slot of input.department.slots) {
+    const problem = staffingCountProblem(slot.count);
+    if (problem) throw new Error(`${slot.name}: ${problem}.`);
+  }
   return evaluateMonth(new MonthContext(input), input.calls);
 }
 
@@ -64,7 +69,15 @@ export function evaluateMonth(ctx: MonthContext, calls: Call[], options: Evaluat
     }
   }
   for (const group of groupBy(month, (c) => `${c.slotId}|${c.date}`).values()) {
-    if (group.length > 1) {
+    const first = group[0]!;
+    const slot = ctx.slotById.get(first.slotId);
+    const required = slot ? ctx.staffingCount(slot, first.date) : 1;
+    const distinct = new Set(group.map(c => c.doctorId));
+    if (required > 1) {
+      if (distinct.size < group.length) add('doubleBooked', 1, `${ctx.slotName(first.slotId)} on ${formatDate(first.date)} repeats a doctor Call`, group);
+      const assigned = new Set(group.filter(c => ctx.doctorById.has(c.doctorId)).map(c => c.doctorId)).size;
+      if (assigned > required) add('doubleBooked', 1, `${ctx.slotName(first.slotId)} on ${formatDate(first.date)} has ${assigned} doctors (required ${required})`, group);
+    } else if (group.length > 1) {
       add('doubleBooked', 1, `${ctx.slotName(group[0]!.slotId)} on ${formatDate(group[0]!.date)} has ${group.length} doctors`, group);
     }
   }
@@ -168,9 +181,13 @@ export function evaluateMonth(ctx: MonthContext, calls: Call[], options: Evaluat
   for (const date of ctx.dates) {
     if (options.emptyScope && !options.emptyScope.has(date)) continue;
     for (const slot of ctx.slots) {
-      if (!ctx.slotRuns(slot, date) || month.some((c) => c.date === date && c.slotId === slot.id)) continue;
+      if (!ctx.slotRuns(slot, date)) continue;
+      const required = ctx.staffingCount(slot, date);
+      const assigned = new Set(callsForSlotDate(month, date, slot.id).filter(c => ctx.doctorById.has(c.doctorId)).map(c => c.doctorId)).size;
+      if (required === 1 ? month.some(c => c.date === date && c.slotId === slot.id) : assigned >= required) continue;
       const candidates = explain ? candidatesFor(ctx, month, date, slot.id) : [];
-      empty.push({ date, slotId: slot.id, candidates, message: emptySlotMessage(ctx, date, slot.id, candidates, options.generated) });
+      const shortage = required > 1 ? { required, assigned, missing: required - assigned } : undefined;
+      empty.push({ date, slotId: slot.id, candidates, message: emptySlotMessage(ctx, date, slot.id, candidates, options.generated, shortage), ...shortage });
     }
   }
 
@@ -225,7 +242,8 @@ function blockConsistency(
   const label = ruleId === 'nightFloatBlock' ? 'Night Float Block' : 'Weekend Block';
   const range = `${formatShortDate(dates[0]!)}–${formatShortDate(dates[dates.length - 1]!)}`;
   const holes = dates.filter((d) => ctx.inMonth(d) && holderOf(slot, d).length === 0).map(formatShortDate);
-  const gap = holes.length ? `; nobody on ${holes.join(', ')}` : '';
+  const partial = dates.filter(d => ctx.inMonth(d) && ctx.staffingCount(slot, d) > 1 && holderOf(slot, d).length > 0 && new Set(holderOf(slot, d).map(c => c.doctorId)).size < ctx.staffingCount(slot, d));
+  const gap = (holes.length ? `; nobody on ${holes.join(', ')}` : '') + (partial.length ? `; understaffed on ${partial.map(formatShortDate).join(', ')}` : '');
   add(ruleId, units, `${slot.name} ${label} ${range} is split: ${parts.join('; ') || 'nobody'}${gap}`, involved, undefined);
 }
 
