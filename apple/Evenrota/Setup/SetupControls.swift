@@ -442,10 +442,9 @@ struct SetupToggle<Label: View>: View {
                 .font(.system(Tokens.TextStyle.base))
                 .foregroundStyle(Color("Text"))
                 .fixedSize(horizontal: false, vertical: true)
-                // Wrapping handles phrases; a lone long word (Afternoon, a
-                // Grade name) cannot wrap, so it shrinks slightly instead of
-                // clipping at the largest text sizes.
-                .lineLimit(2)
+                // Long override labels may need more than two lines on SE
+                // at AX5. Let the row grow to the label's full height.
+                .lineLimit(nil)
                 .minimumScaleFactor(0.85)
         }
         .tint(Color("Accent"))
