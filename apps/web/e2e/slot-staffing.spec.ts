@@ -60,13 +60,13 @@ for (const colorScheme of ['light', 'dark'] as const) {
     await form.getByRole('button', { name: 'Save', exact: true }).click();
     await waitForSaved(page);
     await page.goto('/setup?step=opening&dir=rtl');
-    const add = page.getByRole('combobox', { name: /^Add doctor — Consultant — Sun 2026-03-29$/ });
+    const add = page.getByRole('combobox', { name: /^Add doctor, Consultant, Sun 2026-03-29$/ });
     await add.selectOption('c1');
     await add.selectOption('c2');
-    const replace = page.getByRole('combobox', { name: /^Replace د\. اختبار ٣ ۴ — Consultant — Sun 2026-03-29$/ });
+    const replace = page.getByRole('combobox', { name: /^Replace د\. اختبار ٣ ۴, Consultant, Sun 2026-03-29$/ });
     await replace.selectOption('c3');
-    await expect(page.getByRole('combobox', { name: /^Replace C1 — Consultant — Sun 2026-03-29$/ })).toHaveValue('c1');
-    await page.getByRole('combobox', { name: /^Replace C3 — Consultant — Sun 2026-03-29$/ }).selectOption('');
+    await expect(page.getByRole('combobox', { name: /^Replace C1, Consultant, Sun 2026-03-29$/ })).toHaveValue('c1');
+    await page.getByRole('combobox', { name: /^Replace C3, Consultant, Sun 2026-03-29$/ }).selectOption('');
     await add.selectOption('c2');
     await axe(page);
     await waitForSaved(page);
