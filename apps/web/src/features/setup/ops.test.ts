@@ -886,3 +886,25 @@ describe('staffing forms and Opening Balance', () => {
     expect(setOpeningCell(r, { ...cell, doctorId: 'a', replaceDoctorId: 'b' }, deps)).toBe(r);
   });
 });
+
+describe('216b Slot overrides', () => {
+  it('validates enabled drafts before consuming an id, including both Arabic digit families', () => {
+    const deps = fakeDeps();
+    for (const raw of ['', '0', '-1', '1.5', 'Infinity', '9007199254740992']) {
+      expect(slotFromForm(slotForm({ callGapOverride: true, callGapMinDays: raw }), deps)).toMatchObject({ ok: false, error: 'rules-override' });
+    }
+    expect(deps.issued).toEqual([]);
+    expect(slotFromForm(slotForm({ callGapOverride: true, callGapMinDays: '٣', nightCapOverride: true, maxConsecutiveNights: '۲' }), deps)).toMatchObject({ ok: true, slot: { callGapMinDays: 3, maxConsecutiveNights: 2 } });
+  });
+  it('preserves omitted drafts, removes disabled/default overrides and leaves existing identity intact', () => {
+    const initial = { ...ER, code: 'Q', callGapMinDays: 3, maxConsecutiveNights: 2 };
+    expect(slotFromForm(slotForm({ initial, name: initial.name }), fakeDeps())).toMatchObject({ ok: true, slot: initial });
+    const cleared = slotFromForm(slotForm({ initial, callGapOverride: false, nightCapOverride: true, maxConsecutiveNights: '4', inheritedNightCap: 4 }), fakeDeps());
+    expect(cleared.ok).toBe(true);
+    if (cleared.ok) {
+      expect(cleared.slot).not.toHaveProperty('callGapMinDays');
+      expect(cleared.slot).not.toHaveProperty('maxConsecutiveNights');
+      expect(cleared.slot.code).toBe('Q');
+    }
+  });
+});

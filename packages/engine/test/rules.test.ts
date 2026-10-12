@@ -527,3 +527,14 @@ it('217a preference predicates tolerate absence and are inert when Off', () => {
   expect(wantedSlots(off, 'j1')).toEqual([]);
   expect(callCosts(off, dept.doctors[0]!, '2026-04-01', dept.slots[0]!)).toEqual([]);
 });
+
+it('216b Slot overrides inherit their parent rules Off', () => {
+  const dept = department({ doctors: [doctor('a', 'junior')], slots: [slot('jr', ['junior'], { callGapMinDays: 3, maxConsecutiveNights: 1 })] });
+  dept.rules.callGap.strength = 'off';
+  dept.rules.maxConsecutiveNights.strength = 'off';
+  const ctx = new MonthContext({ department: dept, month });
+  expect(pairCosts(ctx, call('a', '2026-04-01'), call('a', '2026-04-02')).filter(c => c.ruleId === 'callGap')).toEqual([]);
+  const result = check({ department: dept, calls: [call('a', '2026-04-01'), call('a', '2026-04-02')] });
+  expect(of(result, 'callGap')).toEqual([]);
+  expect(of(result, 'maxConsecutiveNights')).toEqual([]);
+});
