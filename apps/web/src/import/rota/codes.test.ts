@@ -42,3 +42,10 @@ describe('217a reviewed code conventions', () => {
     expect(JSON.stringify({before,after})).toBe(copy);expect(diffCodesImport([],[])).toEqual({cells:[],counts:{added:0,removed:0,kept:0}});
   });
 });
+
+describe('empty leave meaning', () => {
+  it('keeps an unfilled free-text leave choice unresolved for token and blank', () => {
+    const p=parsePersonGrid([['Name','2026-04-01','2026-04-02'],['Test One','SL','']]);
+    expect(unresolvedCodeTokens(p,{tokens:[{token:'SL',meaning:{kind:'leave',type:''}}],blank:{kind:'leave',type:' '}})).toEqual(['SL','']);
+  });
+});

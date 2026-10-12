@@ -6,7 +6,7 @@ import { parsePersonGrid } from '../../import/rota/personGrid';
 import { prefillCodeConventions, resolveCodeMeaning, diffCodesImport } from '../../import/rota/codes';
 import { parseBackup } from '../../state/backup';
 import { SCHEMA_VERSION } from '../../state/types';
-import type { Call } from '@rota/engine';
+import { validateRota, type Call } from '@rota/engine';
 const generatedAt='2026-05-01T12:00:00Z';
 
 describe('217a codes export model', () => {
@@ -65,6 +65,7 @@ describe('217a codes export model', () => {
     expect(old.preferences).toEqual([]);expect(old.department.slots.every(s=>s.code===undefined)).toBe(true);
     expect(buildCodesExportModel(old,'2026-05',{generatedAt}).rows).not.toHaveLength(0);
     expect(buildExportModel(old,'2026-05')).toEqual(buildExportModel(r,'2026-05'));
+    expect(validateRota({department:old.department,month:'2026-05',calls:old.months['2026-05']!.revisions[0]!.calls})).toEqual(validateRota({department:r.department,month:'2026-05',calls:r.months['2026-05']!.revisions[0]!.calls}));
   });
   it('code requests survive read sanitisation without a schema bump, and removal restores legacy absence', () => {
     const r=department();const slotId=r.department.slots[0]!.id;r.department.slots[0]!.code='و١';

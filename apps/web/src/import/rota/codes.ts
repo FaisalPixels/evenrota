@@ -45,7 +45,7 @@ function sameMeaning(a: CodeMeaning, b: CodeMeaning): boolean {
 }
 
 export function resolveCodeMeaning(token: string, conventions: CodeConventions): CodeMeaning {
-  if (!token.trim()) return conventions.blank;
+  if (!token.trim()) return conventions.blank.kind === 'leave' && !conventions.blank.type.trim() ? { kind: 'unknown' } : conventions.blank;
   const matches = conventions.tokens.filter(t => codeTokenKey(t.token) === codeTokenKey(token));
   const first = matches[0]?.meaning;
   if (!first || matches.some(t => !sameMeaning(first, t.meaning))) return { kind: 'unknown' };
