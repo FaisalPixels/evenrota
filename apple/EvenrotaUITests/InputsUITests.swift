@@ -113,22 +113,21 @@ final class InputsUITests: XCTestCase {
         let approve = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'inputs.requests.approve.'")).firstMatch
         XCTAssertTrue(approve.waitForExistence(timeout: 5), "the month's request")
         tapVisible(approve, in: app)
-        // While the check runs the row's actions disable; the walk waits for
-        // the row's Decline to come back enabled.
-        let decline = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'inputs.requests.decline.'")).firstMatch
-        XCTAssertTrue(decline.waitForExistence(timeout: 10))
-        for _ in 0..<20 where !decline.isEnabled { pause(app) }
-        XCTAssertTrue(decline.isEnabled, "the approve finished")
-        // If the check found an unfillable Slot, confirm through the dialog.
-        let anyway = app.buttons["inputs.requests.approveAnyway"]
-        if anyway.waitForExistence(timeout: 3) {
-            tapVisible(anyway, in: app)
-        }
         let reset = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'inputs.requests.reset.'")).firstMatch
+        let anyway = app.buttons["inputs.requests.approveAnyway"]
+        let resolved = NSPredicate { _, _ in reset.exists || anyway.exists }
+        XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: resolved, object: nil)], timeout: 10), .completed,
+                       "the approval check finishes")
+        if anyway.exists { tapVisible(anyway, in: app) }
         XCTAssertTrue(reset.waitForExistence(timeout: 10), "the approved request can be reset")
+        // Approved rows offer Reset, not Decline. Return to pending first,
+        // then exercise Decline and Reset through their real row actions.
+        tapVisible(reset, in: app)
+        let decline = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'inputs.requests.decline.'")).firstMatch
+        XCTAssertTrue(decline.waitForExistence(timeout: 10), "reset returns to pending")
         tapVisible(decline, in: app)
-        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'inputs.requests.reset.'")).firstMatch.waitForExistence(timeout: 10))
-        tapVisible(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'inputs.requests.reset.'")).firstMatch, in: app)
+        XCTAssertTrue(reset.waitForExistence(timeout: 10), "the declined request can be reset")
+        tapVisible(reset, in: app)
 
         // Preferences: add one of each shape through the kind picker.
         goToTab(app, "preferences")
@@ -206,7 +205,7 @@ final class InputsUITests: XCTestCase {
     /// check returns, back again — nothing crashes and the row is consistent.
     @MainActor func testApproveCheckCancelledByNavigation() throws {
         let app = XCUIApplication()
-        app.launchArguments += ["-EvenrotaResetStore", "YES"]
+        app.launchArguments += ["-EvenrotaResetStore", "YES", "-EvenrotaInputsHoldApproval", "YES"]
         app.launch()
         openInputs(app)
         goToTab(app, "requests")
@@ -215,11 +214,20 @@ final class InputsUITests: XCTestCase {
         let approve = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'inputs.requests.approve.'")).firstMatch
         XCTAssertTrue(approve.waitForExistence(timeout: 5))
         tapVisible(approve, in: app)
+        let checking = app.staticTexts["inputs.requests.checking"]
+        XCTAssertTrue(checking.waitForExistence(timeout: 5), "the real approval check is held in flight")
+        let decline = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'inputs.requests.decline.'")).firstMatch
+        XCTAssertFalse(decline.isEnabled, "the checked row is disabled until the check finishes or is cancelled")
         goToTab(app, "leave")
         goToTab(app, "requests")
         // The walk ends on a consistent screen: the row is still there and
         // its actions still work.
-        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'inputs.requests.decline.'")).firstMatch.waitForExistence(timeout: 10))
+        XCTAssertTrue(decline.waitForExistence(timeout: 10), "the cancelled check keeps the request pending")
+        XCTAssertTrue(decline.isEnabled, "navigation releases the checked row")
+        XCTAssertFalse(checking.exists, "no abandoned check remains")
+        tapVisible(decline, in: app)
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'inputs.requests.reset.'")).firstMatch.waitForExistence(timeout: 10),
+                      "a real action still saves after cancellation")
         settle(app)
         try auditScreen(app)
     }

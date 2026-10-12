@@ -73,6 +73,7 @@ struct InputsRequestsTab: View {
     @State private var notice: String?
     /// The request whose unfillable check is running; its row's actions are disabled meanwhile.
     @State private var checkingId: String?
+    @State private var approvalTask: Task<Void, Never>?
     @State private var pendingApproval: PendingApproval?
 
     struct Draft: Equatable {
@@ -123,6 +124,12 @@ struct InputsRequestsTab: View {
             }
         }
         .modifier(KeyboardDoneBar())
+        .onDisappear {
+            approvalTask?.cancel()
+            approvalTask = nil
+            checkingId = nil
+            pendingApproval = nil
+        }
     }
 
     // MARK: The list
@@ -306,18 +313,27 @@ struct InputsRequestsTab: View {
         let core = model.core
         let deptId = dept.id
         let month = model.month
-        Task {
+        checkingId = request.id
+        approvalTask = Task {
+            defer { checkingId = nil; approvalTask = nil }
             // 1. The monthly cap: at the cap, nothing changes.
             let gate = (try? await core.canApprove(state, deptId, request: request)) ?? true
+            guard !Task.isCancelled else { return }
             if !gate {
                 notice = String(localized: .inputsRequestsCapReached(
                     view?.doctorName(request.doctorId) ?? request.doctorId, approvedCount(request), view?.requestCap ?? 0))
                 return
             }
             // 2. The unfillable check, in the worker.
-            checkingId = request.id
-            defer { checkingId = nil }
             let unfillable = (try? await core.dayOffUnfillable(state, deptId, month: month, request: request)) ?? []
+            #if DEBUG
+            // UI tests hold the real check's result before it can be applied,
+            // so navigation cancellation is tested without a timing race.
+            if UserDefaults.standard.bool(forKey: "EvenrotaInputsHoldApproval") {
+                do { try await Task.sleep(for: .seconds(60)) } catch { return }
+            }
+            #endif
+            guard !Task.isCancelled else { return }
             // 3. The check ran while the store could change: re-read the
             //    request before anything is applied.
             if !requestIsCurrent(request) {
