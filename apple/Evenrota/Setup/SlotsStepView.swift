@@ -52,12 +52,17 @@ struct SlotsStepView: View {
             SetupCard(identifier: "setup.slots") {
                 VStack(alignment: .leading, spacing: Tokens.Spacing.base * 3) {
                     SetupHeading(Text(.setupSlotsHeading))
-                    // Side by side where they fit on one line each, stacked
-                    // otherwise: squeezing them into one row turns the
-                    // capsules into circles on a narrow screen.
-                    ViewThatFits(in: .horizontal) {
-                        HStack(spacing: Tokens.Spacing.base * 2) { templateMenu; addButton }
-                        VStack(alignment: .leading, spacing: Tokens.Spacing.base * 2) { templateMenu; addButton }
+                    // Side by side, their labels wrapping when the row is
+                    // tight: both labels are wrapping text (the menu's a
+                    // UIKit label, the button's a bare Text), so a squeezed
+                    // capsule grows taller and never becomes a circle (plan
+                    // 206b). No ViewThatFits re-stacking here: on iOS 27 the
+                    // audit's Dynamic Type probe re-stacks the variants and
+                    // then reports the buttons as unable to change their
+                    // font size.
+                    HStack(spacing: Tokens.Spacing.base * 2) {
+                        templateMenu
+                        addButton
                     }
                 }
                 if dept.slots.isEmpty {
@@ -135,11 +140,10 @@ struct SlotsStepView: View {
         Button {
             formTarget = SlotFormTarget(slotId: nil)
         } label: {
-            // Wraps at the largest Dynamic Type sizes: a fixed-width single
-            // line here trips the audit's Dynamic Type check on iOS 27, and
-            // the capsule grows with its words.
+            // Bare, like the people step's Add doctor button: any fixedSize
+            // on a button's label trips the audit's Dynamic Type check on
+            // iOS 27, which then reports the button itself.
             Text(.setupSlotsAdd)
-                .fixedSize(horizontal: false, vertical: true)
         }
         .buttonStyle(SetupButtonStyle(kind: .primary))
         .accessibilityIdentifier("setup.slots.add")
