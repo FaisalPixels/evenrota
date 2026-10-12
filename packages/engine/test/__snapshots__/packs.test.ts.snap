@@ -415,7 +415,7 @@ exports[`222a cited rule packs > pins the full data of each released version > e
       },
       "id": "eng-long-4",
       "kind": "contract",
-      "note": "Recovery begins after the last long shift of a consecutive start-date run, including a run of one.",
+      "note": "Recovery begins after the last long shift of a consecutive start-date run that reached the configured maximum.",
       "setting": {
         "params": {
           "longShiftHours": 10,
@@ -437,7 +437,7 @@ exports[`222a cited rule packs > pins the full data of each released version > e
       },
       "id": "eng-days-7",
       "kind": "contract",
-      "note": "Recovery begins after the last Call of a consecutive start-date run, including a run of one.",
+      "note": "Recovery begins after the last Call of a consecutive start-date run that reached the configured maximum.",
       "setting": {
         "params": {
           "max": 7,
