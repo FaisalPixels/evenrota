@@ -164,3 +164,93 @@ it.each(['days', 'hours'] as const)('221a %s counts a continued weekend date in 
   expect(result.fairness.map(row => row.weekend)).toEqual(unit === 'days' ? [5, 4] : [60, 48]);
   expect(result.stages.find(s => s.stage === 'soft')!.objective).toBeCloseTo(unit === 'days' ? 0 : 126, 6);
 });
+
+
+function bandDepartment() {
+  const d = setup(); d.slots = [d.slots[0]!]; delete d.slots[0]!.burdenClass;
+  d.doctors[2]!.contractedFraction = 0.5;
+  d.rules.fairness = { strength: 'soft', carryOver: false, total: 0, weekend: 0, holiday: 0 };
+  d.rules.minRest.strength = 'off'; d.rules.callGap.strength = 'off'; d.rules.maxWeekendsPerMonth.strength = 'off';
+  d.rules.maxCallsPerMonth = { strength: 'strict', weight: 13, default: 1 };
+  return d;
+}
+function tenCalls(ids = ['j1', 'j1', 'j1', 'j1', 'j1', 'j1', 'j2', 'j2', 'j3', 'j3']) {
+  return ids.map((id, i) => call(id, `2026-04-${String(i + 1).padStart(2, '0')}`));
+}
+
+describe('221a priced bands', () => {
+  it.each(['night', 'lateFinish', 'home', 'backup'] as const)('prices %s independently with 4/4/2 shares and nonzero Strict parity', async measure => {
+    const d = bandDepartment(); d.rules.fairness[measure] = 7;
+    if (measure === 'lateFinish') { d.lateFinishAfter = '18:00'; d.slots[0]!.hours.weekday = { start: '08:00', hours: 12 }; }
+    const { result } = await solved({ department: d, month: '2026-04', pinned: tenCalls(), regenerateFrom: '2026-05-01' });
+    expect(result.fairness.map(row => row[measure])).toEqual([6, 2, 2]);
+    expect(result.strictCost).toBe(91);
+    expect(result.stages.find(s => s.stage === 'soft')!.objective).toBeCloseTo(42, 6);
+  });
+  it('prices two burden classes independently and leaves the unpriced class as accounting only', async () => {
+    const d = bandDepartment(); d.slots[0]!.burdenClass = 'hot';
+    d.slots.push(slot('other', ['junior'], { burdenClass: 'take' }));
+    d.rules.fairness.burdenWeights = { hot: 7, take: 11, unknown: 1000 };
+    const pinned = [...tenCalls(), ...tenCalls(['j2', 'j2', 'j2', 'j2', 'j2', 'j2', 'j3', 'j3', 'j3', 'j3']).map((c, i) => ({ ...c, date: `2026-04-${i + 11}`, slotId: 'other' }))];
+    const input = { department: d, month: '2026-04', pinned, regenerateFrom: '2026-05-01' };
+    const { result } = await solved(input);
+    expect(result.fairness.map(row => row.byBurden)).toEqual([{ hot: 6 }, { hot: 2, take: 6 }, { hot: 2, take: 4 }]);
+    expect(result.stages.find(s => s.stage === 'soft')!.objective).toBeCloseTo(174, 6);
+    expect(result.warnings.some(w => w.includes('unknown'))).toBe(true);
+    d.rules.fairness.burdenWeights.take = 0;
+    expect((await solved(input)).result.stages.find(s => s.stage === 'soft')!.objective).toBeCloseTo(42, 6);
+  });
+  it.each([['inside', ['j1','j1','j1','j1','j2','j2','j2','j3','j3'], 0], ['outside', ['j1','j1','j1','j1','j1','j1','j1','j2','j3'], 56]] as const)('uses floor/ceil burden bands: %s', async (_label, ids, cost) => {
+    const d = bandDepartment(); d.slots[0]!.burdenClass = 'hot'; d.rules.fairness.burdenWeights = { hot: 7 };
+    const { result } = await solved({ department: d, month: '2026-04', pinned: tenCalls([...ids]), regenerateFrom: '2026-05-01' });
+    expect(result.stages.find(s => s.stage === 'soft')!.objective).toBeCloseTo(cost, 6);
+  });
+  it('prices invented Arabic Doctor/Slot/class names and preserves both Arabic digit families', async () => {
+    const d = bandDepartment();
+    d.doctors.forEach((doc, i) => doc.name = ['الطبيب أ', 'الطبيب ب', 'الطبيب ج'][i]!);
+    d.slots[0]!.name = 'ليلي١'; d.slots[0]!.burdenClass = 'حار۲';
+    d.rules.fairness.burdenWeights = { 'حار۲': 7 }; d.rules.fairness.night = 7;
+    const { result } = await solved({ department: d, month: '2026-04', pinned: tenCalls(), regenerateFrom: '2026-05-01' });
+    expect(result.stages.find(s => s.stage === 'soft')!.objective).toBeCloseTo(84, 6);
+    expect(result.fairness[0]).toMatchObject({ doctorName: 'الطبيب أ', byBurden: { 'حار۲': 6 } });
+    expect(result.breaks.some(b => b.message.includes('الطبيب أ'))).toBe(true);
+  });
+  it('zero prices add no LP terms, and removing all configuration restores result and every stage LP', async () => {
+    const d = bandDepartment(); const input = { department: d, month: '2026-04', pinned: tenCalls(), regenerateFrom: '2026-05-01' };
+    const baseline = await solved(input);
+    Object.assign(d.rules.fairness, { night: 0, lateFinish: 0, home: 0, backup: 0, burdenWeights: { hot: 0 }, weekendUnit: 'episodes' });
+    d.lateFinishAfter = '18:00'; d.slots[0]!.burdenClass = 'hot';
+    const zero = await solved(input);
+    expect(zero.lps).toEqual(baseline.lps);
+    expect(zero.result.calls).toEqual(baseline.result.calls);
+    expect(zero.result.stages.map(s => s.objective)).toEqual(baseline.result.stages.map(s => s.objective));
+    for (const key of ['night', 'lateFinish', 'home', 'backup', 'burdenWeights', 'weekendUnit'] as const) delete d.rules.fairness[key];
+    delete d.lateFinishAfter; delete d.slots[0]!.burdenClass;
+    const removed = await solved(input);
+    expect(removed.lps).toEqual(baseline.lps);
+    const stable = (r: typeof removed.result) => ({ ...r, stages: r.stages.map(({ seconds: _seconds, ...stage }) => stage) });
+    expect(stable(removed.result)).toEqual(stable(baseline.result));
+  });
+});
+
+
+it('221a freely generates a 4/4/2 night/home/backup/burden Rota with Strict parity', async () => {
+  const d = bandDepartment(); d.doctors.forEach(doc => doc.activeTo = '2026-04-10');
+  d.slots[0]!.burdenClass = 'hot';
+  Object.assign(d.rules.fairness, { night: 7, home: 7, backup: 7, burdenWeights: { hot: 7 } });
+  const { result } = await solved({ department: d, month: '2026-04' });
+  expect(result.calls).toHaveLength(10);
+  expect(result.fairness.map(row => row.night)).toEqual([4, 4, 2]);
+  expect(result.fairness.map(row => row.byBurden)).toEqual([{ hot: 4 }, { hot: 4 }, { hot: 2 }]);
+  expect(result.stages.find(s => s.stage === 'soft')!.objective).toBeCloseTo(0, 6);
+});
+
+it('221a block fairness collapses total alone while a priced night counts every Call', async () => {
+  const d = bandDepartment(); d.rules.fairness.night = 7;
+  d.slots[0]!.cycle = { anchorDate: '2026-04-01', onDays: 10, offDays: 20, fairnessUnit: 'blocks' };
+  d.rules.cycleBlock.strength = 'off'; d.rules.cycleRest.strength = 'off'; d.rules.cycleRhythm.strength = 'off';
+  const { result } = await solved({ department: d, month: '2026-04', pinned: tenCalls(), regenerateFrom: '2026-05-01' });
+  expect(result.fairness.map(row => row.total)).toEqual([1, 1, 1]);
+  expect(result.fairness.map(row => row.night)).toEqual([6, 2, 2]);
+  expect(result.stages.find(s => s.stage === 'soft')!.objective).toBeCloseTo(42, 6);
+});

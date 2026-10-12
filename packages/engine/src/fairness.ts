@@ -93,6 +93,13 @@ export function fairnessMeasures(ctx: MonthContext): Measure[] {
   return [...MEASURES, ...new Set(ctx.slots.map(burdenClassOf).filter((b): b is string => b !== undefined).map(b => `burden:${b}` as const))];
 }
 
+/** Each exact known class has its own price; absent/zero adds no objective term. */
+export function fairnessWeight(ctx: MonthContext, measure: Measure): number {
+  return measure.startsWith('burden:')
+    ? ctx.dept.rules.fairness.burdenWeights?.[measure.slice(7)] ?? 0
+    : ctx.dept.rules.fairness[measure as StaticMeasure] ?? 0;
+}
+
 export function countFor(counts: Counts | undefined, measure: Measure): number {
   return measure.startsWith('burden:') ? counts?.byBurden[measure.slice(7)] ?? 0 : counts?.[measure as StaticMeasure] ?? 0;
 }

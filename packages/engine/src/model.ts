@@ -8,7 +8,7 @@ import { addDays, diffDays, type ISODate } from './dates';
 import type { MonthContext } from './context';
 import { sessionHoursBetween } from './dutyHours';
 import { callCosts, runRecoveryConflict, pairCosts, pairWindowDays, strengthOf, wantedDates, wantedSlots, weightOf } from './evaluate';
-import { cycleBlockKey, fairnessPlan, MEASURES, measuresOf, weekendKey, weekendUnit, type FairnessPlan, type Measure } from './fairness';
+import { countFor, cycleBlockKey, fairnessMeasures, fairnessPlan, fairnessWeight, measuresOf, weekendKey, weekendUnit, type FairnessPlan, type Measure } from './fairness';
 import { qualifiesFor } from './exposure';
 import { LinearModel, type Term } from './lp';
 import { dutyWindows, inDutyWindow, recoveryMember, recoveryRunDates, runReachedMax, RECOVERY_RULES, type DutyWindow } from './runs';
@@ -595,8 +595,8 @@ export function addFairnessTerms(ctx: MonthContext, model: BuiltModel, values: A
   const soft: Term[] = [];
   for (const members of plan.groups.values()) {
     if (members.length < 2) continue;
-    for (const measure of MEASURES) {
-      const weight = (rules.fairness as unknown as Record<string, number | undefined>)[measure] ?? 0;
+    for (const measure of fairnessMeasures(ctx)) {
+      const weight = fairnessWeight(ctx, measure);
       if (weight <= 0) continue;
       const valueOf = (v: number): number => lm.fixed[v] ?? values[v] ?? 0;
       // Each doctor's count as terms.
@@ -616,7 +616,7 @@ export function addFairnessTerms(ctx: MonthContext, model: BuiltModel, values: A
           return { terms };
         }
         if (measure !== 'weekend') {
-          const terms = xs.map((x) => ({ v: x.v, c: measuresOf(ctx, callOf(x))[measure] })).filter((t) => t.c !== 0);
+          const terms = xs.map((x) => ({ v: x.v, c: measuresOf(ctx, callOf(x))[measure] ?? 0 })).filter((t) => t.c !== 0);
           return { terms };
         }
         if (weekendUnit(ctx) !== 'episodes') {
@@ -646,7 +646,7 @@ export function addFairnessTerms(ctx: MonthContext, model: BuiltModel, values: A
       const counted = members.map((d) => countOf(d));
       const all = counted.map((c) => c.terms);
       if (all.every((t) => t.length === 0)) continue;
-      const prior = (d: Doctor): number => plan.prior.get(d.id)?.[measure] ?? 0;
+      const prior = (d: Doctor): number => countFor(plan.prior.get(d.id), measure);
       const priorTotal = members.reduce((s, d) => s + prior(d), 0);
       // What the Grade should carry: the Slots it is first choice for, as filled, with every
       // Weekend Block kept. (The Strict-stage Rota is no guide: it uses fallback Grades and
