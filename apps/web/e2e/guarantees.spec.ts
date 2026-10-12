@@ -452,7 +452,7 @@ test.describe('guarantees: right-to-left smoke', () => {
   test('every route renders with ?dir=rtl and without horizontal overflow', async ({ page }) => {
     test.setTimeout(180_000);
     await seedSample(page);
-    for (const route of ['/', '/setup', '/inputs/2026-04', '/rota/2026-04', '/fairness/2026-04', '/compare/2026-04', '/settings']) {
+    for (const route of ['/', '/setup', '/inputs/2026-04', '/rota/2026-04', '/fairness/2026-04', '/compare/2026-04', '/extensions', '/settings']) {
       await page.goto(`${route}?dir=rtl`);
       const headerNav = page.locator('header nav');
       await expect(headerNav).toBeVisible();

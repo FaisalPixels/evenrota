@@ -282,7 +282,10 @@ export function ExtensionsPage() {
   if (!hospital) {
     return (
       <main className="mx-auto flex w-full max-w-3xl flex-col gap-4 px-4 py-6" data-testid="extensions-empty">
-        <h2 className="text-xl font-semibold text-text">{t('page.extensions.title')}</h2>
+        <div className="flex min-w-0 flex-col gap-1">
+          <h2 className="text-xl font-semibold text-text">{t('page.extensions.title')}</h2>
+          <p className="text-xs text-muted">{t('dir.sessionNote')}</p>
+        </div>
         <EmptyState
           title={t('dir.empty.title')}
           description={t('dir.empty.body')}
