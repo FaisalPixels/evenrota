@@ -91,10 +91,13 @@ final class ImportParityTests: XCTestCase {
                                  edited: inout RotaReviewState?, plan: inout Data) async throws -> Data {
         func string(_ key: String) throws -> String { try XCTUnwrap(step[key] as? String, "\(op): \(key)") }
         func result() throws -> [String: Any] { try XCTUnwrap(golden["result"] as? [String: Any], "\(op): no pinned result") }
+        // The first step creates the active department from the empty state.
+        // All later steps require it, just as the Node replay does.
+        if op == "createDepartment" {
+            return try await core.createDepartment(state, name: string("name"), presetId: string("presetId"))
+        }
         let dept = try XCTUnwrap(DepartmentSnapshot.active(in: state)?.id, "\(op): no active department")
         switch op {
-        case "createDepartment":
-            return try await core.createDepartment(state, name: string("name"), presetId: string("presetId"))
         case "setUnitLabel":
             return try await core.setUnitLabel(state, dept, unitLabel: string("unitLabel"))
         case "addGrade":
