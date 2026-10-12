@@ -5,7 +5,7 @@
  * "Naji broke the Call Gap because Masarra was on leave and Fayez was
  * operating".
  */
-import { formatDate, type ISODate } from './dates';
+import { addDays, formatDate, type ISODate } from './dates';
 import type { MonthContext } from './context';
 import { callCosts, nightRecoveryCost, pairCosts, pairWindowDays, strengthOf, wantedSlots, preferenceSlotName } from './evaluate';
 import { dutyWindows, windowCosts } from './runs';
@@ -61,6 +61,22 @@ export function candidatesFor(
         const s = strengthOf(ctx, c.ruleId);
         if (s === 'hard') blocked = true;
         if (s === 'hard' || s === 'strict') reasons.push(shorten(c.message, doctor));
+      }
+    }
+    // Cycle edges span a complete template, beyond ordinary pair-rule reach.
+    for (const cycleSlot of ctx.slots) {
+      if (!cycleSlot.cycle) continue;
+      const rest = strengthOf(ctx, 'cycleRest');
+      if (rest !== 'strict' && rest !== 'hard') continue;
+      for (const segment of ctx.cycleSegments(cycleSlot)) {
+        const held = own.some(c => c.slotId === cycleSlot.id && segment.dates.includes(c.date));
+        const candidateHolds = candidate.slotId === cycleSlot.id && segment.dates.includes(candidate.date);
+        const offEnd = addDays(segment.end, cycleSlot.cycle.offDays);
+        const inOff = (d: ISODate): boolean => d > segment.end && d <= offEnd;
+        const clash = held && inOff(date) ? candidate : candidateHolds ? own.find(c => inOff(c.date)) : undefined;
+        if (!clash) continue;
+        if (rest === 'hard') blocked = true;
+        reasons.push(`Cycle rest: line ${segment.line + 1} (${segment.start} to ${segment.end}) requires no Call on ${clash.date}`);
       }
     }
     const windows = dutyWindows(ctx);
