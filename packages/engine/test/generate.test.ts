@@ -400,6 +400,19 @@ describe('218a duty hours flow through the optimiser', () => {
     expect(r.softCost).toBeGreaterThan(callOnly.softCost);
   }, T);
 
+  it('weeklyHours Strict parity survives session hours', async () => {
+    const d = department({
+      doctors: juniors(2, { sessions: { orWeekdays: [0, 1, 2, 3, 4] } }),
+      slots: [slot('jr', ['junior'], { hours: { weekday: { start: '08:00', hours: 12 } } })],
+    });
+    d.rules.weeklyHours = { strength: 'strict', weight: 200, maxAverage: 13, windowDays: 7 };
+    d.sessionHours = { orDay: 8 };
+    const full: GenerateInput = { department: d, month };
+    const r = await generate(full);
+    expect(r.warnings.filter((w) => w.startsWith('Internal check failed'))).toEqual([]);
+    expect(r.breaks.some((b) => b.ruleId === 'weeklyHours' && b.strength === 'strict')).toBe(true);
+  }, T);
+
   it('rollingHours prices Call plus session hours in the Strict stage with validator parity', async () => {
     const d = duty({ rolling: true }); // 24 h Calls
     d.rules.rollingHours = { strength: 'strict', weight: 300, max: 72, windowHours: 168 };
