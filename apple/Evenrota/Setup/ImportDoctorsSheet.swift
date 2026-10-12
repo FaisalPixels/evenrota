@@ -315,7 +315,7 @@ struct ImportReviewRow: View {
                         get: { row.gradeId ?? "" },
                         set: { update(ImportRowEdit.grade(row, $0, noGradeProblem: String(localized: .importDoctorsProblemNoGrade))) }
                     ), options: [("", String(localized: .importDoctorsGradeNone))] + (dept?.grades ?? []).map { ($0.id, $0.name) },
-                    identifier: "import.row.\(index).grade")
+                    identifier: "import.row.\(index).grade", usesUIKitLabel: true)
                     if ImportRowEdit.needsCheck(row) {
                         Text(.importDoctorsCheck)
                             .font(.system(Tokens.TextStyle.sm, weight: .semibold))
@@ -337,7 +337,7 @@ struct ImportReviewRow: View {
                 SetupPicker(label: String(localized: .importDoctorsUnitOf(row.name)), selection: Binding(
                     get: { row.unitId ?? row.unitName ?? "" },
                     set: { update(ImportRowEdit.unit(row, $0, units: dept?.units ?? [])) }
-                ), options: unitOptions(row), identifier: "import.row.\(index).unit")
+                ), options: unitOptions(row), identifier: "import.row.\(index).unit", usesUIKitLabel: true)
                 if !row.problems.isEmpty {
                     Text(verbatim: row.problems.joined(separator: "; "))
                         .font(.system(Tokens.TextStyle.sm))
