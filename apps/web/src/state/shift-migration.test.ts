@@ -94,6 +94,23 @@ describe('216b schema 4', () => {
     }
     await del('rota:state');
   });
+  it.each([3, 4].flatMap(version => [
+    'maxConsecutiveNights', 'maxConsecutiveLongShifts', 'maxConsecutiveDays',
+    'noQuickReturn', 'postCallOff', 'rollingHours', 'dayOffPer7', 'maxShiftLength',
+  ].map(key => ({ version, key }))))('refuses array-valued shift-rule strengths: schema $version / $key', async ({ version, key }) => {
+    const raw = state(version);
+    const rules = raw.departments[0]!.department.rules as unknown as Record<string, Record<string, unknown>>;
+    rules[key]!.strength = ['off'];
+    await set('rota:state', raw);
+    try {
+      expect(() => migrate(raw)).toThrow(/shift rule/);
+      expect(() => parseBackup(JSON.stringify({ app: 'rota', schemaVersion: version, state: raw }))).toThrow(/shift rule/);
+      await expect(loadDocument()).rejects.toThrow(/shift rule/);
+      expect(await get('rota:state')).toEqual(raw);
+    } finally {
+      await del('rota:state');
+    }
+  });
   it('rejects future schema 5 in either envelope or state', () => {
     for (const [outer, inner] of [[5, 4], [4, 5], [5, 5]]) expect(() => parseBackup(JSON.stringify({ app: 'rota', schemaVersion: outer, state: state(inner) }))).toThrow(/version/);
     expect(() => migrate(state(5))).toThrow(/version/);
