@@ -102,6 +102,8 @@ export interface Slot {
   count?: { weekday: number; weekend?: number; holiday?: number };
   id: Id;
   name: string;
+  /** Department-defined identity only: trimmed 1-4 letters/digits, never duty semantics. */
+  code?: string;
   /** Grades allowed to fill the Slot, in order of preference. Later ones are fallbacks. */
   gradeIds: Id[];
   hours: {
