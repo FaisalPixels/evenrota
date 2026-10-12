@@ -657,6 +657,19 @@ describe('Academic Day operations', () => {
 });
 
 describe('Rules operations', () => {
+  it('216b shift-rule weights refuse invalid edits before persistence, preserving zero', () => {
+    const before = frozen(generic());
+    const deps = fakeDeps();
+    const ids = ['maxConsecutiveNights', 'maxConsecutiveLongShifts', 'maxConsecutiveDays', 'noQuickReturn', 'postCallOff', 'rollingHours', 'dayOffPer7', 'maxShiftLength'] as const;
+    for (const id of ids) {
+      for (const weight of [-1, NaN, Infinity, -Infinity]) {
+        expect(patchRule(before, { id, change: { weight } }, deps)).toBe(before);
+      }
+      expect(patchRule(before, { id, change: { weight: 0 } }, deps).department.rules[id]?.weight).toBe(0);
+      expect(patchRule(before, { id, change: { weight: 1.5 } }, deps).department.rules[id]?.weight).toBe(1.5);
+    }
+  });
+
   it('setRule replaces one rule in place; patchRule changes some fields', () => {
     const deps = fakeDeps();
     const before = frozen(generic());

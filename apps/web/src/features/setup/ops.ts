@@ -612,6 +612,13 @@ export function patchRule<K extends keyof RuleSettings>(
   input: { id: K; change: Partial<RuleSettings[K]> },
   deps: OpDeps,
 ): DepartmentRecord {
+  // Schema 4 refuses invalid shift-rule weights. Both web and Apple edit
+  // through this operation, so refuse here before an unloadable state is saved.
+  const shiftIds: (keyof RuleSettings)[] = ['maxConsecutiveNights', 'maxConsecutiveLongShifts', 'maxConsecutiveDays', 'noQuickReturn', 'postCallOff', 'rollingHours', 'dayOffPer7', 'maxShiftLength'];
+  if (shiftIds.includes(input.id) && 'weight' in input.change) {
+    const weight = (input.change as { weight?: number }).weight;
+    if (typeof weight !== 'number' || !Number.isFinite(weight) || weight < 0) return record;
+  }
   return setRule(record, { id: input.id, value: { ...ruleSetting(record.department.rules, input.id), ...input.change } }, deps);
 }
 

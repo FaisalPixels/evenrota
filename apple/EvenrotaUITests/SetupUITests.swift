@@ -43,6 +43,16 @@ final class SetupUITests: XCTestCase {
         clearAndType(app.textFields["setup.rule.maxConsecutiveNights.max"], "3", in: app)
         XCTAssertEqual(app.textFields["setup.rule.maxConsecutiveNights.max"].value as? String, "3")
         try chooseMenuOption(pickerId: "setup.rule.dayOffPer7.mode", option: "Four free days in each 28", in: app)
+        // Arbitrarily small positive hours are valid; negative weights
+        // must never create a document the schema refuses to reopen.
+        clearAndType(app.textFields["setup.rule.noQuickReturn.hours"], "0.0000001", in: app)
+        clearAndType(app.textFields["setup.rule.noQuickReturn.weight"], "-1", in: app)
+        goToStep(app, "slots"); goToStep(app, "rules"); settle(app)
+        XCTAssertEqual(app.textFields["setup.rule.noQuickReturn.weight"].value as? String, "300")
+        XCTAssertEqual(Double(app.textFields["setup.rule.noQuickReturn.hours"].value as? String ?? ""), 0.0000001)
+        clearAndType(app.textFields["setup.rule.noQuickReturn.weight"], "0", in: app)
+        goToStep(app, "slots"); goToStep(app, "rules"); settle(app)
+        XCTAssertEqual(app.textFields["setup.rule.noQuickReturn.weight"].value as? String, "0")
         attachScreen(app, "216b-shift-rule-rows")
         try auditScreen(app)
     }

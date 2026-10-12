@@ -185,7 +185,7 @@ struct RuleRow: View {
         if !isFairness {
             RuleNumberField(label: String(localized: .setupRulesWeight), value: rule?.weight ?? (isShiftRule ? 300 : nil),
                             hint: String(localized: .setupRulesWeightNote),
-                            identifier: "setup.rule.\(id).weight") { n in
+                            identifier: "setup.rule.\(id).weight", minimum: isShiftRule ? 0 : nil) { n in
                 // The web writes 0 for an empty weight field.
                 patch(.object([("weight", SetupNumber.json(n ?? 0))]))
             }
@@ -239,7 +239,7 @@ struct RuleRow: View {
         case "maxConsecutiveNights":
             shiftNumber(.setupRulesNightsMax, value: rule?.max ?? 4, key: "max", whole: true)
             RuleNumberField(label: String(localized: .setupRulesNightsRest), value: rule == nil ? 46 : rule?.restHoursAfter, optional: true,
-                            hint: String(localized: .setupRulesNightsRestHint), identifier: "setup.rule.\(id).restHoursAfter", minimum: 0.000001) { n in patch(.object([("restHoursAfter", n.map(SetupNumber.json) ?? .null)])) }
+                            hint: String(localized: .setupRulesNightsRestHint), identifier: "setup.rule.\(id).restHoursAfter", positive: true) { n in patch(.object([("restHoursAfter", n.map(SetupNumber.json) ?? .null)])) }
         case "maxConsecutiveLongShifts":
             shiftNumber(.setupRulesLongMax, value: rule?.max ?? 4, key: "max", whole: true)
             shiftNumber(.setupRulesLongThreshold, value: rule?.longShiftHours ?? 10, key: "longShiftHours")
@@ -328,7 +328,7 @@ struct RuleRow: View {
     }
 
     private func shiftNumber(_ label: LocalizedStringResource, value: Double?, key: String, whole: Bool = false) -> some View {
-        RuleNumberField(label: String(localized: label), value: value, identifier: "setup.rule.\(id).\(key)", minimum: whole ? 1 : 0.000001, whole: whole) { n in patch(.object([(key, SetupNumber.json(n!))])) }
+        RuleNumberField(label: String(localized: label), value: value, identifier: "setup.rule.\(id).\(key)", minimum: whole ? 1 : nil, positive: !whole, whole: whole) { n in patch(.object([(key, SetupNumber.json(n!))])) }
     }
 
     private func setGradeEntry(rule: String, gradeId: String, value: Double?) {
@@ -364,6 +364,7 @@ struct RuleNumberField: View {
     var hint: String?
     var identifier: String
     var minimum: Double?
+    var positive = false
     var whole = false
     var multiple: Double?
     var commit: (Double?) -> Void
@@ -375,6 +376,7 @@ struct RuleNumberField: View {
                     if optional { commit(nil) }
                 } else if let n = Double(NumberText.decimal(raw)), n.isFinite,
                           minimum.map({ n >= $0 }) ?? true,
+                          !positive || n > 0,
                           !whole || (n.rounded() == n && n <= 9007199254740991),
                           multiple.map({ n.truncatingRemainder(dividingBy: $0) == 0 }) ?? true {
                     commit(n)

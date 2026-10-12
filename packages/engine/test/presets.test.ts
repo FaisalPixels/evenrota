@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest';
 import { generate, presetById, validateRota } from '../src/index';
+import { T } from './helpers';
 import type { Department } from '../src/types';
 
 it.each(['emergency-3x8h', 'medicine-2x12h'])('216b %s generates a complete month with only starting values', async id => {
@@ -12,4 +13,4 @@ it.each(['emergency-3x8h', 'medicine-2x12h'])('216b %s generates a complete mont
   expect(r.strictCost).toBe(0);
   expect(validateRota({ ...input, calls: r.calls }).strictCost).toBe(0);
   expect(r.warnings.filter(w => w.startsWith('Internal check failed'))).toEqual([]);
-});
+}, T);

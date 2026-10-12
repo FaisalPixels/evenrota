@@ -243,6 +243,12 @@ Standard commands as in P23 (`npm run typecheck`, `npm test`, both TZ engine run
 
 ## Planner decisions (2026-10-12, binding on both runs)
 
+### Round 2: T1, L and A1 (binding, 2026-10-12)
+
+- **T1:** the new 216b Preset generation proofs call the real solver and therefore use the repository's existing real-solver timeout constant `T` (60,000 ms), shared with the generate tests. This corrects new tests that silently inherited Vitest's 5 s default; it does not loosen an existing test. Planner evidence: at 09:06, load 114, `TZ=Asia/Riyadh npx vitest run packages/engine/test/presets.test.ts` passed both tests on the commit `82186a3`.
+- **L:** read `uptime` before every frozen replay. If 1-minute load exceeds 20, poll every 60 s for at most 20 min until it is at most 20. Record the load beside every result. At load at most 20, a non-optimal/time-limit failure may be rerun once; a second such failure is STOP. Never regenerate frozen artifacts.
+- **A1:** only targeted Apple classes touched by 216b (Rules rows and B coverage, Slots/form, schema-4 backup/migration/DocumentStore, and other changed behavior) on `iPhone SE (3rd generation)@26.0` and `iPhone 17 Pro Max@27.0`, using `lockf -k "/Users/faisal/Rota app/.claude/worktrees/.simulator.lock" ./apple/scripts/test.sh --device "<Name@OS>" --only <Target/Class>` with repeated `--only`. The planner runs the full four-device matrix on phase-2 after merging. Do not cancel a queued run. Finish the report while waiting and poll until completion. If nearing the budget, leave it queued under `nohup` with a done-marker, commit WIP with exact log/marker paths and remaining commands, then end. No unrecorded run may remain in flight.
+
 I spot-checked this draft against phase-2 `6e469df`, and its citations hold:
 - `addWeeklyHours` (`model.ts:315`) and `addPairRules` (`model.ts:146`);
 - `pairCosts` (`evaluate.ts:142`) and `pairWindowDays` (`evaluate.ts:195`);
