@@ -57,6 +57,70 @@ final class SetupUITests: XCTestCase {
         try auditScreen(app)
     }
 
+    @MainActor func testStartingPresetsAndSlotOverridesAreLive() throws {
+        for (preset, nightId) in [
+            ("Emergency: three 8-hour shifts (editable starting point, not a compliance standard)", "er-night"),
+            ("Medicine: two 12-hour shifts (editable starting point, not a compliance standard)", "medicine-night"),
+        ] {
+            let app = XCUIApplication()
+            app.launchArguments += ["-EvenrotaResetStore", "YES"]
+            app.launch(); openSetup(app)
+            focusAndType(app.textFields["newDepartment.name"], "Shift department", in: app)
+            if app.keyboards.buttons["Return"].exists { app.keyboards.buttons["Return"].tap() }
+            try chooseMenuOption(pickerId: "newDepartment.preset", option: preset, in: app)
+            tapVisible(app.buttons["newDepartment.create"], in: app)
+            XCTAssertTrue(app.staticTexts["setup.departmentName"].waitForExistence(timeout: 15))
+            goToStep(app, "slots"); settle(app)
+            let edit = app.buttons["setup.slot.\(nightId).edit"]
+            tapVisible(edit, in: app)
+            XCTAssertTrue(app.otherElements["setup.slot.form"].waitForExistence(timeout: 10))
+            tapOverride("setup.slot.gapOverride", in: app)
+            tapSettled(app.buttons["setup.slot.save"], in: app)
+            XCTAssertTrue(app.staticTexts["Enter a positive whole number, or turn off the override to inherit."].waitForExistence(timeout: 10))
+            clearAndType(app.textFields["setup.slot.gap"], "٣", in: app)
+            revealAndDismiss(app, "setup.slot.save")
+            tapOverride("setup.slot.nightOverride", in: app)
+            clearAndType(app.textFields["setup.slot.nightCap"], "۲", in: app)
+            revealAndDismiss(app, "setup.slot.save")
+            assertLabelsClear(app, [
+                ("setup.slot.gap", "textField", "Call Gap for this Slot"),
+                ("setup.slot.nightCap", "textField", "Maximum consecutive nights in this Slot"),
+            ])
+            attachScreen(app, "216b-\(nightId)-overrides")
+            try auditScreen(app)
+            tapSettled(app.buttons["setup.slot.save"], in: app)
+            XCTAssertTrue(app.otherElements["setup.slot.form"].waitForNonExistence(timeout: 15))
+            // Reopen the stored department, then clear both overrides back to inheritance.
+            app.terminate(); app.launchArguments = []; app.launch(); openSetup(app)
+            XCTAssertTrue(app.staticTexts["setup.departmentName"].waitForExistence(timeout: 15))
+            goToStep(app, "slots"); settle(app)
+            tapVisible(app.buttons["setup.slot.\(nightId).edit"], in: app)
+            XCTAssertEqual(app.textFields["setup.slot.gap"].value as? String, "3")
+            XCTAssertEqual(app.textFields["setup.slot.nightCap"].value as? String, "2")
+            tapOverride("setup.slot.gapOverride", in: app)
+            tapOverride("setup.slot.nightOverride", in: app)
+            tapSettled(app.buttons["setup.slot.save"], in: app)
+            XCTAssertTrue(app.otherElements["setup.slot.form"].waitForNonExistence(timeout: 15))
+            tapVisible(app.buttons["setup.slot.\(nightId).edit"], in: app)
+            XCTAssertFalse(app.textFields["setup.slot.gap"].exists)
+            XCTAssertFalse(app.textFields["setup.slot.nightCap"].exists)
+            tapVisible(app.buttons["setup.slot.cancel"], in: app)
+            app.terminate()
+        }
+    }
+
+    @MainActor private func tapOverride(_ identifier: String, in app: XCUIApplication) {
+        let control = app.switches[identifier].firstMatch
+        XCTAssertTrue(control.waitForExistence(timeout: 10))
+        for _ in 0..<12 where !control.isHittable {
+            if control.frame.minY < app.windows.firstMatch.frame.midY { app.swipeDown() } else { app.swipeUp() }
+        }
+        pause(app)
+        XCTAssertTrue(control.isHittable)
+        control.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
+        pause(app)
+    }
+
     // MARK: Walking steps 1–3
 
     @MainActor func testCreateDepartmentAndWalkSteps123() throws {
