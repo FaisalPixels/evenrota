@@ -11,7 +11,15 @@ final class InputsUITests: XCTestCase {
     /// Opens Monthly Inputs on the sample department.
     @MainActor private func openInputs(_ app: XCUIApplication) {
         let sample = app.buttons["newDepartment.sample"].firstMatch
-        XCTAssertTrue(sample.waitForExistence(timeout: 15), "the home screen offers the sample department")
+        let sampleExists = sample.waitForExistence(timeout: 15)
+        if !sampleExists {
+            let hierarchy = XCTAttachment(string: app.debugDescription)
+            hierarchy.name = "inputs-missing-sample-hierarchy"
+            hierarchy.lifetime = .keepAlways
+            add(hierarchy)
+            attachScreen(app, "inputs-missing-sample-screen")
+        }
+        XCTAssertTrue(sampleExists, "the home screen offers the sample department")
         tapVisible(sample, in: app)
         XCTAssertTrue(app.staticTexts["setup.departmentName"].waitForExistence(timeout: 15), "the sample department opens setup")
         let tab = app.tabBars.buttons["Monthly Inputs"]
