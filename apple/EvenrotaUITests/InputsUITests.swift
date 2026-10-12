@@ -148,6 +148,13 @@ final class InputsUITests: XCTestCase {
         for _ in 0..<6 where reset.frame.maxY > app.tabBars.firstMatch.frame.minY - 40 { app.swipeUp() }
         pause(app)
         attachScreen(app, "inputs-requests-approved")
+        for id in ["leave", "requests", "preferences", "holidays", "deadlines"] {
+            XCTAssertTrue(app.buttons["inputs.tab.\(id)"].exists, "the \(id) navigation action stays in the tree while scrolled")
+        }
+        let tree = XCTAttachment(string: app.debugDescription)
+        tree.name = "inputs-approved-audit-tree"
+        tree.lifetime = .keepAlways
+        add(tree)
         try auditScreen(app)
         // Approved rows offer Reset, not Decline. Return to pending first,
         // then exercise Decline and Reset through their real row actions.
@@ -203,6 +210,10 @@ final class InputsUITests: XCTestCase {
         XCTAssertTrue(cap.waitForExistence(timeout: 5))
         tapVisible(cap, in: app)
         cap.tap(withNumberOfTaps: 3, numberOfTouches: 1)
+        let previousCap = cap.value as? String ?? ""
+        let delete = app.keyboards.keys.matching(NSPredicate(format: "label ==[c] %@", "delete")).firstMatch
+        XCTAssertTrue(delete.waitForExistence(timeout: 5), "the real keyboard delete key")
+        for _ in previousCap { delete.tap() }
         cap.typeText("0")
         XCTAssertEqual(cap.value as? String, "0", "the field contains zero, not an appended digit")
         app.buttons["setup.keyboard.done"].firstMatch.tap()
@@ -229,8 +240,14 @@ final class InputsUITests: XCTestCase {
         let confirmation = app.switches["inputs.requests.form.late"]
         XCTAssertTrue(confirmation.waitForExistence(timeout: 5), "the native late-add confirmation")
         XCTAssertEqual(confirmation.value as? String, "0", "confirmation starts off")
-        tapVisible(confirmation, in: app)
+        // The identifier belongs to the whole labelled row. Its centre is
+        // not the switch on iOS 26/27; tap the native switch itself.
+        for _ in 0..<8 where !confirmation.isHittable { app.swipeUp() }
+        let toggle = confirmation.switches.firstMatch
+        XCTAssertTrue(toggle.waitForExistence(timeout: 5), "the switch inside the labelled row")
+        toggle.tap()
         pause(app)
+        XCTAssertEqual(confirmation.value as? String, "1", "the actual confirmation switch is on")
         XCTAssertTrue(save.isEnabled, "the tick enables Save")
         tapVisible(save, in: app)
         XCTAssertTrue(app.buttons["inputs.requests.add"].waitForExistence(timeout: 5), "the late request saved")

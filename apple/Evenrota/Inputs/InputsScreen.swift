@@ -308,8 +308,8 @@ struct InputsScreen: View {
                 shift(-1)
             } label: {
                 Image(systemName: "chevron.backward")
-                    .font(.system(size: Tokens.Spacing.base * 5, weight: .semibold))
-                    .frame(width: 44, height: 44)
+                    .font(.body.weight(.semibold))
+                    .frame(minWidth: 44, minHeight: 44)
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
@@ -320,8 +320,8 @@ struct InputsScreen: View {
                 shift(1)
             } label: {
                 Image(systemName: "chevron.forward")
-                    .font(.system(size: Tokens.Spacing.base * 5, weight: .semibold))
-                    .frame(width: 44, height: 44)
+                    .font(.body.weight(.semibold))
+                    .frame(minWidth: 44, minHeight: 44)
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
@@ -363,9 +363,14 @@ struct InputsScreen: View {
             } else {
                 // Wrap the complete labels, including in narrow/RTL windows;
                 // no partially clipped tab is left at a scrolling edge.
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 160), spacing: Tokens.Spacing.base * 2)],
-                          alignment: .leading, spacing: Tokens.Spacing.base * 2) {
-                    tabButtons
+                // Five navigation actions must stay in the accessibility
+                // tree when the editor scrolls. A lazy grid recycles them,
+                // stranding navigation queries and audit element references.
+                Grid(alignment: .leading, horizontalSpacing: Tokens.Spacing.base * 2,
+                     verticalSpacing: Tokens.Spacing.base * 2) {
+                    GridRow { tabButton(.leave); tabButton(.requests) }
+                    GridRow { tabButton(.preferences); tabButton(.holidays) }
+                    GridRow { tabButton(.deadlines); Color.clear.gridCellUnsizedAxes([.horizontal, .vertical]) }
                 }
             }
         }
@@ -373,24 +378,28 @@ struct InputsScreen: View {
 
     @ViewBuilder private var tabButtons: some View {
         ForEach(InputsTab.allCases) { candidate in
-            Button {
-                tab = candidate
-            } label: {
-                candidate.title
-                    .fixedSize(horizontal: false, vertical: true)
-                    .font(.system(Tokens.TextStyle.base, weight: .medium))
-                    .foregroundStyle(Color(tab == candidate ? "OnAccent" : "Text"))
-                    .padding(.vertical, Tokens.Spacing.base * 2)
-                    .padding(.horizontal, Tokens.Spacing.base * 3)
-                    .frame(maxWidth: .infinity, minHeight: Tokens.Spacing.base * 16)
-                    .background(Color(tab == candidate ? "Accent" : "Surface"), in: Capsule())
-                    .overlay(Capsule().strokeBorder(Color(tab == candidate ? "Accent" : "Line")))
-                    .contentShape(Capsule())
-            }
-            .buttonStyle(.plain)
-            .accessibilityAddTraits(tab == candidate ? [.isSelected] : [])
-            .accessibilityIdentifier("inputs.tab.\(candidate.id)")
+            tabButton(candidate)
         }
+    }
+
+    private func tabButton(_ candidate: InputsTab) -> some View {
+        Button {
+            tab = candidate
+        } label: {
+            candidate.title
+                .font(.body.weight(.medium))
+                .fixedSize(horizontal: false, vertical: true)
+                .foregroundStyle(Color(tab == candidate ? "OnAccent" : "Text"))
+                .padding(.vertical, Tokens.Spacing.base * 2)
+                .padding(.horizontal, Tokens.Spacing.base * 3)
+                .frame(maxWidth: .infinity, minHeight: Tokens.Spacing.base * 16)
+                .background(Color(tab == candidate ? "Accent" : "Surface"), in: Capsule())
+                .overlay(Capsule().strokeBorder(Color(tab == candidate ? "Accent" : "Line")))
+                .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(tab == candidate ? [.isSelected] : [])
+        .accessibilityIdentifier("inputs.tab.\(candidate.id)")
     }
 
     @ViewBuilder

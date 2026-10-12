@@ -74,7 +74,8 @@ struct InputsBadge: View {
 
     var body: some View {
         text
-            .font(.system(Tokens.TextStyle.sm, weight: .semibold))
+            .font(.footnote.weight(.semibold))
+            .fixedSize(horizontal: false, vertical: true)
             .padding(.horizontal, Tokens.Spacing.base * 2)
             .padding(.vertical, Tokens.Spacing.base)
             .background(Color(background), in: Capsule())

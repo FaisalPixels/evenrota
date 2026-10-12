@@ -31,7 +31,7 @@ struct InputsHolidaysTab: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Tokens.Spacing.base * 4) {
             SetupHint(Text(.inputsHolidaysExplain))
-            HStack(spacing: Tokens.Spacing.base * 2) {
+            VStack(alignment: .leading, spacing: Tokens.Spacing.base * 2) {
                 if view?.isSaudi == true {
                     Button {
                         addSaudi(thisYear)
@@ -48,7 +48,6 @@ struct InputsHolidaysTab: View {
                     .buttonStyle(SetupButtonStyle())
                     .accessibilityIdentifier("inputs.holidays.saudi.\(thisYear + 1)")
                 }
-                Spacer(minLength: 0)
                 Button {
                     let first = "\(model.month)-01"
                     draft = HolidayDraft(original: nil, index: nil, name: "", from: first, to: first)
@@ -79,42 +78,32 @@ struct InputsHolidaysTab: View {
     }
 
     private func holidayRow(_ row: HolidayRow) -> some View {
-        VStack(alignment: .leading, spacing: Tokens.Spacing.base) {
-            HStack(spacing: Tokens.Spacing.base * 2) {
-                // The name comes from the core verbatim: holiday equity
-                // compares it across years, byte-identical to the web's.
-                Text(verbatim: row.name)
-                    .font(.system(Tokens.TextStyle.base, weight: .medium))
-                    .foregroundStyle(Color("Text"))
-                if row.estimated {
-                    InputsBadge(text: Text(.inputsHolidaysEstimated), kind: .strict)
-                        .accessibilityHint(Text(.inputsHolidaysEstimatedHint))
-                }
-                Spacer(minLength: 0)
-                Button {
-                    editDraft(row)
-                } label: {
-                    Text(.inputsEdit)
-                }
-                .buttonStyle(SetupButtonStyle())
-                .accessibilityIdentifier("inputs.holidays.edit.\(row.index)")
-                Button {
-                    let core = model.core
-                    let deptId = dept.id
-                    let name = row.name
-                    let from = row.from
-                    model.send { state in try await core.removeHolidayAt(state, deptId, name: name, from: from) }
-                } label: {
-                    Text(.inputsDelete)
-                }
-                .buttonStyle(SetupButtonStyle())
-                .accessibilityIdentifier("inputs.holidays.delete.\(row.index)")
+        VStack(alignment: .leading, spacing: Tokens.Spacing.base * 2) {
+            // The name is verbatim: holiday equity compares it across years.
+            Text(verbatim: row.name)
+                .font(.body.weight(.medium))
+                .foregroundStyle(Color("Text"))
+                .fixedSize(horizontal: false, vertical: true)
+            if row.estimated {
+                InputsBadge(text: Text(.inputsHolidaysEstimated), kind: .strict)
+                    .accessibilityHint(Text(.inputsHolidaysEstimatedHint))
             }
-            HStack(spacing: Tokens.Spacing.base * 2) {
-                dateText(row.from)
-                Text(verbatim: SetupWords.dash)
-                dateText(row.to)
-                Spacer(minLength: 0)
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: Tokens.Spacing.base * 2) { rowActions(row) }
+                    .fixedSize(horizontal: true, vertical: true)
+                VStack(alignment: .leading, spacing: Tokens.Spacing.base * 2) { rowActions(row) }
+            }
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: Tokens.Spacing.base * 2) {
+                    dateText(row.from)
+                    Text(verbatim: SetupWords.dash)
+                    dateText(row.to)
+                }
+                .fixedSize(horizontal: true, vertical: true)
+                VStack(alignment: .leading, spacing: Tokens.Spacing.base) {
+                    dateText(row.from)
+                    dateText(row.to)
+                }
             }
         }
         .padding(.vertical, Tokens.Spacing.base)
@@ -122,11 +111,33 @@ struct InputsHolidaysTab: View {
         .accessibilityLabel(Text(verbatim: "\(row.name), \(row.from) \(SetupWords.dash) \(row.to)\(row.estimated ? ", \(String(localized: .inputsHolidaysEstimated))" : "")"))
     }
 
+    @ViewBuilder private func rowActions(_ row: HolidayRow) -> some View {
+        Button {
+            editDraft(row)
+        } label: {
+            Text(.inputsEdit).fixedSize(horizontal: false, vertical: true)
+        }
+        .buttonStyle(SetupButtonStyle())
+        .accessibilityIdentifier("inputs.holidays.edit.\(row.index)")
+        Button {
+            let core = model.core
+            let deptId = dept.id
+            let name = row.name
+            let from = row.from
+            model.send { state in try await core.removeHolidayAt(state, deptId, name: name, from: from) }
+        } label: {
+            Text(.inputsDelete).fixedSize(horizontal: false, vertical: true)
+        }
+        .buttonStyle(SetupButtonStyle())
+        .accessibilityIdentifier("inputs.holidays.delete.\(row.index)")
+    }
+
     @ViewBuilder private func dateText(_ iso: String) -> some View {
         if let shown = InputsWords.shortDate(iso) {
             Text(verbatim: shown)
-                .font(.system(Tokens.TextStyle.base))
+                .font(.body)
                 .foregroundStyle(Color("Text"))
+                .fixedSize(horizontal: false, vertical: true)
         } else {
             InputsBadge(text: Text(.inputsInvalidDate), kind: .hard)
         }
