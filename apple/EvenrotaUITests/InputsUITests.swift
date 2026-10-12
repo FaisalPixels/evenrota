@@ -379,6 +379,20 @@ final class InputsUITests: XCTestCase {
         for tab in ["leave", "requests", "preferences", "holidays", "deadlines"] {
             goToTab(app, tab)
             settle(app)
+            if tab == "leave" {
+                // Both custom subview controls keep one named, locatable
+                // accessibility node after the native tab menu closes.
+                for (id, label) in [("leaves", "Leaves"), ("balances", "Balances")] {
+                    let buttons = app.buttons.matching(identifier: "inputs.leave.sub.\(id)")
+                    XCTAssertEqual(buttons.count, 1, "one accessible \(label) control")
+                    let button = buttons.firstMatch
+                    XCTAssertEqual(button.label, label, "the complete subview name")
+                    let frame = button.frame
+                    XCTAssertTrue(frame.origin.x.isFinite && frame.origin.y.isFinite
+                                  && frame.width.isFinite && frame.height.isFinite
+                                  && !frame.isEmpty, "\(label) has a finite, nonempty accessibility frame: \(frame)")
+                }
+            }
             attachScreen(app, "inputs-\(tab)-dark-ax5")
             try auditScreen(app)
         }

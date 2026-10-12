@@ -197,6 +197,10 @@ struct InputsLeaveTab: View {
                 .contentShape(Capsule())
         }
         .buttonStyle(.plain)
+        // Name the owning control directly, as for the main Inputs tabs.
+        // Keep accessibility queries and audits anchored to the button,
+        // rather than an implicit label derived from its styled Text.
+        .accessibilityLabel(title)
         .accessibilityAddTraits(subView == candidate ? [.isSelected] : [])
         .accessibilityIdentifier("inputs.leave.sub.\(candidate == .leaves ? "leaves" : "balances")")
     }
