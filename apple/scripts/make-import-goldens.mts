@@ -51,6 +51,7 @@ import { makeRotaPdf } from '../../apps/web/e2e/fixtures/make-rota-pdf';
 import { runSetup } from '../core/setup';
 import { runImport } from '../core/import';
 import type { AppState } from '../../apps/web/src/state/types';
+import { emptyState } from '../../apps/web/src/state/factory';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const fixtures = join(here, '..', 'EvenrotaTests', 'Fixtures');
@@ -264,7 +265,9 @@ async function scriptFiles(pdfBase64: string): Promise<Map<string, string>> {
   counter = 0;
   offset = 0;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  let state: any = { departments: [], activeDepartmentId: null };
+  // The same complete initial AppState as DocumentSession.emptyState and
+  // make-setup-goldens, including the schema and backup metadata.
+  let state: any = emptyState();
   let departmentId = '';
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const active = (): any => state.departments.find((r: any) => r.department.id === state.activeDepartmentId);
