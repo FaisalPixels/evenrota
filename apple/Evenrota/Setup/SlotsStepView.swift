@@ -731,9 +731,10 @@ struct AcademicDayCard: View {
         let core = model.core
         let id = dept.id
         SetupCard(identifier: "setup.academic") {
-            HStack {
+            // Each label owns the card width, including during the audit's
+            // Dynamic Type probe. Keep one heading and one live switch.
+            VStack(alignment: .leading, spacing: Tokens.Spacing.base * 2) {
                 SetupHeading(Text(.setupAcademicHeading))
-                Spacer(minLength: Tokens.Spacing.base * 2)
                 SetupToggle(on: Binding(
                     get: { academic != nil },
                     set: { on in model.send { state in try await core.setAcademicDayEnabled(state, id, on: on) } }
