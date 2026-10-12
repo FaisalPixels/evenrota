@@ -166,6 +166,13 @@ export class MonthContext {
     return shift;
   }
 
+  /** Per-date Call contribution for an hours rule; sessions remain separate. */
+  callHours(slot: Slot, date: ISODate, setting: { homeFactor?: number }): number {
+    const hours = this.shift(slot, date).hours;
+    const factor = isHome(slot) ? homeFactor(setting) : 1;
+    return factor === 1 ? hours : hours * factor;
+  }
+
   isOvernight(slot: Slot, date: ISODate): boolean {
     return this.shift(slot, date).postCallDate !== undefined;
   }
@@ -427,4 +434,20 @@ function runs(dates: ISODate[]): ISODate[][] {
 
 function byDate(a: Call, b: Call): number {
   return a.date < b.date ? -1 : a.date > b.date ? 1 : 0;
+}
+
+/** Tolerant identity reads never mutate old or future documents. */
+export function slotPresence(slot: Slot): 'inHouse' | 'home' {
+  return slot.presence === 'home' ? 'home' : 'inHouse';
+}
+export function slotTier(slot: Slot): 'primary' | 'backup' | 'escalation' {
+  return slot.tier === 'backup' || slot.tier === 'escalation' ? slot.tier : 'primary';
+}
+export function isHome(slot: Slot): boolean {
+  return slotPresence(slot) === 'home';
+}
+
+/** Absence is full contribution; shape checks report invalid configured values. */
+export function homeFactor(setting: { homeFactor?: number }): number {
+  return setting.homeFactor ?? 1;
 }

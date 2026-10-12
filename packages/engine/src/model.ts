@@ -361,7 +361,7 @@ function addWeeklyHours(ctx: MonthContext, lm: LinearModel, doctorXs: Map<Id, XV
   if (strength === 'off') return;
   const limit = (rule.maxAverage * rule.windowDays) / 7;
   for (const [doctorId, list] of doctorXs) {
-    const hours = (x: XVar): number => ctx.shift(ctx.slotById.get(x.slotId)!, x.date).hours;
+    const hours = (x: XVar): number => ctx.callHours(ctx.slotById.get(x.slotId)!, x.date, rule);
     for (const end of ctx.dates) {
       const start = addDays(end, -(rule.windowDays - 1));
       const inWindow = list.filter((x) => x.date >= start && x.date <= end);
@@ -422,7 +422,7 @@ function addRollingHours(ctx: MonthContext, lm: LinearModel, doctorXs: Map<Id, X
   const windows = dutyWindows(ctx).filter(w => w.kind === 'hours');
   if (!windows.length) return;
   for (const [doctorId, list] of doctorXs) {
-    const hours = (x: XVar): number => ctx.shift(ctx.slotById.get(x.slotId)!, x.date).hours;
+    const hours = (x: XVar): number => ctx.callHours(ctx.slotById.get(x.slotId)!, x.date, ruleSetting(ctx.dept.rules, 'rollingHours'));
     for (const w of windows) {
       const inWindow = list.filter(x => inDutyWindow(ctx, callOf(x), w));
       const sessions = sessionHoursBetween(ctx, doctorId, w.start, w.end);
