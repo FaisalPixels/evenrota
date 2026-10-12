@@ -90,6 +90,7 @@ final class SetupUITests: XCTestCase {
             try auditScreen(app)
             tapSettled(app.buttons["setup.slot.save"], in: app)
             XCTAssertTrue(app.otherElements["setup.slot.form"].waitForNonExistence(timeout: 15))
+            try attachStoredSlot(nightId, phase: "overrides-saved")
             // Reopen the stored department, then clear both overrides back to inheritance.
             app.terminate(); app.launchArguments = []; app.launch(); openSetup(app)
             XCTAssertTrue(app.staticTexts["setup.departmentName"].waitForExistence(timeout: 15))
@@ -101,6 +102,7 @@ final class SetupUITests: XCTestCase {
             tapOverride("setup.slot.nightOverride", in: app)
             tapSettled(app.buttons["setup.slot.save"], in: app)
             XCTAssertTrue(app.otherElements["setup.slot.form"].waitForNonExistence(timeout: 15))
+            try attachStoredSlot(nightId, phase: "overrides-cleared")
             tapVisible(app.buttons["setup.slot.\(nightId).edit"], in: app)
             XCTAssertFalse(app.textFields["setup.slot.gap"].exists)
             XCTAssertFalse(app.textFields["setup.slot.nightCap"].exists)
@@ -117,8 +119,32 @@ final class SetupUITests: XCTestCase {
         }
         pause(app)
         XCTAssertTrue(control.isHittable)
+        attachOverride(control, phase: "before-tap", in: app)
         control.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
         pause(app)
+        attachOverride(control, phase: "after-tap", in: app)
+    }
+
+    @MainActor private func attachOverride(_ control: XCUIElement, phase: String, in app: XCUIApplication) {
+        let detail = XCTAttachment(string: control.debugDescription + "\nNavigation bars:\n" + app.navigationBars.debugDescription)
+        detail.name = "\(control.identifier)-\(phase)-hierarchy"
+        detail.lifetime = .keepAlways
+        add(detail)
+        attachScreen(app, "\(control.identifier)-\(phase)")
+    }
+
+    @MainActor private func attachStoredSlot(_ slotId: String, phase: String) throws {
+        // This walk resets the store and creates invented departments only.
+        // Read the actual saved document, retaining only the tested Slot.
+        let data = try Data(contentsOf: AppStoreFile.url())
+        let state = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        let departments = try XCTUnwrap(state["departments"] as? [[String: Any]])
+        let slots = departments.flatMap { $0["slots"] as? [[String: Any]] ?? [] }
+        let slot = try XCTUnwrap(slots.first { $0["id"] as? String == slotId })
+        let detail = XCTAttachment(data: try JSONSerialization.data(withJSONObject: slot, options: [.prettyPrinted, .sortedKeys]), uniformTypeIdentifier: "public.json")
+        detail.name = "216b-\(slotId)-\(phase)-stored-slot"
+        detail.lifetime = .keepAlways
+        add(detail)
     }
 
     // MARK: Walking steps 1–3
