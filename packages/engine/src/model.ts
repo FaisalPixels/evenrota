@@ -595,7 +595,7 @@ export function addFairnessTerms(ctx: MonthContext, model: BuiltModel, values: A
   for (const members of plan.groups.values()) {
     if (members.length < 2) continue;
     for (const measure of MEASURES) {
-      const weight = rules.fairness[measure];
+      const weight = (rules.fairness as unknown as Record<string, number | undefined>)[measure] ?? 0;
       if (weight <= 0) continue;
       const valueOf = (v: number): number => lm.fixed[v] ?? values[v] ?? 0;
       // Each doctor's count as terms.

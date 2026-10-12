@@ -2,6 +2,7 @@
  * Set-up checks: problems in a department's configuration that would make
  * generation fail or mislead, reported in plain language before any solving.
  */
+import { burdenClassOf, lateFinishThreshold } from './exposure';
 import { cycleProblem } from './cycles';
 import { slotTier } from './context';
 import { datesBetween, isISODate, parseTime, weekdayOf } from './dates';
@@ -41,10 +42,27 @@ export function checkDepartment(dept: Department): string[] {
     const factor = ruleSetting(dept.rules, id).homeFactor;
     if (factor !== undefined && (typeof factor !== 'number' || !Number.isFinite(factor) || factor < 0 || factor > 1)) out.push(`${RULES[id].title}: home factor must be a finite number from 0 to 1.`);
   }
+  const fairness = dept.rules.fairness;
+  if (dept.lateFinishAfter !== undefined && lateFinishThreshold(dept.lateFinishAfter) === undefined) out.push('Late finish threshold must be HH:MM in the 24-hour clock.');
+  if ((fairness.lateFinish ?? 0) > 0 && dept.lateFinishAfter === undefined) out.push('Late finish weight has no threshold; it prices nothing.');
+  for (const key of ['night', 'lateFinish', 'home', 'backup'] as const) {
+    const value = fairness[key];
+    if (value !== undefined && (typeof value !== 'number' || !Number.isFinite(value) || value < 0)) out.push(`Fairness ${key} weight must be a finite non-negative number.`);
+  }
+  if (fairness.weekendUnit !== undefined && !['episodes', 'days', 'hours'].includes(fairness.weekendUnit)) out.push('Weekend fairness unit must be episodes, days or hours.');
+  if (fairness.burdenWeights !== undefined) {
+    const weights = fairness.burdenWeights;
+    if (!weights || typeof weights !== 'object' || Array.isArray(weights)) out.push('Burden weights must be a class-to-weight object.');
+    else for (const [key, value] of Object.entries(weights)) {
+      if (!key.trim() || typeof value !== 'number' || !Number.isFinite(value) || value < 0) out.push(`Burden weight "${key}" must name a class and be a finite non-negative number.`);
+      else if (value > 0 && !dept.slots.some(slot => burdenClassOf(slot) === key)) out.push(`Burden weight "${key}" names no Slot class; it prices nothing.`);
+    }
+  }
   const limit = dept.rules.maxContinuousHours.hours;
   for (const s of dept.slots) {
     if (slotIds.has(s.id)) out.push(`Two Slots share the id "${s.id}".`);
     slotIds.add(s.id);
+    if (s.burdenClass !== undefined && typeof s.burdenClass !== 'string') out.push(`${s.name}'s burden class must be text.`);
     if (s.code !== undefined) {
       if (typeof s.code !== 'string' || s.code !== s.code.trim() || !/^[\p{L}\p{Nd}]{1,4}$/u.test(s.code)) {
         out.push(`${s.name}'s code must be trimmed and contain 1-4 letters or digits.`);
