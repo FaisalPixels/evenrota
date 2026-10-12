@@ -429,7 +429,7 @@ struct SlotFormSheet: View {
     }
     @ViewBuilder private var staffingSection: some View {
         SetupHeading(Text(.setupSlotStaffing))
-        SetupFormField(label: String(localized: .setupSlotCountWeekday), text: countText(\.weekdayCount), identifier: "setup.slot.count.weekday", error: countsError.weekday ? String(localized: .setupSlotCountInvalid) : nil)
+        SetupFormField(label: String(localized: .setupSlotCountWeekday), text: countText(\.weekdayCount), identifier: "setup.slot.count.weekday", shortTitle: String(localized: .setupSlotCountNumber), error: countsError.weekday ? String(localized: .setupSlotCountInvalid) : nil, accessibilityLabel: String(localized: .setupSlotCountWeekday))
         Toggle(isOn: countToggle(\.weekendCountDifferent)) {
             Text(.setupSlotCountWeekendDifferent)
                 .font(.system(Tokens.TextStyle.base))
@@ -439,7 +439,7 @@ struct SlotFormSheet: View {
         .tint(Color("Accent"))
         .accessibilityIdentifier("setup.slot.count.weekendDifferent")
         if fields.weekendCountDifferent == true {
-            SetupFormField(label: String(localized: .setupSlotCountWeekend), text: countText(\.weekendCount), identifier: "setup.slot.count.weekend", error: countsError.weekend ? String(localized: .setupSlotCountInvalid) : nil)
+            SetupFormField(label: String(localized: .setupSlotCountWeekend), text: countText(\.weekendCount), identifier: "setup.slot.count.weekend", shortTitle: String(localized: .setupSlotCountNumber), error: countsError.weekend ? String(localized: .setupSlotCountInvalid) : nil, accessibilityLabel: String(localized: .setupSlotCountWeekend))
         }
         Toggle(isOn: countToggle(\.holidayCountDifferent)) {
             Text(.setupSlotCountHolidayDifferent)
@@ -450,7 +450,7 @@ struct SlotFormSheet: View {
         .tint(Color("Accent"))
         .accessibilityIdentifier("setup.slot.count.holidayDifferent")
         if fields.holidayCountDifferent == true {
-            SetupFormField(label: String(localized: .setupSlotCountHoliday), text: countText(\.holidayCount), identifier: "setup.slot.count.holiday", error: countsError.holiday ? String(localized: .setupSlotCountInvalid) : nil)
+            SetupFormField(label: String(localized: .setupSlotCountHoliday), text: countText(\.holidayCount), identifier: "setup.slot.count.holiday", shortTitle: String(localized: .setupSlotCountNumber), error: countsError.holiday ? String(localized: .setupSlotCountInvalid) : nil, accessibilityLabel: String(localized: .setupSlotCountHoliday))
         }
         SetupHint(Text(.setupSlotCountHint))
     }

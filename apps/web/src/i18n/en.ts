@@ -447,6 +447,8 @@ export const en = {
   'setup.slot.count.invalid': 'Enter a positive whole number. Use Runs on to turn a weekday off.',
   'setup.slot.count.hint': 'Holiday staffing inherits weekend staffing, then weekday staffing, even on a weekday Holiday. Staffing and Call Hours are independent.',
   'setup.slot.count.summary': '{weekday}; weekends {weekend}; Holidays {holiday}',
+  'importRota.includeSlot': 'Import {slot}',
+  'importRota.weekendBlockFor': 'Weekend Block for {slot}',
   'importRota.staffing.existing': '{slot} keeps its existing staffing. Review an explicit staffing change before importing a larger team.',
   'importRota.staffing.duplicate': '{date}: {name} appears twice in this Slot. The duplicate does not add a place.',
   'importRota.staffing.capacity': '{date}, {slot}: {assigned} doctors exceed the reviewed demand of {required}. Review staffing before confirming.',

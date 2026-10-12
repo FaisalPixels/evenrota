@@ -590,7 +590,7 @@ export function ImportRotaWizard({ onClose }: { onClose(): void }) {
                   <tr key={slot.header} className="border-b border-surface-2 align-top">
                     <td className="p-2">
                       <div className="flex flex-col gap-1">
-                        <Checkbox label="" checked={slot.include} onChange={(on: boolean) => patchSlot(slot.header, { include: on })} />
+                        <Checkbox label={t('importRota.includeSlot', { slot: slot.header })} checked={slot.include} onChange={(on: boolean) => patchSlot(slot.header, { include: on })} />
                       </div>
                     </td>
                     <td className="p-2">
@@ -610,7 +610,7 @@ export function ImportRotaWizard({ onClose }: { onClose(): void }) {
                           onChange={(e) => patchSlot(slot.header, { gradeId: e.target.value || undefined })}
                           options={[{ value: '', label: t('importRota.grade.none') }, ...dept.grades.map((g) => ({ value: g.id, label: g.name }))]}
                         />
-                        {!slot.gradeId && <Badge variant="strict">{t('importRota.check')}</Badge>}
+                        {!slot.gradeId && <span className="block text-xs font-semibold text-text">{t('importRota.check')}</span>}
                       </div>
                     </td>
                     <td className="p-2">
@@ -623,7 +623,7 @@ export function ImportRotaWizard({ onClose }: { onClose(): void }) {
                     </td>
                     <td className="p-2">
                       <Checkbox
-                        label=""
+                        label={t('importRota.weekendBlockFor', { slot: slot.header })}
                         checked={!!slot.weekendBlock}
                         onChange={(on: boolean) => patchSlot(slot.header, { weekendBlock: on })}
                       />
@@ -690,7 +690,7 @@ export function ImportRotaWizard({ onClose }: { onClose(): void }) {
                           className="w-32 rounded-md border border-surface-2 bg-surface px-2 py-1 text-sm text-text"
                         />
                         {existing && <span className="block text-xs text-muted">{t('importRota.linked')}</span>}
-                        {flagged && <Badge variant="strict">{t('importRota.check')}</Badge>}
+                        {flagged && <span className="block text-xs font-semibold text-text">{t('importRota.check')}</span>}
                       </td>
                       <td className="p-2">
                         <Select

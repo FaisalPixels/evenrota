@@ -4920,6 +4920,17 @@
           }
         }
       }
+    },
+    "setup.slot.count.number": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Count"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

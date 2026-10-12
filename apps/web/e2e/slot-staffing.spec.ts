@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
+import ExcelJS from 'exceljs';
 import { sampleDepartmentRecord, emptyMonth } from '../src/state/factory';
 import { SCHEMA_VERSION } from '../src/state/types';
 import { seedSample, waitForSaved } from './helpers/seed';
@@ -57,6 +58,17 @@ for (const colorScheme of ['light', 'dark'] as const) {
     await form.getByLabel('Different staffing on Holidays').uncheck();
     await form.getByLabel('Weekday doctors').fill('3');
     await form.getByRole('button', { name: 'Save', exact: true }).click();
+    await waitForSaved(page);
+    await page.goto('/setup?step=opening&dir=rtl');
+    const add = page.getByRole('combobox', { name: /^Add doctor — Consultant — Sun 2026-03-29$/ });
+    await add.selectOption('c1');
+    await add.selectOption('c2');
+    const replace = page.getByRole('combobox', { name: /^Replace د\. اختبار ٣ ۴ — Consultant — Sun 2026-03-29$/ });
+    await replace.selectOption('c3');
+    await expect(page.getByRole('combobox', { name: /^Replace C1 — Consultant — Sun 2026-03-29$/ })).toHaveValue('c1');
+    await page.getByRole('combobox', { name: /^Replace C3 — Consultant — Sun 2026-03-29$/ }).selectOption('');
+    await add.selectOption('c2');
+    await axe(page);
     await waitForSaved(page);
     await page.goto('/rota/2026-04?dir=rtl');
     await cell(page).click();
@@ -132,3 +144,43 @@ test('a published two-Call swap retains teammates through Undo, reload and disca
   await cell(page).click();
   await expect(panel.getByRole('button', { name: 'Swap with… C1', exact: true })).toHaveCount(0);
 });
+
+
+for (const colorScheme of ['light', 'dark'] as const) {
+  test(`reviewed list import and imported Opening Balance in ${colorScheme} RTL`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' });
+    await seedSample(page);
+    await page.goto('/?dir=rtl');
+    await page.getByLabel('Name', { exact: true }).fill('Invented list import');
+    await page.getByRole('button', { name: 'Create department', exact: true }).click();
+    await page.getByRole('button', { name: 'Start from an existing rota' }).click();
+    const workbook = new ExcelJS.Workbook();
+    workbook.addWorksheet('May').addRows([['Date', 'Day', 'Consultant'], ['31-May-26', 'Sun', 'Invented Alpha / د. تجربة اسم']]);
+    await page.getByLabel('Choose one or more .xlsx or .pdf rota files').setInputFiles({ name: 'invented-list.xlsx', mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', buffer: Buffer.from(await workbook.xlsx.writeBuffer()) });
+    await expect(page.getByRole('button', { name: 'Continue', exact: true })).toBeEnabled();
+    await page.getByRole('button', { name: 'Continue', exact: true }).click();
+    await page.getByLabel('Names in Consultant').selectOption('list');
+    await page.getByLabel('Consultant: Weekday doctors').fill('٢');
+    await axe(page);
+    await page.getByLabel('Grade for Consultant', { exact: true }).selectOption({ label: 'Attending' });
+    await page.getByRole('button', { name: 'Continue', exact: true }).click();
+    await expect(page.getByRole('dialog')).toContainText('Invented Alpha');
+    await expect(page.getByRole('dialog')).toContainText('د. تجربة اسم');
+    await page.getByLabel('Grade for Invented Alpha', { exact: true }).selectOption({ label: 'Attending' });
+    await page.getByLabel('Grade for د. تجربة اسم', { exact: true }).selectOption({ label: 'Attending' });
+    await axe(page);
+    await page.getByRole('button', { name: 'Continue', exact: true }).click();
+    await page.getByRole('button', { name: 'Continue', exact: true }).click();
+    await axe(page);
+    await page.getByRole('button', { name: 'Confirm import', exact: true }).click();
+    await expect(page.getByText('The import was applied.')).toBeVisible();
+    await page.getByRole('button', { name: 'Check the Slots' }).click();
+    await waitForSaved(page);
+    await page.goto('/setup?step=opening&dir=rtl');
+    const row = page.getByRole('row', { name: /Sun 2026-05-31/ });
+    await expect(row).toContainText('Invented Alpha');
+    await expect(row).toContainText('د. تجربة اسم');
+    await axe(page);
+    await page.screenshot({ path: `/tmp/215b-import-${colorScheme}-${test.info().project.name}.png`, fullPage: true });
+  });
+}
