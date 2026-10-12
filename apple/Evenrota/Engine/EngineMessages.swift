@@ -38,6 +38,8 @@ nonisolated enum EngineKind: String, Codable, Sendable, CaseIterable {
     case readTableFile, readPastedText, detectColumns, buildRows, importSummary
     case slotFromForm, gradeSelection, templateSlots, callHoursEnd, createsPostCallDay
     case rulesCatalog, openingBalanceView
+    // Plan 209 (apple/core/inputs.ts): the shared monthly-inputs operations.
+    case hijriParts, saudiHolidays
 
     /// The kinds that run the solver; each gets a fresh Web Worker.
     var solves: Bool { self == .generate || self == .whatWouldItTake }

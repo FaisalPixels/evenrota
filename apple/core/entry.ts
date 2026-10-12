@@ -27,6 +27,7 @@ import { parseRotaGrid } from '../../apps/web/src/import/rota/parse';
 import { migrate } from '../../apps/web/src/state/persistence';
 import { canonicalResult } from './canonical';
 import { CORE_KINDS, type CoreReply, type CoreRequest, type EngineKind } from './protocol';
+import { isInputsKind, runInputs } from './inputs';
 import { isSetupKind, runSetup } from './setup';
 
 declare const self: DedicatedWorkerGlobalScope;
@@ -36,6 +37,7 @@ declare const self: DedicatedWorkerGlobalScope;
 const solver = warmSolver(() => createHighsSolver({ locateFile: () => new URL('highs.wasm', self.location.href).href }));
 
 async function run(kind: string, input: unknown): Promise<unknown> {
+  if (isInputsKind(kind)) return runInputs(kind, input);
   if (isSetupKind(kind)) return runSetup(kind, input);
   switch (kind as EngineKind) {
     case 'warmup':
