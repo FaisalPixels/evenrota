@@ -176,19 +176,27 @@ export async function staffingDefaultSnapshot(includeRulesOff = false, legacy = 
   return snapshots;
 }
 /** Planner ruling L: every CLI and suite replay is gated independently. */
+async function waitForFrozenLoad(name: string, attempt: number): Promise<number> {
+  for (let poll = 0; poll <= 20; poll++) {
+    const uptime = execFileSync('uptime', { encoding: 'utf8' }).trim();
+    const match = uptime.match(/load averages?:\s*([\d.]+)/);
+    if (!match) throw new Error(`STOP: cannot read 1-minute load: ${uptime}`);
+    const load = Number(match[1]);
+    console.log(`[ruling L] ${name} attempt ${attempt}: ${uptime}`);
+    if (load <= 20) return load;
+    if (poll === 20) throw new Error(`STOP: ${name} load remained above 20 for 20 minutes`);
+    await delay(60_000);
+  }
+  throw new Error('unreachable load poll');
+}
+// Collection precedes each file's timed tests. Wait here too, so a busy machine
+// cannot consume the legacy test's unchanged 60-second timer before replay.
+// Each actual replay still independently reads uptime immediately before solving.
+if (process.env.VITEST) await waitForFrozenLoad('suite collection', 0);
+
 async function frozenReplay(name: string, replay: () => Promise<void>): Promise<void> {
   for (let attempt = 1; attempt <= 2; attempt++) {
-    let load = Infinity;
-    for (let poll = 0; poll <= 20; poll++) {
-      const uptime = execFileSync('uptime', { encoding: 'utf8' }).trim();
-      const match = uptime.match(/load averages?:\s*([\d.]+)/);
-      if (!match) throw new Error(`STOP: cannot read 1-minute load: ${uptime}`);
-      load = Number(match[1]);
-      console.log(`[ruling L] ${name} attempt ${attempt}: ${uptime}`);
-      if (load <= 20) break;
-      if (poll === 20) throw new Error(`STOP: ${name} load remained above 20 for 20 minutes`);
-      await delay(60_000);
-    }
+    const load = await waitForFrozenLoad(name, attempt);
     const start = performance.now();
     try {
       await replay();
@@ -202,27 +210,27 @@ async function frozenReplay(name: string, replay: () => Promise<void>): Promise<
 }
 export async function checkCyclesDefaultGolden() {
   await frozenReplay('cycles', async () => {
-  const actual = JSON.stringify(await staffingDefaultSnapshot(false, false, false, false, true), null, 1) + '\n';
-  if (actual !== readFileSync(cyclesGoldenPath, 'utf8')) throw new Error('STOP: frozen cycles-removed complete-result/validation/LP bytes differ');
+    const actual = JSON.stringify(await staffingDefaultSnapshot(false, false, false, false, true), null, 1) + '\n';
+    if (actual !== readFileSync(cyclesGoldenPath, 'utf8')) throw new Error('STOP: frozen cycles-removed complete-result/validation/LP bytes differ');
   });
 }
 export async function checkDutyDefaultGolden() {
   await frozenReplay('duty', async () => {
-  const actual = JSON.stringify(await staffingDefaultSnapshot(false, false, true), null, 1) + '\n';
-  if (actual !== readFileSync(dutyGoldenPath, 'utf8')) throw new Error('STOP: frozen duty-hours complete-result/validation/LP bytes differ');
+    const actual = JSON.stringify(await staffingDefaultSnapshot(false, false, true), null, 1) + '\n';
+    if (actual !== readFileSync(dutyGoldenPath, 'utf8')) throw new Error('STOP: frozen duty-hours complete-result/validation/LP bytes differ');
   });
 }
 export async function checkRulesDefaultGolden() {
   await frozenReplay('rules', async () => {
-  const actual = JSON.stringify(await staffingDefaultSnapshot(true), null, 1) + '\n';
-  if (actual !== readFileSync(rulesGoldenPath, 'utf8')) throw new Error('STOP: frozen rules-off complete-result/validation/LP bytes differ');
+    const actual = JSON.stringify(await staffingDefaultSnapshot(true), null, 1) + '\n';
+    if (actual !== readFileSync(rulesGoldenPath, 'utf8')) throw new Error('STOP: frozen rules-off complete-result/validation/LP bytes differ');
   });
 }
 export async function checkStaffingDefaultGolden(legacy = false, codes = false) {
   await frozenReplay(legacy ? 'legacy' : codes ? 'codes' : 'staffing', async () => {
-  const actual = JSON.stringify(await staffingDefaultSnapshot(false, legacy, false, codes), null, 1) + '\n';
-  const expected = readFileSync(goldenPath, 'utf8');
-  if (actual !== expected) throw new Error('STOP: frozen count-1 complete-result/validation/LP bytes differ');
+    const actual = JSON.stringify(await staffingDefaultSnapshot(false, legacy, false, codes), null, 1) + '\n';
+    const expected = readFileSync(goldenPath, 'utf8');
+    if (actual !== expected) throw new Error('STOP: frozen count-1 complete-result/validation/LP bytes differ');
   });
 }
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
