@@ -87,3 +87,24 @@ describe('219a pure cycle grid', () => {
     expect(cycleTotalUnits([s, other], calls)).toBe(4);
   });
 });
+
+describe('219a context continuity', () => {
+  it('keeps 56-day history only with a configured cycle', async () => {
+    const { MonthContext } = await import('../src/context');
+    const d = setup({ anchorDate: '2026-03-01', onDays: 7, offDays: 49 });
+    const input = { department: d, month: '2026-05', history: [{ doctorId: 'j1', slotId: 'day', date: '2026-03-07' }] };
+    expect(new MonthContext(input).recentHistory).toEqual(input.history);
+    delete d.slots[0]!.cycle;
+    expect(new MonthContext(input).recentHistory).toEqual([]);
+  });
+  it('keeps whole anchor segments and filters only the running dates', async () => {
+    const { MonthContext } = await import('../src/context');
+    const d = setup(); d.slots[0]!.weekdays = [1, 2, 3, 4, 5];
+    const ctx = new MonthContext({ department: d, month: '2026-04' });
+    const segments = ctx.cycleSegments(d.slots[0]!);
+    expect(segments.find(s => s.start === '2026-03-29')).toMatchObject({ end: '2026-04-04', line: 0, dates: ['2026-03-30', '2026-03-31', '2026-04-01', '2026-04-02', '2026-04-03'] });
+    expect(segments.some(s => s.start === '2026-03-15')).toBe(true);
+    delete d.slots[0]!.cycle;
+    expect(ctx.cycleSegments(d.slots[0]!)).toEqual([]);
+  });
+});
