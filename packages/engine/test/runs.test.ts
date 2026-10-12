@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { MonthContext } from '../src/context';
+import { windowCosts } from '../src/runs';
 import { validateRota } from '../src/validate';
 import { generate } from '../src/generate';
 import { buildModel } from '../src/model';
@@ -102,4 +103,38 @@ it('enabled long windows retain older supplied history beyond the default 42-day
   const history=[{doctorId:'j1',slotId:'night',date:'2026-01-05'}];
   const ctx=new MonthContext({department:d,month,history});expect(ctx.recentHistory).toEqual(history);
   const r=await generate({department:d,month,history,regenerateFrom:'2026-03-31'});parity(r);expect(r.strictCost).toBe(3000);
+});
+
+it('220a rolling hours scales home Calls only; session hours stay full and window twins agree', () => {
+  const d = dept(); d.slots = [d.slots[0]!];
+  d.slots[0]!.presence = 'home';
+  d.rules.rollingHours = { strength: 'strict', weight: 300, max: 72, windowHours: 168, homeFactor: 0 };
+  const calls = [1,2,3,4,5,6,7].map(n => c(n));
+  expect(breaks(d, calls, 'rollingHours')).toEqual([]);
+  delete d.slots[0]!.presence;
+  expect(breaks(d, calls, 'rollingHours')).toHaveLength(1);
+  d.slots[0]!.presence = 'home'; d.rules.rollingHours.homeFactor = 0.5;
+  expect(breaks(d, calls, 'rollingHours')).toEqual([]);
+  d.sessionHours = { orDay: 8 };
+  d.doctors[0]!.name = 'Doctor A'; d.doctors[0]!.sessions = { orDates: calls.map(x => x.date) };
+  d.rules.rollingHours = { strength: 'strict', weight: 300, max: 50, windowHours: 168, homeFactor: 0 };
+  const ctx = new MonthContext({ department: d, month });
+  const costs = windowCosts(ctx, calls);
+  const seventh = costs.find(x => x.key === 'rollingHours|2026-03-07|')!;
+  expect(seventh.units).toBe(6); // 56 h sessions, zero counted Call hours
+  expect(breaks(d, calls, 'rollingHours').map(x => x.cost)).toEqual(costs.map(x => x.units * 300));
+});
+
+it.each(['weeklyHours', 'rollingHours'] as const)('220a %s composes fractional home Calls and sessions with Strict parity', async id => {
+  for (const factor of [0, 0.25, 0.5, 1]) {
+    const d = dept(); d.slots = [d.slots[0]!]; d.slots[0]!.presence = 'home';
+    d.doctors = juniors(1, { name: 'Doctor A', activeFrom: date(30), activeTo: date(31), sessions: { orDates: [date(30), date(31)] } });
+    d.sessionHours = { orDay: 4 };
+    if (id === 'weeklyHours') d.rules.weeklyHours = { strength: 'strict', weight: 200, maxAverage: 4, windowDays: 7, homeFactor: factor };
+    else d.rules.rollingHours = { strength: 'strict', weight: 200, max: 3, windowHours: 24, homeFactor: factor };
+    const out = await generate({ department: d, month }); parity(out);
+    expect(out.calls).toHaveLength(2);
+    expect(out.strictCost).toBeCloseTo((id === 'weeklyHours' ? 4 + 36 * factor : 2 + 24 * factor) * 200, 6);
+    expect(validateRota({ department: d, month, calls: out.calls }).strictCost).toBeCloseTo(out.stages.find(s => s.stage === 'strict')!.objective!, 6);
+  }
 });

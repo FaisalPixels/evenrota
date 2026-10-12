@@ -166,6 +166,13 @@ export class MonthContext {
     return shift;
   }
 
+  /** Per-date Call contribution for an hours rule; sessions remain separate. */
+  callHours(slot: Slot, date: ISODate, setting: { homeFactor?: number }): number {
+    const hours = this.shift(slot, date).hours;
+    const factor = isHome(slot) ? homeFactor(setting) : 1;
+    return factor === 1 ? hours : hours * factor;
+  }
+
   isOvernight(slot: Slot, date: ISODate): boolean {
     return this.shift(slot, date).postCallDate !== undefined;
   }

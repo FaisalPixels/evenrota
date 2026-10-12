@@ -312,7 +312,7 @@ function weeklyHours(ctx: MonthContext, all: Call[], add: Add): void {
     for (const end of ctx.dates) {
       const start = addDays(end, -(rule.windowDays - 1));
       const inWindow = own.filter((c) => c.date >= start && c.date <= end);
-      const hours = sum(inWindow.map((c) => ctx.shift(ctx.slotById.get(c.slotId)!, c.date).hours)) + sessionHoursBetween(ctx, doctorId, start, end);
+      const hours = sum(inWindow.map((c) => ctx.callHours(ctx.slotById.get(c.slotId)!, c.date, rule))) + sessionHoursBetween(ctx, doctorId, start, end);
       if (hours > limit + 1e-9) {
         units += hours - limit;
         if (hours > worst.hours) worst = { hours, end };
