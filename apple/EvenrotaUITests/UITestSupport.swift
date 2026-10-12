@@ -121,6 +121,11 @@ extension XCTestCase {
     @MainActor func auditScreen(_ app: XCUIApplication) throws {
         #if targetEnvironment(simulator)
         if UIDevice.current.userInterfaceIdiom == .pad {
+            // Expected audit findings must not abort the rest of the walk.
+            // Restore strict stopping before any subsequent flow assertion.
+            let previous = continueAfterFailure
+            continueAfterFailure = true
+            defer { continueAfterFailure = previous }
             try XCTExpectFailure(
                 "iPad simulator audit sampling — DECISIONS §52; recheck on a real iPad",
                 options: .nonStrict()
@@ -212,6 +217,11 @@ extension XCTestCase {
             print("AUDIT-RETRY attempt \(attempt + 1) after \(unlocatable) unlocatable issue(s)")
         }
         if let detail = gradeContrast {
+            // With continueAfterFailure=false, even this already-expected
+            // XCTFail terminates the test before the next screen is audited.
+            let previous = continueAfterFailure
+            continueAfterFailure = true
+            defer { continueAfterFailure = previous }
             XCTExpectFailure(
                 "Audit false positive, pixel-verified by the planner — DECISIONS §52",
                 options: .nonStrict()
