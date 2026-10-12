@@ -74,7 +74,9 @@ assert.equal(refusing.locked, false);
 // The real core PDF path under the shim, against the unchanged Node oracle.
 const { runImport } = await import('../core/import');
 const pdfjs = await import('pdfjs-dist');
-pdfjs.GlobalWorkerOptions.workerSrc = new URL('../../node_modules/pdfjs-dist/build/pdf.worker.mjs', import.meta.url).href;
+pdfjs.GlobalWorkerOptions.workerSrc = new URL(process.argv.includes('--built-worker')
+  ? '../.build-out/core/pdf.worker.min.mjs'
+  : '../../node_modules/pdfjs-dist/build/pdf.worker.mjs', import.meta.url).href;
 const fixture = JSON.parse(readFileSync(new URL('../EvenrotaTests/Fixtures/import-pdf-smoke.json', import.meta.url), 'utf8'));
 const result = await runImport('readRotaPdf', { name: fixture.name, bytes: fixture.pdf });
 assert.equal(JSON.stringify(result.value), fixture.golden);

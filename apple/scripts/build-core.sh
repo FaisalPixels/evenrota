@@ -31,11 +31,17 @@ build() {
   # CoreSchemeHandler under the app scheme — never a network or CDN.
   # The nested pdf.js worker is a separate realm: give its decompression
   # streams the same feature-detected iterator shim, before library code.
-  "$esbuild" "$apple/core/streamAsyncIterator.ts" --bundle --format=esm --platform=browser \
+  # An IIFE isolates minified identifiers from pdf.js's module scope.
+  "$esbuild" "$apple/core/streamAsyncIterator.ts" --bundle --format=iife --platform=browser \
     --target=safari26 --minify --legal-comments=eof \
     --outfile="$dest/.pdf-stream-compat.mjs" --log-level=warning
   cat "$dest/.pdf-stream-compat.mjs" "$root/node_modules/pdfjs-dist/build/pdf.worker.min.mjs" > "$dest/pdf.worker.min.mjs"
   rm "$dest/.pdf-stream-compat.mjs"
+  if ! node --check "$dest/pdf.worker.min.mjs" > "$dest/.worker-syntax.log" 2>&1; then
+    echo "error: pdf.worker.min.mjs fails the JavaScript module syntax check" >&2
+    exit 1
+  fi
+  rm "$dest/.worker-syntax.log"
   for f in $FONTS; do
     cp "$root/apps/web/public/pdf-fonts/$f" "$dest/pdf-fonts/$f"
   done
