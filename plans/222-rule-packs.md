@@ -272,6 +272,8 @@ These override anything in this plan that disagrees, including Appendix A. The b
 - **N6 (weekend frequency): not modelled, as drafted.** It points at 219 and 221.
 - **N7 (effective dates): display plus the caution line**, as drafted.
 - **Unconfirmed averaging windows stay unconfirmed.** EU and England `weeklyHours.windowDays` stay `unconfirmed` even where a number is widely known, because the research files do not publish it. A later pack version can add it with a citation.
+- **R1 (222a STOP 1, R03): R03 is allowed as a provision citation.** Widen the provision citation union and the integrity allow-list to `R01 | R02 | R03 | R07 | R08`. Use R03's genuine BMA title and URL from `SOURCES.md`. The pack's own `source` stays R02. Nothing else about that provision changes: it stays not modelled.
+- **R2 (222a STOP 2, non-optimal baseline): contention, not drift.** The planner re-ran `--rules --check` on BASE `748a905` alone at 07:23 and it passed (complete results, validation and every LP SHA-256 agreed). Several builders share this machine. Run the three frozen variants one at a time, with no build or broad test running alongside. A "non-optimal baseline" or time-limit failure may be re-run **once**, alone. If it fails again, it is a STOP. Never raise a time limit or regenerate a fixture to pass.
 - **Mechanical refreshes are pre-authorised.** Where default-absent fields change snapshots or fixture JSON, the builder may regenerate them, provided a parsed comparison proves the only difference is the added fields and documents without them still load. The frozen goldens are never regenerated; a change to one is a STOP.
 
 ## Planner notes and open questions
