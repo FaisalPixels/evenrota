@@ -92,6 +92,25 @@ final class InputsUITests: XCTestCase {
         pause(app)
     }
 
+    /// Audit the real Estimated label clear of system glass, including at
+    /// AX5. Stacking a row must not merely move its clipping out of view.
+    @MainActor private func auditEstimatedHoliday(_ app: XCUIApplication, screenshot: String) throws {
+        let estimated = app.staticTexts["Estimated"].firstMatch
+        XCTAssertTrue(estimated.waitForExistence(timeout: 5), "the stored estimated Holiday label")
+        let top = app.navigationBars.firstMatch.frame.maxY + 24
+        let bottom = app.tabBars.firstMatch.frame.minY - 40
+        for _ in 0..<12 {
+            let frame = estimated.frame
+            if frame.minY >= top && frame.maxY <= bottom { break }
+            if frame.minY < top { app.swipeDown() } else { app.swipeUp() }
+        }
+        pause(app)
+        XCTAssertGreaterThanOrEqual(estimated.frame.minY, top, "Estimated is clear of navigation glass")
+        XCTAssertLessThanOrEqual(estimated.frame.maxY, bottom, "Estimated is clear of tab glass")
+        attachScreen(app, screenshot)
+        try auditScreen(app)
+    }
+
     @MainActor func testWalkTheFiveTabs() throws {
         let app = XCUIApplication()
         app.launchArguments += ["-EvenrotaResetStore", "YES"]
@@ -193,6 +212,7 @@ final class InputsUITests: XCTestCase {
         settle(app)
         attachScreen(app, "inputs-holidays")
         try auditScreen(app)
+        try auditEstimatedHoliday(app, screenshot: "inputs-holidays-estimated")
 
         // Deadlines: set both, clear both, save the cap 0.
         goToTab(app, "deadlines")
@@ -224,6 +244,19 @@ final class InputsUITests: XCTestCase {
         settle(app)
         attachScreen(app, "inputs-deadlines")
         try auditScreen(app)
+
+        // Reuse the persisted Saudi fixture, so the largest-size Holiday
+        // audit contains real Estimated rows, not the empty Generic sample.
+        app.terminate()
+        XCUIDevice.shared.appearance = .dark
+        defer { XCUIDevice.shared.appearance = .light }
+        let dark = XCUIApplication()
+        dark.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL", "-EvenrotaAppearance", "dark"]
+        dark.launch()
+        dark.tabBars.buttons["Monthly Inputs"].tap()
+        XCTAssertTrue(dark.staticTexts["inputs.monthTitle"].waitForExistence(timeout: 10))
+        goToTab(dark, "holidays")
+        try auditEstimatedHoliday(dark, screenshot: "inputs-holidays-estimated-dark-ax5")
     }
 
     /// The late-add gate: after the Request Deadline, the passed message and
