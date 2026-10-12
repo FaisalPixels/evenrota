@@ -169,6 +169,21 @@ describe('216a shift-duty rows', () => {
     fireEvent.change(screen.getByLabelText('Maximum consecutive nights — Strength'),{target:{value:'strict'}});
     expect(activeRules()).toEqual({...old.department.rules,maxConsecutiveNights:{strength:'strict',weight:300,max:4,restHoursAfter:46}});
   });
+  it('refused zero/fractional caps and partial-day windows revert on blur without changing the stored rule', () => {
+    renderSetup();
+    const cap = screen.getByLabelText('Maximum nights in a row') as HTMLInputElement;
+    for (const value of ['0', '3.5']) {
+      fireEvent.change(cap, { target: { value } });
+      fireEvent.blur(cap);
+      expect(cap.value).toBe('4');
+      expect(activeRules().maxConsecutiveNights.max).toBe(4);
+    }
+    const hours = screen.getByLabelText('Window (hours)') as HTMLInputElement;
+    fireEvent.change(hours, { target: { value: '25' } });
+    fireEvent.blur(hours);
+    expect(hours.value).toBe('168');
+    expect(activeRules().rollingHours.windowHours).toBe(168);
+  });
   it('strength, cap and day-off mode edits persist through the shared operation', () => {
     renderSetup();
     fireEvent.change(screen.getByLabelText('Maximum consecutive nights — Strength'), {target:{value:'strict'}});

@@ -80,6 +80,7 @@ function NumberInput({
   hint,
   value,
   min = 0,
+  step,
   optional = false,
   onChange,
 }: {
@@ -87,6 +88,7 @@ function NumberInput({
   hint?: string;
   value: number | undefined;
   min?: number;
+  step?: number;
   /** An empty field commits undefined (the limit is removed), not a draft error. */
   optional?: boolean;
   onChange(n: number | undefined): void;
@@ -109,6 +111,7 @@ function NumberInput({
         id={inputId}
         type="number"
         min={min}
+        step={step}
         value={draft}
         onChange={(e) => {
           const raw = e.target.value;
@@ -124,7 +127,7 @@ function NumberInput({
         }}
         onBlur={() => {
           const parsed = Number(draft);
-          if (!optional && (draft === '' || !Number.isFinite(parsed))) setDraft(storedText);
+          if ((!optional && draft === '') || (draft !== '' && (!Number.isFinite(parsed) || parsed < min || (step !== undefined && parsed % step !== 0)))) setDraft(storedText);
         }}
         className="w-28 rounded-md border border-surface-2 bg-surface px-3 py-2 text-sm text-text"
       />
@@ -207,22 +210,22 @@ export function RulesStep() {
     switch (id) {
       case 'maxConsecutiveNights':
         return <div className="flex flex-wrap gap-3">
-          <NumberInput label={t('setup.rules.nights.max')} value={rules.maxConsecutiveNights.max} min={1} onChange={n => { if (n !== undefined && Number.isInteger(n) && n >= 1) patch('maxConsecutiveNights', { max: n }); }} />
+          <NumberInput label={t('setup.rules.nights.max')} value={rules.maxConsecutiveNights.max} min={1} step={1} onChange={n => { if (n !== undefined && Number.isInteger(n) && n >= 1) patch('maxConsecutiveNights', { max: n }); }} />
           <NumberInput label={t('setup.rules.nights.rest')} hint={t('setup.rules.nights.restHint')} value={rules.maxConsecutiveNights.restHoursAfter} min={1} optional onChange={n => { if (n === undefined || n > 0) patch('maxConsecutiveNights', { restHoursAfter: n }); }} />
         </div>;
       case 'maxConsecutiveLongShifts':
         return <div className="flex flex-wrap gap-3">
-          <NumberInput label={t('setup.rules.long.max')} value={rules.maxConsecutiveLongShifts.max} min={1} onChange={n => { if (n !== undefined && Number.isInteger(n) && n >= 1) patch('maxConsecutiveLongShifts', { max: n }); }} />
+          <NumberInput label={t('setup.rules.long.max')} value={rules.maxConsecutiveLongShifts.max} min={1} step={1} onChange={n => { if (n !== undefined && Number.isInteger(n) && n >= 1) patch('maxConsecutiveLongShifts', { max: n }); }} />
           <NumberInput label={t('setup.rules.long.threshold')} hint={t('setup.rules.long.hint')} value={rules.maxConsecutiveLongShifts.longShiftHours} min={1} onChange={n => { if (n !== undefined && n > 0) patch('maxConsecutiveLongShifts', { longShiftHours: n }); }} />
         </div>;
       case 'maxConsecutiveDays':
-        return <NumberInput label={t('setup.rules.days.max')} value={rules.maxConsecutiveDays.max} min={1} onChange={n => { if (n !== undefined && Number.isInteger(n) && n >= 1) patch('maxConsecutiveDays', { max: n }); }} />;
+        return <NumberInput label={t('setup.rules.days.max')} value={rules.maxConsecutiveDays.max} min={1} step={1} onChange={n => { if (n !== undefined && Number.isInteger(n) && n >= 1) patch('maxConsecutiveDays', { max: n }); }} />;
       case 'noQuickReturn':
         return <NumberInput label={t('setup.rules.quick.hours')} value={rules.noQuickReturn.hours} min={1} onChange={n => { if (n !== undefined && n > 0) patch('noQuickReturn', { hours: n }); }} />;
       case 'rollingHours':
         return <div className="flex flex-wrap gap-3">
           <NumberInput label={t('setup.rules.rolling.max')} value={rules.rollingHours.max} min={1} onChange={n => { if (n !== undefined && n > 0) patch('rollingHours', { max: n }); }} />
-          <NumberInput label={t('setup.rules.rolling.window')} hint={t('setup.rules.rolling.hint')} value={rules.rollingHours.windowHours} min={24} onChange={n => { if (n !== undefined && n >= 24 && n % 24 === 0) patch('rollingHours', { windowHours: n }); }} />
+          <NumberInput label={t('setup.rules.rolling.window')} hint={t('setup.rules.rolling.hint')} value={rules.rollingHours.windowHours} min={24} step={24} onChange={n => { if (n !== undefined && n >= 24 && n % 24 === 0) patch('rollingHours', { windowHours: n }); }} />
         </div>;
       case 'dayOffPer7':
         return <label className="flex flex-col gap-1 text-start">
