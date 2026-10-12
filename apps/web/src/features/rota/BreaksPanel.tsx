@@ -42,7 +42,7 @@ export function BreaksPanel({ validation, onSelect }: BreaksPanelProps) {
       onClick={() => onSelect({ date: b.dates[0]!, slotId: b.slotIds[0]! })}
       className="flex w-full items-start gap-2 rounded-lg px-2 py-1.5 text-start text-sm transition-colors hover:bg-surface-2"
     >
-      <Badge variant={b.strength}>{b.strength === 'hard' ? 'Hard' : b.strength === 'strict' ? 'Strict' : 'Soft'}</Badge>
+      <span className="text-xs font-semibold text-text">{t(b.strength === 'hard' ? 'rota.breaks.group.hard' : b.strength === 'strict' ? 'rota.breaks.group.strict' : 'rota.breaks.group.soft')}</span>
       <span className="min-w-0">{b.message}</span>
     </button>
   );

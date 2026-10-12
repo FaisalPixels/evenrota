@@ -332,7 +332,7 @@ export function SlotPanel({ record, month, rota, selected, onClose }: SlotPanelP
         {cellBreaks.length === 0 && <p className="text-muted">{t('rota.panel.breaksNone')}</p>}
         {cellBreaks.map((b, i) => (
           <div key={`${b.ruleId}-${i}`} className="flex flex-col gap-1 rounded bg-surface-2/50 p-2">
-            <Badge variant={b.strength}>{b.strength === 'hard' ? 'Hard' : b.strength === 'strict' ? 'Strict' : 'Soft'}</Badge>
+            <span className="text-xs font-semibold text-text">{t(b.strength === 'hard' ? 'rota.breaks.group.hard' : b.strength === 'strict' ? 'rota.breaks.group.strict' : 'rota.breaks.group.soft')}</span>
             <p>{b.message}</p>
             {b.candidates && b.candidates.length > 0 && (
               <details>
@@ -467,7 +467,7 @@ export function SlotPanel({ record, month, rota, selected, onClose }: SlotPanelP
         </div>
       )}
 
-      {swapOpen && <SwapDialog record={record} month={month} rota={rota} first={{ date, slotId: selected.slotId }} onClose={() => setSwapOpen(false)} />}
+      {swapOpen && <SwapDialog record={record} month={month} rota={rota} first={{ date, slotId: selected.slotId, ...(team && holder ? { doctorId: holder.doctorId } : {}) }} onClose={() => setSwapOpen(false)} />}
     </Card>
   );
 }

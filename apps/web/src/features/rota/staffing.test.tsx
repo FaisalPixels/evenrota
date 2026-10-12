@@ -117,3 +117,49 @@ describe('staffing product consumers', () => {
     expect(newlyUnfillableSlots(baseline, proposed, date)).toHaveLength(1);
   });
 });
+
+it('keeps cross-month staffing, Opening Balance and imported Call dates identical under each TZ', async () => {
+  const { slotStaffingCount } = await import('@rota/engine');
+  const { setOpeningCell } = await import('../setup/ops');
+  const { parseRotaGrid } = await import('../../import/rota/parse');
+  const { collectPeople } = await import('../../import/rota/identity');
+  const { applyRotaImport } = await import('../../import/rota/apply');
+  let { record, slot } = fixture();
+  record.firstMonth = '2026-05';
+  record.department.doctors.find(d => d.id === 'c1')!.name = 'Count Alpha';
+  record.department.doctors.find(d => d.id === 'c2')!.name = 'Count Beta';
+  slot.count = { weekday: 3, weekend: 2 };
+  const deps = { newId: () => 'tz-id', today: () => '2026-05-01' };
+  for (const doctorId of ['c1', 'c2']) record = setOpeningCell(record, { date: '2026-04-30', slotId: slot.id, doctorId, mode: 'add' }, deps);
+  expect(record.history.map(c => `${c.date}|${c.slotId}|${c.doctorId}`)).toEqual(['2026-04-30|cons|c1', '2026-04-30|cons|c2']);
+  expect(slotStaffingCount(slot, '2026-05-01', record.department.weekendDays)).toBe(2);
+  const rota = { ...parseRotaGrid([['Date', 'Day', 'Consultant'], ['1-May-26', 'Fri', 'Count Alpha / Count Beta']]), nameModes: ['list' as const] };
+  const people = collectPeople([rota]);
+  const choice = { include: true, name: slot.name, gradeId: 'consultant', gradeHint: 'consultant' as const, hours: slot.hours, count: slot.count, nameMode: 'list' as const };
+  const next = applyRotaImport(record, { firstMonth: '2026-06', slots: [choice], people: people.map(p => ({ ...p, gradeId: 'consultant' })), units: [], months: [{ month: '2026-05', fileName: 'invented.csv', rows: rota.rows, replaceExisting: false, slotChoices: [{ col: 0, slot: choice }] }] });
+  expect(next.months['2026-05']!.draft.map(c => `${c.date}|${c.slotId}|${c.doctorId}`)).toEqual(['2026-05-01|cons|c1', '2026-05-01|cons|c2']);
+  expect(next.history).toEqual(record.history);
+});
+
+it('passes the selected team doctor into a Swap and preserves both teammates', async () => {
+  // jsdom has no native modal methods, matching the existing dialog harness.
+  HTMLDialogElement.prototype.showModal = function () { this.open = true; };
+  HTMLDialogElement.prototype.close = function () { this.open = false; };
+  const { record, slot, calls } = fixture();
+  const later: Call[] = ['c3', 'c4'].map(doctorId => ({ date: '2026-04-03', slotId: slot.id, doctorId }));
+  const official = [...calls, ...later];
+  record.months['2026-04'] = { ...emptyMonth('2026-04'), draft: official, pinned: [], revisions: [{ number: 0, publishedAt: '2026-03-30T12:00:00Z', calls: official, changes: [] }] };
+  const client = engine();
+  setEngineForTests(client);
+  const commitSwap = vi.fn();
+  const rota = { calls: official, pinned: [], published: true, editing: true, validation: null, generating: null, monthRecord: record.months['2026-04'], commitSwap, togglePin: vi.fn(), markCover: vi.fn() } as unknown as RotaMonthState;
+  render(<SlotPanel record={record} month="2026-04" rota={rota} selected={{ date, slotId: slot.id }} onClose={() => {}} />);
+  const name = record.department.doctors.find(d => d.id === 'c2')!.name;
+  fireEvent.click(screen.getByRole('button', { name: `Swap with… ${name}` }));
+  fireEvent.click(screen.getByTestId('swap-option-2026-04-03-cons-c3'));
+  await waitFor(() => expect((screen.getByTestId('swap-confirm') as HTMLButtonElement).disabled).toBe(false));
+  fireEvent.click(screen.getByTestId('swap-confirm'));
+  expect(commitSwap).toHaveBeenCalledWith([
+    calls[0], { ...calls[1]!, doctorId: 'c3' }, { ...later[0]!, doctorId: 'c2' }, later[1],
+  ], [calls[1], later[0]]);
+});
