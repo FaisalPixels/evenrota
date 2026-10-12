@@ -43,13 +43,13 @@ final class RotaImportUITests: XCTestCase {
     }
 
     @MainActor private func chooseGrade(_ app: XCUIApplication, picker: String) throws {
-        try chooseMenuOption(pickerId: picker, option: "Attending", in: app)
+        try chooseMenuOption(pickerId: picker, option: "Consultant", in: app)
     }
 
     /// Slots → doctors → units → summary with the scripted review answers.
     /// `months` selects which summary lines must read "already in the department".
     @MainActor private func review(june: Bool, months: [String], in app: XCUIApplication) throws {
-        // Slots: the Consultant column takes the sample department's Attending Grade.
+        // Slots: the Consultant column takes the sample department's Consultant Grade.
         try chooseGrade(app, picker: "import.slot.Consultant.grade")
         tapVisible(app.buttons["import.continue"], in: app)
         // Doctors: merge the suggested person, grade the consultant.
