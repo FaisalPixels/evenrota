@@ -116,5 +116,5 @@ Supervised by the planner, one builder at a time. Each builder works on `plan/NN
 | 215a | Slot staffing counts: engine checkpoint only | phase-2 | DONE (merged 2026-10-12; planner gates: privacy 0 hits, mutation caught, Apple references at the next matrix) |
 | 215b | Slot staffing counts: app readers, setup and schema 3 together | 215a merged; scope refreshed against 206b | TODO (not executed by 215a) |
 | 216 | Engine + app: shift-duty rules (night/long/day run caps, rest after nights, directional quick return, post-call off, rolling hours, a day off in 7, longest shift, per-Slot Call Gap) and the ER 3×8 h / Medicine 2×12 h starting Presets; two runs, 216a engine then 216b app, schema 4 and Apple | 216a: 215a; 216b: 215b, 216a | TODO (written; drafted by GLM-5.3 on Z Code, planner decisions recorded) |
-| 216a | Shift-duty engine and Rules rows | 215a merged; 206b present | STOPPED (round 3, 2026-10-12; E/F/H resolved; eight rules and Rules rows built; one impossible reverse day-off acceptance awaits planner correction, DECISIONS §58, report 216a) |
+| 216a | Shift-duty engine and Rules rows | 215a merged; 206b present | DONE (merged 2026-10-12; §56–58 resolved; 9/9 builder mutations plus the planner quick-return mutation caught) |
 | 216b | Slot overrides, starting Presets, schema 4 and Apple rows | 216a, 215b merged | TODO (not executed by 216a) |
