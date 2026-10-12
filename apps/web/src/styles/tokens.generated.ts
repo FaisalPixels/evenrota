@@ -41,6 +41,6 @@ export const IDENTITY: Readonly<Record<'badge' | 'avatar' | 'chip' | 'dot', { re
  */
 export const MARK_COLOURS: Readonly<Record<'tile' | 'ring' | 'centre', { readonly light: string; readonly dark: string }>> = {
   tile: { light: '#0a6c5d', dark: '#052520' },
-  ring: { light: '#8fe3d1', dark: '#3cc7ae' },
-  centre: { light: '#ffffff', dark: '#ffffff' },
+  ring: { light: '#ffffff', dark: '#ffffff' },
+  centre: { light: '#8fe3d1', dark: '#3cc7ae' },
 };
