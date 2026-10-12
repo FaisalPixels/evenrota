@@ -202,3 +202,12 @@ describe('cycle empty-date explanations', () => {
     expect(note.reasons.join()).toContain(id === 'cycleBlock' ? 'Cycle Block' : 'Cycle rhythm');
   });
 });
+
+describe('partial cross-month block membership', () => {
+  it('connects the last known historical holder even if boundary history dates are missing', async () => {
+    const d = cycleDepartment(7, 7, 3); d.rules.cycleRest.strength = 'off'; d.rules.cycleRhythm.strength = 'off';
+    const r = await generate({ department: d, month: '2026-04', history: [call('2026-03-29')], pinned: [call('2026-04-01', 'd1')] }); parity(r);
+    expect(r.breaks.find(b => b.ruleId === 'cycleBlock')).toMatchObject({ cost: 600 });
+    expect(r.strictCost).toBe(600);
+  });
+});

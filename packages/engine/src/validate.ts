@@ -182,7 +182,10 @@ export function evaluateMonth(ctx: MonthContext, calls: Call[], options: Evaluat
       }
     }
     if (slot.cycle) {
-      for (const segment of ctx.cycleSegments(slot)) blockConsistency(ctx, slot, segment.dates, 'cycleBlock', holderOf, add);
+      for (const segment of ctx.cycleSegments(slot)) {
+        const knownDates = segment.dates.filter(date => ctx.inMonth(date) || holderOf(slot, date).length > 0);
+        blockConsistency(ctx, slot, knownDates, 'cycleBlock', holderOf, add);
+      }
       cycleRules(ctx, slot, all, add);
     }
     if (slot.weekendBlock) {

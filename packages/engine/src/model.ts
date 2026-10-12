@@ -304,7 +304,12 @@ function addBlockRules(ctx: MonthContext, lm: LinearModel, bySlotDate: Map<strin
       }
     }
     if (slot.cycle) {
-      for (const segment of ctx.cycleSegments(slot)) consistency(slot, segment.dates, 'cycleBlock');
+      for (const segment of ctx.cycleSegments(slot)) {
+        // Unknown historical dates are omitted, not treated as empty. Connect
+        // the last known holder to this month's running dates across such gaps.
+        const knownDates = segment.dates.filter(date => ctx.inMonth(date) || holders(slot, date).length > 0);
+        consistency(slot, knownDates, 'cycleBlock');
+      }
       addCycleRules(ctx, lm, slot, bySlotDate, penalise);
     }
     if (slot.weekendBlock) {
