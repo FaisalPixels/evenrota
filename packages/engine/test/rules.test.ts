@@ -7,7 +7,8 @@ import { MonthContext } from '../src/context';
 import { checkDepartment } from '../src/check';
 import { validateRota, slotCandidates } from '../src/validate';
 import type { Call, ValidateInput } from '../src/types';
-import { department, doctor, slot } from './helpers';
+import { pairCosts, pairWindowDays, nightRecoveryCost } from '../src/evaluate';
+import { department, doctor, juniors, slot } from './helpers';
 
 const month = '2026-04';
 const call = (doctorId: string, date: string, slotId = 'jr'): Call => ({ doctorId, date, slotId });
@@ -422,3 +423,63 @@ describe('slotCandidates', () => {
     expect(notes.map((n) => [n.doctorName, n.status])).toEqual([['J1', 'free'], ['J2', 'would-break']]);
   });
 });
+
+describe('shift-duty pair predicates (216a)', () => {
+  const day = slot('day', ['junior'], { hours: { weekday: { start: '08:00', hours: 8 } } });
+  const night = slot('night', ['junior'], { hours: { weekday: { start: '20:00', hours: 12 } } });
+  const c = (date: string, slotId: string) => ({ doctorId: 'j1', date, slotId });
+  function context() {
+    const dept = department({ doctors: juniors(1), slots: [day, night] });
+    dept.rules.callGap.strength = 'off';
+    return new MonthContext({ department: dept, month: '2026-03' });
+  }
+  it('post-call off is independent of minRest and applies to any duty on the post-call date', () => {
+    const ctx = context();
+    ctx.dept.rules.postCallOff.strength = 'strict';
+    ctx.dept.slots[0]!.hours.weekday.start = '16:00'; // eight hours after the night ends
+    const costs = pairCosts(ctx, c('2026-03-01', 'night'), c('2026-03-02', 'day'));
+    expect(costs.filter(x => x.ruleId === 'postCallOff')).toHaveLength(1);
+    expect(costs.filter(x => x.ruleId === 'minRest')).toEqual([]);
+    expect(costs.find(x => x.ruleId === 'postCallOff')!.message).toContain('Post-call');
+  });
+  it('quick return is directional, with next-night exemption and off inertness', () => {
+    const ctx = context();
+    ctx.dept.rules.noQuickReturn = { strength: 'strict', weight: 300, hours: 30 };
+    ctx.dept.slots[0]!.hours.weekday.start = '12:00';
+    expect(pairCosts(ctx, c('2026-03-01', 'night'), c('2026-03-03', 'day')).filter(x => x.ruleId === 'noQuickReturn')).toHaveLength(1); // 28 hours
+    expect(pairCosts(ctx, c('2026-03-01', 'day'), c('2026-03-03', 'night')).filter(x => x.ruleId === 'noQuickReturn')).toEqual([]);
+    expect(pairCosts(ctx, c('2026-03-01', 'night'), c('2026-03-02', 'night')).filter(x => x.ruleId === 'noQuickReturn')).toEqual([]);
+    ctx.dept.rules.noQuickReturn.strength = 'off';
+    expect(pairCosts(ctx, c('2026-03-01', 'night'), c('2026-03-02', 'day')).filter(x => x.ruleId === 'noQuickReturn')).toEqual([]);
+  });
+  it('per-Slot gaps use the looser pair and revert to inherited global when removed', () => {
+    const ctx = context();
+    ctx.dept.rules.callGap = { strength: 'strict', weight: 200, minDays: 1 };
+    ctx.dept.slots[1]!.callGapMinDays = 3;
+    expect(pairCosts(ctx, c('2026-03-01', 'night'), c('2026-03-03', 'night')).find(x => x.ruleId === 'callGap')!.message).toContain('Night');
+    expect(pairCosts(ctx, c('2026-03-01', 'night'), c('2026-03-04', 'night')).filter(x => x.ruleId === 'callGap')).toEqual([]);
+    expect(pairCosts(ctx, c('2026-03-01', 'night'), c('2026-03-02', 'day')).filter(x => x.ruleId === 'callGap')).toEqual([]);
+    delete ctx.dept.slots[1]!.callGapMinDays;
+    expect(pairCosts(ctx, c('2026-03-01', 'night'), c('2026-03-03', 'night')).filter(x => x.ruleId === 'callGap')).toEqual([]);
+  });
+});
+
+  it('recovery starts only at the last night, includes a single night and reaches far pairs', () => {
+    const night = slot('night', ['junior'], { hours: { weekday: { start: '20:00', hours: 12 } } });
+    const day = slot('day', ['junior'], { hours: { weekday: { start: '06:00', hours: 8 } } });
+    const dept = department({ doctors: juniors(1), slots: [night, day] });
+    dept.rules.maxConsecutiveNights = { strength: 'strict', weight: 300, max: 4, restHoursAfter: 46 };
+    const ctx = new MonthContext({ department: dept, month: '2026-03' });
+    const c = (date: string, slotId = 'night') => ({ doctorId: 'j1', date, slotId });
+    expect(nightRecoveryCost(ctx, c('2026-03-01'), c('2026-03-03', 'day'), [c('2026-03-01')])?.units).toBe(1); // 22 h
+    dept.slots[1]!.hours.weekday.start = '07:00';
+    const far = new MonthContext({ department: dept, month: '2026-03' });
+    expect(nightRecoveryCost(far, c('2026-03-01'), c('2026-03-04', 'day'), [c('2026-03-01')])).toBeUndefined(); // 47 h
+    expect(nightRecoveryCost(ctx, c('2026-03-01'), c('2026-03-02'), [c('2026-03-01'), c('2026-03-02')])).toBeUndefined();
+    expect(nightRecoveryCost(ctx, c('2026-03-01'), c('2026-03-03'), [c('2026-03-01'), c('2026-03-02'), c('2026-03-03')])).toBeUndefined();
+    dept.rules.maxConsecutiveNights.restHoursAfter = 100;
+    const reach = new MonthContext({ department: dept, month: '2026-03' });
+    expect(pairWindowDays(reach)).toBeGreaterThanOrEqual(5);
+    const rota = [c('2026-03-01'), c('2026-03-05', 'day')];
+    expect(validateRota({ department: dept, month: '2026-03', calls: rota }).breaks.some(b => b.ruleId === 'maxConsecutiveNights')).toBe(true);
+  });

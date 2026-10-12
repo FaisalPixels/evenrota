@@ -7,7 +7,7 @@
  */
 import { formatDate, type ISODate } from './dates';
 import type { MonthContext } from './context';
-import { callCosts, pairCosts, pairWindowDays, strengthOf } from './evaluate';
+import { callCosts, nightRecoveryCost, pairCosts, pairWindowDays, strengthOf } from './evaluate';
 import { weekendsOf } from './fairness';
 import { callsForSlotDate } from './staffing';
 import type { Call, CandidateNote, Doctor, Id } from './types';
@@ -55,7 +55,8 @@ export function candidatesFor(
       const days = ctx.daysSince(other.date, date);
       if (Math.abs(days) > window || days === 0) continue;
       const [a, b] = days > 0 ? [other, candidate] : [candidate, other];
-      for (const c of pairCosts(ctx, a, b)) {
+      const recovery = nightRecoveryCost(ctx, a, b, [...own, candidate]);
+      for (const c of [...pairCosts(ctx, a, b), ...(recovery ? [recovery] : [])]) {
         const s = strengthOf(ctx, c.ruleId);
         if (s === 'hard') blocked = true;
         if (s === 'hard' || s === 'strict') reasons.push(shorten(c.message, doctor));

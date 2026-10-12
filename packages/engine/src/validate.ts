@@ -6,7 +6,7 @@
  */
 import { addDays, diffDays, formatDate, formatShortDate, type ISODate } from './dates';
 import { MonthContext } from './context';
-import { callCosts, pairCosts, pairWindowDays, strengthOf, wantedDates, weightOf } from './evaluate';
+import { callCosts, nightRecoveryCost, pairCosts, pairWindowDays, strengthOf, wantedDates, weightOf } from './evaluate';
 import { candidatesFor, emptySlotMessage, weekendsWorked } from './explain';
 import { fairnessPlan, fairnessRows } from './fairness';
 import { callsForSlotDate, staffingCountProblem } from './staffing';
@@ -124,6 +124,8 @@ export function evaluateMonth(ctx: MonthContext, calls: Call[], options: Evaluat
         if (days > window) break;
         if (days === 0 || (!ctx.inMonth(a.date) && !ctx.inMonth(b.date))) continue;
         for (const cost of pairCosts(ctx, a, b)) add(cost.ruleId, cost.units, cost.message, [a, b], doctorId);
+        const recovery = nightRecoveryCost(ctx, a, b, own);
+        if (recovery) add(recovery.ruleId, recovery.units, recovery.message, [a, b], doctorId);
       }
     }
   }

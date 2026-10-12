@@ -5,7 +5,7 @@
  */
 import { addDays, formatDate, weekdayOf, WEEKDAY_NAMES, type ISODate } from './dates';
 import type { MonthContext } from './context';
-import { ruleStrength, ruleWeight } from './rules';
+import { ruleSetting, ruleStrength, ruleWeight } from './rules';
 import type { Call, Doctor, Id, RuleId, Slot, Strength } from './types';
 
 export interface Cost {
@@ -168,18 +168,27 @@ export function pairCosts(ctx: MonthContext, a: Call, b: Call): Cost[] {
     });
   }
 
+  const quick = ruleSetting(rules, 'noQuickReturn');
+  if (days > 0 && quick.strength !== 'off' && sa.postCallDate && !sb.postCallDate && rest < quick.hours * 60) {
+    out.push({ ruleId: 'noQuickReturn', units: 1, message: `${name} has ${formatHours(rest)} rest between ${slotA.name} on ${formatDate(a.date)} and ${slotB.name} on ${formatDate(b.date)} (minimum ${quick.hours} h after an overnight Call)` });
+  }
+  const post = ruleSetting(rules, 'postCallOff');
+  if (days > 0 && post.strength !== 'off' && sa.postCallDate === b.date) {
+    out.push({ ruleId: 'postCallOff', units: 1, message: `${name} is on call as ${slotB.name} on ${formatDate(b.date)}, the Post-call Day after their ${slotA.name} Call on ${formatDate(a.date)} (Post-call off)` });
+  }
+  const gap = ctx.effectiveGapDays(slotA, slotB);
   const bothCount = ctx.countsAsCall(slotA) && ctx.countsAsCall(slotB) && !sameBlock;
-  if (bothCount && days > 0 && rules.callGap.strength !== 'off' && days < rules.callGap.minDays) {
+  if (bothCount && days > 0 && rules.callGap.strength !== 'off' && days < gap) {
     out.push({
       ruleId: 'callGap',
       units: 1,
-      message: `${name} has Calls on ${formatDate(a.date)} and ${formatDate(b.date)}, ${days} ${days === 1 ? 'day' : 'days'} apart (minimum ${rules.callGap.minDays})`,
+      message: `${name} has Calls on ${formatDate(a.date)} and ${formatDate(b.date)}, ${days} ${days === 1 ? 'day' : 'days'} apart (minimum ${gap}${slotA.callGapMinDays !== undefined || slotB.callGapMinDays !== undefined ? ` for ${slotA.name} / ${slotB.name}` : ''})`,
     });
   } else if (
     bothCount &&
     days > 0 &&
     rules.spacing.strength !== 'off' &&
-    days >= rules.callGap.minDays &&
+    days >= gap &&
     days < rules.spacing.preferredGapDays
   ) {
     out.push({
@@ -191,12 +200,36 @@ export function pairCosts(ctx: MonthContext, a: Call, b: Call): Cost[] {
   return out;
 }
 
+/** Potential recovery pair; the model subtracts next-date nights using ruling E. */
+export function nightRecoveryConflict(ctx: MonthContext, a: Call, b: Call): Cost | undefined {
+  const rule = ruleSetting(ctx.dept.rules, 'maxConsecutiveNights');
+  if (rule.strength === 'off' || rule.restHoursAfter === undefined || b.date <= a.date) return undefined;
+  const slotA = ctx.slotById.get(a.slotId);
+  const slotB = ctx.slotById.get(b.slotId);
+  if (!slotA || !slotB || !ctx.isOvernight(slotA, a.date)) return undefined;
+  if (b.date === addDays(a.date, 1) && ctx.isOvernight(slotB, b.date)) return undefined;
+  const rest = ctx.shift(slotB, b.date).start - ctx.shift(slotA, a.date).end;
+  if (rest >= rule.restHoursAfter * 60) return undefined;
+  return { ruleId: 'maxConsecutiveNights', units: 1, message: `${ctx.doctorName(a.doctorId)} has ${formatHours(rest)} rest between the last night of a run (${slotA.name} on ${formatDate(a.date)}) and ${slotB.name} on ${formatDate(b.date)} (minimum ${rule.restHoursAfter} h)` };
+}
+
+/** Recovery is charged only after a run's last night, including history continuations. */
+export function nightRecoveryCost(ctx: MonthContext, a: Call, b: Call, own: Call[]): Cost | undefined {
+  const conflict = nightRecoveryConflict(ctx, a, b);
+  if (!conflict) return undefined;
+  if (own.some(c => c.doctorId === a.doctorId && c.date === addDays(a.date, 1) && ctx.slotById.has(c.slotId) && ctx.isOvernight(ctx.slotById.get(c.slotId)!, c.date))) return undefined;
+  return conflict;
+}
+
 /** How many days apart two Calls can be and still interact through a pair rule. */
 export function pairWindowDays(ctx: MonthContext): number {
   const rules = ctx.dept.rules;
   const longest = Math.max(1, ...ctx.slots.flatMap((s) => [s.hours.weekday, s.hours.weekend, s.hours.holiday].filter(Boolean).map((h) => h!.hours)));
-  const restReach = Math.ceil((longest + (rules.minRest.strength === 'off' ? 0 : rules.minRest.hours)) / 24) + 1;
-  const gapReach = rules.callGap.strength === 'off' ? 0 : rules.callGap.minDays - 1;
+  const nights = ruleSetting(rules, 'maxConsecutiveNights');
+  const quick = ruleSetting(rules, 'noQuickReturn');
+  const restHours = Math.max(rules.minRest.strength === 'off' ? 0 : rules.minRest.hours, nights.strength === 'off' ? 0 : nights.restHoursAfter ?? 0, quick.strength === 'off' ? 0 : quick.hours);
+  const restReach = Math.ceil((longest + restHours) / 24) + 1;
+  const gapReach = rules.callGap.strength === 'off' ? 0 : Math.max(rules.callGap.minDays, ...ctx.slots.map(s => s.callGapMinDays ?? rules.callGap.minDays)) - 1;
   const spacingReach = rules.spacing.strength === 'off' ? 0 : rules.spacing.preferredGapDays - 1;
   return Math.max(restReach, gapReach, spacingReach, 1);
 }
