@@ -508,6 +508,12 @@ final class SetupUITests: XCTestCase {
         // the walk changed both return to the Preset's.
         tapVisible(app.buttons["setup.rules.reset"], in: app)
         tapVisible(app.alerts.buttons["setup.rules.reset.confirm"].firstMatch, in: app)
+        // Reset reflows the rule groups. Query its restored explanation only
+        // after bringing the actual row back into the visible viewport.
+        let restoredStrength = app.buttons["setup.rule.callGap.strength"]
+        scrollClearForTap(restoredStrength, in: app)
+        print("RESET-STATE: strength=\(restoredStrength.label); weight=\(app.textFields["setup.rule.callGap.weight"].value ?? "nil"); alerts=\(app.alerts.count)")
+        attachScreen(app, "setup-rules-reset")
         let callGapRow = app.descendants(matching: .any)["setup.rule.callGap"].firstMatch
         XCTAssertTrue(callGapRow.waitForExistence(timeout: 5), "the callGap row")
         XCTAssertTrue(callGapRow.staticTexts["Broken only if the Slot would otherwise be empty."].waitForExistence(timeout: 10),
