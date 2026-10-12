@@ -4,7 +4,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { generate, whatWouldItTake } from '../src/generate';
-import { validateRota } from '../src/validate';
+import { slotCandidates, validateRota } from '../src/validate';
 import type { Solver } from '../src/solver';
 import type { Call, Department, GenerateInput, GenerateResult } from '../src/types';
 import { dmcGeneralSurgery } from './fixtures/dmc-gs';
@@ -390,5 +390,24 @@ describe('222a run-end recovery generation and explanations', () => {
     const possible = await whatWouldItTake({ department: d, month, pinned: fixed }, short.calls, '2026-04-06', 'long');
     expect(possible.possible).toBe(true);
     expect(possible.addedBreaks.some(b => b.ruleId === 'maxConsecutiveLongShifts' && b.message.includes('last long shift'))).toBe(true);
+  });
+});
+
+
+describe('222a mixed-strength recovery explanations', () => {
+  it.each(['soft', 'strict'] as const)('keeps Hard long recovery visible behind %s night recovery', nightStrength => {
+    const d = department({ doctors: juniors(1, { name: 'Doctor A' }), slots: [slot('night-long', ['junior'], { hours: { weekday: { start: '20:00', hours: 11 } } })] });
+    for (const rule of Object.values(d.rules)) if ('strength' in rule) rule.strength = 'off';
+    d.rules.maxConsecutiveNights = { strength: nightStrength, weight: 300, max: 100, restHoursAfter: 48 };
+    d.rules.maxConsecutiveLongShifts = { strength: 'hard', weight: 300, max: 100, longShiftHours: 10, restHoursAfter: 48 };
+    d.rules.maxConsecutiveDays = { strength: nightStrength === 'soft' ? 'strict' : 'soft', weight: 300, max: 100, restHoursAfter: 48 };
+    const calls: Call[] = [{ date: '2026-04-01', doctorId: 'j1', slotId: 'night-long' }];
+    const [candidate] = slotCandidates({ department: d, month, calls }, '2026-04-03', 'night-long');
+    expect(candidate!.status).toBe('blocked');
+    expect(candidate!.reasons.map(reason => /last (night|long shift|working day)/.exec(reason)?.[1])).toEqual(
+      nightStrength === 'strict' ? ['night', 'long shift'] : ['long shift', 'working day'],
+    );
+    const hypothetical = validateRota({ department: d, month, calls: [...calls, { date: '2026-04-03', doctorId: 'j1', slotId: 'night-long' }] });
+    expect(hypothetical.breaks.filter(b => b.strength === 'hard').map(b => b.ruleId)).toEqual(['maxConsecutiveLongShifts']);
   });
 });
