@@ -26,7 +26,7 @@ final class ImportCoreTests: XCTestCase {
         let golden = try XCTUnwrap(fixture["golden"] as? String)
 
         let payload = RawJSON.object([("name", .string(name)), ("bytes", .string(pdf))])
-        let output = try await host.request(.readRotaPdf, json: payload.data)
+        let output = try await host.request(.readRotaPdf, json: payload)
         let value = try XCTUnwrap(try JSONText.member("value", of: output.json), "readRotaPdf: no value")
         XCTAssertEqual(value, Data(golden.utf8), "the core's pdf.js reads byte-identical to Node's")
         let idsUsed = try XCTUnwrap(try JSONText.member("idsUsed", of: output.json), "readRotaPdf: no idsUsed")
@@ -105,7 +105,7 @@ final class ImportCoreTests: XCTestCase {
 
         let payload = RawJSON.object([("name", .string(scannedName)), ("bytes", .string(scannedPdf))])
         do {
-            _ = try await host.request(.readRotaPdf, json: payload.data)
+            _ = try await host.request(.readRotaPdf, json: payload)
             XCTFail("a textless PDF must be refused, not read as empty")
         } catch let error as EngineError {
             XCTAssertEqual(error, .engine(scannedMessage), "the refusal carries the web's ScannedPdfError message")

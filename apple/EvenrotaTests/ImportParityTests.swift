@@ -101,13 +101,12 @@ final class ImportParityTests: XCTestCase {
             return try await core.addGrade(state, dept, name: string("name"))
         case "importDoctors":
             return try await importDoctors(step, state: state, dept: dept, core: core)
-        case "readExcel": {
+        case "readExcel":
             let sheets = try XCTUnwrap(step["sheets"] as? [[String: Any]])
             let tables = try sheets.map { sheet in
                 XLSXWriter.Sheet(name: try XCTUnwrap(sheet["name"] as? String), rows: try XCTUnwrap(sheet["rows"] as? [[String]]))
             }
-            let read = try await core.readTableFile(name: string("fileName"), bytes: XLSXWriter.workbook(tables))
-            let grids = try JSONDecoder().decode([ImportSheet].self, from: read).map(\.grid)
+            let grids = try await core.readTableFile(name: string("fileName"), bytes: XLSXWriter.workbook(tables)).map(\.grid)
             let goldenGrids = try XCTUnwrap(try result()["grids"] as? [[[String]]], "\(op): no pinned grids")
             XCTAssertEqual(grids, goldenGrids, "\(op): the two writers' tables read back to the same grid")
             let sources = JSONInput.array([.object([
@@ -123,8 +122,7 @@ final class ImportParityTests: XCTestCase {
             try checkFiles(decided.files, decided.errors, golden: result(), step: op)
             files.append(contentsOf: decided.files)
             return state
-        }
-        case "readPdf": {
+        case "readPdf":
             let script = try XCTUnwrap(JSONSerialization.jsonObject(with: try Fixture.data("import-script.json")) as? [String: Any])
             let pdf = try XCTUnwrap(Data(base64Encoded: try XCTUnwrap(script["pdf"] as? String)))
             let snapshot = try XCTUnwrap(DepartmentSnapshot.active(in: state))
@@ -143,23 +141,20 @@ final class ImportParityTests: XCTestCase {
             try checkFiles(decided.files, decided.errors, golden: result(), step: op)
             files.append(contentsOf: decided.files)
             return state
-        }
-        case "reviewInit": {
+        case "reviewInit":
             let initial = try await importCore.reviewInit(files: files,
                                                           department: try ImportCore.departmentJSON(of: state, dept: dept),
                                                           presetId: try XCTUnwrap(ImportCore.presetID(of: state, dept: dept)))
             try checkReview(initial, golden: result(), step: op)
             review = initial
             return state
-        }
-        case "reviewHelpers", "reviewHelpersEdited": {
+        case "reviewHelpers", "reviewHelpersEdited":
             let helpers = try await importCore.reviewHelpers(state: try XCTUnwrap(edited ?? review, "\(op): no review"),
                                                              department: try ImportCore.departmentJSON(of: state, dept: dept),
                                                              presetId: try XCTUnwrap(ImportCore.presetID(of: state, dept: dept)))
             try checkHelpers(helpers, golden: result(), step: op)
             return state
-        }
-        case "editReview": {
+        case "editReview":
             let editsData = try JSONSerialization.data(withJSONObject: try XCTUnwrap(step["edits"]))
             let edits = try JSONDecoder().decode(ImportReviewEdits.self, from: editsData)
             var current = try XCTUnwrap(review, "\(op): no review")
@@ -177,19 +172,16 @@ final class ImportParityTests: XCTestCase {
             try checkReview(current, golden: result(), key: "review", step: op)
             edited = current
             return state
-        }
-        case "buildPlan": {
+        case "buildPlan":
             plan = try await importCore.buildPlan(state, dept, review: try XCTUnwrap(edited, "\(op): no edited review"))
             let goldenPlan = try JSONSerialization.data(withJSONObject: try XCTUnwrap(try result()["plan"]), options: [.sortedKeys])
             XCTAssertEqual(try canonical(plan), goldenPlan, "\(op): plan")
             return state
-        }
-        case "applyAll", "applyKept": {
+        case "applyAll", "applyKept":
             let applied = try await importCore.applyRotaImport(state, dept, plan: plan, warnings: [])
             let pinned = try XCTUnwrap(try result()["warnings"] as? [String], "\(op): no pinned warnings")
             XCTAssertEqual(applied.warnings, pinned, "\(op): warnings")
             return applied.state
-        }
         default:
             throw ParityScriptError.message("unknown op \(op)")
         }
