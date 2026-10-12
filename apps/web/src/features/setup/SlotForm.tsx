@@ -333,7 +333,7 @@ export function SlotForm({ initial, grades, slots, maxContinuousHours, callGapMi
         <p className="text-xs text-muted">{t('setup.slot.nightHint', { inherited: maxConsecutiveNights })}</p>
       </fieldset>
 
-      <div className="flex flex-col gap-1">
+      <div className="flex flex-col gap-1 [&>[role=group]]:flex-wrap">
         <span className="text-sm font-medium text-text">{t('setup.slot.runsOn')}</span>
         <WeekdayPicker
           inline

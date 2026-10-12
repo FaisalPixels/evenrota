@@ -39,6 +39,7 @@ for (const [preset, slots] of [['emergency-3x8h', ['Morning', 'Evening', 'Night'
     await page.evaluate(() => { document.documentElement.dir = 'rtl'; });
     await expect(page.getByLabel('Call Gap for this Slot')).toBeVisible();
     expect(await page.getByLabel('Call Gap for this Slot').evaluate(el => { const r = el.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth; })).toBe(true);
+    expect(await page.getByRole('group', { name: 'Runs on' }).getByRole('checkbox').evaluateAll(elements => elements.every(el => { const r = el.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth; }))).toBe(true);
     if (test.info().project.name === 'chromium') {
       for (const scheme of ['light', 'dark'] as const) {
         await page.emulateMedia({ colorScheme: scheme });
