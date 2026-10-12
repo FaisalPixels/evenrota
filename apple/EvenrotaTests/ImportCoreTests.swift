@@ -8,7 +8,7 @@ import XCTest
 @testable import Evenrota
 
 final class ImportCoreTests: XCTestCase {
-    func testCoreJavaScriptAssetsHaveModuleCompatibleMIMETypes() {
+    @MainActor func testCoreJavaScriptAssetsHaveModuleCompatibleMIMETypes() {
         XCTAssertEqual(CoreSchemeHandler.mimeType(for: "core.js"), "text/javascript")
         XCTAssertEqual(CoreSchemeHandler.mimeType(for: "pdf.worker.min.mjs"), "text/javascript")
         XCTAssertEqual(CoreSchemeHandler.mimeType(for: "pdf-fonts/FoxitSans.pfb"), "application/octet-stream")
