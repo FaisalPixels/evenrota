@@ -8,7 +8,7 @@
  * DepartmentRecord; nothing is mutated. `deps` supplies new ids and today's
  * date, so callers (and tests) decide where those come from.
  */
-import { genericPreset, ruleSetting, saudiScfhsPreset, callsForSlotDate, slotStaffingCount } from '@rota/engine';
+import { presetById, ruleSetting, callsForSlotDate, slotStaffingCount } from '@rota/engine';
 import type { AcademicDay, Attachment, Call, Department, Doctor, Grade, HolidayWorked, ISODate, Id, MonthKey, OpeningTotals, Preset, RuleSettings, SessionPattern, Slot, Weekday } from '@rota/engine';
 import { asciiDigits } from '../../import/names';
 import { t } from '../../i18n';
@@ -34,7 +34,7 @@ function withDepartment(record: DepartmentRecord, fn: (d: Department) => Departm
 // ── Department step ──────────────────────────────────────────────────────
 
 export function presetFor(presetId: string): Preset {
-  return presetId === 'saudi-scfhs' ? saudiScfhsPreset() : genericPreset();
+  return presetById(presetId);
 }
 
 /** A new Grade's id is a slug of its name, unless that clashes, when a new id is used. */

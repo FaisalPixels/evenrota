@@ -28,6 +28,8 @@ const MONTH_KEYS = [
 ] as const;
 
 export function presetName(presetId: string): string {
+  if (presetId === 'emergency-3x8h') return t('preset.emergency');
+  if (presetId === 'medicine-2x12h') return t('preset.medicine');
   return presetId === 'saudi-scfhs' ? t('preset.saudiScfhs') : t('preset.generic');
 }
 

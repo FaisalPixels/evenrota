@@ -98,6 +98,10 @@ export const en = {
   'header.goToSettings': 'Go to Settings',
 
   'preset.saudiScfhs': 'Saudi Arabia (SCFHS)',
+  'preset.emergency': 'Emergency: three 8-hour shifts',
+  'preset.medicine': 'Medicine: two 12-hour shifts',
+  'preset.emergencyStarting': 'Emergency: three 8-hour shifts (editable starting point, not a compliance standard)',
+  'preset.medicineStarting': 'Medicine: two 12-hour shifts (editable starting point, not a compliance standard)',
   'preset.generic': 'Generic',
 
   'home.trySample': 'Try a sample department',

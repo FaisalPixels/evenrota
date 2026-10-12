@@ -3,15 +3,15 @@
  * and an empty AppState (before the first load). Kept separate from
  * store.ts so tests can build fixtures without pulling in zustand.
  */
-import { genericPreset, saudiScfhsPreset } from '@rota/engine';
-import type { MonthKey } from '@rota/engine';
+import { presetById } from '@rota/engine';
+import type { MonthKey, PresetId } from '@rota/engine';
 import { sampleDepartment } from '../engine/sample';
 import { SCHEMA_VERSION } from './types';
 import type { AppState, DepartmentRecord, LeaveEntitlement, MonthRecord } from './types';
 
 /** The Preset's Leave entitlements, copied: the starting values a department then edits. */
 export function presetLeaveEntitlements(presetId: string): LeaveEntitlement[] {
-  const preset = presetId === 'saudi-scfhs' ? saudiScfhsPreset() : genericPreset();
+  const preset = presetById(presetId);
   return preset.leaveEntitlements.map((e) => ({ type: e.type, days: e.days, source: e.source }));
 }
 
@@ -46,8 +46,8 @@ export function defaultDepartmentRecordFields(name: string): Omit<DepartmentReco
 }
 
 /** A new, empty Department, with rules and Grades seeded from a Preset. */
-export function newDepartmentRecord(name: string, presetId: 'saudi-scfhs' | 'generic'): DepartmentRecord {
-  const preset = presetId === 'saudi-scfhs' ? saudiScfhsPreset() : genericPreset();
+export function newDepartmentRecord(name: string, presetId: PresetId): DepartmentRecord {
+  const preset = presetById(presetId);
   return {
     department: {
       id: crypto.randomUUID(),
@@ -58,7 +58,7 @@ export function newDepartmentRecord(name: string, presetId: 'saudi-scfhs' | 'gen
       units: [],
       doctors: [],
       attachments: [],
-      slots: [],
+      slots: preset.slots ?? [],
       academicDay: preset.academicDay,
       holidays: [],
       rules: preset.rules,

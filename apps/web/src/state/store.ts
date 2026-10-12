@@ -1,5 +1,6 @@
 // Rule for later plans: features never mutate state in place; they call
 // updateRecord(id, r => ({ ...r, … })) with new objects.
+import type { PresetId } from '@rota/engine';
 import { create } from 'zustand';
 import { t } from '../i18n';
 import { emptyState, newDepartmentRecord } from './factory';
@@ -25,7 +26,7 @@ interface Store {
   /** Loads the saved document from IndexedDB. Called once, on app start. */
   load(): Promise<void>;
   /** Creates a department from a Preset, makes it active, and returns its id. */
-  createDepartment(name: string, presetId: 'saudi-scfhs' | 'generic'): string;
+  createDepartment(name: string, presetId: PresetId): string;
   /** Adds a ready-made department record (e.g. the sample department), makes it active, and returns its id. */
   addDepartment(record: DepartmentRecord): string;
   setActiveDepartment(id: string): void;
