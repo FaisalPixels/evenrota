@@ -111,11 +111,11 @@ One person covering one Slot on one date.
 _Avoid_: Shift, duty
 
 **Slot**:
-One position in the On-call Team, defined by the department, e.g. Senior, Junior Ward or Junior ER. Each Slot names the Grades allowed to fill it, in order of preference.
+A department-defined part of the On-call Team, e.g. Senior, Junior Ward or Junior ER. Each Slot names the Grades allowed to fill it, in order of preference, and requests a positive number of distinct doctors per running date. The default is one. Weekday, weekend and Holiday staffing counts are independent of Call Hours; a Holiday inherits its Holiday count, then weekend count, then weekday count, even on a weekday. Zero is refused; use the weekdays a Slot runs to turn it off.
 _Avoid_: Role, position, column
 
 **Block**:
-A run of consecutive dates in one Slot held by the same person.
+A run of consecutive dates in one Slot held by the same person or the same set of doctors. Membership changes cost one mismatch per doctor; varying staffing counts can therefore require breaks or shortages.
 _Avoid_: Stretch, run
 
 **Balance Group**:
@@ -141,7 +141,7 @@ Two doctors exchanging Calls after the Rota has been shared.
 _Avoid_: Trade, exchange
 
 **On-call Team**:
-Everyone holding a Call on a given date, one person per Slot.
+Everyone holding a Call on a given date, with each Slot requesting its configured number of distinct doctors. Every doctor holds an individual Call; one person still has at most one Call per date.
 _Avoid_: Team, crew
 
 **Post-call Day**:

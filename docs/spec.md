@@ -39,14 +39,16 @@ This is the design agreed in the grilling session on 2026-09-28. Terms in **bold
 ## 3. Slots and Calls
 
 - **The On-call Team.** Each department defines its own Slots, e.g. Consultant, Assistant Consultant, Senior, Junior Ward, Junior ER.
+- **Staffing per Slot.** A Slot requests positive safe integer counts for weekdays, weekends and Holidays, defaulting to one. Counts are independent of Call Hours. Holiday counts fall back to weekend then weekday even for a weekday Holiday; weekend counts fall back to weekday. Zero is refused; non-running weekdays have no demand. Each place is an individual Call, and one doctor still holds at most one Call per date. This engine capability is not exposed in setup until plan 215b.
 - **Grades per Slot.** Each Slot lists the Grades that may fill it, in order of preference. A Grade later in the list is a fallback, used only if the Scheduler has added it, and it costs a Soft penalty.
 - **Call Hours** are set per Slot, with separate times for weekdays, weekends and (optionally) holidays: 24 h, 14 h, 10 h or custom.
   - A Call that runs overnight creates a **Post-call Day**. A Call that ends on the day it starts creates none.
 - **Days a Slot runs.** A Slot can run on some weekdays only.
-- **Balance groups.** Slots can be grouped so each doctor's Calls are balanced across them, e.g. Ward vs ER.
+- **Balance groups.** Slots can be grouped so each doctor's Calls are balanced across them, e.g. Ward vs ER. Balance means equal Call counts per Slot, not demand-proportional shares.
 - **Blocks:**
   - A **Weekend Block** is a Soft preference: the same person covers every weekend day.
   - **Night Float** means consecutive nights held by one doctor, with rest days before and after the Block and no other Calls during it.
+- **Team Blocks.** Membership equality applies to every doctor in a multi-doctor Block. Different day-type counts can require Strict/Soft membership changes or shortages under Hard consistency; they do not exempt a new member from rest rules.
 - **Per-doctor Exceptions:** a different maximum number of Calls, Slots the doctor never fills, and blocked weekdays.
 
 ## 4. Rules
@@ -94,10 +96,10 @@ This is the design agreed in the grilling session on 2026-09-28. Terms in **bold
 ## 5. Engine ([ADR 0001](adr/0001-optimiser-engine-with-rule-tiers.md))
 
 - An optimiser (HiGHS, running in the browser) with this order of priority:
-  1. Fill every Slot.
+  1. Fill as many requested places as possible in every running Slot.
   2. Break as few Strict rules as possible.
   3. Do the best it can on the Soft rules.
-- **Explanations.** Every broken rule and every empty Slot gets a plain-language reason, including the other candidates and what blocked them. For an empty Slot, the engine can also say "what would it take" to fill it.
+- **Explanations.** Every broken rule and every empty Slot gets a plain-language reason, including the other candidates and what blocked them. For an empty or partially staffed Slot, the engine can also say "what would it take" to fully staff it, reporting any increased shortfall elsewhere.
 - **Pinned Calls** and **regenerating part of the month** are supported.
 - The same rule definitions check hand-edited Rotas, so the generator and the validator can never disagree.
 

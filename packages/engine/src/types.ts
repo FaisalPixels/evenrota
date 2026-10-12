@@ -94,6 +94,8 @@ export interface NightFloatSettings {
 }
 
 export interface Slot {
+  /** Required distinct doctors per running date; absence means one everywhere. */
+  count?: { weekday: number; weekend?: number; holiday?: number };
   id: Id;
   name: string;
   /** Grades allowed to fill the Slot, in order of preference. Later ones are fallbacks. */
@@ -354,6 +356,12 @@ export interface RuleBreak {
 }
 
 export interface EmptySlot {
+  /** Present only for effective staffing counts above one. */
+  required?: number;
+  assigned?: number;
+  missing?: number;
+  /** Extra shortage caused by a what-would-it-take suggestion. */
+  additionalMissing?: number;
   date: ISODate;
   slotId: Id;
   message: string;

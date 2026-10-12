@@ -11,14 +11,20 @@ import { generate, validateRota, whatWouldItTake, saudiScfhsPreset } from '@rota
 
 const result = await generate({ department, month: '2026-05', leaves, dayOffRequests, preferences, history });
 result.calls;      // the month's Calls: { date, slotId, doctorId }
-result.empty;      // empty Slots, each with a plain-language message and the candidates who could not take it
+result.empty;      // one entry per short Slot-date, with its message and individual candidates
 result.breaks;     // every broken rule: Hard (only from Pinned Calls), Strict and Soft, with a message
 result.fairness;   // per doctor: Calls, weekends worked, Holiday Calls, fair-share target, per-Slot counts
 result.status;     // 'optimal' | 'time-limit' | 'failed' ('failed' keeps the fixed Calls and the stage reports)
 ```
 
+- **Staffing:** `Slot.count?: { weekday: number; weekend?: number; holiday?: number }`, default one everywhere. Every configured value must be a positive safe integer; malformed objects and zero refuse generation before LP construction. Holiday resolution is `holiday ?? weekend ?? weekday`, including weekday Holidays, matching Call Hours. Non-running dates have zero demand. Counts and hours override independently.
+- **Calls are individual:** keep flat `Call[]`, with identity `(date, slotId, doctorId)` and one Call per person per date. `callsForSlotDate(calls, date, slotId)` returns every holder. Grade order gives alternatives for each place, not Grade quotas.
+- **Shortages:** for effective counts above one, `empty` includes `required`, `assigned`, `missing`; legacy entries omit those keys. Sum `missingPlaces(entry)` (equivalently `missing ?? 1`) to count missing doctors. Known invalid-Grade/Leave holders occupy a place and retain their Hard breaks; unknown doctors cannot supply coverage.
+- **Team Pins and history:** distinct fixed Calls survive, partial Pins fill only the residual, excess Pins remain and receive Hard breaks. Earlier partial-regeneration dates remain unchanged. Weekend/Night Float consistency compares membership per doctor; varying team sizes can cause membership costs or Hard-consistency shortages. Rest and limits still apply to each Call.
+- **Fairness:** filled places contribute once; Weekend Block demand estimates use maximum running demand less distinct continuing historical holders. Doctor weekends remain distinct weekends. Balance remains equal Calls across Slots, independent of demand.
+- **Helpers:** `staffingCountProblem`, `slotStaffingCount`, `callsForSlotDate`, `missingPlaces` are pure and have no UI/i18n dependency. Setup/schema rollout is plan 215b; this checkpoint only enables the engine contract.
 - **`validateRota({ department, month, calls, … })`** checks a Rota that was edited by hand. It uses the same rules and produces the same messages.
-- **`whatWouldItTake(input, currentCalls, date, slotId)`** reports what filling an empty Slot would cost: the extra Strict breaks and the other Slots that would be left empty. When filling it is impossible, it names the Hard rule stopping each candidate.
+- **`whatWouldItTake(input, currentCalls, date, slotId)`** reports what fully staffing an empty or partial Slot would cost: extra Strict breaks and new or increased shortages elsewhere (`additionalMissing` on multi-count increases). Individual candidates are alternatives, not a guarantee they can all be chosen together. Fully staffed multi-count targets return a no-change result. When filling it is impossible, it names the Hard rule stopping each candidate.
 - **Pinned Calls:** pass `pinned: Call[]`. They are kept even when they break a rule, and the break is reported.
 - **Partial regeneration:** pass `keep: currentDraftCalls` and `regenerateFrom: '2026-05-15'`. Dates before that are left exactly as they were.
 - **Variety:** `options.seed` produces a different Rota that is equally good. Leave it out to get the same result every run.
@@ -28,7 +34,7 @@ result.status;     // 'optimal' | 'time-limit' | 'failed' ('failed' keeps the fi
 
 `generate` solves three times, and each stage locks in the result of the one before:
 
-1. **cover:** leave as few Slots empty as possible.
+1. **cover:** leave as few requested places uncovered as possible; one bounded integer shortage variable per multi-count cell, binary for count one.
 2. **strict:** keeping that, break as few Strict rules as possible. The rule weights decide which gives way first. The OR Day rule has the highest weight and clinic Post-call the lowest.
 3. **soft:** keeping both, optimise fairness and the Soft rules.
 

@@ -3,6 +3,7 @@
  * generation fail or mislead, reported in plain language before any solving.
  */
 import { isISODate, parseTime } from './dates';
+import { staffingCountProblem } from './staffing';
 import type { Department } from './types';
 
 export function checkDepartment(dept: Department): string[] {
@@ -35,6 +36,14 @@ export function checkDepartment(dept: Department): string[] {
       if (!(h.hours > 0)) out.push(`${s.name}'s ${label} Call Hours must be more than zero.`);
       if (h.hours > limit) {
         out.push(`${s.name}'s ${label} Call lasts ${h.hours} h, longer than the ${limit} h continuous-duty limit.`);
+      }
+    }
+    const countProblem = staffingCountProblem(s.count);
+    if (countProblem) out.push(`${s.name}: ${countProblem}.`);
+    else if (s.count) {
+      const pool = new Set(dept.doctors.filter(d => s.gradeIds.includes(d.gradeId)).map(d => d.id)).size;
+      for (const [label, count] of Object.entries(s.count)) {
+        if (count !== undefined && count > 1 && count > pool) out.push(`${s.name}'s ${label} staffing count requires ${count} doctors but only ${pool} distinct doctors have an allowed Grade.`);
       }
     }
     if (s.weekdays && !s.weekdays.length) out.push(`${s.name} runs on no weekdays.`);

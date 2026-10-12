@@ -17,7 +17,7 @@ export const RULES: Record<RuleId, RuleInfo> = {
   uncovered: {
     id: 'uncovered',
     title: 'Empty Slot',
-    description: 'Every Slot that runs on a date needs someone. Filling Slots comes before every other rule.',
+    description: 'Every Slot that runs on a date needs its requested number of distinct doctors. Filling requested places comes before every other rule.',
     structural: true,
   },
   leave: { id: 'leave', title: 'On leave', description: 'Nobody is on call during Leave.', structural: true },
@@ -54,7 +54,7 @@ export const RULES: Record<RuleId, RuleInfo> = {
   doubleBooked: {
     id: 'doubleBooked',
     title: 'Double booked',
-    description: 'One Call per person per day, and one person per Slot.',
+    description: 'One Call per person per day; no repeated doctor Call or excess over a Slot’s staffing capacity.',
     structural: true,
   },
   overlap: {

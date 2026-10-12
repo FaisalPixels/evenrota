@@ -218,7 +218,7 @@ function timeInGradeStart(ctx: MonthContext, d: Doctor, own: Call[], yearStart: 
   return since;
 }
 
-/** Fairness rows for a finished month. */
+/** Fairness rows for a finished month: each individual Call contributes once, including team holders. */
 export function fairnessRows(ctx: MonthContext, plan: FairnessPlan, calls: Call[]): FairnessRow[] {
   const counts = new Map<Id, Counts>();
   const month = calls.filter((c) => ctx.inMonth(c.date));
