@@ -59,3 +59,41 @@ describe('221a counting and shares', () => {
     expect(rows(d, calls, '2026-08', history)[0]!.weekend).toBe(1);
   });
 });
+
+
+describe('F5 row compatibility', () => {
+  const legacy = () => {
+    const d = setup();
+    for (const s of d.slots) delete s.burdenClass;
+    return d;
+  };
+  it('keeps the exact legacy row shape with only 220 home/backup identities', () => {
+    const row = rows(legacy(), [call('j1', '2026-04-01')])[0]!;
+    expect(Object.keys(row)).toEqual(['doctorId', 'doctorName', 'gradeId', 'total', 'weekend', 'holiday', 'priorTotal', 'priorWeekend', 'priorHoliday', 'targetTotal', 'bySlot', 'availableDays']);
+    expect(row.total).toBe(1);
+    expect(row.bySlot).toEqual({ night: 1 });
+  });
+  it('uses presence for threshold and class keys, including an empty class tag', () => {
+    const d = legacy();
+    for (const s of d.slots) { delete s.presence; delete s.tier; }
+    d.slots[0]!.burdenClass = '';
+    expect(rows(d, [])[0]).toHaveProperty('byBurden');
+    delete d.slots[0]!.burdenClass;
+    d.lateFinishAfter = '18:00';
+    expect(rows(d, [])[0]).toHaveProperty('lateFinish', 0);
+    delete d.lateFinishAfter;
+    expect(rows(d, [])[0]).not.toHaveProperty('night');
+  });
+  it.each(['night', 'lateFinish', 'home', 'backup', 'burdenWeights', 'weekendUnit'] as const)('emits extended rows when the %s key is present, even off', key => {
+    const d = legacy();
+    for (const s of d.slots) { delete s.presence; delete s.tier; }
+    Object.assign(d.rules.fairness, { [key]: key === 'burdenWeights' ? {} : key === 'weekendUnit' ? 'episodes' : 0 });
+    expect(rows(d, [call('j1', '2026-04-01')])[0]).toMatchObject({ night: 1, home: 0, backup: 0, byBurden: {} });
+  });
+  it.each(['night', 'lateFinish', 'home', 'backup', 'byBurden'] as const)('emits extended rows for the Opening Balance %s key at zero', key => {
+    const d = legacy();
+    for (const s of d.slots) { delete s.presence; delete s.tier; }
+    const ctx = new MonthContext({ department: d, month: '2026-04', openingTotals: [{ doctorId: 'j1', total: 0, weekend: 0, holiday: 0, [key]: key === 'byBurden' ? {} : 0 }] });
+    expect(fairnessRows(ctx, fairnessPlan(ctx), [call('j1', '2026-04-01')])[0]).toHaveProperty('night', 1);
+  });
+});

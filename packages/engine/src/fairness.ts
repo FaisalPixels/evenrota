@@ -338,9 +338,11 @@ export function fairnessRows(ctx: MonthContext, plan: FairnessPlan, calls: Call[
         bySlot: k.bySlot,
         availableDays: plan.available.get(d.id) ?? 0,
       };
-      // Legacy rows remain byte-identical until a new accounting identity/weight is configured.
-      const configured = ctx.dept.lateFinishAfter !== undefined || ctx.slots.some(s => burdenClassOf(s) !== undefined || s.presence === 'home' || (s.tier !== undefined && s.tier !== 'primary'))
-        || ['night', 'lateFinish', 'home', 'backup'].some(m => ((ctx.dept.rules.fairness as unknown as Record<string, number>)[m] ?? 0) > 0);
+      // F5: configuration is key presence, including explicit zero; 220 identities alone stay legacy.
+      const has = (value: object, keys: string[]): boolean => keys.some(key => Object.hasOwn(value, key));
+      const configured = has(ctx.dept.rules.fairness, ['night', 'lateFinish', 'home', 'backup', 'burdenWeights', 'weekendUnit'])
+        || has(ctx.dept, ['lateFinishAfter']) || ctx.slots.some(s => has(s, ['burdenClass']))
+        || (ctx.input.openingTotals ?? []).some(o => has(o, ['night', 'lateFinish', 'home', 'backup', 'byBurden']));
       if (configured) {
         Object.assign(row, { night: k.night, lateFinish: k.lateFinish, home: k.home, backup: k.backup, byBurden: k.byBurden, eligibleExposure: plan.exposure.get(d.id) });
       }
