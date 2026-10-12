@@ -27,6 +27,17 @@ describe('216b schema 4', () => {
     expect(migrated).toEqual({ ...old, schemaVersion: 4 });
     expect(migrated.departments[0]!.department.rules).not.toHaveProperty('maxConsecutiveNights');
   });
+  it('preserves omitted legacy rule containers through migration, reopen and backup', () => {
+    for (const version of [1, 2, 3, 4]) {
+      const old = state(version);
+      delete (old.departments[0]!.department as unknown as Record<string, unknown>).rules;
+      const migrated = migrate(old);
+      expect(migrated).toEqual({ ...old, schemaVersion: 4 });
+      expect(migrated.departments[0]!.department).not.toHaveProperty('rules');
+      expect(migrate(migrated)).toEqual(migrated);
+      expect(parseBackup(serialiseBackup(migrated))).toEqual(migrated);
+    }
+  });
   it('rejects every malformed new optional field on old and current documents without a write', async () => {
     for (const version of [3, 4]) {
       for (const [key, value] of [
