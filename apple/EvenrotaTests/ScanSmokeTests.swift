@@ -18,6 +18,21 @@ final class ScanSmokeTests: XCTestCase {
         add(attachment)
 
         let recognizer = ScanRecognizer()
+        TestResults.record("scan-smoke-languages", [
+            "supportedRecognitionLanguages": RecognizeDocumentsRequest().supportedRecognitionLanguages.map(\.minimalIdentifier),
+        ])
+        let baselineBytes = Self.residentBytes()
+        // Sample the native test process during this page only. This is a
+        // sampled RSS peak, not a process-lifetime high-water mark or a claim
+        // about Vision's separate system-service allocations.
+        let memory = Task.detached {
+            var peak = baselineBytes
+            while !Task.isCancelled {
+                peak = max(peak, Self.residentBytes())
+                try? await Task.sleep(for: .milliseconds(10))
+            }
+            return max(peak, Self.residentBytes())
+        }
         let start = ContinuousClock.now
         do {
             let result = try await recognizer.recognize(png)
@@ -25,12 +40,18 @@ final class ScanSmokeTests: XCTestCase {
             let seconds = Double(elapsed.components.seconds) + Double(elapsed.components.attoseconds) / 1e18
             let page = result.page
             let items = page.items.map(\.text)
+            memory.cancel()
+            let peakBytes = await memory.value
             var usage = rusage()
             getrusage(RUSAGE_SELF, &usage)
             TestResults.record("scan-smoke-recognition", [
                 "supportedRecognitionLanguages": result.languages,
                 "recognitionSeconds": seconds,
                 "processLifetimePeakBytes": usage.ru_maxrss,
+                "pageBaselineResidentBytes": baselineBytes,
+                "pageSampledPeakResidentBytes": peakBytes,
+                "pageSampledResidentIncreaseBytes": peakBytes - min(peakBytes, baselineBytes),
+                "memorySampleIntervalMilliseconds": 10,
                 "width": page.width, "height": page.height, "lineBoxes": items.count,
                 "pngBytes": png.count,
             ])
@@ -59,7 +80,9 @@ final class ScanSmokeTests: XCTestCase {
             let columns = try XCTUnwrap(parsed["slotColumns"] as? [Any])
             XCTAssertGreaterThanOrEqual(rows.count, 28, "at least 28 of 30 drawn dates must parse")
             XCTAssertGreaterThanOrEqual(columns.count, 1, "at least one Slot column must survive")
-            let recognizedNames = items.filter { $0.hasPrefix("Doctor ") }
+            let recognizedNames = page.items.filter {
+                $0.x < 1200 && $0.y >= 340 && $0.y < 1650 && $0.text.hasPrefix("Doctor ")
+            }.map(\.text)
             TestResults.record("scan-smoke-parse", [
                 "month": parsed["month"] ?? NSNull(), "datedRows": rows.count, "slotColumns": columns.count,
                 "drawnMainNames": 60, "recognizedMainNameLines": recognizedNames.count,
@@ -67,9 +90,27 @@ final class ScanSmokeTests: XCTestCase {
                 "grid": grid, "parsed": parsed,
             ])
         } catch {
-            TestResults.record("scan-smoke-error", ["error": String(reflecting: error)])
+            memory.cancel()
+            let peakBytes = await memory.value
+            TestResults.record("scan-smoke-error", [
+                "error": String(reflecting: error),
+                "pageBaselineResidentBytes": baselineBytes,
+                "pageSampledPeakResidentBytes": peakBytes,
+                "recognitionElapsed": String(describing: start.duration(to: .now)),
+            ])
             throw error // exact Vision failure is retained; never use a fallback
         }
+    }
+
+    nonisolated private static func residentBytes() -> UInt64 {
+        var info = mach_task_basic_info()
+        var count = mach_msg_type_number_t(MemoryLayout<mach_task_basic_info>.size / MemoryLayout<integer_t>.size)
+        let status = withUnsafeMutablePointer(to: &info) {
+            $0.withMemoryRebound(to: integer_t.self, capacity: Int(count)) {
+                task_info(mach_task_self_, task_flavor_t(MACH_TASK_BASIC_INFO), $0, &count)
+            }
+        }
+        return status == KERN_SUCCESS ? UInt64(info.resident_size) : 0
     }
 
     /// Image pixels only. CoreText draws names and invented phone numbers;
