@@ -13,6 +13,8 @@ struct SectionScreen: View {
     var body: some View {
         if section == .setup {
             SetupScreen()
+        } else if section == .monthlyInputs {
+            InputsScreen()
         } else {
             placeholder
         }

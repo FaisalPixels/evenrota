@@ -1,0 +1,224 @@
+// Plan 209 step 5's UI walk: the five tabs end to end on the sample
+// department — add Leave over the balance (warns, saves), a request
+// approved and another declined and reset, the late-add gate with its
+// tick, an estimated Holiday edited by index, both deadlines cleared,
+// the cap saved as 0 — with the accessibility audit on every new screen,
+// in light mode, dark mode at AX5, and right to left.
+import XCTest
+
+final class InputsUITests: XCTestCase {
+
+    /// Opens Monthly Inputs on the sample department.
+    @MainActor private func openInputs(_ app: XCUIApplication) {
+        app.buttons["newDepartment.sample"].firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["setup.departmentName"].waitForExistence(timeout: 15), "the sample department opens setup")
+        let tab = app.tabBars.buttons["Monthly Inputs"]
+        if tab.waitForExistence(timeout: 5) {
+            tab.tap()
+        } else {
+            app.buttons["Monthly Inputs"].firstMatch.tap()
+        }
+        XCTAssertTrue(app.staticTexts["inputs.monthTitle"].waitForExistence(timeout: 10), "the month header")
+    }
+
+    @MainActor private func goToTab(_ app: XCUIApplication, _ id: String) {
+        let button = app.buttons["inputs.tab.\(id)"]
+        XCTAssertTrue(button.waitForExistence(timeout: 5), "the \(id) tab")
+        for _ in 0..<8 where !button.isHittable { app.swipeLeft() }
+        button.tap()
+    }
+
+    @MainActor func testWalkTheFiveTabs() throws {
+        let app = XCUIApplication()
+        app.launchArguments += ["-EvenrotaResetStore", "YES"]
+        app.launch()
+        openInputs(app)
+        settle(app)
+        attachScreen(app, "inputs-leave")
+
+        // Leave: the add form opens on the month's own span, so a one-tap
+        // save covers the whole month — over any resident's balance.
+        tapVisible(app.buttons["inputs.leave.add"], in: app)
+        XCTAssertTrue(app.otherElements["inputs.leave.form"].waitForExistence(timeout: 5), "the add form")
+        // The live preview appears for a resident with entitlements (the
+        // sample department's residents); an over-entitlement only warns.
+        _ = app.otherElements["inputs.leave.preview"].waitForExistence(timeout: 5)
+        tapVisible(app.buttons["inputs.leave.save"], in: app)
+        XCTAssertTrue(app.buttons["inputs.leave.add"].waitForExistence(timeout: 5), "the form closes after the save")
+        settle(app)
+        try auditScreen(app)
+
+        // Balances sub-view: every resident and the entitlements editor.
+        tapVisible(app.buttons["inputs.leave.sub.balances"], in: app)
+        XCTAssertTrue(app.staticTexts["inputs.balances"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["inputs.entitlement.annual"].waitForExistence(timeout: 5), "the entitlement field")
+        settle(app)
+        attachScreen(app, "inputs-balances")
+        try auditScreen(app)
+        tapVisible(app.buttons["inputs.leave.sub.leaves"], in: app)
+
+        // Requests: add one, approve it (the sample department has cover, so
+        // the plain save), decline it, reset it.
+        goToTab(app, "requests")
+        XCTAssertTrue(app.staticTexts["inputs.requests.add"].waitForExistence(timeout: 5) || app.buttons["inputs.requests.add"].waitForExistence(timeout: 5))
+        tapVisible(app.buttons["inputs.requests.add"], in: app)
+        XCTAssertTrue(app.otherElements["inputs.requests.form"].waitForExistence(timeout: 5), "the request form")
+        tapVisible(app.buttons["inputs.requests.save"], in: app)
+        XCTAssertTrue(app.buttons["inputs.requests.add"].waitForExistence(timeout: 5), "the form closes")
+        settle(app)
+        attachScreen(app, "inputs-requests")
+        try auditScreen(app)
+
+        let approve = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'inputs.requests.approve.'")).firstMatch
+        XCTAssertTrue(approve.waitForExistence(timeout: 5), "the month's request")
+        tapVisible(approve, in: app)
+        // While the check runs the row's actions disable; the walk waits for
+        // the row's Decline to come back enabled.
+        let decline = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'inputs.requests.decline.'")).firstMatch
+        XCTAssertTrue(decline.waitForExistence(timeout: 10))
+        for _ in 0..<20 where !decline.isEnabled { pause(app) }
+        XCTAssertTrue(decline.isEnabled, "the approve finished")
+        // If the check found an unfillable Slot, confirm through the dialog.
+        let anyway = app.buttons["inputs.requests.approveAnyway"]
+        if anyway.waitForExistence(timeout: 3) {
+            tapVisible(anyway, in: app)
+        }
+        let reset = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'inputs.requests.reset.'")).firstMatch
+        XCTAssertTrue(reset.waitForExistence(timeout: 10), "the approved request can be reset")
+        tapVisible(decline, in: app)
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'inputs.requests.reset.'")).firstMatch.waitForExistence(timeout: 10))
+        tapVisible(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'inputs.requests.reset.'")).firstMatch, in: app)
+
+        // Preferences: add one of each shape through the kind picker.
+        goToTab(app, "preferences")
+        tapVisible(app.buttons["inputs.preferences.add"], in: app)
+        XCTAssertTrue(app.otherElements["inputs.preferences.form"].waitForExistence(timeout: 5))
+        tapVisible(app.buttons["inputs.preferences.save"], in: app)
+        XCTAssertTrue(app.buttons["inputs.preferences.add"].waitForExistence(timeout: 5))
+        settle(app)
+        attachScreen(app, "inputs-preferences")
+        try auditScreen(app)
+
+        // Holidays: the Saudi buttons fill the year (idempotent), and an
+        // estimated Holiday edits by index.
+        goToTab(app, "holidays")
+        let saudi = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'inputs.holidays.saudi.'")).firstMatch
+        XCTAssertTrue(saudi.waitForExistence(timeout: 5), "the Saudi Preset button")
+        tapVisible(saudi, in: app)
+        let edit = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'inputs.holidays.edit.'")).firstMatch
+        XCTAssertTrue(edit.waitForExistence(timeout: 10), "the year's holidays")
+        tapVisible(edit, in: app)
+        XCTAssertTrue(app.otherElements["inputs.holidays.form"].waitForExistence(timeout: 5))
+        tapVisible(app.buttons["inputs.holidays.save"], in: app)
+        XCTAssertTrue(app.buttons["inputs.holidays.add"].waitForExistence(timeout: 5), "the edit saved")
+        settle(app)
+        attachScreen(app, "inputs-holidays")
+        try auditScreen(app)
+
+        // Deadlines: set both, clear both, save the cap 0.
+        goToTab(app, "deadlines")
+        XCTAssertTrue(app.staticTexts["inputs.deadlines"].waitForExistence(timeout: 5))
+        tapVisible(app.buttons["inputs.deadline.requestDeadline.clear"], in: app)
+        tapVisible(app.buttons["inputs.deadline.dueDate.clear"], in: app)
+        let cap = app.textFields["inputs.deadlines.cap"]
+        XCTAssertTrue(cap.waitForExistence(timeout: 5))
+        tapVisible(cap, in: app)
+        cap.tap(withNumberOfTaps: 3, numberOfTouches: 1)
+        cap.typeText("0")
+        app.buttons["setup.keyboard.done"].firstMatch.tap()
+        settle(app)
+        attachScreen(app, "inputs-deadlines")
+        try auditScreen(app)
+    }
+
+    /// The late-add gate: after the Request Deadline, the passed message and
+    /// the confirmation tick that enables Save.
+    @MainActor func testLateAddPastTheRequestDeadline() throws {
+        let app = XCUIApplication()
+        app.launchArguments += ["-EvenrotaResetStore", "YES"]
+        app.launch()
+        openInputs(app)
+        goToTab(app, "deadlines")
+        // A deadline on the month's first day is strictly past today's
+        // mid-month date of any run.
+        let picker = app.datePickers["inputs.deadline.requestDeadline"].firstMatch
+        XCTAssertTrue(picker.waitForExistence(timeout: 5), "the deadline picker")
+        picker.tap()
+        // The wheel's first day of the shown month.
+        let wheel = picker.pickerWheels.firstMatch
+        let firstDay = wheel.adjust(toPickerWheelValue: "1")
+        XCTAssertTrue(firstDay, "the first of the month")
+        pause(app)
+        goToTab(app, "requests")
+        tapVisible(app.buttons["inputs.requests.add"], in: app)
+        XCTAssertTrue(app.staticTexts["inputs.requests.form"].waitForExistence(timeout: 5) || app.otherElements["inputs.requests.form"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'has passed'")).firstMatch.waitForExistence(timeout: 5), "the passed message")
+        let save = app.buttons["inputs.requests.save"]
+        XCTAssertFalse(save.isEnabled, "Save is disabled until the tick")
+        tapVisible(app.buttons["inputs.requests.form.late"], in: app)
+        pause(app)
+        XCTAssertTrue(save.isEnabled, "the tick enables Save")
+        tapVisible(save, in: app)
+        XCTAssertTrue(app.buttons["inputs.requests.add"].waitForExistence(timeout: 5), "the late request saved")
+    }
+
+    /// A check cancelled mid-flight: Approve tapped, the tab left before the
+    /// check returns, back again — nothing crashes and the row is consistent.
+    @MainActor func testApproveCheckCancelledByNavigation() throws {
+        let app = XCUIApplication()
+        app.launchArguments += ["-EvenrotaResetStore", "YES"]
+        app.launch()
+        openInputs(app)
+        goToTab(app, "requests")
+        tapVisible(app.buttons["inputs.requests.add"], in: app)
+        tapVisible(app.buttons["inputs.requests.save"], in: app)
+        let approve = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'inputs.requests.approve.'")).firstMatch
+        XCTAssertTrue(approve.waitForExistence(timeout: 5))
+        tapVisible(approve, in: app)
+        goToTab(app, "leave")
+        goToTab(app, "requests")
+        // The walk ends on a consistent screen: the row is still there and
+        // its actions still work.
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'inputs.requests.decline.'")).firstMatch.waitForExistence(timeout: 10))
+        settle(app)
+        try auditScreen(app)
+    }
+
+    /// Dark mode at the largest accessibility text size, every tab audited.
+    @MainActor func testDarkModeAX5EveryTab() throws {
+        let app = XCUIApplication()
+        app.launchArguments += ["-EvenrotaResetStore", "YES", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL", "-EvenrotaAppearance", "dark"]
+        app.launch()
+        XCUIDevice.shared.appearance = .dark
+        openInputs(app)
+        for tab in ["leave", "requests", "preferences", "holidays", "deadlines"] {
+            goToTab(app, tab)
+            settle(app)
+            attachScreen(app, "inputs-\(tab)-dark-ax5")
+            try auditScreen(app)
+        }
+    }
+
+    /// Right to left: the month arrows mirror.
+    @MainActor func testRightToLeftMirroring() throws {
+        let app = XCUIApplication()
+        app.launchArguments += ["-EvenrotaResetStore", "YES", "-AppleTextDirection", "YES", "-NSForceRightToLeftWritingDirection", "YES"]
+        app.launch()
+        openInputs(app)
+        let prev = app.buttons["inputs.month.prev"]
+        let next = app.buttons["inputs.month.next"]
+        XCTAssertTrue(prev.waitForExistence(timeout: 5) && next.exists, "the month arrows")
+        XCTAssertGreaterThan(prev.frame.midX, next.frame.midX, "previous sits trailing in RTL")
+        goToTab(app, "deadlines")
+        settle(app)
+        attachScreen(app, "inputs-rtl")
+        try auditScreen(app)
+    }
+}
+
+/// Taps only when the element is on screen, scrolling it into view first.
+private func tapVisible(_ element: XCUIElement, in app: XCUIApplication) {
+    for _ in 0..<8 where !element.isHittable { app.swipeUp() }
+    XCTAssertTrue(element.waitForExistence(timeout: 5), "\(element) exists")
+    element.tap()
+}

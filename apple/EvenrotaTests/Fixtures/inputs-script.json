@@ -1,0 +1,493 @@
+{
+  "today": "2026-04-15",
+  "now": "2026-04-15T09:30:00.000Z",
+  "month": "2026-04",
+  "steps": [
+    {
+      "op": "createDepartment",
+      "name": "Test Medicine",
+      "presetId": "saudi-scfhs"
+    },
+    {
+      "op": "saveDoctor",
+      "form": {
+        "name": "Test One",
+        "gradeId": "junior",
+        "resident": true,
+        "trainingLevel": "2"
+      }
+    },
+    {
+      "op": "saveDoctor",
+      "form": {
+        "name": "Test Two",
+        "gradeId": "junior",
+        "resident": true,
+        "trainingLevel": "1"
+      }
+    },
+    {
+      "op": "saveDoctor",
+      "form": {
+        "name": "د. الاختبار الثالث",
+        "gradeId": "consultant",
+        "resident": false
+      }
+    },
+    {
+      "op": "addTemplateSlots",
+      "templateId": "junior-balanced"
+    },
+    {
+      "op": "addTemplateSlots",
+      "templateId": "consultant"
+    },
+    {
+      "op": "setFirstMonth",
+      "month": "2026-04"
+    },
+    {
+      "op": "seedBlankLeave",
+      "doctor": "Test One"
+    },
+    {
+      "op": "seedBlankPreference",
+      "doctor": "Test Two"
+    },
+    {
+      "op": "emptyLeaveDraft",
+      "doctor": "Test One"
+    },
+    {
+      "op": "applyLeaveFrom",
+      "from": "2026-04-20"
+    },
+    {
+      "op": "saveLeaveDraft"
+    },
+    {
+      "op": "upsertLeave",
+      "doctor": "Test One",
+      "type": "annual",
+      "from": "2026-04-25",
+      "to": "2026-04-30",
+      "editOf": {
+        "doctor": "Test One",
+        "from": "2026-04-20"
+      }
+    },
+    {
+      "op": "previewLeaveBalances",
+      "doctor": "Test One",
+      "type": "annual",
+      "from": "2026-04-01",
+      "to": "2026-04-30"
+    },
+    {
+      "op": "upsertLeave",
+      "doctor": "د. الاختبار الثالث",
+      "type": "annual",
+      "from": "2026-03-25",
+      "to": "2026-07-05"
+    },
+    {
+      "op": "setLeaveEntitlement",
+      "type": "annual",
+      "raw": ""
+    },
+    {
+      "op": "setLeaveEntitlement",
+      "type": "annual",
+      "raw": "0"
+    },
+    {
+      "op": "setLeaveEntitlement",
+      "type": "eid",
+      "raw": "٤"
+    },
+    {
+      "op": "setLeaveEntitlement",
+      "type": "eid",
+      "raw": "not a number"
+    },
+    {
+      "op": "setLeaveEntitlement",
+      "type": "annual",
+      "raw": "30"
+    },
+    {
+      "op": "setRequestCap",
+      "raw": "0"
+    },
+    {
+      "op": "addDayOffRequest",
+      "doctor": "Test One",
+      "date": "2026-04-10",
+      "note": "  عرس  "
+    },
+    {
+      "op": "addDayOffRequest",
+      "doctor": "Test One",
+      "date": "2026-04-22",
+      "note": ""
+    },
+    {
+      "op": "setRequestStatus",
+      "which": {
+        "doctor": "Test One",
+        "date": "2026-04-10"
+      },
+      "status": "approved",
+      "snapshot": true
+    },
+    {
+      "op": "setRequestCap",
+      "raw": "2"
+    },
+    {
+      "op": "addDayOffRequest",
+      "doctor": "Test One",
+      "date": "2026-04-28",
+      "note": ""
+    },
+    {
+      "op": "setRequestStatus",
+      "which": {
+        "doctor": "Test One",
+        "date": "2026-04-22"
+      },
+      "status": "approved",
+      "snapshot": true
+    },
+    {
+      "op": "setRequestStatus",
+      "which": {
+        "doctor": "Test One",
+        "date": "2026-04-28"
+      },
+      "status": "approved",
+      "snapshot": true
+    },
+    {
+      "op": "setRequestStatus",
+      "which": {
+        "doctor": "Test One",
+        "date": "2026-04-10"
+      },
+      "status": "approved",
+      "snapshot": true
+    },
+    {
+      "op": "setRequestStatus",
+      "which": {
+        "doctor": "Test One",
+        "date": "2026-04-22"
+      },
+      "status": "declined"
+    },
+    {
+      "op": "setRequestStatus",
+      "which": {
+        "doctor": "Test One",
+        "date": "2026-04-10"
+      },
+      "status": "approved",
+      "snapshot": true
+    },
+    {
+      "op": "setRequestStatus",
+      "which": {
+        "doctor": "Test One",
+        "date": "2026-04-10"
+      },
+      "status": "declined"
+    },
+    {
+      "op": "upsertLeave",
+      "doctor": "Test Two",
+      "type": "conference",
+      "from": "2026-04-08",
+      "to": "2026-04-12"
+    },
+    {
+      "op": "dayOffUnfillable",
+      "which": {
+        "doctor": "Test One",
+        "date": "2026-04-10"
+      }
+    },
+    {
+      "op": "removeLeave",
+      "which": {
+        "doctor": "Test Two",
+        "from": "2026-04-08"
+      }
+    },
+    {
+      "op": "dayOffUnfillable",
+      "which": {
+        "doctor": "Test One",
+        "date": "2026-04-10"
+      }
+    },
+    {
+      "op": "upsertPreference",
+      "doctor": "Test One",
+      "kind": "want-date",
+      "weight": 1,
+      "date": "2026-04-18"
+    },
+    {
+      "op": "upsertPreference",
+      "doctor": "Test Two",
+      "kind": "avoid-date",
+      "weight": 3,
+      "date": "2026-04-25"
+    },
+    {
+      "op": "upsertPreference",
+      "doctor": "Test One",
+      "kind": "avoid-weekday",
+      "weight": 2,
+      "weekday": 6
+    },
+    {
+      "op": "upsertPreference",
+      "doctor": "Test One",
+      "kind": "avoid-weekday",
+      "weight": 3,
+      "weekday": 6,
+      "editOf": {
+        "doctor": "Test One",
+        "kind": "avoid-weekday"
+      }
+    },
+    {
+      "op": "removePreference",
+      "which": {
+        "doctor": "Test One",
+        "kind": "want-date"
+      }
+    },
+    {
+      "op": "addHoliday",
+      "name": "Test Day",
+      "from": "2026-05-01",
+      "to": "2026-05-02"
+    },
+    {
+      "op": "editHolidayAt",
+      "original": {
+        "name": "Test Day",
+        "from": "2026-05-01"
+      },
+      "name": "Test Day Renamed",
+      "from": "2026-05-01",
+      "to": "2026-05-03"
+    },
+    {
+      "op": "addSaudiHolidays",
+      "year": 2026
+    },
+    {
+      "op": "editHolidayAt",
+      "original": {
+        "name": "Eid al-Adha",
+        "from": "2026-05-26"
+      },
+      "name": "Eid al-Adha",
+      "from": "2026-05-27",
+      "to": "2026-05-29"
+    },
+    {
+      "op": "editHolidayAt",
+      "original": {
+        "name": "Eid al-Adha",
+        "from": "2026-05-27"
+      },
+      "name": "Eid al-Adha",
+      "from": "2026-05-27",
+      "to": "2026-05-29"
+    },
+    {
+      "op": "editHolidayAt",
+      "original": {
+        "name": "Test Day Renamed",
+        "from": "2026-05-01"
+      },
+      "name": "Test Day Renamed",
+      "from": "2026-05-01",
+      "to": "2026-05-04",
+      "deletedWhileOpen": true
+    },
+    {
+      "op": "removeHolidayAt",
+      "which": {
+        "name": "Founding Day",
+        "from": "2026-02-22"
+      }
+    },
+    {
+      "op": "addSaudiHolidays",
+      "year": 2033
+    },
+    {
+      "op": "addSaudiHolidays",
+      "year": 2033
+    },
+    {
+      "op": "setDeadline",
+      "field": "requestDeadline",
+      "value": "2026-04-10"
+    },
+    {
+      "op": "setDeadline",
+      "field": "dueDate",
+      "value": "2026-04-28"
+    },
+    {
+      "op": "setDeadline",
+      "field": "requestDeadline",
+      "value": null
+    },
+    {
+      "op": "setDeadline",
+      "field": "dueDate",
+      "value": null
+    },
+    {
+      "op": "setRequestCap",
+      "raw": ""
+    },
+    {
+      "op": "setRequestCap",
+      "raw": "0"
+    },
+    {
+      "op": "setRequestCap",
+      "raw": "٤"
+    },
+    {
+      "op": "setRequestCap",
+      "raw": "twelve"
+    },
+    {
+      "op": "shiftMonth",
+      "month": "2026-12",
+      "delta": 1
+    },
+    {
+      "op": "removeLeave",
+      "which": {
+        "doctor": "Test One",
+        "from": ""
+      }
+    },
+    {
+      "op": "removeLeave",
+      "which": {
+        "doctor": "Test One",
+        "from": "2026-04-25"
+      }
+    },
+    {
+      "op": "removeLeave",
+      "which": {
+        "doctor": "د. الاختبار الثالث",
+        "from": "2026-03-25"
+      }
+    },
+    {
+      "op": "removeDayOffRequest",
+      "which": {
+        "doctor": "Test One",
+        "date": "2026-04-10"
+      }
+    },
+    {
+      "op": "removeDayOffRequest",
+      "which": {
+        "doctor": "Test One",
+        "date": "2026-04-22"
+      }
+    },
+    {
+      "op": "removeDayOffRequest",
+      "which": {
+        "doctor": "Test One",
+        "date": "2026-04-28"
+      }
+    },
+    {
+      "op": "removePreference",
+      "which": {
+        "doctor": "Test Two"
+      }
+    },
+    {
+      "op": "removePreference",
+      "which": {
+        "doctor": "Test Two",
+        "kind": "avoid-date"
+      }
+    },
+    {
+      "op": "removePreference",
+      "which": {
+        "doctor": "Test One",
+        "kind": "avoid-weekday"
+      }
+    },
+    {
+      "op": "removeHolidayAt",
+      "which": {
+        "name": "Test Day Renamed",
+        "from": "2026-05-01"
+      }
+    },
+    {
+      "op": "removeHolidayAt",
+      "which": {
+        "name": "Eid al-Fitr",
+        "from": "2026-03-20"
+      }
+    },
+    {
+      "op": "removeHolidayAt",
+      "which": {
+        "name": "Eid al-Adha",
+        "from": "2026-05-27"
+      }
+    },
+    {
+      "op": "removeHolidayAt",
+      "which": {
+        "name": "National Day",
+        "from": "2026-09-23"
+      }
+    },
+    {
+      "op": "removeHolidayAt",
+      "which": {
+        "name": "Eid al-Fitr",
+        "from": "2033-01-03"
+      }
+    },
+    {
+      "op": "removeHolidayAt",
+      "which": {
+        "name": "Eid al-Fitr",
+        "from": "2033-12-23"
+      }
+    },
+    {
+      "op": "setRequestCap",
+      "raw": ""
+    },
+    {
+      "op": "setLeaveEntitlement",
+      "type": "annual",
+      "raw": "0"
+    }
+  ]
+}

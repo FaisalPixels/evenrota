@@ -56,6 +56,7 @@ echo "results: ${run#$apple/}"
 (cd "$root" && npx tsx apple/scripts/make-reference.mts --check)
 (cd "$root" && npx tsx apple/scripts/make-backup-goldens.mts --check)
 (cd "$root" && npx tsx apple/scripts/make-setup-goldens.mts --check)
+(cd "$root" && npx tsx apple/scripts/make-inputs-goldens.mts --check)
 
 echo "building for testing"
 dd="$out/dd-test"
