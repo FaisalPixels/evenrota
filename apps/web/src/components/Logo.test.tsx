@@ -30,28 +30,25 @@ describe('Logo', () => {
     expect(groups(container)).toEqual(groups(mark));
   });
 
-  it('draws seven ring pieces around one centre, with the top-right open (plan 202b)', () => {
+  it('draws the owner’s loop: six ring pieces — four corners and two side bars — around one centre (plan 202c)', () => {
     const { container } = render(<Logo />);
-    const pieces = [...container.querySelectorAll('g[transform^="rotate("]')];
-    expect(pieces).toHaveLength(7);
-    expect(pieces.filter((g) => g.querySelector('rect'))).toHaveLength(4);
-    expect(pieces.filter((g) => g.querySelector('path'))).toHaveLength(3);
-    // Position 1 (top-right) is the open one: the mirrored corner would sit at rotate(0).
-    expect(container.querySelector('g[transform="rotate(0 16 16)"]')!.querySelector('rect')).not.toBeNull();
-    expect(container.querySelector('g[transform="rotate(0 16 16)"]')!.querySelector('path')).toBeNull();
-    for (const angle of [90, 180, 270]) {
-      expect(container.querySelectorAll(`g[transform="rotate(${angle} 16 16)"] rect`)).toHaveLength(1);
-      expect(container.querySelectorAll(`g[transform="rotate(${angle} 16 16)"] path`)).toHaveLength(1);
-    }
-    // One square "today" centre, the only rect directly inside a group of the margin group.
-    expect(container.querySelectorAll('g[transform^="translate(16 16) scale(0.84)"] > g > rect')).toHaveLength(1);
+    const svg = container.querySelector('svg')!;
+    const [ring, centre] = [...svg.querySelectorAll(':scope > g')];
+    const pieces = [...ring!.querySelectorAll(':scope > path')];
+    expect(pieces).toHaveLength(6);
+    // The four corner pieces carry the loop's big outer radius; the two side bars carry only the gap-end radius.
+    expect(pieces.filter((piece) => piece.getAttribute('d')!.includes('A5.359 5.359'))).toHaveLength(4);
+    expect(pieces.filter((piece) => !piece.getAttribute('d')!.includes('A5.359 5.359'))).toHaveLength(2);
+    // One mint centre square, the only rect directly inside a group; no margin group, no rotate wrappers.
+    expect([...centre!.querySelectorAll(':scope > rect')]).toHaveLength(1);
+    expect(svg.querySelectorAll('[transform]')).toHaveLength(0);
   });
 
   it('uses the three mark token classes, and pins the DARK values on the sidebar (plan 202b round 2)', () => {
     const light = render(<Logo />).container.querySelector('svg')!;
     expect(light.getAttribute('aria-hidden')).toBe('true');
     expect(light.querySelector('rect')!.getAttribute('class')).toBe('fill-mark-tile');
-    const [lightRing, lightCentre] = [...light.querySelector('g[transform^="translate(16 16) scale(0.84)"]')!.querySelectorAll(':scope > g')];
+    const [lightRing, lightCentre] = [...light.querySelectorAll(':scope > g')];
     expect(lightRing!.getAttribute('class')).toBe('fill-mark-ring');
     expect(lightCentre!.getAttribute('class')).toBe('fill-mark-centre');
     // onDark (the sidebar) always uses the DARK values, whatever the page scheme
@@ -60,7 +57,7 @@ describe('Logo', () => {
     expect(dark.getAttribute('aria-hidden')).toBe('true');
     expect(dark.querySelector('[class*="fill-"]')).toBeNull();
     expect(dark.querySelector('rect')!.getAttribute('fill')).toBe(MARK_COLOURS.tile.dark);
-    const [ringG, centreG] = [...dark.querySelector('g[transform^="translate(16 16) scale(0.84)"]')!.querySelectorAll(':scope > g')];
+    const [ringG, centreG] = [...dark.querySelectorAll(':scope > g')];
     expect(ringG!.getAttribute('fill')).toBe(MARK_COLOURS.ring.dark);
     expect(centreG!.getAttribute('fill')).toBe(MARK_COLOURS.centre.dark);
   });
