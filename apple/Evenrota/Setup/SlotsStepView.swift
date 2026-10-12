@@ -36,6 +36,12 @@ private struct MenuLabelText: UIViewRepresentable {
     func updateUIView(_ view: UILabel, context: Context) {
         view.text = text
     }
+
+    func sizeThatFits(_ proposal: ProposedViewSize, uiView: UILabel, context: Context) -> CGSize? {
+        guard let width = proposal.width else { return nil }
+        let height = uiView.sizeThatFits(CGSize(width: width, height: .greatestFiniteMagnitude)).height
+        return CGSize(width: width, height: height)
+    }
 }
 
 struct SlotsStepView: View {
