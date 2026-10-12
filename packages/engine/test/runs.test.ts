@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { MonthContext } from '../src/context';
 import { validateRota } from '../src/validate';
 import { generate } from '../src/generate';
+import { applyRulePackSettings, rulePack } from '../src/packs';
 import { buildModel } from '../src/model';
 import { createHighsSolver } from '../src/solver';
 import type { Call, Department, RuleSettings } from '../src/types';
@@ -166,5 +167,23 @@ describe('222a long-shift and working-day recovery', () => {
     expect(r.breaks.filter(b => b.ruleId === 'maxConsecutiveLongShifts')).toHaveLength(1);
     expect(r.breaks.find(b => b.ruleId === 'maxConsecutiveLongShifts')!.strength).toBe(strength);
     expect(r.strictCost).toBe(strength === 'strict' ? 300 : 0);
+  });
+});
+
+
+describe('222a pack-applied Arabic recovery', () => {
+  it('preserves Arabic labels and both digit families with England recovery enabled', async () => {
+    const d = department({ doctors: juniors(1, { name: 'الطبيب أ ١۱', activeTo: date(6) }), slots: [slot('long', ['junior'], { name: 'المناوبة ٢۲', hours: { weekday: { start: '07:00', hours: 11 } } })] });
+    d.rules = applyRulePackSettings(d.rules, rulePack('eng-tcs'));
+    const pinned = [1, 2, 3, 4, 6].map(n => c(n, 'long'));
+    const r = await generate({ department: d, month, pinned, regenerateFrom: date(31) });
+    parity(r);
+    const recovery = r.breaks.filter(b => b.ruleId === 'maxConsecutiveLongShifts');
+    expect(recovery).toHaveLength(1);
+    expect(recovery[0]!.message).toContain('الطبيب أ ١۱');
+    expect(recovery[0]!.message).toContain('المناوبة ٢۲');
+    expect(recovery[0]!.message).toContain('last long shift');
+    expect(recovery[0]!.message).toContain('37 h');
+    expect(r.calls).toEqual(pinned);
   });
 });
