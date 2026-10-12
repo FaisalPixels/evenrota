@@ -104,3 +104,13 @@ export function recoveryMember(ctx: MonthContext, call: Call, id: RecoveryRuleId
 export function runContinues(ctx: MonthContext, a: Call, own: Call[], id: RecoveryRuleId): boolean {
   return own.some(c => c.doctorId === a.doctorId && c.date === addDays(a.date, 1) && recoveryMember(ctx, c, id));
 }
+
+/** R4 preceding dates; nights alone owe recovery after a run of any length. */
+export function recoveryRunDates(ctx: MonthContext, a: Call, id: RecoveryRuleId): ISODate[] {
+  if (id === 'maxConsecutiveNights') return [];
+  return Array.from({ length: ruleSetting(ctx.dept.rules, id).max - 1 }, (_, k) => addDays(a.date, -k - 1));
+}
+/** Shared by model feasibility, validator and candidate explanations. */
+export function runReachedMax(ctx: MonthContext, a: Call, own: Call[], id: RecoveryRuleId): boolean {
+  return recoveryRunDates(ctx, a, id).every(date => own.some(c => c.doctorId === a.doctorId && c.date === date && recoveryMember(ctx, c, id)));
+}

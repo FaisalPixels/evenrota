@@ -526,6 +526,7 @@ describe('222a optional recovery reach and tolerant absence', () => {
       expect(pairWindowDays(ctx())).toBe(originalReach);
       expect(JSON.stringify(buildModel(ctx(), [], new Set(['2026-03-01','2026-03-03'])).lm)).toBe(original);
       d.rules[id].strength = 'strict';
+      d.rules[id].max = 1; // R4: recovery can bind after the single-date run in this fixture.
       expect(pairWindowDays(ctx())).toBeGreaterThanOrEqual(10);
       expect(JSON.stringify(buildModel(ctx(), [], new Set(['2026-03-01','2026-03-03'])).lm)).not.toBe(original);
       delete d.rules[id].restHoursAfter;

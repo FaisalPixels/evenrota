@@ -399,8 +399,8 @@ describe('222a mixed-strength recovery explanations', () => {
     const d = department({ doctors: juniors(1, { name: 'Doctor A' }), slots: [slot('night-long', ['junior'], { hours: { weekday: { start: '20:00', hours: 11 } } })] });
     for (const rule of Object.values(d.rules)) if ('strength' in rule) rule.strength = 'off';
     d.rules.maxConsecutiveNights = { strength: nightStrength, weight: 300, max: 100, restHoursAfter: 48 };
-    d.rules.maxConsecutiveLongShifts = { strength: 'hard', weight: 300, max: 100, longShiftHours: 10, restHoursAfter: 48 };
-    d.rules.maxConsecutiveDays = { strength: nightStrength === 'soft' ? 'strict' : 'soft', weight: 300, max: 100, restHoursAfter: 48 };
+    d.rules.maxConsecutiveLongShifts = { strength: 'hard', weight: 300, max: 1, longShiftHours: 10, restHoursAfter: 48 };
+    d.rules.maxConsecutiveDays = { strength: nightStrength === 'soft' ? 'strict' : 'soft', weight: 300, max: 1, restHoursAfter: 48 };
     const calls: Call[] = [{ date: '2026-04-01', doctorId: 'j1', slotId: 'night-long' }];
     const [candidate] = slotCandidates({ department: d, month, calls }, '2026-04-03', 'night-long');
     expect(candidate!.status).toBe('blocked');
@@ -409,5 +409,21 @@ describe('222a mixed-strength recovery explanations', () => {
     );
     const hypothetical = validateRota({ department: d, month, calls: [...calls, { date: '2026-04-03', doctorId: 'j1', slotId: 'night-long' }] });
     expect(hypothetical.breaks.filter(b => b.strength === 'hard').map(b => b.ruleId)).toEqual(['maxConsecutiveLongShifts']);
+  });
+});
+
+
+describe('R4 reached-max candidate explanations', () => {
+  it.each(['maxConsecutiveLongShifts', 'maxConsecutiveDays'] as const)('%s leaves isolated Calls free and explains completed runs', id => {
+    const d = department({ doctors: juniors(1, { name: 'Doctor A' }), slots: [slot('long', ['junior'], { hours: { weekday: { start: '07:00', hours: 11 } } })] });
+    for (const rule of Object.values(d.rules)) if ('strength' in rule) rule.strength = 'off';
+    Object.assign(d.rules[id], { strength: 'hard', restHoursAfter: 48 });
+    const call = (n: number): Call => ({ date: `2026-04-${String(n).padStart(2, '0')}`, doctorId: 'j1', slotId: 'long' });
+    const [isolated] = slotCandidates({ department: d, month, calls: [call(1)] }, call(3).date, 'long');
+    expect(isolated!.status).toBe('free'); expect(isolated!.reasons).toEqual([]);
+    const max = d.rules[id].max;
+    const calls = Array.from({ length: max }, (_, i) => call(i + 1));
+    const [blocked] = slotCandidates({ department: d, month, calls }, call(max + 2).date, 'long');
+    expect(blocked!.status).toBe('blocked'); expect(blocked!.reasons.join()).toContain(id === 'maxConsecutiveDays' ? 'last working day' : 'last long shift');
   });
 });

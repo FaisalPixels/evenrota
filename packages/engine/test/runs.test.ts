@@ -105,14 +105,65 @@ it('enabled long windows retain older supplied history beyond the default 42-day
   const r=await generate({department:d,month,history,regenerateFrom:'2026-03-31'});parity(r);expect(r.strictCost).toBe(3000);
 });
 
-// 222a recovery is owed at each run end, across Slots and supplied history.
+// R4: recovery follows a run reaching max, across Slots and supplied history.
 describe('222a long-shift and working-day recovery', () => {
   function recoveryDept(id: 'maxConsecutiveLongShifts' | 'maxConsecutiveDays', strength: 'strict' | 'soft' | 'hard' | 'off' = 'strict') {
     const d = dept();
+    d.doctors = juniors(2, { name: 'Doctor A' });
     d.slots = [slot('long', ['junior'], { hours: { weekday: { start: '07:00', hours: 11 } } }), slot('short', ['junior'], { hours: { weekday: { start: '17:00', hours: 10 } } })];
     Object.assign(d.rules[id], { strength, restHoursAfter: 48 });
     return d;
   }
+  it.each(['maxConsecutiveLongShifts', 'maxConsecutiveDays'] as const)('R4 %s: isolated Monday and Wednesday Calls owe no recovery', async id => {
+    const d = recoveryDept(id);
+    const calls = [c(2, 'long'), c(4, 'long')]; // 07:00–18:00 Monday, then Wednesday: 37 h rest.
+    expect(breaks(d, calls, id)).toEqual([]);
+    const r = await generate({ department: d, month, pinned: calls, regenerateFrom: date(31) });
+    parity(r); expect(r.strictCost).toBe(0);
+  });
+  it.each(['maxConsecutiveLongShifts', 'maxConsecutiveDays'] as const)('R4 %s: unselected preceding candidates do not complete a run', async id => {
+    const d = recoveryDept(id);
+    d.rules[id].max = 4;
+    const model = buildModel(new MonthContext({ department: d, month }), [c(4, 'long'), c(6, 'short')], new Set([date(1), date(2), date(3)]));
+    const result = await createHighsSolver().solve(model.lm, model.strict, [], { timeLimitSeconds: 20 });
+    expect(result.status).toBe('optimal');
+    expect(model.lm.evaluate(model.strict, result.values!)).toBe(0);
+  });
+  it.each(['maxConsecutiveLongShifts', 'maxConsecutiveDays'] as const)('R4 %s: edited max controls 5-long/8-day recovery', async id => {
+    const d = recoveryDept(id);
+    const max = id === 'maxConsecutiveLongShifts' ? 5 : 8;
+    d.rules[id].max = max;
+    for (const length of [max - 1, max]) {
+      const calls = Array.from({ length }, (_, i) => c(i + 1, 'long')).concat(c(length + 2, 'short'));
+      expect(breaks(d, calls, id)).toHaveLength(length === max ? 1 : 0);
+      const r = await generate({ department: d, month, pinned: calls, regenerateFrom: date(31) });
+      parity(r); expect(r.strictCost).toBe(length === max ? 300 : 0);
+    }
+  });
+  it.each(['maxConsecutiveLongShifts', 'maxConsecutiveDays'] as const)('R4 %s: two possible Calls on a date count as one date', async id => {
+    const d = recoveryDept(id);
+    d.rules[id].max = 4;
+    d.slots.push({ ...d.slots[0]!, id: 'long2', name: 'Alternative long' });
+    const fixed = [c(3, 'long'), c(4, 'long'), c(6, 'short')];
+    // Date 2 has two potential class-member variables; date 1 is missing.
+    const ctx = new MonthContext({ department: d, month });
+    const model = buildModel(ctx, fixed, new Set([date(2)]));
+    const choices = model.xs.filter(x => x.doctorId === 'j1' && x.date === date(2) && x.slotId.startsWith('long'));
+    expect(choices).toHaveLength(2);
+    expect(model.lm.rows.some(row => row.op === '<=' && row.rhs === 1 && row.terms.length === 3 && choices.every(x => row.terms.some(t => t.v === x.v && t.c === 1)))).toBe(true);
+    const solver = createHighsSolver();
+    const result = await solver.solve(model.lm, model.strict, [], { timeLimitSeconds: 20 });
+    expect(result.status).toBe('optimal');
+    expect(model.lm.evaluate(model.strict, result.values!)).toBe(0);
+    const selected = model.xs.filter(x => (model.lm.fixed[x.v] ?? result.values![x.v] ?? 0) > 0.5).map(({ doctorId, date, slotId }) => ({ doctorId, date, slotId }));
+    expect(breaks(d, selected, id)).toEqual([]);
+    // With date 1 present, the same alternatives complete a four-date run.
+    const full = buildModel(ctx, [c(1, 'long'), ...fixed], new Set([date(2)]));
+    const doctorAChoices = full.xs.filter(x => x.doctorId === 'j1' && x.date === date(2) && x.slotId.startsWith('long'));
+    full.lm.addRow(doctorAChoices.map(x => ({ v: x.v, c: 1 })), '=', 1);
+    const hit = await solver.solve(full.lm, full.strict, [], { timeLimitSeconds: 20 });
+    expect(hit.status).toBe('optimal'); expect(full.lm.evaluate(full.strict, hit.values!)).toBe(300);
+  });
   it.each(['maxConsecutiveLongShifts', 'maxConsecutiveDays'] as const)('%s charges 47 h but passes 48 h and 49 h after the last shift', async id => {
     const d = recoveryDept(id);
     const length = id === 'maxConsecutiveLongShifts' ? 4 : 7;
@@ -134,15 +185,16 @@ describe('222a long-shift and working-day recovery', () => {
   it('a next-date 11 h shift continues a long run; exactly 10 h does not', async () => {
     const d = recoveryDept('maxConsecutiveLongShifts');
     d.slots[1]!.hours.weekday.start = '07:00';
-    const continuing = [c(1, 'long'), c(2, 'long'), c(3, 'long')];
+    const continuing = [1,2,3,4].map(n => c(n, 'long'));
     expect(breaks(d, continuing, 'maxConsecutiveLongShifts')).toEqual([]);
-    const short = [c(1, 'long'), c(2, 'short'), c(3, 'long')];
+    const short = [1,2,3,4].map(n => c(n, 'long')).concat(c(5, 'short'), c(6, 'long'));
     expect(breaks(d, short, 'maxConsecutiveLongShifts')).toHaveLength(2);
     const r = await generate({ department: d, month, pinned: short, regenerateFrom: date(31) });
     parity(r); expect(r.strictCost).toBe(600);
   });
   it('working days continue across two Slots, but a weekdays gap starts recovery', async () => {
     const d = recoveryDept('maxConsecutiveDays');
+    d.rules.maxConsecutiveDays.max = 6;
     d.slots[0]!.weekdays = [0, 1, 2, 3, 4, 5]; // Saturday 7 March interrupts the run.
     const run = [1,2,3,4,5,6].map(n => c(n, n % 2 ? 'long' : 'short'));
     expect(breaks(d, run, 'maxConsecutiveDays')).toEqual([]);
@@ -153,19 +205,21 @@ describe('222a long-shift and working-day recovery', () => {
   });
   it.each(['maxConsecutiveLongShifts', 'maxConsecutiveDays'] as const)('%s folds history continuation and run ends into fixed constants', async id => {
     const d = recoveryDept(id);
-    const history = ['2026-02-26', '2026-02-27', '2026-02-28'].map(date => ({ date, slotId: 'long', doctorId: 'j1' }));
-    const ongoing = await generate({ department: d, month, history, pinned: [c(1, 'long')], regenerateFrom: date(31) });
+    const length = d.rules[id].max;
+    const history = Array.from({ length }, (_, i) => ({ date: `2026-02-${29 - length + i}`, slotId: 'long', doctorId: 'j1' }));
+    const ongoing = await generate({ department: d, month, history: history.slice(1), pinned: [c(1, 'long')], regenerateFrom: date(31) });
     parity(ongoing); expect(ongoing.strictCost).toBe(0);
     const ended = await generate({ department: d, month, history, pinned: [c(2, 'short')], regenerateFrom: date(31) });
     parity(ended); expect(ended.strictCost).toBe(300);
     expect(ended.breaks.find(b => b.ruleId === id)!.dates).toContain('2026-02-28');
   });
-  it.each(['strict', 'soft', 'hard'] as const)('prices recovery as %s with model/validator parity, including pinned hard breaks', async strength => {
-    const d = recoveryDept('maxConsecutiveLongShifts', strength);
-    const r = await generate({ department: d, month, pinned: [c(1, 'long'), c(3, 'short')], regenerateFrom: date(31) });
+  it.each((['maxConsecutiveLongShifts', 'maxConsecutiveDays'] as const).flatMap(id => (['strict', 'soft', 'hard'] as const).map(strength => ({ id, strength }))))('prices $id recovery as $strength with model/validator parity, including pinned hard breaks', async ({ id, strength }) => {
+    const d = recoveryDept(id, strength);
+    const max = d.rules[id].max;
+    const r = await generate({ department: d, month, pinned: Array.from({ length: max }, (_, i) => c(i + 1, 'long')).concat(c(max + 2, 'short')), regenerateFrom: date(31) });
     parity(r);
-    expect(r.breaks.filter(b => b.ruleId === 'maxConsecutiveLongShifts')).toHaveLength(1);
-    expect(r.breaks.find(b => b.ruleId === 'maxConsecutiveLongShifts')!.strength).toBe(strength);
+    expect(r.breaks.filter(b => b.ruleId === id)).toHaveLength(1);
+    expect(r.breaks.find(b => b.ruleId === id)!.strength).toBe(strength);
     expect(r.strictCost).toBe(strength === 'strict' ? 300 : 0);
   });
 });

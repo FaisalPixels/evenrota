@@ -6,7 +6,7 @@
 import { addDays, formatDate, weekdayOf, WEEKDAY_NAMES, type ISODate } from './dates';
 import type { MonthContext } from './context';
 import { ruleSetting, ruleStrength, ruleWeight } from './rules';
-import { recoveryMember, runContinues, type RecoveryRuleId } from './runs';
+import { recoveryMember, runContinues, runReachedMax, type RecoveryRuleId } from './runs';
 import type { Call, Doctor, Id, RuleId, Slot, Strength } from './types';
 
 export interface Cost {
@@ -219,10 +219,10 @@ export function runRecoveryConflict(ctx: MonthContext, a: Call, b: Call, id: Rec
   return { ruleId: id, units: 1, message: `${ctx.doctorName(a.doctorId)} has ${formatHours(rest)} rest between the last ${last} of a run (${slotA.name} on ${formatDate(a.date)}) and ${slotB.name} on ${formatDate(b.date)} (minimum ${rule.restHoursAfter} h)` };
 }
 
-/** Recovery is charged only after the last class-member Call, including history. */
+/** R4: long/day recovery needs max consecutive dates; E nights need only a run end. */
 export function runRecoveryCost(ctx: MonthContext, a: Call, b: Call, own: Call[], id: RecoveryRuleId): Cost | undefined {
   const conflict = runRecoveryConflict(ctx, a, b, id);
-  return conflict && !runContinues(ctx, a, own, id) ? conflict : undefined;
+  return conflict && runReachedMax(ctx, a, own, id) && !runContinues(ctx, a, own, id) ? conflict : undefined;
 }
 // Preserve the existing night predicate API and exact message/ordering.
 export function nightRecoveryConflict(ctx: MonthContext, a: Call, b: Call): Cost | undefined {
