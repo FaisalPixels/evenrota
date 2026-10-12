@@ -91,6 +91,9 @@ struct SlotsStepView: View {
             }
             AcademicDayCard(dept: dept, model: model)
         }
+        .onChange(of: dept.slots.map(\.name), initial: true) { _, names in
+            SlotSaveDiagnostic.log("render slots=\(names)")
+        }
         .task {
             if templates.isEmpty {
                 templates = (try? await core.templateSlots()) ?? []
@@ -107,7 +110,7 @@ struct SlotsStepView: View {
         } message: { _ in
             Text(.setupSlotsRemovePrompt)
         }
-        .sheet(item: $formTarget) { target in
+        .sheet(item: $formTarget, onDismiss: { SlotSaveDiagnostic.log("sheet dismissed") }) { target in
             SlotFormSheet(target: target, dept: dept, model: model)
         }
     }
@@ -354,7 +357,7 @@ struct SlotFormSheet: View {
                     SetupCard { nightFloatSection }
                     HStack {
                         Spacer()
-                        Button { dismiss() } label: { Text(.setupDoctorCancel) }
+                        Button { SlotSaveDiagnostic.log("cancel tapped"); dismiss() } label: { Text(.setupDoctorCancel) }
                             .buttonStyle(SetupButtonStyle())
                             .disabled(saving)
                             .accessibilityIdentifier("setup.slot.cancel")
@@ -372,6 +375,7 @@ struct SlotFormSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .modifier(KeyboardDoneBar())
         }
+        .onDisappear { SlotSaveDiagnostic.log("form disappeared saving=\(saving)") }
         .onAppear(perform: seed)
         .interactiveDismissDisabled(saving)
     }
@@ -567,6 +571,7 @@ struct SlotFormSheet: View {
 
     private func save() {
         let form = fields
+        SlotSaveDiagnostic.log("submit=\(String(decoding: JSONInput.object(form.members).data, as: UTF8.self))")
         let slotId = target.slotId
         let core = model.core
         saving = true
@@ -580,6 +585,7 @@ struct SlotFormSheet: View {
                     return state
                 }
             }
+            SlotSaveDiagnostic.log("applied=\(applied) error=\(String(describing: failure.error)) session slots=\(model.session?.state.flatMap { DepartmentSnapshot.active(in: $0) }?.slots.map(\.name) ?? [])")
             saving = false
             switch failure.error {
             case .nameRequired: nameError = String(localized: .setupSlotNameRequired)
@@ -587,7 +593,7 @@ struct SlotFormSheet: View {
             case .gradesRequired: gradeError = true
             case .hours(let bad): hoursError = (bad.weekday, bad.weekend, bad.holiday)
             case .times(let bad): timesError = (bad.weekday, bad.weekend, bad.holiday)
-            case nil: if applied { dismiss() }
+            case nil: if applied { SlotSaveDiagnostic.log("dismiss requested"); dismiss() }
             }
         }
     }
