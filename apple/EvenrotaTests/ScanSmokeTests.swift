@@ -42,6 +42,7 @@ final class ScanSmokeTests: XCTestCase {
             let items = page.items.map(\.text)
             memory.cancel()
             let peakBytes = await memory.value
+            TestResults.record("scan-smoke-box-conversion", result.boxCounts)
             var usage = rusage()
             getrusage(RUSAGE_SELF, &usage)
             TestResults.record("scan-smoke-recognition", [
@@ -80,13 +81,15 @@ final class ScanSmokeTests: XCTestCase {
             let columns = try XCTUnwrap(parsed["slotColumns"] as? [Any])
             XCTAssertGreaterThanOrEqual(rows.count, 28, "at least 28 of 30 drawn dates must parse")
             XCTAssertGreaterThanOrEqual(columns.count, 1, "at least one Slot column must survive")
-            let recognizedNames = page.items.filter {
-                $0.x < 1200 && $0.y >= 340 && $0.y < 1650 && $0.text.hasPrefix("Doctor ")
+            let recognizedNameRuns = page.items.filter {
+                $0.x < 1200 && $0.y >= 340 && $0.y < 1650 && ($0.text == "Doctor" || $0.text.hasPrefix("Doctor "))
             }.map(\.text)
+            let parsedNames = rows.flatMap { ($0["names"] as? [Any] ?? []).compactMap { $0 as? String } }
             TestResults.record("scan-smoke-parse", [
                 "month": parsed["month"] ?? NSNull(), "datedRows": rows.count, "slotColumns": columns.count,
-                "drawnMainNames": 60, "recognizedMainNameLines": recognizedNames.count,
-                "unexpectedNameLines": recognizedNames.filter { !["Doctor A", "Doctor B"].contains($0) }.count,
+                "drawnMainNames": 60, "recognizedMainNameRuns": recognizedNameRuns.count,
+                "parsedMainNameCells": parsedNames.count,
+                "unexpectedMainNameCells": parsedNames.filter { !["Doctor A", "Doctor B"].contains($0) }.count,
                 "grid": grid, "parsed": parsed,
             ])
         } catch {
