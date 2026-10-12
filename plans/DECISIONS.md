@@ -566,3 +566,12 @@ Entries 22–26 are the owner questions of brief §3.3, asked together on 2026-1
 - **Cause:** `apps/web/src/import/rota/pdfGrid.ts:258` caps the first/last date-row reach to `ROW_REACH * h` (2.5 times median glyph height). Uniform row centres fix interior attribution; they cannot expand this edge cap for tall teams. Several pages report three unplaced text items; one reports fourteen. Shortening/truncating names or loosening the test is refused.
 - **Proposed refreshed scope:** authorise `apps/web/src/import/rota/pdfGrid.ts` plus its existing tests to derive edge reach from actual date-row spacing/table geometry, with regression proofs that off-table notes remain excluded, legacy wrapped-name reconstruction/count-one outputs stay unchanged, and all-holder PDF round trips are exact across continuation pages. This file is absent from 215b's allowed source-edit table, so the builder stops instead of silently broadening scope.
 - **Next run:** resume WIP step 5 only after the planner settles that scope; then finish Apple staffing/reference/preservation tests, text-only 207/209/210 contracts, locked Apple matrix, browser journey/axe, TZ checks, mutations and final audit. No 209 code was touched.
+
+
+### Section 56, round 2 planner rulings (2026-10-12)
+
+P1 authorises `pdfGrid.ts` and its tests in 215b. Edge reach follows actual date-row spacing/table geometry, with an immutable BASE count-one export/pdf.js/parser comparison, off-table-note exclusion and old wrapped-name tests unchanged. The full-team continuation-page round trip passes after the fix (41/41 PDF tests). The round-1 STOP was correct and is resolved by this scope ruling.
+
+P2 records the planner's re-run of round-1 HEAD at load average 16: engine 82/82, web 935/936, only the PDF round trip failed. Earlier time-limit/sample-snapshot failures occurred under heavy shared CPU load. Do not change timeouts, solvers or goldens; on recurrence, re-run only failing files once and report both runs.
+
+215b adds full-identity Apple count form parity, a failure-sensitive re-edit test, Opening Balance list operations and an invented staffing reference. 207/209 text contracts and the unbuilt 210 editor contract are updated; 211–214 inherit lists, per-Call Pins/transitions and schema 3. No 209 source or existing worktree is changed. Final gates and planner e/f still determine merge readiness.

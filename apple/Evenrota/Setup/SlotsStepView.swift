@@ -430,11 +430,25 @@ struct SlotFormSheet: View {
     @ViewBuilder private var staffingSection: some View {
         SetupHeading(Text(.setupSlotStaffing))
         SetupFormField(label: String(localized: .setupSlotCountWeekday), text: countText(\.weekdayCount), identifier: "setup.slot.count.weekday", error: countsError.weekday ? String(localized: .setupSlotCountInvalid) : nil)
-        SetupToggle(on: countToggle(\.weekendCountDifferent), identifier: "setup.slot.count.weekendDifferent") { Text(.setupSlotCountWeekendDifferent) }
+        Toggle(isOn: countToggle(\.weekendCountDifferent)) {
+            Text(.setupSlotCountWeekendDifferent)
+                .font(.system(Tokens.TextStyle.base))
+                .foregroundStyle(Color("Text"))
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .tint(Color("Accent"))
+        .accessibilityIdentifier("setup.slot.count.weekendDifferent")
         if fields.weekendCountDifferent == true {
             SetupFormField(label: String(localized: .setupSlotCountWeekend), text: countText(\.weekendCount), identifier: "setup.slot.count.weekend", error: countsError.weekend ? String(localized: .setupSlotCountInvalid) : nil)
         }
-        SetupToggle(on: countToggle(\.holidayCountDifferent), identifier: "setup.slot.count.holidayDifferent") { Text(.setupSlotCountHolidayDifferent) }
+        Toggle(isOn: countToggle(\.holidayCountDifferent)) {
+            Text(.setupSlotCountHolidayDifferent)
+                .font(.system(Tokens.TextStyle.base))
+                .foregroundStyle(Color("Text"))
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .tint(Color("Accent"))
+        .accessibilityIdentifier("setup.slot.count.holidayDifferent")
         if fields.holidayCountDifferent == true {
             SetupFormField(label: String(localized: .setupSlotCountHoliday), text: countText(\.holidayCount), identifier: "setup.slot.count.holiday", error: countsError.holiday ? String(localized: .setupSlotCountInvalid) : nil)
         }
