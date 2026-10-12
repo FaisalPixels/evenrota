@@ -133,7 +133,7 @@ final class RotaImportUITests: XCTestCase {
         XCTAssertTrue(picker.waitForExistence(timeout: 5), "the \(pickerId) picker")
         var option = app.buttons[label].firstMatch
         for _ in 0..<2 {
-            picker.tap()
+            tapVisible(picker, in: app)
             if option.waitForExistence(timeout: 5) { break }
             option = app.buttons[label].firstMatch
         }
