@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { checkDepartment } from '../src/check';
 import { department, juniors, slot } from './helpers';
+import { dmcGeneralSurgery } from './fixtures/dmc-gs';
 import type { Slot } from '../src/types';
 
 const withCode = (code: string): Slot => slot('day', ['junior'], { code } as Partial<Slot>);
@@ -84,6 +85,33 @@ describe('217a per-Slot preferences', () => {
     expect(after.lm).toEqual(before.lm);expect(after.xs).toEqual(before.xs);expect(after.strict).toEqual(before.strict);
     expect(after.soft).toEqual([{v:after.xs.find(x=>x.slotId==='night'&&x.doctorId==='j1')!.v,c:16}]);
     expect(build()).toEqual(before);
+    // The literal frozen-golden department: code-only is inert; avoid adds only its price.
+    const golden = dmcGeneralSurgery();
+    const goldenModel = (preferences?: Preference[]) => {
+      const ctx = new MonthContext({ department: golden, month, preferences });
+      return buildModel(ctx, [], new Set(ctx.dates), { seed: 1 });
+    };
+    const frozen = goldenModel();
+    const codedSlot = golden.slots[0]!;
+    const doctorId = golden.doctors[0]!.id;
+    codedSlot.code = 'D';
+    const priced = goldenModel([{ kind: 'avoid-slot', doctorId, slotId: codedSlot.id }]);
+    expect(priced.lm).toEqual(frozen.lm);
+    expect(priced.xs).toEqual(frozen.xs);
+    expect(priced.cover).toEqual(frozen.cover);
+    expect(priced.strict).toEqual(frozen.strict);
+    const coefficients = (terms: typeof frozen.soft) => {
+      const out = new Map<number, number>();
+      for (const term of terms) out.set(term.v, (out.get(term.v) ?? 0) + term.c);
+      return out;
+    };
+    const expected = coefficients(frozen.soft);
+    const matches = priced.xs.filter(x => x.doctorId === doctorId && x.slotId === codedSlot.id);
+    expect(matches).not.toHaveLength(0);
+    for (const x of matches) expected.set(x.v, (expected.get(x.v) ?? 0) + golden.rules.preferences.weight);
+    expect(coefficients(priced.soft)).toEqual(expected);
+    const codeOnly = goldenModel();
+    for (const objective of ['cover','strict','soft'] as const) expect(writeLP(codeOnly.lm,codeOnly[objective])).toBe(writeLP(frozen.lm,frozen[objective]));
     d.rules.preferences.strength='off';const off=build([pref('want-slot'),pref('avoid-slot')]);
     for(const objective of ['cover','strict','soft'] as const) expect(writeLP(off.lm,off[objective])).toBe(writeLP(before.lm,before[objective]));
   });
