@@ -287,6 +287,13 @@ I spot-checked this draft against phase-2 `6e469df`, and its citations hold:
 
 **Schema (planner, 2026-10-12):** plan 217's ruling S supersedes the fixed "4" in Contract 9. 216b takes the next free number on phase-2 when its builder starts.
 
+### Round 3: A2, B1 and P1 (binding, 2026-10-12)
+
+- **A2:** `make-reference.mts --check` failed only because four generated *inputs* embed the department and schema number. The planner regenerated them (commit after `4c933ac`): `fixture-july`, `fixture-july-arabic` and `fixture-staffing` gain only the eight off-default rule objects, and `golden-migrated` changes only `schemaVersion` 3 → 4, proved by parsed equality. The five solver `reference-*.json` files are byte-unchanged; `--check` now reports all nine current. Rule for any further run: these four inputs may be regenerated under the same parsed proof; a change to any `reference-*.json` is still a STOP.
+- **B1:** authorised as proposed. The `department.rules` container check is new in 216b (phase-2 has none). Permit an absent container; when present it must be a record and every present key is validated as now; malformed present containers and malformed keys are still refused; never insert defaults on load. The committed red test must turn green, and add one test that an absent container round-trips without gaining keys. Mutation: restore the required-container check and show the new test fails.
+- **P1:** the privacy gate for this plan is `npm run check:privacy -- --ref plan/216b-shift-duty-app` (0 hits). Hits elsewhere in global history belong to other unmerged branches (the import goldens are plan 207's, fixed before 207 merges) and are not 216b's to fix.
+- **M1:** first merge local `phase-2` (`150ebd0`: 217a, 218a, 222a) into this branch with `--no-ff`, keeping both sides of every conflict. Take the next free DECISIONS section after phase-2's §66 and renumber your own sections to follow it; reference the new numbers from your report. If a conflict is not a both-sides union, STOP and describe it.
+
 ### E. Night-run recovery (binding planner ruling, 2026-10-12)
 
 Replaces Contract 4's pure pair predicate for recovery only. A night a on d starts recovery only when the same doctor has no overnight Call on d+1. For each later conflicting candidate b (except a next-date overnight Call), emit `x_a + x_b - N_{d+1} <= 1 + s`, with one priced unit per pair. N is the sum of next-date overnight candidates, fixed/history Calls included as constants; no indicator variables. Validator checks run ends and names the last night. Rule-off emits no rows. Test nights 1-4 March, [1,3], and a continuation in history across the month boundary. Description says "after the last night of a run".
