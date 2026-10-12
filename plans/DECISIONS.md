@@ -634,3 +634,8 @@ Round-2 WIP budget checkpoint: source/PDF scope and all web/engine/mutation chec
 - Slot override drafts omitted by old callers retain existing overrides. Disabled overrides disappear; enabled blank/zero/fractional/nonfinite values refuse before any id. Both Arabic digit families normalize in the shared core. Explicit inherited values omit the key. Stored Slot codes survive re-edit. Parent rule Off remains authoritative.
 - Both starting Presets copy Generic's weekend, seed their documented Slots/hours, and keep all eight shift rules Off. The picker and notes say editable starting point, not a compliance standard or certification. Reapply keeps its existing rules/Grades/weekend/Academic Day scope and does not replace Slots or history.
 - Ruling B is implemented on Apple's built Rules/Slots screens through existing shared operations. Coverage compares the actual row groups with the core catalogue, including every new rule; no Swift enforcement logic. New numeric controls refuse invalid values and restore their displayed stored value after blur.
+
+
+### Section 62, builder STOP checkpoint
+
+The isolated Riyadh full engine rerun passes 154/155 but the newly authored Emergency Preset generation proof times out at its unchanged 5000 ms budget (reported 5617 ms). New York 155/155 and all four preset browser journeys pass. The one permitted rerun is exhausted; no timeout/solver/golden was changed. Planner resolution must determine how the async proof meets the test contract without silently loosening it. The Apple lock wait was cancelled before acquisition; no native build/test started. Remaining gates and source-review risks are explicit in reports/216b.md. This is not COMPLETE or merge-ready.
