@@ -2,6 +2,7 @@
  * Set-up checks: problems in a department's configuration that would make
  * generation fail or mislead, reported in plain language before any solving.
  */
+import { cycleProblem } from './cycles';
 import { isISODate, parseTime } from './dates';
 import { contractedFractionProblem, sessionHoursProblem } from './dutyHours';
 import { RULES, ruleSetting } from './rules';
@@ -72,6 +73,9 @@ export function checkDepartment(dept: Department): string[] {
     }
     if (dept.rules.callGap.strength !== 'off' && s.callGapMinDays !== undefined && (!Number.isInteger(s.callGapMinDays) || s.callGapMinDays < 1)) out.push(`${s.name}'s Call Gap override must be a whole number of at least 1.`);
     if (ruleSetting(dept.rules, 'maxConsecutiveNights').strength !== 'off' && s.maxConsecutiveNights !== undefined && (!Number.isInteger(s.maxConsecutiveNights) || s.maxConsecutiveNights < 1)) out.push(`${s.name}'s night-run override must be a whole number of at least 1.`);
+    const cycleIssue = cycleProblem(s.cycle, doctorIds);
+    if (cycleIssue) out.push(`${s.name}'s cycle: ${cycleIssue}.`);
+    if (s.cycle !== undefined && s.nightFloat !== undefined) out.push(`${s.name}: choose either a repeating cycle or Night Float, never both.`);
     if (s.weekdays && !s.weekdays.length) out.push(`${s.name} runs on no weekdays.`);
     if (s.nightFloat?.blockLength !== undefined && s.nightFloat.blockLength < 1) {
       out.push(`${s.name}'s Night Float Block length must be at least 1.`);

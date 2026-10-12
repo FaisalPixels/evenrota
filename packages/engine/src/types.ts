@@ -104,6 +104,18 @@ export interface NightFloatSettings {
   releasedFromDayWork?: boolean;
 }
 
+/** One Slot's calendar-anchored on/off template; lines tile the whole cycle. */
+export interface CycleSettings {
+  anchorDate: ISODate;
+  onDays: number;
+  offDays: number;
+  phases?: CyclePhase[];
+  /** Only total fairness changes; weekends and Holidays remain per Call. */
+  fairnessUnit?: 'calls' | 'blocks';
+}
+
+export interface CyclePhase { doctorId: Id; line: number; }
+
 export interface Slot {
   /** The looser effective gap governs each counting pair. */
   callGapMinDays?: number;
@@ -130,6 +142,8 @@ export interface Slot {
   weekendBlock?: boolean;
   /** Fill this Slot in Blocks of consecutive nights. */
   nightFloat?: NightFloatSettings;
+  /** Independent repeating template, mutually exclusive with Night Float. */
+  cycle?: CycleSettings;
   /**
    * Whether a Call in this Slot counts toward the Call Gap, the maximum Calls
    * and weekends per month, and fairness totals. Default true, except Night
@@ -236,6 +250,9 @@ export interface RuleSettings {
   maxContinuousHours: { hours: number; source?: string };
   nightFloatBlock: RuleSetting;
   nightFloatRest: RuleSetting;
+  cycleBlock: RuleSetting;
+  cycleRest: RuleSetting;
+  cycleRhythm: RuleSetting;
   /** Post-call into an OPD Session. */
   clinicPostCall: RuleSetting & { parts: ClinicPart[]; gradeIds?: Id[] };
   fairness: {
@@ -369,6 +386,9 @@ export type RuleId =
   | 'minRest'
   | 'nightFloatBlock'
   | 'nightFloatRest'
+  | 'cycleBlock'
+  | 'cycleRest'
+  | 'cycleRhythm'
   | 'clinicPostCall'
   | 'preferences'
   | 'weekendBlock'

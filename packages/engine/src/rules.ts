@@ -120,6 +120,9 @@ export const RULES: Record<RuleId, RuleInfo> = {
     description: 'There is at least the minimum rest between the end of one shift and the start of the next.',
     structural: false,
   },
+  cycleBlock: { id: 'cycleBlock', title: 'Cycle Block', description: 'Keep the same doctors throughout each anchored on-segment.', structural: false },
+  cycleRest: { id: 'cycleRest', title: 'Cycle rest', description: 'Keep a segment holder free of all other Calls during the following off days.', structural: false },
+  cycleRhythm: { id: 'cycleRhythm', title: 'Cycle rhythm', description: 'Return to the same line in the next repetition of the template.', structural: false },
   nightFloatBlock: {
     id: 'nightFloatBlock',
     title: 'Night Float Block',
@@ -198,6 +201,9 @@ export function defaultRuleSettings(): RuleSettings {
     academicDay: { strength: 'strict', weight: 400 },
     academicPostCall: { strength: 'strict', weight: 400 },
     nightFloatBlock: { strength: 'strict', weight: 300 },
+    cycleBlock: { strength: 'strict', weight: 300 },
+    cycleRest: { strength: 'strict', weight: 300 },
+    cycleRhythm: { strength: 'soft', weight: 60 },
     nightFloatRest: { strength: 'strict', weight: 300 },
     minRest: { strength: 'strict', weight: 300, hours: 8 },
     callGap: { strength: 'strict', weight: 200, minDays: 3 },
@@ -224,13 +230,13 @@ export type ConfigurableRuleId = Exclude<
 export function ruleStrength(settings: RuleSettings, id: RuleId): Strength {
   if (RULES[id].structural) return 'hard';
   const s = (settings as unknown as Record<string, { strength?: Strength } | undefined>)[id];
-  return s?.strength ?? 'off';
+  return s?.strength ?? (isCycleRule(id) ? DEFAULT_SETTINGS[id].strength : 'off');
 }
 
 export function ruleWeight(settings: RuleSettings, id: RuleId): number {
   if (RULES[id].structural) return 0;
   const s = (settings as unknown as Record<string, { weight?: number } | undefined>)[id];
-  return s?.weight ?? 0;
+  return s?.weight ?? (isCycleRule(id) ? DEFAULT_SETTINGS[id].weight : 0);
 }
 
 /** Older documents omit newly introduced rules. Reading never patches their stored settings. */
@@ -239,3 +245,7 @@ export function ruleSetting<K extends keyof RuleSettings>(settings: RuleSettings
 }
 
 const DEFAULT_SETTINGS = /* @__PURE__ */ defaultRuleSettings();
+
+function isCycleRule(id: RuleId): id is 'cycleBlock' | 'cycleRest' | 'cycleRhythm' {
+  return id === 'cycleBlock' || id === 'cycleRest' || id === 'cycleRhythm';
+}
