@@ -7,10 +7,10 @@
 import { addDays, diffDays, formatDate, formatShortDate, type ISODate } from './dates';
 import { MonthContext } from './context';
 import { sessionHoursBetween } from './dutyHours';
-import { callCosts, nightRecoveryCost, pairCosts, pairWindowDays, strengthOf, wantedDates, wantedSlots, preferenceSlotName, weightOf } from './evaluate';
+import { callCosts, runRecoveryCost, pairCosts, pairWindowDays, strengthOf, wantedDates, wantedSlots, preferenceSlotName, weightOf } from './evaluate';
 import { candidatesFor, emptySlotMessage, weekendsWorked } from './explain';
 import { fairnessPlan, fairnessRows } from './fairness';
-import { dutyWindows, windowCosts } from './runs';
+import { dutyWindows, windowCosts, RECOVERY_RULES } from './runs';
 import { callsForSlotDate, staffingCountProblem } from './staffing';
 import type { Call, CandidateNote, EmptySlot, Id, RuleBreak, RuleId, Slot, ValidateInput, ValidationResult } from './types';
 
@@ -136,8 +136,10 @@ export function evaluateMonth(ctx: MonthContext, calls: Call[], options: Evaluat
         if (days > window) break;
         if (days === 0 || (!ctx.inMonth(a.date) && !ctx.inMonth(b.date))) continue;
         for (const cost of pairCosts(ctx, a, b)) add(cost.ruleId, cost.units, cost.message, [a, b], doctorId);
-        const recovery = nightRecoveryCost(ctx, a, b, own);
-        if (recovery) add(recovery.ruleId, recovery.units, recovery.message, [a, b], doctorId);
+        for (const id of RECOVERY_RULES) {
+          const recovery = runRecoveryCost(ctx, a, b, own, id);
+          if (recovery) add(recovery.ruleId, recovery.units, recovery.message, [a, b], doctorId);
+        }
       }
     }
   }

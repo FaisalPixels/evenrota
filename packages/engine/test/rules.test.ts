@@ -5,6 +5,7 @@
 import { describe, expect, it } from 'vitest';
 import { MonthContext } from '../src/context';
 import { checkDepartment } from '../src/check';
+import { buildModel } from '../src/model';
 import { validateRota, slotCandidates } from '../src/validate';
 import type { Call, ValidateInput } from '../src/types';
 import { pairCosts, pairWindowDays, nightRecoveryCost, callCosts, wantedSlots } from '../src/evaluate';
@@ -537,4 +538,59 @@ it('216b Slot overrides inherit their parent rules Off', () => {
   const result = check({ department: dept, calls: [call('a', '2026-04-01'), call('a', '2026-04-02')] });
   expect(of(result, 'callGap')).toEqual([]);
   expect(of(result, 'maxConsecutiveNights')).toEqual([]);
+});
+
+describe('222a optional recovery reach and tolerant absence', () => {
+  it('absence, removal and Off keep complete LP bytes and pair reach inert', () => {
+    const d = department({ doctors: juniors(1), slots: [slot('day', ['junior'], { hours: { weekday: { start: '07:00', hours: 11 } } })] });
+    for (const r of Object.values(d.rules)) if ('strength' in r) r.strength = 'off';
+    const ctx = () => new MonthContext({ department: d, month: '2026-03' });
+    const originalReach = pairWindowDays(ctx());
+    const original = JSON.stringify(buildModel(ctx(), [], new Set(['2026-03-01','2026-03-03'])).lm);
+    for (const id of ['maxConsecutiveLongShifts', 'maxConsecutiveDays'] as const) {
+      d.rules[id].restHoursAfter = 200;
+      expect(pairWindowDays(ctx())).toBe(originalReach);
+      expect(JSON.stringify(buildModel(ctx(), [], new Set(['2026-03-01','2026-03-03'])).lm)).toBe(original);
+      d.rules[id].strength = 'strict';
+      d.rules[id].max = 1; // R4: recovery can bind after the single-date run in this fixture.
+      expect(pairWindowDays(ctx())).toBeGreaterThanOrEqual(10);
+      expect(JSON.stringify(buildModel(ctx(), [], new Set(['2026-03-01','2026-03-03'])).lm)).not.toBe(original);
+      delete d.rules[id].restHoursAfter;
+      d.rules[id].max = 100; // cap cannot bind: isolate recovery removal.
+      expect(pairWindowDays(ctx())).toBe(originalReach);
+      expect(JSON.stringify(buildModel(ctx(), [], new Set(['2026-03-01','2026-03-03'])).lm)).toBe(original);
+      d.rules[id].strength = 'off';
+    }
+    delete (d.rules as Partial<typeof d.rules>).maxConsecutiveLongShifts;
+    delete (d.rules as Partial<typeof d.rules>).maxConsecutiveDays;
+    expect(pairWindowDays(ctx())).toBe(originalReach);
+    expect(JSON.stringify(buildModel(ctx(), [], new Set(['2026-03-01','2026-03-03'])).lm)).toBe(original);
+  });
+  it.each(['maxConsecutiveLongShifts', 'maxConsecutiveDays'] as const)('%s absent recovery remains LP-inert with full potential runs', id => {
+    const d = department({ doctors: juniors(1), slots: [slot('day', ['junior'], { hours: { weekday: { start: '07:00', hours: 11 } } })] });
+    for (const rule of Object.values(d.rules)) if ('strength' in rule) rule.strength = 'off';
+    d.rules[id].strength = 'strict';
+    const dates = new Set(Array.from({ length: d.rules[id].max }, (_, i) => `2026-03-${String(i + 1).padStart(2, '0')}`).concat(`2026-03-${String(d.rules[id].max + 2).padStart(2, '0')}`));
+    const model = () => JSON.stringify(buildModel(new MonthContext({ department: d, month: '2026-03' }), [], dates).lm);
+    // One hour cannot conflict in this 07:00 + 11 h fixture; only the cap rows remain.
+    d.rules[id].restHoursAfter = 1;
+    const capOnly = model();
+    delete d.rules[id].restHoursAfter;
+    expect(model()).toBe(capOnly);
+    d.rules[id].restHoursAfter = 48;
+    expect(model()).not.toBe(capOnly);
+  });
+  it.each(['maxConsecutiveLongShifts', 'maxConsecutiveDays'] as const)('%s accepts only whole recovery hours at least 1 when enabled', id => {
+    const d = department({ doctors: juniors(1), slots: [slot('day', ['junior'], { hours: { weekday: { start: '07:00', hours: 8 } } })] });
+    for (const value of [0, -1, 1.5, NaN, Infinity]) {
+      Object.assign(d.rules[id], { strength: 'strict', restHoursAfter: value });
+      expect(checkDepartment(d).some(s => s.includes('recovery hours'))).toBe(true);
+    }
+    d.rules[id].restHoursAfter = 48;
+    expect(checkDepartment(d)).toEqual([]);
+    delete d.rules[id].restHoursAfter;
+    expect(checkDepartment(d)).toEqual([]);
+    d.rules[id].strength = 'off'; d.rules[id].restHoursAfter = 0;
+    expect(checkDepartment(d)).toEqual([]);
+  });
 });

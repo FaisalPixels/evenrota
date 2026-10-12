@@ -101,6 +101,7 @@ export function checkDepartment(dept: Department): string[] {
   for (const id of ['maxConsecutiveNights', 'maxConsecutiveLongShifts', 'maxConsecutiveDays'] as const) {
     const rule = ruleSetting(dept.rules, id);
     if (rule.strength !== 'off' && (!Number.isInteger(rule.max) || rule.max < 1)) out.push(`${RULES[id].title}: maximum must be a whole number of at least 1.`);
+    if (id !== 'maxConsecutiveNights' && rule.strength !== 'off' && rule.restHoursAfter !== undefined && (!Number.isInteger(rule.restHoursAfter) || rule.restHoursAfter < 1)) out.push(`${RULES[id].title}: recovery hours must be a whole number of at least 1.`);
   }
   const nights = ruleSetting(dept.rules, 'maxConsecutiveNights');
   if (nights.strength !== 'off' && nights.restHoursAfter !== undefined && !(Number.isFinite(nights.restHoursAfter) && nights.restHoursAfter > 0)) out.push('Maximum consecutive nights: recovery hours must be more than zero.');
