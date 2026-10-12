@@ -705,3 +705,11 @@ Round-2 WIP budget checkpoint: source/PDF scope and all web/engine/mutation chec
 
 
 **Post-merge ruling closure (2026-10-12):** Z1 added the minimal cycle Rules rows in 2746eec. Z2 permits only metadata regeneration with parsed equality after removing the three cycle rules. Both historical scope blockers above are closed; the merge continuation re-proves every gate before completion.
+
+
+## 69. Plan 219a post-merge reference-input regeneration STOP (2026-10-12)
+
+- **Merged checkpoint:** user-authorised `git merge --no-ff phase-2` on `plan/219a-cycles-engine` only, target `14583a1`, merge `ce3112e`. Both cycle and recovery/home-factor semantics retained, root typecheck passes after the missing `existsSync` import fix under C2. Z1's Rules-row STOP is closed.
+- **Counterexample:** phase-2's `fixture-july.json`, `fixture-july-arabic.json` and `fixture-staffing.json` omit the eight 216a off-default rules. The normal reference generator emits those eight plus the three cycles. Eleven additions pass its unmodified `--check` but fail the user's required only-three-object parsed diff. Preserving the eight omissions yields parsed equality across 19 changed generated files (561 cycle objects), but the unmodified reference `--check` exits 1 and names exactly these three inputs. All four reference outputs still match their frozen bytes; all solve stages are optimal. Final check load 3.43, 11.21 s.
+- **Proposed narrow ruling:** explicitly permit the eight missing off-default rule objects in exactly these three reference inputs (24 additional objects), retaining three-object-only equality elsewhere. This follows 216 H / the older Z2 input exception but exceeds the new user instruction's explicit phase-2 diff boundary, so no permission is inferred. No assertion, schema, solver, reference or frozen engine fixture change is proposed.
+- **Checkpoint 9b2f151:** authorised generated cycle-only metadata and the detailed parsed proof/counterexample are committed. Setup check (2 files), backup check (16 files), targeted characterisation (25 tests), token/icon checks and both privacy scans pass. Full engine timezones/web/build/RTL, all eight frozen CLI variants and parity mutations are pending; prior report evidence is archived and not substituted. No push, other-branch merge, bare stash, simulator or test.sh work. **STATUS STOPPED.**
