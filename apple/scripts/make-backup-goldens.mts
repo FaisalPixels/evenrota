@@ -182,9 +182,9 @@ function v1Backup(): unknown {
   return { app: 'rota', schemaVersion: 1, exportedAt: '2025-12-31T23:59:59.999Z', state };
 }
 
-function v4Backup(): unknown {
-  const state = { ...sampleState(), schemaVersion: 4, newInV4: { anything: true } };
-  return { app: 'rota', schemaVersion: 4, exportedAt: '2027-06-01T12:00:00.000Z', state };
+function v5Backup(): unknown {
+  const state = { ...sampleState(), schemaVersion: 5, newInV4: { anything: true } };
+  return { app: 'rota', schemaVersion: 5, exportedAt: '2027-06-01T12:00:00.000Z', state };
 }
 
 const files = new Map<string, string>();
@@ -196,7 +196,7 @@ const originals = new Map<string, string>([
   ['unknown-fields', pretty({ app: 'rota', schemaVersion: 2, exportedAt: '2026-05-02T07:15:30.500Z', state: unknownFieldsState() })],
 ]);
 for (const [name, text] of originals) files.set(`backup-${name}.json`, text);
-files.set('backup-v4.json', pretty(v4Backup()));
+files.set('backup-v5.json', pretty(v5Backup()));
 const staffing = unknownFieldsState();
 staffing.schemaVersion = SCHEMA_VERSION;
 const team = staffing.departments[0]!;
@@ -209,6 +209,14 @@ team.months['2026-05']!.pinned = calls;
 team.months['2026-05']!.revisions = [{ number: 0, publishedAt: '2026-05-01T00:00:00.000Z', calls, changes: [] }];
 originals.set('v3-staffing', atFixedClock(EXPORTED_AT, () => serialiseBackup(staffing)));
 files.set('backup-v3-staffing.json', originals.get('v3-staffing')!);
+
+const shift = unknownFieldsState();
+shift.departments[0]!.department.rules.maxConsecutiveNights.strength = 'strict';
+shift.departments[0]!.department.rules.dayOffPer7.strength = 'soft';
+shift.departments[0]!.department.slots[0]!.callGapMinDays = 1;
+shift.departments[0]!.department.slots[0]!.maxConsecutiveNights = 2;
+originals.set('v4-rules', atFixedClock(EXPORTED_AT, () => serialiseBackup(shift)));
+files.set('backup-v4-rules.json', originals.get('v4-rules')!);
 
 // Plan 203's golden: a real publish backup from the browser (already copied by make-reference.mts).
 const goldens = new Map(originals);

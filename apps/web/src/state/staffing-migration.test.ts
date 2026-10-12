@@ -6,7 +6,7 @@ import { loadDocument, migrate } from './persistence';
 import { parseBackup, serialiseBackup } from './backup';
 import { SCHEMA_VERSION } from './types';
 
-function state(version = 3) {
+function state(version = 4) {
   const r = sampleDepartmentRecord({ newId: () => 'staffing' });
   r.department.slots[0]!.count = { weekday: 2, weekend: 3, holiday: 1 };
   const cell = { date: '2026-04-01' as const, slotId: r.department.slots[0]!.id };
@@ -15,13 +15,13 @@ function state(version = 3) {
   return { schemaVersion: version, departments: [r], activeDepartmentId: r.department.id, lastBackupAt: null };
 }
 describe('staffing schema', () => {
-  it('coordinates schema 3 and preserves all Calls, count overrides and unknown fields', () => {
-    expect(SCHEMA_VERSION).toBe(3);
+  it('coordinates schema 4 and preserves all Calls, count overrides and unknown fields', () => {
+    expect(SCHEMA_VERSION).toBe(4);
     const s = state();
     const d = s.departments[0]!.department as typeof s.departments[number]['department'] & { unknown: string };
     d.unknown = 'kept';
     expect(parseBackup(serialiseBackup(s))).toEqual(s);
-    for (const v of [1, 2, 3]) expect(migrate({ ...s, schemaVersion: v })).toEqual(s);
+    for (const v of [1, 2, 3, 4]) expect(migrate({ ...s, schemaVersion: v })).toEqual(s);
   });
   it('rejects malformed counts without writing or replacing them with one', async () => {
     const s = state();
@@ -33,8 +33,8 @@ describe('staffing schema', () => {
     await del('rota:state');
   });
   it('rejects invalid and future inner/outer versions', () => {
-    for (const v of [0, -1, 2.5, NaN, Infinity, 4]) expect(() => migrate({ ...state(), schemaVersion: v })).toThrow();
-    for (const [outer, inner] of [[4, 3], [3, 4], [0, 3], [3, -1]]) {
+    for (const v of [0, -1, 2.5, NaN, Infinity, 5]) expect(() => migrate({ ...state(), schemaVersion: v })).toThrow();
+    for (const [outer, inner] of [[5, 4], [4, 5], [0, 4], [4, -1]]) {
       expect(() => parseBackup(JSON.stringify({ app: 'rota', schemaVersion: outer, state: state(inner) }))).toThrow();
     }
   });
@@ -68,5 +68,5 @@ it('BASE schema-2 readers refuse new outer/inner backup/document without migrati
   expect(reached).toBe(false);
   expect(JSON.stringify(stored)).toBe(original);
   const apple = readFileSync('../../apple/Evenrota/Store/DocumentStore.swift', 'utf8');
-  expect(apple).toContain('static let schemaVersion = 3');
+  expect(apple).toContain('static let schemaVersion = 4');
 });

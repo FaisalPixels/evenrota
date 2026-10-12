@@ -8,7 +8,7 @@ import XCTest
 @testable import Evenrota
 
 final class BackupFileTests: XCTestCase {
-    static let goldens = ["v1", "v2-sample", "unknown-fields", "golden", "v3-staffing"]
+    static let goldens = ["v1", "v2-sample", "unknown-fields", "golden", "v3-staffing", "v4-rules"]
 
     /// The web's fixed export time for every backup-export-*.json golden.
     private func fixedExportedAt() throws -> String {
@@ -80,10 +80,10 @@ final class BackupFileTests: XCTestCase {
     /// A backup from a newer schema is refused, whether the outer or the inner version says so; nothing is migrated down.
     @MainActor func testImportRefusesANewerSchemaOuterOrInner() async throws {
         let engine = await SharedEngine.get()
-        let v4 = try Fixture.data("backup-v4.json")
+        let v4 = try Fixture.data("backup-v5.json")
         let v2 = try Fixture.data("backup-v2-sample.json")
-        let outerOnly = try JSONText.settingMember("schemaVersion", to: Data("4".utf8), in: v2)
-        let innerOnly = try JSONText.settingMember("state", to: try JSONText.settingMember("schemaVersion", to: Data("4".utf8), in: try XCTUnwrap(JSONText.member("state", of: v2))), in: v2)
+        let outerOnly = try JSONText.settingMember("schemaVersion", to: Data("5".utf8), in: v2)
+        let innerOnly = try JSONText.settingMember("state", to: try JSONText.settingMember("schemaVersion", to: Data("5".utf8), in: try XCTUnwrap(JSONText.member("state", of: v2))), in: v2)
         for (what, data) in [("v4 golden", v4), ("outer 4", outerOnly), ("inner 4", innerOnly)] {
             do {
                 _ = try await BackupFile.read(data, using: engine)

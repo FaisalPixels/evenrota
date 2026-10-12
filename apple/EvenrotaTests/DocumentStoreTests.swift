@@ -109,7 +109,7 @@ final class DocumentStoreTests: XCTestCase {
     @MainActor func testANewerSchemaIsRefusedAndNeverOverwritten() async throws {
         let folder = try StoreFolder.make()
         let store = DocumentStore(directory: folder)
-        let backup = try Fixture.data("backup-v4.json")
+        let backup = try Fixture.data("backup-v5.json")
         let future = try XCTUnwrap(try JSONText.settingMember("saveVersion", to: Data("5".utf8), in: XCTUnwrap(JSONText.member("state", of: backup))))
         try future.write(to: store.fileURL)
         do {

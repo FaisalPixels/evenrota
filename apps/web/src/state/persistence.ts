@@ -182,6 +182,41 @@ function repairPendingKinds(r: DepartmentRecord): DepartmentRecord {
   return changed ? { ...r, months } : r;
 }
 
+/** Schema 3→4 is validation-only: absent fields remain absent and unknown fields survive. */
+function migrate3To4(raw: Record<string, unknown>): Record<string, unknown> {
+  validateShiftFields(raw);
+  return { ...raw, schemaVersion: 4 };
+}
+
+function validateShiftFields(raw: Record<string, unknown>): void {
+  const positive = (value: unknown) => typeof value === 'number' && Number.isFinite(value) && value > 0;
+  const cap = (value: unknown) => positive(value) && Number.isSafeInteger(value);
+  const keys = ['maxConsecutiveNights', 'maxConsecutiveLongShifts', 'maxConsecutiveDays', 'noQuickReturn', 'postCallOff', 'rollingHours', 'dayOffPer7', 'maxShiftLength'] as const;
+  for (const record of raw.departments as unknown[]) {
+    if (!isRecord(record) || !isRecord(record.department)) throw new Error('Not a Rota department record: missing "department".');
+    const dept = record.department;
+    if (!isRecord(dept.rules) || !Array.isArray(dept.slots)) throw new Error('Invalid department rules or Slots.');
+    for (const key of keys) {
+      if (!(key in dept.rules)) continue;
+      const r = dept.rules[key];
+      let valid = isRecord(r) && ['hard', 'strict', 'soft', 'off'].includes(String(r.strength)) && typeof r.weight === 'number' && Number.isFinite(r.weight) && r.weight >= 0 && (r.source === undefined || typeof r.source === 'string');
+      if (isRecord(r)) {
+        if (key.startsWith('maxConsecutive')) valid &&= cap(r.max);
+        if (key === 'maxConsecutiveNights' && 'restHoursAfter' in r) valid &&= positive(r.restHoursAfter);
+        if (key === 'maxConsecutiveLongShifts') valid &&= positive(r.longShiftHours);
+        if (key === 'noQuickReturn') valid &&= positive(r.hours);
+        if (key === 'rollingHours') valid &&= positive(r.max) && cap(r.windowHours) && (r.windowHours as number) >= 24 && (r.windowHours as number) % 24 === 0;
+        if (key === 'dayOffPer7') valid &&= r.mode === 'each-7' || r.mode === 'average-28';
+      }
+      if (!valid) throw new Error(`Invalid shift rule: ${key}.`);
+    }
+    for (const slot of dept.slots) {
+      if (!isRecord(slot)) throw new Error('Invalid Slot.');
+      for (const key of ['callGapMinDays', 'maxConsecutiveNights']) if (key in slot && !cap(slot[key])) throw new Error(`Invalid Slot override: ${key}.`);
+    }
+  }
+}
+
 /**
  * Validates that `raw` is at least the outline of an AppState document
  * (an object with a `schemaVersion` and a `departments` array), then fills
@@ -194,9 +229,14 @@ export function migrate(raw: unknown): AppState {
   }
   if (!Number.isSafeInteger(raw.schemaVersion) || raw.schemaVersion < 1) throw new Error('Invalid schema version.');
   if (raw.schemaVersion > SCHEMA_VERSION) throw new StateVersionError(raw.schemaVersion);
+  // Existing v1/v2 repairs are unchanged; 215's schema-3 counts still validate below.
+  let versioned = raw;
+  if ((versioned.schemaVersion as number) < 3) versioned = { ...versioned, schemaVersion: 3 };
+  if (versioned.schemaVersion === 3) versioned = migrate3To4(versioned);
+  else validateShiftFields(versioned);
   return {
     schemaVersion: SCHEMA_VERSION,
-    departments: raw.departments.map(migrateDepartmentRecord),
+    departments: (versioned.departments as unknown[]).map(migrateDepartmentRecord),
     activeDepartmentId: typeof raw.activeDepartmentId === 'string' ? raw.activeDepartmentId : null,
     lastBackupAt: typeof raw.lastBackupAt === 'string' ? raw.lastBackupAt : null,
   };
