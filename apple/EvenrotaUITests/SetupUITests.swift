@@ -349,18 +349,43 @@ final class SetupUITests: XCTestCase {
     /// Taps a menu picker and chooses the option with this label. A tap that
     /// lands while the view re-renders (a commit just changed the state)
     /// opens nothing, so the tap is repeated once before failing.
-    @MainActor func chooseMenuOption(pickerId: String, option label: String, in app: XCUIApplication) throws {
+    @MainActor func chooseMenuOption(pickerId: String, option label: String, in app: XCUIApplication,
+                                    scrollAnchor: String? = nil) throws {
         let picker = app.buttons[pickerId]
         XCTAssertTrue(picker.waitForExistence(timeout: 5), "the \(pickerId) picker")
-        var option = app.buttons[label].firstMatch
+        func requestedOption() -> XCUIElement {
+            if scrollAnchor != nil {
+                return app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", label)).firstMatch
+            }
+            return app.buttons[label].firstMatch
+        }
+        var option = requestedOption()
         for _ in 0..<2 {
             scrollClearForTap(picker, in: app)
             picker.tap()
             if option.waitForExistence(timeout: 5) { break }
+            if let scrollAnchor,
+               let anchor = app.descendants(matching: .any)
+                .matching(NSPredicate(format: "label BEGINSWITH %@", scrollAnchor))
+                .allElementsBoundByIndex.first(where: { $0.isHittable }) {
+                // At AX5 the SE's native menu shows only its first options.
+                // Scroll inside the open popup, not the underlying screen.
+                let window = app.windows.firstMatch.frame
+                let frame = anchor.frame.intersection(window)
+                let origin = app.coordinate(withNormalizedOffset: .zero)
+                let startY = min(frame.midY, window.maxY - 96)
+                let start = origin.withOffset(CGVector(dx: frame.midX, dy: startY))
+                let end = origin.withOffset(CGVector(dx: frame.midX, dy: max(window.minY + 88, startY - 210)))
+                for _ in 0..<6 where !option.exists || !option.isHittable {
+                    start.press(forDuration: 0.1, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.1)
+                    option = requestedOption()
+                }
+                break
+            }
             print("MENU-RETRY \(pickerId) for \(label): the menu did not open")
             print("MENU-STATE enabled=\(picker.isEnabled) frame=\(picker.frame)")
-            attachScreen(app, "menu-missing-\(pickerId)")
-            option = app.buttons[label].firstMatch
+            attachScreen(app, "menu-missing-\(pickerId.replacingOccurrences(of: ".", with: "-"))")
+            option = requestedOption()
         }
         if !option.exists {
             print("MENU-TREE \(app.debugDescription.prefix(3000))")
@@ -736,7 +761,7 @@ final class SetupUITests: XCTestCase {
                 XCTAssertFalse(tabBar.frame.intersects(action.frame), "both actions clear the tab bar")
             }
         }
-        try chooseMenuOption(pickerId: "setup.slots.template", option: "Night Float (Sun–Thu)", in: app)
+        try chooseMenuOption(pickerId: "setup.slots.template", option: "Night Float (Sun–Thu)", in: app, scrollAnchor: "Consultant")
         XCTAssertTrue(app.staticTexts["Night Float"].waitForExistence(timeout: 20), "the AX5 template action works")
         tapVisible(add, in: app)
         XCTAssertTrue(app.otherElements["setup.slot.form"].waitForExistence(timeout: 10))
