@@ -723,6 +723,14 @@ final class SetupUITests: XCTestCase {
             XCTAssertLessThanOrEqual(action.frame.maxX, window.maxX)
         }
         XCTAssertFalse(template.frame.intersects(add.frame), "the Slots actions stay separate")
+        scrollClearForTap(template, in: app)
+        for action in [template, add] {
+            XCTAssertTrue(action.isHittable, "both Slots actions are hittable at AX5")
+            let tabBar = app.tabBars.firstMatch
+            if tabBar.exists {
+                XCTAssertFalse(tabBar.frame.intersects(action.frame), "both actions clear the tab bar")
+            }
+        }
         attachScreen(app, "setup-slots-actions-dark-AX5")
         try chooseMenuOption(pickerId: "setup.slots.template", option: "Night Float (Sun–Thu)", in: app)
         XCTAssertTrue(app.staticTexts["Night Float"].waitForExistence(timeout: 20), "the AX5 template action works")
