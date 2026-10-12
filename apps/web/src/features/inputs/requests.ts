@@ -69,8 +69,17 @@ export function newlyUnfillableSlots(
   const out: UnfillableSlot[] = [];
   for (const slot of proposed.empty) {
     if (slot.date !== date) continue;
-    if (!hadCover(baseline.empty, date, slot.slotId)) continue;
-    if (slot.candidates.some((c) => c.status !== 'blocked')) continue;
+    if ((slot.required ?? 1) > 1) {
+      const before = baseline.empty.find(s => s.date === date && s.slotId === slot.slotId);
+      if (!before) continue;
+      const capacity = (s: EmptySlot) => new Set(s.candidates.filter(c => c.status !== 'blocked').map(c => c.doctorId)).size;
+      const priorMissing = Math.max(0, (before.required ?? 1) - capacity(before));
+      const nextMissing = Math.max(0, (slot.required ?? 1) - capacity(slot));
+      if (nextMissing <= priorMissing) continue;
+    } else {
+      if (!hadCover(baseline.empty, date, slot.slotId)) continue;
+      if (slot.candidates.some((c) => c.status !== 'blocked')) continue;
+    }
     out.push({ slotId: slot.slotId, date, message: slot.message, reasons: slot.candidates.flatMap((c) => c.reasons) });
   }
   return out;

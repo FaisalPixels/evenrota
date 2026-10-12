@@ -70,7 +70,7 @@ export function BreaksPanel({ validation, onSelect }: BreaksPanelProps) {
       )}
       {empty.length > 0 && (
         <div className="flex flex-col gap-0.5">
-          <h4 className="text-[11px] font-semibold tracking-wide text-muted uppercase">{t('rota.breaks.group.empty')}</h4>
+          <h4 className="text-[11px] font-semibold tracking-wide text-muted uppercase">{empty.some(e => e.required !== undefined) ? t('staffing.missing', { places: empty.reduce((n, e) => n + (e.missing ?? 1), 0), cells: empty.length }) : t('rota.breaks.group.empty')}</h4>
           {empty.map(emptyButton)}
         </div>
       )}

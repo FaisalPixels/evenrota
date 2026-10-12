@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import type { Call, CandidateNote, FairnessRow, ISODate, RuleBreak, ValidationResult, WhatWouldItTake } from '@rota/engine';
-import { formatDate } from '@rota/engine';
+import type { Call, CandidateNote, FairnessRow, RuleBreak, ValidationResult, WhatWouldItTake } from '@rota/engine';
+import { formatDate, callsForSlotDate, slotStaffingCount } from '@rota/engine';
 import { t } from '../../i18n';
 import { Badge, Button, Card } from '../../ui';
 import { getEngine } from '../../engine/client';
@@ -8,12 +8,8 @@ import { monthInput } from '../../state/selectors';
 import type { DepartmentRecord } from '../../state/types';
 import { SwapDialog } from '../publish/SwapDialog';
 import type { RotaMonthState } from './useRotaMonth';
+import { editCall, CallEditError } from './ops';
 import type { SelectedCell } from './RotaGrid';
-
-/** A break concerns a cell when it touches its date and Slot, and is about its holder (or about nobody in particular). */
-function breaksConcerning(breaks: RuleBreak[], date: ISODate, slotId: string, holder: string | undefined): RuleBreak[] {
-  return breaks.filter((b) => b.dates.includes(date) && b.slotIds.includes(slotId) && (!b.doctorId || b.doctorId === holder));
-}
 
 function breakKey(b: RuleBreak): string {
   return [b.ruleId, b.strength, b.cost, b.doctorId ?? '', b.dates.join(','), b.slotIds.join(','), b.message].join('|');
@@ -92,11 +88,17 @@ export function SlotPanel({ record, month, rota, selected, onClose }: SlotPanelP
   const slot = dept.slots.find((s) => s.id === selected.slotId);
   const date = selected.date;
 
-  const holder = calls.find((c) => c.date === date && c.slotId === selected.slotId);
-  const doctor = holder ? dept.doctors.find((d) => d.id === holder.doctorId) : undefined;
-  const isPinned = !!holder && rota.pinned.some((p) => p.date === date && p.slotId === selected.slotId);
-  const cellBreaks = breaksConcerning(validation?.breaks ?? [], date, selected.slotId, holder?.doctorId);
-  const emptyNote = validation?.empty.find((e) => e.date === date && e.slotId === selected.slotId);
+  const holders = callsForSlotDate(calls, date, selected.slotId);
+  const required = slot ? slotStaffingCount(slot, date, dept.weekendDays, dept.holidays.some(h => h.from <= date && date <= h.to)) : 0;
+  const team = required > 1 || holders.length > 1;
+  // Undefined means no team source selected; empty string means Add doctor.
+  const [sourceChoice, setSourceChoice] = useState<string | undefined>(undefined);
+  const holder = team ? holders.find(c => c.doctorId === sourceChoice) : holders[0];
+  const doctor = holder ? dept.doctors.find(d => d.id === holder.doctorId) : undefined;
+  const isPinned = !!holder && rota.pinned.some(p => p.date === date && p.slotId === selected.slotId && p.doctorId === holder.doctorId);
+  const cellBreaks = (validation?.breaks ?? []).filter(b => b.dates.includes(date) && b.slotIds.includes(selected.slotId));
+  const emptyNote = validation?.empty.find(e => e.date === date && e.slotId === selected.slotId);
+  const canChoose = !team || !!holder || sourceChoice === '' && holders.length < required;
 
   const [candidates, setCandidates] = useState<CandidateNote[] | null>(null);
   const [candidatesError, setCandidatesError] = useState(false);
@@ -120,13 +122,17 @@ export function SlotPanel({ record, month, rota, selected, onClose }: SlotPanelP
   // checked Calls with it before committing, and commits through its
   // functions, never through the click-time closure (review finding 11).
   const latest = useRef(rota);
+  const latestRecord = useRef(record);
+  const whatChecked = useRef<{ calls: Call[]; input: string } | null>(null);
   useLayoutEffect(() => {
     latest.current = rota;
+    latestRecord.current = record;
   });
 
   // A new cell (or month) starts with a clean slate.
   useEffect(() => {
     requestEpoch.current++;
+    setSourceChoice(undefined);
     setCandidates(null);
     setCandidatesError(false);
     setWhatItTakes(null);
@@ -144,7 +150,8 @@ export function SlotPanel({ record, month, rota, selected, onClose }: SlotPanelP
   // Candidates for the current cell and current Draft; the latest answer wins.
   useEffect(() => {
     if (!slot) return;
-    const epoch = requestEpoch.current;
+    const epoch = ++requestEpoch.current;
+    setCandidates(null);
     setCandidatesError(false);
     getEngine()
       .candidates({ ...monthInput(record, month), calls: rota.calls }, date, selected.slotId)
@@ -164,11 +171,12 @@ export function SlotPanel({ record, month, rota, selected, onClose }: SlotPanelP
 
   // The "before" half of the guard is the full validation of the current Draft,
   // cached against exactly this Draft and discarded when it changes.
-  const beforeCache = useRef<{ draft: Call[]; result: ValidationResult } | null>(null);
+  const beforeCache = useRef<{ input: string; draft: Call[]; result: ValidationResult } | null>(null);
   async function beforeValidation(): Promise<ValidationResult> {
-    if (beforeCache.current?.draft === rota.calls) return beforeCache.current.result;
+    const input = JSON.stringify(monthInput(record, month));
+    if (beforeCache.current?.draft === rota.calls && beforeCache.current.input === input) return beforeCache.current.result;
     const result = await getEngine().validate({ ...monthInput(record, month), calls: rota.calls });
-    beforeCache.current = { draft: rota.calls, result };
+    beforeCache.current = { draft: rota.calls, input, result };
     return result;
   }
 
@@ -184,6 +192,7 @@ export function SlotPanel({ record, month, rota, selected, onClose }: SlotPanelP
    */
   async function guardedApply(proposed: Call[], commit: (current: RotaMonthState) => void): Promise<boolean> {
     const checked = rota.calls;
+    const checkedInput = JSON.stringify(monthInput(record, month));
     setBusy(true);
     try {
       const [before, after] = await Promise.all([
@@ -199,7 +208,7 @@ export function SlotPanel({ record, month, rota, selected, onClose }: SlotPanelP
         return false;
       }
       const current = latest.current;
-      if (!sameCalls(checked, current.calls)) {
+      if (!sameCalls(checked, current.calls) || JSON.stringify(monthInput(latestRecord.current, month)) !== checkedInput) {
         setGuard({ kind: 'aborted', messages: [t('rota.panel.staleDraft')], draft: current.calls });
         return false;
       }
@@ -219,23 +228,39 @@ export function SlotPanel({ record, month, rota, selected, onClose }: SlotPanelP
   }
 
   async function chooseCandidate(note: CandidateNote): Promise<void> {
-    const proposed = [...rota.calls.filter((c) => !(c.date === date && c.slotId === selected.slotId)), { doctorId: note.doctorId, date, slotId: selected.slotId }];
-    await guardedApply(proposed, (current) => {
-      current.assign(date, selected.slotId, note.doctorId);
-      // Find cover records how the cell came to change: the next Revision's
-      // change for this cell is a Cover, until a later direct edit supersedes it.
-      if (coverMode) current.markCover(date, selected.slotId);
+    let proposed: Call[];
+    const mode = team && !holder ? 'add' : 'replace';
+    if (!canChoose) return;
+    try {
+      proposed = editCall({ ...rota.monthRecord, draft: rota.calls }, { date, slotId: selected.slotId, doctorId: holder?.doctorId }, note.doctorId, required, mode).draft;
+    } catch (error) {
+      const code = error instanceof CallEditError ? error.code : 'missing';
+      setGuard({ kind: 'aborted', messages: [t(code === 'capacity' ? 'staffing.capacity' : code === 'duplicate' ? 'staffing.duplicate' : code === 'ambiguous' ? 'staffing.ambiguous' : 'staffing.missingSource')], draft: rota.calls });
+      return;
+    }
+    await guardedApply(proposed, current => {
+      if (team) current.assign(date, selected.slotId, note.doctorId, holder?.doctorId, mode === 'add' ? 'add' : undefined);
+      else current.assign(date, selected.slotId, note.doctorId);
+      if (coverMode) {
+        if (team) current.markCover(date, selected.slotId, holder?.doctorId, note.doctorId);
+        else current.markCover(date, selected.slotId);
+      }
     });
   }
 
   async function applyWhatItTakes(): Promise<void> {
     if (!whatItTakes?.calls) return;
+    if (!whatChecked.current || !sameCalls(whatChecked.current.calls, rota.calls) || whatChecked.current.input !== JSON.stringify(monthInput(record, month))) {
+      setGuard({ kind: 'aborted', messages: [t('rota.panel.staleDraft')], draft: rota.calls });
+      return;
+    }
     const calls = whatItTakes.calls;
     await guardedApply(calls, (current) => current.applyCalls(calls));
   }
 
   async function askWhatItTakes(): Promise<void> {
     const epoch = ++requestEpoch.current;
+    whatChecked.current = { calls: rota.calls, input: JSON.stringify(monthInput(record, month)) };
     setWhatItTakes(null);
     setWhatItTakesError(false);
     setGuard(null);
@@ -275,40 +300,31 @@ export function SlotPanel({ record, month, rota, selected, onClose }: SlotPanelP
 
       <div className="flex flex-col gap-1">
         <h4 className="text-xs font-semibold text-muted">{t('rota.panel.holder')}</h4>
-        {holder ? (
-          <p>
-            {doctor?.name ?? holder.doctorId} {isPinned && <Badge variant="muted">{t('rota.cell.pinned')}</Badge>}
-          </p>
-        ) : (
-          <p className="text-muted">{t('rota.panel.empty')}</p>
-        )}
-        {!published && (
-          <div className="flex flex-wrap gap-2">
-            {holder && (
-              <Button variant="secondary" onClick={() => rota.togglePin(date, selected.slotId)} disabled={locked}>
-                {isPinned ? t('rota.panel.unpin') : t('rota.panel.pin')}
-              </Button>
-            )}
-            {holder && (
-              <Button variant="secondary" onClick={() => rota.assign(date, selected.slotId, null)} disabled={locked}>
-                {t('rota.panel.clear')}
-              </Button>
-            )}
-          </div>
-        )}
-        {published && rota.editing && holder && (
-          <div className="flex flex-wrap gap-2">
-            <Button variant="secondary" onClick={() => rota.togglePin(date, selected.slotId)} disabled={locked}>
-              {isPinned ? t('rota.panel.unpin') : t('rota.panel.pin')}
-            </Button>
-            <Button variant="secondary" onClick={() => rota.assign(date, selected.slotId, null)} disabled={locked}>
-              {t('rota.panel.clear')}
-            </Button>
-            <Button variant="secondary" onClick={() => setSwapOpen(true)} disabled={locked} data-testid="swap-open">
-              {t('publish.swap.title')}
-            </Button>
-          </div>
-        )}
+        {team ? <div className="flex flex-col gap-3">
+          {holders.map(call => {
+            const pinned = rota.pinned.some(p => p.date === date && p.slotId === selected.slotId && p.doctorId === call.doctorId);
+            const name = dept.doctors.find(d => d.id === call.doctorId)?.name ?? call.doctorId;
+            return <div key={call.doctorId} className="flex flex-col gap-2">
+              <p className="font-medium whitespace-normal break-words">{name}{pinned ? `, ${t('rota.cell.pinned')}` : ''}</p>
+              {rota.editing && <div className="flex flex-wrap gap-2">
+                <Button variant="ghost" disabled={locked} onClick={() => rota.togglePin(date, selected.slotId, call.doctorId)} aria-label={`${pinned ? t('rota.panel.unpin') : t('rota.panel.pin')} ${name}`}>{pinned ? t('rota.panel.unpin') : t('rota.panel.pin')}</Button>
+                <Button variant="ghost" disabled={locked} onClick={() => rota.assign(date, selected.slotId, null, call.doctorId)} aria-label={`${t('staffing.remove')} ${name}`}>{t('staffing.remove')}</Button>
+                <Button variant="ghost" disabled={locked} onClick={() => setSourceChoice(call.doctorId)} aria-pressed={sourceChoice === call.doctorId} aria-label={`${coverMode ? t('publish.cover.title') : t('staffing.replace')} ${name}`}>{coverMode ? t('publish.cover.title') : t('staffing.replace')}</Button>
+                {coverMode && <Button variant="ghost" disabled={locked} onClick={() => { setSourceChoice(call.doctorId); setSwapOpen(true); }} aria-label={`${t('publish.swap.title')} ${name}`}>{t('publish.swap.title')}</Button>}
+              </div>}
+            </div>;
+          })}
+          {rota.editing && <Button variant="ghost" disabled={locked || holders.length >= required} onClick={() => setSourceChoice('')} aria-pressed={sourceChoice === ''}>{t('staffing.add')}</Button>}
+          {holders.length >= required && <p className="text-xs text-muted">{t('staffing.capacity')}</p>}
+          {holders.length < required && <p>{t('staffing.partial', { assigned: holders.length, required, missing: required - holders.length })}</p>}
+        </div> : <>
+          {holder ? <p>{doctor?.name ?? holder.doctorId} {isPinned && <Badge variant="muted">{t('rota.cell.pinned')}</Badge>}</p> : <p className="text-muted">{t('rota.panel.empty')}</p>}
+          {rota.editing && holder && <div className="flex flex-wrap gap-2">
+            <Button variant="secondary" onClick={() => rota.togglePin(date, selected.slotId)} disabled={locked}>{isPinned ? t('rota.panel.unpin') : t('rota.panel.pin')}</Button>
+            <Button variant="secondary" onClick={() => rota.assign(date, selected.slotId, null)} disabled={locked}>{t('rota.panel.clear')}</Button>
+            {coverMode && <Button variant="secondary" onClick={() => setSwapOpen(true)} disabled={locked} data-testid="swap-open">{t('publish.swap.title')}</Button>}
+          </div>}
+        </>}
       </div>
 
       <div className="flex flex-col gap-1">
@@ -361,7 +377,7 @@ export function SlotPanel({ record, month, rota, selected, onClose }: SlotPanelP
                   <Button
                     key={n.doctorId}
                     variant={status === 'free' ? 'primary' : 'secondary'}
-                    disabled={!enabled || locked}
+                    disabled={!enabled || locked || !canChoose}
                     onClick={() => void chooseCandidate(n)}
                     aria-label={`${n.doctorName}, ${label}${n.reasons.length > 0 ? `: ${n.reasons.join('; ')}` : ''}`}
                     className="w-full flex-col !items-start gap-0.5"
@@ -376,7 +392,7 @@ export function SlotPanel({ record, month, rota, selected, onClose }: SlotPanelP
         </div>
       )}
 
-      {!published && !holder && (
+      {!published && holders.length < required && (
         <div className="flex flex-col gap-1">
           <h4 className="text-xs font-semibold text-muted">{t('rota.panel.whatWouldItTakeTitle')}</h4>
           {emptyNote && <p className="text-muted">{emptyNote.message}</p>}

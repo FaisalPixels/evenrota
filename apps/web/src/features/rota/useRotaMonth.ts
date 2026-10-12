@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Call, GenerateResult, ISODate, MonthKey, MonthInput, ValidationResult } from '@rota/engine';
+import { callsForSlotDate, slotStaffingCount } from '@rota/engine';
+import { editCall, toggleCallPin, applyDraftCalls, callKey, sourceCall, transitionKey, type CellIdentity } from './ops';
 import { getEngine } from '../../engine/client';
 import { t } from '../../i18n';
 import { cancelGenerate, generationKey, inputFingerprint, isGenerating, noticeText, runGenerate, showMonth, useGenerationJobs } from './generationJobs';
@@ -17,6 +19,7 @@ const VALIDATION_DEBOUNCE_MS = 150;
 interface Snapshot {
   draft: Call[];
   pinned: Call[];
+  kinds: Map<string, ChangeKind>;
 }
 
 /** The Rota editor's working state and actions for one month. */
@@ -41,8 +44,8 @@ export interface RotaMonthState {
   generate(opts?: { from?: ISODate; seed?: number }): Promise<void>;
   cancel(): void;
   /** Sets the cell's Call and pins it; `null` clears the Call and its Pin. */
-  assign(date: ISODate, slotId: string, doctorId: string | null): void;
-  togglePin(date: ISODate, slotId: string): void;
+  assign(date: ISODate, slotId: string, doctorId: string | null, replaceDoctorId?: string, mode?: 'add'): void;
+  togglePin(date: ISODate, slotId: string, doctorId?: string): void;
   /** Replaces the whole Draft, keeping only Pins still present (the "Apply this" action). */
   applyCalls(calls: Call[]): void;
   undo(): void;
@@ -60,9 +63,9 @@ export interface RotaMonthState {
    */
   kindOverrides: Map<string, ChangeKind>;
   /** Applies a previewed Swap: the resulting Calls, with both swapped cells' Pins replaced and marked 'swap'. One undo snapshot. */
-  commitSwap(calls: Call[], cells: { date: ISODate; slotId: string }[]): void;
+  commitSwap(calls: Call[], cells: CellIdentity[]): void;
   /** Marks a cell as changed by Find cover, and persists the kind (plan 206y step 13). */
-  markCover(date: ISODate, slotId: string): void;
+  markCover(date: ISODate, slotId: string, from?: string, to?: string): void;
 }
 
 function newSeed(): number {
@@ -178,7 +181,7 @@ export function useRotaMonth(month: MonthKey): RotaMonthState {
 
   function pushUndo(): Snapshot {
     const stack = undoStack.current;
-    const snapshot = { draft: monthRecord.draft, pinned: monthRecord.pinned };
+    const snapshot = { draft: monthRecord.draft, pinned: monthRecord.pinned, kinds: new Map(kindOverrides.current) };
     stack.push(snapshot);
     if (stack.length > UNDO_LIMIT) stack.shift();
     setUndoDepth(stack.length);
@@ -257,7 +260,8 @@ export function useRotaMonth(month: MonthKey): RotaMonthState {
     // The generated Calls replace the Draft from the boundary (or the whole
     // month) onward, so any session change kinds there are stale.
     for (const cell of [...kindOverrides.current.keys()]) {
-      if (!opts?.from || cell >= `${opts.from}|`) kindOverrides.current.delete(cell);
+      const date = cell.startsWith('[') ? (JSON.parse(cell) as string[])[0]! : cell.split('|')[0]!;
+      if (!opts?.from || date >= opts.from) kindOverrides.current.delete(cell);
     }
     persistMonth(withKinds);
     setValidation(result);
@@ -268,68 +272,77 @@ export function useRotaMonth(month: MonthKey): RotaMonthState {
   }
 
   /** Sets the cell's Call and pins it; `null` clears the Call and its Pin. */
-  function assign(date: ISODate, slotId: string, doctorId: string | null): void {
-    assertMutable();
-    // A direct edit supersedes how the cell was changed before (a stale Swap
-    // or Cover kind no longer describes it).
+  function requiredOn(date: ISODate, slotId: string): number {
+    const currentRecord = useAppStore.getState().state.departments.find(r => r.department.id === recordId);
+    const dept = currentRecord?.department;
+    const slot = dept?.slots.find(s => s.id === slotId);
+    return dept && slot ? slotStaffingCount(slot, date, dept.weekendDays, dept.holidays.some(h => h.from <= date && date <= h.to)) : 0;
+  }
+
+  function clearKinds(date: ISODate, slotId: string, source?: string, to?: string): void {
     kindOverrides.current.delete(`${date}|${slotId}`);
-    pushUndo();
-    persistMonth((m) =>
-      withKinds({
-        ...m,
-        draft: doctorId
-          ? [...m.draft.filter((c) => !(c.date === date && c.slotId === slotId)), { doctorId, date, slotId }]
-          : m.draft.filter((c) => !(c.date === date && c.slotId === slotId)),
-        pinned: doctorId
-          ? [...m.pinned.filter((c) => !(c.date === date && c.slotId === slotId)), { doctorId, date, slotId }]
-          : m.pinned.filter((c) => !(c.date === date && c.slotId === slotId)),
-      }),
-    );
+    for (const key of [...kindOverrides.current.keys()]) {
+      if (!key.startsWith('[')) continue;
+      const [d, s, from, next] = JSON.parse(key) as (string | null)[];
+      if (d === date && s === slotId && (from === source || next === source || from === to || next === to)) kindOverrides.current.delete(key);
+    }
   }
 
-  /** Pins or unpins the Call in the cell. An empty cell has nothing to pin. */
-  function togglePin(date: ISODate, slotId: string): void {
+  function assign(date: ISODate, slotId: string, doctorId: string | null, replaceDoctorId?: string, mode?: 'add'): void {
     assertMutable();
-    const existing = monthRecord.draft.find((c) => c.date === date && c.slotId === slotId);
-    if (!existing) return;
-    const wasPinned = monthRecord.pinned.some((c) => c.date === date && c.slotId === slotId);
+    const current = useAppStore.getState().state.departments.find(r => r.department.id === recordId)?.months[month] ?? monthRecord;
+    const next = editCall(current, { date, slotId, doctorId: replaceDoctorId }, doctorId, requiredOn(date, slotId), mode);
     pushUndo();
-    persistMonth((m) => ({
-      ...m,
-      pinned: wasPinned ? m.pinned.filter((c) => !(c.date === date && c.slotId === slotId)) : [...m.pinned, existing],
-    }));
+    const source = mode === 'add' ? undefined : sourceCall(current.draft, { date, slotId, doctorId: replaceDoctorId });
+    clearKinds(date, slotId, source?.doctorId, doctorId ?? undefined);
+    persistMonth(() => withKinds(next));
   }
 
-  /** Replaces the whole Draft (from "What would it take?" → "Apply this"), keeping only Pins still present in `calls`. */
+  function togglePin(date: ISODate, slotId: string, doctorId?: string): void {
+    assertMutable();
+    const next = toggleCallPin(monthRecord, { date, slotId, doctorId });
+    if (next === monthRecord) return;
+    pushUndo();
+    persistMonth(() => next);
+  }
+
   function applyCalls(calls: Call[]): void {
     assertMutable();
-    // The whole Draft is replaced, so no session change kind describes it any more.
+    pushUndo();
     kindOverrides.current = new Map();
-    pushUndo();
-    const present = new Set(calls.map((c) => `${c.date}|${c.slotId}`));
-    persistMonth((m) => withKinds({ ...m, draft: calls, pinned: m.pinned.filter((p) => present.has(`${p.date}|${p.slotId}`)) }));
+    persistMonth(m => withKinds(applyDraftCalls(m, calls)));
   }
 
-  /** Applies a previewed Swap atomically: one undo snapshot, both cells' Pins replaced by the resulting Calls, both marked 'swap'. */
-  function commitSwap(calls: Call[], cells: { date: ISODate; slotId: string }[]): void {
+  function commitSwap(calls: Call[], cells: CellIdentity[]): void {
     assertMutable();
+    if (cells.length !== 2 || cells[0]!.date === cells[1]!.date && cells[0]!.slotId === cells[1]!.slotId) return;
+    // Preserve the public count-one preview wrapper and its existing ordering.
+    if (cells.every(c => c.doctorId === undefined && requiredOn(c.date, c.slotId) <= 1 && callsForSlotDate(monthRecord.draft, c.date, c.slotId).length <= 1)) {
+      pushUndo();
+      const keys = new Set(cells.map(c => `${c.date}|${c.slotId}`));
+      const pins = cells.flatMap(c => callsForSlotDate(calls, c.date, c.slotId));
+      for (const c of cells) kindOverrides.current.set(`${c.date}|${c.slotId}`, 'swap');
+      persistMonth(m => withKinds({ ...m, draft: calls, pinned: [...m.pinned.filter(p => !keys.has(`${p.date}|${p.slotId}`)), ...pins] }));
+      return;
+    }
+    const sources = cells.map(c => sourceCall(monthRecord.draft, c));
+    if (sources.some(c => !c)) return;
+    const changed = sources.map((c, i) => ({ ...c!, doctorId: sources[1 - i]!.doctorId }));
+    const sourceKeys = new Set(sources.map(c => callKey(c!)));
     pushUndo();
-    const swappedKeys = new Set(cells.map((c) => `${c.date}|${c.slotId}`));
-    const newPins = cells.map((c) => calls.find((call) => call.date === c.date && call.slotId === c.slotId)).filter((c) => c !== undefined);
-    for (const cell of cells) kindOverrides.current.set(`${cell.date}|${cell.slotId}`, 'swap');
-    persistMonth((m) =>
-      withKinds({
-        ...m,
-        draft: calls,
-        pinned: [...m.pinned.filter((p) => !swappedKeys.has(`${p.date}|${p.slotId}`)), ...newPins],
-      }),
-    );
+    sources.forEach((source, i) => {
+      const next = changed[i]!;
+      clearKinds(source!.date, source!.slotId, source!.doctorId, next.doctorId);
+      const team = requiredOn(source!.date, source!.slotId) > 1 || callsForSlotDate(monthRecord.draft, source!.date, source!.slotId).length > 1;
+      kindOverrides.current.set(team ? transitionKey({ ...source!, from: source!.doctorId, to: next.doctorId }) : `${source!.date}|${source!.slotId}`, 'swap');
+    });
+    persistMonth(m => withKinds({ ...m, draft: calls, pinned: [...m.pinned.filter(p => !sourceKeys.has(callKey(p))), ...changed] }));
   }
 
-  /** Marks a cell as changed by Find cover, and persists the kind (plan 206y step 13). */
-  function markCover(date: ISODate, slotId: string): void {
+  function markCover(date: ISODate, slotId: string, from?: string, to?: string): void {
     assertMutable();
-    kindOverrides.current.set(`${date}|${slotId}`, 'cover');
+    const team = requiredOn(date, slotId) > 1 || callsForSlotDate(monthRecord.draft, date, slotId).length > 1;
+    kindOverrides.current.set(team ? transitionKey({ date, slotId, from, to }) : `${date}|${slotId}`, 'cover');
     persistMonth(withKinds);
   }
 
@@ -359,7 +372,8 @@ export function useRotaMonth(month: MonthKey): RotaMonthState {
     const snapshot = undoStack.current.pop();
     if (!snapshot) return;
     setUndoDepth(undoStack.current.length);
-    persistMonth((m) => ({ ...m, draft: snapshot.draft, pinned: snapshot.pinned }));
+    kindOverrides.current = new Map(snapshot.kinds);
+    persistMonth((m) => withKinds({ ...m, draft: snapshot.draft, pinned: snapshot.pinned }));
   }
 
   // Live validation runs on the Calls the editor shows: the Draft while

@@ -1,6 +1,6 @@
 import { Link } from 'react-router';
 import { CalendarDays, Phone } from 'lucide-react';
-import { formatDate, monthOf } from '@rota/engine';
+import { formatDate, monthOf, callsForSlotDate, slotStaffingCount } from '@rota/engine';
 import type { ISODate } from '@rota/engine';
 import { t } from '../i18n';
 import { latestCalls } from '../state/selectors';
@@ -54,11 +54,15 @@ export function OnCallToday({ record, date = today() }: { record: DepartmentReco
         </Link>
       </div>
       <ul className="grid gap-2.5 sm:grid-cols-2 xl:grid-cols-3">
-        {dept.slots.map((slot) => {
-          const call = calls.find((c) => c.slotId === slot.id);
+        {dept.slots.flatMap((slot) => {
+          const team = callsForSlotDate(calls, date, slot.id);
+          const required = slotStaffingCount(slot, date, dept.weekendDays, dept.holidays.some(h => h.from <= date && date <= h.to));
+          if (!required) return [];
+          const missing = Math.max(0, required - new Set(team.map(c => c.doctorId)).size);
+          return [...(team.length ? team : [undefined]), ...(team.length && missing ? [undefined] : [])].map(call => {
           const doctor = call ? dept.doctors.find((d) => d.id === call.doctorId) : undefined;
           return (
-            <li key={slot.id} className="flex items-center gap-3 rounded-xl border border-line bg-canvas/60 px-3 py-2.5">
+            <li key={`${slot.id}|${call?.doctorId ?? "empty"}`} className="flex items-center gap-3 rounded-xl border border-line bg-canvas/60 px-3 py-2.5">
               <span
                 aria-hidden="true"
                 className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-xs font-bold"
@@ -71,8 +75,8 @@ export function OnCallToday({ record, date = today() }: { record: DepartmentReco
               </span>
               <span className="flex min-w-0 flex-1 flex-col">
                 <span className="text-[11px] font-semibold tracking-wide text-muted uppercase">{slot.name}</span>
-                <span className={`truncate text-sm font-semibold ${call ? '' : 'text-hard'}`}>
-                  {doctor?.name ?? (call ? call.doctorId : t('rota.cell.empty'))}
+                <span className={`whitespace-normal break-words text-sm font-semibold ${call ? '' : 'text-hard'}`}>
+                  {doctor?.name ?? (call ? call.doctorId : required > 1 ? t('staffing.partial', { assigned: team.length, required, missing }) : t('rota.cell.empty'))}
                 </span>
               </span>
               {doctor?.phone && (
@@ -86,6 +90,7 @@ export function OnCallToday({ record, date = today() }: { record: DepartmentReco
               )}
             </li>
           );
+          });
         })}
       </ul>
     </section>

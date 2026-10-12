@@ -452,6 +452,7 @@ export const en = {
   'staffing.remove': 'Remove',
   'staffing.capacity': 'All required places are filled. Replace or remove an assigned doctor to change the team.',
   'staffing.partial': '{assigned} of {required} doctors; {missing} places unfilled',
+  'staffing.status': '{places} places unfilled in {cells} Slots; {s} Strict; {f} Soft; {h} Hard',
   'staffing.missing': '{places} places unfilled in {cells} Slots',
   'staffing.ambiguous': 'Select the assigned doctor to change.',
   'staffing.duplicate': 'This doctor is already assigned to the Slot.',
