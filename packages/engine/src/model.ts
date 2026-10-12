@@ -6,6 +6,7 @@
  */
 import { addDays, diffDays, type ISODate } from './dates';
 import type { MonthContext } from './context';
+import { sessionHoursBetween } from './dutyHours';
 import { callCosts, nightRecoveryConflict, pairCosts, pairWindowDays, strengthOf, wantedDates, weightOf } from './evaluate';
 import { fairnessPlan, MEASURES, measuresOf, weekendKey, type FairnessPlan } from './fairness';
 import { LinearModel, type Term } from './lp';
@@ -352,20 +353,21 @@ function addWeeklyHours(ctx: MonthContext, lm: LinearModel, doctorXs: Map<Id, XV
   const strength = strengthOf(ctx, 'weeklyHours');
   if (strength === 'off') return;
   const limit = (rule.maxAverage * rule.windowDays) / 7;
-  for (const list of doctorXs.values()) {
+  for (const [doctorId, list] of doctorXs) {
     const hours = (x: XVar): number => ctx.shift(ctx.slotById.get(x.slotId)!, x.date).hours;
     for (const end of ctx.dates) {
       const start = addDays(end, -(rule.windowDays - 1));
       const inWindow = list.filter((x) => x.date >= start && x.date <= end);
-      if (!inWindow.length) continue;
-      // Upper bound: at most one Call a day.
+      const sessions = sessionHoursBetween(ctx, doctorId, start, end);
+      if (!inWindow.length) {
+        if (sessions > limit) addForcedDutyOverload(ctx, lm, penalise, 'weeklyHours', list, sessions - limit);
+        continue;
+      }
+      // Upper bound: at most one Call a day, plus the constant session hours.
       const maxByDay = new Map<ISODate, number>();
       for (const x of inWindow) maxByDay.set(x.date, Math.max(maxByDay.get(x.date) ?? 0, hours(x)));
-      if ([...maxByDay.values()].reduce((a, b) => a + b, 0) <= limit) continue;
-      const slack = slackFor(lm, strength, 'continuous');
-      const terms: Term[] = inWindow.map((x) => ({ v: x.v, c: hours(x) }));
-      if (slack !== null) terms.push({ v: slack, c: -1 });
-      if (lm.addRow(terms, '<=', limit, slack === null) && slack !== null) penalise('weeklyHours', slack, 1);
+      if ([...maxByDay.values()].reduce((a, b) => a + b, 0) + sessions <= limit) continue;
+      addDutyHoursRow(ctx, lm, penalise, 'weeklyHours', list, inWindow, hours, sessions, limit);
     }
   }
 }
@@ -412,13 +414,78 @@ function addRunRules(ctx: MonthContext, lm: LinearModel, doctorXs: Map<Id, XVar[
 function addRollingHours(ctx: MonthContext, lm: LinearModel, doctorXs: Map<Id, XVar[]>, penalise: Penalise): void {
   const windows = dutyWindows(ctx).filter(w => w.kind === 'hours');
   if (!windows.length) return;
-  for (const list of doctorXs.values()) {
+  for (const [doctorId, list] of doctorXs) {
+    const hours = (x: XVar): number => ctx.shift(ctx.slotById.get(x.slotId)!, x.date).hours;
     for (const w of windows) {
-      const terms = list.filter(x => inDutyWindow(ctx, callOf(x), w)).map(x => ({ v: x.v, c: ctx.shift(ctx.slotById.get(x.slotId)!, x.date).hours }));
-      if (terms.reduce((n, t) => n + t.c, 0) <= w.cap) continue;
-      addWindowRow(ctx, lm, terms, w, penalise);
+      const inWindow = list.filter(x => inDutyWindow(ctx, callOf(x), w));
+      const sessions = sessionHoursBetween(ctx, doctorId, w.start, w.end);
+      if (!inWindow.length) {
+        if (sessions > w.cap) addForcedDutyOverload(ctx, lm, penalise, w.ruleId, list, sessions - w.cap);
+        continue;
+      }
+      if (inWindow.reduce((n, x) => n + hours(x), 0) + sessions <= w.cap) continue;
+      addDutyHoursRow(ctx, lm, penalise, w.ruleId, list, inWindow, hours, sessions, w.cap);
     }
   }
+}
+
+/**
+ * One duty-hours window row: Σ Call hours ≤ cap − sessions + slack. When the
+ * session hours alone already exceed the cap, the constant excess is charged
+ * only if the doctor holds any Call — exactly when the validator reports the
+ * window — so doctors with no fixed Calls get an any-Call indicator.
+ */
+function addDutyHoursRow(
+  ctx: MonthContext,
+  lm: LinearModel,
+  penalise: Penalise,
+  ruleId: RuleId,
+  list: XVar[],
+  inWindow: XVar[],
+  hours: (x: XVar) => number,
+  sessions: number,
+  cap: number,
+): void {
+  const strength = strengthOf(ctx, ruleId);
+  const slack = slackFor(lm, strength, 'continuous');
+  const terms: Term[] = inWindow.map((x) => ({ v: x.v, c: hours(x) }));
+  if (slack === null) {
+    lm.addRow(terms, '<=', cap - sessions, true);
+    return;
+  }
+  const excess = sessions - cap;
+  if (excess <= 0 || list.some((x) => x.fixed)) {
+    if (lm.addRow([...terms, { v: slack, c: -1 }], '<=', cap - sessions)) penalise(ruleId, slack, 1);
+    return;
+  }
+  const y = anyCallIndicator(lm, list);
+  lm.addRow([{ v: slack, c: 1 }, { v: y, c: -excess }, ...terms.map((t) => ({ v: t.v, c: -t.c }))], '>=', 0);
+  penalise(ruleId, slack, 1);
+}
+
+/** Session hours that alone break a window, with no Call in it to price: charged with the same any-Call condition. */
+function addForcedDutyOverload(
+  ctx: MonthContext,
+  lm: LinearModel,
+  penalise: Penalise,
+  ruleId: RuleId,
+  list: XVar[],
+  excess: number,
+): void {
+  const strength = strengthOf(ctx, ruleId);
+  if (strength !== 'strict' && strength !== 'soft') return; // a constant Hard break has no decision to shape
+  const slack = lm.addVar('continuous');
+  if (list.some((x) => x.fixed)) lm.addRow([{ v: slack, c: 1 }], '>=', excess);
+  else lm.addRow([{ v: slack, c: 1 }, { v: anyCallIndicator(lm, list), c: -excess }], '>=', 0);
+  penalise(ruleId, slack, 1);
+}
+
+/** Binary variable that is 1 exactly when the doctor holds any of these (free) Calls. */
+function anyCallIndicator(lm: LinearModel, list: XVar[]): number {
+  const y = lm.addVar('binary');
+  for (const x of list) lm.addRow([{ v: x.v, c: 1 }, { v: y, c: -1 }], '<=', 0);
+  lm.addRow([{ v: y, c: 1 }, ...list.map((x) => ({ v: x.v, c: -1 }))], '<=', 0);
+  return y;
 }
 
 function addWantedDates(ctx: MonthContext, doctorXs: Map<Id, XVar[]>, soft: Term[]): void {

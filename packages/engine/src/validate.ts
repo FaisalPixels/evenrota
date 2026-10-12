@@ -6,6 +6,7 @@
  */
 import { addDays, diffDays, formatDate, formatShortDate, type ISODate } from './dates';
 import { MonthContext } from './context';
+import { sessionHoursBetween } from './dutyHours';
 import { callCosts, nightRecoveryCost, pairCosts, pairWindowDays, strengthOf, wantedDates, weightOf } from './evaluate';
 import { candidatesFor, emptySlotMessage, weekendsWorked } from './explain';
 import { fairnessPlan, fairnessRows } from './fairness';
@@ -293,7 +294,7 @@ function weeklyHours(ctx: MonthContext, all: Call[], add: Add): void {
     for (const end of ctx.dates) {
       const start = addDays(end, -(rule.windowDays - 1));
       const inWindow = own.filter((c) => c.date >= start && c.date <= end);
-      const hours = sum(inWindow.map((c) => ctx.shift(ctx.slotById.get(c.slotId)!, c.date).hours));
+      const hours = sum(inWindow.map((c) => ctx.shift(ctx.slotById.get(c.slotId)!, c.date).hours)) + sessionHoursBetween(ctx, doctorId, start, end);
       if (hours > limit + 1e-9) {
         units += hours - limit;
         if (hours > worst.hours) worst = { hours, end };

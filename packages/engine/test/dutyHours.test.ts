@@ -127,7 +127,6 @@ describe('FTE', () => {
 
   it('takes the identical numerical path for explicit 1 and omitted fractions', () => {
     const base = dutyDept();
-    base.slots = [slot('jr', ['junior', 'consultant'])];
     base.rules.weeklyHours.strength = 'soft';
     const calls = Array.from({ length: 8 }, (_, i) => ({ doctorId: i % 2 ? 'c1' : 'j1', date: `2026-04-${String(i + 2).padStart(2, '0')}`, slotId: 'jr' }));
     const withOne = structuredClone(base);
@@ -137,3 +136,83 @@ describe('FTE', () => {
     expect(b).toBe(a);
   });
 });
+
+describe('weeklyHours counts Call plus session hours', () => {
+  const MON2 = '2026-04-06';
+  /** One junior with Monday OR days, a 12 h Slot and a 7-day, 13 h-a-week limit (91 h per window). */
+  function weekly(parts: { sessions?: boolean; leave?: boolean } = {}) {
+    const dept = department({
+      doctors: [doctor('j1', 'junior', { sessions: { orWeekdays: [weekdayOf(MON2)] } })],
+      slots: [slot('jr', ['junior'], { hours: { weekday: { start: '08:00', hours: 12 } } })],
+    });
+    dept.rules.weeklyHours = { strength: 'soft', weight: 5, maxAverage: 13, windowDays: 7 };
+    if (parts.sessions) dept.sessionHours = { orDay: 8 };
+    const calls = [{ doctorId: 'j1', date: MON2, slotId: 'jr' }];
+    return validateRota({
+      department: dept,
+      month: '2026-04',
+      calls,
+      leaves: parts.leave ? [{ doctorId: 'j1', from: MON2, to: MON2 }] : [],
+    });
+  }
+
+  it('breaks on Call plus session hours where the Call alone passed, with unchanged limit arithmetic', () => {
+    const callOnly = weekly();
+    expect(callOnly.breaks.filter((b) => b.ruleId === 'weeklyHours')).toEqual([]); // 12 h ≤ 13 h/7 days
+
+    const withSessions = weekly({ sessions: true });
+    const breaks = withSessions.breaks.filter((b) => b.ruleId === 'weeklyHours');
+    expect(breaks).toHaveLength(1);
+    // Windows ending 6–12 April each hold the 12 h Call and the 8 h OR day: 20 − 13 = 7 × 7 windows.
+    expect(breaks[0]!.cost).toBe(5 * 49);
+    expect(breaks[0]!.message).toContain('averages 20.0 h a week');
+    expect(breaks[0]!.message).toContain('limit 13');
+  });
+
+  it('accrues nothing for an OR day inside approved Leave (ruling G1)', () => {
+    const onLeave = weekly({ sessions: true, leave: true });
+    expect(onLeave.breaks.filter((b) => b.ruleId === 'weeklyHours')).toEqual([]);
+  });
+
+  it('charges session-only overload only to a doctor who holds a Call', () => {
+    const dept = department({
+      doctors: [doctor('j1', 'junior', { sessions: { orWeekdays: [0, 1, 2, 3, 4] } })],
+      slots: [slot('jr', ['junior'], { hours: { weekday: { start: '08:00', hours: 12 } } })],
+    });
+    dept.rules.weeklyHours = { strength: 'soft', weight: 5, maxAverage: 2, windowDays: 7 };
+    dept.sessionHours = { orDay: 8 };
+    const withoutCall = validateRota({ department: dept, month: '2026-04', calls: [] });
+    expect(withoutCall.breaks).toEqual([]);
+
+    const withCall = validateRota({ department: dept, month: '2026-04', calls: [{ doctorId: 'j1', date: '2026-04-15', slotId: 'jr' }] });
+    const breaks = withCall.breaks.filter((b) => b.ruleId === 'weeklyHours');
+    expect(breaks).toHaveLength(1);
+    // Every 7-day window has five 8 h OR days (40 h); the seven windows holding
+    // the 12 h Call reach 52 h. 7 × 50 + 23 × 38 = 1224 units.
+    expect(breaks[0]!.cost).toBe(5 * 1224);
+  });
+});
+
+describe('rollingHours counts Call plus session hours', () => {
+  it('breaks a 7-day window on Call plus sessions and states the combined duty figure', () => {
+    const dept = department({
+      doctors: [doctor('j1', 'junior', { sessions: { orWeekdays: [weekdayOf('2026-04-06')] } })],
+      slots: [slot('jr', ['junior'], { hours: { weekday: { start: '08:00', hours: 12 } } })],
+    });
+    dept.rules.rollingHours = { strength: 'strict', weight: 300, max: 18, windowHours: 168 };
+    dept.sessionHours = { orDay: 8 };
+    const r = validateRota({
+      department: dept,
+      month: '2026-04',
+      calls: [{ doctorId: 'j1', date: '2026-04-06', slotId: 'jr' }, { doctorId: 'j1', date: '2026-04-07', slotId: 'jr' }],
+    });
+    const breaks = r.breaks.filter((b) => b.ruleId === 'rollingHours');
+    expect(breaks.length).toBeGreaterThan(0);
+    // First violating window (31 March – 6 April): one 12 h Call and the 8 h OR day.
+    expect(breaks[0]!.message).toContain('20 h of duty');
+    expect(breaks[0]!.message).toContain('maximum 18 h');
+    expect(breaks.some((b) => b.message.includes('32 h of duty'))).toBe(true); // 1–7 April holds both Calls
+    expect(new Set(breaks.map((b) => b.doctorId))).toEqual(new Set(['j1']));
+  });
+});
+

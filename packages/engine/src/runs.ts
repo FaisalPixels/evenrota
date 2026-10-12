@@ -1,6 +1,7 @@
 /** Duty classification and sliding whole-date windows, shared without solver dependencies. */
 import { addDays, datesBetween, formatDate, type ISODate } from './dates';
 import type { MonthContext } from './context';
+import { sessionHoursBetween } from './dutyHours';
 import { ruleSetting } from './rules';
 import type { Call, RuleId } from './types';
 
@@ -75,14 +76,14 @@ export function windowCosts(ctx: MonthContext, own: Call[], windows = dutyWindow
       occupied ??= occupiedDates(ctx, own);
       value = datesBetween(w.start, w.end).filter(d => occupied!.has(d)).length;
       calls = own.filter(c => c.date >= addDays(w.start, -1) && c.date <= w.end);
-    } else if (w.kind === 'hours') value = calls.reduce((n, c) => n + ctx.shift(ctx.slotById.get(c.slotId)!, c.date).hours, 0);
+    } else if (w.kind === 'hours') value = calls.reduce((n, c) => n + ctx.shift(ctx.slotById.get(c.slotId)!, c.date).hours, 0) + (own.length ? sessionHoursBetween(ctx, own[0]!.doctorId, w.start, w.end) : 0);
     else value = calls.length;
     const units = value - w.cap;
     if (units <= 1e-9) continue;
     const name = ctx.doctorName(own[0]!.doctorId);
     const range = `${formatDate(w.start)} to ${formatDate(w.end)}`;
     const message = w.kind === 'hours'
-      ? `${name} has ${value} h of Call from ${range} (maximum ${w.cap} h)`
+      ? `${name} has ${value} h of duty (Call plus sessions) from ${range} (maximum ${w.cap} h)`
       : w.kind === 'occupied'
         ? `${name} has ${w.cap === 6 ? 7 : 28} dates from ${range} with ${value} occupied by Calls or Post-call recovery (minimum ${w.cap === 6 ? 1 : 4} free ${w.cap === 6 ? 'day in each 7' : 'days in each 28'})`
         : `${name} has ${value} ${w.kind === 'night' ? 'nights' : w.kind === 'long' ? 'long shifts' : 'working days'} in a row${w.slotId ? ` on ${ctx.slotName(w.slotId)}` : ''} from ${range} (maximum ${w.cap})`;
