@@ -8,6 +8,7 @@
 import { formatDate, type ISODate } from './dates';
 import type { MonthContext } from './context';
 import { callCosts, nightRecoveryCost, pairCosts, pairWindowDays, strengthOf } from './evaluate';
+import { dutyWindows, windowCosts } from './runs';
 import { weekendsOf } from './fairness';
 import { callsForSlotDate } from './staffing';
 import type { Call, CandidateNote, Doctor, Id } from './types';
@@ -60,6 +61,16 @@ export function candidatesFor(
         const s = strengthOf(ctx, c.ruleId);
         if (s === 'hard') blocked = true;
         if (s === 'hard' || s === 'strict') reasons.push(shorten(c.message, doctor));
+      }
+    }
+    const windows = dutyWindows(ctx);
+    if (windows.length) {
+      const before = new Map(windowCosts(ctx, own, windows).map(c => [c.key, c.units]));
+      for (const cost of windowCosts(ctx, [...own, candidate], windows)) {
+        const s = strengthOf(ctx, cost.ruleId);
+        if (cost.units <= (before.get(cost.key) ?? 0)) continue;
+        if (s === 'hard') blocked = true;
+        if (s === 'hard' || s === 'strict') reasons.push(shorten(cost.message, doctor));
       }
     }
     if (ctx.countsAsCall(slot) && ctx.inMonth(date)) {
