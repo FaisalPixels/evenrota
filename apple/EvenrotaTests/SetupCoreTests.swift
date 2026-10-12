@@ -87,4 +87,134 @@ final class SetupCoreTests: XCTestCase {
             XCTAssertTrue(message.contains("new id"), message)
         }
     }
+
+    /// Steps 4–6 helpers: the template menu, the Call Hours arithmetic, the
+    /// rules catalogue and the Grade lists, against the web's own results.
+    @MainActor func testStepHelpersMatchTheWeb() async throws {
+        let core = core()
+        let templates = try await core.templateSlots()
+        XCTAssertEqual(templates.map(\.id), ["consultant", "senior", "junior-balanced", "night-float"])
+        XCTAssertTrue(templates.allSatisfy { !$0.name.isEmpty })
+
+        let end = try await core.callHoursEnd(start: "07:00", hours: 24)
+        XCTAssertEqual(end.time, "07:00")
+        XCTAssertTrue(end.nextDay)
+        let postCall = try await core.createsPostCallDay(start: "07:00", hours: 24)
+        XCTAssertTrue(postCall)
+        // A Call ending exactly at midnight has no Post-call Day (callHours.ts).
+        let midnight = try await core.createsPostCallDay(start: "00:00", hours: 24)
+        XCTAssertFalse(midnight)
+
+        // Seventeen configurable rules: every RULES entry that is not
+        // structural; fairness and maxContinuousHours keep their words in
+        // the String Catalog.
+        let catalogue = try await core.rulesCatalog()
+        XCTAssertEqual(catalogue.count, 17)
+        XCTAssertTrue(catalogue.allSatisfy { !$0.structural })
+        XCTAssertTrue(catalogue.map(\.id).contains("orDay"))
+        XCTAssertFalse(catalogue.map(\.id).contains("fairness"))
+        XCTAssertFalse(catalogue.map(\.id).contains("maxContinuousHours"))
+
+        // gradeSelection: exactly the resident Grades means the key is omitted.
+        let grades = [(id: "consultant", name: "Consultant", isResident: false),
+                      (id: "senior", name: "Senior", isResident: true),
+                      (id: "junior", name: "Junior", isResident: true)]
+        let tickLast = try await core.gradeSelection(grades: grades, selected: nil, gradeId: "junior", on: true)
+        XCTAssertNil(tickLast)
+        let untick = try await core.gradeSelection(grades: grades, selected: nil, gradeId: "junior", on: false)
+        XCTAssertEqual(untick, ["senior"])
+        let tickNonResident = try await core.gradeSelection(grades: grades, selected: ["senior"], gradeId: "consultant", on: true)
+        XCTAssertEqual(tickNonResident, ["consultant", "senior"], "ticking one Grade onto the selection, in department order")
+    }
+
+    /// slotFromForm's refusals come back as typed errors and save nothing.
+    @MainActor func testSlotFormRefusalsSaveNothing() async throws {
+        let core = core()
+        var state = try await core.createDepartment(DocumentSession.emptyState, name: "Test Slots", presetId: "generic")
+        var dept = try XCTUnwrap(DepartmentSnapshot.active(in: state))
+        state = try await core.addTemplateSlots(state, dept.id, templateId: "consultant")
+        dept = try XCTUnwrap(DepartmentSnapshot.active(in: state))
+        let before = state
+
+        let fields = { (name: String, gradeIds: [String]) -> SlotFormFields in
+            var f = SlotFormFields()
+            f.name = name
+            f.gradeIds = gradeIds
+            f.weekdayHours = .init(start: "07:00", hours: "12")
+            f.runsOn = [0, 1, 2, 3, 4, 5, 6]
+            return f
+        }
+        let refusal = { (form: SlotFormFields, error: SlotFormError, line: UInt) async throws in
+            switch try await core.saveSlot(state, dept.id, slotId: nil, form: form) {
+            case .success: XCTFail("saved with \(error)", line: line)
+            case .failure(let got): XCTAssertEqual(got, error, line: line)
+            }
+        }
+        try await refusal(fields("", ["senior"]), .nameRequired, #line)
+        try await refusal(fields("Consultant", ["senior"]), .nameTaken, #line)
+        try await refusal(fields("No Grades", []), .gradesRequired, #line)
+        var noHours = fields("No Hours", ["senior"])
+        noHours.weekdayHours = .init(start: "07:00", hours: "0")
+        try await refusal(noHours, .hours(SlotFormGroups(weekday: true)), #line)
+        var badTime = fields("Bad Time", ["senior"])
+        badTime.weekdayHours = .init(start: "25:00", hours: "12")
+        try await refusal(badTime, .times(SlotFormGroups(weekday: true)), #line)
+        var shortTime = fields("Short Time", ["senior"])
+        shortTime.weekdayHours = .init(start: "9:5", hours: "12")
+        try await refusal(shortTime, .times(SlotFormGroups(weekday: true)), #line)
+        XCTAssertEqual(state, before, "every refusal leaves the state alone")
+    }
+
+    /// openingBalanceView derives what OpeningBalanceStep derives: the
+    /// window, the eligible doctors, the totals doctors, the hints, and
+    /// whether the step is resolved or skipped.
+    @MainActor func testOpeningBalanceViewDerivesTheStepsMembers() async throws {
+        let core = core()
+        var state = try await core.createDepartment(DocumentSession.emptyState, name: "Test Opening", presetId: "generic")
+        var dept = try XCTUnwrap(DepartmentSnapshot.active(in: state))
+
+        var view = try await core.openingBalanceView(state, dept.id)
+        XCTAssertNil(view.firstMonth)
+        XCTAssertEqual(view.dates, [])
+        XCTAssertNil(view.previousMonth)
+        XCTAssertFalse(view.imported)
+        XCTAssertFalse(view.resolved)
+        XCTAssertFalse(view.skipped)
+        XCTAssertNil(view.trainingYearStart)
+
+        state = try await core.setFirstMonth(state, dept.id, month: "2026-04")
+        state = try await core.addTemplateSlots(state, dept.id, templateId: "senior")
+        dept = try XCTUnwrap(DepartmentSnapshot.active(in: state))
+        let slotId = try XCTUnwrap(dept.slots.first?.id)
+        var doctor = DoctorFormFields()
+        doctor.name = "Test Doctor H"
+        doctor.gradeId = "senior"
+        switch try await core.saveDoctor(state, dept.id, doctorId: nil, form: doctor) {
+        case .success(let next): state = next
+        case .failure(let error): throw error
+        }
+        dept = try XCTUnwrap(DepartmentSnapshot.active(in: state))
+        let doctorId = try XCTUnwrap(dept.doctors.first?.id)
+
+        view = try await core.openingBalanceView(state, dept.id)
+        XCTAssertEqual(view.firstMonth, "2026-04")
+        XCTAssertEqual(view.dates, ["2026-03-29", "2026-03-30", "2026-03-31"])
+        XCTAssertEqual(view.previousMonth, "2026-03")
+        XCTAssertEqual(view.slots.map(\.doctorIds), [[doctorId]], "the Senior slot is open to its Grade")
+        XCTAssertEqual(view.totalsDoctors.map(\.id), [doctorId])
+        XCTAssertEqual(view.carryOver, false)
+        // The generic Training Year starts in month 7, so April 2026 counts from July 2025.
+        XCTAssertEqual(view.trainingYearStart, "2025-07-01")
+        XCTAssertFalse(view.resolved, "no Calls on the required dates yet")
+
+        state = try await core.setOpeningCell(state, dept.id, date: "2026-03-30", slotId: slotId, doctorId: doctorId)
+        state = try await core.setOpeningTotal(state, dept.id, doctorId: doctorId, field: "total", raw: "12")
+        state = try await core.setHolidayWorked(state, dept.id, holidayName: "Test Holiday", doctorId: doctorId, on: true)
+        view = try await core.openingBalanceView(state, dept.id)
+        XCTAssertTrue(view.resolved)
+        XCTAssertEqual(view.cells.map(\.date), ["2026-03-30"])
+        XCTAssertEqual(view.totals.map(\.total), [12])
+        XCTAssertEqual(view.holidaysWorked.map(\.holidayName), ["Test Holiday"])
+        XCTAssertEqual(view.holidaysWorked.map(\.year), [2025], "last year relative to the first month")
+    }
 }

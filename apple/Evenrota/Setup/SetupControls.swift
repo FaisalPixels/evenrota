@@ -242,6 +242,10 @@ struct SetupFormField: View {
     var hint: String?
     var error: String?
     var showsLabel = true
+    /// A VoiceOver label for the field itself. It goes on the TextField, never
+    /// on the container: a container label swallows the field's error text
+    /// out of the accessibility tree (plan 206b).
+    var accessibilityLabel: String?
     @FocusState private var focused: Bool
 
     var body: some View {
@@ -250,6 +254,7 @@ struct SetupFormField: View {
                 SetupLabel(Text(verbatim: label))
             }
             TextField(shortTitle ?? label, text: $text, prompt: nil)
+                .accessibilityLabel(Text(verbatim: accessibilityLabel ?? shortTitle ?? label))
                 .keyboardType(keyboard)
                 .autocorrectionDisabled()
                 .focused($focused)
@@ -267,6 +272,26 @@ struct SetupFormField: View {
     }
 }
 
+/// One Done button for the whole screen's keyboard: decimal and number pads
+/// have no Return key, and this puts any pad down. Attached once per screen
+/// (never per field: the keyboard toolbar is shared, and every field adding
+/// its own spread the buttons off the window).
+struct KeyboardDoneBar: ViewModifier {
+    func body(content: Content) -> some View {
+        content.toolbar {
+            ToolbarItemGroup(placement: .keyboard) {
+                Spacer()
+                Button {
+                    UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+                } label: {
+                    Text(.setupKeyboardDone)
+                }
+                .accessibilityIdentifier("setup.keyboard.done")
+            }
+        }
+    }
+}
+
 /// Keeps the digits of a number typed in either Arabic digit family, as 0–9
 /// (a web number input accepts digits only).
 enum NumberText {
@@ -279,6 +304,25 @@ enum NumberText {
             default: nil
             }
         })
+    }
+
+    /// digits, plus one decimal point: Call Hours, rule numbers and totals
+    /// are numbers, not digit strings (the web's type=number keeps "7.5").
+    static func decimal(_ text: String) -> String {
+        var out = ""
+        var dot = false
+        for scalar in text.unicodeScalars {
+            switch scalar.value {
+            case 0x30...0x39: out.append(Character(scalar))
+            case 0x660...0x669: out.append(Character(String(scalar.value - 0x660)))
+            case 0x6F0...0x6F9: out.append(Character(String(scalar.value - 0x6F0)))
+            case 0x2E where !dot:
+                out.append(".")
+                dot = true
+            default: break
+            }
+        }
+        return out
     }
 }
 
@@ -366,6 +410,30 @@ private struct PickerValueText: UIViewRepresentable {
 }
 
 // MARK: Weekdays
+
+/// A checkbox Toggle: the label wraps instead of clipping at the largest
+/// text sizes, and the switch keeps the accent tint.
+struct SetupToggle<Label: View>: View {
+    @Binding var on: Bool
+    var identifier: String
+    @ViewBuilder let label: () -> Label
+
+    var body: some View {
+        Toggle(isOn: $on) {
+            label()
+                .font(.system(Tokens.TextStyle.base))
+                .foregroundStyle(Color("Text"))
+                .fixedSize(horizontal: false, vertical: true)
+                // Wrapping handles phrases; a lone long word (Afternoon, a
+                // Grade name) cannot wrap, so it shrinks slightly instead of
+                // clipping at the largest text sizes.
+                .lineLimit(2)
+                .minimumScaleFactor(0.85)
+        }
+        .tint(Color("Accent"))
+        .accessibilityIdentifier(identifier)
+    }
+}
 
 /// A chip that is on or off: OnAccent on Accent when on, Text on Surface when
 /// off. A button with an isSelected trait (a Toggle with a custom button style
@@ -550,6 +618,64 @@ struct DateListEditor: View {
         .buttonStyle(SetupButtonStyle())
         .accessibilityLabel(Text(verbatim: "\(String(localized: .dateListAdd)): \(label)"))
         .accessibilityIdentifier("\(identifier).add")
+    }
+}
+
+/// Numbers as the web writes them: whole numbers without a decimal point
+/// (JSONEncoder writes Double 24 as "24", matching `${24}`), others shortest.
+enum SetupNumber {
+    static func text(_ value: Double) -> String {
+        value == Double(Int(value)) ? String(Int(value)) : String(value)
+    }
+
+    static func json(_ value: Double) -> JSONInput {
+        value == Double(Int(value)) ? .int(Int(value)) : .raw(Data(String(value).utf8))
+    }
+}
+
+/// A Call Hours group's reading ("07:00–07:00 next day (24 h)") and whether
+/// it creates a Post-call Day, from the core's own arithmetic (callHours.ts).
+enum SlotHoursText {
+    /// The web's describeHours for one group, or nil when the core errors.
+    @MainActor static func reading(start: String, hours: Double, core: SetupCore) async -> String? {
+        guard let end = try? await core.callHoursEnd(start: start, hours: hours) else { return nil }
+        let length = SetupNumber.text(hours)
+        if end.nextDay { return String(localized: .setupSlotHoursReadingNextDay(start, end.time, length)) }
+        return String(localized: .setupSlotHoursReading(start, end.time, length))
+    }
+
+    @MainActor static func createsPostCallDay(start: String, hours: Double, core: SetupCore) async -> Bool? {
+        try? await core.createsPostCallDay(start: start, hours: hours)
+    }
+}
+
+/// "HH:MM" times for the Call Hours and Academic Day time pickers.
+enum SetupTime {
+    /// Today at the given "HH:MM", for a time picker's selection.
+    static func date(_ hhmm: String) -> Date {
+        let parts = hhmm.split(separator: ":").compactMap { Int($0) }
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone.current
+        let today = calendar.dateComponents([.year, .month, .day], from: Date())
+        return calendar.date(from: DateComponents(year: today.year, month: today.month, day: today.day,
+                                                 hour: parts.count > 0 ? parts[0] : 0,
+                                                 minute: parts.count > 1 ? parts[1] : 0)) ?? Date()
+    }
+
+    /// A time picker's selection as "HH:MM".
+    static func hhmm(_ date: Date) -> String {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone.current
+        let parts = calendar.dateComponents([.hour, .minute], from: date)
+        return String(format: "%02d:%02d", parts.hour ?? 0, parts.minute ?? 0)
+    }
+
+    /// The weekday of an ISO date, 0 = Sunday, as the engine's Weekday.
+    static func weekdayOf(_ iso: String) -> Int? {
+        guard let date = SetupClock.date(fromISO: iso) else { return nil }
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone.current
+        return (calendar.component(.weekday, from: date) + 6) % 7
     }
 }
 

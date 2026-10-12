@@ -196,6 +196,12 @@ extension XCTestCase {
                 }
                 let lost = (frame.isNull || frame.isInfinite) && attempt < 3
                 if lost { unlocatable += 1 }
+                if (frame.isNull || frame.isInfinite) && attempt == 3 {
+                    // The tree around a persistent phantom, bounded: the
+                    // element list names what IS represented, so the missing
+                    // pixels can be found by difference.
+                    print("AUDIT-PHANTOM tree: \(app.debugDescription.prefix(3000))")
+                }
                 let verdict = offscreen ? "ignored (off viewport)" : underChrome ? "ignored (under the tab bar)" : inTabGlass ? "ignored (in the tab bar glass)" : inNavGlass ? "ignored (in the nav bar glass)" : lost ? "unlocatable (audit run again)" : "FAILED"
                 print("AUDIT-ISSUE \(verdict): \(issue.compactDescription); "
                     + "element \(issue.element?.label ?? "?") frame \(frame); \(issue.detailedDescription)"

@@ -1,10 +1,16 @@
 // Plan 206 step 4 (UI): the setup steps 1–3 and the doctor import, on
-// iPhone and iPad. Invented data only:
+// iPhone and iPad. Plan 206b extends it with steps 4–6 and the set-up
+// checks. Invented data only:
 //   - create a department (the sample) and walk steps 1–3, audited in light
 //     and in dark mode at the largest accessibility text size;
 //   - add a doctor through the form;
 //   - import doctors from pasted text and from a hand-built invented .xlsx
 //     (a stored-zip workbook written into the simulator's Files storage);
+//   - walk steps 4–6: a template Slot, the Slot form (saved and refused),
+//     move and remove, the Academic Day, a rule's strength and weight, a
+//     cleared Grade limit, an Opening Balance cell and total, Finish setup;
+//   - the set-up checks on a clean department and on one the engine
+//     complains about;
 //   - right-to-left mirroring of the step navigation;
 //   - iPad landscape geometry for the setup card.
 import XCTest
@@ -330,17 +336,494 @@ final class SetupUITests: XCTestCase {
                       file: file, line: line)
     }
 
-    /// Taps a menu picker and chooses the option with this label.
+    /// Taps a menu picker and chooses the option with this label. A tap that
+    /// lands while the view re-renders (a commit just changed the state)
+    /// opens nothing, so the tap is repeated once before failing.
     @MainActor func chooseMenuOption(pickerId: String, option label: String, in app: XCUIApplication) throws {
         let picker = app.buttons[pickerId]
         XCTAssertTrue(picker.waitForExistence(timeout: 5), "the \(pickerId) picker")
-        picker.tap()
-        let option = app.buttons[label].firstMatch
-        if !option.waitForExistence(timeout: 5) {
-            print("MENU-TREE \(app.debugDescription)")
+        var option = app.buttons[label].firstMatch
+        for _ in 0..<2 {
+            picker.tap()
+            if option.waitForExistence(timeout: 5) { break }
+            print("MENU-RETRY \(pickerId) for \(label): the menu did not open")
+            option = app.buttons[label].firstMatch
+        }
+        if !option.exists {
+            print("MENU-TREE \(app.debugDescription.prefix(3000))")
         }
         XCTAssertTrue(option.exists, "the \(label) option")
         option.tap()
+    }
+
+    // MARK: Walking steps 4–6 (plan 206b)
+
+    @MainActor func testWalkSteps456() throws {
+        let app = XCUIApplication()
+        app.launchArguments += ["-EvenrotaResetStore", "YES"]
+        app.launch()
+        openSetup(app)
+        tapVisible(app.buttons["newDepartment.sample"], in: app)
+        XCTAssertTrue(app.staticTexts["setup.departmentName"].waitForExistence(timeout: 15))
+        goToStep(app, "slots")
+        settle(app)
+
+        // The sample's four Slots are listed, and its checks are clean.
+        for name in ["Consultant", "Senior", "Junior Ward", "Junior ER"] {
+            XCTAssertTrue(app.staticTexts[name].waitForExistence(timeout: 10), "\(name) is listed")
+        }
+        XCTAssertTrue(app.staticTexts["No problems found"].waitForExistence(timeout: 10), "the clean checks card")
+        attachScreen(app, "setup-slots")
+        try auditScreen(app)
+
+        // A template Slot, from the menu.
+        try chooseMenuOption(pickerId: "setup.slots.template", option: "Night Float (Sun–Thu)", in: app)
+        XCTAssertTrue(app.staticTexts["Night Float"].waitForExistence(timeout: 20), "the template Slot lands")
+        settle(app)
+
+        // A Slot through the form, with its Call Hours reading.
+        tapVisible(app.buttons["setup.slots.add"], in: app)
+        XCTAssertTrue(app.otherElements["setup.slot.form"].waitForExistence(timeout: 10), "the Slot form opens")
+        focusAndType(app.textFields["setup.slot.name"], "Test Ward", in: app)
+        if app.keyboards.buttons["Return"].exists { app.keyboards.buttons["Return"].tap() }
+        try chooseMenuOption(pickerId: "setup.slot.grades.add", option: "Junior Resident", in: app)
+        tapVisible(app.buttons["setup.slot.grades.addButton"], in: app)
+        tapVisible(app.buttons["setup.slot.save"], in: app)
+        XCTAssertTrue(app.staticTexts["Test Ward"].waitForExistence(timeout: 20), "the saved Slot is listed")
+        XCTAssertTrue(containsText(app, "07:00–07:00 next day (24 h)", timeout: 20), "the Call Hours reading")
+        settle(app)
+        attachScreen(app, "setup-slot-saved")
+        try auditScreen(app)
+
+        // The refusals: an empty name, a taken name, no hours.
+        tapVisible(app.buttons["setup.slots.add"], in: app)
+        XCTAssertTrue(app.otherElements["setup.slot.form"].waitForExistence(timeout: 10))
+        tapVisible(app.buttons["setup.slot.save"], in: app)
+        XCTAssertTrue(app.staticTexts["Name is required"].waitForExistence(timeout: 5), "the name refusal")
+        focusAndType(app.textFields["setup.slot.name"], "Test Ward", in: app)
+        if app.keyboards.buttons["Return"].exists { app.keyboards.buttons["Return"].tap() }
+        try chooseMenuOption(pickerId: "setup.slot.grades.add", option: "Junior Resident", in: app)
+        tapVisible(app.buttons["setup.slot.grades.addButton"], in: app)
+        tapVisible(app.buttons["setup.slot.save"], in: app)
+        XCTAssertTrue(app.staticTexts["A Slot with this name already exists"].waitForExistence(timeout: 5), "the taken-name refusal")
+        // Hours first so the name field is typed last: its keyboard has a
+        // Return key, which puts the pad down (the decimal pad has none), so
+        // Save scrolls into view hittable. Junior Resident is already in this
+        // form from the refusal above, so the menu offers another Grade.
+        clearAndType(app.textFields["setup.slot.hours.weekday.hours"], "0", in: app)
+        clearAndType(app.textFields["setup.slot.name"], "No Hours", in: app)
+        if app.keyboards.buttons["Return"].exists { app.keyboards.buttons["Return"].tap() }
+        try chooseMenuOption(pickerId: "setup.slot.grades.add", option: "Senior Resident", in: app)
+        tapVisible(app.buttons["setup.slot.grades.addButton"], in: app)
+        tapSettled(app.buttons["setup.slot.save"], in: app)
+        XCTAssertTrue(app.staticTexts["Call Hours must be more than zero"].waitForExistence(timeout: 15), "the hours refusal")
+        tapVisible(app.buttons["setup.slot.cancel"], in: app)
+
+        // Move the first Slot down a row, then remove the added Slot (found
+        // by its VoiceOver label, which names the Slot).
+        let consRow = app.descendants(matching: .any)["setup.slot.cons"].firstMatch
+        let seniorRow = app.descendants(matching: .any)["setup.slot.senior"].firstMatch
+        XCTAssertTrue(consRow.waitForExistence(timeout: 5))
+        XCTAssertLessThan(consRow.frame.minY, seniorRow.frame.minY, "Consultant starts first")
+        tapVisible(app.buttons["setup.slot.cons.moveDown"], in: app)
+        XCTAssertTrue(waitForOrder(app, first: seniorRow, second: consRow), "Senior moves above Consultant")
+        tapVisible(app.buttons["Remove Test Ward"].firstMatch, in: app)
+        tapVisible(app.alerts.buttons["setup.slot.remove.confirm"].firstMatch, in: app)
+        XCTAssertFalse(app.staticTexts["Test Ward"].waitForExistence(timeout: 3), "the removed Slot is gone")
+        settle(app)
+
+        // The Academic Day: on, re-weekdayed, a Grade unticked and reticked.
+        // Settled taps: a missed toggle tap is silent (the state just never
+        // flips), so these assert hittability first.
+        // The switch itself, not the row's center: tapping the label end of
+        // a Toggle row is silently ignored often enough to matter here.
+        let toggle = app.switches["setup.academic.toggle"].firstMatch
+        XCTAssertTrue(toggle.waitForExistence(timeout: 10), "the Academic Day toggle")
+        for _ in 0..<8 where !toggle.isHittable { app.swipeUp() }
+        pause(app)
+        toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
+        XCTAssertTrue(app.buttons["setup.academic.weekday"].waitForExistence(timeout: 10), "the Academic Day opens")
+        try chooseMenuOption(pickerId: "setup.academic.weekday", option: "Monday", in: app)
+        for _ in 0..<2 {
+            let grade = app.switches["setup.academic.grade.senior"].firstMatch
+            XCTAssertTrue(grade.waitForExistence(timeout: 10), "the senior Grade toggle")
+            grade.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
+            pause(app)
+        }
+        settle(app)
+        attachScreen(app, "setup-academic")
+        try auditScreen(app)
+
+        // Rules: a strength with its explanation, a weight, a cleared Grade limit.
+        goToStep(app, "rules")
+        settle(app)
+        try chooseMenuOption(pickerId: "setup.rule.callGap.strength", option: "Soft", in: app)
+        XCTAssertTrue(app.staticTexts["Weighed against fairness and other wishes."].waitForExistence(timeout: 10), "the strength explanation")
+        clearAndType(app.textFields["setup.rule.callGap.weight"], "50", in: app)
+        XCTAssertEqual(app.textFields["setup.rule.callGap.weight"].value as? String, "50", "the weight lands")
+        clearAndType(app.textFields["setup.rule.maxCallsPerMonth.grade.junior"], "5", in: app)
+        XCTAssertEqual(app.textFields["setup.rule.maxCallsPerMonth.grade.junior"].value as? String, "5", "the Grade limit lands")
+        clearField(app.textFields["setup.rule.maxCallsPerMonth.grade.junior"], in: app)
+        XCTAssertTrue(((app.textFields["setup.rule.maxCallsPerMonth.grade.junior"].value as? String) ?? "") != "5", "clearing removes the limit")
+        revealAndDismiss(app, "setup.rules.reset")
+        // Reset to Preset, through its confirm: the strength and the weight
+        // the walk changed both return to the Preset's.
+        tapVisible(app.buttons["setup.rules.reset"], in: app)
+        tapVisible(app.alerts.buttons["setup.rules.reset.confirm"].firstMatch, in: app)
+        let callGapRow = app.descendants(matching: .any)["setup.rule.callGap"].firstMatch
+        XCTAssertTrue(callGapRow.waitForExistence(timeout: 5), "the callGap row")
+        XCTAssertTrue(callGapRow.staticTexts["Broken only if the Slot would otherwise be empty."].waitForExistence(timeout: 10),
+                      "the reset returns the Preset's Strict strength")
+        XCTAssertEqual(app.textFields["setup.rule.callGap.weight"].value as? String, "200", "the reset returns the Preset's weight")
+        settle(app)
+        attachScreen(app, "setup-rules")
+        try auditScreen(app)
+
+        // The Opening Balance: a cell, a total, Finish setup. The month and
+        // year pickers are driven even though the sample already ships with
+        // April 2026 (factory.ts): the choice re-commits it and pins the
+        // window's dates below to the last three days of March 2026.
+        goToStep(app, "opening")
+        settle(app)
+        XCTAssertTrue(app.buttons["setup.opening.month"].waitForExistence(timeout: 10), "the first-month picker")
+        try chooseMenuOption(pickerId: "setup.opening.month", option: "April", in: app)
+        try chooseMenuOption(pickerId: "setup.opening.year", option: "2026", in: app)
+        settle(app)
+        try chooseMenuOption(pickerId: "setup.opening.cell.2026-03-29.cons", option: "C1", in: app)
+        clearAndType(app.textFields["setup.opening.total.c1.total"], "12", in: app)
+        XCTAssertTrue(app.buttons["setup.opening.finish"].waitForExistence(timeout: 10))
+        XCTAssertTrue(waitForEnabled(app.buttons["setup.opening.finish"]), "a filled cell resolves the step")
+        revealAndDismiss(app, "setup.opening.finish")
+        settle(app)
+        attachScreen(app, "setup-opening")
+        try auditScreen(app)
+        tapVisible(app.buttons["setup.opening.finish"], in: app)
+        XCTAssertTrue(app.buttons["setup.step.opening"].waitForExistence(timeout: 10), "Finish setup returns to the step list")
+
+        // Dark mode at the largest accessibility text size: steps 4–6 and the Slot form again.
+        app.terminate()
+        XCUIDevice.shared.appearance = .dark
+        let dark = XCUIApplication()
+        dark.launchArguments += ["-EvenrotaResetStore", "YES", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL", "-EvenrotaAppearance", "dark"]
+        dark.launch()
+        openSetup(dark)
+        tapVisible(dark.buttons["newDepartment.sample"], in: dark)
+        XCTAssertTrue(dark.staticTexts["setup.departmentName"].waitForExistence(timeout: 15))
+        for step in ["slots", "rules", "opening"] {
+            goToStep(dark, step)
+            settle(dark)
+            attachScreen(dark, "setup-\(step)-dark-AX5")
+            try auditScreen(dark)
+        }
+        goToStep(dark, "slots")
+        tapVisible(dark.buttons["setup.slots.add"], in: dark)
+        XCTAssertTrue(dark.otherElements["setup.slot.form"].waitForExistence(timeout: 10))
+        pause(dark)
+        assertSlotFormClear(dark)
+        attachScreen(dark, "setup-slot-form-dark-AX5")
+        try auditScreen(dark)
+        XCUIDevice.shared.appearance = .light
+    }
+
+    // MARK: The set-up checks on a department the engine complains about
+
+    @MainActor func testSetupChecksListProblems() throws {
+        let app = XCUIApplication()
+        app.launchArguments += ["-EvenrotaResetStore", "YES"]
+        app.launch()
+        openSetup(app)
+        focusAndType(app.textFields["newDepartment.name"], "Test Empty", in: app)
+        tapVisible(app.buttons["newDepartment.create"], in: app)
+        XCTAssertTrue(app.staticTexts["setup.departmentName"].waitForExistence(timeout: 15))
+        goToStep(app, "slots")
+        settle(app)
+        XCTAssertTrue(app.otherElements["setup.checks"].waitForExistence(timeout: 10), "the checks card")
+        XCTAssertTrue(app.staticTexts["The department has no Slots."].waitForExistence(timeout: 10), "the engine's complaint, readable")
+        let card = app.descendants(matching: .any)["setup.checks"].firstMatch
+        XCTAssertTrue(card.staticTexts["1"].waitForExistence(timeout: 5), "the problem count")
+        attachScreen(app, "setup-checks-problems")
+        try auditScreen(app)
+    }
+
+    // MARK: Steps 4–6 right to left and in landscape
+
+    @MainActor func testSlotsMirrorInRightToLeft() throws {
+        let app = XCUIApplication()
+        app.launchArguments += ["-EvenrotaResetStore", "YES", "-AppleTextDirection", "YES",
+                                "-NSForceRightToLeftWritingDirection", "YES", "-EvenrotaForceRTL", "YES"]
+        app.launch()
+        openSetup(app)
+        tapVisible(app.buttons["newDepartment.sample"], in: app)
+        XCTAssertTrue(app.staticTexts["setup.departmentName"].waitForExistence(timeout: 15))
+        goToStep(app, "slots")
+        settle(app)
+        let back = app.buttons["setup.back"].firstMatch
+        let next = app.buttons["setup.next"].firstMatch
+        XCTAssertTrue(back.waitForExistence(timeout: 5))
+        XCTAssertGreaterThan(back.frame.midX, next.frame.midX, "mirrored: Back sits trailing of Next")
+        attachScreen(app, "setup-slots-rtl")
+        try auditScreen(app)
+    }
+
+    @MainActor func testSteps456FitTheWindowInLandscapeOnIPad() throws {
+        guard UIDevice.current.userInterfaceIdiom == .pad else {
+            throw XCTSkip("the setup landscape geometry is checked on iPad")
+        }
+        for orientation in [UIDeviceOrientation.landscapeLeft, .landscapeRight] {
+            XCUIDevice.shared.orientation = orientation
+            let app = XCUIApplication()
+            app.launchArguments += ["-EvenrotaResetStore", "YES"]
+            app.launch()
+            let window = app.windows.firstMatch
+            XCTAssertTrue(window.waitForExistence(timeout: 10))
+            let wide = NSPredicate { object, _ in
+                guard let element = object as? XCUIElement else { return false }
+                return element.frame.width > element.frame.height
+            }
+            expectation(for: wide, evaluatedWith: window)
+            waitForExpectations(timeout: 10)
+            openSetup(app)
+            tapVisible(app.buttons["newDepartment.sample"], in: app)
+            XCTAssertTrue(app.staticTexts["setup.departmentName"].waitForExistence(timeout: 15))
+            for step in ["slots", "rules", "opening"] {
+                goToStep(app, step)
+                let card = app.descendants(matching: .any)["section.card"].firstMatch
+                XCTAssertTrue(card.waitForExistence(timeout: 5), "\(step): the step card exists")
+                XCTAssertFalse(card.frame.isEmpty, "\(step): the card has a size")
+                XCTAssertTrue(window.frame.contains(card.frame), "\(step): card \(card.frame) lies inside window \(window.frame)")
+                // Every Slot row lies inside the window too: swipe each into
+                // view first (tapping would move or delete it).
+                if step == "slots" {
+                    for slot in ["cons", "senior", "ward", "er"] {
+                        let row = app.descendants(matching: .any)["setup.slot.\(slot)"].firstMatch
+                        XCTAssertTrue(row.waitForExistence(timeout: 5), "the \(slot) row exists")
+                        for _ in 0..<8 where !window.frame.contains(row.frame) { app.swipeUp() }
+                        XCTAssertTrue(window.frame.contains(row.frame), "the \(slot) row \(row.frame) lies inside window \(window.frame)")
+                    }
+                }
+                attachScreen(app, "setup-456-landscape-\(step)")
+            }
+            app.terminate()
+        }
+    }
+
+    // MARK: Slot form geometry
+
+    /// Every new time picker and field of the Slot form keeps its visible
+    /// label clear of its control at the largest text size (plan 206b's AX5
+    /// rule): the label above, the control below, never intersecting.
+    @MainActor func assertSlotFormClear(_ app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
+        assertLabelsClear(app, [
+            ("setup.slot.name", "textField", "Name"),
+            ("setup.slot.hours.weekday.start", "any", "Weekday"),
+            ("setup.slot.hours.weekday.hours", "textField", "Weekday"),
+            ("setup.slot.runsOn.0", "button", "Runs on"),
+            ("setup.slot.grades.add", "button", "Add a Grade"),
+            ("setup.slot.balanceGroup", "textField", "Balance group"),
+        ], file: file, line: line)
+    }
+
+    /// The Rules step's new controls: the Strength picker, the Weight field
+    /// and the per-Grade limit fields.
+    @MainActor func assertRulesLabelsClear(_ app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
+        assertLabelsClear(app, [
+            ("setup.rule.callGap.strength", "button", "Strength"),
+            ("setup.rule.callGap.weight", "textField", "Weight"),
+            ("setup.rule.maxCallsPerMonth.default", "textField", "Default maximum"),
+            ("setup.rule.maxCallsPerMonth.grade.junior", "textField", "Per Grade: Junior Resident"),
+        ], file: file, line: line)
+    }
+
+    /// The Opening Balance's new controls: the month and year pickers, one
+    /// required cell picker and the year-to-date totals fields.
+    @MainActor func assertOpeningLabelsClear(_ app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
+        // The sample department ships with its own first month, April 2026
+        // (state/factory.ts), so its required window is fixed: the last three
+        // days of March 2026.
+        assertLabelsClear(app, [
+            ("setup.opening.month", "button", "Month"),
+            ("setup.opening.year", "button", "Year"),
+            ("setup.opening.cell.2026-03-29.cons", "button", "Consultant"),
+            ("setup.opening.total.c1.total", "textField", "Calls"),
+        ], file: file, line: line)
+    }
+
+    /// For each pair, the visible label nearest above the control may not
+    /// intersect it: at the largest text sizes a control that cannot grow
+    /// (a menu-style value, a single-line field) draws over its label
+    /// (plan 206 round 3's picker bug; plan 206b checks every new control).
+    @MainActor func assertLabelsClear(_ app: XCUIApplication, _ pairs: [(id: String, kind: String, label: String)],
+                                      file: StaticString = #filePath, line: UInt = #line) {
+        var problems: [String] = []
+        for (id, kind, label) in pairs {
+            let control: XCUIElement
+            switch kind {
+            case "button": control = app.buttons[id]
+            case "textField": control = app.textFields[id]
+            default: control = app.descendants(matching: .any)[id]
+            }
+            guard control.waitForExistence(timeout: 10) else {
+                problems.append("\(id): the control is missing")
+                continue
+            }
+            let candidates = app.staticTexts.matching(NSPredicate(format: "label == %@", label)).allElementsBoundByIndex
+            print("LABEL-GEOMETRY \(id): control \(control.frame); labels " + candidates.map { "\($0.frame)" }.joined(separator: " | "))
+            let labelElement = candidates
+                .filter { $0.frame.maxY <= control.frame.minY + 8 }
+                .max { $0.frame.maxY < $1.frame.maxY } ?? candidates.first
+            guard let labelElement else {
+                problems.append("\(id): no \(label) label")
+                continue
+            }
+            if labelElement.frame.intersects(control.frame) {
+                problems.append("\(id): label \(labelElement.frame) meets control \(control.frame)")
+            }
+        }
+        XCTAssertTrue(problems.isEmpty,
+                      "every label stays clear of its control: " + problems.joined(separator: "; "),
+                      file: file, line: line)
+    }
+
+    /// The new controls of steps 4–6 at the largest accessibility text size:
+    /// every label clear of its control (the geometry rule above), one
+    /// standalone test so the rule can be shown to fail on the pre-fix views.
+    @MainActor func testNewControlsKeepLabelsClearAtAX5() throws {
+        XCUIDevice.shared.appearance = .dark
+        let app = XCUIApplication()
+        app.launchArguments += ["-EvenrotaResetStore", "YES", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL", "-EvenrotaAppearance", "dark"]
+        app.launch()
+        openSetup(app)
+        tapVisible(app.buttons["newDepartment.sample"], in: app)
+        XCTAssertTrue(app.staticTexts["setup.departmentName"].waitForExistence(timeout: 15))
+
+        goToStep(app, "slots")
+        settle(app)
+        tapVisible(app.buttons["setup.slots.add"], in: app)
+        XCTAssertTrue(app.otherElements["setup.slot.form"].waitForExistence(timeout: 10))
+        pause(app)
+        // A Grade is picked first: in the half-width row the value "Junior
+        // Resident" wraps at this text size, the one value on these screens
+        // that can overrun a control that does not grow with it.
+        try chooseMenuOption(pickerId: "setup.slot.grades.add", option: "Junior Resident", in: app)
+        assertSlotFormClear(app)
+        tapVisible(app.buttons["setup.slot.cancel"], in: app)
+
+        goToStep(app, "rules")
+        settle(app)
+        assertRulesLabelsClear(app)
+
+        goToStep(app, "opening")
+        settle(app)
+        assertOpeningLabelsClear(app)
+        XCUIDevice.shared.appearance = .light
+    }
+
+    // MARK: Small waiting helpers
+
+    /// Whether any element's label contains this text within the timeout.
+    @MainActor func containsText(_ app: XCUIApplication, _ text: String, timeout: TimeInterval) -> Bool {
+        let found = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch
+        return found.waitForExistence(timeout: timeout)
+    }
+
+    /// Whether `first` ends up above `second`.
+    @MainActor func waitForOrder(_ app: XCUIApplication, first: XCUIElement, second: XCUIElement, timeout: TimeInterval = 10) -> Bool {
+        let ordered = NSPredicate { _, _ in first.frame.minY < second.frame.minY }
+        return XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: ordered, object: nil)], timeout: timeout) == .completed
+    }
+
+    /// Whether the button enables within the timeout.
+    @MainActor func waitForEnabled(_ element: XCUIElement, timeout: TimeInterval = 15) -> Bool {
+        let enabled = NSPredicate { object, _ in (object as? XCUIElement)?.isEnabled == true }
+        return XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: enabled, object: element)], timeout: timeout) == .completed
+    }
+
+    /// Puts the keyboard down before a tap or an audit that needs clean
+    /// pixels: the pad's own Done button (decimal and number pads carry one
+    /// on their toolbar; text fields use their Return key before this is
+    /// reached). With the pad up, sampled frames at its top edge read
+    /// keyboard pixels as content, and covered taps never fire. Pass any
+    /// control on the screen; it is only used to prove the screen settled.
+    @MainActor func revealAndDismiss(_ app: XCUIApplication, _ buttonId: String, file: StaticString = #filePath, line: UInt = #line) {
+        guard app.keyboards.firstMatch.exists else { return }
+        let element = app.buttons[buttonId].firstMatch
+        XCTAssertTrue(element.waitForExistence(timeout: 10), "\(buttonId) exists", file: file, line: line)
+        for _ in 0..<12 {
+            if element.isHittable { break }
+            let window = app.windows.firstMatch.frame
+            if element.frame.minY < window.midY / 2 { app.swipeDown() } else { app.swipeUp() }
+        }
+        pause(app)
+        // Decimal and number pads have no Return key; the fields put a Done
+        // button on the pad's own toolbar, which resigns focus and puts the
+        // pad down deterministically. Where no pad is up (or the field had a
+        // Return key already used), there is nothing to do.
+        let done = app.buttons["setup.keyboard.done"].firstMatch
+        if app.keyboards.firstMatch.exists, done.waitForExistence(timeout: 2) {
+            done.tap()
+        }
+        XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 5), "the pad puts down", file: file, line: line)
+    }
+
+    /// Taps a button at the end of a long sheet: scrolls it into view, lets
+    /// the scroll settle, then taps once with a stable frame. tapVisible taps
+    /// the moment its scroll loop ends, which misses when the content is
+    /// still moving under the finger.
+    @MainActor func tapSettled(_ element: XCUIElement, in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
+        XCTAssertTrue(element.waitForExistence(timeout: 10), "\(element) exists", file: file, line: line)
+        for _ in 0..<8 where !element.isHittable { app.swipeUp() }
+        pause(app)
+        if !element.isHittable {
+            print("TAP-SETTLED keyboard \(app.keyboards.firstMatch.exists), frame \(element.frame), "
+                + "save \(app.buttons["setup.slot.save"].firstMatch.frame)")
+        }
+        XCTAssertTrue(element.isHittable, "\(element) is hittable after settling", file: file, line: line)
+        element.tap()
+    }
+
+    /// Clears a field and types, proving the result: select-all can miss
+    /// (a keyboard switch drops it), so every existing character is also
+    /// deleted one by one, then the landed value must read exactly as typed.
+    @MainActor func clearAndType(_ element: XCUIElement, _ text: String, in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
+        tapUntilKeyboard(element, in: app, file: file, line: line)
+        deleteContents(element, in: app, file: file, line: line)
+        element.typeText(text)
+        var landed = false
+        for _ in 0..<25 {
+            if (element.value as? String) == text { landed = true; break }
+            Thread.sleep(forTimeInterval: 0.2)
+        }
+        XCTAssertTrue(landed, "the field reads \(text.debugDescription)", file: file, line: line)
+    }
+
+    /// Selects all text and deletes it with the keyboard's own delete key
+    /// (typing XCUIKeyboardKey.delete's raw value writes text, it does not
+    /// delete). One tap per character, so a missed select-all still clears.
+    @MainActor func deleteContents(_ element: XCUIElement, in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
+        let current = element.value as? String ?? ""
+        element.tap(withNumberOfTaps: 3, numberOfTouches: 1)
+        // Keyboard keys carry labels, not identifiers, and the case differs
+        // by keyboard ("delete" vs "Delete"): match either.
+        let delete = app.keyboards.keys.matching(NSPredicate(format: "label ==[c] %@", "delete")).firstMatch
+        XCTAssertTrue(delete.waitForExistence(timeout: 5), "the delete key", file: file, line: line)
+        for _ in current {
+            delete.tap()
+        }
+    }
+
+    /// Clears a field, proving the old text is gone: an empty field reports
+    /// its label as its value, so emptiness itself is unobservable — the
+    /// proof is that the previous text no longer reads.
+    @MainActor func clearField(_ element: XCUIElement, in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
+        tapUntilKeyboard(element, in: app, file: file, line: line)
+        let before = element.value as? String ?? ""
+        deleteContents(element, in: app, file: file, line: line)
+        var landed = before.isEmpty
+        for _ in 0..<25 {
+            if ((element.value as? String) ?? "") != before { landed = true; break }
+            Thread.sleep(forTimeInterval: 0.2)
+        }
+        XCTAssertTrue(landed, "the field no longer reads \(before.debugDescription)", file: file, line: line)
     }
 }
 
@@ -530,10 +1013,11 @@ extension XCTestCase {
 
     /// Taps a field and types once the first character lands, which proves
     /// focus moved there. Typing the instant after a tap races focus when the
-    /// keyboard is already up (including across keyboard layouts).
+    /// keyboard is already up (including across keyboard layouts); a first
+    /// tap into a long scroll can also land while the content is still
+    /// settling, so the tap is repeated until the pad opens.
     @MainActor func focusAndType(_ element: XCUIElement, _ text: String, in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
-        tapVisible(element, in: app, file: file, line: line)
-        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5), "the keyboard opens", file: file, line: line)
+        tapUntilKeyboard(element, in: app, file: file, line: line)
         let first = String(text.prefix(1))
         element.typeText(first)
         var landed = false
@@ -543,6 +1027,17 @@ extension XCTestCase {
         }
         XCTAssertTrue(landed, "focus moves to \(element)", file: file, line: line)
         element.typeText(String(text.dropFirst()))
+    }
+
+    /// Taps the field until its keyboard opens (a tap into a long scroll can
+    /// land while the content is still settling).
+    @MainActor func tapUntilKeyboard(_ element: XCUIElement, in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
+        for _ in 0..<3 {
+            tapVisible(element, in: app, file: file, line: line)
+            if app.keyboards.firstMatch.waitForExistence(timeout: 3) { return }
+            print("KEYBOARD-RETRY \(element) at frame \(element.frame)")
+        }
+        XCTFail("the keyboard opens for \(element)", file: file, line: line)
     }
 
     @MainActor func openSetup(_ app: XCUIApplication) {

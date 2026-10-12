@@ -1,8 +1,8 @@
-// The Setup section (plan 206): the web's set-up wizard (SetupWizard.tsx) —
-// a numbered stepper, "Step n of 6" and a progress bar (plan 019). On iPad and
-// the Mac the steps are a list beside the step (or a row above it when the
-// window is narrow); on iPhone they are a list that pushes each step.
-// Steps 1–3 are built here; Slots, Rules and the Opening Balance follow in plan 206b.
+// The Setup section (plans 206 and 206b): the web's set-up wizard
+// (SetupWizard.tsx) — a numbered stepper, "Step n of 6" and a progress bar
+// (plan 019). On iPad and the Mac the steps are a list beside the step (or a
+// row above it when the window is narrow); on iPhone they are a list that
+// pushes each step. The set-up checks sit below Back and Next on every step.
 import SwiftUI
 
 enum SetupStep: Int, CaseIterable, Identifiable, Hashable {
@@ -90,9 +90,9 @@ struct SetupScreen: View {
         .onAppear { model.attach(session) }
         .task(id: session.state) { await model.refreshView(session.state) }
         .navigationDestination(item: $pushed) { step in
-            if let dept = model.snapshot(of: session.state) {
+            if let dept = model.snapshot(of: session.state), let state = session.state {
                 ScrollView {
-                    SetupStepContent(step: step, dept: dept, model: model) { pushed = $0 }
+                    SetupStepContent(step: step, dept: dept, model: model, state: state) { pushed = $0 }
                         .frame(maxWidth: 640, alignment: .leading)
                         .padding(Tokens.Spacing.base * 4)
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -158,7 +158,7 @@ struct SetupScreen: View {
     }
 
     private func stepCard(_ dept: DepartmentSnapshot) -> some View {
-        SetupStepContent(step: current, dept: dept, model: model) { current = $0 }
+        SetupStepContent(step: current, dept: dept, model: model, state: session.state ?? Data()) { current = $0 }
             .id(current)
     }
 
@@ -211,11 +211,15 @@ struct SetupScreen: View {
     }
 }
 
-/// One step: "Step n of 6", its title, the progress bar, the step itself, and Back / Next.
+/// One step: "Step n of 6", its title, the progress bar, the step itself,
+/// Back / Next, and the set-up checks below them (every step, as on the web).
 struct SetupStepContent: View {
     let step: SetupStep
     let dept: DepartmentSnapshot
     let model: SetupModel
+    /// The whole document, for the Opening Balance step (its cells live on
+    /// the record, which the department snapshot does not show changing).
+    let state: Data
     var move: (SetupStep) -> Void
 
     var body: some View {
@@ -229,8 +233,9 @@ struct SetupStepContent: View {
             case .department: DepartmentStepView(dept: dept, model: model)
             case .people: PeopleStepView(dept: dept, model: model)
             case .residents: ResidentsStepView(dept: dept, model: model)
-            case .slots, .rules, .opening:
-                SetupCard { SetupHint(Text(.setupStepLater)) }
+            case .slots: SlotsStepView(dept: dept, model: model)
+            case .rules: RulesStepView(dept: dept, model: model)
+            case .opening: OpeningBalanceStepView(dept: dept, model: model, state: state)
             }
             Divider().overlay(Color("Line"))
             HStack {
@@ -253,7 +258,13 @@ struct SetupStepContent: View {
                 .disabled(step.next == nil)
                 .accessibilityIdentifier("setup.next")
             }
+            // The set-up checks on every step, already readable; hidden until
+            // the view loads so a half state never reads "no problems".
+            if let problems = model.view?.checkProblems {
+                SetupChecksCard(problems: problems)
+            }
         }
+        .modifier(KeyboardDoneBar())
     }
 
     @ViewBuilder private func titleRow(_ units: String) -> some View {

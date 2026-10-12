@@ -23,11 +23,21 @@ nonisolated enum EngineKind: String, Codable, Sendable, CaseIterable {
     case addGrade, renameGrade, setGradeResident, removeGrade, reapplyPreset
     case addUnit, renameUnit, removeUnit, upsertDoctor, upsertResident, deleteDoctor
     case applyDoctorImport
+    // Plan 206b (apple/core/setup.ts): steps 4-6, through the same shared
+    // operations. They take the AppState and a department id and return the
+    // new AppState, through SetupCore.
+    case addTemplateSlots, moveSlot, upsertSlot, removeSlot
+    case setAcademicDayEnabled, patchAcademicDay, setAcademicGradeReleased, addAcademicDoctor, removeAcademicDoctor
+    case patchRule, setRuleGradeLimit, setTrainingLevelLimit, setClinicPostCallPart, resetRulesToPreset
+    case ensureFirstMonth, setFirstMonth, setOpeningCell, setOpeningTotal, setHolidayWorked
+    case skipOpeningBalance, completeSetup
     // The state-level and read-only setup helpers, and table reading.
     case newDepartmentRecord, sampleDepartmentRecord, addDepartment, doctorFromForm
     case setupView, gradeUsers, presetFor, currentAttachment, dateRange
     case thisMonthRange, thisQuarterRange, inheritedSummary, readable
     case readTableFile, readPastedText, detectColumns, buildRows, importSummary
+    case slotFromForm, gradeSelection, templateSlots, callHoursEnd, createsPostCallDay
+    case rulesCatalog, openingBalanceView
 
     /// The kinds that run the solver; each gets a fresh Web Worker.
     var solves: Bool { self == .generate || self == .whatWouldItTake }
