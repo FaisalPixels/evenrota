@@ -143,6 +143,12 @@ final class InputsUITests: XCTestCase {
                        "the approval check finishes")
         if anyway.exists { tapVisible(anyway, in: app) }
         XCTAssertTrue(reset.waitForExistence(timeout: 10), "the approved request can be reset")
+        // Bring the approved row clear of system glass and audit the status
+        // token itself, rather than only the earlier pending row.
+        for _ in 0..<6 where reset.frame.maxY > app.tabBars.firstMatch.frame.minY - 40 { app.swipeUp() }
+        pause(app)
+        attachScreen(app, "inputs-requests-approved")
+        try auditScreen(app)
         // Approved rows offer Reset, not Decline. Return to pending first,
         // then exercise Decline and Reset through their real row actions.
         tapVisible(reset, in: app)
@@ -198,6 +204,7 @@ final class InputsUITests: XCTestCase {
         tapVisible(cap, in: app)
         cap.tap(withNumberOfTaps: 3, numberOfTouches: 1)
         cap.typeText("0")
+        XCTAssertEqual(cap.value as? String, "0", "the field contains zero, not an appended digit")
         app.buttons["setup.keyboard.done"].firstMatch.tap()
         settle(app)
         attachScreen(app, "inputs-deadlines")
@@ -266,6 +273,7 @@ final class InputsUITests: XCTestCase {
         app.launchArguments += ["-EvenrotaResetStore", "YES", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL", "-EvenrotaAppearance", "dark"]
         app.launch()
         XCUIDevice.shared.appearance = .dark
+        defer { XCUIDevice.shared.appearance = .light }
         openInputs(app)
         for tab in ["leave", "requests", "preferences", "holidays", "deadlines"] {
             goToTab(app, tab)
