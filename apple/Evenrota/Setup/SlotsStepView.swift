@@ -41,6 +41,7 @@ private struct MenuLabelText: UIViewRepresentable {
 struct SlotsStepView: View {
     let dept: DepartmentSnapshot
     let model: SetupModel
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var templates: [SlotTemplate] = []
     @State private var formTarget: SlotFormTarget?
     @State private var removing: DepartmentSnapshot.Slot?
@@ -52,17 +53,20 @@ struct SlotsStepView: View {
             SetupCard(identifier: "setup.slots") {
                 VStack(alignment: .leading, spacing: Tokens.Spacing.base * 3) {
                     SetupHeading(Text(.setupSlotsHeading))
-                    // Side by side, their labels wrapping when the row is
-                    // tight: both labels are wrapping text (the menu's a
-                    // UIKit label, the button's a bare Text), so a squeezed
-                    // capsule grows taller and never becomes a circle (plan
-                    // 206b). No ViewThatFits re-stacking here: on iOS 27 the
-                    // audit's Dynamic Type probe re-stacks the variants and
-                    // then reports the buttons as unable to change their
-                    // font size.
-                    HStack(spacing: Tokens.Spacing.base * 2) {
-                        templateMenu
-                        addButton
+                    // Give both actions the full width at accessibility
+                    // sizes, including on the SE. Keep the scaling labels
+                    // and avoid ViewThatFits, whose variant probing fails
+                    // the iOS 27 Dynamic Type audit.
+                    if dynamicTypeSize.isAccessibilitySize {
+                        VStack(alignment: .leading, spacing: Tokens.Spacing.base * 2) {
+                            templateMenu
+                            addButton
+                        }
+                    } else {
+                        HStack(spacing: Tokens.Spacing.base * 2) {
+                            templateMenu
+                            addButton
+                        }
                     }
                 }
                 if dept.slots.isEmpty {
