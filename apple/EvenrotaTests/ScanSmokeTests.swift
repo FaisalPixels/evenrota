@@ -1,5 +1,4 @@
-// Step 1 hard gate: invented image -> Vision line boxes -> the web gridifier
-// (test bundle only) -> the existing WKWebView core parser. No store writes.
+// V1: simulator mechanics only. The Mac host harness owns month/row acceptance.
 import CoreText
 import CryptoKit
 import Darwin
@@ -10,7 +9,7 @@ import XCTest
 @testable import Evenrota
 
 final class ScanSmokeTests: XCTestCase {
-    /// Measure the realistic-resolution invented image before choosing V1's route.
+    /// Keep raw measurements for the realistic-resolution invented image.
     /// This is a diagnostic, not a substitute for the structural smoke gate.
     @MainActor func testInventedJuneVisionStructureDiagnostic() async throws {
         let image = Self.inventedImage()
@@ -38,7 +37,7 @@ final class ScanSmokeTests: XCTestCase {
         TestResults.record("scan-diagnostic-conversion", counts)
     }
 
-    @MainActor func testInventedJuneImageRunsThroughVisionAndCore() async throws {
+    @MainActor func testInventedJuneSimulatorMechanicsDoNotWriteTheStore() async throws {
         let image = Self.inventedImage()
         let png = try XCTUnwrap(image.pngData())
         let attachment = XCTAttachment(data: png, uniformTypeIdentifier: "public.png")
@@ -46,12 +45,18 @@ final class ScanSmokeTests: XCTestCase {
         attachment.lifetime = .keepAlways
         add(attachment)
 
+        let folder = try StoreFolder.make()
+        let session = DocumentSession(store: DocumentStore(directory: folder), engine: { await SharedEngine.get() })
+        await session.load()
+        let before = session.state
+        let diskBefore = try FileManager.default.contentsOfDirectory(atPath: folder.path)
         let recognizer = ScanRecognizer()
         TestResults.record("scan-smoke-languages", [
             "supportedRecognitionLanguages": RecognizeDocumentsRequest().supportedRecognitionLanguages.map(\.minimalIdentifier),
         ])
         let baselineBytes = Self.residentBytes()
-        // Sample the native test process during this page only. This is a
+        XCTAssertGreaterThan(baselineBytes, 0, "the native RSS measurement must be available")
+        // Sample the native test process through recognition and core parsing. This is a
         // sampled RSS peak, not a process-lifetime high-water mark or a claim
         // about Vision's separate system-service allocations.
         let memory = Task.detached {
@@ -69,24 +74,6 @@ final class ScanSmokeTests: XCTestCase {
             let seconds = Double(elapsed.components.seconds) + Double(elapsed.components.attoseconds) / 1e18
             let page = result.page
             let items = page.items.map(\.text)
-            memory.cancel()
-            let peakBytes = await memory.value
-            TestResults.record("scan-smoke-box-conversion", result.boxCounts)
-            var usage = rusage()
-            getrusage(RUSAGE_SELF, &usage)
-            TestResults.record("scan-smoke-recognition", [
-                "supportedRecognitionLanguages": result.languages,
-                "recognitionSeconds": seconds,
-                "processLifetimePeakBytes": usage.ru_maxrss,
-                "pageBaselineResidentBytes": baselineBytes,
-                "pageSampledPeakResidentBytes": peakBytes,
-                "pageSampledResidentIncreaseBytes": peakBytes - min(peakBytes, baselineBytes),
-                "memorySampleIntervalMilliseconds": 10,
-                "width": page.width, "height": page.height, "lineBoxes": items.count,
-                "pngBytes": png.count,
-            ])
-            XCTAssertTrue(items.contains { $0 == "Date" }, "Vision must expose the Date line box")
-            XCTAssertTrue(items.contains { $0 == "Day" }, "Vision must expose the Day line box")
             XCTAssertFalse(page.items.isEmpty, "no line boxes is a Step 1 STOP")
 
             let context = try XCTUnwrap(JSContext())
@@ -105,11 +92,30 @@ final class ScanSmokeTests: XCTestCase {
                 "extraLines": ["top": try XCTUnwrap(grid["top"]), "bottom": try XCTUnwrap(grid["bottom"])],
             ])
             let parsed = try jsonObject(try await host.request(.parseRotaGrid, json: payload))
-            XCTAssertEqual(parsed["month"] as? String, "2026-06")
+            memory.cancel()
+            let peakBytes = await memory.value
+            TestResults.record("scan-smoke-box-conversion", result.boxCounts)
+            var usage = rusage()
+            getrusage(RUSAGE_SELF, &usage)
+            TestResults.record("scan-smoke-recognition", [
+                "supportedRecognitionLanguages": result.languages,
+                "recognitionSeconds": seconds,
+                "processLifetimePeakBytes": usage.ru_maxrss,
+                "pageBaselineResidentBytes": baselineBytes,
+                "pageSampledPeakResidentBytes": peakBytes,
+                "pageSampledResidentIncreaseBytes": peakBytes - min(peakBytes, baselineBytes),
+                "memorySampleIntervalMilliseconds": 10,
+                "width": page.width, "height": page.height, "lineBoxes": items.count,
+                "pngBytes": png.count,
+            ])
+            XCTAssertLessThan(peakBytes - min(peakBytes, baselineBytes), 512 * 1024 * 1024,
+                              "one-page pipeline must stay within a 512 MiB native RSS increase")
+            XCTAssertEqual(session.state, before)
+            XCTAssertFalse(session.pendingSave)
+            XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: folder.path), diskBefore)
             let rows = try XCTUnwrap(parsed["rows"] as? [[String: Any]])
             let columns = try XCTUnwrap(parsed["slotColumns"] as? [Any])
-            XCTAssertGreaterThanOrEqual(rows.count, 28, "at least 28 of 30 drawn dates must parse")
-            XCTAssertGreaterThanOrEqual(columns.count, 1, "at least one Slot column must survive")
+
             let scale = page.height / 2050
             let recognizedNameRuns = page.items.filter {
                 $0.x < 1200 * scale && $0.y >= 340 * scale && $0.y < 1650 * scale
