@@ -132,6 +132,7 @@ struct RuleRow: View {
 
     private var isShiftRule: Bool { ["maxConsecutiveNights", "maxConsecutiveLongShifts", "maxConsecutiveDays", "noQuickReturn", "postCallOff", "rollingHours", "dayOffPer7", "maxShiftLength"].contains(id) }
     private var rule: DepartmentSnapshot.Rule? { dept.rules[id] }
+    private var isCycleRule: Bool { ["cycleBlock", "cycleRest", "cycleRhythm"].contains(id) }
     private var isFairness: Bool { id == "fairness" }
     private var isContinuous: Bool { id == "maxContinuousHours" }
 
@@ -176,14 +177,14 @@ struct RuleRow: View {
     @ViewBuilder private var strengthRow: some View {
         let strengths = isFairness ? ["soft", "off"] : ["hard", "strict", "soft", "off"]
         SetupPicker(label: String(localized: .setupRulesStrength), selection: Binding(
-            get: { rule?.strength ?? (isFairness ? "soft" : isShiftRule ? "off" : "strict") },
+            get: { rule?.strength ?? (isFairness || id == "cycleRhythm" ? "soft" : isShiftRule ? "off" : "strict") },
             set: { patch(.object([("strength", .string($0))])) }
         ), options: strengths.map { ($0, strengthName($0)) }, identifier: "setup.rule.\(id).strength")
         if let strength = rule?.strength {
             SetupHint(Text(verbatim: strengthExplain(strength)))
         }
         if !isFairness {
-            RuleNumberField(label: String(localized: .setupRulesWeight), value: rule?.weight ?? (isShiftRule ? 300 : nil),
+            RuleNumberField(label: String(localized: .setupRulesWeight), value: rule?.weight ?? (isShiftRule ? 300 : isCycleRule ? (id == "cycleRhythm" ? 60 : 300) : nil),
                             hint: String(localized: .setupRulesWeightNote),
                             identifier: "setup.rule.\(id).weight", minimum: isShiftRule ? 0 : nil) { n in
                 // The web writes 0 for an empty weight field.
