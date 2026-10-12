@@ -211,9 +211,10 @@ final class InputsParityTests: XCTestCase {
             let list = op == "seedBlankLeave" ? "leaves" : "preferences"
             guard text.contains("\"\(list)\":[]") else { throw EngineError.badReply("\(op): the record already has \(list).") }
             let doctorId = doctor(try string("doctor"))
+            let quotedId = String(decoding: JSONText.quoted(doctorId), as: UTF8.self)
             let item = op == "seedBlankLeave"
-                ? "{\"id\":\"blank-leave\",\"doctorId\":\(JSONText.quoted(doctorId)),\"from\":\"\",\"to\":\"\",\"type\":\"annual\"}"
-                : "{\"id\":\"blank-pref\",\"doctorId\":\(JSONText.quoted(doctorId)),\"kind\":\"want-date\",\"date\":\"\",\"weight\":2}"
+                ? "{\"id\":\"blank-leave\",\"doctorId\":\(quotedId),\"from\":\"\",\"to\":\"\",\"type\":\"annual\"}"
+                : "{\"id\":\"blank-pref\",\"doctorId\":\(quotedId),\"kind\":\"want-date\",\"date\":\"\",\"weight\":2}"
             guard let replaced = text.replaceFirst(of: "\"\(list)\":[]", with: "\"\(list)\":[\(item)]") else {
                 throw EngineError.badReply("\(op): replacement failed")
             }
