@@ -24,6 +24,10 @@ export function callCosts(ctx: MonthContext, doctor: Doctor, date: ISODate, slot
   const residentGrades = [...ctx.residentGradeIds];
   const dayWork = !(slot.nightFloat && (slot.nightFloat.releasedFromDayWork ?? true));
 
+  if (ruleSetting(rules, 'maxShiftLength').strength !== 'off' && shift.hours > rules.maxContinuousHours.hours) {
+    out.push({ ruleId: 'maxShiftLength', units: 1, message: `${name}'s ${slot.name} Call on ${formatDate(date)} lasts ${shift.hours} h (maximum shift length ${rules.maxContinuousHours.hours} h)` });
+  }
+
   if (dayWork && rules.orDay.strength !== 'off' && (rules.orDay.gradeIds ?? residentGrades).includes(doctor.gradeId)) {
     const owner = ctx.orDayOwner(doctor, date);
     if (owner) {

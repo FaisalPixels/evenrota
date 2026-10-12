@@ -483,3 +483,24 @@ describe('shift-duty pair predicates (216a)', () => {
     const rota = [c('2026-03-01'), c('2026-03-05', 'day')];
     expect(validateRota({ department: dept, month: '2026-03', calls: rota }).breaks.some(b => b.ruleId === 'maxConsecutiveNights')).toBe(true);
   });
+
+describe('216a longest shift and parameter checks', () => {
+  it('prices one maxShiftLength unit and keeps the setup warning independent', () => {
+    const dept=department({doctors:[doctor('j1','junior')],slots:[slot('long',['junior'],{hours:{weekday:{start:'07:00',hours:26}}})]});
+    dept.rules.maxContinuousHours.hours=24;dept.rules.maxShiftLength.strength='strict';
+    const result=validateRota({department:dept,month:'2026-04',calls:[call('j1','2026-04-01','long')]});
+    expect(of(result,'maxShiftLength')).toHaveLength(1);expect(of(result,'maxShiftLength')[0]!.cost).toBe(300);
+    expect(checkDepartment(dept).join()).toContain('longer than the 24 h');
+    expect(slotCandidates({department:dept,month:'2026-04',calls:[]},'2026-04-01','long')[0]!.reasons.join()).toContain('maximum shift length');
+    dept.rules.maxShiftLength.strength='off';expect(of(validateRota({department:dept,month:'2026-04',calls:[call('j1','2026-04-01','long')]}),'maxShiftLength')).toEqual([]);
+  });
+  it('rejects invalid enabled caps/hours/windows/overrides while off values stay inert', () => {
+    const dept=department({slots:[slot('jr',['junior'])]});
+    dept.rules.maxConsecutiveNights.max=0;dept.rules.noQuickReturn.hours=0;dept.rules.rollingHours.windowHours=25;dept.rules.rollingHours.max=0;
+    const off=checkDepartment(dept);expect(off).toEqual([]);
+    dept.rules.maxConsecutiveNights.strength='strict';dept.rules.noQuickReturn.strength='strict';dept.rules.rollingHours.strength='strict';
+    const on=checkDepartment(dept).join();expect(on).toContain('Maximum consecutive nights');expect(on).toContain('No quick return');expect(on).toContain('Rolling Call hours');
+    dept.slots[0]!.callGapMinDays=0;dept.slots[0]!.maxConsecutiveNights=0;
+    expect(checkDepartment(dept).join()).toContain('Call Gap override');expect(checkDepartment(dept).join()).toContain('night-run override');
+  });
+});

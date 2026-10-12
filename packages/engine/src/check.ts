@@ -3,6 +3,7 @@
  * generation fail or mislead, reported in plain language before any solving.
  */
 import { isISODate, parseTime } from './dates';
+import { RULES, ruleSetting } from './rules';
 import { staffingCountProblem } from './staffing';
 import type { Department } from './types';
 
@@ -46,6 +47,8 @@ export function checkDepartment(dept: Department): string[] {
         if (count !== undefined && count > 1 && count > pool) out.push(`${s.name}'s ${label} staffing count requires ${count} doctors but only ${pool} distinct doctors have an allowed Grade.`);
       }
     }
+    if (s.callGapMinDays !== undefined && (!Number.isInteger(s.callGapMinDays) || s.callGapMinDays < 1)) out.push(`${s.name}'s Call Gap override must be a whole number of at least 1.`);
+    if (s.maxConsecutiveNights !== undefined && (!Number.isInteger(s.maxConsecutiveNights) || s.maxConsecutiveNights < 1)) out.push(`${s.name}'s night-run override must be a whole number of at least 1.`);
     if (s.weekdays && !s.weekdays.length) out.push(`${s.name} runs on no weekdays.`);
     if (s.nightFloat?.blockLength !== undefined && s.nightFloat.blockLength < 1) {
       out.push(`${s.name}'s Night Float Block length must be at least 1.`);
@@ -71,6 +74,24 @@ export function checkDepartment(dept: Department): string[] {
       if (sorted[i]!.from <= sorted[i - 1]!.to) out.push(`Resident "${id}" has overlapping Attachments.`);
     }
   }
+
+  for (const id of ['maxConsecutiveNights', 'maxConsecutiveLongShifts', 'maxConsecutiveDays'] as const) {
+    const rule = ruleSetting(dept.rules, id);
+    if (rule.strength !== 'off' && (!Number.isInteger(rule.max) || rule.max < 1)) out.push(`${RULES[id].title}: maximum must be a whole number of at least 1.`);
+  }
+  const nights = ruleSetting(dept.rules, 'maxConsecutiveNights');
+  if (nights.strength !== 'off' && nights.restHoursAfter !== undefined && !(Number.isFinite(nights.restHoursAfter) && nights.restHoursAfter > 0)) out.push('Maximum consecutive nights: recovery hours must be more than zero.');
+  const long = ruleSetting(dept.rules, 'maxConsecutiveLongShifts');
+  if (long.strength !== 'off' && !(Number.isFinite(long.longShiftHours) && long.longShiftHours > 0)) out.push('Maximum consecutive long shifts: long-shift hours must be more than zero.');
+  const quick = ruleSetting(dept.rules, 'noQuickReturn');
+  if (quick.strength !== 'off' && !(Number.isFinite(quick.hours) && quick.hours > 0)) out.push('No quick return: hours must be more than zero.');
+  const rolling = ruleSetting(dept.rules, 'rollingHours');
+  if (rolling.strength !== 'off') {
+    if (!(Number.isFinite(rolling.max) && rolling.max > 0)) out.push('Rolling Call hours: maximum hours must be more than zero.');
+    if (!Number.isInteger(rolling.windowHours) || rolling.windowHours < 24 || rolling.windowHours % 24 !== 0) out.push('Rolling Call hours: window must be at least 24 hours and a whole number of days.');
+  }
+  const off = ruleSetting(dept.rules, 'dayOffPer7');
+  if (off.strength !== 'off' && off.mode !== 'each-7' && off.mode !== 'average-28') out.push('Free days: choose each 7 or average 28.');
 
   const a = dept.academicDay;
   if (a) {
