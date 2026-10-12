@@ -74,13 +74,17 @@ final class InputsParityTests: XCTestCase {
     @MainActor private func apply(_ step: [String: Any], op: String, to state: Data, setup: SetupCore, core: InputsCore,
                                   draft: inout LeaveDraft?) async throws -> Data {
         let dept = DepartmentSnapshot.active(in: state)?.id ?? ""
-        let view = try await core.inputsView(state, dept, month: PARITY_MONTH)
         func string(_ key: String) throws -> String { try XCTUnwrap(step[key] as? String, "\(op): \(key)") }
+        // Step 0 runs on the empty state, before any department exists, so
+        // there is no view to read yet.
+        if op == "createDepartment" {
+            return try await setup.createDepartment(state, name: string("name"), presetId: string("presetId"))
+        }
+        let view = try await core.inputsView(state, dept, month: PARITY_MONTH)
         func which(_ key: String) throws -> [String: Any] { try XCTUnwrap(step[key] as? [String: Any], "\(op): \(key)") }
         func doctor(_ name: String) -> String { view.doctors.first { $0.name == name }?.id ?? "" }
 
         switch op {
-        case "createDepartment": return try await setup.createDepartment(state, name: string("name"), presetId: string("presetId"))
         case "saveDoctor":
             let form = step["form"] as? [String: Any] ?? [:]
             var fields = DoctorFormFields()
