@@ -362,3 +362,16 @@ it('221a exact burden names never inherit a price from Object.prototype', () => 
   expect(fairnessWeight(ctx, 'burden:constructor')).toBe(7);
   expect(fairnessWeight(ctx, 'burden:__proto__')).toBe(11);
 });
+
+
+it('221a weekend days count a date once even when retained Pins break one-Call-per-day', async () => {
+  const d = weekendDepartment(); d.rules.fairness.weekendUnit = 'days';
+  d.slots.push(slot('other', ['junior'], { weekdays: [5, 6], hours: { weekday: { start: '08:00', hours: 8 } } }));
+  const pinned = [call('j1', '2026-04-03'), call('j1', '2026-04-03', 'other')];
+  const { result } = await solved({ department: d, month: '2026-04', pinned, regenerateFrom: '2026-05-01' });
+  expect(result.calls).toHaveLength(2);
+  expect(result.breaks.some(b => b.strength === 'hard')).toBe(true);
+  expect(result.fairness.map(row => row.weekend)).toEqual([1, 0]);
+  // Filled demand is two places, so each Doctor's band is [1,1]. Only B is short.
+  expect(result.stages.find(s => s.stage === 'soft')!.objective).toBeCloseTo(14, 6);
+});

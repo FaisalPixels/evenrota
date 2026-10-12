@@ -620,8 +620,16 @@ export function addFairnessTerms(ctx: MonthContext, model: BuiltModel, values: A
           return { terms };
         }
         if (weekendUnit(ctx) !== 'episodes') {
-          // One Call per doctor-date is Hard: each weekend date contributes once.
-          return { terms: xs.filter(x => ctx.isWeekend(x.date)).map(x => ({
+          const weekends = xs.filter(x => ctx.isWeekend(x.date));
+          if (weekendUnit(ctx) === 'days') {
+            // Retained invalid Pins can breach one-Call-per-day. A date still counts once.
+            const byDate = new Map<ISODate, XVar[]>();
+            for (const x of weekends) push(byDate, x.date, x);
+            return { terms: [...byDate.values()].map(onDate => ({
+              v: onDate.length === 1 ? onDate[0]!.v : anyCallIndicator(lm, onDate), c: 1,
+            })) };
+          }
+          return { terms: weekends.map(x => ({
             v: x.v, c: weekendUnit(ctx) === 'hours' ? ctx.shift(ctx.slotById.get(x.slotId)!, x.date).hours : 1,
           })) };
         }
