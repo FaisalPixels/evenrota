@@ -3,6 +3,7 @@ import {
   addCalendarMonths,
   addEntry,
   createHospital,
+  deleteEntry,
   deleteHospital,
   isReviewOverdue,
   markChecked,
@@ -173,6 +174,14 @@ describe('directory ops: entry lifecycle', () => {
     const start = hospital();
     expect(() => updateEntry(start, 'nope', { service: 'X' })).toThrow(/Unknown directory entry/);
     expect(() => retireEntry(start, 'nope')).toThrow(/Unknown directory entry/);
+    expect(() => deleteEntry(start, 'nope')).toThrow(/Unknown directory entry/);
+  });
+
+  it('deletes the last entry, leaving an empty directory', () => {
+    const start = hospital();
+    const next = deleteEntry(start, start.entries[0]!.id);
+    expect(next.entries).toEqual([]);
+    expect(start.entries).toHaveLength(1);
   });
 });
 

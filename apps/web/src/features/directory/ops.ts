@@ -172,7 +172,7 @@ export function addEntry(hospital: HospitalRecord, draft: EntryDraft, deps: Dire
   return { ...hospital, entries: [...hospital.entries, entry] };
 }
 
-export type EntryPatch = Partial<Omit<EntryDraft, 'provenance'> & { provenance: EntryProvenance }>;
+export type EntryPatch = Partial<Omit<EntryDraft, 'provenance'> & { provenance: EntryProvenance; status: EntryStatus }>;
 
 export function updateEntry(hospital: HospitalRecord, entryId: string, patch: EntryPatch): HospitalRecord {
   let found = false;
@@ -185,6 +185,12 @@ export function updateEntry(hospital: HospitalRecord, entryId: string, patch: En
   });
   if (!found) throw new Error('Unknown directory entry id.');
   return { ...hospital, entries };
+}
+
+/** Permanently removes an entry. Prefer retiring: deletion rewrites history, retiring keeps it. */
+export function deleteEntry(hospital: HospitalRecord, entryId: string): HospitalRecord {
+  if (!hospital.entries.some((e) => e.id === entryId)) throw new Error('Unknown directory entry id.');
+  return { ...hospital, entries: hospital.entries.filter((e) => e.id !== entryId) };
 }
 
 /** Retiring hides an entry from default results but keeps it for history and re-review. */
