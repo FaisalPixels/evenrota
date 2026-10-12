@@ -424,9 +424,10 @@ final class SetupUITests: XCTestCase {
         XCTAssertTrue(app.otherElements["setup.slot.form"].waitForExistence(timeout: 10), "the Slot form opens")
         focusAndType(app.textFields["setup.slot.name"], "Test Ward", in: app)
         if app.keyboards.buttons["Return"].exists { app.keyboards.buttons["Return"].tap() }
-        try chooseMenuOption(pickerId: "setup.slot.grades.add", option: "Junior Resident", in: app)
-        tapVisible(app.buttons["setup.slot.grades.addButton"], in: app)
-        tapVisible(app.buttons["setup.slot.save"], in: app)
+        try addSlotGrade("Junior Resident", id: "junior", in: app)
+        print("SLOT-SAVE-STATE: name=\(app.textFields["setup.slot.name"].value ?? "nil"); junior=\(app.buttons["setup.slot.grade.junior.remove"].exists)")
+        attachScreen(app, "setup-slot-ready-to-save")
+        tapSettled(app.buttons["setup.slot.save"], in: app)
         XCTAssertTrue(app.staticTexts["Test Ward"].waitForExistence(timeout: 20), "the saved Slot is listed")
         XCTAssertTrue(containsText(app, "07:00–07:00 next day (24 h)", timeout: 20), "the Call Hours reading")
         settle(app)
@@ -440,8 +441,7 @@ final class SetupUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Name is required"].waitForExistence(timeout: 5), "the name refusal")
         focusAndType(app.textFields["setup.slot.name"], "Test Ward", in: app)
         if app.keyboards.buttons["Return"].exists { app.keyboards.buttons["Return"].tap() }
-        try chooseMenuOption(pickerId: "setup.slot.grades.add", option: "Junior Resident", in: app)
-        tapVisible(app.buttons["setup.slot.grades.addButton"], in: app)
+        try addSlotGrade("Junior Resident", id: "junior", in: app)
         tapVisible(app.buttons["setup.slot.save"], in: app)
         XCTAssertTrue(app.staticTexts["A Slot with this name already exists"].waitForExistence(timeout: 5), "the taken-name refusal")
         // Hours first so the name field is typed last: its keyboard has a
@@ -451,8 +451,7 @@ final class SetupUITests: XCTestCase {
         clearAndType(app.textFields["setup.slot.hours.weekday.hours"], "0", in: app)
         clearAndType(app.textFields["setup.slot.name"], "No Hours", in: app)
         if app.keyboards.buttons["Return"].exists { app.keyboards.buttons["Return"].tap() }
-        try chooseMenuOption(pickerId: "setup.slot.grades.add", option: "Senior Resident", in: app)
-        tapVisible(app.buttons["setup.slot.grades.addButton"], in: app)
+        try addSlotGrade("Senior Resident", id: "senior", in: app)
         tapSettled(app.buttons["setup.slot.save"], in: app)
         XCTAssertTrue(app.staticTexts["Call Hours must be more than zero"].waitForExistence(timeout: 15), "the hours refusal")
         tapVisible(app.buttons["setup.slot.cancel"], in: app)
@@ -796,6 +795,16 @@ final class SetupUITests: XCTestCase {
         settle(app)
         assertOpeningLabelsClear(app)
         XCUIDevice.shared.appearance = .light
+    }
+
+    @MainActor func addSlotGrade(_ name: String, id: String, in app: XCUIApplication,
+                                 file: StaticString = #filePath, line: UInt = #line) throws {
+        try chooseMenuOption(pickerId: "setup.slot.grades.add", option: name, in: app)
+        let add = app.buttons["setup.slot.grades.addButton"]
+        XCTAssertTrue(waitForEnabled(add, timeout: 5), "the selected Grade enables Add", file: file, line: line)
+        tapSettled(add, in: app, file: file, line: line)
+        XCTAssertTrue(app.buttons["setup.slot.grade.\(id).remove"].waitForExistence(timeout: 5),
+                      "the Grade is in the form before Save", file: file, line: line)
     }
 
     // MARK: Small waiting helpers
