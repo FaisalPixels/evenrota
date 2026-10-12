@@ -195,7 +195,9 @@ function fixedCalls(ctx: MonthContext, input: GenerateInput, scope: Set<ISODate>
       warnings.push(`${what} on ${formatDate(c.date)} names an unknown doctor or Slot and was ignored.`);
       return;
     }
-    const k = `${c.slotId}|${c.date}`;
+    const slot = ctx.slotById.get(c.slotId)!;
+    const multi = ctx.staffingCount(slot, c.date) > 1;
+    const k = multi ? JSON.stringify([c.date, c.slotId, c.doctorId]) : `${c.slotId}|${c.date}`;
     if (taken.has(k)) {
       warnings.push(`${ctx.slotName(c.slotId)} on ${formatDate(c.date)} was given twice; the first was kept.`);
       return;

@@ -24,7 +24,7 @@ export interface XVar {
 export interface BuiltModel {
   lm: LinearModel;
   xs: XVar[];
-  /** One per Slot-date the engine must fill: 1 when left empty. */
+  /** One per open Slot-date: number of uncovered places (binary for count one). */
   uncovered: { v: number; date: ISODate; slotId: Id }[];
   cover: Term[];
   strict: Term[];
@@ -93,7 +93,13 @@ export function buildModel(
   for (const date of ctx.dates) {
     if (!scope.has(date)) continue;
     for (const slot of ctx.slots) {
-      if (!ctx.slotRuns(slot, date) || pinnedSlotDates.has(`${slot.id}|${date}`)) continue;
+      if (!ctx.slotRuns(slot, date)) continue;
+      const required = ctx.staffingCount(slot, date);
+      const fixedHolders = new Set((bySlotDate.get(`${slot.id}|${date}`) ?? []).filter(x => x.fixed && !x.history).map(x => x.doctorId)).size;
+      // Keep the count-one construction, ordering and seeded RNG consumption unchanged.
+      if (required === 1 && pinnedSlotDates.has(`${slot.id}|${date}`)) continue;
+      const remaining = Math.max(0, required - fixedHolders);
+      if (required > 1 && remaining === 0) continue;
       const terms: Term[] = [];
       for (const doctor of ctx.doctors) {
         if (busyDates.has(`${doctor.id}|${date}`)) continue;
@@ -104,11 +110,11 @@ export function buildModel(
         for (const cost of costs) penalise(cost.ruleId, x.v, cost.units);
         terms.push({ v: x.v, c: 1 });
       }
-      const u = lm.addVar('binary');
+      const u = required === 1 ? lm.addVar('binary') : lm.addVar('integer', 0, remaining);
       if (forced.has(`${slot.id}|${date}`)) lm.fix(u, 0);
       cover.push({ v: u, c: 1 });
       uncovered.push({ v: u, date, slotId: slot.id });
-      lm.addRow([...terms, { v: u, c: 1 }], '=', 1);
+      lm.addRow([...terms, { v: u, c: 1 }], '=', required === 1 ? 1 : remaining);
     }
   }
 

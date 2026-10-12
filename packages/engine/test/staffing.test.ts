@@ -36,3 +36,38 @@ it('refuses invalid count before calling the solver', async () => {
   await expect(generate({ department: department({ slots: [slot('jr', ['junior'], { count: { weekday: 0 } })] }), month: '2026-04' }, { async solve() { solves++; throw Error('must not solve'); } })).rejects.toThrow('staffing count');
   expect(solves).toBe(0);
 });
+
+import type { GenerateInput, Call } from '../src/types';
+const teamInput = (n = 3, pool = 4): GenerateInput => ({
+  month: '2026-04', regenerateFrom: '2026-04-30',
+  department: department({ doctors: juniors(pool), slots: [slot('jr', ['junior'], { count: { weekday: n }, hours: { weekday: { start: '07:00', hours: 8 } } })], rules: { callGap: { strength: 'strict', weight: 200, minDays: 1 }, maxCallsPerMonth: { strength: 'strict', weight: 150, default: 31 } } }),
+});
+const teamCall = (doctorId: string, date = '2026-04-30'): Call => ({ doctorId, date, slotId: 'jr' });
+it('fills three places and the residual of one Pin, retaining full and excess pinned teams', async () => {
+  for (const ids of [[], ['j1'], ['j1', 'j2', 'j3'], ['j1', 'j2', 'j3', 'j4']]) {
+    const r = await generate({ ...teamInput(), pinned: ids.map(id => teamCall(id)) });
+    expect(r.status).toBe('optimal');
+    expect(r.calls).toHaveLength(Math.max(3, ids.length));
+    for (const id of ids) expect(r.calls).toContainEqual(teamCall(id));
+    expect(r.stages[0]!.objective).toBe(0);
+  }
+});
+it('counts each missing place, deduplicates identical Pins and preserves all earlier kept Calls', async () => {
+  const r = await generate(teamInput(3, 1));
+  expect(r.calls).toHaveLength(1);
+  expect(r.stages[0]!.objective).toBe(2);
+  const pinned = await generate({ ...teamInput(), pinned: [teamCall('j1'), teamCall('j1'), teamCall('j2')] });
+  expect(pinned.calls).toHaveLength(3);
+  expect(pinned.warnings.some(w => w.includes('given twice'))).toBe(true);
+  const keep = [teamCall('j1', '2026-04-02'), teamCall('j2', '2026-04-02')];
+  const partial = await generate({ ...teamInput(), keep });
+  expect(partial.calls.filter(c => c.date < '2026-04-30')).toEqual(keep);
+});
+it('fills three eight-hour ER Slots with two distinct doctors each and one Call per person/date', async () => {
+  const input = teamInput(2, 9);
+  input.department.slots = ['day', 'evening', 'night'].map((id, i) => slot(id, ['junior'], { count: { weekday: 2 }, hours: { weekday: { start: ['07:00', '15:00', '23:00'][i]!, hours: 8 } } }));
+  const r = await generate(input);
+  expect(r.calls).toHaveLength(6);
+  expect(new Set(r.calls.map(c => c.doctorId)).size).toBe(6);
+  for (const s of input.department.slots) expect(callsForSlotDate(r.calls, '2026-04-30', s.id)).toHaveLength(2);
+});
