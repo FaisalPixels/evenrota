@@ -1,6 +1,7 @@
 // Step 1 hard gate: invented image -> Vision line boxes -> the web gridifier
 // (test bundle only) -> the existing WKWebView core parser. No store writes.
 import CoreText
+import CryptoKit
 import Darwin
 import JavaScriptCore
 import UIKit
@@ -9,6 +10,34 @@ import XCTest
 @testable import Evenrota
 
 final class ScanSmokeTests: XCTestCase {
+    /// Measure the unchanged invented image before attempting another fix.
+    /// This is a diagnostic, not a substitute for the structural smoke gate.
+    @MainActor func testInventedJuneVisionStructureDiagnostic() async throws {
+        let image = Self.inventedImage()
+        let png = try XCTUnwrap(image.pngData())
+        let cgImage = try XCTUnwrap(image.cgImage)
+        let attachment = XCTAttachment(data: png, uniformTypeIdentifier: "public.png")
+        attachment.name = "208-round4-original-invented-june"
+        attachment.lifetime = .keepAlways
+        add(attachment)
+        TestResults.record("scan-diagnostic-version", [
+            "version": ScanVisionDiagnostics.version,
+            "converterSourceSHA256": "ea9475bf8c2d317e2b2721e62ea15c1b8b8de8c16b120198dcaccdfe793d5156",
+            "pngSHA256": SHA256.hash(data: png).map { String(format: "%02x", $0) }.joined(),
+            "os": ProcessInfo.processInfo.operatingSystemVersionString,
+        ])
+        var request = RecognizeDocumentsRequest()
+        request.textRecognitionOptions.minimumTextHeightFraction = 0
+        request.textRecognitionOptions.automaticallyDetectLanguage = true
+        request.textRecognitionOptions.useLanguageCorrection = true
+        request.barcodeDetectionOptions.enabled = false
+        let observations = try await request.perform(on: cgImage, orientation: .up)
+        TestResults.record("scan-diagnostic-raw", ScanVisionDiagnostics.measure(
+            observations, width: Double(cgImage.width), height: Double(cgImage.height)))
+        let (_, counts) = ScanRecognizer.textItems(observations, width: Double(cgImage.width), height: Double(cgImage.height))
+        TestResults.record("scan-diagnostic-conversion", counts)
+    }
+
     @MainActor func testInventedJuneImageRunsThroughVisionAndCore() async throws {
         let image = Self.inventedImage()
         let png = try XCTUnwrap(image.pngData())
