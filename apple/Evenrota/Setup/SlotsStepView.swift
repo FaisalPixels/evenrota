@@ -12,6 +12,32 @@ struct SlotFormTarget: Identifiable, Hashable {
     var id: String { "slot.\(slotId ?? "new")" }
 }
 
+/// The template menu's label text as a UIKit label: through a Menu's UIKit
+/// bridge, UIKit-exact frames keep scaling with Dynamic Type (a SwiftUI Text
+/// there does not, and the iOS 27 audit's Dynamic Type check fails it) and
+/// the words wrap at the largest sizes. Hidden from VoiceOver; the Menu
+/// carries the label itself.
+private struct MenuLabelText: UIViewRepresentable {
+    var text: String
+
+    func makeUIView(context: Context) -> UILabel {
+        let label = UILabel()
+        label.numberOfLines = 0
+        label.lineBreakMode = .byWordWrapping
+        label.textAlignment = .natural
+        label.backgroundColor = .clear
+        label.adjustsFontForContentSizeCategory = true
+        label.font = UIFontMetrics(forTextStyle: .body)
+            .scaledFont(for: .systemFont(ofSize: UIFont.labelFontSize, weight: .semibold))
+        label.textColor = UIColor(named: "AccentStrong")
+        return label
+    }
+
+    func updateUIView(_ view: UILabel, context: Context) {
+        view.text = text
+    }
+}
+
 struct SlotsStepView: View {
     let dept: DepartmentSnapshot
     let model: SetupModel
@@ -84,18 +110,24 @@ struct SlotsStepView: View {
             }
         } label: {
             HStack(spacing: Tokens.Spacing.base * 1.5) {
-                Text(.setupSlotsTemplate)
-                    .fixedSize(horizontal: true, vertical: false)
+                // A UIKit label like the picker's value text: a SwiftUI Text
+                // in a Menu's label is bridged to UIKit without Dynamic Type
+                // scaling, which the iOS 27 audit's Dynamic Type check fails.
+                // This one scales and wraps to its full height; the Menu
+                // announces the label itself, below.
+                MenuLabelText(text: String(localized: .setupSlotsTemplate))
+                    .accessibilityHidden(true)
                 Image(systemName: "chevron.up.chevron.down")
+                    .font(.system(Tokens.TextStyle.base, weight: .semibold))
                     .accessibilityHidden(true)
             }
-            .font(.system(Tokens.TextStyle.base, weight: .semibold))
             .foregroundStyle(Color("AccentStrong"))
             .padding(.vertical, Tokens.Spacing.base * 2.5)
             .padding(.horizontal, Tokens.Spacing.base * 4)
             .frame(minHeight: 44)
             .overlay(Capsule().strokeBorder(Color("Line")))
         }
+        .accessibilityLabel(Text(.setupSlotsTemplate))
         .accessibilityIdentifier("setup.slots.template")
     }
 
@@ -103,8 +135,11 @@ struct SlotsStepView: View {
         Button {
             formTarget = SlotFormTarget(slotId: nil)
         } label: {
+            // Wraps at the largest Dynamic Type sizes: a fixed-width single
+            // line here trips the audit's Dynamic Type check on iOS 27, and
+            // the capsule grows with its words.
             Text(.setupSlotsAdd)
-                .fixedSize(horizontal: true, vertical: false)
+                .fixedSize(horizontal: false, vertical: true)
         }
         .buttonStyle(SetupButtonStyle(kind: .primary))
         .accessibilityIdentifier("setup.slots.add")

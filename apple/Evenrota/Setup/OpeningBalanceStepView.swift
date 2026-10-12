@@ -228,7 +228,7 @@ struct OpeningBalanceStepView: View {
                 Spacer(minLength: Tokens.Spacing.base * 2)
                 Text(view.carryOver ? .openingCarryOverOn : .openingCarryOverOff)
                     .font(.system(Tokens.TextStyle.sm, weight: .semibold))
-                    .fixedSize(horizontal: true, vertical: false)
+                    .fixedSize(horizontal: false, vertical: true)
                     .foregroundStyle(Color("AccentStrong"))
                     .padding(.vertical, Tokens.Spacing.base)
                     .padding(.horizontal, Tokens.Spacing.base * 2.5)
