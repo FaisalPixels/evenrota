@@ -299,6 +299,10 @@ I spot-checked this draft against phase-2 `6e469df`, and its citations hold:
 - **C1:** the planner applied the proposed fix (`52266d5`): `SetupNumber` is now `nonisolated enum`, because its two functions are pure and `SlotFormFields` was already nonisolated. Its formatting behaviour is unchanged.
 - **C2 (standing authority for the rest of 216b):** a compile error, warning or type error in code this plan added may be fixed directly, without a STOP, when the fix does not change runtime behaviour, any byte output or a test's assertion. Examples: an isolation annotation, a missing import, a type annotation. Record each one in the report under "Mechanical fixes". STOP only for a behaviour or contract contradiction, or a frozen-output change.
 
+### Round 5: S1 (binding, 2026-10-12)
+
+- **S1:** the counterexample at `33b5b74` is a validator bug, not a contract question. `String(r.strength)` let `["off"]` pass as `"off"`. The planner made the check `typeof r.strength === 'string'` before the membership test. This refuses only malformed data that was never valid, and every well-formed document behaves as before. Sol's 16 committed regression cases fail without the fix and pass with it (23/23 in `shift-migration.test.ts`).
+
 ### E. Night-run recovery (binding planner ruling, 2026-10-12)
 
 Replaces Contract 4's pure pair predicate for recovery only. A night a on d starts recovery only when the same doctor has no overnight Call on d+1. For each later conflicting candidate b (except a next-date overnight Call), emit `x_a + x_b - N_{d+1} <= 1 + s`, with one priced unit per pair. N is the sum of next-date overnight candidates, fixed/history Calls included as constants; no indicator variables. Validator checks run ends and names the last night. Rule-off emits no rows. Test nights 1-4 March, [1,3], and a continuation in history across the month boundary. Description says "after the last night of a run".

@@ -199,7 +199,7 @@ function validateShiftFields(raw: Record<string, unknown>): void {
     for (const key of keys) {
       if (!isRecord(dept.rules) || !(key in dept.rules)) continue;
       const r = dept.rules[key];
-      let valid = isRecord(r) && ['hard', 'strict', 'soft', 'off'].includes(String(r.strength)) && typeof r.weight === 'number' && Number.isFinite(r.weight) && r.weight >= 0 && (r.source === undefined || typeof r.source === 'string');
+      let valid = isRecord(r) && typeof r.strength === 'string' && ['hard', 'strict', 'soft', 'off'].includes(r.strength) && typeof r.weight === 'number' && Number.isFinite(r.weight) && r.weight >= 0 && (r.source === undefined || typeof r.source === 'string');
       if (isRecord(r)) {
         if (key.startsWith('maxConsecutive')) valid &&= cap(r.max);
         if (key === 'maxConsecutiveNights' && 'restHoursAfter' in r) valid &&= positive(r.restHoursAfter);
