@@ -90,7 +90,7 @@ final class SetupUITests: XCTestCase {
             try auditScreen(app)
             tapSettled(app.buttons["setup.slot.save"], in: app)
             XCTAssertTrue(app.otherElements["setup.slot.form"].waitForNonExistence(timeout: 15))
-            try attachStoredSlot(nightId, phase: "overrides-saved")
+            try assertStoredSlot(nightId, phase: "overrides-saved", gap: 3, nightCap: 2)
             // Reopen the stored department, then clear both overrides back to inheritance.
             app.terminate(); app.launchArguments = []; app.launch(); openSetup(app)
             XCTAssertTrue(app.staticTexts["setup.departmentName"].waitForExistence(timeout: 15))
@@ -102,27 +102,48 @@ final class SetupUITests: XCTestCase {
             tapOverride("setup.slot.nightOverride", in: app)
             tapSettled(app.buttons["setup.slot.save"], in: app)
             XCTAssertTrue(app.otherElements["setup.slot.form"].waitForNonExistence(timeout: 15))
-            try attachStoredSlot(nightId, phase: "overrides-cleared")
+            try assertStoredSlot(nightId, phase: "overrides-cleared", gap: nil, nightCap: nil)
             tapVisible(app.buttons["setup.slot.\(nightId).edit"], in: app)
             XCTAssertFalse(app.textFields["setup.slot.gap"].exists)
             XCTAssertFalse(app.textFields["setup.slot.nightCap"].exists)
+            attachScreen(app, "216b-\(nightId)-inherited")
             tapVisible(app.buttons["setup.slot.cancel"], in: app)
             app.terminate()
         }
     }
 
     @MainActor private func tapOverride(_ identifier: String, in app: XCUIApplication) {
-        let control = app.switches[identifier].firstMatch
-        XCTAssertTrue(control.waitForExistence(timeout: 10))
-        for _ in 0..<12 where !control.isHittable {
-            if control.frame.minY < app.windows.firstMatch.frame.midY { app.swipeDown() } else { app.swipeUp() }
+        let row = app.switches[identifier].firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 10))
+        // SwiftUI exposes the labelled row and the smaller native switch.
+        // A hittable row can still place its coordinate tap beneath sheet chrome.
+        let nativeSwitch = row.descendants(matching: .switch).firstMatch
+        let control = nativeSwitch.exists ? nativeSwitch : row
+        let window = app.windows.firstMatch.frame
+        let top = app.navigationBars.allElementsBoundByIndex.map { $0.frame.maxY }.max() ?? window.minY
+        let visible = CGRect(x: window.minX, y: top + 12, width: window.width,
+                             height: window.maxY - top - 36)
+        for _ in 0..<12 {
+            if control.isHittable && visible.contains(control.frame) { break }
+            // Short drags avoid moving a lower row straight behind the nav bar.
+            let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.55))
+            let distance = min(180, visible.height / 3)
+            let direction: CGFloat = control.frame.minY < visible.minY ? 1 : -1
+            start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: direction * distance)))
         }
         pause(app)
-        XCTAssertTrue(control.isHittable)
-        attachOverride(control, phase: "before-tap", in: app)
-        control.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
-        pause(app)
-        attachOverride(control, phase: "after-tap", in: app)
+        attachOverride(row, phase: "before-tap", in: app)
+        XCTAssertTrue(control.isHittable, "the native switch is hittable")
+        XCTAssertTrue(visible.contains(control.frame), "the switch is fully clear of sheet chrome: \(control.frame)")
+        let before = row.value as? String
+        XCTAssertTrue(before == "0" || before == "1", "the switch exposes a Boolean value")
+        let expected = before == "1" ? "0" : "1"
+        control.tap()
+        let changed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", expected), object: row)
+        let result = XCTWaiter.wait(for: [changed], timeout: 10)
+        attachOverride(row, phase: "after-tap", in: app)
+        XCTAssertEqual(result, .completed,
+                       "\(identifier) changes from \(before ?? "nil") to \(expected) after one switch tap")
     }
 
     @MainActor private func attachOverride(_ control: XCUIElement, phase: String, in app: XCUIApplication) {
@@ -133,7 +154,7 @@ final class SetupUITests: XCTestCase {
         attachScreen(app, "\(control.identifier)-\(phase)")
     }
 
-    @MainActor private func attachStoredSlot(_ slotId: String, phase: String) throws {
+    @MainActor private func assertStoredSlot(_ slotId: String, phase: String, gap: Int?, nightCap: Int?) throws {
         // This walk resets the store and creates invented departments only.
         // Read the actual saved document, retaining only the tested Slot.
         let data = try Data(contentsOf: AppStoreFile.url())
@@ -145,6 +166,16 @@ final class SetupUITests: XCTestCase {
         detail.name = "216b-\(slotId)-\(phase)-stored-slot"
         detail.lifetime = .keepAlways
         add(detail)
+        if let gap {
+            XCTAssertEqual(slot["callGapMinDays"] as? Int, gap, "the gap override is saved in the document")
+        } else {
+            XCTAssertNil(slot["callGapMinDays"], "clearing the gap removes its stored key")
+        }
+        if let nightCap {
+            XCTAssertEqual(slot["maxConsecutiveNights"] as? Int, nightCap, "the night cap is saved in the document")
+        } else {
+            XCTAssertNil(slot["maxConsecutiveNights"], "clearing the night cap removes its stored key")
+        }
     }
 
     // MARK: Walking steps 1–3
