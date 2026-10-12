@@ -504,3 +504,11 @@ describe('216a longest shift and parameter checks', () => {
     expect(checkDepartment(dept).join()).toContain('Call Gap override');expect(checkDepartment(dept).join()).toContain('night-run override');
   });
 });
+
+it('216a overrides stay inert while their parent rule is Off, including spacing and setup checks',()=>{
+  const dept=department({doctors:juniors(1),slots:[slot('day',['junior'],{hours:{weekday:{start:'08:00',hours:8}},callGapMinDays:1,maxConsecutiveNights:0})]});
+  dept.rules.callGap={strength:'off',weight:200,minDays:3};dept.rules.spacing={strength:'soft',weight:2,preferredGapDays:4};
+  const ctx=new MonthContext({department:dept,month:'2026-03'});
+  expect(pairCosts(ctx,{doctorId:'j1',slotId:'day',date:'2026-03-01'},{doctorId:'j1',slotId:'day',date:'2026-03-03'})).toEqual([]);
+  expect(checkDepartment(dept)).toEqual([]);
+});

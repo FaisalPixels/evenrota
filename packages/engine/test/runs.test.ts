@@ -95,3 +95,11 @@ describe('216a runs and windows', () => {
     expect(validateRota({department:d,month,calls})).toEqual(before);
   });
 });
+
+it('enabled long windows retain older supplied history beyond the default 42-day reach',async()=>{
+  const d=dept();d.slots=[d.slots[0]!];d.doctors=juniors(1,{activeTo:'2026-02-28'});
+  d.rules.rollingHours={strength:'strict',weight:300,max:10,windowHours:1440};
+  const history=[{doctorId:'j1',slotId:'night',date:'2026-01-05'}];
+  const ctx=new MonthContext({department:d,month,history});expect(ctx.recentHistory).toEqual(history);
+  const r=await generate({department:d,month,history,regenerateFrom:'2026-03-31'});parity(r);expect(r.strictCost).toBe(3000);
+});

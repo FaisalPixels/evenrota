@@ -47,8 +47,8 @@ export function checkDepartment(dept: Department): string[] {
         if (count !== undefined && count > 1 && count > pool) out.push(`${s.name}'s ${label} staffing count requires ${count} doctors but only ${pool} distinct doctors have an allowed Grade.`);
       }
     }
-    if (s.callGapMinDays !== undefined && (!Number.isInteger(s.callGapMinDays) || s.callGapMinDays < 1)) out.push(`${s.name}'s Call Gap override must be a whole number of at least 1.`);
-    if (s.maxConsecutiveNights !== undefined && (!Number.isInteger(s.maxConsecutiveNights) || s.maxConsecutiveNights < 1)) out.push(`${s.name}'s night-run override must be a whole number of at least 1.`);
+    if (dept.rules.callGap.strength !== 'off' && s.callGapMinDays !== undefined && (!Number.isInteger(s.callGapMinDays) || s.callGapMinDays < 1)) out.push(`${s.name}'s Call Gap override must be a whole number of at least 1.`);
+    if (ruleSetting(dept.rules, 'maxConsecutiveNights').strength !== 'off' && s.maxConsecutiveNights !== undefined && (!Number.isInteger(s.maxConsecutiveNights) || s.maxConsecutiveNights < 1)) out.push(`${s.name}'s night-run override must be a whole number of at least 1.`);
     if (s.weekdays && !s.weekdays.length) out.push(`${s.name} runs on no weekdays.`);
     if (s.nightFloat?.blockLength !== undefined && s.nightFloat.blockLength < 1) {
       out.push(`${s.name}'s Night Float Block length must be at least 1.`);
