@@ -273,6 +273,19 @@ describe('FTE-aware fair shares (218a)', () => {
     expect(row(bare.fairness, 'f3').targetTotal).not.toBe(row(r.fairness, 'f3').targetTotal);
   });
 
+  it('keeps a fraction stable across departments with different full-time hours', () => {
+    const shareOfHalfTimer = (orDay: number) => {
+      const dept = department({
+        doctors: [doctor('f1', 'junior'), doctor('f2', 'junior'), doctor('f3', 'junior', { contractedFraction: 0.5 })],
+        slots: [slot('jr', ['junior'])],
+      });
+      dept.sessionHours = { orDay };
+      return fairnessPlan(new MonthContext({ department: dept, month: '2026-04' })).share.get('f3')!.total;
+    };
+    expect(shareOfHalfTimer(8)).toBeCloseTo(shareOfHalfTimer(12), 9);
+    expect(shareOfHalfTimer(8)).toBeCloseTo(0.2, 9);
+  });
+
   it('adds hours and targetHours to fairness rows only once sessions are configured', () => {
     const dept = fteDept({ fte: { f3: 0.5 } });
     dept.sessionHours = { orDay: 8 };
