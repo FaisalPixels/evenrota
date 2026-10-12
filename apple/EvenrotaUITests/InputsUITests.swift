@@ -217,7 +217,7 @@ final class InputsUITests: XCTestCase {
 }
 
 /// Taps only when the element is on screen, scrolling it into view first.
-private func tapVisible(_ element: XCUIElement, in app: XCUIApplication) {
+@MainActor private func tapVisible(_ element: XCUIElement, in app: XCUIApplication) {
     for _ in 0..<8 where !element.isHittable { app.swipeUp() }
     XCTAssertTrue(element.waitForExistence(timeout: 5), "\(element) exists")
     element.tap()
