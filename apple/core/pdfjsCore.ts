@@ -8,6 +8,7 @@
  *     not a bundled `?url` asset;
  *   - the font base is the same app-scheme URL, not `import.meta.env`.
  */
+import './streamAsyncIterator';
 import * as pdfjs from 'pdfjs-dist';
 import type { PdfjsModule } from '../../apps/web/src/import/rota/pdf';
 

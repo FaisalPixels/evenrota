@@ -29,7 +29,13 @@ build() {
   # Plan 207 step 1: pdf.js reads text PDFs inside the core. The nested worker
   # script and the four BSD FoxitSans faces sit beside highs.wasm, served by
   # CoreSchemeHandler under the app scheme — never a network or CDN.
-  cp "$root/node_modules/pdfjs-dist/build/pdf.worker.min.mjs" "$dest/pdf.worker.min.mjs"
+  # The nested pdf.js worker is a separate realm: give its decompression
+  # streams the same feature-detected iterator shim, before library code.
+  "$esbuild" "$apple/core/streamAsyncIterator.ts" --bundle --format=esm --platform=browser \
+    --target=safari26 --minify --legal-comments=eof \
+    --outfile="$dest/.pdf-stream-compat.mjs" --log-level=warning
+  cat "$dest/.pdf-stream-compat.mjs" "$root/node_modules/pdfjs-dist/build/pdf.worker.min.mjs" > "$dest/pdf.worker.min.mjs"
+  rm "$dest/.pdf-stream-compat.mjs"
   for f in $FONTS; do
     cp "$root/apps/web/public/pdf-fonts/$f" "$dest/pdf-fonts/$f"
   done
