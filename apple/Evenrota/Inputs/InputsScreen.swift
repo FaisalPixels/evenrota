@@ -388,6 +388,7 @@ struct InputsScreen: View {
         } label: {
             candidate.title
                 .font(.body.weight(.medium))
+                .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
                 .foregroundStyle(Color(tab == candidate ? "OnAccent" : "Text"))
                 .padding(.vertical, Tokens.Spacing.base * 2)
