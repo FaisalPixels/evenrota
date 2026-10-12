@@ -15,12 +15,36 @@ const SCRIPT = fileURLToPath(new URL('./build-icons.mjs', import.meta.url));
 const REPO = fileURLToPath(new URL('../../..', import.meta.url));
 const ICON_SET = 'design/generated/apple/AppIcon.appiconset';
 
-/** The mark's pieces, exactly as the generator emits them (plan 202b). */
-const SIDE = '<rect x="12.67" y="4" width="6.66" height="4.4" rx="0.6"/>';
-const CORNER =
-  '<path d="M4.6 10.27Q4 10.27 4 9.67A5.67 5.67 0 0 1 9.67 4Q10.27 4 10.27 4.6L10.27 7.8Q10.27 8.4 9.67 8.4A1.27 1.27 0 0 0 8.4 9.67Q8.4 10.27 7.8 10.27Z" transform="scale(-1 1) translate(-32 0)"/>';
-const CENTRE = '<rect x="11.2" y="11.2" width="9.6" height="9.6" rx="2"/>';
+/** The loop's mint centre square, exactly as the generator emits it (plan 202c). */
+const CENTRE = '<rect x="12.198" y="12.198" width="7.604" height="7.604" rx="1.327"/>';
 const count = (haystack: string, needle: string) => haystack.split(needle).length - 1;
+
+type Box = [number, number, number, number];
+
+/** The bounding box of one loop piece: every path command's end point (each arc's extremes are its end points). */
+function bbox(path: string): Box {
+  const points: [number, number][] = [];
+  for (const command of path.match(/[MLA][^MLA]*/g) ?? []) {
+    const numbers = command.slice(1).trim().split(/[\s,]+/).map(Number);
+    const step = command[0] === 'A' ? 7 : 2; // an arc carries 7 numbers, a move or line 2; x and y come last
+    for (let i = step - 2; i + 1 < numbers.length; i += step) points.push([numbers[i]!, numbers[i + 1]!]);
+  }
+  const xs = points.map(([x]) => x);
+  const ys = points.map(([, y]) => y);
+  return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
+}
+
+/** A piece's box mirrored about the mark's vertical (x) or horizontal (y) axis. */
+const mirror = (box: Box, axis: 'x' | 'y'): Box =>
+  axis === 'x' ? [32 - box[2], box[1], 32 - box[0], box[3]] : [box[0], 32 - box[3], box[2], 32 - box[1]];
+const asSet = (boxes: Box[]) => boxes.map((box) => box.map((n) => +n.toFixed(3)).join(',')).sort();
+
+/** The six loop pieces' path data, from the ring group of a generated icon SVG. */
+function ringPaths(icon: string): string[] {
+  const ring = /<g fill="#[0-9a-f]{6}">((?:<path d="[^"]+"\/>)+)<\/g>/.exec(icon);
+  if (!ring) throw new Error('no ring group of plain <path> pieces in the icon');
+  return ring[1]!.match(/<path d="[^"]+"\/>/g)!.map((piece) => piece.slice(9, -3));
+}
 
 let root: string;
 
@@ -84,26 +108,26 @@ describe('build-icons', () => {
     expect(read('apps/web/public/CHECKSUMS.txt').toString('utf8')).toContain(`${sha256(read('apps/web/public/apple-touch-icon.png'))}  apple-touch-icon.png\n`);
   });
 
-  it('draws the seven-day mark: exactly 7 ring pieces and 1 centre (plan 202b)', () => {
+  it('draws the owner’s loop: exactly 6 ring pieces and 1 centre (plan 202c)', () => {
     expect(run().status).toBe(0);
     const icon = read('design/brand/app-icon.svg').toString('utf8');
-    expect(count(icon, SIDE)).toBe(4);
-    expect(count(icon, CORNER)).toBe(3);
-    expect(count(icon, SIDE) + count(icon, CORNER)).toBe(7);
+    expect(ringPaths(icon)).toHaveLength(6);
     expect(count(icon, CENTRE)).toBe(1);
+    // No margin group: the measured outer edge carries the owner's own margin
+    // (plan 202c removed plan 202b's 0.84 scale).
+    expect(icon).not.toContain('scale(');
   });
 
-  it('leaves the top-right ring position open (plan 202b)', () => {
+  it('the loop is mirror-symmetric about both axes (plan 202c)', () => {
     expect(run().status).toBe(0);
     const icon = read('design/brand/app-icon.svg').toString('utf8');
-    // The top-right corner piece would be the mirrored path at rotate(0).
-    expect(icon).not.toContain('<g transform="rotate(0 16 16)"><path');
-    // Every other position is drawn exactly once: the sides at 0/90/180/270, the corners at 90/180/270.
-    for (const angle of [0, 90, 180, 270]) expect(count(icon, `<g transform="rotate(${angle} 16 16)"><rect`)).toBe(1);
-    for (const angle of [90, 180, 270]) expect(count(icon, `<g transform="rotate(${angle} 16 16)"><path`)).toBe(1);
+    const boxes = ringPaths(icon).map(bbox);
+    // The set of piece bounding boxes maps onto itself under x → 32 − x and under y → 32 − y.
+    expect(asSet(boxes.map((box) => mirror(box, 'x')))).toEqual(asSet(boxes));
+    expect(asSet(boxes.map((box) => mirror(box, 'y')))).toEqual(asSet(boxes));
   });
 
-  it('the centre is the brightest fill in every variant (plan 202b)', () => {
+  it('in every variant the ring is the brightest fill, and the centre is not white (plan 202c)', () => {
     expect(run().status).toBe(0);
     const luminance = (hex: string) => {
       const [red, green, blue] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
@@ -111,13 +135,16 @@ describe('build-icons', () => {
     };
     for (const name of ['app-icon.svg', 'app-icon-dark.svg', 'app-icon-tinted.svg']) {
       const icon = read(`design/brand/${name}`).toString('utf8');
-      const centre = /<g fill="(#[0-9a-f]{6})"><rect x="11\.2"/.exec(icon);
+      const ring = /<g fill="(#[0-9a-f]{6})"><path/.exec(icon);
+      const centre = new RegExp(`<g fill="(#[0-9a-f]{6})">${CENTRE}`).exec(icon);
+      expect(ring, name).not.toBeNull();
       expect(centre, name).not.toBeNull();
-      // Every fill except the centre's own must be darker.
-      const rest = icon.replace(centre![0], '');
+      // Every fill except the ring's own — the tile, the centre — is darker.
+      const rest = icon.replace(ring![0], '');
       for (const [, other] of rest.matchAll(/fill="(#[0-9a-f]{6})"/g)) {
-        expect(luminance(centre![1]!), `${name}: ${centre![1]} vs ${other}`).toBeGreaterThan(luminance(other));
+        expect(luminance(ring![1]!), `${name}: ${ring![1]} vs ${other}`).toBeGreaterThan(luminance(other));
       }
+      expect(centre![1], name).not.toBe('#ffffff');
     }
   });
 
@@ -133,7 +160,8 @@ describe('build-icons', () => {
     const tokens = JSON.parse(read('design/tokens.json').toString('utf8')) as Tokens;
     tokens.color['accent']!.$value = { light: '#123456', dark: '#654321' };
     tokens.color['on-accent']!.$value = { light: '#fefefe', dark: '#252525' };
-    tokens.color['mark-ring']!.$value = { light: '#abcdef', dark: '#fedcba' };
+    tokens.color['mark-ring']!.$value = { light: '#f0f0f0', dark: '#e0e0e0' };
+    tokens.color['mark-centre']!.$value = { light: '#abcdef', dark: '#fedcba' };
     writeFileSync(join(root, 'design/tokens.json'), JSON.stringify(tokens));
     expect(run().status).toBe(0);
     const html = read('apps/web/index.html').toString('utf8');
@@ -141,11 +169,13 @@ describe('build-icons', () => {
     expect(favicon).not.toBeNull();
     const svg = decodeURIComponent(favicon![1]!);
     expect(svg).toContain(
-      '.t{fill:#123456}.r{fill:#abcdef}.c{fill:#ffffff}@media (prefers-color-scheme:dark){.t{fill:#252525}.r{fill:#fedcba}.c{fill:#ffffff}}',
+      '.t{fill:#123456}.r{fill:#f0f0f0}.c{fill:#abcdef}@media (prefers-color-scheme:dark){.t{fill:#252525}.r{fill:#e0e0e0}.c{fill:#fedcba}}',
     );
     expect(read('design/brand/app-icon.svg').toString('utf8')).toContain('fill="#123456"');
+    expect(read('design/brand/app-icon.svg').toString('utf8')).toContain('fill="#f0f0f0"');
     expect(read('design/brand/app-icon.svg').toString('utf8')).toContain('fill="#abcdef"');
     expect(read('design/brand/app-icon-dark.svg').toString('utf8')).toContain('fill="#252525"');
+    expect(read('design/brand/app-icon-dark.svg').toString('utf8')).toContain('fill="#e0e0e0"');
     expect(read('design/brand/app-icon-dark.svg').toString('utf8')).toContain('fill="#fedcba"');
     // The rest of index.html is untouched.
     expect(html.replace(favicon![0], '')).toBe(readFileSync(join(REPO, 'apps/web/index.html'), 'utf8').replace(/<!-- icons:favicon -->.*<!-- \/icons:favicon -->/, ''));

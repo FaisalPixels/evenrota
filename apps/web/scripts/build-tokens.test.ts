@@ -165,13 +165,13 @@ describe('build-tokens', () => {
     }
   });
 
-  it('emits the mark’s three colours as MARK_COLOURS for the in-app Logo (plan 202b round 2)', () => {
+  it('emits the mark’s three colours as MARK_COLOURS for the in-app Logo (plan 202b round 2; the loop’s values from plan 202c)', () => {
     expect(run().status).toBe(0);
     const ts = read('apps/web/src/styles/tokens.generated.ts');
     expect(ts).toContain("export const MARK_COLOURS: Readonly<Record<'tile' | 'ring' | 'centre', { readonly light: string; readonly dark: string }>> = {");
     expect(ts).toContain("  tile: { light: '#0a6c5d', dark: '#052520' },");
-    expect(ts).toContain("  ring: { light: '#8fe3d1', dark: '#3cc7ae' },");
-    expect(ts).toContain("  centre: { light: '#ffffff', dark: '#ffffff' },");
+    expect(ts).toContain("  ring: { light: '#ffffff', dark: '#ffffff' },");
+    expect(ts).toContain("  centre: { light: '#8fe3d1', dark: '#3cc7ae' },");
   });
 
   it('a mark colour missing from design/tokens.json is an error naming the token', () => {

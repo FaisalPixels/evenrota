@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 /**
- * The brand generator (plan 202; the mark from plan 202b). Draws the Evenrota
- * mark — the seven days of the week around a square "today", with the
- * top-right place left open — from one geometry and the colours in
- * design/tokens.json, and writes:
+ * The brand generator (plan 202; the mark from plan 202c). Draws the Evenrota
+ * mark — the owner's symmetric loop: six white pieces around a mint
+ * centre — from one geometry and the colours in design/tokens.json, and
+ * writes:
  *
  * - design/brand/*.svg: the mark, the wordmark and lockup (documentation
  *   only: in the app the wordmark is live text), the app icon variants and
@@ -37,34 +37,108 @@ const HTML_MARKER_START = '<!-- icons:favicon -->';
 const HTML_MARKER_END = '<!-- /icons:favicon -->';
 
 /**
- * The mark on a 32-unit canvas (plan 202b): the seven days of the week around
- * a square "today". The ring is the eight positions of a rounded square,
- * outer edge 4..28, thickness 4.4, gaps 2.4, clockwise from the top: 0 top,
- * 1 top-right, 2 right, 3 bottom-right, 4 bottom, 5 bottom-left, 6 left,
- * 7 top-left. Position 1, the top-right, is left open. The ring and the
- * centre sit inside MARK.marginScale, so the gaps breathe at 16 px.
+ * The owner's "symmetric loop" mark on a 32-unit canvas (plan 202c, DECISIONS
+ * §54), rebuilt as flat geometry from the owner's image: six white pieces
+ * around a mint centre. The geometry was measured in source pixels on a
+ * 1254 px canvas and is converted about the centre with K = 32/1254; the
+ * outer edge (5.627..26.373 units) already carries the owner's margin, so
+ * there is no margin group (plan 202b's 0.84 scale is gone). The numbers
+ * below are source pixels: H the ring's outer half-extent, T the ring's
+ * thickness, h = H − T its inner half-extent, g the gap width, s1 the side
+ * bar's half-height, s2 the corner piece's inner edge, e the radius at every
+ * gap end, R the outer corner radius and r the inner one.
  */
+const K = 32 / 1254;
+const C = 16;
+const H = 406.5;
+const T = 143;
+const h = H - T;
+const g = 28;
+const s1 = 135;
+const s2 = 163;
+const e = 24;
+const R = 210;
+const r = 78;
+const Q = 149; // the centre square's half-size
+const Qr = 52; // the centre square's corner radius
+
+/** A point in source px → the 32-unit canvas, about the centre. */
+const f = (n) => +(C + n * K).toFixed(3);
+/** A length in source px → 32-unit units. */
+const fr = (n) => +(n * K).toFixed(3);
+
+/**
+ * The closed path of a polygon with every corner rounded: each vertex is
+ * [x, y, fillet radius] in source px relative to the centre, and each corner
+ * becomes an arc of its own radius. Ported unchanged from the reference
+ * build.cjs in .claude/worktrees/_icon-explorations/2026-10-12-owner/.
+ */
+function rounded(pts) {
+  const n = pts.length;
+  let d = '';
+  for (let i = 0; i < n; i++) {
+    const [px, py] = pts[(i - 1 + n) % n];
+    const [x, y, rad] = pts[i];
+    const [nx, ny] = pts[(i + 1) % n];
+    const d1 = [Math.sign(x - px), Math.sign(y - py)];
+    const d2 = [Math.sign(nx - x), Math.sign(ny - y)];
+    const sweep = d1[0] * d2[1] - d1[1] * d2[0] > 0 ? 1 : 0;
+    const a = [x - d1[0] * rad, y - d1[1] * rad];
+    const b = [x + d2[0] * rad, y + d2[1] * rad];
+    d += `${i ? 'L' : 'M'}${f(a[0])} ${f(a[1])}A${fr(rad)} ${fr(rad)} 0 0 ${sweep} ${f(b[0])} ${f(b[1])}`;
+  }
+  return d + 'Z';
+}
+
+/** The top-left corner piece and the left side bar, in source px; the other pieces are their mirrors. */
+const TOP_LEFT = [
+  [-H, -H, R],
+  [-g / 2, -H, e],
+  [-g / 2, -h, e],
+  [-h, -h, r],
+  [-h, -s2, e],
+  [-H, -s2, e],
+];
+const LEFT_BAR = [
+  [-H, -s1, e],
+  [-h, -s1, e],
+  [-h, s1, e],
+  [-H, s1, e],
+];
+// The right bar is the left bar's mirror, spelled from its own inner-top corner
+// (as the reference does), so its path runs the same way round as the others.
+const RIGHT_BAR = [
+  [h, -s1, e],
+  [H, -s1, e],
+  [H, s1, e],
+  [h, s1, e],
+];
+const mirror = (pts, sx, sy) => pts.map(([x, y, rad]) => [x * sx, y * sy, rad]);
+
+/**
+ * The six loop pieces' path data: the four corners (the top-left piece,
+ * mirrored to the other three) and the two side bars. The gaps: a vertical
+ * one at the top and bottom centres, and a horizontal one on each side,
+ * level with the centre square's edges.
+ */
+const RING_PATHS = [
+  rounded(TOP_LEFT),
+  rounded(mirror(TOP_LEFT, -1, 1)),
+  rounded(mirror(TOP_LEFT, 1, -1)),
+  rounded(mirror(TOP_LEFT, -1, -1)),
+  rounded(LEFT_BAR),
+  rounded(RIGHT_BAR),
+];
+
 export const MARK = {
   /** The rounded tile behind the mark (the favicon; the app icons bleed full size). */
   tile: { x: 1, y: 1, size: 30, rx: 9 },
-  /** The side piece, as drawn at position 0 (the top); the others rotate about (16, 16). */
-  side: { x: 12.67, y: 4, width: 6.66, height: 4.4, rx: 0.6 },
-  /**
-   * The corner piece, as drawn at position 7 (the top-left). The other corner
-   * pieces mirror it to the top-right about x = 16 and rotate it about
-   * (16, 16) into positions 3 and 5.
-   */
-  cornerPath:
-    'M4.6 10.27Q4 10.27 4 9.67A5.67 5.67 0 0 1 9.67 4Q10.27 4 10.27 4.6L10.27 7.8Q10.27 8.4 9.67 8.4A1.27 1.27 0 0 0 8.4 9.67Q8.4 10.27 7.8 10.27Z',
-  /** The square "today" centre. */
-  centre: { x: 11.2, y: 11.2, size: 9.6, rx: 2 },
-  marginScale: 0.84,
+  /** The mint centre square inside the loop. */
+  centre: { x: f(-Q), y: f(-Q), size: fr(2 * Q), rx: fr(Qr) },
 };
 
-/** The centre is "today", white in every appearance (plans/202b-seven-day-mark.md, DECISIONS §53). */
-const CENTRE = '#ffffff';
-/** The tinted variant keeps the grey ramp iOS expects for a single-colour icon. */
-const TINTED_RING = '#9a9a9a';
+/** The tinted centre keeps the grey ramp iOS expects for a single-colour icon. */
+const TINTED_CENTRE = '#9a9a9a';
 
 /** @param {string} message */
 function fail(message) {
@@ -91,62 +165,32 @@ function font(tokens, name) {
   return value;
 }
 
-/** The brand palette, every value from a token (the centre white and the tinted grey are constants). */
+/** The brand palette, every value from a token (the tinted grey is a constant). */
 function palette(tokens) {
   const accent = colour(tokens, 'accent');
   const onAccent = colour(tokens, 'on-accent');
   const markRing = colour(tokens, 'mark-ring');
+  const markCentre = colour(tokens, 'mark-centre');
   const text = colour(tokens, 'text');
   return {
-    light: { tile: accent.light, ring: markRing.light, centre: CENTRE },
-    dark: { tile: onAccent.dark, ring: markRing.dark, centre: CENTRE },
-    tinted: { ring: TINTED_RING, centre: CENTRE },
+    // The ring is white in every appearance (plan 202c), so the tinted ring needs no constant of its own.
+    light: { tile: accent.light, ring: markRing.light, centre: markCentre.light },
+    dark: { tile: onAccent.dark, ring: markRing.dark, centre: markCentre.dark },
+    tinted: { ring: markRing.light, centre: TINTED_CENTRE },
     text,
     display: font(tokens, 'display'),
   };
 }
 
-const MIRROR_TO_TOP_RIGHT = 'scale(-1 1) translate(-32 0)';
-
-function sidePiece() {
-  const { x, y, width, height, rx } = MARK.side;
-  return `<rect x="${x}" y="${y}" width="${width}" height="${height}" rx="${rx}"/>`;
-}
-
-function cornerPiece() {
-  return `<path d="${MARK.cornerPath}" transform="${MIRROR_TO_TOP_RIGHT}"/>`;
-}
-
 /**
- * The seven ring pieces, in position order with position 1 (the top-right)
- * omitted. Even positions are rotated side pieces; corners are the mirrored
- * path rotated into place, matching the reference renderings.
- * @returns {{ position: number, svg: string }[]}
- */
-export function ringPieces() {
-  const rotate = (angle) => `rotate(${angle} 16 16)`;
-  return [
-    { position: 0, svg: `<g transform="${rotate(0)}">${sidePiece()}</g>` },
-    { position: 2, svg: `<g transform="${rotate(90)}">${sidePiece()}</g>` },
-    { position: 3, svg: `<g transform="${rotate(90)}">${cornerPiece()}</g>` },
-    { position: 4, svg: `<g transform="${rotate(180)}">${sidePiece()}</g>` },
-    { position: 5, svg: `<g transform="${rotate(180)}">${cornerPiece()}</g>` },
-    { position: 6, svg: `<g transform="${rotate(270)}">${sidePiece()}</g>` },
-    { position: 7, svg: `<g transform="${rotate(270)}">${cornerPiece()}</g>` },
-  ];
-}
-
-/**
- * The mark: the seven ring pieces in `ringFill`, then the centre in
- * `centreFill`, both inside the margin transform.
+ * The mark: the six loop pieces in `ringFill`, then the centre square in
+ * `centreFill`.
  */
 function markGroup(ringFill, centreFill) {
-  const ring = ringPieces()
-    .map((piece) => piece.svg)
-    .join('');
+  const ring = RING_PATHS.map((d) => `<path d="${d}"/>`).join('');
   const { x, y, size, rx } = MARK.centre;
   const centre = `<rect x="${x}" y="${y}" width="${size}" height="${size}" rx="${rx}"/>`;
-  return `<g transform="translate(16 16) scale(${MARK.marginScale}) translate(-16 -16)"><g ${ringFill}>${ring}</g><g ${centreFill}>${centre}</g></g>`;
+  return `<g ${ringFill}>${ring}</g><g ${centreFill}>${centre}</g>`;
 }
 
 function tileSvg(fill) {
