@@ -20,7 +20,7 @@ import type { ContactType, DirectoryEntry, EntryStatus, HospitalRecord } from '.
 import { isReviewOverdue, normaliseEntryNumber } from '../features/directory/ops';
 import type { EntryDraft } from '../features/directory/ops';
 import { activeHospital, useDirectoryStore } from '../features/directory/directoryStore';
-import { searchEntries } from '../features/directory/search';
+import { displayName, searchEntries } from '../features/directory/search';
 
 function typeLabel(type: ContactType): string {
   return t(`dir.type.${type}`);
@@ -388,8 +388,8 @@ export function ExtensionsPage() {
             {results.map((entry) => (
               <tr key={entry.id} data-testid="entry-row">
                 <td className="px-3 py-2">
-                  <span className="block font-medium text-text">{entry.service}</span>
-                  {entry.serviceAr && <span className="block text-sm text-muted">{entry.serviceAr}</span>}
+                  <span className="block font-medium text-text">{displayName(entry, 'en')}</span>
+                  {entry.serviceAr && <span className="block text-sm text-muted">{displayName(entry, 'ar')}</span>}
                   {entry.contactType === 'extension' && <span className="block text-xs text-muted">{t('dir.entry.extensionHint')}</span>}
                 </td>
                 <td className="px-3 py-2">

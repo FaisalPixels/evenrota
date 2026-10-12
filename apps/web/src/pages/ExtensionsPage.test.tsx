@@ -133,6 +133,20 @@ describe('ExtensionsPage entries', () => {
     expect(row()).toBeNull();
   });
 
+  it('shows the English name first and the Arabic name beneath it', () => {
+    renderPage();
+    addHospital();
+    addEntry('Kitchen', '0123');
+    fireEvent.click(within(screen.getByRole('row', { name: /Kitchen/ })).getByRole('button', { name: 'Edit' }));
+    const edit = screen.getByRole('dialog');
+    fireEvent.change(within(edit).getByLabelText('Service name (Arabic, optional)'), { target: { value: 'المطبخ' } });
+    fireEvent.click(within(edit).getByRole('button', { name: 'Save entry' }));
+    const row = screen.getByRole('row', { name: /Kitchen/ });
+    const lines = row.querySelectorAll('td')[0]!.querySelectorAll('span');
+    expect(lines[0]!.textContent).toBe('Kitchen');
+    expect(lines[1]!.textContent).toBe('المطبخ');
+  });
+
   it('searches English, Arabic and digits, and hides retired entries by default', () => {
     renderPage();
     addHospital();
