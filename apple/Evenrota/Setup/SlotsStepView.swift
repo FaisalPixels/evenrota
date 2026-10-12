@@ -140,7 +140,13 @@ struct SlotsStepView: View {
             .padding(.vertical, Tokens.Spacing.base * 2.5)
             .padding(.horizontal, Tokens.Spacing.base * 4)
             .frame(minHeight: 44)
-            .overlay(Capsule().strokeBorder(Color("Line")))
+            .overlay {
+                if dynamicTypeSize.isAccessibilitySize {
+                    RoundedRectangle(cornerRadius: Tokens.Radius.lg).strokeBorder(Color("Line"))
+                } else {
+                    Capsule().strokeBorder(Color("Line"))
+                }
+            }
         }
         .accessibilityLabel(Text(.setupSlotsTemplate))
         .accessibilityIdentifier("setup.slots.template")
