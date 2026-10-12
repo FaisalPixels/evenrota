@@ -182,8 +182,8 @@ export interface RuleSetting {
 
 export interface RuleSettings {
   maxConsecutiveNights: RuleSetting & { max: number; restHoursAfter?: number };
-  maxConsecutiveLongShifts: RuleSetting & { max: number; longShiftHours: number };
-  maxConsecutiveDays: RuleSetting & { max: number };
+  maxConsecutiveLongShifts: RuleSetting & { max: number; longShiftHours: number; restHoursAfter?: number };
+  maxConsecutiveDays: RuleSetting & { max: number; restHoursAfter?: number };
   noQuickReturn: RuleSetting & { hours: number };
   postCallOff: RuleSetting;
   rollingHours: RuleSetting & { max: number; windowHours: number };
