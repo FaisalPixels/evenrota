@@ -34,10 +34,18 @@ final class InputsUITests: XCTestCase {
     }
 
     @MainActor private func goToTab(_ app: XCUIApplication, _ id: String) {
+        let menu = app.buttons["inputs.tabs.menu"]
+        if menu.exists {
+            // Menus expose the same live tab actions at accessibility sizes.
+            for _ in 0..<8 where !menu.isHittable { app.swipeDown() }
+            tapVisible(menu, in: app)
+        }
         let button = app.buttons["inputs.tab.\(id)"]
         XCTAssertTrue(button.waitForExistence(timeout: 5), "the \(id) tab")
-        for _ in 0..<8 where !button.isHittable { app.swipeLeft() }
-        button.tap()
+        if !menu.exists {
+            for _ in 0..<8 where !button.isHittable && button.frame.minY < 100 { app.swipeDown() }
+        }
+        tapVisible(button, in: app)
     }
 
     @MainActor func testWalkTheFiveTabs() throws {

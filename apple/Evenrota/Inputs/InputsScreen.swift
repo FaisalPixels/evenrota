@@ -225,7 +225,7 @@ enum InputsWords {
 struct InputsScreen: View {
     @Environment(DocumentSession.self) private var session
     @Environment(SectionRouter.self) private var router
-    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var model = InputsModel()
     @State private var tab: InputsTab = .leave
     @State private var opened = false
@@ -323,13 +323,28 @@ struct InputsScreen: View {
 
     private var tabsRow: some View {
         Group {
-            if horizontalSizeClass == .compact {
-                // A scrolling segmented row: five tab titles never squeeze.
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: Tokens.Spacing.base) { tabButtons }
+            if dynamicTypeSize.isAccessibilitySize {
+                // A native menu keeps every tab reachable without a clipped
+                // horizontal activation point at the largest text sizes.
+                Menu {
+                    tabButtons
+                } label: {
+                    HStack(spacing: Tokens.Spacing.base * 2) {
+                        tab.title
+                            .fixedSize(horizontal: false, vertical: true)
+                        Image(systemName: "chevron.up.chevron.down")
+                            .accessibilityHidden(true)
+                    }
                 }
+                .buttonStyle(SetupButtonStyle())
+                .accessibilityIdentifier("inputs.tabs.menu")
             } else {
-                HStack(spacing: Tokens.Spacing.base * 2) { tabButtons }
+                // Wrap the complete labels, including in narrow/RTL windows;
+                // no partially clipped tab is left at a scrolling edge.
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 160), spacing: Tokens.Spacing.base * 2)],
+                          alignment: .leading, spacing: Tokens.Spacing.base * 2) {
+                    tabButtons
+                }
             }
         }
     }
@@ -340,6 +355,8 @@ struct InputsScreen: View {
                 tab = candidate
             } label: {
                 candidate.title
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity)
                     .font(.system(Tokens.TextStyle.base, weight: .medium))
                     .foregroundStyle(Color(tab == candidate ? "OnAccent" : "Text"))
                     .padding(.vertical, Tokens.Spacing.base * 2)
