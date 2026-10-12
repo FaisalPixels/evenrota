@@ -158,7 +158,7 @@ How firmly the engine obeys a rule. A **Hard** rule is never broken. A **Strict*
 _Avoid_: Severity, priority
 
 **Run**:
-Consecutive dates with a Call of the relevant kind, across Slots. A night-run ends when the doctor has no overnight Call on the next date. Recovery starts after that last night, even in a run of one.
+Consecutive start dates with a Call of the relevant kind, across Slots. A run ends when the doctor has no class-member Call on the next date. Night recovery starts after its last night, even in a run of one. Optional long-shift and working-day recovery starts only after a run reaching the configured maximum; supplied history counts.
 
 **Long Shift**:
 A Call strictly longer than the configured long-shift hours threshold. It is derived from Call Hours, not a stored shift code.
@@ -171,6 +171,16 @@ A configurable ban on other Calls on the Post-call Day. It is a rule, not Leave 
 
 **Shift-duty settings**:
 Eight optional rules default to Off, also when absent in an older stored department. The rule values are the department's to set; they are not a compliance standard. A per-Slot Call Gap uses the looser effective gap of the two counting Slots, and removing the override restores the global.
+
+**Rule Pack**:
+A versioned, cited set of settings based on a scoped source. Applying a pack changes only confirmed rule parameters, never weights or other department data. It is explicit and editable, not automatic or a certification. Unconfirmed, conditional and not-modelled provisions remain visible in the preview. Pack-data versions and effective dates are distinct from the source edition. The engine supplies four packs (EU WTD, England TCS, ACGME general and its EM overlay); selection and provenance persistence belong to 222b.
+_Avoid_: Compliance pack, legal approval, universal Saudi rules
+
+**Provision**:
+One cited source statement in a Rule Pack. It either maps to named rule parameters or explains why it is not modelled. Notes describe approximations; unconfirmed numbers and conditional exceptions are excluded from application.
+
+**Pack Provenance**:
+The record of which exact pack version was explicitly applied, including an overlay's base and later manual changes. Plan 222b will persist it after preview and confirmation. Plan 222a only supplies data and pure operations; it writes no provenance or department schema field.
 
 **Fair Share**:
 A doctor's portion of their Grade's Calls, weekends worked and Holiday Calls, in proportion to the days they could work.

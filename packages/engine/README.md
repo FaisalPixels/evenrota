@@ -52,12 +52,33 @@ Counting Call pairs use the minimum of each Slot's override or inherited global 
 
 The Rules screen exposes these eight controls, including free-day mode. Per-Slot form controls, new starting Presets and the schema rollout remain 216b work. Old v1/v2 web backups and sparse stored departments generate without adding default keys; enabling a rule uses shared `patchRule` to write only that rule's settings. Candidate explanations include run/window overflow and run-ending recovery; `whatWouldItTake` reports resulting Strict costs or displaced Slots.
 
+## Rule packs and reached-max recovery (222a)
+
+`PACKS` contains four cited version-1 packs: `eu-wtd`, `eng-tcs`, `acgme-general` and the `acgme-em` overlay. They are settings based on the named sources, with explicit approximations, unconfirmed parameters and provisions the engine cannot model. There is no universal Saudi pack. Packs never apply automatically and do not certify a department's Rota.
+
+```ts
+import { rulePack, rulePackDiff, applyRulePackSettings } from '@rota/engine';
+
+const pack = rulePack('eng-tcs', 1); // exact version; omit version for latest
+const preview = rulePackDiff(department.rules, pack);
+const nextRules = applyRulePackSettings(department.rules, pack);
+```
+
+Preview and apply are pure. Application returns rule settings, preserves the input, custom weights and unrelated keys, and writes only confirmed, unconditional parameters. Unconfirmed and conditional provisions stay in the diff for review. EM previews and applies its general base plus overlay together. Pack versions identify pack data; `published` identifies the source edition, and `effective` identifies the pack-data release dates. Once merged into phase-2 and shipped to users, an entry is immutable; a correction then requires a new version.
+
+Long-shift and working-day settings accept optional `restHoursAfter`, absent by default. If enabled, recovery starts only after a consecutive start-date run that reached that rule's configured `max`, including supplied history. Next-date class membership continues the run. Editing max to five long shifts or eight days also changes when recovery starts. Nights retain recovery after any run, including one night.
+
+The long/day model row is `x_a + x_b + Σ C_(d−k) − N_(d+1) ≤ max + s` for preceding dates k=1…max−1. Per-doctor/date Hard rows make each class sum zero or one; fixed/history terms fold into constants. Evaluation, validation and candidate explanations share the reached-max predicate. Night rows retain ruling E's bound 1 and omit the preceding-date terms. Removing recovery or leaving it Off emits no recovery rows or extra pair reach. No-pack complete-result, validation and LP bytes remain frozen.
+
+This checkpoint adds engine APIs only. Pack selection/confirmation, stored provenance, web/Apple controls and the coordinated schema update remain plan 222b.
+
 ## Source map
 
 | File | What it holds |
 |---|---|
 | `types.ts` | Every input and output type |
 | `rules.ts` | The rule catalogue and default strengths and weights |
+| `packs.ts` | Cited versioned pack data, exact/latest lookup and pure diff/apply |
 | `presets.ts` | Presets, including Saudi (SCFHS), with the source of every value |
 | `context.ts` | One department-month's facts: availability, OR Days via Attachments, shift times, weekends, Night Float Blocks |
 | `evaluate.ts` | **The rule definitions**, shared by the optimiser, the validator and the explanations |
