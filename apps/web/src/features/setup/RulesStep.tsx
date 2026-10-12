@@ -8,7 +8,7 @@ import { Checkbox } from './WeekdayPicker';
 import { gradeSelection, patchRule, presetFor, resetRulesToPreset, setClinicPostCallPart, setRuleGradeLimit, setTrainingLevelLimit } from './ops';
 import { webOpDeps } from './opDeps';
 
-/** The 25 configurable engine rules (every non-structural RULES id). */
+/** The 28 configurable engine rules (every non-structural RULES id). */
 type ConfigurableId =
   | 'maxConsecutiveNights' | 'maxConsecutiveLongShifts' | 'maxConsecutiveDays'
   | 'noQuickReturn' | 'postCallOff' | 'rollingHours' | 'dayOffPer7' | 'maxShiftLength'
@@ -16,6 +16,7 @@ type ConfigurableId =
   | 'callGap' | 'minRest' | 'spacing' | 'weeklyHours'
   | 'maxCallsPerMonth' | 'maxWeekendsPerMonth'
   | 'nightFloatBlock' | 'nightFloatRest' | 'weekendBlock'
+  | 'cycleBlock' | 'cycleRest' | 'cycleRhythm'
   | 'balance' | 'preferences' | 'fallbackGrade' | 'holidayEquity';
 
 /** Every row: the configurable rules plus fairness and maxContinuousHours, which have no RULES entry. */
@@ -31,7 +32,7 @@ const GROUPS: { labelKey: GroupLabelKey; rows: RowId[] }[] = [
   { labelKey: 'setup.rules.group.rest', rows: ['callGap', 'minRest', 'maxContinuousHours', 'spacing', 'weeklyHours', 'noQuickReturn', 'postCallOff'] },
   { labelKey: 'setup.rules.group.runs', rows: ['maxConsecutiveNights', 'maxConsecutiveLongShifts', 'maxConsecutiveDays', 'rollingHours', 'dayOffPer7', 'maxShiftLength'] },
   { labelKey: 'setup.rules.group.limits', rows: ['maxCallsPerMonth', 'maxWeekendsPerMonth'] },
-  { labelKey: 'setup.rules.group.blocks', rows: ['nightFloatBlock', 'nightFloatRest', 'weekendBlock'] },
+  { labelKey: 'setup.rules.group.blocks', rows: ['nightFloatBlock', 'nightFloatRest', 'cycleBlock', 'cycleRest', 'cycleRhythm', 'weekendBlock'] },
   { labelKey: 'setup.rules.group.fairness', rows: ['fairness', 'balance', 'preferences', 'fallbackGrade', 'holidayEquity'] },
 ];
 
