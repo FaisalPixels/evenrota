@@ -16,7 +16,7 @@ struct RulesStepView: View {
         (.setupRulesGroupRest, ["callGap", "minRest", "maxContinuousHours", "spacing", "weeklyHours", "noQuickReturn", "postCallOff"]),
         (.setupRulesGroupRuns, ["maxConsecutiveNights", "maxConsecutiveLongShifts", "maxConsecutiveDays", "rollingHours", "dayOffPer7", "maxShiftLength"]),
         (.setupRulesGroupLimits, ["maxCallsPerMonth", "maxWeekendsPerMonth"]),
-        (.setupRulesGroupBlocks, ["nightFloatBlock", "nightFloatRest", "weekendBlock"]),
+        (.setupRulesGroupBlocks, ["nightFloatBlock", "nightFloatRest", "cycleBlock", "cycleRest", "cycleRhythm", "weekendBlock"]),
         (.setupRulesGroupFairness, ["fairness", "balance", "preferences", "fallbackGrade", "holidayEquity"]),
     ]
 

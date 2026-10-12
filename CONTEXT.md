@@ -212,3 +212,21 @@ _Avoid_: Template, profile, ruleset
 **Codes export model:** phone-free person rows and date columns, with department-defined code legend, Call Hours, weekly pattern, month title and caller-supplied generated-at. It is a pure data artifact in 217a; wizard controls, apply and renderers are 217b. Remembered conventions belong on DepartmentRecord, outside the engine, and the schema number is allocated when 217b begins (ruling S).
 
 216b exposes the engine's per-Slot Call Gap/night overrides in both apps, adds Emergency 3×8 h and Medicine 2×12 h editable starting Presets (no compliance claim), and coordinates schema 4 with a validation-only 3→4 migration. Apple's Rules editor now covers all eight shift rules, including Free-day window mode. Enforcement and edits remain in TypeScript.
+
+**Cycle**: One Slot's anchored repeating on/off template. It does not restart on the first of a month. Night Float remains a separate option.
+
+**On-segment**: The whole calendar interval during which one line holds the Slot; non-running weekdays contribute no Calls and never move its boundary.
+
+**Line / Start line**: A line is a zero-based position in a cycle. A doctor's configured Start line is a Hard eligibility pin; doctors without one can cover any line. Cycle Block holds membership, Cycle rest forbids all other Calls in the following off days, and Cycle rhythm prefers the same holder set in the next repetition.
+
+**Block fairness**: An optional cycle unit for total fairness only: one unit per doctor per held on-segment, collapsed in history too and counted once across month boundaries. Weekend/holiday, by-Slot counts, hours and monthly limits remain Calls. FTE scales fair shares, not counts. Opening Balances are not converted to blocks.
+
+## Call types (220a)
+
+**Presence:** Whether the Slot requires in-house attendance or home availability. Absent means in-house. It does not change whether a Call occupies a date, creates a Post-call Day or counts toward fairness.
+
+**Tier:** Primary, backup or escalation identity. Absent means primary. A backup or escalation Slot may name its primary Slot; it is independently covered, and Grade chains are chosen by the department.
+
+**Home-call factor:** A department's fraction from 0 to 1 for one of the seven rest/hours rules, including all three run-recovery classes. Absent means full contribution. Either-side home presence reduces the required rest threshold, while each break still counts one unit. Hours factors scale home Call hours only; Session hours stay full.
+
+**Call-back:** Actual work recorded during a Call's availability interval. `callBackHours` is data only in 220; it does not recalculate duty hours, rest or fairness. Its editor and display belong to 220b.

@@ -51,6 +51,8 @@ This is the design agreed in the grilling session on 2026-09-28. Terms in **bold
 - **Team Blocks.** Membership equality applies to every doctor in a multi-doctor Block. Different day-type counts can require Strict/Soft membership changes or shortages under Hard consistency; they do not exempt a new member from rest rules.
 - **Per-doctor Exceptions:** a different maximum number of Calls, Slots the doctor never fills, and blocked weekdays.
 
+Call types (220a): a Slot may record in-house/home Presence and primary/backup/escalation Tier. Defaults are in-house primary. Backup and escalation Slots may name a primary Slot; several backups are allowed, and Grade chains remain the department's choice. Coverage is independent, with the existing one-Call-per-doctor/date rule keeping simultaneous holders different. Setup refuses malformed identity and dangling, self, non-primary-target or primary-tier links. Call-back hours are finite non-negative data bounded by the availability interval, with no rest, hours or fairness effect. Forms, display, editing and the schema bump are 220b.
+
 ## 4. Rules
 
 - **Rule Strength** has three levels, and each rule's strength and weight are editable in the Preset:
@@ -108,6 +110,8 @@ This is the design agreed in the grilling session on 2026-09-28. Terms in **bold
 - **Day-off Requests** count only once the Scheduler approves them. There is a cap of 2 per doctor per month by default, and a **Request Deadline**.
 - **Fairness carry-over across the Training Year** is optional per department. **Holiday equity** carries across years: a doctor who worked Eid al-Fitr last year is preferred off it this year.
 - **Preferences** are Soft wishes: wanting a date, avoiding a date, or avoiding a weekday.
+
+Home-call factors (220a, ruling V): `minRest`, `noQuickReturn` and all three run-end recovery classes accept a department-set factor in [0, 1]. When either Call is home, required rest hours are multiplied by that factor; each break remains one integer unit, and Hard remains a prohibition. Zero removes those thresholds, while overlap and Post-call protection stay full. Weekly and rolling hours factors scale only home Call hours through one per-date helper, composing with 218a's full Session hours. Absent factors mean 1 and preserve every default result/LP byte. Call Gap, run caps, occupied dates, maximum shift length, staffing and fairness measures stay unchanged. The five Rules-step fields omit full/cleared defaults and refuse invalid edits. Factors are editable policy, not compliance claims. Under 222a R4, long-shift and working-day recovery follows only a run reaching max; nights still owe recovery after any run. The shared recovery predicate applies either-side home scaling to all three classes (N5). The two new recovery factors are engine fields; the five existing Rules inputs are unchanged.
 
 ## 5. Engine ([ADR 0001](adr/0001-optimiser-engine-with-rule-tiers.md))
 
@@ -195,3 +199,11 @@ Web and Apple expose optional Call Gap and night-run-cap overrides through the s
 Emergency (three 8-hour shifts) and Medicine (two 12-hour shifts) are editable starting Presets, not compliance standards or certifications. They seed Slots with the documented hours, Generic's weekend and eight Off shift rules; the department sets its values. Reapplying a Preset never replaces Slots/history.
 
 Schema 4 is coordinated across web and Apple. Migration 3→4 validates present shift-rule objects and Slot overrides, inserts no defaults, preserves unknown data, and refuses malformed values without writing. Missing shift rules retain their tolerant Off semantics. Schema-3 readers reject schema-4 documents/backups; the future fixture is schema 5, reserved for the parallel 230a builder.
+
+### Repeating cycles (219a engine contract; 219b configuration)
+
+A Slot may use an anchored on/off cycle instead of Night Float. Whole positive day counts must tile into whole lines: 7-on/7-off and Q3/Q4/Q6 work; a 4-on/3-off single-Slot template is refused. Weekday gaps omit shifts without moving the calendar grid. A cycle does not restart on the first of a month. Configured doctor Start lines are Hard pins; unlined doctors can cover any line.
+
+Cycle Block and Cycle rest default to Strict; Cycle rhythm defaults to Soft. Block membership applies per doctor in staffing-count teams. Every doctor who worked a segment gets its following off days free of Calls anywhere; same-line holder sets are compared across repetitions. A replacement changes two membership units. Cover can demand Strict breaks; Hard rules can leave places empty. Supplied history preserves boundary membership, rest and rhythm, with a guarded lookback of at least the period length or 42 days. Missing history is unknown. Enabled run caps, hours and recovery continue to apply, and setup names conflicts instead of adding exemptions.
+
+Optional block fairness collapses total only, including history and boundary-crossing blocks; FTE still scales availability shares. Weekend, holiday, by-Slot counts, Call limits and hours keep their existing meaning. Opening Balances are not reinterpreted as blocks. With no cycle configured, results, validation and LP bytes retain the frozen pre-219 path. This engine checkpoint adds no UI or schema migration.

@@ -8,7 +8,7 @@ import { Checkbox } from './WeekdayPicker';
 import { gradeSelection, patchRule, presetFor, resetRulesToPreset, setClinicPostCallPart, setRuleGradeLimit, setTrainingLevelLimit } from './ops';
 import { webOpDeps } from './opDeps';
 
-/** The 25 configurable engine rules (every non-structural RULES id). */
+/** The 28 configurable engine rules (every non-structural RULES id). */
 type ConfigurableId =
   | 'maxConsecutiveNights' | 'maxConsecutiveLongShifts' | 'maxConsecutiveDays'
   | 'noQuickReturn' | 'postCallOff' | 'rollingHours' | 'dayOffPer7' | 'maxShiftLength'
@@ -16,6 +16,7 @@ type ConfigurableId =
   | 'callGap' | 'minRest' | 'spacing' | 'weeklyHours'
   | 'maxCallsPerMonth' | 'maxWeekendsPerMonth'
   | 'nightFloatBlock' | 'nightFloatRest' | 'weekendBlock'
+  | 'cycleBlock' | 'cycleRest' | 'cycleRhythm'
   | 'balance' | 'preferences' | 'fallbackGrade' | 'holidayEquity';
 
 /** Every row: the configurable rules plus fairness and maxContinuousHours, which have no RULES entry. */
@@ -31,7 +32,7 @@ const GROUPS: { labelKey: GroupLabelKey; rows: RowId[] }[] = [
   { labelKey: 'setup.rules.group.rest', rows: ['callGap', 'minRest', 'maxContinuousHours', 'spacing', 'weeklyHours', 'noQuickReturn', 'postCallOff'] },
   { labelKey: 'setup.rules.group.runs', rows: ['maxConsecutiveNights', 'maxConsecutiveLongShifts', 'maxConsecutiveDays', 'rollingHours', 'dayOffPer7', 'maxShiftLength'] },
   { labelKey: 'setup.rules.group.limits', rows: ['maxCallsPerMonth', 'maxWeekendsPerMonth'] },
-  { labelKey: 'setup.rules.group.blocks', rows: ['nightFloatBlock', 'nightFloatRest', 'weekendBlock'] },
+  { labelKey: 'setup.rules.group.blocks', rows: ['nightFloatBlock', 'nightFloatRest', 'cycleBlock', 'cycleRest', 'cycleRhythm', 'weekendBlock'] },
   { labelKey: 'setup.rules.group.fairness', rows: ['fairness', 'balance', 'preferences', 'fallbackGrade', 'holidayEquity'] },
 ];
 
@@ -80,6 +81,8 @@ function NumberInput({
   hint,
   value,
   min = 0,
+  max,
+  placeholder,
   step,
   optional = false,
   onChange,
@@ -88,7 +91,9 @@ function NumberInput({
   hint?: string;
   value: number | undefined;
   min?: number;
-  step?: number;
+  max?: number;
+  placeholder?: string;
+  step?: number | 'any';
   /** An empty field commits undefined (the limit is removed), not a draft error. */
   optional?: boolean;
   onChange(n: number | undefined): void;
@@ -111,6 +116,9 @@ function NumberInput({
         id={inputId}
         type="number"
         min={min}
+        max={max}
+        placeholder={placeholder}
+        aria-describedby={hint ? `${inputId}-hint` : undefined}
         step={step}
         value={draft}
         onChange={(e) => {
@@ -127,11 +135,11 @@ function NumberInput({
         }}
         onBlur={() => {
           const parsed = Number(draft);
-          if ((!optional && draft === '') || (draft !== '' && (!Number.isFinite(parsed) || parsed < min || (step !== undefined && parsed % step !== 0)))) setDraft(storedText);
+          if ((!optional && draft === '') || (draft !== '' && (!Number.isFinite(parsed) || parsed < min || (max !== undefined && parsed > max) || (typeof step === 'number' && parsed % step !== 0)))) setDraft(storedText);
         }}
         className="w-28 rounded-md border border-surface-2 bg-surface px-3 py-2 text-sm text-text"
       />
-      {hint && <span className="text-xs text-muted">{hint}</span>}
+      {hint && <span id={`${inputId}-hint`} className="text-xs text-muted">{hint}</span>}
     </div>
   );
 }
@@ -204,6 +212,22 @@ export function RulesStep() {
   function resetToPreset() {
     updateRecord((r) => resetRulesToPreset(r, {}, webOpDeps));
     setResetOpen(false);
+  }
+
+  function factorInput(id: RowId) {
+    switch (id) {
+      case 'minRest': case 'noQuickReturn': case 'maxConsecutiveNights': case 'rollingHours': case 'weeklyHours':
+        return <NumberInput
+          label={t('setup.rules.homeFactor.label')}
+          hint={t(id === 'rollingHours' || id === 'weeklyHours' ? 'setup.rules.homeFactor.hoursHint' : 'setup.rules.homeFactor.restHint')}
+          value={rules[id].homeFactor}
+          min={0} max={1} step="any" optional placeholder="1"
+          onChange={n => {
+            if (n === undefined || (Number.isFinite(n) && n >= 0 && n <= 1)) patch(id, { homeFactor: n === 1 ? undefined : n });
+          }}
+        />;
+      default: return null;
+    }
   }
 
   function params(id: RowId) {
@@ -486,6 +510,7 @@ export function RulesStep() {
                           </div>
                         )}
                         {params(id)}
+                        {factorInput(id)}
                       </td>
                     </tr>
                   );

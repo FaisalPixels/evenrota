@@ -4,7 +4,7 @@
  * two can never disagree about what a rule means.
  */
 import { addDays, formatDate, weekdayOf, WEEKDAY_NAMES, type ISODate } from './dates';
-import type { MonthContext } from './context';
+import { homeFactor, isHome, slotTier, type MonthContext } from './context';
 import { ruleSetting, ruleStrength, ruleWeight } from './rules';
 import { recoveryMember, runContinues, runReachedMax, type RecoveryRuleId } from './runs';
 import type { Call, Doctor, Id, RuleId, Slot, Strength } from './types';
@@ -170,6 +170,8 @@ export function pairCosts(ctx: MonthContext, a: Call, b: Call): Cost[] {
   const sa = ctx.shift(slotA, a.date);
   const sb = ctx.shift(slotB, b.date);
   const rest = sb.start - sa.end;
+  const home = isHome(slotA) || isHome(slotB);
+  const minRestHours = rules.minRest.hours * (home ? homeFactor(rules.minRest) : 1);
 
   // Calls inside one Weekend Block are meant to be back to back: they form one stretch.
   const sameBlock = a.slotId === b.slotId && !!slotA.weekendBlock && ctx.sameWeekend(a.date, b.date);
@@ -180,17 +182,18 @@ export function pairCosts(ctx: MonthContext, a: Call, b: Call): Cost[] {
       units: 1,
       message: `${name}'s ${slotA.name} Call on ${formatDate(a.date)} overlaps the ${slotB.name} Call on ${formatDate(b.date)}`,
     });
-  } else if (days > 0 && !sameBlock && rules.minRest.strength !== 'off' && rest < rules.minRest.hours * 60) {
+  } else if (days > 0 && !sameBlock && rules.minRest.strength !== 'off' && minRestHours > 0 && rest < minRestHours * 60) {
     out.push({
       ruleId: 'minRest',
       units: 1,
-      message: `${name} has ${formatHours(rest)} rest between ${slotA.name} on ${formatDate(a.date)} and ${slotB.name} on ${formatDate(b.date)} (minimum ${rules.minRest.hours} h)`,
+      message: `${name} has ${formatHours(rest)} rest between ${slotA.name} on ${formatDate(a.date)} and ${slotB.name} on ${formatDate(b.date)} (minimum ${minRestHours} h${minRestHours !== rules.minRest.hours ? homeRestNote(ctx, slotA, slotB) : ''})`,
     });
   }
 
   const quick = ruleSetting(rules, 'noQuickReturn');
-  if (days > 0 && quick.strength !== 'off' && sa.postCallDate && !sb.postCallDate && rest < quick.hours * 60) {
-    out.push({ ruleId: 'noQuickReturn', units: 1, message: `${name} has ${formatHours(rest)} rest between ${slotA.name} on ${formatDate(a.date)} and ${slotB.name} on ${formatDate(b.date)} (minimum ${quick.hours} h after an overnight Call)` });
+  const quickHours = quick.hours * (home ? homeFactor(quick) : 1);
+  if (days > 0 && quick.strength !== 'off' && sa.postCallDate && !sb.postCallDate && quickHours > 0 && rest < quickHours * 60) {
+    out.push({ ruleId: 'noQuickReturn', units: 1, message: `${name} has ${formatHours(rest)} rest between ${slotA.name} on ${formatDate(a.date)} and ${slotB.name} on ${formatDate(b.date)} (minimum ${quickHours} h after an overnight Call${quickHours !== quick.hours ? homeRestNote(ctx, slotA, slotB) : ''})` });
   }
   const post = ruleSetting(rules, 'postCallOff');
   if (days > 0 && post.strength !== 'off' && sa.postCallDate === b.date) {
@@ -229,9 +232,10 @@ export function runRecoveryConflict(ctx: MonthContext, a: Call, b: Call, id: Rec
   if (!slotA || !slotB || !recoveryMember(ctx, a, id)) return undefined;
   if (b.date === addDays(a.date, 1) && recoveryMember(ctx, b, id)) return undefined;
   const rest = ctx.shift(slotB, b.date).start - ctx.shift(slotA, a.date).end;
-  if (rest >= rule.restHoursAfter * 60) return undefined;
+  const required = rule.restHoursAfter * (isHome(slotA) || isHome(slotB) ? homeFactor(rule) : 1);
+  if (required === 0 || rest >= required * 60) return undefined;
   const last = id === 'maxConsecutiveNights' ? 'night' : id === 'maxConsecutiveLongShifts' ? 'long shift' : 'working day';
-  return { ruleId: id, units: 1, message: `${ctx.doctorName(a.doctorId)} has ${formatHours(rest)} rest between the last ${last} of a run (${slotA.name} on ${formatDate(a.date)}) and ${slotB.name} on ${formatDate(b.date)} (minimum ${rule.restHoursAfter} h)` };
+  return { ruleId: id, units: 1, message: `${ctx.doctorName(a.doctorId)} has ${formatHours(rest)} rest between the last ${last} of a run (${slotA.name} on ${formatDate(a.date)}) and ${slotB.name} on ${formatDate(b.date)} (minimum ${required} h${required !== rule.restHoursAfter ? homeRestNote(ctx, slotA, slotB) : ''})` };
 }
 
 /** R4: long/day recovery needs max consecutive dates; E nights need only a run end. */
@@ -277,4 +281,13 @@ function ownerPhrase(owner: Doctor, doctor: Doctor): string {
 function formatHours(minutes: number): string {
   const h = minutes / 60;
   return `${Number.isInteger(h) ? h : h.toFixed(1)} h`;
+}
+
+/** Explain the non-default threshold, while default-factor messages stay frozen. */
+function homeRestNote(ctx: MonthContext, a: Slot, b: Slot): string {
+  const names = [a, b].filter(isHome).map(s => {
+    const tier = slotTier(s);
+    return `${s.name}: home${tier === 'primary' ? '' : `, ${tier}${s.primarySlotId ? ` for ${ctx.slotName(s.primarySlotId)}` : ''}`}`;
+  });
+  return `; ${[...new Set(names)].join(' / ')}`;
 }

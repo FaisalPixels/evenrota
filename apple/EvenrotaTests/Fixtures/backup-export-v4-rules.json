@@ -266,6 +266,18 @@
               "strength": "strict",
               "weight": 300
             },
+            "cycleBlock": {
+              "strength": "strict",
+              "weight": 300
+            },
+            "cycleRest": {
+              "strength": "strict",
+              "weight": 300
+            },
+            "cycleRhythm": {
+              "strength": "soft",
+              "weight": 60
+            },
             "nightFloatRest": {
               "strength": "strict",
               "weight": 300
@@ -599,6 +611,18 @@
             "nightFloatBlock": {
               "strength": "strict",
               "weight": 300
+            },
+            "cycleBlock": {
+              "strength": "strict",
+              "weight": 300
+            },
+            "cycleRest": {
+              "strength": "strict",
+              "weight": 300
+            },
+            "cycleRhythm": {
+              "strength": "soft",
+              "weight": 60
             },
             "nightFloatRest": {
               "strength": "strict",
