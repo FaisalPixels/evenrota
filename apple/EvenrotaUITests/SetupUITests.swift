@@ -719,7 +719,14 @@ final class SetupUITests: XCTestCase {
                 problems.append("\(id): the control is missing")
                 continue
             }
-            let candidates = app.staticTexts.matching(NSPredicate(format: "label == %@", label)).allElementsBoundByIndex
+            // A presented sheet and its covered step can both expose the
+            // same label in the AX tree. Compare within the control's own
+            // scroll view, never against text on a different presentation.
+            guard let scrollView = app.scrollViews.containing(.any, identifier: id).allElementsBoundByIndex.last else {
+                problems.append("\(id): the owning scroll view is missing")
+                continue
+            }
+            let candidates = scrollView.staticTexts.matching(NSPredicate(format: "label == %@", label)).allElementsBoundByIndex
             print("LABEL-GEOMETRY \(id): control \(control.frame); labels " + candidates.map { "\($0.frame)" }.joined(separator: " | "))
             let labelElement = candidates
                 .filter { $0.frame.maxY <= control.frame.minY + 8 }
