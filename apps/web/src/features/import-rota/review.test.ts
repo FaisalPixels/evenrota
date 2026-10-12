@@ -5,6 +5,7 @@ import type { MonthKey } from '@rota/engine';
 import { t } from '../../i18n';
 import { readRotaPdf, type PdfjsModule, type PdfRota } from '../../import/rota/pdf';
 import { parseRotaGrid, type ParsedRota } from '../../import/rota/parse';
+import { applyRotaImport } from '../../import/rota/apply';
 import { personKey } from '../../import/rota/identity';
 import { newDepartmentRecord } from '../../state/factory';
 import { makeRotaPdf } from '../../../e2e/fixtures/make-rota-pdf';
@@ -403,11 +404,38 @@ describe('stripState', () => {
     expect(stripped).not.toHaveProperty('header');
     expect(stripped).not.toHaveProperty('cols');
     expect(stripped).not.toHaveProperty('needsMode');
+    expect(stripState({ ...state.slotChoices[0]!, hours: { weekday: { hours: 8, start: '09:00' } } }).hours)
+      .toEqual({ weekday: { start: '09:00', hours: 8 } });
     expect(() => stripState({ ...state.slotChoices[0]!, weekdayCount: 'abc' })).toThrow(t('setup.slot.count.invalid'));
   });
 });
 
 describe('buildPlan', () => {
+  it('saves byte-identical state after review JSON reorders every object key', () => {
+    const files = reviewFiles();
+    files[0]!.rota.signatures = [{ name: 'Doctor A', title: 'Head of Surgery' }];
+    const state = initReview(files, dept, 'saudi-scfhs');
+    // Model JSONEncoder's wire ordering throughout the review, including
+    // day/hour objects and the PDF's signature objects, without changing values.
+    function reverseKeys(value: unknown): unknown {
+      if (Array.isArray(value)) return value.map(reverseKeys);
+      if (value && typeof value === 'object') {
+        return Object.fromEntries(Object.entries(value).reverse().map(([key, member]) => [key, reverseKeys(member)]));
+      }
+      return value;
+    }
+    const reordered = reverseKeys(state) as typeof state;
+    expect(reordered).toEqual(state);
+    function saved(review: typeof state): string {
+      let id = 0;
+      return JSON.stringify(applyRotaImport(record, buildPlan(review, record), [], {
+        newId: () => `id-${++id}`,
+        now: () => '2026-05-20T09:30:00.000Z',
+      }));
+    }
+    expect(saved(reordered)).toBe(saved(state));
+  });
+
   it('turns the reviewed state into the apply\u2019s plan', () => {
     const files = reviewFiles();
     const state = initReview(files, dept, 'saudi-scfhs');

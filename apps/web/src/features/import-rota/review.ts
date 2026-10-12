@@ -507,7 +507,16 @@ export function stripState(slot: ReviewSlotChoice): ImportSlotChoice {
   const { header: _header, empty: _empty, cols: _cols, needsMode: _needsMode, weekdayCount: _weekday, weekendCountDifferent: _weekendOn, weekendCount: _weekend, holidayCountDifferent: _holidayOn, holidayCount: _holiday, ...choice } = slot;
   const staffing = staffingFromForm({ ...slot, initial: null });
   if (!staffing.ok) throw new Error(t('setup.slot.count.invalid'));
-  return { ...choice, ...(staffing.count ? { count: staffing.count } : {}) };
+  // Swift's JSONEncoder may reorder these keys. Construct the saved hours
+  // in the same order as DEFAULT_HOURS rather than carrying wire order into
+  // AppState. Keep missing weekend/holiday overrides missing.
+  const part = (value: SlotHours['weekday']): SlotHours['weekday'] => ({ start: value.start, hours: value.hours });
+  const hours: SlotHours = {
+    weekday: part(choice.hours.weekday),
+    ...(choice.hours.weekend ? { weekend: part(choice.hours.weekend) } : {}),
+    ...(choice.hours.holiday ? { holiday: part(choice.hours.holiday) } : {}),
+  };
+  return { ...choice, hours, ...(staffing.count ? { count: staffing.count } : {}) };
 }
 
 /** The reviewed state as the apply's ImportPlan. */
@@ -552,7 +561,10 @@ export function buildPlan(state: ReviewState, record: DepartmentRecord): ImportP
         }
       : undefined,
     // Several months' files usually repeat one signature block: store it once.
-    signatures: useSignatures ? uniqueSignatures(all.flatMap((rota) => rota.signatures)) : undefined,
+    // As with hours, saved field order must not inherit JSONEncoder's order.
+    signatures: useSignatures
+      ? uniqueSignatures(all.flatMap((rota) => rota.signatures)).map(({ name, title }) => ({ name, title }))
+      : undefined,
   };
 }
 
