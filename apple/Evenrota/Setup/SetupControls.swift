@@ -425,6 +425,15 @@ private struct PickerValueText: UIViewRepresentable {
     func updateUIView(_ view: UILabel, context: Context) {
         view.text = text
     }
+
+    func sizeThatFits(_ proposal: ProposedViewSize, uiView: UILabel, context: Context) -> CGSize? {
+        // A caption must accept the sheet's width before measuring its
+        // wrapping height. Its unconstrained intrinsic width would otherwise
+        // widen the entire review card beyond the phone's viewport.
+        guard textStyle == .footnote, let width = proposal.width else { return nil }
+        let height = uiView.sizeThatFits(CGSize(width: width, height: .greatestFiniteMagnitude)).height
+        return CGSize(width: width, height: height)
+    }
 }
 
 // MARK: Weekdays
