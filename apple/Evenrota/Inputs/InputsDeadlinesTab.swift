@@ -40,8 +40,7 @@ private struct RequestCapField: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Tokens.Spacing.base) {
             SetupLabel(Text(.inputsDeadlinesCap))
-                .accessibilityHidden(true)
-            TextField(String(localized: .inputsDeadlinesCap), text: Binding(
+            TextField(String(localized: .inputsDeadlinesCapShort), text: Binding(
                 get: { shown },
                 set: { capDraft = $0; invalid = false }
             ))
@@ -59,7 +58,7 @@ private struct RequestCapField: View {
             .onChange(of: focused) { _, isFocused in
                 if !isFocused { commit() }
             }
-            .accessibilityLabel(Text(.inputsDeadlinesCap))
+            .accessibilityLabel(Text(.inputsDeadlinesCapShort))
             .accessibilityIdentifier("inputs.deadlines.cap")
             if invalid {
                 SetupError(text: Text(.inputsLeaveEntitlementError))

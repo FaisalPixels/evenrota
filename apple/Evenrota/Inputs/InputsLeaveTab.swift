@@ -63,7 +63,7 @@ struct InputsBadge: View {
     let text: Text
     var kind: Kind = .muted
 
-    enum Kind { case hard, strict, muted }
+    enum Kind { case hard, strict, ok, muted }
 
     var body: some View {
         text
@@ -84,7 +84,8 @@ struct InputsBadge: View {
     private var foreground: String {
         switch kind {
         case .hard: "OnHard"
-        case .strict: "Strict"
+        case .strict: "Text"
+        case .ok: "Ok"
         case .muted: "Text"
         }
     }

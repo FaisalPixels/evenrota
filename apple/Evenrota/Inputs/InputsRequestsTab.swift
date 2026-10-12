@@ -150,7 +150,7 @@ struct InputsRequestsTab: View {
                     .foregroundStyle(Color("Text"))
                 Spacer(minLength: 0)
                 InputsBadge(text: Text(verbatim: InputsWords.status(row.status)),
-                            kind: row.status == "approved" ? .strict : row.status == "declined" ? .hard : .muted)
+                            kind: row.status == "approved" ? .ok : row.status == "declined" ? .hard : .muted)
             }
             HStack(spacing: Tokens.Spacing.base * 2) {
                 if let shown = InputsWords.shortDate(row.date) {
@@ -228,7 +228,7 @@ struct InputsRequestsTab: View {
             if view?.deadlinePassed == true {
                 Text(.inputsRequestsDeadlinePassed(model.view?.requestDeadline.map { SetupWords.date($0) } ?? ""))
                     .font(.system(Tokens.TextStyle.sm, weight: .medium))
-                    .foregroundStyle(Color("OnStrict"))
+                    .foregroundStyle(Color("Text"))
                     .fixedSize(horizontal: false, vertical: true)
                 SetupToggle(on: $lateOk, identifier: "inputs.requests.form.late") {
                     Text(.inputsRequestsAddLate)

@@ -6215,6 +6215,18 @@
           }
         }
       }
+    },
+    "inputsDeadlinesCapShort": {
+      "comment": "Short field title; the full wrapping cap label remains visible and accessible above it.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Request cap"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

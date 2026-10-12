@@ -282,14 +282,22 @@ struct InputsScreen: View {
                 shift(-1)
             } label: {
                 Image(systemName: "chevron.backward")
+                    .frame(width: 44, height: 44)
+                    .contentShape(Rectangle())
             }
+            .buttonStyle(.plain)
+            .foregroundStyle(Color("AccentStrong"))
             .accessibilityLabel(Text(.inputsMonthPrev))
             .accessibilityIdentifier("inputs.month.prev")
             Button {
                 shift(1)
             } label: {
                 Image(systemName: "chevron.forward")
+                    .frame(width: 44, height: 44)
+                    .contentShape(Rectangle())
             }
+            .buttonStyle(.plain)
+            .foregroundStyle(Color("AccentStrong"))
             .accessibilityLabel(Text(.inputsMonthNext))
             .accessibilityIdentifier("inputs.month.next")
             Text(verbatim: InputsWords.monthTitle(model.month))
@@ -333,7 +341,7 @@ struct InputsScreen: View {
             } label: {
                 candidate.title
                     .font(.system(Tokens.TextStyle.base, weight: .medium))
-                    .foregroundStyle(Color(tab == candidate ? "OnAccent" : "AccentStrong"))
+                    .foregroundStyle(Color(tab == candidate ? "OnAccent" : "Text"))
                     .padding(.vertical, Tokens.Spacing.base * 2)
                     .padding(.horizontal, Tokens.Spacing.base * 3)
                     .frame(minHeight: 44)
