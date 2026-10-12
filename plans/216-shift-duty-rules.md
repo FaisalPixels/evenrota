@@ -279,6 +279,14 @@ I spot-checked this draft against phase-2 `6e469df`, and its citations hold:
 
 **D. Merging with 215.** 215a is being built now, on `plan/215a-slot-staffing-engine`. 216a starts from phase-2 only after 215a is merged, so the two engine runs never conflict.
 
+### E. Night-run recovery (binding planner ruling, 2026-10-12)
+
+Replaces Contract 4's pure pair predicate for recovery only. A night a on d starts recovery only when the same doctor has no overnight Call on d+1. For each later conflicting candidate b (except a next-date overnight Call), emit `x_a + x_b - N_{d+1} <= 1 + s`, with one priced unit per pair. N is the sum of next-date overnight candidates, fixed/history Calls included as constants; no indicator variables. Validator checks run ends and names the last night. Rule-off emits no rows. Test nights 1-4 March, [1,3], and a continuation in history across the month boundary. Description says "after the last night of a run".
+
+### F. Occupied dates (binding planner ruling, 2026-10-12)
+
+Replaces Contract 4's additive day-off formulation, preserving ruling A. Only when dayOffPer7 is on, create continuous o_d in [0,1] separately constrained by `o_d >= S_d` and `o_d >= N_{d-1}`, including fixed/history constants. Window sums are <=6+s over 7 dates or <=24+s over 28 dates. With binary one-Call-per-date sums, the minimum feasible value is the occupied-date union; priced overflow has the same optimum as validation (o may remain above its lower bound in a zero-cost window without changing that optimum). Validator uses Call-on-d OR overnight-Call-on-d-1. Test nights 1-4 (occupied 1-5, two free dates) and nights 1,3,5, plus explicit continuous-variable optimum parity. Other run caps count Calls additively.
+
 ## Planner notes and open questions
 
 1. **Rest after long-shift/day runs (48 h after 4 long shifts / 7 days) is deferred.** It needs run-end indicator variables in the model (`r_d ≥ Σ_{window} x − (cap−1)`, `r_d ≤ x_d`, then pair rows `r_d + x + x′ ≤ 2 + slack`) against a direct validator scan — buildable, but the highest-risk LP piece in the family and only the England pack needs it. Recommend implementing it with the England pack plan (note 7), reusing `runs.ts`. Say so if you want it in 216c instead.

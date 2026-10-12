@@ -147,6 +147,18 @@ export class MonthContext {
     return shift;
   }
 
+  isOvernight(slot: Slot, date: ISODate): boolean {
+    return this.shift(slot, date).postCallDate !== undefined;
+  }
+
+  isLongShift(slot: Slot, date: ISODate, threshold: number): boolean {
+    return this.shift(slot, date).hours > threshold;
+  }
+
+  effectiveGapDays(a: Slot, b: Slot): number {
+    return Math.min(a.callGapMinDays ?? this.dept.rules.callGap.minDays, b.callGapMinDays ?? this.dept.rules.callGap.minDays);
+  }
+
   /** Both dates fall in one unbroken run of weekend days. */
   sameWeekend(a: ISODate, b: ISODate): boolean {
     const [from, to] = a <= b ? [a, b] : [b, a];
