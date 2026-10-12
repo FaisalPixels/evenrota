@@ -25,7 +25,7 @@ type Box = [number, number, number, number];
 function bbox(path: string): Box {
   const points: [number, number][] = [];
   for (const command of path.match(/[MLA][^MLA]*/g) ?? []) {
-    const numbers = command.slice(1).trim().split(/[\s,]+/).map(Number);
+    const numbers = (command.slice(1).match(/-?\d+(?:\.\d+)?/g) ?? []).map(Number);
     const step = command[0] === 'A' ? 7 : 2; // an arc carries 7 numbers, a move or line 2; x and y come last
     for (let i = step - 2; i + 1 < numbers.length; i += step) points.push([numbers[i]!, numbers[i + 1]!]);
   }
@@ -122,6 +122,8 @@ describe('build-icons', () => {
     expect(run().status).toBe(0);
     const icon = read('design/brand/app-icon.svg').toString('utf8');
     const boxes = ringPaths(icon).map(bbox);
+    // Every coordinate parses: a NaN here would make the set comparisons vacuous.
+    expect(boxes.flat().every((n) => Number.isFinite(n))).toBe(true);
     // The set of piece bounding boxes maps onto itself under x → 32 − x and under y → 32 − y.
     expect(asSet(boxes.map((box) => mirror(box, 'x')))).toEqual(asSet(boxes));
     expect(asSet(boxes.map((box) => mirror(box, 'y')))).toEqual(asSet(boxes));
