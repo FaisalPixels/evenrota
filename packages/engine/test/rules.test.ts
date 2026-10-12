@@ -7,7 +7,7 @@ import { MonthContext } from '../src/context';
 import { checkDepartment } from '../src/check';
 import { validateRota, slotCandidates } from '../src/validate';
 import type { Call, ValidateInput } from '../src/types';
-import { pairCosts, pairWindowDays, nightRecoveryCost } from '../src/evaluate';
+import { pairCosts, pairWindowDays, nightRecoveryCost, callCosts, wantedSlots } from '../src/evaluate';
 import { department, doctor, juniors, slot } from './helpers';
 
 const month = '2026-04';
@@ -511,4 +511,19 @@ it('216a overrides stay inert while their parent rule is Off, including spacing 
   const ctx=new MonthContext({department:dept,month:'2026-03'});
   expect(pairCosts(ctx,{doctorId:'j1',slotId:'day',date:'2026-03-01'},{doctorId:'j1',slotId:'day',date:'2026-03-03'})).toEqual([]);
   expect(checkDepartment(dept)).toEqual([]);
+});
+
+
+it('217a preference predicates tolerate absence and are inert when Off', () => {
+  const dept = department({ doctors: juniors(1), slots: [slot('jr', ['junior'])] });
+  const absent = new MonthContext({ department: dept, month });
+  expect(wantedSlots(absent, 'j1')).toEqual([]);
+  expect(callCosts(absent, dept.doctors[0]!, '2026-04-01', dept.slots[0]!)).toEqual([]);
+  dept.rules.preferences.strength = 'off';
+  const off = new MonthContext({ department: dept, month, preferences: [
+    { kind: 'want-slot', doctorId: 'j1', slotId: 'jr' },
+    { kind: 'avoid-slot', doctorId: 'j1', slotId: 'jr' },
+  ] });
+  expect(wantedSlots(off, 'j1')).toEqual([]);
+  expect(callCosts(off, dept.doctors[0]!, '2026-04-01', dept.slots[0]!)).toEqual([]);
 });

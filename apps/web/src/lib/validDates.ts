@@ -71,6 +71,7 @@ export function validCalls(calls: readonly Call[] | undefined): Call[] {
 /** Date Preferences need a real date; weekday Preferences a weekday 0–6. */
 export function validPreferences<T extends Preference>(preferences: readonly T[] | undefined): T[] {
   return repairList(preferences, (p) => {
+    if (p.kind === 'want-slot' || p.kind === 'avoid-slot') return typeof p.slotId === 'string' && p.slotId.trim() !== '' ? p : null;
     if (p.kind === 'avoid-weekday') return Number.isInteger(p.weekday) && p.weekday >= 0 && p.weekday <= 6 ? p : null;
     return isValidDate(p.date) ? p : null;
   });

@@ -7,7 +7,7 @@
  */
 import { formatDate, type ISODate } from './dates';
 import type { MonthContext } from './context';
-import { callCosts, nightRecoveryCost, pairCosts, pairWindowDays, strengthOf } from './evaluate';
+import { callCosts, nightRecoveryCost, pairCosts, pairWindowDays, strengthOf, wantedSlots, preferenceSlotName } from './evaluate';
 import { dutyWindows, windowCosts } from './runs';
 import { weekendsOf } from './fairness';
 import { callsForSlotDate } from './staffing';
@@ -92,7 +92,9 @@ export function candidatesFor(
         }
       }
     }
-    notes.push(note(doctor, blocked ? 'blocked' : reasons.length ? 'would-break' : 'free', reasons));
+    const status = blocked ? 'blocked' : reasons.length ? 'would-break' : 'free';
+    if (wantedSlots(ctx, doctor.id).some(w => w.slotId === slot.id) && !calls.some(c => c.doctorId === doctor.id && c.slotId === slot.id && ctx.inMonth(c.date))) reasons.push(`requested ${preferenceSlotName(slot)} this month`);
+    notes.push(note(doctor, status, reasons));
   }
   return notes.sort((a, b) => ORDER[a.status] - ORDER[b.status] || a.doctorName.localeCompare(b.doctorName));
 }

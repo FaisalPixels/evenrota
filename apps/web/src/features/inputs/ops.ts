@@ -417,7 +417,8 @@ export interface PreferenceRow {
 /** The list rows, in stored order: structured data; the screen formats the date and weekday. */
 export function preferenceRows(record: DepartmentRecord): PreferenceRow[] {
   const dept = record.department;
-  return record.preferences.map((p) => {
+  // Slot controls land in 217b; preserve stored requests, expose only existing forms here.
+  return record.preferences.filter((p): p is Extract<PreferenceRecord, { kind: PreferenceKind }> => p.kind === 'want-date' || p.kind === 'avoid-date' || p.kind === 'avoid-weekday').map((p) => {
     const avoidWeekday = p.kind === 'avoid-weekday';
     return {
       id: p.id,

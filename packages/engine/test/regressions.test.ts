@@ -105,3 +105,13 @@ describe('DMC General Surgery fixture', () => {
     expect(r.breaks.length).toBeGreaterThan(0); // the real rota breaks OR-Day rules under the placeholder sessions
   });
 });
+
+
+it('217a codes alone preserve complete April-June published validation bytes', () => {
+  const dept = dmcGeneralSurgery();
+  for (const [month, calls] of Object.entries(realCalls)) {
+    const before = JSON.stringify(validateRota({ department: dept, month, calls: calls! }));
+    const coded = { ...dept, slots: dept.slots.map((s, i) => ({ ...s, code: `C${i + 1}` })) };
+    expect(JSON.stringify(validateRota({ department: coded, month, calls: calls! }))).toBe(before);
+  }
+});

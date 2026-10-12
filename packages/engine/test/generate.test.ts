@@ -367,3 +367,26 @@ describe('216a cap priority and longest-shift generation', () => {
     const empty=r.empty.find(e=>e.slotId==='long'&&e.date==='2026-04-01')!;expect(empty.candidates.map(c=>c.status)).toEqual(['busy','blocked']);expect(empty.candidates.find(c=>c.status==='blocked')!.reasons.join()).toContain('maximum shift length');expect(empty.message).toContain('maximum shift length');
   });
 });
+
+
+describe('217a optional code default bytes', () => {
+  it('code alone preserves complete result, validation and every stage LP byte', async () => {
+    const { createHighsSolver } = await import('../src/solver');
+    const { writeLP } = await import('../src/lp');
+    const capture = async (code?: string) => {
+      const dept = department({ doctors: juniors(2), slots: [slot('jr', ['junior'], code === undefined ? {} : { code } as Partial<import('../src/types').Slot>)] });
+      const solver = createHighsSolver();
+      const lp: string[] = [];
+      const result = await generate({ department: dept, month: '2026-04', regenerateFrom: '2026-04-29', options: { seed: 1 } }, {
+        async solve(model, objective, rows, options) {
+          lp.push(writeLP(model, objective, rows));
+          return { ...await solver.solve(model, objective, rows, options), seconds: 0 };
+        },
+      });
+      expect(result.status).toBe('optimal');
+      expect(result.stages.every(s => s.status === 'optimal')).toBe(true);
+      return { result: JSON.stringify(result), lp, validation: JSON.stringify(validateRota({ department: dept, month: '2026-04', calls: result.calls })) };
+    };
+    expect(await capture('و۱')).toEqual(await capture());
+  });
+});

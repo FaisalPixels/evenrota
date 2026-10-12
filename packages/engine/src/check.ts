@@ -12,6 +12,7 @@ export function checkDepartment(dept: Department): string[] {
   const gradeIds = new Set(dept.grades.map((g) => g.id));
   const doctorIds = new Set<string>();
   const slotIds = new Set<string>();
+  const codes = new Set<string>();
 
   for (const d of dept.doctors) {
     if (doctorIds.has(d.id)) out.push(`Two doctors share the id "${d.id}".`);
@@ -25,6 +26,15 @@ export function checkDepartment(dept: Department): string[] {
   for (const s of dept.slots) {
     if (slotIds.has(s.id)) out.push(`Two Slots share the id "${s.id}".`);
     slotIds.add(s.id);
+    if (s.code !== undefined) {
+      if (typeof s.code !== 'string' || s.code !== s.code.trim() || !/^[\p{L}\p{Nd}]{1,4}$/u.test(s.code)) {
+        out.push(`${s.name}'s code must be trimmed and contain 1-4 letters or digits.`);
+      } else {
+        const key = s.code.replace(/[\u0660-\u0669\u06F0-\u06F9]/g, d => String(d.charCodeAt(0) & 0x0f)).toLowerCase();
+        if (codes.has(key)) out.push(`${s.name}'s code "${s.code}" is used by another Slot.`);
+        codes.add(key);
+      }
+    }
     if (!s.gradeIds.length) out.push(`${s.name} has no Grades allowed to fill it.`);
     for (const g of s.gradeIds) if (!gradeIds.has(g)) out.push(`${s.name} lists an unknown Grade "${g}".`);
     for (const [label, h] of Object.entries(s.hours)) {

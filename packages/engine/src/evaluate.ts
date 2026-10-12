@@ -111,6 +111,8 @@ export function callCosts(ctx: MonthContext, doctor: Doctor, date: ISODate, slot
       if (p.doctorId !== doctor.id) continue;
       if (p.kind === 'avoid-date' && p.date === date) {
         out.push({ ruleId: 'preferences', units: p.weight ?? 1, message: `${name} asked not to be on call on ${formatDate(date)}` });
+      } else if (p.kind === 'avoid-slot' && p.slotId === slot.id) {
+        out.push({ ruleId: 'preferences', units: p.weight ?? 1, message: `${name} prefers not to be on call as ${preferenceSlotName(slot)} (${formatDate(date)})` });
       } else if (p.kind === 'avoid-weekday' && p.weekday === weekdayOf(date)) {
         out.push({
           ruleId: 'preferences',
@@ -140,6 +142,19 @@ export function wantedDates(ctx: MonthContext, doctorId: Id): { date: ISODate; u
     .filter((p): p is Extract<typeof p, { kind: 'want-date' }> => p.doctorId === doctorId && p.kind === 'want-date')
     .filter((p) => ctx.inMonth(p.date))
     .map((p) => ({ date: p.date, units: p.weight ?? 1 }));
+}
+
+/** Code is display identity only; absent on old departments. */
+export function preferenceSlotName(slot: Slot): string {
+  return slot.code ? `${slot.name} (${slot.code})` : slot.name;
+}
+
+/** No history or date-specific interpretation: one shortage per month-wide request. */
+export function wantedSlots(ctx: MonthContext, doctorId: Id): { slotId: Id; units: number }[] {
+  if (ctx.dept.rules.preferences.strength === 'off') return [];
+  return ctx.preferences
+    .filter((p): p is Extract<typeof p, { kind: 'want-slot' }> => p.doctorId === doctorId && p.kind === 'want-slot')
+    .map(p => ({ slotId: p.slotId, units: p.weight ?? 1 }));
 }
 
 /** Rules priced on two Calls by the same doctor, `a` starting no later than `b`. */

@@ -591,3 +591,11 @@ Entries 22–26 are the owner questions of brief §3.3, asked together on 2026-1
 - **Requested ruling:** authorize that acceptance correction, or prescribe a different meaning for one mode. This is a genuine semantic acceptance conflict outside ruling H, not a mechanical snapshot STOP. Keep existing Hard/Strict/Soft semantics and the occupied-date union. The report records the completed engine/UI work and all counts but cannot honestly claim P23 COMPLETE.
 
 **Resolved (planner, 2026-10-12).** The builder is right: `each-7` implies `average-28`. Four disjoint 7-date windows inside any 28 dates each need a free date, so at most 24 dates are occupied. The "25 worked dates passes each-7" case is struck from the plan. The required distinction is the valid direction alone, already tested: a rota with 7 consecutive worked days inside 24-in-28 breaks `each-7` but not `average-28`. 216a is accepted as COMPLETE.
+
+## 59. Shift codes and month-wide Slot Preferences (217a builder record)
+
+- **Date:** 2026-10-12
+- **Question:** How does the 217a engine/codec checkpoint implement the planner's settled 217 rulings?
+- **Answer:** Implement Planner decisions 1-5 and S/T/U exactly. Codes are optional department identity, never duty semantics; want/avoid Slot requests are month-wide under Preferences. Conventions are file-scoped in the pure codec, with blanks unknown on every new file. Remembered conventions will live on app DepartmentRecord in 217b. Spaced slash/newline split by default; plus/comma require an explicit reviewed opt-in; unspaced D/N stays intact. 215b's list module is not yet present at this BASE, so the sibling code splitter implements precisely that authorised transport grammar; 217b can reuse the merged list module without changing these semantics.
+- 217a starts after merged 216a, changes no schema and exposes no new app controls. The builder uses the owner-assigned branch plan/217a-shift-codes-engine at 3fec6f0. 217b requires 215b and 216b, takes the next free schema at its start (S), adds the reviewed Preset codes and coordinated Apple/web migration.
+- **Affected plans:** 217a, 217b. No new product choice or STOP.
