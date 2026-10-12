@@ -540,6 +540,20 @@ describe('222a optional recovery reach and tolerant absence', () => {
     expect(pairWindowDays(ctx())).toBe(originalReach);
     expect(JSON.stringify(buildModel(ctx(), [], new Set(['2026-03-01','2026-03-03'])).lm)).toBe(original);
   });
+  it.each(['maxConsecutiveLongShifts', 'maxConsecutiveDays'] as const)('%s absent recovery remains LP-inert with full potential runs', id => {
+    const d = department({ doctors: juniors(1), slots: [slot('day', ['junior'], { hours: { weekday: { start: '07:00', hours: 11 } } })] });
+    for (const rule of Object.values(d.rules)) if ('strength' in rule) rule.strength = 'off';
+    d.rules[id].strength = 'strict';
+    const dates = new Set(Array.from({ length: d.rules[id].max }, (_, i) => `2026-03-${String(i + 1).padStart(2, '0')}`).concat(`2026-03-${String(d.rules[id].max + 2).padStart(2, '0')}`));
+    const model = () => JSON.stringify(buildModel(new MonthContext({ department: d, month: '2026-03' }), [], dates).lm);
+    // One hour cannot conflict in this 07:00 + 11 h fixture; only the cap rows remain.
+    d.rules[id].restHoursAfter = 1;
+    const capOnly = model();
+    delete d.rules[id].restHoursAfter;
+    expect(model()).toBe(capOnly);
+    d.rules[id].restHoursAfter = 48;
+    expect(model()).not.toBe(capOnly);
+  });
   it.each(['maxConsecutiveLongShifts', 'maxConsecutiveDays'] as const)('%s accepts only whole recovery hours at least 1 when enabled', id => {
     const d = department({ doctors: juniors(1), slots: [slot('day', ['junior'], { hours: { weekday: { start: '07:00', hours: 8 } } })] });
     for (const value of [0, -1, 1.5, NaN, Infinity]) {
