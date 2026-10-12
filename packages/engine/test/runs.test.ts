@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { MonthContext } from '../src/context';
 import { windowCosts } from '../src/runs';
-import { validateRota } from '../src/validate';
+import { validateRota, slotCandidates } from '../src/validate';
 import { generate } from '../src/generate';
 import { applyRulePackSettings, rulePack } from '../src/packs';
 import { buildModel } from '../src/model';
@@ -274,5 +274,80 @@ describe('222a pack-applied Arabic recovery', () => {
     expect(recovery[0]!.message).toContain('last long shift');
     expect(recovery[0]!.message).toContain('37 h');
     expect(r.calls).toEqual(pinned);
+  });
+});
+
+
+describe('220a Round 2 N5 home run recovery', () => {
+  const ids = ['maxConsecutiveLongShifts', 'maxConsecutiveDays'] as const;
+  const cases = ids.flatMap(id => ['earlier', 'later', 'both'].map(home => ({ id, home })));
+  function homeRun(id: typeof ids[number], home: string) {
+    const d = dept();
+    d.doctors = juniors(1, { name: 'Doctor A' });
+    d.slots = [
+      slot('long', ['junior'], { presence: home === 'earlier' || home === 'both' ? 'home' : 'inHouse', hours: { weekday: { start: '07:00', hours: 11 } } }),
+      slot('after', ['junior'], { presence: home === 'later' || home === 'both' ? 'home' : 'inHouse', hours: { weekday: { start: '17:00', hours: 8 } } }),
+    ];
+    // 96 h becomes 48 h whenever either Call is home. R4 still needs the full run.
+    Object.assign(d.rules[id], { strength: 'strict', weight: 300, restHoursAfter: 96, homeFactor: 0.5 });
+    const max = d.rules[id].max;
+    d.doctors[0]!.activeTo = date(max + 2);
+    const run = Array.from({ length: max }, (_, i) => c(i + 1, 'long'));
+    return { d, run, after: c(max + 2, 'after') };
+  }
+  it.each(cases)('$id scales required recovery with $home home presence at 47/48/49 h', ({ id, home }) => {
+    const { d, run, after } = homeRun(id, home);
+    for (const [start, rest, count] of [['17:00', 47, 1], ['18:00', 48, 0], ['19:00', 49, 0]] as const) {
+      d.slots[1]!.hours.weekday.start = start;
+      const costs = breaks(d, [...run, after], id);
+      expect(costs).toHaveLength(count);
+      const [candidate] = slotCandidates({ department: d, month, calls: run }, after.date, after.slotId);
+      expect(candidate!.status).toBe(count ? 'would-break' : 'free');
+      expect(candidate!.reasons).toHaveLength(count);
+      if (count) {
+        expect(costs[0]!.cost).toBe(300);
+        expect(costs[0]!.message).toContain(`${rest} h rest`);
+        expect(costs[0]!.message).toContain('minimum 48 h;');
+        expect(costs[0]!.message).toContain('home');
+        expect(candidate!.reasons[0]).toContain('minimum 48 h;');
+      }
+    }
+    // Home scaling does not exempt in-house pairs, short runs, or continuing runs.
+    for (const s of d.slots) s.presence = 'inHouse';
+    expect(breaks(d, [...run, after], id)).toHaveLength(1);
+    expect(breaks(d, [...run.slice(1), after], id)).toEqual([]);
+    expect(breaks(d, [...run, c(run.length + 1, 'long')], id).filter(b => b.message.includes('last '))).toEqual([]);
+  });
+  it.each(cases)('$id optimiser parity preserves one-unit costs with $home home presence', async ({ id, home }) => {
+    const { d, run, after } = homeRun(id, home);
+    // Outside the scaled threshold but inside the unscaled threshold: an optimiser-only
+    // factor removal must disagree with independent validation and fail this test.
+    for (const [start, cost] of [['19:00', 0], ['17:00', 300]] as const) {
+      d.slots[1]!.hours.weekday.start = start;
+      const pinned = [...run, after];
+      const out = await generate({ department: d, month, pinned, regenerateFrom: date(31) });
+      parity(out);
+      expect(out.calls).toEqual(pinned);
+      expect(out.strictCost).toBe(cost);
+      expect(validateRota({ department: d, month, calls: out.calls }).strictCost).toBe(out.stages.find(s => s.stage === 'strict')!.objective);
+    }
+    d.rules[id].homeFactor = 0;
+    expect(breaks(d, [...run, after], id)).toEqual([]);
+    const out = await generate({ department: d, month, pinned: [...run, after], regenerateFrom: date(31) });
+    parity(out); expect(out.strictCost).toBe(0);
+  });
+  it('night home recovery stays after any run and keeps its existing message and parity', async () => {
+    const d = dept(); d.doctors = juniors(1, { name: 'Doctor A', activeTo: date(3) });
+    d.slots[0]!.presence = 'home';
+    d.rules.maxConsecutiveNights = { strength: 'strict', weight: 300, max: 4, restHoursAfter: 48, homeFactor: 0.5 };
+    const night = c(1); const after = c(3, 'day');
+    for (const [start, count] of [['07:00', 1], ['08:00', 0], ['09:00', 0]] as const) {
+      d.slots[1]!.hours.weekday.start = start;
+      const costs = breaks(d, [night, after], 'maxConsecutiveNights');
+      expect(costs).toHaveLength(count);
+      if (count) expect(costs[0]!.message).toBe('Doctor A has 23 h rest between the last night of a run (Night on Sun 1 Mar) and Day on Tue 3 Mar (minimum 24 h; Night: home)');
+      const out = await generate({ department: d, month, pinned: [night, after], regenerateFrom: date(31) });
+      parity(out); expect(out.strictCost).toBe(count * 300);
+    }
   });
 });

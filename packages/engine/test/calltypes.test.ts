@@ -39,7 +39,7 @@ describe('220a call-type identity and shape', () => {
     const d = make(); Object.assign(d.slots[1]!, patch);
     expect(checkDepartment(d).length).toBeGreaterThan(0);
   });
-  it.each(['minRest', 'noQuickReturn', 'maxConsecutiveNights', 'rollingHours', 'weeklyHours'] as const)('refuses malformed %s home factors even when Off', id => {
+  it.each(['minRest', 'noQuickReturn', 'maxConsecutiveNights', 'maxConsecutiveLongShifts', 'maxConsecutiveDays', 'rollingHours', 'weeklyHours'] as const)('refuses malformed %s home factors even when Off', id => {
     for (const value of [-1, 1.01, NaN, Infinity, '0.5', null]) {
       const d = make(); Object.assign(d.rules[id], { homeFactor: value });
       expect(checkDepartment(d).join()).toContain('home');

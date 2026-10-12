@@ -218,6 +218,6 @@ _Avoid_: Template, profile, ruleset
 
 **Tier:** Primary, backup or escalation identity. Absent means primary. A backup or escalation Slot may name its primary Slot; it is independently covered, and Grade chains are chosen by the department.
 
-**Home-call factor:** A department's fraction from 0 to 1 for one of the five rest/hours rules. Absent means full contribution. Either-side home presence reduces the required rest threshold, while each break still counts one unit. Hours factors scale home Call hours only; Session hours stay full.
+**Home-call factor:** A department's fraction from 0 to 1 for one of the seven rest/hours rules, including all three run-recovery classes. Absent means full contribution. Either-side home presence reduces the required rest threshold, while each break still counts one unit. Hours factors scale home Call hours only; Session hours stay full.
 
 **Call-back:** Actual work recorded during a Call's availability interval. `callBackHours` is data only in 220; it does not recalculate duty hours, rest or fairness. Its editor and display belong to 220b.

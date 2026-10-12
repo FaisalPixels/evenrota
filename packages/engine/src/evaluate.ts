@@ -232,7 +232,7 @@ export function runRecoveryConflict(ctx: MonthContext, a: Call, b: Call, id: Rec
   if (!slotA || !slotB || !recoveryMember(ctx, a, id)) return undefined;
   if (b.date === addDays(a.date, 1) && recoveryMember(ctx, b, id)) return undefined;
   const rest = ctx.shift(slotB, b.date).start - ctx.shift(slotA, a.date).end;
-  const required = rule.restHoursAfter * (id === 'maxConsecutiveNights' && (isHome(slotA) || isHome(slotB)) ? homeFactor(ruleSetting(ctx.dept.rules, 'maxConsecutiveNights')) : 1);
+  const required = rule.restHoursAfter * (isHome(slotA) || isHome(slotB) ? homeFactor(rule) : 1);
   if (required === 0 || rest >= required * 60) return undefined;
   const last = id === 'maxConsecutiveNights' ? 'night' : id === 'maxConsecutiveLongShifts' ? 'long shift' : 'working day';
   return { ruleId: id, units: 1, message: `${ctx.doctorName(a.doctorId)} has ${formatHours(rest)} rest between the last ${last} of a run (${slotA.name} on ${formatDate(a.date)}) and ${slotB.name} on ${formatDate(b.date)} (minimum ${required} h${required !== rule.restHoursAfter ? homeRestNote(ctx, slotA, slotB) : ''})` };

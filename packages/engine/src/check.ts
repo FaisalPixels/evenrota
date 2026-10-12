@@ -36,7 +36,7 @@ export function checkDepartment(dept: Department): string[] {
     if (problem) out.push(`${dept.name}'s ${label} session length ${problem}.`);
   }
 
-  for (const id of ['minRest', 'noQuickReturn', 'maxConsecutiveNights', 'rollingHours', 'weeklyHours'] as const) {
+  for (const id of ['minRest', 'noQuickReturn', 'maxConsecutiveNights', 'maxConsecutiveLongShifts', 'maxConsecutiveDays', 'rollingHours', 'weeklyHours'] as const) {
     const factor = ruleSetting(dept.rules, id).homeFactor;
     if (factor !== undefined && (typeof factor !== 'number' || !Number.isFinite(factor) || factor < 0 || factor > 1)) out.push(`${RULES[id].title}: home factor must be a finite number from 0 to 1.`);
   }
