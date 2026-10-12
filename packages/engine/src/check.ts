@@ -87,7 +87,7 @@ export function checkDepartment(dept: Department): string[] {
       const hours = Object.values(s.hours).filter(h => h !== undefined);
       const conflict = (id: 'maxConsecutiveDays' | 'maxConsecutiveNights' | 'maxConsecutiveLongShifts' | 'rollingHours', exceeds: boolean): void => {
         const strength = ruleSetting(dept.rules, id).strength;
-        if ((strength === 'strict' || strength === 'hard') && exceeds) out.push(`${s.name}'s cycle conflicts with ${id}: shorten onDays, raise or switch off the cap, or accept the named Strict breaks.`);
+        if ((strength === 'strict' || strength === 'hard') && exceeds) out.push(`${s.name}'s cycle conflicts with ${RULES[id].title}: shorten onDays, raise or switch off the cap, or accept the named Strict breaks.`);
       };
       conflict('maxConsecutiveDays', runs(() => true) > ruleSetting(dept.rules, 'maxConsecutiveDays').max);
       conflict('maxConsecutiveNights', runs(() => hours.some(h => { try { return parseTime(h.start) + h.hours * 60 > 1440; } catch { return false; } })) > (s.maxConsecutiveNights ?? ruleSetting(dept.rules, 'maxConsecutiveNights').max));

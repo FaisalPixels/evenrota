@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { generate } from '../src/generate';
 import { validateRota, slotCandidates } from '../src/validate';
+import { RULES } from '../src/rules';
 import { MonthContext } from '../src/context';
 import { buildModel } from '../src/model';
 import { addDays, datesBetween } from '../src/dates';
@@ -143,8 +144,8 @@ describe('cycle setup conflicts and duty-rule interaction', () => {
     const d = cycleDepartment(); d.slots[0]!.hours.weekday = { start: '21:00', hours: 12 };
     d.rules[id].strength = 'strict';
     if (id === 'maxConsecutiveDays') d.rules[id].max = 6;
-    expect(checkDepartment(d).some(p => p.includes('cycle') && p.includes(id))).toBe(true);
-    d.rules[id].strength = 'hard'; expect(checkDepartment(d).some(p => p.includes(id))).toBe(true);
+    expect(checkDepartment(d).some(p => p.includes('cycle') && p.includes(RULES[id].title))).toBe(true);
+    d.rules[id].strength = 'hard'; expect(checkDepartment(d).some(p => p.includes(RULES[id].title))).toBe(true);
     d.rules[id].strength = 'soft'; expect(checkDepartment(d)).toEqual([]);
     d.rules[id].strength = 'off'; expect(checkDepartment(d)).toEqual([]);
     if (id === 'maxConsecutiveDays') { d.rules[id].strength = 'strict'; d.rules[id].max = 7; expect(checkDepartment(d)).toEqual([]); }
