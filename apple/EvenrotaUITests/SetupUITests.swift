@@ -698,7 +698,21 @@ final class SetupUITests: XCTestCase {
 
         goToStep(app, "slots")
         settle(app)
-        tapVisible(app.buttons["setup.slots.add"], in: app)
+        // Both actions must fit horizontally and answer real taps on a
+        // small phone at AX5. Wrapping alone previously left Add off-screen.
+        let template = app.buttons["setup.slots.template"]
+        let add = app.buttons["setup.slots.add"]
+        let window = app.windows.firstMatch.frame
+        for action in [template, add] {
+            XCTAssertTrue(action.waitForExistence(timeout: 10))
+            XCTAssertGreaterThanOrEqual(action.frame.minX, window.minX)
+            XCTAssertLessThanOrEqual(action.frame.maxX, window.maxX)
+        }
+        XCTAssertFalse(template.frame.intersects(add.frame), "the Slots actions stay separate")
+        attachScreen(app, "setup-slots-actions-dark-AX5")
+        try chooseMenuOption(pickerId: "setup.slots.template", option: "Night Float (Sun–Thu)", in: app)
+        XCTAssertTrue(app.staticTexts["Night Float"].waitForExistence(timeout: 20), "the AX5 template action works")
+        tapVisible(add, in: app)
         XCTAssertTrue(app.otherElements["setup.slot.form"].waitForExistence(timeout: 10))
         pause(app)
         // A Grade is picked first: in the half-width row the value "Junior
