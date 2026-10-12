@@ -121,3 +121,8 @@ What I was unsure about, with the file each doubt is from.
 8. **R3 is deliberately cut-able.** The scanned-PDF offer is the only part of the plan that touches PDFKit, and dropping it removes no other step — the refusal 207 shows simply stays. I included it because a Scheduler handed a scanned PDF will otherwise be told "no" by the one device in the room that can read it.
 9. **Images are transient by design.** Capture data lives in the sheet's memory, never in the store, the container or the web view; only box JSON crosses the bridge. This keeps gate l auditable and the privacy story one sentence. If you want scans re-readable after a crash, that is a container-cache decision with a privacy cost — not taken here.
 10. **Naming is the builder's.** `ScanSource.swift` and `ScanRecognizer.swift` are this plan's names, matching 206's screen/actor split; the pinned things are the `PdfPage` JSON contract, the one-core-call-per-source rule, and 207's review contract.
+
+## Planner rulings, round 2 (2026-10-12)
+
+- **W1 (review contract, resolves the round-1 STOP):** ruling A. Merged 207's `RotaImportReview(files:departmentId:model:backToFiles:)` is the review contract; `RotaReviewFile { fileName, rota: RotaParsedRota }` is the plan's "parsed + label" pair. Scan and photo results become `RotaReviewFile`s whose `fileName` carries the label ("Scan — 3 pages", "Photo — IMG_0001", "{file} (scan)"), go through `rotaFilesInit` first, and reach 207's screen unchanged. Read every "`RotaImportReview(parsed:labels:model:)`" in this plan as this interface. No adapter type is added.
+- **Numbering:** keep your DECISIONS entry where it is; the planner renumbers at merge.
