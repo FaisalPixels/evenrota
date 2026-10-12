@@ -12,7 +12,8 @@ import { department, juniors, slot } from './helpers';
 import { canonicalResult } from '../../../apple/core/canonical';
 
 const goldenPath = new URL('./fixtures/staffing-default-golden.json', import.meta.url);
-export async function staffingDefaultSnapshot() {
+const rulesGoldenPath = new URL('./fixtures/rules-default-golden.json', import.meta.url);
+export async function staffingDefaultSnapshot(includeRulesOff = false) {
   const july = JSON.parse(readFileSync(new URL('../../../apple/EvenrotaTests/Fixtures/fixture-july.json', import.meta.url), 'utf8')) as GenerateInput;
   const arabic = JSON.parse(readFileSync(new URL('../../../apple/EvenrotaTests/Fixtures/fixture-july-arabic.json', import.meta.url), 'utf8')) as GenerateInput;
   const small: GenerateInput = { department: department({ doctors: juniors(2), slots: [slot('jr', ['junior'])] }), month: '2026-04', regenerateFrom: '2026-04-29' };
@@ -26,6 +27,25 @@ export async function staffingDefaultSnapshot() {
     ['duplicate-pins', { ...small, pinned: [pin, { ...pin, doctorId: 'j2' }] }],
     ['partial', { ...small, keep: [{ ...pin, date: '2026-04-02' }] }],
   ];
+  // Captured on the 216a BASE before the catalogue/predicates exist. The
+  // original staffing cases and fixture are never changed by this extension.
+  if (includeRulesOff) {
+    const inertRules = {
+      maxConsecutiveNights: { strength: 'off', weight: 300, max: 1, restHoursAfter: 200 },
+      maxConsecutiveLongShifts: { strength: 'off', weight: 300, max: 1, longShiftHours: 1 },
+      maxConsecutiveDays: { strength: 'off', weight: 300, max: 1 },
+      noQuickReturn: { strength: 'off', weight: 300, hours: 200 },
+      postCallOff: { strength: 'off', weight: 300 },
+      rollingHours: { strength: 'off', weight: 300, max: 1, windowHours: 168 },
+      dayOffPer7: { strength: 'off', weight: 300, mode: 'each-7' },
+      maxShiftLength: { strength: 'off', weight: 300 },
+    };
+    for (const [name, hours] of [['day', { start: '07:00', hours: 8 }], ['night', { start: '20:00', hours: 12 }]] as const) {
+      const dept = department({ doctors: juniors(1), slots: [slot('jr', ['junior'], { hours: { weekday: hours } })] });
+      dept.rules = { ...dept.rules, ...inertRules, callGap: { ...dept.rules.callGap, minDays: 1 }, minRest: { ...dept.rules.minRest, hours: 8 } } as typeof dept.rules;
+      variants.push([`rules-off-${name}`, { ...small, department: dept, regenerateFrom: '2026-04-24', pinned: [pin] }]);
+    }
+  }
   const snapshots: Record<string, unknown> = {};
   for (const [name, input] of variants) {
     const real = createHighsSolver();
@@ -55,13 +75,20 @@ export async function staffingDefaultSnapshot() {
   snapshots['published-may'] = JSON.stringify(validateRota({ department: dmcGeneralSurgery(), month: '2026-05', calls: realCalls['2026-05']!, history: realCalls['2026-04'] }));
   return snapshots;
 }
+export async function checkRulesDefaultGolden() {
+  const actual = JSON.stringify(await staffingDefaultSnapshot(true), null, 1) + '\n';
+  if (actual !== readFileSync(rulesGoldenPath, 'utf8')) throw new Error('STOP: frozen rules-off complete-result/validation/LP bytes differ');
+}
 export async function checkStaffingDefaultGolden() {
   const actual = JSON.stringify(await staffingDefaultSnapshot(), null, 1) + '\n';
   const expected = readFileSync(goldenPath, 'utf8');
   if (actual !== expected) throw new Error('STOP: frozen count-1 complete-result/validation/LP bytes differ');
 }
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  if (process.argv.includes('--check')) await checkStaffingDefaultGolden();
-  else writeFileSync(goldenPath, JSON.stringify(await staffingDefaultSnapshot(), null, 1) + '\n');
+  const rules = process.argv.includes('--rules');
+  if (process.argv.includes('--check')) {
+    if (rules) await checkRulesDefaultGolden();
+    else await checkStaffingDefaultGolden();
+  } else writeFileSync(rules ? rulesGoldenPath : goldenPath, JSON.stringify(await staffingDefaultSnapshot(rules), null, 1) + '\n');
   console.log('staffing-default golden: complete results, deterministic validation and all stage LP SHA-256 bytes agree');
 }
