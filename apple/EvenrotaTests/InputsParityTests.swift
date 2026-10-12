@@ -95,7 +95,7 @@ final class InputsParityTests: XCTestCase {
         case "addTemplateSlots": return try await setup.addTemplateSlots(state, dept, templateId: string("templateId"))
         case "setFirstMonth": return try await setup.setFirstMonth(state, dept, month: string("month"))
         case "emptyLeaveDraft":
-            draft = try await core.emptyLeaveDraft(doctorId: doctor(string("doctor")), month: PARITY_MONTH)
+            draft = try await core.emptyLeaveDraft(doctorId: doctor(try string("doctor")), month: PARITY_MONTH)
             return state
         case "applyLeaveFrom":
             let held = draft ?? try await core.emptyLeaveDraft(doctorId: doctor("Test One"), month: PARITY_MONTH)
@@ -112,7 +112,7 @@ final class InputsParityTests: XCTestCase {
             let editId = editOf.flatMap { original in
                 view.leaves.first { $0.doctorName == (original["doctor"] as? String ?? "") && $0.from == (original["from"] as? String ?? "") }?.id
             }
-            let leave = LeaveDraft(id: editId, doctorId: doctor(string("doctor")), type: string("type"), from: string("from"), to: string("to"))
+            let leave = LeaveDraft(id: editId, doctorId: doctor(try string("doctor")), type: try string("type"), from: try string("from"), to: try string("to"))
             switch try await core.upsertLeave(state, dept, draft: leave) {
             case .success(let next): return next
             case .failure: return state
@@ -128,7 +128,7 @@ final class InputsParityTests: XCTestCase {
             case .failure: return state
             }
         case "addDayOffRequest":
-            return try await core.addDayOffRequest(state, dept, doctorId: doctor(string("doctor")), date: string("date"), note: string("note"))
+            return try await core.addDayOffRequest(state, dept, doctorId: doctor(try string("doctor")), date: try string("date"), note: try string("note"))
         case "setRequestStatus":
             let target = try which("which")
             let row = try XCTUnwrap(view.requests.first {
@@ -153,8 +153,8 @@ final class InputsParityTests: XCTestCase {
                     $0.doctorName == (original["doctor"] as? String ?? "") && ($0.kind == (original["kind"] as? String ?? "") || original["kind"] == nil)
                 }?.id
             }
-            var preference = PreferenceDraft(id: editId, doctorId: doctor(string("doctor")), kind: string("kind"), date: "", weekday: 0, weight: 2)
-            preference.kind = string("kind")
+            var preference = PreferenceDraft(id: editId, doctorId: doctor(try string("doctor")), kind: try string("kind"), date: "", weekday: 0, weight: 2)
+            preference.kind = try string("kind")
             preference.date = step["date"] as? String ?? ""
             preference.weekday = step["weekday"] as? Int ?? 0
             preference.weight = step["weight"] as? Int ?? 2
