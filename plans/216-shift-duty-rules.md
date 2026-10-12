@@ -279,6 +279,8 @@ I spot-checked this draft against phase-2 `6e469df`, and its citations hold:
 
 **D. Merging with 215.** 215a is being built now, on `plan/215a-slot-staffing-engine`. 216a starts from phase-2 only after 215a is merged, so the two engine runs never conflict.
 
+**Schema (planner, 2026-10-12):** plan 217's ruling S supersedes the fixed "4" in Contract 9. 216b takes the next free number on phase-2 when its builder starts.
+
 ## Planner notes and open questions
 
 1. **Rest after long-shift/day runs (48 h after 4 long shifts / 7 days) is deferred.** It needs run-end indicator variables in the model (`r_d ≥ Σ_{window} x − (cap−1)`, `r_d ≤ x_d`, then pair rows `r_d + x + x′ ≤ 2 + slack`) against a direct validator scan — buildable, but the highest-risk LP piece in the family and only the England pack needs it. Recommend implementing it with the England pack plan (note 7), reusing `runs.ts`. Say so if you want it in 216c instead.
