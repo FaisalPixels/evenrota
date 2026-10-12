@@ -119,6 +119,8 @@ export const INPUTS_HELPER_KINDS = [
   'previewLeaveBalances',
   'canApprove',
   'dayOffUnfillable',
+  'applyLeaveFrom',
+  'emptyLeaveDraft',
   'rangeErrors',
   'shiftMonth',
   'hijriParts',
@@ -161,6 +163,14 @@ async function run(kind: InputsKind, p: Record<string, unknown>, deps: Deps): Pr
       return ops.dayOffUnfillable(recordOf(state, departmentId), month, request, (input: ValidateInput) =>
         Promise.resolve(validateRota(input)),
       );
+    }
+    case 'applyLeaveFrom': {
+      const { draft, from } = p as { draft: LeaveDraftInput; from: string };
+      return ops.applyLeaveFrom(draft, from);
+    }
+    case 'emptyLeaveDraft': {
+      const { doctorId, month } = p as { doctorId: string; month: MonthKey };
+      return ops.emptyLeaveDraft(doctorId, month);
     }
     case 'rangeErrors': {
       const { from, to } = p as { from: string; to: string };

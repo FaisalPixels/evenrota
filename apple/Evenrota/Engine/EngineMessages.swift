@@ -43,6 +43,7 @@ nonisolated enum EngineKind: String, Codable, Sendable, CaseIterable {
     // deadlines and the cap), read-only helpers, the aggregate inputsView,
     // and the two Umm al-Qura kinds.
     case inputsView, previewLeaveBalances, canApprove, dayOffUnfillable
+    case applyLeaveFrom, emptyLeaveDraft
     case upsertLeave, removeLeave, setLeaveEntitlement
     case addDayOffRequest, setRequestStatus, removeDayOffRequest
     case upsertPreference, removePreference
