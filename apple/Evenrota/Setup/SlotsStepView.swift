@@ -179,6 +179,8 @@ struct SlotRow: View {
             if let hoursText { line(String(localized: .setupSlotCallHours), hoursText) }
             line(String(localized: .setupSlotStaffing), staffingText)
             line(String(localized: .setupSlotRunsOn), runsOn)
+            if let gap = slot.callGapMinDays { line(String(localized: .setupSlotGap), String(gap)) }
+            if let cap = slot.maxConsecutiveNights { line(String(localized: .setupSlotNightCap), String(cap)) }
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: Tokens.Spacing.base * 3) { buttons }
                 VStack(alignment: .leading, spacing: Tokens.Spacing.base * 2) { buttons }
@@ -276,6 +278,7 @@ struct SlotFormSheet: View {
     @State private var hoursError = (weekday: false, weekend: false, holiday: false)
     @State private var countsError = (weekday: false, weekend: false, holiday: false)
     @State private var timesError = (weekday: false, weekend: false, holiday: false)
+    @State private var overrideError: String?
     @State private var saving = false
     @State private var seeded = false
 
@@ -304,6 +307,7 @@ struct SlotFormSheet: View {
                     }
                     SetupCard { staffingSection }
                     SetupCard { hoursSection }
+                    SetupCard { overridesSection }
                     SetupCard { runsSection }
                     SetupCard { balanceSection }
                     SetupCard { nightFloatSection }
@@ -362,11 +366,32 @@ struct SlotFormSheet: View {
             f.restDaysBefore = "0"
             f.restDaysAfter = "2"
         }
+        f.callGapOverride = editing?.callGapMinDays != nil
+        f.callGapMinDays = editing?.callGapMinDays.map(String.init) ?? ""
+        f.nightCapOverride = editing?.maxConsecutiveNights != nil
+        f.maxConsecutiveNights = editing?.maxConsecutiveNights.map(String.init) ?? ""
+        f.inheritedCallGap = dept.rules["callGap"]?.minDays ?? 3
+        f.inheritedNightCap = dept.rules["maxConsecutiveNights"]?.max ?? 4
         f.seedStaffing(editing?.count)
         fields = f
     }
 
     // MARK: Sections
+
+    @ViewBuilder private var overridesSection: some View {
+        SetupLabel(Text(.setupSlotOverrides))
+        SetupToggle(on: Binding(get: { fields.callGapOverride ?? false }, set: { fields.callGapOverride = $0 }), identifier: "setup.slot.gapOverride") { Text(.setupSlotGapOverride) }
+        if fields.callGapOverride == true {
+            SetupFormField(label: String(localized: .setupSlotGap), text: Binding(get: { fields.callGapMinDays ?? "" }, set: { fields.callGapMinDays = $0; overrideError = nil }), identifier: "setup.slot.gap", keyboard: .numberPad, shortTitle: SetupNumber.text(fields.inheritedCallGap ?? 3))
+        }
+        SetupHint(Text(.setupSlotGapHint))
+        SetupToggle(on: Binding(get: { fields.nightCapOverride ?? false }, set: { fields.nightCapOverride = $0 }), identifier: "setup.slot.nightOverride") { Text(.setupSlotNightOverride) }
+        if fields.nightCapOverride == true {
+            SetupFormField(label: String(localized: .setupSlotNightCap), text: Binding(get: { fields.maxConsecutiveNights ?? "" }, set: { fields.maxConsecutiveNights = $0; overrideError = nil }), identifier: "setup.slot.nightCap", keyboard: .numberPad, shortTitle: SetupNumber.text(fields.inheritedNightCap ?? 4))
+        }
+        SetupHint(Text(.setupSlotNightHint))
+        if let overrideError { SetupError(text: Text(verbatim: overrideError)) }
+    }
 
     @ViewBuilder private var gradesSection: some View {
         SetupLabel(Text(.setupSlotGrades))
@@ -576,6 +601,7 @@ struct SlotFormSheet: View {
             case .nameTaken: nameError = String(localized: .setupSlotNameTaken)
             case .gradesRequired: gradeError = true
             case .hours(let bad): hoursError = (bad.weekday, bad.weekend, bad.holiday)
+            case .rulesOverride: overrideError = String(localized: .setupSlotOverrideInvalid)
             case .counts(let bad): countsError = (bad.weekday, bad.weekend, bad.holiday)
             case .times(let bad): timesError = (bad.weekday, bad.weekend, bad.holiday)
             case nil: if applied { dismiss() }

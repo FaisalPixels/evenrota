@@ -36,6 +36,8 @@ enum SetupWords {
     static func preset(_ presetId: String) -> String {
         switch presetId {
         case "saudi-scfhs": String(localized: .presetSaudiScfhs)
+        case "emergency-3x8h": String(localized: .presetEmergency)
+        case "medicine-2x12h": String(localized: .presetMedicine)
         case "generic": String(localized: .presetGeneric)
         default: presetId
         }
@@ -223,6 +225,9 @@ struct SetupTextField: View {
         }
         .onChange(of: value) { _, newValue in
             if !focused { draft = newValue }
+        }
+        .onChange(of: focused) { _, isFocused in
+            if !isFocused { draft = value }
         }
         .onChange(of: draft) { _, newValue in
             if seeded, newValue != value { commit(newValue) }

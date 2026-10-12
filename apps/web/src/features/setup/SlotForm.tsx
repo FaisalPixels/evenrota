@@ -227,7 +227,7 @@ export function SlotForm({ initial, grades, slots, maxContinuousHours, callGapMi
           {gradeIds.map((id, i) => {
             const grade = grades.find((g) => g.id === id);
             return (
-              <li key={id} className="flex items-center gap-2 text-sm">
+              <li key={id} className="flex flex-wrap items-center gap-2 text-sm">
                 <span className={i === 0 ? 'font-medium' : ''}>
                   {i === 0 ? grade?.name ?? id : t('setup.slot.fallback', { grade: grade?.name ?? id })}
                 </span>

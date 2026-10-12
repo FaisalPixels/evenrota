@@ -27,6 +27,26 @@ final class SetupUITests: XCTestCase {
         }
     }
 
+    @MainActor func testShiftRulesRowsAndParametersAreLive() throws {
+        let app = XCUIApplication()
+        app.launchArguments += ["-EvenrotaResetStore", "YES"]
+        app.launch(); openSetup(app)
+        tapVisible(app.buttons["newDepartment.sample"], in: app)
+        XCTAssertTrue(app.staticTexts["setup.departmentName"].waitForExistence(timeout: 15))
+        goToStep(app, "rules"); settle(app)
+        for id in ["noQuickReturn", "postCallOff", "maxConsecutiveNights", "maxConsecutiveLongShifts", "maxConsecutiveDays", "rollingHours", "dayOffPer7", "maxShiftLength"] {
+            try chooseMenuOption(pickerId: "setup.rule.\(id).strength", option: "Strict", in: app)
+            let row = app.descendants(matching: .any)["setup.rule.\(id)"].firstMatch
+            XCTAssertTrue(row.staticTexts["Broken only if the Slot would otherwise be empty."].waitForExistence(timeout: 10))
+            try chooseMenuOption(pickerId: "setup.rule.\(id).strength", option: "Off", in: app)
+        }
+        clearAndType(app.textFields["setup.rule.maxConsecutiveNights.max"], "3", in: app)
+        XCTAssertEqual(app.textFields["setup.rule.maxConsecutiveNights.max"].value as? String, "3")
+        try chooseMenuOption(pickerId: "setup.rule.dayOffPer7.mode", option: "Four free days in each 28", in: app)
+        attachScreen(app, "216b-shift-rule-rows")
+        try auditScreen(app)
+    }
+
     // MARK: Walking steps 1–3
 
     @MainActor func testCreateDepartmentAndWalkSteps123() throws {

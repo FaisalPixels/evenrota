@@ -312,7 +312,7 @@ struct NewDepartmentCard: View {
                            error: nameError ? String(localized: .setupDepartmentNameRequired) : nil)
                 .onChange(of: name) { nameError = false }
             SetupPicker(label: String(localized: .homeNewDepartmentPreset), selection: $presetId,
-                        options: [("saudi-scfhs", SetupWords.preset("saudi-scfhs")), ("generic", SetupWords.preset("generic"))],
+                        options: [("saudi-scfhs", SetupWords.preset("saudi-scfhs")), ("generic", SetupWords.preset("generic")), ("emergency-3x8h", String(localized: .presetEmergencyStarting)), ("medicine-2x12h", String(localized: .presetMedicineStarting))],
                         identifier: "newDepartment.preset")
             VStack(alignment: .leading, spacing: Tokens.Spacing.base * 3) { buttons }
         }

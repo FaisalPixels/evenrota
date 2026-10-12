@@ -11,9 +11,10 @@ struct RulesStepView: View {
     @State private var catalogue: [RuleCatalogEntry] = []
     @State private var resetOpen = false
 
-    private let groups: [(label: LocalizedStringResource, rows: [String])] = [
+    static let groups: [(label: LocalizedStringResource, rows: [String])] = [
         (.setupRulesGroupProtected, ["orDay", "academicDay", "academicPostCall", "clinicPostCall"]),
-        (.setupRulesGroupRest, ["callGap", "minRest", "maxContinuousHours", "spacing", "weeklyHours"]),
+        (.setupRulesGroupRest, ["callGap", "minRest", "maxContinuousHours", "spacing", "weeklyHours", "noQuickReturn", "postCallOff"]),
+        (.setupRulesGroupRuns, ["maxConsecutiveNights", "maxConsecutiveLongShifts", "maxConsecutiveDays", "rollingHours", "dayOffPer7", "maxShiftLength"]),
         (.setupRulesGroupLimits, ["maxCallsPerMonth", "maxWeekendsPerMonth"]),
         (.setupRulesGroupBlocks, ["nightFloatBlock", "nightFloatRest", "weekendBlock"]),
         (.setupRulesGroupFairness, ["fairness", "balance", "preferences", "fallbackGrade", "holidayEquity"]),
@@ -69,7 +70,7 @@ struct RulesStepView: View {
                             .accessibilityIdentifier("setup.rules.saudiCallout.link")
                         }
                     }
-                    ForEach(groups, id: \.label.key) { group in
+                    ForEach(Self.groups, id: \.label.key) { group in
                         VStack(alignment: .leading, spacing: Tokens.Spacing.base * 3) {
                             SetupHeading(Text(group.label))
                             ForEach(visibleRows(group.rows), id: \.self) { id in
@@ -101,7 +102,7 @@ struct RulesStepView: View {
         }
     }
 
-    /// The group's rows that exist: the catalogue's seventeen, plus fairness
+    /// The group's rows that exist: the catalogue's configurable rules, plus fairness
     /// and maxContinuousHours. Structural rules never appear.
     private func visibleRows(_ rows: [String]) -> [String] {
         rows.filter { $0 == "fairness" || $0 == "maxContinuousHours" || catalogued[$0] != nil }
@@ -129,6 +130,7 @@ struct RuleRow: View {
     let dept: DepartmentSnapshot
     let model: SetupModel
 
+    private var isShiftRule: Bool { ["maxConsecutiveNights", "maxConsecutiveLongShifts", "maxConsecutiveDays", "noQuickReturn", "postCallOff", "rollingHours", "dayOffPer7", "maxShiftLength"].contains(id) }
     private var rule: DepartmentSnapshot.Rule? { dept.rules[id] }
     private var isFairness: Bool { id == "fairness" }
     private var isContinuous: Bool { id == "maxContinuousHours" }
@@ -174,14 +176,14 @@ struct RuleRow: View {
     @ViewBuilder private var strengthRow: some View {
         let strengths = isFairness ? ["soft", "off"] : ["hard", "strict", "soft", "off"]
         SetupPicker(label: String(localized: .setupRulesStrength), selection: Binding(
-            get: { rule?.strength ?? (isFairness ? "soft" : "strict") },
+            get: { rule?.strength ?? (isFairness ? "soft" : isShiftRule ? "off" : "strict") },
             set: { patch(.object([("strength", .string($0))])) }
         ), options: strengths.map { ($0, strengthName($0)) }, identifier: "setup.rule.\(id).strength")
         if let strength = rule?.strength {
             SetupHint(Text(verbatim: strengthExplain(strength)))
         }
         if !isFairness {
-            RuleNumberField(label: String(localized: .setupRulesWeight), value: rule?.weight,
+            RuleNumberField(label: String(localized: .setupRulesWeight), value: rule?.weight ?? (isShiftRule ? 300 : nil),
                             hint: String(localized: .setupRulesWeightNote),
                             identifier: "setup.rule.\(id).weight") { n in
                 // The web writes 0 for an empty weight field.
@@ -234,6 +236,25 @@ struct RuleRow: View {
                             identifier: "setup.rule.weeklyHours.maxAverage") { n in patch(.object([("maxAverage", SetupNumber.json(n ?? 80))])) }
             RuleNumberField(label: String(localized: .setupRulesWeeklyHoursWindowDays), value: rule?.windowDays,
                             identifier: "setup.rule.weeklyHours.windowDays") { n in patch(.object([("windowDays", SetupNumber.json(n ?? 28))])) }
+        case "maxConsecutiveNights":
+            shiftNumber(.setupRulesNightsMax, value: rule?.max ?? 4, key: "max", whole: true)
+            RuleNumberField(label: String(localized: .setupRulesNightsRest), value: rule == nil ? 46 : rule?.restHoursAfter, optional: true,
+                            hint: String(localized: .setupRulesNightsRestHint), identifier: "setup.rule.\(id).restHoursAfter", minimum: 0.000001) { n in patch(.object([("restHoursAfter", n.map(SetupNumber.json) ?? .null)])) }
+        case "maxConsecutiveLongShifts":
+            shiftNumber(.setupRulesLongMax, value: rule?.max ?? 4, key: "max", whole: true)
+            shiftNumber(.setupRulesLongThreshold, value: rule?.longShiftHours ?? 10, key: "longShiftHours")
+            SetupHint(Text(.setupRulesLongHint))
+        case "maxConsecutiveDays":
+            shiftNumber(.setupRulesDaysMax, value: rule?.max ?? 7, key: "max", whole: true)
+        case "noQuickReturn":
+            shiftNumber(.setupRulesQuickHours, value: rule?.hours ?? 16, key: "hours")
+        case "rollingHours":
+            shiftNumber(.setupRulesRollingMax, value: rule?.max ?? 72, key: "max")
+            RuleNumberField(label: String(localized: .setupRulesRollingWindow), value: rule?.windowHours ?? 168,
+                            hint: String(localized: .setupRulesRollingHint), identifier: "setup.rule.\(id).windowHours", minimum: 24, multiple: 24) { n in patch(.object([("windowHours", SetupNumber.json(n!))])) }
+        case "dayOffPer7":
+            SetupPicker(label: String(localized: .setupRulesDayOffMode), selection: Binding(get: { rule?.mode ?? "each-7" }, set: { patch(.object([("mode", .string($0))])) }), options: [("each-7", String(localized: .setupRulesDayOffEach)), ("average-28", String(localized: .setupRulesDayOffAverage))], identifier: "setup.rule.dayOffPer7.mode")
+            SetupHint(Text(.setupRulesDayOffHint))
         case "maxCallsPerMonth":
             SetupHint(Text(.setupRulesMaxCallsHint))
             RuleNumberField(label: String(localized: .setupRulesMaxCallsDefault), value: rule?.defaultLimit, optional: true,
@@ -306,6 +327,10 @@ struct RuleRow: View {
         }
     }
 
+    private func shiftNumber(_ label: LocalizedStringResource, value: Double?, key: String, whole: Bool = false) -> some View {
+        RuleNumberField(label: String(localized: label), value: value, identifier: "setup.rule.\(id).\(key)", minimum: whole ? 1 : 0.000001, whole: whole) { n in patch(.object([(key, SetupNumber.json(n!))])) }
+    }
+
     private func setGradeEntry(rule: String, gradeId: String, value: Double?) {
         let core = model.core
         let deptId = dept.id
@@ -338,6 +363,9 @@ struct RuleNumberField: View {
     var optional = false
     var hint: String?
     var identifier: String
+    var minimum: Double?
+    var whole = false
+    var multiple: Double?
     var commit: (Double?) -> Void
 
     var body: some View {
@@ -345,7 +373,10 @@ struct RuleNumberField: View {
             SetupTextField(label: label, value: value.map(SetupNumber.text) ?? "", identifier: identifier, keyboard: .decimalPad) { raw in
                 if raw.isEmpty {
                     if optional { commit(nil) }
-                } else if let n = Double(NumberText.decimal(raw)) {
+                } else if let n = Double(NumberText.decimal(raw)), n.isFinite,
+                          minimum.map({ n >= $0 }) ?? true,
+                          !whole || (n.rounded() == n && n <= 9007199254740991),
+                          multiple.map({ n.truncatingRemainder(dividingBy: $0) == 0 }) ?? true {
                     commit(n)
                 }
             }

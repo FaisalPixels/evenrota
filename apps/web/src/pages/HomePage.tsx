@@ -132,7 +132,7 @@ export function HomePage() {
               <p className="text-sm text-muted">{t('design.home.newHint')}</p>
             </div>
           </div>
-          <form onSubmit={createNew} className="flex flex-wrap items-end gap-3">
+          <form onSubmit={createNew} className="flex flex-wrap items-end gap-3 [&>label]:min-w-0 [&>label]:max-w-full">
             <Field
               label={t('home.newDepartment.name')}
               value={newName}
@@ -141,6 +141,7 @@ export function HomePage() {
               className="min-w-56"
             />
             <Select
+              className="w-full min-w-0"
               label={t('home.newDepartment.preset')}
               options={PRESET_OPTIONS}
               value={newPreset}

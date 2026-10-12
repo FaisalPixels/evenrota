@@ -184,3 +184,11 @@ A Slot may carry a department-defined, trimmed code of 1-4 letters or digits. Co
 The pure second import codec reads person × date grids, retaining tokens, coordinates, Grade hints, merged names, totals warnings and spill data for review. Meaning is never inferred, including SL and OFF. Blank meaning is unknown until reviewed for that file. Spaced ` / ` and newlines split tokens; plus and comma delimiters need explicit review confirmation, and `D/N` remains one token (ruling T). Remembered mappings belong on DepartmentRecord, never engine Department; that app field and persistence migration land in 217b.
 
 The pure codes export model is phone-free, person-major and uses latest published Calls or the Draft. It carries calendar columns, department codes (or the Slot's own name when absent), a code-to-Slot legend with hours and weekly pattern, title, an injected generated-at instant, and explicit same-person/date conflicts. The existing date-major name-grid import and exports stay unchanged. The reviewed wizard, staged apply, re-import diff surface, three codes renderers, Preset codes and coordinated next-free schema bump are 217b, not shipped by 217a. No write happens in these codecs or model builders.
+
+## Shift setup and compatibility (216b)
+
+Web and Apple expose optional Call Gap and night-run-cap overrides through the shared Slot form. The looser of the two Slots' effective gaps governs a counting pair; the night override narrows only runs confined to that Slot. Parent Off disables the override. Clearing an override restores inheritance; long-shift and working-day caps remain global.
+
+Emergency (three 8-hour shifts) and Medicine (two 12-hour shifts) are editable starting Presets, not compliance standards or certifications. They seed Slots with the documented hours, Generic's weekend and eight Off shift rules; the department sets its values. Reapplying a Preset never replaces Slots/history.
+
+Schema 4 is coordinated across web and Apple. Migration 3→4 validates present shift-rule objects and Slot overrides, inserts no defaults, preserves unknown data, and refuses malformed values without writing. Missing shift rules retain their tolerant Off semantics. Schema-3 readers reject schema-4 documents/backups; the future fixture is schema 5, reserved for the parallel 230a builder.

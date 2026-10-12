@@ -170,7 +170,7 @@ export function SlotsStep() {
       <AcademicDayForm />
 
       <Dialog open={formOpen} onClose={() => setFormOpen(false)}>
-        <div className="flex max-h-[80vh] w-[36rem] flex-col gap-3 overflow-y-auto">
+        <div className="flex max-h-[80vh] w-[36rem] max-w-[calc(92vw-3rem)] flex-col gap-3 overflow-y-auto">
           <h3 className="text-lg font-medium">{editing ? t('setup.slots.editTitle') : t('setup.slots.addTitle')}</h3>
           {/* Mounted only while open, so the form seeds its state from `editing` fresh each time. */}
           {formOpen && (
@@ -179,8 +179,8 @@ export function SlotsStep() {
               grades={dept.grades}
               slots={dept.slots.filter((s) => s.id !== editing?.id)}
               maxContinuousHours={dept.rules.maxContinuousHours.hours}
-            callGapMinDays={dept.rules.callGap.minDays}
-            maxConsecutiveNights={ruleSetting(dept.rules, 'maxConsecutiveNights').max}
+              callGapMinDays={dept.rules.callGap.minDays}
+              maxConsecutiveNights={ruleSetting(dept.rules, 'maxConsecutiveNights').max}
               onSave={saveSlot}
               onCancel={() => {
                 setFormOpen(false);

@@ -114,15 +114,15 @@ final class DocumentStoreTests: XCTestCase {
         try future.write(to: store.fileURL)
         do {
             _ = try await store.load(using: await SharedEngine.get())
-            XCTFail("a schema 3 document loaded")
+            XCTFail("a schema 5 document loaded")
         } catch let error as StoreError {
-            XCTAssertEqual(error, .versionTooNew(stored: 4))
+            XCTAssertEqual(error, .versionTooNew(stored: 5))
         }
         XCTAssertEqual(try Data(contentsOf: store.fileURL), future)
         // A window that failed to load never autosaves over it.
         let session = DocumentSession(store: store, engine: { await SharedEngine.get() })
         await session.load()
-        XCTAssertEqual(session.status, .failed(.versionTooNew(stored: 4)))
+        XCTAssertEqual(session.status, .failed(.versionTooNew(stored: 5)))
         session.markBackup(at: "2026-10-02T10:00:00.000Z")
         await session.flush()
         try await Task.sleep(for: DocumentSession.autosaveDelay * 2)

@@ -11,9 +11,9 @@
  *                                 names and both Arabic digit families
  *   backup-unknown-fields.json    serialiseBackup() of a document with fields a newer
  *                                 web build might add, inside a department
- *   backup-v3.json                a backup from a future schema (outer and inner 3)
+ *   backup-v5.json                a backup from a future schema (outer and inner 5)
  *   backup-parsed-<name>.json     JSON.stringify(parseBackup(file)): the web's import,
- *                                 for every golden above except v3, and for plan 203's
+ *                                 for every golden above except v5, and for plan 203's
  *                                 golden-backup.json (a real browser publish backup)
  *   backup-export-<name>.json     serialiseBackup(parseBackup(file)) with the clock fixed
  *                                 at EXPORTED_AT: what an export of that state must be,
