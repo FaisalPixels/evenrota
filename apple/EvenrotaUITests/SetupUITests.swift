@@ -36,9 +36,11 @@ final class SetupUITests: XCTestCase {
         goToStep(app, "rules"); settle(app)
         for id in ["noQuickReturn", "postCallOff", "maxConsecutiveNights", "maxConsecutiveLongShifts", "maxConsecutiveDays", "rollingHours", "dayOffPer7", "maxShiftLength"] {
             try chooseMenuOption(pickerId: "setup.rule.\(id).strength", option: "Strict", in: app)
+            assertRuleStrength(id, "Strict", in: app)
             let row = app.descendants(matching: .any)["setup.rule.\(id)"].firstMatch
             XCTAssertTrue(row.staticTexts["Broken only if the Slot would otherwise be empty."].waitForExistence(timeout: 10))
             try chooseMenuOption(pickerId: "setup.rule.\(id).strength", option: "Off", in: app)
+            assertRuleStrength(id, "Off", in: app)
         }
         clearAndType(app.textFields["setup.rule.maxConsecutiveNights.max"], "3", in: app)
         XCTAssertEqual(app.textFields["setup.rule.maxConsecutiveNights.max"].value as? String, "3")
@@ -55,6 +57,18 @@ final class SetupUITests: XCTestCase {
         XCTAssertEqual(app.textFields["setup.rule.noQuickReturn.weight"].value as? String, "0")
         attachScreen(app, "216b-shift-rule-rows")
         try auditScreen(app)
+    }
+
+    @MainActor private func assertRuleStrength(_ id: String, _ strength: String, in app: XCUIApplication) {
+        let picker = app.buttons["setup.rule.\(id).strength"]
+        let expected = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label == %@", "Strength, \(strength)"), object: picker)
+        let changed = XCTWaiter.wait(for: [expected], timeout: 10) == .completed
+        let detail = XCTAttachment(string: app.descendants(matching: .any)["setup.rule.\(id)"].firstMatch.debugDescription)
+        detail.name = "216b-\(id)-after-\(strength)-hierarchy"
+        detail.lifetime = .keepAlways
+        add(detail)
+        attachScreen(app, "216b-\(id)-after-\(strength)")
+        XCTAssertTrue(changed, "\(id)'s own picker changes to \(strength)")
     }
 
     @MainActor func testStartingPresetsAndSlotOverridesAreLive() throws {
@@ -497,17 +511,26 @@ final class SetupUITests: XCTestCase {
     @MainActor func chooseMenuOption(pickerId: String, option label: String, in app: XCUIApplication) throws {
         let picker = app.buttons[pickerId]
         XCTAssertTrue(picker.waitForExistence(timeout: 5), "the \(pickerId) picker")
-        var option = app.buttons[label].firstMatch
+        // Identifier subscripting also matches a picker's descendant value
+        // text. A taller phone can expose several background pickers with
+        // the same value while the menu is open. Match the menu action's
+        // exact label, excluding our identified picker controls.
+        let menuAction = NSPredicate(format: "label == %@ AND NOT (identifier BEGINSWITH 'setup.') AND NOT (identifier BEGINSWITH 'newDepartment.') AND NOT (identifier BEGINSWITH 'doctor.')", label)
+        var option = app.buttons.matching(menuAction).firstMatch
         for _ in 0..<2 {
             picker.tap()
             if option.waitForExistence(timeout: 5) { break }
             print("MENU-RETRY \(pickerId) for \(label): the menu did not open")
-            option = app.buttons[label].firstMatch
+            option = app.buttons.matching(menuAction).firstMatch
         }
         if !option.exists {
             print("MENU-TREE \(app.debugDescription.prefix(3000))")
         }
         XCTAssertTrue(option.exists, "the \(label) option")
+        let detail = XCTAttachment(string: option.debugDescription)
+        detail.name = "216b-\(pickerId)-menu-\(label)"
+        detail.lifetime = .keepAlways
+        add(detail)
         option.tap()
     }
 
