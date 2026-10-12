@@ -34,11 +34,18 @@ final class SetupUITests: XCTestCase {
         tapVisible(app.buttons["newDepartment.sample"], in: app)
         XCTAssertTrue(app.staticTexts["setup.departmentName"].waitForExistence(timeout: 15))
         goToStep(app, "rules"); settle(app)
-        for id in ["noQuickReturn", "postCallOff", "maxConsecutiveNights", "maxConsecutiveLongShifts", "maxConsecutiveDays", "rollingHours", "dayOffPer7", "maxShiftLength"] {
+        let shiftRules = ["noQuickReturn", "postCallOff", "maxConsecutiveNights", "maxConsecutiveLongShifts", "maxConsecutiveDays", "rollingHours", "dayOffPer7", "maxShiftLength"]
+        // Two passes (DECISIONS §77): every row to Strict, then every row
+        // back to Off. Reopening the same menu seconds after choosing from
+        // it intermittently drops the second choice on the iPhone 17 Pro
+        // Max (iOS 27); each row still proves both values and its caption.
+        for id in shiftRules {
             try chooseMenuOption(pickerId: "setup.rule.\(id).strength", option: "Strict", in: app)
             assertRuleStrength(id, "Strict", in: app)
             let row = app.descendants(matching: .any)["setup.rule.\(id)"].firstMatch
             XCTAssertTrue(row.staticTexts["Broken only if the Slot would otherwise be empty."].waitForExistence(timeout: 10))
+        }
+        for id in shiftRules {
             try chooseMenuOption(pickerId: "setup.rule.\(id).strength", option: "Off", in: app)
             assertRuleStrength(id, "Off", in: app)
         }
@@ -517,37 +524,23 @@ final class SetupUITests: XCTestCase {
         // exact label, excluding our identified picker controls.
         let menuAction = NSPredicate(format: "label == %@ AND NOT (identifier BEGINSWITH 'setup.') AND NOT (identifier BEGINSWITH 'newDepartment.') AND NOT (identifier BEGINSWITH 'doctor.')", label)
         raiseMenuPicker(picker, in: app)
-        // One re-selection, printed, when the picker has not taken the value
-        // (DECISIONS §77): on the iPhone 17 Pro Max a tap on a menu action
-        // can be dropped while the menu is still placing itself. The callers'
-        // own assertions on the picker's final value are unchanged.
-        for attempt in 1...2 {
-            var option = app.buttons.matching(menuAction).firstMatch
-            for _ in 0..<2 {
-                picker.tap()
-                if option.waitForExistence(timeout: 5) { break }
-                print("MENU-RETRY \(pickerId) for \(label): the menu did not open")
-                option = app.buttons.matching(menuAction).firstMatch
-            }
-            if !option.exists {
-                print("MENU-TREE \(app.debugDescription.prefix(3000))")
-            }
-            XCTAssertTrue(option.exists, "the \(label) option")
-            waitForStableFrame(option)
-            let detail = XCTAttachment(string: option.debugDescription)
-            detail.name = "216b-\(pickerId)-menu-\(label)-\(attempt)"
-            detail.lifetime = .keepAlways
-            add(detail)
-            option.tap()
-            if pickerShows(picker, label) { return }
-            print("MENU-RESELECT \(pickerId) for \(label): attempt \(attempt) left \(picker.label)")
+        var option = app.buttons.matching(menuAction).firstMatch
+        for _ in 0..<2 {
+            picker.tap()
+            if option.waitForExistence(timeout: 5) { break }
+            print("MENU-RETRY \(pickerId) for \(label): the menu did not open")
+            option = app.buttons.matching(menuAction).firstMatch
         }
-    }
-
-    /// The picker's label ends with its value ("Strength, Strict").
-    @MainActor func pickerShows(_ picker: XCUIElement, _ value: String) -> Bool {
-        let shows = NSPredicate(format: "label == %@ OR label ENDSWITH %@", value, ", \(value)")
-        return XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: shows, object: picker)], timeout: 3) == .completed
+        if !option.exists {
+            print("MENU-TREE \(app.debugDescription.prefix(3000))")
+        }
+        XCTAssertTrue(option.exists, "the \(label) option")
+        waitForStableFrame(option)
+        let detail = XCTAttachment(string: option.debugDescription)
+        detail.name = "216b-\(pickerId)-menu-\(label)"
+        detail.lifetime = .keepAlways
+        add(detail)
+        option.tap()
     }
 
     /// Waits until the element's frame stops moving (a menu animating open).
