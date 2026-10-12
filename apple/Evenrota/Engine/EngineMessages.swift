@@ -16,6 +16,12 @@ nonisolated enum EngineKind: String, Codable, Sendable, CaseIterable {
     case parseRotaGrid
     case canonicalResult
 
+    // Plan 207 (apple/core/import.ts): the rota-import readers. They take
+    // file bytes plus review input as JSON and return the web functions' own
+    // results, through the same `{ value, idsUsed }` shape as the setup kinds.
+    case readRotaPdf
+    case rotaFilesInit, reviewInit, reviewHelpers, buildPlan, applyRotaImport
+
     // Plan 206 (apple/core/setup.ts): the shared setup operations, one kind
     // each. They take the AppState and a department id and return the new
     // AppState, through SetupCore.

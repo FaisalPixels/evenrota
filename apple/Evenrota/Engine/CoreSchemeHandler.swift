@@ -5,8 +5,14 @@ import WebKit
 
 final class CoreSchemeHandler: NSObject, WKURLSchemeHandler {
     static let scheme = "evenrota-core"
-    /// The only files the core needs.
-    static let files: Set<String> = ["host.html", "core.js", "highs.wasm"]
+    /// The only files the core needs: the host page, the bundled worker,
+    /// the solver, and (plan 207) the pdf.js nested worker plus the four BSD
+    /// FoxitSans faces it substitutes for the LiberationSans file names.
+    static let files: Set<String> = [
+        "host.html", "core.js", "highs.wasm", "pdf.worker.min.mjs",
+        "pdf-fonts/FoxitSans.pfb", "pdf-fonts/FoxitSansBold.pfb",
+        "pdf-fonts/FoxitSansBoldItalic.pfb", "pdf-fonts/FoxitSansItalic.pfb",
+    ]
     /// The worker script's policy: its own scheme only, and WebAssembly compilation.
     static let workerPolicy = "default-src 'none'; script-src evenrota-core: 'wasm-unsafe-eval'; connect-src evenrota-core:"
 

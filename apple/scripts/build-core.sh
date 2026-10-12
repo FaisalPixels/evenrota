@@ -14,13 +14,25 @@ out="$apple/.build-out/core"
 esbuild="$root/node_modules/.bin/esbuild"
 [ -x "$esbuild" ] || { echo "error: $esbuild is missing; run npm ci at the repository root" >&2; exit 1; }
 
+FONTS="FoxitSans.pfb FoxitSansBold.pfb FoxitSansBoldItalic.pfb FoxitSansItalic.pfb"
+
 build() {
   dest=$1
-  mkdir -p "$dest"
+  mkdir -p "$dest" "$dest/pdf-fonts"
+  # ./pdfjsBrowser is web-only (a Vite `?url` asset): the core always
+  # injects its own pdf.js, so the lazy branch that loads it never runs
+  # here and stays an unloaded external import.
   "$esbuild" "$apple/core/entry.ts" --bundle --format=esm --platform=browser \
-    --target=safari26 --external:'node:*' --minify --legal-comments=eof \
+    --target=safari26 --external:'node:*' --external:./pdfjsBrowser --minify --legal-comments=eof \
     --outfile="$dest/core.js" --log-level=warning
   cp "$root/packages/highs-wasm/wasm/highs.wasm" "$dest/highs.wasm"
+  # Plan 207 step 1: pdf.js reads text PDFs inside the core. The nested worker
+  # script and the four BSD FoxitSans faces sit beside highs.wasm, served by
+  # CoreSchemeHandler under the app scheme — never a network or CDN.
+  cp "$root/node_modules/pdfjs-dist/build/pdf.worker.min.mjs" "$dest/pdf.worker.min.mjs"
+  for f in $FONTS; do
+    cp "$root/apps/web/public/pdf-fonts/$f" "$dest/pdf-fonts/$f"
+  done
   # The CSP allows exactly the host page's inline script, by its SHA-256.
   node -e '
     const fs = require("node:fs"), crypto = require("node:crypto");
@@ -36,8 +48,10 @@ rm -rf "$out"
 build "$out"
 again=$(mktemp -d "${TMPDIR:-/tmp}/evenrota-core.XXXXXX")
 build "$again"
-for f in core.js host.html highs.wasm; do
-  cmp -s "$out/$f" "$again/$f" || { echo "error: $f differs between two builds (not deterministic)" >&2; rm -rf "$again"; exit 1; }
+for f in core.js host.html highs.wasm pdf.worker.min.mjs $FONTS; do
+  path=$f
+  case $f in FoxitSans*.pfb) path="pdf-fonts/$f";; esac
+  cmp -s "$out/$path" "$again/$path" || { echo "error: $path differs between two builds (not deterministic)" >&2; rm -rf "$again"; exit 1; }
 done
 rm -rf "$again"
 
@@ -45,8 +59,20 @@ recorded=$(awk '$2 == "highs.wasm" { print $1 }' "$root/packages/highs-wasm/wasm
 copied=$(shasum -a 256 "$out/highs.wasm" | awk '{ print $1 }')
 [ "$recorded" = "$copied" ] || { echo "error: highs.wasm $copied does not match the recorded $recorded" >&2; exit 1; }
 
+# The font faces must match the web's recorded checksums (no GPL bytes).
+while read -r sha name; do
+  case $sha in \#*|'') continue;; esac
+  case $name in *.pfb) ;; *) continue;; esac
+  copied=$(shasum -a 256 "$out/pdf-fonts/$name" | awk '{ print $1 }')
+  [ "$sha" = "$copied" ] || { echo "error: pdf-fonts/$name $copied does not match the recorded $sha" >&2; exit 1; }
+done < "$root/apps/web/public/pdf-fonts/checksums.txt"
+
 echo "core built into ${out#$root/} (deterministic: two builds byte-identical)"
-for f in core.js host.html highs.wasm; do
-  printf '  %-10s %9s bytes  sha256 %s\n' "$f" "$(wc -c < "$out/$f" | tr -d ' ')" "$(shasum -a 256 "$out/$f" | awk '{ print $1 }')"
+for f in core.js host.html highs.wasm pdf.worker.min.mjs; do
+  printf '  %-20s %9s bytes  sha256 %s\n' "$f" "$(wc -c < "$out/$f" | tr -d ' ')" "$(shasum -a 256 "$out/$f" | awk '{ print $1 }')"
+done
+for f in $FONTS; do
+  printf '  %-20s %9s bytes  sha256 %s\n' "pdf-fonts/$f" "$(wc -c < "$out/pdf-fonts/$f" | tr -d ' ')" "$(shasum -a 256 "$out/pdf-fonts/$f" | awk '{ print $1 }')"
 done
 echo "  highs.wasm matches packages/highs-wasm/wasm/CHECKSUMS.txt"
+echo "  pdf-fonts match apps/web/public/pdf-fonts/checksums.txt"
