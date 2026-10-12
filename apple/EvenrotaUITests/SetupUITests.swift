@@ -1228,7 +1228,15 @@ extension XCTestCase {
         XCTAssertTrue(element.waitForExistence(timeout: 10), "\(element) exists", file: file, line: line)
         for _ in 0..<12 {
             let bar = app.tabBars.firstMatch
-            let covered = bar.exists && bar.frame.intersects(element.frame)
+            // A field scrolled up under the navigation bar or into the
+            // status bar still reports hittable, but a tap there never
+            // focuses it (DECISIONS §77, round 11). Controls inside a bar
+            // are fine.
+            let navs = app.navigationBars.allElementsBoundByIndex.map(\.frame)
+                .filter { !$0.isEmpty && !$0.contains(element.frame) }
+            let topNav = navs.map(\.minY).min() ?? 0
+            let underNav = navs.contains { $0.intersects(element.frame) } || element.frame.minY < topNav
+            let covered = (bar.exists && bar.frame.intersects(element.frame)) || underNav
             if element.isHittable && !covered { break }
             let window = app.windows.firstMatch.frame
             if element.frame.minY < window.midY / 2 { app.swipeDown() } else { app.swipeUp() }
