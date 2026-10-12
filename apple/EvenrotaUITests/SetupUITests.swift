@@ -157,7 +157,8 @@ final class SetupUITests: XCTestCase {
     @MainActor private func assertStoredSlot(_ slotId: String, phase: String, gap: Int?, nightCap: Int?) throws {
         // This walk resets the store and creates invented departments only.
         // Read the actual saved document, retaining only the tested Slot.
-        let data = try Data(contentsOf: AppStoreFile.url())
+        let storeURL = try XCTUnwrap(try? AppStoreFile.url(), "the invented test document's app container must be found")
+        let data = try Data(contentsOf: storeURL)
         let state = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
         let departments = try XCTUnwrap(state["departments"] as? [[String: Any]])
         let slots = departments.flatMap { $0["slots"] as? [[String: Any]] ?? [] }
