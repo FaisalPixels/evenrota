@@ -628,7 +628,7 @@ struct DateListEditor: View {
 
 /// Numbers as the web writes them: whole numbers without a decimal point
 /// (JSONEncoder writes Double 24 as "24", matching `${24}`), others shortest.
-enum SetupNumber {
+nonisolated enum SetupNumber {
     static func text(_ value: Double) -> String {
         if let integer = Int(exactly: value) { return String(integer) }
         return String(value)
