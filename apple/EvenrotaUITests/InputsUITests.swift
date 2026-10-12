@@ -196,7 +196,11 @@ final class InputsUITests: XCTestCase {
 
         // Deadlines: set both, clear both, save the cap 0.
         goToTab(app, "deadlines")
-        XCTAssertTrue(app.otherElements["inputs.deadlines"].waitForExistence(timeout: 5))
+        // SwiftUI may flatten the card into the enclosing inputs.card
+        // accessibility container. Require the actual complete editor.
+        XCTAssertTrue(app.datePickers["inputs.deadline.requestDeadline"].waitForExistence(timeout: 5), "the request deadline editor")
+        XCTAssertTrue(app.datePickers["inputs.deadline.dueDate"].exists, "the due date editor")
+        XCTAssertTrue(app.textFields["inputs.deadlines.cap"].exists, "the request cap editor")
         for field in ["requestDeadline", "dueDate"] {
             choosePastDate(app, identifier: "inputs.deadline.\(field)")
             let clear = app.buttons["inputs.deadline.\(field).clear"]
