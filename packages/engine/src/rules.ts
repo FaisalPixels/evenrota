@@ -14,6 +14,15 @@ export interface RuleInfo {
 }
 
 export const RULES: Record<RuleId, RuleInfo> = {
+  maxConsecutiveNights: { id: 'maxConsecutiveNights', title: 'Maximum consecutive nights', description: 'Limit consecutive overnight Calls and require recovery after the last night of a run.', structural: false },
+  maxConsecutiveLongShifts: { id: 'maxConsecutiveLongShifts', title: 'Maximum consecutive long shifts', description: 'Limit consecutive Calls longer than the configured threshold.', structural: false },
+  maxConsecutiveDays: { id: 'maxConsecutiveDays', title: 'Maximum consecutive working days', description: 'Limit consecutive dates with a Call in any Slot.', structural: false },
+  noQuickReturn: { id: 'noQuickReturn', title: 'No quick return', description: 'Require rest between an overnight Call and a later non-overnight Call.', structural: false },
+  postCallOff: { id: 'postCallOff', title: 'Post-call off', description: 'Keep the Post-call Day free of other Calls.', structural: false },
+  rollingHours: { id: 'rollingHours', title: 'Rolling hours', description: 'Limit total Call hours in every sliding window.', structural: false },
+  dayOffPer7: { id: 'dayOffPer7', title: 'Days off per seven', description: 'Keep dates free of Calls and the previous night’s Post-call date in each sliding window.', structural: false },
+  maxShiftLength: { id: 'maxShiftLength', title: 'Maximum shift length', description: 'Limit each Call using the continuous-duty hours setting.', structural: false },
+
   uncovered: {
     id: 'uncovered',
     title: 'Empty Slot',
@@ -176,6 +185,15 @@ export const RULES: Record<RuleId, RuleInfo> = {
 /** Default rule settings before any Preset. Strict weights order which rule gives way first. */
 export function defaultRuleSettings(): RuleSettings {
   return {
+    maxConsecutiveNights: { strength: 'off', weight: 300, max: 4, restHoursAfter: 46 },
+    maxConsecutiveLongShifts: { strength: 'off', weight: 300, max: 4, longShiftHours: 10 },
+    maxConsecutiveDays: { strength: 'off', weight: 300, max: 7 },
+    noQuickReturn: { strength: 'off', weight: 300, hours: 16 },
+    postCallOff: { strength: 'off', weight: 300 },
+    rollingHours: { strength: 'off', weight: 300, max: 72, windowHours: 168 },
+    dayOffPer7: { strength: 'off', weight: 300, mode: 'each-7' },
+    maxShiftLength: { strength: 'off', weight: 300 },
+
     orDay: { strength: 'strict', weight: 1000 },
     academicDay: { strength: 'strict', weight: 400 },
     academicPostCall: { strength: 'strict', weight: 400 },
@@ -214,3 +232,10 @@ export function ruleWeight(settings: RuleSettings, id: RuleId): number {
   const s = (settings as unknown as Record<string, { weight?: number } | undefined>)[id];
   return s?.weight ?? 0;
 }
+
+/** Older documents omit newly introduced rules. Reading never patches their stored settings. */
+export function ruleSetting<K extends keyof RuleSettings>(settings: RuleSettings, id: K): RuleSettings[K] {
+  return settings[id] ?? DEFAULT_SETTINGS[id];
+}
+
+const DEFAULT_SETTINGS = /* @__PURE__ */ defaultRuleSettings();

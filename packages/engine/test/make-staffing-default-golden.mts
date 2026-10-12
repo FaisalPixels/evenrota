@@ -2,6 +2,9 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
+import { MonthContext } from '../src/context';
+import { pairCosts } from '../src/evaluate';
+import { ruleStrength } from '../src/rules';
 import { generate } from '../src/generate';
 import { validateRota } from '../src/validate';
 import { createHighsSolver, type Solver } from '../src/solver';
@@ -12,7 +15,8 @@ import { department, juniors, slot } from './helpers';
 import { canonicalResult } from '../../../apple/core/canonical';
 
 const goldenPath = new URL('./fixtures/staffing-default-golden.json', import.meta.url);
-export async function staffingDefaultSnapshot() {
+const rulesGoldenPath = new URL('./fixtures/rules-default-golden.json', import.meta.url);
+export async function staffingDefaultSnapshot(includeRulesOff = false, legacy = false) {
   const july = JSON.parse(readFileSync(new URL('../../../apple/EvenrotaTests/Fixtures/fixture-july.json', import.meta.url), 'utf8')) as GenerateInput;
   const arabic = JSON.parse(readFileSync(new URL('../../../apple/EvenrotaTests/Fixtures/fixture-july-arabic.json', import.meta.url), 'utf8')) as GenerateInput;
   const small: GenerateInput = { department: department({ doctors: juniors(2), slots: [slot('jr', ['junior'])] }), month: '2026-04', regenerateFrom: '2026-04-29' };
@@ -26,8 +30,44 @@ export async function staffingDefaultSnapshot() {
     ['duplicate-pins', { ...small, pinned: [pin, { ...pin, doctorId: 'j2' }] }],
     ['partial', { ...small, keep: [{ ...pin, date: '2026-04-02' }] }],
   ];
+  // Captured on the 216a BASE before the catalogue/predicates exist. The
+  // original staffing cases and fixture are never changed by this extension.
+  if (includeRulesOff) {
+    const inertRules = {
+      maxConsecutiveNights: { strength: 'off', weight: 300, max: 1, restHoursAfter: 200 },
+      maxConsecutiveLongShifts: { strength: 'off', weight: 300, max: 1, longShiftHours: 1 },
+      maxConsecutiveDays: { strength: 'off', weight: 300, max: 1 },
+      noQuickReturn: { strength: 'off', weight: 300, hours: 200 },
+      postCallOff: { strength: 'off', weight: 300 },
+      rollingHours: { strength: 'off', weight: 300, max: 1, windowHours: 168 },
+      dayOffPer7: { strength: 'off', weight: 300, mode: 'each-7' },
+      maxShiftLength: { strength: 'off', weight: 300 },
+    };
+    for (const [name, hours] of [['day', { start: '07:00', hours: 8 }], ['night', { start: '20:00', hours: 12 }]] as const) {
+      const dept = department({ doctors: juniors(1), slots: [slot('jr', ['junior'], { hours: { weekday: hours } })] });
+      dept.rules = { ...dept.rules, ...inertRules, callGap: { ...dept.rules.callGap, minDays: 1 }, minRest: { ...dept.rules.minRest, hours: 8 } } as typeof dept.rules;
+      variants.push([`rules-off-${name}`, { ...small, department: dept, regenerateFrom: '2026-04-24', pinned: [pin] }]);
+    }
+  }
+  const oldDepartment = (dept: GenerateInput['department']) => {
+    if (!legacy) return dept;
+    const rules = { ...dept.rules };
+    for (const key of ['maxConsecutiveNights', 'maxConsecutiveLongShifts', 'maxConsecutiveDays', 'noQuickReturn', 'postCallOff', 'rollingHours', 'dayOffPer7', 'maxShiftLength'] as const) delete (rules as Partial<typeof rules>)[key];
+    return { ...dept, rules };
+  };
+  for (const variant of variants) variant[1] = { ...variant[1], department: oldDepartment(variant[1].department) };
+  small.department = oldDepartment(small.department);
   const snapshots: Record<string, unknown> = {};
   for (const [name, input] of variants) {
+    // Predicate-level off inertness is part of the replay gate, even when
+    // downstream strength checks also protect the serialized result.
+    const ctx = new MonthContext(input);
+    const doctorId = ctx.doctors[0]?.id;
+    if (doctorId) for (const a of ctx.slots) for (const b of ctx.slots) {
+      for (const cost of pairCosts(ctx, { doctorId, slotId: a.id, date: ctx.dates[0]! }, { doctorId, slotId: b.id, date: ctx.dates[1]! })) {
+        if (ruleStrength(ctx.dept.rules, cost.ruleId) === 'off') throw new Error(`${name}: Off pair predicate emitted ${cost.ruleId}`);
+      }
+    }
     const real = createHighsSolver();
     const lp: string[] = [];
     const solver: Solver = { async solve(model, objective, rows, options) {
@@ -52,16 +92,23 @@ export async function staffingDefaultSnapshot() {
     } };
     snapshots[`failed-${stage}`] = JSON.stringify(await generate(small, solver));
   }
-  snapshots['published-may'] = JSON.stringify(validateRota({ department: dmcGeneralSurgery(), month: '2026-05', calls: realCalls['2026-05']!, history: realCalls['2026-04'] }));
+  snapshots['published-may'] = JSON.stringify(validateRota({ department: oldDepartment(dmcGeneralSurgery()), month: '2026-05', calls: realCalls['2026-05']!, history: realCalls['2026-04'] }));
   return snapshots;
 }
-export async function checkStaffingDefaultGolden() {
-  const actual = JSON.stringify(await staffingDefaultSnapshot(), null, 1) + '\n';
+export async function checkRulesDefaultGolden() {
+  const actual = JSON.stringify(await staffingDefaultSnapshot(true), null, 1) + '\n';
+  if (actual !== readFileSync(rulesGoldenPath, 'utf8')) throw new Error('STOP: frozen rules-off complete-result/validation/LP bytes differ');
+}
+export async function checkStaffingDefaultGolden(legacy = false) {
+  const actual = JSON.stringify(await staffingDefaultSnapshot(false, legacy), null, 1) + '\n';
   const expected = readFileSync(goldenPath, 'utf8');
   if (actual !== expected) throw new Error('STOP: frozen count-1 complete-result/validation/LP bytes differ');
 }
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  if (process.argv.includes('--check')) await checkStaffingDefaultGolden();
-  else writeFileSync(goldenPath, JSON.stringify(await staffingDefaultSnapshot(), null, 1) + '\n');
+  const rules = process.argv.includes('--rules');
+  if (process.argv.includes('--check')) {
+    if (rules) await checkRulesDefaultGolden();
+    else await checkStaffingDefaultGolden(process.argv.includes('--legacy'));
+  } else writeFileSync(rules ? rulesGoldenPath : goldenPath, JSON.stringify(await staffingDefaultSnapshot(rules), null, 1) + '\n');
   console.log('staffing-default golden: complete results, deterministic validation and all stage LP SHA-256 bytes agree');
 }

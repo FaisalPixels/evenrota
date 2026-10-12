@@ -94,6 +94,10 @@ export interface NightFloatSettings {
 }
 
 export interface Slot {
+  /** The looser effective gap governs each counting pair. */
+  callGapMinDays?: number;
+  /** Narrows night runs confined to this Slot. */
+  maxConsecutiveNights?: number;
   /** Required distinct doctors per running date; absence means one everywhere. */
   count?: { weekday: number; weekend?: number; holiday?: number };
   id: Id;
@@ -177,6 +181,14 @@ export interface RuleSetting {
 }
 
 export interface RuleSettings {
+  maxConsecutiveNights: RuleSetting & { max: number; restHoursAfter?: number };
+  maxConsecutiveLongShifts: RuleSetting & { max: number; longShiftHours: number };
+  maxConsecutiveDays: RuleSetting & { max: number };
+  noQuickReturn: RuleSetting & { hours: number };
+  postCallOff: RuleSetting;
+  rollingHours: RuleSetting & { max: number; windowHours: number };
+  dayOffPer7: RuleSetting & { mode: 'each-7' | 'average-28' };
+  maxShiftLength: RuleSetting;
   /** On call, or Post-call, on the doctor's OR Day. */
   orDay: RuleSetting & { gradeIds?: Id[] };
   /** On call during the Academic Day session (or, Family Medicine style, on the day or the day before). */
@@ -332,7 +344,15 @@ export type RuleId =
   | 'balance'
   | 'holidayEquity'
   | 'weeklyHours'
-  | 'spacing';
+  | 'spacing'
+  | 'maxConsecutiveNights'
+  | 'maxConsecutiveLongShifts'
+  | 'maxConsecutiveDays'
+  | 'noQuickReturn'
+  | 'postCallOff'
+  | 'rollingHours'
+  | 'dayOffPer7'
+  | 'maxShiftLength';
 
 export interface CandidateNote {
   doctorId: Id;

@@ -42,6 +42,16 @@ Hard rules are never variables. A Call that would break one is simply not a poss
 
 After solving, the **validator** re-checks the Rota from scratch. The Strict cost it finds must equal the optimiser's. If the two ever differ, the result carries an "Internal check failed" warning, and the tests fail.
 
+## Shift-duty rules (216a)
+
+Eight optional rules start Off: consecutive nights (cap 4, optional 46 h recovery), consecutive long shifts (cap 4, strictly over 10 h), consecutive working dates (cap 7), directional quick return (16 h), Post-call off, rolling hours (72 h in 168 h), free days (one in each 7 or four in each 28), and maximum shift length (the existing continuous-duty number). These inert values are editable department settings, not compliance standards. Off settings, including absent keys in older documents, emit no new LP rows or breaks. `ruleSetting` reads their defaults without migrating stored records.
+
+Runs span Slots and count consecutive start dates. Overnight means `shift.postCallDate` exists. An optional Slot night cap narrows only runs confined to that Slot. Recovery starts at the last night, including a run of one: model rows subtract next-date overnight candidates, including fixed/history constants; validation checks the same run end. Free dates exclude both Calls and the previous night's recovery date. Continuous occupied-date variables separately dominate these facts, so overlapping occupancy counts once. All windows slide daily and include supplied history; enabled larger windows extend history reach beyond the unchanged default 42 days. Rolling windows must be whole numbers of days.
+
+Counting Call pairs use the minimum of each Slot's override or inherited global gap. Q-call gap 3 with global 1 keeps two Q-calls three days apart while daily day shifts remain possible. Removing overrides restores inheritance. Hard caps can leave Slots empty; Strict caps give way only to coverage and are fixed before Soft preferences. The fifth-night tests exercise Hard with one doctor and Strict with an alternative doctor, so Soft Weekend Block weights cannot buy a fifth Strict night.
+
+The Rules screen exposes these eight controls, including free-day mode. Per-Slot form controls, new starting Presets and the schema rollout remain 216b work. Old v1/v2 web backups and sparse stored departments generate without adding default keys; enabling a rule uses shared `patchRule` to write only that rule's settings. Candidate explanations include run/window overflow and run-ending recovery; `whatWouldItTake` reports resulting Strict costs or displaced Slots.
+
 ## Source map
 
 | File | What it holds |
@@ -69,7 +79,7 @@ To add a rule:
 ## Checks
 
 ```bash
-npm test                       # 61 tests, ~50 s, uses the real solver
+npm test                       # full suite, uses the real solver
 npm run typecheck
 npm run bench                  # 60 doctors × 8 Slots: ~4 s
 npx tsx bench/compare-dmc.mts  # side by side with DMC General Surgery's real April–June 2026 rotas

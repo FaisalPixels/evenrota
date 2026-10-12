@@ -1,6 +1,6 @@
 export * from './types';
 export * from './dates';
-export { RULES, defaultRuleSettings, type RuleInfo } from './rules';
+export { RULES, defaultRuleSettings, ruleSetting, type RuleInfo } from './rules';
 export { saudiScfhsPreset, genericPreset, type Preset } from './presets';
 export { generate, whatWouldItTake } from './generate';
 export { validateRota, slotCandidates } from './validate';

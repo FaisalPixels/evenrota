@@ -199,7 +199,7 @@ Whole-diff review; the assumption search (below); every gate a–f (+m–n) with
 - **Directional quick return:** `noQuickReturn.hours = 30`, `minRest = 8`: night→day with 28 h rest breaks; day→night with 28 h rest does not (and no other break fires); night→next-night is not `noQuickReturn`'s case.
 - **`postCallOff`:** a Call on the Post-call Day breaks; the same pair is *not* reported as a separate `minRest` break when rest ≥ minRest (rules are independent; both can fire on one pair when both are broken — assert the exact units).
 - **Per-Slot gap:** Q-call Slot (`callGapMinDays 3`, 24 h) + Day Slot (8 h, global gap 1): Q on d and d+3 allowed, Q on d and d+2 breaks (message names the Q Slot); Day daily for the same doctor allowed; surgical default (global 3, no overrides) unchanged.
-- **`dayOffPer7` variants:** a rota with 7 consecutive worked days inside 24 worked-in-28 breaks `each-7` but not `average-28`; a rota with no 7-day run but 25 worked days in 28 breaks `average-28` but not `each-7`.
+- **`dayOffPer7` variants:** a rota with 7 consecutive worked days inside 24 worked-in-28 breaks `each-7` but not `average-28`; ~~a rota with no 7-day run but 25 worked days in 28 breaks `average-28` but not `each-7`~~ (struck by the planner, 2026-10-12: impossible, because `each-7` implies `average-28`; DECISIONS §58).
 - **`rollingHours`:** 72/168 with 12 h shifts: six shifts in the window pass, seven break (84 h); window slides (the same Calls pass when the window ends two days earlier).
 - **`maxShiftLength`:** a 26 h Slot with the limit at 24: Strict prices one unit per Call; Hard makes the Slot unfillable with candidates naming the rule; setup warning from `check.ts` still fires.
 - **Parity:** for every scenario above solved through `generate`, validator `strictCost` equals the optimiser's stage-2 objective, and the "Internal check failed" warning never appears.
@@ -280,6 +280,20 @@ I spot-checked this draft against phase-2 `6e469df`, and its citations hold:
 **D. Merging with 215.** 215a is being built now, on `plan/215a-slot-staffing-engine`. 216a starts from phase-2 only after 215a is merged, so the two engine runs never conflict.
 
 **Schema (planner, 2026-10-12):** plan 217's ruling S supersedes the fixed "4" in Contract 9. 216b takes the next free number on phase-2 when its builder starts.
+
+### E. Night-run recovery (binding planner ruling, 2026-10-12)
+
+Replaces Contract 4's pure pair predicate for recovery only. A night a on d starts recovery only when the same doctor has no overnight Call on d+1. For each later conflicting candidate b (except a next-date overnight Call), emit `x_a + x_b - N_{d+1} <= 1 + s`, with one priced unit per pair. N is the sum of next-date overnight candidates, fixed/history Calls included as constants; no indicator variables. Validator checks run ends and names the last night. Rule-off emits no rows. Test nights 1-4 March, [1,3], and a continuation in history across the month boundary. Description says "after the last night of a run".
+
+### F. Occupied dates (binding planner ruling, 2026-10-12)
+
+Replaces Contract 4's additive day-off formulation, preserving ruling A. Only when dayOffPer7 is on, create continuous o_d in [0,1] separately constrained by `o_d >= S_d` and `o_d >= N_{d-1}`, including fixed/history constants. Window sums are <=6+s over 7 dates or <=24+s over 28 dates. With binary one-Call-per-date sums, the minimum feasible value is the occupied-date union; priced overflow has the same optimum as validation (o may remain above its lower bound in a zero-cost window without changing that optimum). Validator uses Call-on-d OR overnight-Call-on-d-1. Test nights 1-4 (occupied 1-5, two free dates) and nights 1,3,5, plus explicit continuous-variable optimum parity. Other run caps count Calls additively.
+
+### H. Mechanical refresh and old-document tolerance (binding planner ruling, 2026-10-12)
+
+Exactly the two web characterisation snapshot files, the stale setup golden (`npx tsx apple/scripts/make-setup-goldens.mts`) and ten stale backup goldens (normal `npx tsx apple/scripts/make-backup-goldens.mts` regeneration) may change only by adding the eight off-default rule objects. Prove parsed equality against previous content after removing those eight keys, record it in the report, and commit regeneration separately. Replay frozen staffing/rules engine goldens and three Apple references with `--check`; never regenerate them.
+
+Old v1/v2 backups and stored departments have no eight-rule entries. Without a schema bump, every engine read (model/evaluate/validate/explain/check/pairWindowDays) and RulesStep read uses a tolerant accessor: absence is the off default. Optional Slot overrides also tolerate absence. Test missing-key complete frozen generation/validation equality, v1/v2 web parse/migrate generation, eight Off rows, and enabling one rule writing only its key through shared `patchRule`. Mutate to a direct non-tolerant read and prove the missing-key byte test fails.
 
 ## Planner notes and open questions
 

@@ -18,6 +18,7 @@ import {
   yearOf,
   type ISODate,
 } from './dates';
+import { ruleSetting } from './rules';
 import { slotStaffingCount } from './staffing';
 import type {
   Call,
@@ -98,7 +99,25 @@ export class MonthContext {
     }
     for (const r of input.dayOffRequests ?? []) if (r.status === 'approved') this.approvedOff.add(`${r.doctorId}|${r.date}`);
     this.preferences = input.preferences ?? [];
-    const lookbackStart = addDays(this.firstDate, -HISTORY_LOOKBACK_DAYS);
+    // Off (including absent legacy entries) preserves the frozen 42-day path.
+    // Enabled user-configured windows may need older supplied Calls.
+    const finite = (n: number | undefined): number => n !== undefined && Number.isFinite(n) && n > 0 ? n : 0;
+    const nights = ruleSetting(this.dept.rules, 'maxConsecutiveNights');
+    const long = ruleSetting(this.dept.rules, 'maxConsecutiveLongShifts');
+    const days = ruleSetting(this.dept.rules, 'maxConsecutiveDays');
+    const rolling = ruleSetting(this.dept.rules, 'rollingHours');
+    const quick = ruleSetting(this.dept.rules, 'noQuickReturn');
+    const longest = Math.max(1, ...this.slots.flatMap(s => Object.values(s.hours).map(h => finite(h?.hours))));
+    const restHours = Math.max(nights.strength === 'off' ? 0 : finite(nights.restHoursAfter), quick.strength === 'off' ? 0 : finite(quick.hours));
+    const lookback = Math.ceil(Math.max(
+      HISTORY_LOOKBACK_DAYS,
+      nights.strength === 'off' ? 0 : finite(nights.max) + 1,
+      long.strength === 'off' ? 0 : finite(long.max) + 1,
+      days.strength === 'off' ? 0 : finite(days.max) + 1,
+      rolling.strength === 'off' ? 0 : finite(rolling.windowHours) / 24,
+      restHours > 0 ? (longest + restHours) / 24 + 1 : 0,
+    ));
+    const lookbackStart = addDays(this.firstDate, -lookback);
     this.history = [...(input.history ?? [])].filter((c) => c.date < this.firstDate).sort(byDate);
     this.recentHistory = this.history.filter((c) => c.date >= lookbackStart);
   }
@@ -145,6 +164,19 @@ export class MonthContext {
     if (end > (day + 1) * 1440) shift.postCallDate = fromDayNumber(Math.floor((end - 1) / 1440));
     this.shiftCache.set(key, shift);
     return shift;
+  }
+
+  isOvernight(slot: Slot, date: ISODate): boolean {
+    return this.shift(slot, date).postCallDate !== undefined;
+  }
+
+  isLongShift(slot: Slot, date: ISODate, threshold: number): boolean {
+    return this.shift(slot, date).hours > threshold;
+  }
+
+  effectiveGapDays(a: Slot, b: Slot): number {
+    if (this.dept.rules.callGap.strength === 'off') return this.dept.rules.callGap.minDays;
+    return Math.min(a.callGapMinDays ?? this.dept.rules.callGap.minDays, b.callGapMinDays ?? this.dept.rules.callGap.minDays);
   }
 
   /** Both dates fall in one unbroken run of weekend days. */

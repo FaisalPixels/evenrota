@@ -344,3 +344,26 @@ describe('what would it take', () => {
     expect(w.message).toMatch(/^Filling (Ward|Er) on Thu 30 Apr would leave (Er|Ward) on Thu 30 Apr empty instead\.$/);
   }, T);
 });
+
+describe('216a cap priority and longest-shift generation', () => {
+  const nights = () => {
+    const d=department({doctors:juniors(1,{activeTo:'2026-03-05'}),slots:[slot('night',['junior'],{hours:{weekday:{start:'20:00',hours:12}}})]});
+    for(const rule of Object.values(d.rules)) if('strength' in rule) rule.strength='off';
+    d.rules.maxConsecutiveNights={strength:'hard',weight:300,max:4};return d;
+  };
+  it('a Hard fifth-night cap leaves one of five nights empty and explains the run',async()=>{
+    const r=await run({department:nights(),month:'2026-03'});
+    expect(r.calls).toHaveLength(4);const empty=r.empty.filter(e=>e.date<='2026-03-05');expect(empty).toHaveLength(1);
+    expect(empty[0]!.candidates[0]!.reasons.join()).toContain('nights in a row');expect(empty[0]!.message).toContain('nights');
+  });
+  it('Soft weekend-block dominance cannot buy a fifth Strict night when another doctor can take it',async()=>{
+    const d=nights();d.doctors=juniors(2,{activeTo:'2026-03-05'});d.rules.maxConsecutiveNights.strength='strict';d.rules.weekendBlock={strength:'soft',weight:1000000};d.slots[0]!.weekendBlock=true;d.weekendDays=[0,1,2,3,4];
+    const r=await run({department:d,month:'2026-03'});expect(r.calls).toHaveLength(5);expect(new Set(r.calls.map(c=>c.doctorId)).size).toBe(2);expect(r.strictCost).toBe(0);expect(r.breaks.filter(b=>b.ruleId==='maxConsecutiveNights')).toEqual([]);
+  });
+  it('Hard longest shift empties only the offending Slot-dates, with candidate reasons',async()=>{
+    const d=department({doctors:juniors(2,{activeTo:'2026-04-01'}),slots:[slot('long',['junior'],{hours:{weekday:{start:'07:00',hours:26}}}),slot('short',['junior'],{hours:{weekday:{start:'07:00',hours:8}}})]});
+    d.rules.maxShiftLength.strength='hard';d.rules.maxContinuousHours.hours=24;
+    const r=await run({department:d});expect(r.calls).toEqual([expect.objectContaining({slotId:'short',date:'2026-04-01'})]);
+    const empty=r.empty.find(e=>e.slotId==='long'&&e.date==='2026-04-01')!;expect(empty.candidates.map(c=>c.status)).toEqual(['busy','blocked']);expect(empty.candidates.find(c=>c.status==='blocked')!.reasons.join()).toContain('maximum shift length');expect(empty.message).toContain('maximum shift length');
+  });
+});

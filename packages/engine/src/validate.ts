@@ -6,9 +6,10 @@
  */
 import { addDays, diffDays, formatDate, formatShortDate, type ISODate } from './dates';
 import { MonthContext } from './context';
-import { callCosts, pairCosts, pairWindowDays, strengthOf, wantedDates, weightOf } from './evaluate';
+import { callCosts, nightRecoveryCost, pairCosts, pairWindowDays, strengthOf, wantedDates, weightOf } from './evaluate';
 import { candidatesFor, emptySlotMessage, weekendsWorked } from './explain';
 import { fairnessPlan, fairnessRows } from './fairness';
+import { dutyWindows, windowCosts } from './runs';
 import { callsForSlotDate, staffingCountProblem } from './staffing';
 import type { Call, CandidateNote, EmptySlot, Id, RuleBreak, RuleId, Slot, ValidateInput, ValidationResult } from './types';
 
@@ -124,6 +125,8 @@ export function evaluateMonth(ctx: MonthContext, calls: Call[], options: Evaluat
         if (days > window) break;
         if (days === 0 || (!ctx.inMonth(a.date) && !ctx.inMonth(b.date))) continue;
         for (const cost of pairCosts(ctx, a, b)) add(cost.ruleId, cost.units, cost.message, [a, b], doctorId);
+        const recovery = nightRecoveryCost(ctx, a, b, own);
+        if (recovery) add(recovery.ruleId, recovery.units, recovery.message, [a, b], doctorId);
       }
     }
   }
@@ -175,6 +178,7 @@ export function evaluateMonth(ctx: MonthContext, calls: Call[], options: Evaluat
   }
 
   weeklyHours(ctx, all, add);
+  runsAndWindows(ctx, all, add);
 
   // Empty Slots.
   const empty: EmptySlot[] = [];
@@ -305,6 +309,14 @@ function weeklyHours(ctx: MonthContext, all: Call[], add: Add): void {
         doctorId,
       );
     }
+  }
+}
+
+function runsAndWindows(ctx: MonthContext, all: Call[], add: Add): void {
+  const windows = dutyWindows(ctx);
+  if (!windows.length) return;
+  for (const [doctorId, own] of groupBy(all, c => c.doctorId)) {
+    for (const cost of windowCosts(ctx, own, windows)) add(cost.ruleId, cost.units, cost.message, cost.calls, doctorId);
   }
 }
 
