@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { get, set, del } from 'idb-keyval';
 import { newDepartmentRecord } from './factory';
-import { loadDocument, migrate } from './persistence';
+import { loadDocument, migrate, saveState } from './persistence';
 import { parseBackup, serialiseBackup } from './backup';
 import { SCHEMA_VERSION } from './types';
 
@@ -37,6 +37,35 @@ describe('216b schema 4', () => {
       expect(migrate(migrated)).toEqual(migrated);
       expect(parseBackup(serialiseBackup(migrated))).toEqual(migrated);
     }
+  });
+  it('round-trips an absent rules container through storage and backup without gaining keys', async () => {
+    for (const version of [1, 2, 3, 4]) {
+      const old = state(version);
+      delete (old.departments[0]!.department as unknown as Record<string, unknown>).rules;
+      await set('rota:state', { ...old, saveVersion: 7 });
+      const loaded = await loadDocument();
+      expect(loaded.saveVersion).toBe(7);
+      expect(loaded.state!.departments[0]!.department).not.toHaveProperty('rules');
+      const restored = parseBackup(serialiseBackup(loaded.state!));
+      expect(restored).toEqual({ ...old, schemaVersion: 4 });
+      expect(await saveState(restored, loaded.saveVersion)).toBe(8);
+      const reopened = await loadDocument();
+      expect(reopened).toEqual({ state: restored, saveVersion: 8 });
+      expect(reopened.state!.departments[0]!.department).not.toHaveProperty('rules');
+      expect(await get('rota:state')).toEqual({ ...restored, saveVersion: 8 });
+    }
+    await del('rota:state');
+  });
+  it('refuses malformed present rules containers without changing storage', async () => {
+    for (const version of [1, 2, 3, 4]) for (const rules of [null, undefined, [], '', 0, false]) {
+      const raw = state(version);
+      Object.assign(raw.departments[0]!.department, { rules });
+      await set('rota:state', raw);
+      expect(() => migrate(raw)).toThrow(/department rules/);
+      await expect(loadDocument()).rejects.toThrow(/department rules/);
+      expect(await get('rota:state')).toEqual(raw);
+    }
+    await del('rota:state');
   });
   it('rejects every malformed new optional field on old and current documents without a write', async () => {
     for (const version of [3, 4]) {

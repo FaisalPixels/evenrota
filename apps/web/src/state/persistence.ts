@@ -195,9 +195,9 @@ function validateShiftFields(raw: Record<string, unknown>): void {
   for (const record of raw.departments as unknown[]) {
     if (!isRecord(record) || !isRecord(record.department)) throw new Error('Not a Rota department record: missing "department".');
     const dept = record.department;
-    if (!isRecord(dept.rules) || !Array.isArray(dept.slots)) throw new Error('Invalid department rules or Slots.');
+    if (('rules' in dept && !isRecord(dept.rules)) || !Array.isArray(dept.slots)) throw new Error('Invalid department rules or Slots.');
     for (const key of keys) {
-      if (!(key in dept.rules)) continue;
+      if (!isRecord(dept.rules) || !(key in dept.rules)) continue;
       const r = dept.rules[key];
       let valid = isRecord(r) && ['hard', 'strict', 'soft', 'off'].includes(String(r.strength)) && typeof r.weight === 'number' && Number.isFinite(r.weight) && r.weight >= 0 && (r.source === undefined || typeof r.source === 'string');
       if (isRecord(r)) {
