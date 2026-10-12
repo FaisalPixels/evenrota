@@ -11,6 +11,7 @@ struct ImportDoctorsSheet: View {
     let departmentId: String
     let model: SetupModel
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     enum Stage { case source, columns, review }
     @State private var stage: Stage = .source
@@ -54,12 +55,16 @@ struct ImportDoctorsSheet: View {
                         }
                     }
                 }
-                .padding(Tokens.Spacing.base * 4)
+                // The scroll gutter must clear Continue/Import hit targets,
+                // even when the final drag is shorter than a control's height.
+                .padding(.vertical, Tokens.Spacing.base * 4)
+                .padding(.horizontal, Tokens.Spacing.base * 10)
+                .contentShape(Rectangle())
                 // Breathing room below the navigation bar: the first row must
                 // sit clear of its blur, or the audit samples glass.
                 .padding(.top, Tokens.Spacing.base * 4)
             }
-            .scrollDismissesKeyboard(.interactively)
+            .scrollDismissesKeyboard(.immediately)
             .background(Color("Canvas"))
             .navigationTitle(Text(.importDoctorsHeading))
             .navigationBarTitleDisplayMode(.inline)
@@ -78,6 +83,13 @@ struct ImportDoctorsSheet: View {
         if let error {
             SetupError(text: Text(verbatim: error)).accessibilityIdentifier("import.error")
         }
+    }
+
+    // Resize the same controls during Dynamic Type changes.
+    private var actionLayout: AnyLayout {
+        dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: Tokens.Spacing.base * 2))
+            : AnyLayout(HStackLayout(spacing: Tokens.Spacing.base * 2))
     }
 
     // MARK: 1. Source
@@ -127,11 +139,11 @@ struct ImportDoctorsSheet: View {
             }
             errorCard
         }
-        HStack {
+        actionLayout {
             Button { dismiss() } label: { Text(.importDoctorsCancel) }
                 .buttonStyle(SetupButtonStyle())
                 .accessibilityIdentifier("import.cancel")
-            Spacer()
+            if !dynamicTypeSize.isAccessibilitySize { Spacer() }
             Button(action: toColumns) { Text(.importDoctorsContinue) }
                 .buttonStyle(SetupButtonStyle(kind: .primary))
                 .disabled(working || (pasteText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && sheets.isEmpty))
@@ -208,11 +220,11 @@ struct ImportDoctorsSheet: View {
             .tint(Color("Accent"))
             .accessibilityIdentifier("import.headerRow")
         }
-        HStack {
+        actionLayout {
             Button { stage = .source } label: { Text(.importDoctorsBack) }
                 .buttonStyle(SetupButtonStyle())
                 .accessibilityIdentifier("import.back")
-            Spacer()
+            if !dynamicTypeSize.isAccessibilitySize { Spacer() }
             Button(action: toReview) { Text(.importDoctorsContinue) }
                 .buttonStyle(SetupButtonStyle(kind: .primary))
                 .disabled(working)
@@ -262,11 +274,11 @@ struct ImportDoctorsSheet: View {
                 .foregroundStyle(Color("Text"))
                 .accessibilityIdentifier("import.summary")
         }
-        HStack {
+        actionLayout {
             Button { stage = .columns } label: { Text(.importDoctorsBack) }
                 .buttonStyle(SetupButtonStyle())
                 .accessibilityIdentifier("import.back")
-            Spacer()
+            if !dynamicTypeSize.isAccessibilitySize { Spacer() }
             Button(action: confirm) { Text(.importDoctorsConfirm) }
                 .buttonStyle(SetupButtonStyle(kind: .primary))
                 .disabled(working || (summary?.doctors ?? 0) == 0)

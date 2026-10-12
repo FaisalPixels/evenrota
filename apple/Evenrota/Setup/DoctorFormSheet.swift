@@ -12,6 +12,7 @@ struct DoctorFormSheet: View {
     let dept: DepartmentSnapshot
     let model: SetupModel
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var fields = DoctorFormFields()
     @State private var nameError = false
     @State private var gradeError = false
@@ -40,21 +41,33 @@ struct DoctorFormSheet: View {
                     }
                     SetupDisclosure(title: String(localized: .setupDoctorOneOff), identifier: "doctor.oneOff") { oneOff }
                     SetupDisclosure(title: String(localized: .setupDoctorException), identifier: "doctor.exception") { exception }
-                    HStack {
-                        Spacer()
+                    actionLayout {
+                        if !dynamicTypeSize.isAccessibilitySize { Spacer() }
                         cancelButton.buttonStyle(SetupButtonStyle())
                         saveButton.buttonStyle(SetupButtonStyle(kind: .primary))
                     }
                 }
-                .padding(Tokens.Spacing.base * 4)
+                // Leave a real scroll gutter outside control hit targets.
+                // Narrow edge drags must scroll, never save or open a section.
+                .padding(.vertical, Tokens.Spacing.base * 4)
+                .padding(.horizontal, Tokens.Spacing.base * 10)
+                .contentShape(Rectangle())
             }
-            .scrollDismissesKeyboard(.interactively)
+            .scrollDismissesKeyboard(.immediately)
+            .modifier(KeyboardDoneBar())
             .background(Color("Canvas"))
             .navigationTitle(Text(title))
             .navigationBarTitleDisplayMode(.inline)
         }
         .onAppear(perform: seed)
         .interactiveDismissDisabled(saving)
+    }
+
+    // Resize the same controls during Dynamic Type changes.
+    private var actionLayout: AnyLayout {
+        dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .trailing, spacing: Tokens.Spacing.base * 2))
+            : AnyLayout(HStackLayout(spacing: Tokens.Spacing.base * 2))
     }
 
     private var title: LocalizedStringResource {
