@@ -349,7 +349,11 @@ struct OpeningTotalField: View {
     var commit: (String) -> Void
 
     var body: some View {
-        SetupTextField(label: label, value: value.map(SetupNumber.text) ?? "", identifier: identifier, keyboard: .decimalPad) { raw in
+        // The wrapping caption already names the total. An empty numeric
+        // field need not repeat that long caption as a single-line placeholder;
+        // the field itself still announces the full label to VoiceOver.
+        SetupTextField(label: label, value: value.map(SetupNumber.text) ?? "", identifier: identifier,
+                       keyboard: .decimalPad, shortTitle: "") { raw in
             commit(NumberText.decimal(raw))
         }
     }

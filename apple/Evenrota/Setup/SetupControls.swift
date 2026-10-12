@@ -203,6 +203,7 @@ struct SetupTextField: View {
         VStack(alignment: .leading, spacing: Tokens.Spacing.base) {
             SetupLabel(Text(verbatim: label))
             TextField(shortTitle ?? label, text: $draft, prompt: nil)
+                .accessibilityLabel(Text(verbatim: label))
                 .keyboardType(keyboard)
                 .autocorrectionDisabled()
                 .focused($focused)
