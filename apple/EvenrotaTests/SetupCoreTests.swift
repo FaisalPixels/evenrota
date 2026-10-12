@@ -25,6 +25,17 @@ final class SetupCoreTests: XCTestCase {
         XCTAssertEqual(SetupNumber.json(300), .int(300))
     }
 
+    @MainActor func testRuleNumberInputPreservesSignsAndInvalidCharacters() {
+        for raw in ["-1", "-١", "-۱"] {
+            XCTAssertEqual(NumberText.number(raw), "-1")
+            XCTAssertEqual(Double(NumberText.number(raw)), -1)
+        }
+        XCTAssertEqual(Double(NumberText.number("٠.۰۰۰۰۰۰۱")), 0.0000001)
+        for raw in ["1x", "١..۲", "--1"] {
+            XCTAssertNil(Double(NumberText.number(raw)), "malformed input is not made valid by stripping characters")
+        }
+    }
+
     /// The smoke test: ExcelJS reads an .xlsx inside the core's worker; papaparse reads CSV and pasted text.
     @MainActor func testExcelCSVAndPastedTextAreReadInsideTheCore() async throws {
         let core = core()

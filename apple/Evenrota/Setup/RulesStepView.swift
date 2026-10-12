@@ -374,7 +374,7 @@ struct RuleNumberField: View {
             SetupTextField(label: label, value: value.map(SetupNumber.text) ?? "", identifier: identifier, keyboard: .decimalPad) { raw in
                 if raw.isEmpty {
                     if optional { commit(nil) }
-                } else if let n = Double(NumberText.decimal(raw)), n.isFinite,
+                } else if let n = Double(NumberText.number(raw)), n.isFinite,
                           minimum.map({ n >= $0 }) ?? true,
                           !positive || n > 0,
                           !whole || (n.rounded() == n && n <= 9007199254740991),

@@ -311,6 +311,19 @@ enum NumberText {
         })
     }
 
+    /// Normalise both Arabic digit families without deleting invalid input.
+    /// Rule validation must see the sign and punctuation: "-1" must never
+    /// become the valid positive value "1" before its minimum is checked.
+    static func number(_ text: String) -> String {
+        String(text.unicodeScalars.map { scalar -> Character in
+            switch scalar.value {
+            case 0x660...0x669: Character(String(scalar.value - 0x660))
+            case 0x6F0...0x6F9: Character(String(scalar.value - 0x6F0))
+            default: Character(scalar)
+            }
+        })
+    }
+
     /// digits, plus one decimal point: Call Hours, rule numbers and totals
     /// are numbers, not digit strings (the web's type=number keeps "7.5").
     static func decimal(_ text: String) -> String {
