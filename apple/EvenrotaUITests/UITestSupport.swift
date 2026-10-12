@@ -3,6 +3,23 @@
 // the simulator's local Files storage and the app's own store file.
 import XCTest
 
+/// Plan 206b H1: the visible sliver is wholly in measured top system chrome.
+enum TopEdgeAuditBand {
+    static func contains(_ frame: CGRect, contrast: Bool, window: CGRect, navigationBars: [CGRect]) -> Bool {
+        func finitePositive(_ rect: CGRect) -> Bool {
+            [rect.origin.x, rect.origin.y, rect.size.width, rect.size.height, rect.maxX, rect.maxY].allSatisfy(\.isFinite)
+                && rect.size.width > 0 && rect.size.height > 0
+        }
+        guard contrast, finitePositive(frame), finitePositive(window),
+              frame.minY < window.minY, frame.maxY > window.minY,
+              frame.minX >= window.minX, frame.maxX <= window.maxX else { return false }
+        return navigationBars.contains { nav in
+            finitePositive(nav) && nav.maxX > frame.minX && nav.minX < frame.maxX
+                && nav.minY > window.minY && frame.maxY <= nav.minY
+        }
+    }
+}
+
 extension XCTestCase {
 
     @MainActor func openSettings(_ app: XCUIApplication) {
@@ -187,12 +204,17 @@ extension XCTestCase {
                 let underChrome = issue.auditType == .contrast && chrome.contains { $0.intersects(frame) }
                 let inTabGlass = issue.auditType == .contrast && !underChrome && glass.contains { $0.intersects(frame) }
                 let inNavGlass = issue.auditType == .contrast && !underChrome && !inTabGlass && navGlass.contains { $0.intersects(frame) }
+                // H1: only the visible sliver wholly above a measured nav bar.
+                // Reaching below its top, invalid frames and other issue types
+                // do not qualify. No label-specific excuse is added.
+                let inTopEdge = TopEdgeAuditBand.contains(frame, contrast: issue.auditType == .contrast,
+                                                         window: windowFrame, navigationBars: navs)
                 // The planner-verified Grade false positive (round 3): matched
                 // by element label AND issue type only, and only where the
                 // measured-chrome excuses above do not already cover it (a
                 // Grade label in the tab-bar glass is glass wash, excused as
                 // such). Recorded, not failed; re-raised as expected below.
-                if !offscreen && !underChrome && !inTabGlass && !inNavGlass
+                if !offscreen && !underChrome && !inTabGlass && !inNavGlass && !inTopEdge
                     && issue.auditType == .contrast, issue.element?.label == "Grade" {
                     print("AUDIT-ISSUE expected (planner-verified false positive): \(issue.compactDescription); "
                         + "element Grade frame \(frame); \(issue.detailedDescription)")
@@ -207,11 +229,11 @@ extension XCTestCase {
                     // pixels can be found by difference.
                     print("AUDIT-PHANTOM tree: \(app.debugDescription.prefix(3000))")
                 }
-                let verdict = offscreen ? "ignored (off viewport)" : underChrome ? "ignored (under the tab bar)" : inTabGlass ? "ignored (in the tab bar glass)" : inNavGlass ? "ignored (in the nav bar glass)" : lost ? "unlocatable (audit run again)" : "FAILED"
+                let verdict = offscreen ? "ignored (off viewport)" : inTopEdge ? "ignored (top edge)" : underChrome ? "ignored (under the tab bar)" : inTabGlass ? "ignored (in the tab bar glass)" : inNavGlass ? "ignored (in the nav bar glass)" : lost ? "unlocatable (audit run again)" : "FAILED"
                 print("AUDIT-ISSUE \(verdict): \(issue.compactDescription); "
                     + "element \(issue.element?.label ?? "?") frame \(frame); \(issue.detailedDescription)"
                     + (issue.element == nil ? "" : "; \(issue.element!.debugDescription.prefix(300))"))
-                return offscreen || underChrome || inTabGlass || inNavGlass || lost
+                return offscreen || inTopEdge || underChrome || inTabGlass || inNavGlass || lost
             }
             if unlocatable == 0 { break }
             print("AUDIT-RETRY attempt \(attempt + 1) after \(unlocatable) unlocatable issue(s)")

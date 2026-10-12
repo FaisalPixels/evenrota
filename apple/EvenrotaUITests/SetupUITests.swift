@@ -27,6 +27,97 @@ final class SetupUITests: XCTestCase {
         }
     }
 
+    /// H1 is a measured Contrast boundary, never a general clipping excuse.
+    func testTopEdgeContrastRuleStaysStrict() {
+        let window = CGRect(x: 0, y: 0, width: 440, height: 956)
+        let nav = CGRect(x: 0, y: 62, width: 440, height: 54)
+        let caption = CGRect(x: 44, y: -8.522716456057879, width: 80.6667, height: 17.6667)
+        func excused(_ frame: CGRect, contrast: Bool = true, navs: [CGRect]? = nil) -> Bool {
+            TopEdgeAuditBand.contains(frame, contrast: contrast, window: window, navigationBars: navs ?? [nav])
+        }
+        XCTAssertTrue(excused(caption), "the measured Holiday Calls status-band sliver")
+        XCTAssertTrue(excused(CGRect(x: 44, y: -8, width: 80, height: 70)), "ending exactly at navigation top")
+        XCTAssertFalse(excused(CGRect(x: 44, y: -8, width: 80, height: 70.1)), "reaching below navigation top stays strict")
+        XCTAssertFalse(excused(caption, contrast: false), "every non-contrast issue stays strict")
+        for invalid in [CGRect.null, CGRect.infinite,
+                        CGRect(x: CGFloat.nan, y: -8, width: 80, height: 18),
+                        CGRect(x: 44, y: -8, width: CGFloat.infinity, height: 18),
+                        CGRect(x: 44, y: -8, width: 80, height: CGFloat.nan)] {
+            XCTAssertFalse(excused(invalid), "non-finite frame stays strict: \(invalid)")
+        }
+        XCTAssertFalse(excused(CGRect(x: 44, y: 0, width: 80, height: 18)), "fully in-window caption is audited")
+        XCTAssertFalse(excused(CGRect(x: 44, y: -18, width: 80, height: 18)), "must end below window top")
+        XCTAssertFalse(excused(CGRect(x: -1, y: -8, width: 80, height: 18)), "horizontal overflow stays strict")
+        XCTAssertFalse(excused(CGRect(x: 400, y: -8, width: 80, height: 18)), "trailing overflow stays strict")
+        XCTAssertFalse(excused(CGRect(x: 44, y: -8, width: 0, height: 18)), "positive size is required")
+        XCTAssertFalse(excused(CGRect(x: 44, y: -8, width: -20, height: 18)), "negative raw width stays strict")
+        XCTAssertFalse(excused(CGRect(x: 44, y: 10, width: 80, height: -18)), "negative raw height stays strict")
+        XCTAssertFalse(excused(caption, navs: []), "a measured navigation bar is required")
+        XCTAssertFalse(excused(caption, navs: [CGRect(x: 200, y: 62, width: 240, height: 54)]), "navigation must overlap horizontally")
+        XCTAssertFalse(excused(caption, navs: [CGRect(x: 0, y: 0, width: 440, height: 54)]), "navigation must start below window top")
+        let shiftedWindow = CGRect(x: 10, y: 20, width: 440, height: 956)
+        XCTAssertTrue(TopEdgeAuditBand.contains(caption.offsetBy(dx: 10, dy: 20), contrast: true,
+                                              window: shiftedWindow, navigationBars: [nav.offsetBy(dx: 10, dy: 20)]),
+                      "uses measured window origin")
+    }
+
+    /// Audit the exact S1 caption from round 3 after all its pixels are in
+    /// content, clear of every measured chrome sampling band.
+    @MainActor func testHolidayCallsCaptionAuditedInContent() throws {
+        for darkAX5 in [false, true] {
+            XCUIDevice.shared.orientation = .portrait
+            XCUIDevice.shared.appearance = darkAX5 ? .dark : .light
+            let app = XCUIApplication()
+            app.launchArguments += ["-EvenrotaResetStore", "YES"]
+            if darkAX5 {
+                app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL", "-EvenrotaAppearance", "dark"]
+            }
+            app.launch()
+            openSetup(app)
+            tapVisible(app.buttons["newDepartment.sample"], in: app)
+            XCTAssertTrue(app.staticTexts["setup.departmentName"].waitForExistence(timeout: 15))
+            goToStep(app, "opening")
+            let field = app.textFields["setup.opening.total.s1.holiday"]
+            XCTAssertTrue(field.waitForExistence(timeout: 10))
+            scrollClearForTap(field, in: app)
+            let row = app.otherElements["setup.opening.total.s1"]
+            let caption = row.staticTexts["Holiday Calls"].firstMatch
+            XCTAssertTrue(caption.waitForExistence(timeout: 10), "the same S1 totals caption")
+            var top: CGFloat = 0
+            var bottom: CGFloat = 0
+            for _ in 0..<12 {
+                let window = app.windows.firstMatch.frame
+                let navs = app.navigationBars.allElementsBoundByIndex.map(\.frame)
+                let bars = app.tabBars.allElementsBoundByIndex.map(\.frame)
+                top = (navs.map(\.maxY).max() ?? window.minY) + 24 + 8
+                bottom = (bars.map(\.minY).min() ?? window.maxY - 25) - 40 - 8
+                let frame = caption.frame
+                if frame.minY >= top && frame.maxY <= bottom && caption.isHittable { break }
+                XCTAssertGreaterThan(bottom - top, frame.height, "the caption fits in normal content")
+                let correction = frame.midY - (top + bottom) / 2
+                let distance = min(abs(correction), (bottom - top) / 2)
+                let startY = correction > 0 ? bottom - 16 : top + 16
+                let endY = startY + (correction > 0 ? -distance : distance)
+                let origin = app.coordinate(withNormalizedOffset: .zero)
+                let start = origin.withOffset(CGVector(dx: window.width - 12, dy: startY - window.minY))
+                let end = origin.withOffset(CGVector(dx: window.width - 12, dy: endY - window.minY))
+                start.press(forDuration: 0.1, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.1)
+            }
+            pause(app)
+            let frame = caption.frame
+            XCTAssertTrue(app.windows.firstMatch.frame.contains(frame), "the entire caption is in-window")
+            XCTAssertGreaterThanOrEqual(frame.minY, top, "below the navigation sampling band")
+            XCTAssertLessThanOrEqual(frame.maxY, bottom, "above the tab sampling band")
+            XCTAssertTrue(caption.isHittable)
+            XCTAssertFalse(TopEdgeAuditBand.contains(frame, contrast: true, window: app.windows.firstMatch.frame,
+                                                    navigationBars: app.navigationBars.allElementsBoundByIndex.map(\.frame)))
+            print("HOLIDAY-CONTENT-AUDIT s1 Holiday Calls: \(frame); content \(top)...\(bottom); darkAX5 \(darkAX5)")
+            attachScreen(app, darkAX5 ? "holiday-calls-s1-in-content-dark-AX5" : "holiday-calls-s1-in-content-light")
+            try auditScreen(app)
+            app.terminate()
+        }
+    }
+
     // MARK: Walking steps 1–3
 
     @MainActor func testCreateDepartmentAndWalkSteps123() throws {
