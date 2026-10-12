@@ -59,20 +59,14 @@ struct SlotsStepView: View {
             SetupCard(identifier: "setup.slots") {
                 VStack(alignment: .leading, spacing: Tokens.Spacing.base * 3) {
                     SetupHeading(Text(.setupSlotsHeading))
-                    // Give both actions the full width at accessibility
-                    // sizes, including on the SE. Keep the scaling labels
-                    // and avoid ViewThatFits, whose variant probing fails
-                    // the iOS 27 Dynamic Type audit.
-                    if dynamicTypeSize.isAccessibilitySize {
-                        VStack(alignment: .leading, spacing: Tokens.Spacing.base * 2) {
-                            templateMenu
-                            addButton
-                        }
-                    } else {
-                        HStack(spacing: Tokens.Spacing.base * 2) {
-                            templateMenu
-                            addButton
-                        }
+                    // Keep the same accessibility nodes when a text-size
+                    // change stacks the actions, including during the audit.
+                    let actions = dynamicTypeSize.isAccessibilitySize
+                        ? AnyLayout(VStackLayout(alignment: .leading, spacing: Tokens.Spacing.base * 2))
+                        : AnyLayout(HStackLayout(spacing: Tokens.Spacing.base * 2))
+                    actions {
+                        templateMenu
+                        addButton
                     }
                 }
                 if dept.slots.isEmpty {
