@@ -473,3 +473,50 @@ describe('218a duty hours flow through the optimiser', () => {
     expect(r.breaks.some((b) => b.ruleId === 'weeklyHours' && b.doctorId === 'j2')).toBe(true);
   }, T);
 });
+
+describe('220a optimiser home rest parity', () => {
+  function homeRest(strength: 'hard' | 'strict', factor: number, start: string) {
+    const d = department({ doctors: [doctor('j1', 'junior', { name: 'Doctor A', activeFrom: '2026-04-01', activeTo: '2026-04-02' })], slots: [
+      slot('night', ['junior'], { presence: 'home', weekdays: [3], hours: { weekday: { start: '20:00', hours: 12 } } }),
+      slot('day', ['junior'], { weekdays: [4], hours: { weekday: { start, hours: 8 } } }),
+    ] });
+    for (const rule of Object.values(d.rules)) if ('strength' in rule) rule.strength = 'off';
+    d.rules.minRest = { strength, weight: 200, hours: 10, homeFactor: factor };
+    return d;
+  }
+  it('factor zero preserves both holders and Strict parity', async () => {
+    const d = homeRest('strict', 0, '12:00');
+    const r = await run({ department: d });
+    expect(r.calls).toHaveLength(2);
+    expect(r.strictCost).toBe(0);
+    expect(r.stages.find(s => s.stage === 'strict')!.objective).toBe(0);
+  });
+  it('fractional rest retains one-unit Strict cost and stage-2 equality', async () => {
+    const r = await run({ department: homeRest('strict', 0.5, '12:00') });
+    expect(r.calls).toHaveLength(2);
+    expect(r.strictCost).toBe(200);
+    expect(r.stages.find(s => s.stage === 'strict')!.objective).toBe(200);
+  });
+  it('Hard half-threshold allows 0.6 of full rest and forbids 0.4', async () => {
+    const allowed = await run({ department: homeRest('hard', 0.5, '14:00') });
+    const forbidden = await run({ department: homeRest('hard', 0.5, '12:00') });
+    expect(allowed.calls).toHaveLength(2);
+    expect(forbidden.calls).toHaveLength(1);
+  });
+});
+
+it.each(['noQuickReturn', 'maxConsecutiveNights'] as const)('220a %s home factors retain Strict stage-2 equality', async id => {
+  for (const factor of [0, 0.5, 1]) {
+    const d = department({ doctors: [doctor('j1', 'junior', { name: 'Doctor A', activeFrom: '2026-04-01', activeTo: '2026-04-02' })], slots: [
+      slot('night', ['junior'], { presence: 'home', weekdays: [3], hours: { weekday: { start: '20:00', hours: 12 } } }),
+      slot('day', ['junior'], { weekdays: [4], hours: { weekday: { start: '14:00', hours: 8 } } }),
+    ] });
+    for (const rule of Object.values(d.rules)) if ('strength' in rule) rule.strength = 'off';
+    if (id === 'noQuickReturn') d.rules.noQuickReturn = { strength: 'strict', weight: 300, hours: 10, homeFactor: factor };
+    else d.rules.maxConsecutiveNights = { strength: 'strict', weight: 300, max: 4, restHoursAfter: 10, homeFactor: factor };
+    const r = await run({ department: d });
+    expect(r.calls).toHaveLength(2);
+    expect(r.strictCost).toBe(factor === 1 ? 300 : 0);
+    expect(r.stages.find(s => s.stage === 'strict')!.objective).toBe(r.strictCost);
+  }
+});

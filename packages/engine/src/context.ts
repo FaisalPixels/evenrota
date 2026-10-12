@@ -439,3 +439,8 @@ export function slotTier(slot: Slot): 'primary' | 'backup' | 'escalation' {
 export function isHome(slot: Slot): boolean {
   return slotPresence(slot) === 'home';
 }
+
+/** Absence is full contribution; shape checks report invalid configured values. */
+export function homeFactor(setting: { homeFactor?: number }): number {
+  return setting.homeFactor ?? 1;
+}
