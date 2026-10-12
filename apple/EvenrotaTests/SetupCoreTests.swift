@@ -13,6 +13,18 @@ final class SetupCoreTests: XCTestCase {
         SetupCore(engine: { await SharedEngine.get() }, ids: ids)
     }
 
+    @MainActor func testFiniteRuleNumbersOutsideIntRangeRoundTripWithoutTrapping() throws {
+        // The schema permits finite positive hours/weights beyond Swift Int.
+        // Converting those with Int(value) used to trap before core validation.
+        for value in [0.0, 300, -1, 1.5, 0.0000001, 1e100, Double(Int.max)] {
+            XCTAssertEqual(Double(SetupNumber.text(value)), value)
+            let decoded = try JSONSerialization.jsonObject(with: SetupNumber.json(value).data, options: [.fragmentsAllowed])
+            XCTAssertEqual((decoded as? NSNumber)?.doubleValue, value)
+        }
+        XCTAssertEqual(SetupNumber.text(300), "300")
+        XCTAssertEqual(SetupNumber.json(300), .int(300))
+    }
+
     /// The smoke test: ExcelJS reads an .xlsx inside the core's worker; papaparse reads CSV and pasted text.
     @MainActor func testExcelCSVAndPastedTextAreReadInsideTheCore() async throws {
         let core = core()

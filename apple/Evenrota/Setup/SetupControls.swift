@@ -630,11 +630,13 @@ struct DateListEditor: View {
 /// (JSONEncoder writes Double 24 as "24", matching `${24}`), others shortest.
 enum SetupNumber {
     static func text(_ value: Double) -> String {
-        value == Double(Int(value)) ? String(Int(value)) : String(value)
+        if let integer = Int(exactly: value) { return String(integer) }
+        return String(value)
     }
 
     static func json(_ value: Double) -> JSONInput {
-        value == Double(Int(value)) ? .int(Int(value)) : .raw(Data(String(value).utf8))
+        if let integer = Int(exactly: value) { return .int(integer) }
+        return .raw(Data(String(value).utf8))
     }
 }
 
