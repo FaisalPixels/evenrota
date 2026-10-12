@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { MonthContext } from '../src/context';
 import { pairCosts } from '../src/evaluate';
 import { ruleStrength } from '../src/rules';
+import { applyRulePackSettings, rulePack } from '../src/packs';
 import { generate } from '../src/generate';
 import { validateRota } from '../src/validate';
 import { createHighsSolver, type Solver } from '../src/solver';
@@ -106,30 +107,9 @@ export async function checkStaffingDefaultGolden(legacy = false) {
   if (actual !== expected) throw new Error('STOP: frozen count-1 complete-result/validation/LP bytes differ');
 }
 
-/** Step-1 capture adapter: exact confirmed England parameters, before packs.ts exists.
- * Step 3 replaces this adapter with the public applyRulePackSettings API.
- */
-function applyRulePackSettings(current: GenerateInput['department']['rules']) {
-  const params = {
-    rollingHours: { strength: 'strict', max: 72, windowHours: 168 },
-    maxContinuousHours: { hours: 13, source: 'England TCS v14 [R02]' },
-    maxShiftLength: { strength: 'strict' },
-    minRest: { strength: 'strict', hours: 11 },
-    maxConsecutiveNights: { strength: 'strict', max: 4, restHoursAfter: 46 },
-    maxConsecutiveLongShifts: { strength: 'strict', max: 4, longShiftHours: 10, restHoursAfter: 48 },
-    maxConsecutiveDays: { strength: 'strict', max: 7, restHoursAfter: 48 },
-  };
-  const result = { ...current };
-  for (const [key, values] of Object.entries(params)) {
-    const id = key as keyof typeof current;
-    Object.assign(result, { [id]: { ...current[id], ...values } });
-  }
-  return result;
-}
-
 export async function packsDefaultSnapshot() {
   const dept = department({ doctors: juniors(2, { activeFrom: '2026-04-30', activeTo: '2026-04-30' }), slots: [slot('day', ['junior'], { hours: { weekday: { start: '07:00', hours: 11 } } })] });
-  dept.rules = applyRulePackSettings(dept.rules);
+  dept.rules = applyRulePackSettings(dept.rules, rulePack('eng-tcs'));
   const input: GenerateInput = { department: dept, month: '2026-04', regenerateFrom: '2026-04-30' };
   const real = createHighsSolver();
   const lp: string[] = [];
