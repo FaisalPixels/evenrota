@@ -1,5 +1,5 @@
 /** BASE-only capture; --check never rewrites expected bytes. Invented/anonymised inputs only. */
-import { readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { MonthContext } from '../src/context';
@@ -16,8 +16,9 @@ import { canonicalResult } from '../../../apple/core/canonical';
 
 const goldenPath = new URL('./fixtures/staffing-default-golden.json', import.meta.url);
 const rulesGoldenPath = new URL('./fixtures/rules-default-golden.json', import.meta.url);
+const cyclesGoldenPath = new URL('./fixtures/cycles-default-golden.json', import.meta.url);
 const dutyGoldenPath = new URL('./fixtures/duty-default-golden.json', import.meta.url);
-export async function staffingDefaultSnapshot(includeRulesOff = false, legacy = false, duty = false, codes = false) {
+export async function staffingDefaultSnapshot(includeRulesOff = false, legacy = false, duty = false, codes = false, cycles = false) {
   const july = JSON.parse(readFileSync(new URL('../../../apple/EvenrotaTests/Fixtures/fixture-july.json', import.meta.url), 'utf8')) as GenerateInput;
   const arabic = JSON.parse(readFileSync(new URL('../../../apple/EvenrotaTests/Fixtures/fixture-july-arabic.json', import.meta.url), 'utf8')) as GenerateInput;
   const small: GenerateInput = { department: department({ doctors: juniors(2), slots: [slot('jr', ['junior'])] }), month: '2026-04', regenerateFrom: '2026-04-29' };
@@ -94,12 +95,34 @@ export async function staffingDefaultSnapshot(includeRulesOff = false, legacy = 
     }]);
     dutyValidationDept = dutyDmc();
   }
+  // 219a freezes the no-cycle counterparts of the five new scenario inputs.
+  // Active cycles intentionally change results; their semantics are tested in
+  // the scenario suite. This gate proves removing them restores BASE bytes.
+  if (cycles) {
+    for (const [name, onDays, offDays, anchorDate, month, n, hours] of [
+      ['7-on-7-off', 7, 7, '2026-03-29', '2026-04', 2, { start: '08:00', hours: 12 }],
+      ['q4', 1, 3, '2026-03-29', '2026-04', 4, { start: '07:00', hours: 24 }],
+      ['month-crossing', 7, 7, '2026-04-27', '2026-05', 2, { start: '08:00', hours: 12 }],
+      ['phased', 1, 3, '2026-03-29', '2026-04', 4, { start: '07:00', hours: 24 }],
+      ['8-week', 28, 28, '2026-03-01', '2026-05', 2, { start: '08:00', hours: 12 }],
+    ] as const) {
+      const d = department({ doctors: juniors(n).map((doc, i) => ({ ...doc, name: `Doctor ${String.fromCharCode(65 + i)}` })), slots: [slot('jr', ['junior'], { hours: { weekday: hours } })] });
+      d.rules.callGap.minDays = 1;
+      // Set then remove through the same legacy transform used at replay.
+      Object.assign(d.slots[0]!, { cycle: { anchorDate, onDays, offDays, ...(name === 'phased' ? { phases: [{ doctorId: 'j1', line: 0 }] } : {}) } });
+      variants.push([`cycles-removed-${name}`, { department: d, month, history: name === '8-week' ? [{ date: '2026-03-07', slotId: 'jr', doctorId: 'j1' }] : [] }]);
+    }
+  }
   const oldDepartment = (dept: GenerateInput['department']) => {
     // Read-only 217a replay against the existing frozen bytes, never a new capture.
     if (codes) dept = { ...dept, slots: dept.slots.map((slot, i) => ({ ...slot, code: `C${i + 1}` })) };
+    if (cycles || legacy) dept = { ...dept, slots: dept.slots.map(slot => {
+      const { cycle: _cycle, ...rest } = slot as typeof slot & { cycle?: unknown };
+      return rest;
+    }) };
     if (!legacy) return dept;
     const rules = { ...dept.rules };
-    for (const key of ['maxConsecutiveNights', 'maxConsecutiveLongShifts', 'maxConsecutiveDays', 'noQuickReturn', 'postCallOff', 'rollingHours', 'dayOffPer7', 'maxShiftLength'] as const) delete (rules as Partial<typeof rules>)[key];
+    for (const key of ['maxConsecutiveNights', 'maxConsecutiveLongShifts', 'maxConsecutiveDays', 'noQuickReturn', 'postCallOff', 'rollingHours', 'dayOffPer7', 'maxShiftLength', 'cycleBlock', 'cycleRest', 'cycleRhythm'] as const) delete (rules as unknown as Record<string, unknown>)[key];
     return { ...dept, rules };
   };
   for (const variant of variants) variant[1] = { ...variant[1], department: oldDepartment(variant[1].department) };
@@ -150,6 +173,10 @@ export async function staffingDefaultSnapshot(includeRulesOff = false, legacy = 
   }
   return snapshots;
 }
+export async function checkCyclesDefaultGolden() {
+  const actual = JSON.stringify(await staffingDefaultSnapshot(false, false, false, false, true), null, 1) + '\n';
+  if (actual !== readFileSync(cyclesGoldenPath, 'utf8')) throw new Error('STOP: frozen cycles-removed complete-result/validation/LP bytes differ');
+}
 export async function checkDutyDefaultGolden() {
   const actual = JSON.stringify(await staffingDefaultSnapshot(false, false, true), null, 1) + '\n';
   if (actual !== readFileSync(dutyGoldenPath, 'utf8')) throw new Error('STOP: frozen duty-hours complete-result/validation/LP bytes differ');
@@ -166,10 +193,13 @@ export async function checkStaffingDefaultGolden(legacy = false, codes = false) 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const rules = process.argv.includes('--rules');
   const duty = process.argv.includes('--duty');
+  const cycles = process.argv.includes('--cycles');
+  if (cycles && !process.argv.includes('--check') && existsSync(cyclesGoldenPath)) throw new Error('STOP: cycles golden is already frozen; use --cycles --check');
   if (process.argv.includes('--check')) {
-    if (duty) await checkDutyDefaultGolden();
+    if (cycles) await checkCyclesDefaultGolden();
+    else if (duty) await checkDutyDefaultGolden();
     else if (rules) await checkRulesDefaultGolden();
     else await checkStaffingDefaultGolden(process.argv.includes('--legacy'), process.argv.includes('--codes'));
-  } else writeFileSync(duty ? dutyGoldenPath : rules ? rulesGoldenPath : goldenPath, JSON.stringify(await staffingDefaultSnapshot(rules, false, duty), null, 1) + '\n');
+  } else writeFileSync(cycles ? cyclesGoldenPath : duty ? dutyGoldenPath : rules ? rulesGoldenPath : goldenPath, JSON.stringify(await staffingDefaultSnapshot(rules, false, duty, false, cycles), null, 1) + '\n');
   console.log('staffing-default golden: complete results, deterministic validation and all stage LP SHA-256 bytes agree');
 }
