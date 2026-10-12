@@ -79,6 +79,18 @@ This is the design agreed in the grilling session on 2026-09-28. Terms in **bold
 | Fallback Grade used | Soft |
 | Holiday equity across years | Soft |
 | Average hours per week (80 over 4 weeks) | Soft |
+| Consecutive nights, with optional recovery after the last night | Off |
+| Consecutive long shifts (strictly longer than the configured threshold) | Off |
+| Consecutive working dates across Slots | Off |
+| Directional quick return: overnight to non-overnight | Off |
+| Post-call off: no other Call on the Post-call Day | Off |
+| Absolute Call hours in rolling whole-day windows | Off |
+| Free days: one in every 7 or four in every 28 | Off |
+| Maximum shift length, using the continuous-duty hours limit | Off |
+
+- Shift-duty rule values are editable starting values, not compliance requirements. With every new rule Off, generation, validation and LP bytes remain unchanged. Older stored departments and v1/v2 backups omit the eight keys: tolerant reads supply Off defaults without a schema bump or a migration write. The Rules screen displays Off and changes one key through the shared operation.
+- A night-run spans consecutive overnight start dates across Slots. Recovery starts after its last night, including a single night; a next-date night continues the run. Occupied dates for free-day windows are the union of duty on that date and overnight duty on the previous date, counted once. Working-day run caps count duty start dates. Sliding windows include history, extending its reach for enabled larger windows.
+- A per-Slot night cap can narrow a run confined to that Slot; cross-Slot runs obey the global cap. Counting Call pairs use the minimum of the two Slots' effective Call Gaps (override or global). No override preserves existing behavior. These engine fields are present in 216a; their form controls and new Presets are 216b.
 
 - **Saudi (SCFHS) Preset.** Every value that is not confirmed shows its source.
   - Call Gap: 3.

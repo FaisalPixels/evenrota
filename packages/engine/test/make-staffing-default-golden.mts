@@ -2,6 +2,9 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
+import { MonthContext } from '../src/context';
+import { pairCosts } from '../src/evaluate';
+import { ruleStrength } from '../src/rules';
 import { generate } from '../src/generate';
 import { validateRota } from '../src/validate';
 import { createHighsSolver, type Solver } from '../src/solver';
@@ -56,6 +59,15 @@ export async function staffingDefaultSnapshot(includeRulesOff = false, legacy = 
   small.department = oldDepartment(small.department);
   const snapshots: Record<string, unknown> = {};
   for (const [name, input] of variants) {
+    // Predicate-level off inertness is part of the replay gate, even when
+    // downstream strength checks also protect the serialized result.
+    const ctx = new MonthContext(input);
+    const doctorId = ctx.doctors[0]?.id;
+    if (doctorId) for (const a of ctx.slots) for (const b of ctx.slots) {
+      for (const cost of pairCosts(ctx, { doctorId, slotId: a.id, date: ctx.dates[0]! }, { doctorId, slotId: b.id, date: ctx.dates[1]! })) {
+        if (ruleStrength(ctx.dept.rules, cost.ruleId) === 'off') throw new Error(`${name}: Off pair predicate emitted ${cost.ruleId}`);
+      }
+    }
     const real = createHighsSolver();
     const lp: string[] = [];
     const solver: Solver = { async solve(model, objective, rows, options) {

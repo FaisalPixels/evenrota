@@ -157,6 +157,21 @@ _Avoid_: Rest gap, spacing
 How firmly the engine obeys a rule. A **Hard** rule is never broken. A **Strict** rule is broken only when the Slot would otherwise be empty. A **Soft** rule is weighed against fairness.
 _Avoid_: Severity, priority
 
+**Run**:
+Consecutive dates with a Call of the relevant kind, across Slots. A night-run ends when the doctor has no overnight Call on the next date. Recovery starts after that last night, even in a run of one.
+
+**Long Shift**:
+A Call strictly longer than the configured long-shift hours threshold. It is derived from Call Hours, not a stored shift code.
+
+**Quick Return**:
+Too little rest from an overnight Call to a later non-overnight Call. The directional rule leaves day-to-night and night-to-night pairs to the other rest rules.
+
+**Post-call off**:
+A configurable ban on other Calls on the Post-call Day. It is a rule, not Leave or an empty date. A free day for the day-off windows has neither a Call nor recovery from the preceding night.
+
+**Shift-duty settings**:
+Eight optional rules default to Off, also when absent in an older stored department. The rule values are the department's to set; they are not a compliance standard. A per-Slot Call Gap uses the looser effective gap of the two counting Slots, and removing the override restores the global.
+
 **Fair Share**:
 A doctor's portion of their Grade's Calls, weekends worked and Holiday Calls, in proportion to the days they could work.
 _Avoid_: Quota, target
