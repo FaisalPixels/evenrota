@@ -762,6 +762,47 @@
    }
   ],
   "rules": {
+   "maxConsecutiveNights": {
+    "strength": "off",
+    "weight": 300,
+    "max": 4,
+    "restHoursAfter": 46
+   },
+   "maxConsecutiveLongShifts": {
+    "strength": "off",
+    "weight": 300,
+    "max": 4,
+    "longShiftHours": 10
+   },
+   "maxConsecutiveDays": {
+    "strength": "off",
+    "weight": 300,
+    "max": 7
+   },
+   "noQuickReturn": {
+    "strength": "off",
+    "weight": 300,
+    "hours": 16
+   },
+   "postCallOff": {
+    "strength": "off",
+    "weight": 300
+   },
+   "rollingHours": {
+    "strength": "off",
+    "weight": 300,
+    "max": 72,
+    "windowHours": 168
+   },
+   "dayOffPer7": {
+    "strength": "off",
+    "weight": 300,
+    "mode": "each-7"
+   },
+   "maxShiftLength": {
+    "strength": "off",
+    "weight": 300
+   },
    "orDay": {
     "strength": "strict",
     "weight": 1000
