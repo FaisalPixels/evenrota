@@ -197,6 +197,15 @@ final class SetupUITests: XCTestCase {
         tapVisible(dark.buttons["import.continue"], in: dark)
         XCTAssertTrue(dark.staticTexts["import.summary"].waitForExistence(timeout: 15))
         pause(dark)
+        // A wrapping caption must not widen the review card and push its
+        // controls beyond the phone, even when the contrast audit passes.
+        let reviewWindow = dark.windows.firstMatch.frame
+        for control in [dark.buttons["import.row.0.grade"], dark.buttons["import.row.0.level"],
+                        dark.buttons["import.row.0.unit"], dark.textFields["import.row.0.phone"]] {
+            XCTAssertTrue(control.waitForExistence(timeout: 10))
+            XCTAssertGreaterThanOrEqual(control.frame.minX, reviewWindow.minX)
+            XCTAssertLessThanOrEqual(control.frame.maxX, reviewWindow.maxX)
+        }
         attachScreen(dark, "setup-import-review-dark-AX5")
         try auditScreen(dark)
         XCUIDevice.shared.appearance = .light
