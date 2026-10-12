@@ -162,3 +162,14 @@ describe('the Evenrota small print', () => {
     expect(def.footer).toMatchObject({ text: 'Made with Evenrota' });
   });
 });
+
+it('uses a paginated full-name table for structured teams with equal row centres', () => {
+  const model = buildExportModel(department(), '2026-05');
+  model.rows[0]!.cellNames = [['A very long invented name', 'Another invented name', 'Third invented name'], ['One holder']];
+  model.rows[0]!.cells = model.rows[0]!.cellNames.map(names => names.join(' / '));
+  const def = buildPdfDefinition(model);
+  const teamTable = content(def)[1]!.table! as unknown as { dontBreakRows?: boolean; heights?: number[] };
+  expect(teamTable.dontBreakRows).toBe(true);
+  expect(new Set(teamTable.heights!.slice(1)).size).toBe(1);
+  expect(JSON.stringify(def.content)).toContain('A very long invented name');
+});

@@ -4788,6 +4788,893 @@
           }
         }
       }
+    },
+    "setup.slot.staffing": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Doctors required"
+          }
+        }
+      }
+    },
+    "setup.slot.count.weekday": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Weekday doctors"
+          }
+        }
+      }
+    },
+    "setup.slot.count.weekend": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Weekend doctors"
+          }
+        }
+      }
+    },
+    "setup.slot.count.holiday": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Holiday doctors"
+          }
+        }
+      }
+    },
+    "setup.slot.count.weekendDifferent": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Different staffing at weekends"
+          }
+        }
+      }
+    },
+    "setup.slot.count.holidayDifferent": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Different staffing on Holidays"
+          }
+        }
+      }
+    },
+    "setup.slot.count.invalid": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enter a positive whole number. Use Runs on to turn a weekday off."
+          }
+        }
+      }
+    },
+    "setup.slot.count.hint": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Holiday staffing inherits weekend staffing, then weekday staffing, even on a weekday Holiday. Staffing and Call Hours are independent."
+          }
+        }
+      }
+    },
+    "staffing.add": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add doctor"
+          }
+        }
+      }
+    },
+    "staffing.capacity": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "All required places are filled. Replace or remove an assigned doctor to change the team."
+          }
+        }
+      }
+    },
+    "staffing.remove": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove"
+          }
+        }
+      }
+    },
+    "staffing.replace": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Replace"
+          }
+        }
+      }
+    },
+    "setup.slot.count.number": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Count"
+          }
+        }
+      }
+    },
+    "importRotaHeading": {
+      "comment": "importRota.heading",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Import a rota"
+          }
+        }
+      }
+    },
+    "importRotaSettingsLink": {
+      "comment": "importRota.settingsLink",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Import a rota"
+          }
+        }
+      }
+    },
+    "importRotaFiles": {
+      "comment": "importRota.files",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose a rota file (.xlsx, .csv, .txt or .pdf); repeat for more months."
+          }
+        }
+      }
+    },
+    "importRotaFile": {
+      "comment": "importRota.file",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose a file"
+          }
+        }
+      }
+    },
+    "importRotaCancel": {
+      "comment": "importRota.cancel",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cancel"
+          }
+        }
+      }
+    },
+    "importRotaContinue": {
+      "comment": "importRota.continue",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Continue"
+          }
+        }
+      }
+    },
+    "importRotaBack": {
+      "comment": "importRota.back",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Back"
+          }
+        }
+      }
+    },
+    "importRotaFileError": {
+      "comment": "importRota.fileError",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ could not be read."
+          }
+        }
+      }
+    },
+    "importRotaIncludeSlot": {
+      "comment": "importRota.includeSlot",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Import %1$@"
+          }
+        }
+      }
+    },
+    "importRotaSlotName": {
+      "comment": "importRota.slotName",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Slot name for %1$@"
+          }
+        }
+      }
+    },
+    "importRotaNoNames": {
+      "comment": "importRota.noNames",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No names in this column"
+          }
+        }
+      }
+    },
+    "importRotaGradeOf": {
+      "comment": "importRota.gradeOf",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Grade for %1$@"
+          }
+        }
+      }
+    },
+    "importRotaGradeNone": {
+      "comment": "importRota.grade.none",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "— choose a Grade —"
+          }
+        }
+      }
+    },
+    "importRotaCheck": {
+      "comment": "importRota.check",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check"
+          }
+        }
+      }
+    },
+    "importRotaBalanceOf": {
+      "comment": "importRota.balanceOf",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Balance group for %1$@"
+          }
+        }
+      }
+    },
+    "importRotaBalanceNone": {
+      "comment": "importRota.balance.none",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "— none —"
+          }
+        }
+      }
+    },
+    "importRotaWeekendBlock": {
+      "comment": "importRota.weekendBlockFor",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Weekend Block for %1$@"
+          }
+        }
+      }
+    },
+    "importRotaStaffingMode": {
+      "comment": "importRota.staffing.mode",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Names in %1$@"
+          }
+        }
+      }
+    },
+    "importRotaStaffingChooseMode": {
+      "comment": "importRota.staffing.chooseMode",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose how to read names"
+          }
+        }
+      }
+    },
+    "importRotaStaffingSingle": {
+      "comment": "importRota.staffing.single",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Single name"
+          }
+        }
+      }
+    },
+    "importRotaStaffingList": {
+      "comment": "importRota.staffing.list",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "List of names"
+          }
+        }
+      }
+    },
+    "importRotaCountWeekday": {
+      "comment": "setup.slot.count.weekday",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@: Weekday doctors"
+          }
+        }
+      }
+    },
+    "importRotaCountWeekendDifferent": {
+      "comment": "setup.slot.count.weekendDifferent",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Different staffing at weekends"
+          }
+        }
+      }
+    },
+    "importRotaCountWeekend": {
+      "comment": "setup.slot.count.weekend",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@: Weekend doctors"
+          }
+        }
+      }
+    },
+    "importRotaCountHolidayDifferent": {
+      "comment": "setup.slot.count.holidayDifferent",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Different staffing on Holidays"
+          }
+        }
+      }
+    },
+    "importRotaCountHoliday": {
+      "comment": "setup.slot.count.holiday",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@: Holiday doctors"
+          }
+        }
+      }
+    },
+    "importRotaStaffingUpdate": {
+      "comment": "importRota.staffing.update",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apply reviewed staffing to existing Slot"
+          }
+        }
+      }
+    },
+    "importRotaRestoreZero": {
+      "comment": "importRota.restoreZero",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Restore the leading 0 on 9-digit numbers starting with 5 (Saudi mobiles)"
+          }
+        }
+      }
+    },
+    "importRotaMerges": {
+      "comment": "importRota.merges",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Possible duplicate people"
+          }
+        }
+      }
+    },
+    "importRotaMerge": {
+      "comment": "importRota.merge",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Merge"
+          }
+        }
+      }
+    },
+    "importRotaMerged": {
+      "comment": "importRota.merged",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Will be merged"
+          }
+        }
+      }
+    },
+    "importRotaKeepSeparate": {
+      "comment": "importRota.keepSeparate",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keep separate"
+          }
+        }
+      }
+    },
+    "importRotaNameOf": {
+      "comment": "importRota.nameOf",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Name of %1$@"
+          }
+        }
+      }
+    },
+    "importRotaPhoneOf": {
+      "comment": "importRota.phoneOf",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Phone of %1$@"
+          }
+        }
+      }
+    },
+    "importRotaUnitOf": {
+      "comment": "importRota.unitOf",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unit of %1$@"
+          }
+        }
+      }
+    },
+    "importRotaUnitNone": {
+      "comment": "importRota.unit.none",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "— none —"
+          }
+        }
+      }
+    },
+    "importRotaCalls": {
+      "comment": "importRota.col.calls",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$lld Calls found"
+          }
+        }
+      }
+    },
+    "importRotaUnmatchedHeading": {
+      "comment": "importRota.unmatched.heading",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Units-table names that match no imported person"
+          }
+        }
+      }
+    },
+    "importRotaUnmatchedHelp": {
+      "comment": "importRota.unmatched.help",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose the imported person each name means, or leave it not mapped. Only mapped names form Attachments."
+          }
+        }
+      }
+    },
+    "importRotaUnmatchedSelect": {
+      "comment": "importRota.unmatched.select",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Imported person for “%1$@”"
+          }
+        }
+      }
+    },
+    "importRotaUnmatchedNone": {
+      "comment": "importRota.unmatched.none",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not mapped"
+          }
+        }
+      }
+    },
+    "importRotaNoAttachments": {
+      "comment": "importRota.noAttachments",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No Attachments found in the Units table."
+          }
+        }
+      }
+    },
+    "importRotaAttachmentFrom": {
+      "comment": "importRota.attachmentFrom",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "from %1$@ to"
+          }
+        }
+      }
+    },
+    "importRotaAttachmentEnd": {
+      "comment": "importRota.endOf",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Attachment end for %1$@ with %2$@ from %3$@"
+          }
+        }
+      }
+    },
+    "importRotaStartScheduling": {
+      "comment": "importRota.startScheduling",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Start scheduling in"
+          }
+        }
+      }
+    },
+    "importRotaExistingMonths": {
+      "comment": "importRota.existingMonths",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "These months already exist. Replacing one needs its tick:"
+          }
+        }
+      }
+    },
+    "importRotaReplaceMonth": {
+      "comment": "importRota.replaceMonth",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Replace %1$@: %2$lld Draft Calls, %3$lld Pinned, Revisions %4$@, deadlines: %5$@."
+          }
+        }
+      }
+    },
+    "importRotaNoDeadlines": {
+      "comment": "importRota.noDeadlines",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "none"
+          }
+        }
+      }
+    },
+    "importRotaReplacementNote": {
+      "comment": "importRota.replacementNote",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unticked months stay exactly as they are. The reviewed Doctors, Slots, Units and Attachments are shared department setup and still apply once."
+          }
+        }
+      }
+    },
+    "importRotaStoredAsKept": {
+      "comment": "importRota.storedAsKept",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@: already in the department; it stays as it is unless you tick it below."
+          }
+        }
+      }
+    },
+    "importRotaStoredAsHistory": {
+      "comment": "importRota.storedAsHistory",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@: history (counts for Call Gap and fairness)."
+          }
+        }
+      }
+    },
+    "importRotaStoredAsPublished": {
+      "comment": "importRota.storedAsPublished",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@: published rota (read-only; can be compared with the engine)."
+          }
+        }
+      }
+    },
+    "importRotaUseHeading": {
+      "comment": "importRota.useHeading",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use “%1$@” / “%2$@” as the export heading"
+          }
+        }
+      }
+    },
+    "importRotaUseSignature": {
+      "comment": "importRota.useSignature",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use this signature on exports"
+          }
+        }
+      }
+    },
+    "importRotaUseSignatures": {
+      "comment": "importRota.useSignatures",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use these %1$lld signatures on exports"
+          }
+        }
+      }
+    },
+    "importRotaConfirm": {
+      "comment": "importRota.confirm",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Confirm import"
+          }
+        }
+      }
+    },
+    "importRotaApplied": {
+      "comment": "importRota.applied",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The import was applied."
+          }
+        }
+      }
+    },
+    "importRotaDone": {
+      "comment": "importRota.done",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Done"
+          }
+        }
+      }
+    },
+    "importRotaNeedFirstMonth": {
+      "comment": "importRota.needFirstMonth",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose the month scheduling starts in."
+          }
+        }
+      }
+    },
+    "importRotaNeedStaffing": {
+      "comment": "importRota.needStaffing",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Resolve the staffing warnings above first."
+          }
+        }
+      }
+    },
+    "importRotaNeedGrades": {
+      "comment": "importRota.needGrades",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Every included Slot and every person needs a Grade first."
+          }
+        }
+      }
+    },
+    "importRotaNeedMonth": {
+      "comment": "importRota.needMonth",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Every month already exists and none is ticked for replacement."
+          }
+        }
+      }
     }
   },
   "version": "1.0"

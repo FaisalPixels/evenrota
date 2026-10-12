@@ -32,6 +32,9 @@
   --color-sidebar-muted: #8fb1a9;
   --color-sidebar-accent: #6fdcc8;
   --color-sidebar-warn: #f2b85a;
+  --color-mark-tile: #0a6c5d;
+  --color-mark-ring: #ffffff;
+  --color-mark-centre: #8fe3d1;
   --color-backdrop: rgb(8 16 14 / 0.45);
   --color-print-paper: #ffffff;
   --color-print-ink: #000000;
@@ -99,6 +102,9 @@
     --color-sidebar-muted: #7f9a94;
     --color-sidebar-accent: #3cc7ae;
     --color-sidebar-warn: #f0b44f;
+    --color-mark-tile: #052520;
+    --color-mark-ring: #ffffff;
+    --color-mark-centre: #3cc7ae;
 
     --shadow-card: 0 1px 2px rgb(0 0 0 / 0.4);
     --shadow-raised: 0 16px 40px -12px rgb(0 0 0 / 0.7), 0 2px 6px rgb(0 0 0 / 0.4);

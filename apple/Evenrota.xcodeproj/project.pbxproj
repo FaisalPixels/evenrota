@@ -278,6 +278,11 @@
 				"$(PROJECT_DIR)/.build-out/core/host.html",
 				"$(PROJECT_DIR)/.build-out/core/core.js",
 				"$(PROJECT_DIR)/.build-out/core/highs.wasm",
+				"$(PROJECT_DIR)/.build-out/core/pdf.worker.min.mjs",
+				"$(PROJECT_DIR)/.build-out/core/pdf-fonts/FoxitSans.pfb",
+				"$(PROJECT_DIR)/.build-out/core/pdf-fonts/FoxitSansBold.pfb",
+				"$(PROJECT_DIR)/.build-out/core/pdf-fonts/FoxitSansBoldItalic.pfb",
+				"$(PROJECT_DIR)/.build-out/core/pdf-fonts/FoxitSansItalic.pfb",
 			);
 			name = "Copy the engine core";
 			outputFileListPaths = (
@@ -286,10 +291,15 @@
 				"$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/core/host.html",
 				"$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/core/core.js",
 				"$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/core/highs.wasm",
+				"$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/core/pdf.worker.min.mjs",
+				"$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/core/pdf-fonts/FoxitSans.pfb",
+				"$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/core/pdf-fonts/FoxitSansBold.pfb",
+				"$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/core/pdf-fonts/FoxitSansBoldItalic.pfb",
+				"$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/core/pdf-fonts/FoxitSansItalic.pfb",
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
-			shellScript = "# The engine core is a build product of apple/scripts/build-core.sh\n# (never committed). Copy it into the app bundle as core/.\nset -eu\nSRC=\"${PROJECT_DIR}/.build-out/core\"\nDEST=\"${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}/core\"\nfor f in host.html core.js highs.wasm; do\n  if [ ! -f \"$SRC/$f\" ]; then\n    echo \"error: $SRC/$f is missing. Run apple/scripts/build-core.sh first.\"\n    exit 1\n  fi\ndone\nmkdir -p \"$DEST\"\nfor f in host.html core.js highs.wasm; do\n  cp \"$SRC/$f\" \"$DEST/$f\"\ndone\n";
+			shellScript = "# The engine core is a build product of apple/scripts/build-core.sh\n# (never committed). Copy it into the app bundle as core/.\nset -eu\nSRC=\"${PROJECT_DIR}/.build-out/core\"\nDEST=\"${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}/core\"\nFILES=\"host.html core.js highs.wasm pdf.worker.min.mjs pdf-fonts/FoxitSans.pfb pdf-fonts/FoxitSansBold.pfb pdf-fonts/FoxitSansBoldItalic.pfb pdf-fonts/FoxitSansItalic.pfb\"\nfor f in $FILES; do\n  if [ ! -f \"$SRC/$f\" ]; then\n    echo \"error: $SRC/$f is missing. Run apple/scripts/build-core.sh first.\"\n    exit 1\n  fi\ndone\nmkdir -p \"$DEST/pdf-fonts\"\nfor f in $FILES; do\n  cp \"$SRC/$f\" \"$DEST/$f\"\ndone\n";
 		};
 /* End PBXShellScriptBuildPhase section */
 

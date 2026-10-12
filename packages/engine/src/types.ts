@@ -23,7 +23,11 @@ export interface Unit {
 
 export type ClinicPart = 'am' | 'pm';
 
-/** A consultant's weekly OR Days and OPD Sessions, plus one-off changes. */
+/**
+ * A consultant's weekly OR Days and OPD Sessions, plus one-off changes. A
+ * pattern says only when each session happens; how long it lasts is one
+ * department-wide number per session kind (`Department.sessionHours`).
+ */
 export interface SessionPattern {
   orWeekdays?: Weekday[];
   /** Extra OR Days outside the weekly pattern. */
@@ -56,6 +60,13 @@ export interface Doctor {
   /** First and last dates the doctor is in this department (rotators). */
   activeFrom?: ISODate;
   activeTo?: ISODate;
+  /**
+   * Contracted fraction of full-time (FTE), e.g. 0.6 for a 60% post.
+   * Absent means 1 (full-time). Full-time itself is not a number here: it is
+   * the department's session lengths and Slot hours, so the two can never
+   * disagree. The fraction scales the doctor's fair share, never demand.
+   */
+  contractedFraction?: number;
   /**
    * Consultants: their own OR Days and OPD Sessions.
    * Residents: extra sessions on top of those inherited through their Attachment.
@@ -93,9 +104,31 @@ export interface NightFloatSettings {
   releasedFromDayWork?: boolean;
 }
 
+/** One Slot's calendar-anchored on/off template; lines tile the whole cycle. */
+export interface CycleSettings {
+  anchorDate: ISODate;
+  onDays: number;
+  offDays: number;
+  phases?: CyclePhase[];
+  /** Only total fairness changes; weekends and Holidays remain per Call. */
+  fairnessUnit?: 'calls' | 'blocks';
+}
+
+export interface CyclePhase { doctorId: Id; line: number; }
+
 export interface Slot {
+  /** Exact accounting class, never a coverage or rest rule. */
+  burdenClass?: string;
+  /** The looser effective gap governs each counting pair. */
+  callGapMinDays?: number;
+  /** Narrows night runs confined to this Slot. */
+  maxConsecutiveNights?: number;
+  /** Required distinct doctors per running date; absence means one everywhere. */
+  count?: { weekday: number; weekend?: number; holiday?: number };
   id: Id;
   name: string;
+  /** Department-defined identity only: trimmed 1-4 letters/digits, never duty semantics. */
+  code?: string;
   /** Grades allowed to fill the Slot, in order of preference. Later ones are fallbacks. */
   gradeIds: Id[];
   hours: {
@@ -111,12 +144,20 @@ export interface Slot {
   weekendBlock?: boolean;
   /** Fill this Slot in Blocks of consecutive nights. */
   nightFloat?: NightFloatSettings;
+  /** Independent repeating template, mutually exclusive with Night Float. */
+  cycle?: CycleSettings;
   /**
    * Whether a Call in this Slot counts toward the Call Gap, the maximum Calls
    * and weekends per month, and fairness totals. Default true, except Night
    * Float Slots, which default to false.
    */
   countsAsCall?: boolean;
+  /** Absent or unknown presence reads as in-house. */
+  presence?: 'inHouse' | 'home';
+  /** Identity only; absence means primary. */
+  tier?: 'primary' | 'backup' | 'escalation';
+  /** Optional primary Slot named by a backup or escalation Slot. */
+  primarySlotId?: Id;
 }
 
 export interface AcademicDay {
@@ -139,10 +180,26 @@ export interface Holiday {
   to: ISODate;
 }
 
+/**
+ * How long each kind of day-work session lasts, in hours, for the whole
+ * department: one OR-day length, one OPD-morning length and so on. Absent
+ * (or an absent single key) means that session contributes 0 duty hours —
+ * never a hidden default. Hours accrue only on dates the doctor actually
+ * works the session: not on Leave, an approved day off or a Holiday.
+ */
+export interface SessionHours {
+  orDay?: number;
+  opdAm?: number;
+  opdPm?: number;
+  academicDay?: number;
+}
+
 export interface Department {
   id: Id;
   name: string;
   weekendDays: Weekday[];
+  /** Inclusive end-clock threshold; absent disables late-finish counting. */
+  lateFinishAfter?: string;
   /** 1–12: the month the Training Year starts. */
   trainingYearStartMonth: number;
   grades: Grade[];
@@ -152,6 +209,7 @@ export interface Department {
   slots: Slot[];
   academicDay?: AcademicDay;
   holidays: Holiday[];
+  sessionHours?: SessionHours;
   rules: RuleSettings;
 }
 
@@ -175,6 +233,14 @@ export interface RuleSetting {
 }
 
 export interface RuleSettings {
+  maxConsecutiveNights: RuleSetting & { max: number; restHoursAfter?: number; homeFactor?: number };
+  maxConsecutiveLongShifts: RuleSetting & { max: number; longShiftHours: number; restHoursAfter?: number; homeFactor?: number };
+  maxConsecutiveDays: RuleSetting & { max: number; restHoursAfter?: number; homeFactor?: number };
+  noQuickReturn: RuleSetting & { hours: number; homeFactor?: number };
+  postCallOff: RuleSetting;
+  rollingHours: RuleSetting & { max: number; windowHours: number; homeFactor?: number };
+  dayOffPer7: RuleSetting & { mode: 'each-7' | 'average-28' };
+  maxShiftLength: RuleSetting;
   /** On call, or Post-call, on the doctor's OR Day. */
   orDay: RuleSetting & { gradeIds?: Id[] };
   /** On call during the Academic Day session (or, Family Medicine style, on the day or the day before). */
@@ -189,11 +255,14 @@ export interface RuleSettings {
     byTrainingLevel?: Record<string, number>;
   };
   maxWeekendsPerMonth: RuleSetting & { default?: number; byGrade?: Record<Id, number> };
-  minRest: RuleSetting & { hours: number };
+  minRest: RuleSetting & { hours: number; homeFactor?: number };
   /** Checked against Slot hours when setting up; one shift may not exceed it. */
   maxContinuousHours: { hours: number; source?: string };
   nightFloatBlock: RuleSetting;
   nightFloatRest: RuleSetting;
+  cycleBlock: RuleSetting;
+  cycleRest: RuleSetting;
+  cycleRhythm: RuleSetting;
   /** Post-call into an OPD Session. */
   clinicPostCall: RuleSetting & { parts: ClinicPart[]; gradeIds?: Id[] };
   fairness: {
@@ -203,13 +272,19 @@ export interface RuleSettings {
     total: number;
     weekend: number;
     holiday: number;
+    night?: number;
+    lateFinish?: number;
+    home?: number;
+    backup?: number;
+    burdenWeights?: Record<string, number>;
+    weekendUnit?: 'episodes' | 'days' | 'hours';
   };
   balance: RuleSetting;
   preferences: RuleSetting;
   weekendBlock: RuleSetting;
   fallbackGrade: RuleSetting;
   holidayEquity: RuleSetting;
-  weeklyHours: RuleSetting & { maxAverage: number; windowDays: number };
+  weeklyHours: RuleSetting & { maxAverage: number; windowDays: number; homeFactor?: number };
   /** Prefer Calls at least this many days apart, beyond the Call Gap. */
   spacing: RuleSetting & { preferredGapDays: number };
 }
@@ -233,10 +308,16 @@ export interface DayOffRequest {
 export type Preference =
   | { doctorId: Id; kind: 'want-date'; date: ISODate; weight?: number }
   | { doctorId: Id; kind: 'avoid-date'; date: ISODate; weight?: number }
-  | { doctorId: Id; kind: 'avoid-weekday'; weekday: Weekday; weight?: number };
+  | { doctorId: Id; kind: 'avoid-weekday'; weekday: Weekday; weight?: number }
+  /** Month-wide: shortage once if no Call in this Slot. */
+  | { doctorId: Id; kind: 'want-slot'; slotId: Id; weight?: number }
+  /** Month-wide: prices every Call in this Slot. */
+  | { doctorId: Id; kind: 'avoid-slot'; slotId: Id; weight?: number };
 
 /** One person covering one Slot on one date. */
 export interface Call {
+  /** Actual work recorded during availability, data only in plan 220. */
+  callBackHours?: number;
   date: ISODate;
   slotId: Id;
   doctorId: Id;
@@ -244,6 +325,11 @@ export interface Call {
 
 /** Year-to-date totals brought in when a department starts partway through the year. */
 export interface OpeningTotals {
+  night?: number;
+  lateFinish?: number;
+  home?: number;
+  backup?: number;
+  byBurden?: Record<string, number>;
   doctorId: Id;
   total: number;
   weekend: number;
@@ -323,6 +409,9 @@ export type RuleId =
   | 'minRest'
   | 'nightFloatBlock'
   | 'nightFloatRest'
+  | 'cycleBlock'
+  | 'cycleRest'
+  | 'cycleRhythm'
   | 'clinicPostCall'
   | 'preferences'
   | 'weekendBlock'
@@ -330,7 +419,15 @@ export type RuleId =
   | 'balance'
   | 'holidayEquity'
   | 'weeklyHours'
-  | 'spacing';
+  | 'spacing'
+  | 'maxConsecutiveNights'
+  | 'maxConsecutiveLongShifts'
+  | 'maxConsecutiveDays'
+  | 'noQuickReturn'
+  | 'postCallOff'
+  | 'rollingHours'
+  | 'dayOffPer7'
+  | 'maxShiftLength';
 
 export interface CandidateNote {
   doctorId: Id;
@@ -354,6 +451,12 @@ export interface RuleBreak {
 }
 
 export interface EmptySlot {
+  /** Present only for effective staffing counts above one. */
+  required?: number;
+  assigned?: number;
+  missing?: number;
+  /** Extra shortage caused by a what-would-it-take suggestion. */
+  additionalMissing?: number;
   date: ISODate;
   slotId: Id;
   message: string;
@@ -361,6 +464,23 @@ export interface EmptySlot {
 }
 
 export interface FairnessRow {
+  /** New accounting columns are absent on legacy/default rows. */
+  night?: number;
+  lateFinish?: number;
+  home?: number;
+  backup?: number;
+  priorNight?: number;
+  priorLateFinish?: number;
+  priorHome?: number;
+  priorBackup?: number;
+  targetNight?: number;
+  targetLateFinish?: number;
+  targetHome?: number;
+  targetBackup?: number;
+  byBurden?: Record<string, number>;
+  priorByBurden?: Record<string, number>;
+  targetByBurden?: Record<string, number>;
+  eligibleExposure?: Record<string, number>;
   doctorId: Id;
   doctorName: string;
   gradeId: Id;
@@ -378,6 +498,14 @@ export interface FairnessRow {
   targetTotal: number;
   bySlot: Record<Id, number>;
   availableDays: number;
+  /**
+   * This month's duty hours: Call hours of counting Calls plus accrued
+   * session hours. Present only once the department configures session
+   * lengths; a row without them is a legacy row.
+   */
+  hours?: number;
+  /** The doctor's fair share of the group's duty hours, one decimal like `targetTotal`. */
+  targetHours?: number;
 }
 
 export interface StageReport {

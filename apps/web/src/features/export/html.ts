@@ -28,7 +28,7 @@ function byDoctor(model: HtmlExportModel): DoctorSchedule[] {
   const byName = new Map<string, DoctorSchedule>();
   for (const row of model.rows) {
     model.slotNames.forEach((slotName, slotIndex) => {
-      for (const name of row.cells[slotIndex]!.split(' / ').filter(Boolean)) {
+      for (const name of row.cellNames?.[slotIndex] ?? (row.cells[slotIndex] ? [row.cells[slotIndex]!] : [])) {
         let doctor = byName.get(name);
         if (!doctor) {
           doctor = { name, entries: [] };
@@ -78,6 +78,7 @@ tbody th { position: sticky; inset-inline-start: 0; background: canvas; }
 thead th:first-child { inset-inline-start: 0; z-index: 2; }
 .weekend { background: ${lightDark(HTML_PAGE_COLOURS.weekend)}; }
 .holiday { background: ${lightDark(HTML_PAGE_COLOURS.holiday)}; }
+.n { white-space: normal; overflow-wrap: anywhere; }
 mark { background: ${lightDark(HTML_PAGE_COLOURS.mark)}; }
 ul { margin-block: 0.25rem; }
 li { margin-block: 0.1rem; }
@@ -101,11 +102,9 @@ ${revision}
 ${model.rows
   .map(
     (row) => `<tr data-names="${e(row.cells.join(' / '))}"${row.holiday ? ` data-holiday="${e(row.holiday)}"` : ''} class="${row.weekend ? 'weekend' : ''}${row.holiday ? ' holiday' : ''}"><th>${e(row.dateLabel)}</th><td>${e(row.day)}${row.holiday ? ` — ${e(row.holiday)}` : ''}</td>${row.cells
-      .map((cell) => `<td>${cell
-        .split(' / ')
-        .filter(Boolean)
+      .map((cell, index) => `<td>${(row.cellNames?.[index] ?? (cell ? [cell] : []))
         .map((name) => `<span class="n">${e(name)}</span>`)
-        .join(' / ') || '&nbsp;'}</td>`)
+        .join(row.cellNames ? '<br>' : ' / ') || '&nbsp;'}</td>`)
       .join('')}</tr>`,
   )
   .join('\n')}

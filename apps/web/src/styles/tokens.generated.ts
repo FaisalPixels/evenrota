@@ -31,3 +31,16 @@ export const IDENTITY: Readonly<Record<'badge' | 'avatar' | 'chip' | 'dot', { re
   chip: { l: 0.64, c: 0.13, text: null },
   dot: { l: 0.62, c: 0.13, text: null },
 };
+
+/**
+ * The brand mark's colours (components/Logo.tsx): the tile, the seven-day
+ * ring and the "today" centre, light and dark. The app draws the
+ * scheme-following logo with the fill-mark-* classes; onDark (the sidebar)
+ * pins the dark values, which the scheme-swapping custom properties cannot
+ * express.
+ */
+export const MARK_COLOURS: Readonly<Record<'tile' | 'ring' | 'centre', { readonly light: string; readonly dark: string }>> = {
+  tile: { light: '#0a6c5d', dark: '#052520' },
+  ring: { light: '#ffffff', dark: '#ffffff' },
+  centre: { light: '#8fe3d1', dark: '#3cc7ae' },
+};

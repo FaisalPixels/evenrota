@@ -334,6 +334,56 @@ describe('applyRotaImport', () => {
     expect(again.department.slots.map((slot) => slot.name)).toEqual(applied.department.slots.map((slot) => slot.name));
   });
 
+  it('matches Units by unitNameKey: spacing, case and digit form fold, digits stay (plan 207 R2)', () => {
+    const unitsOnly = (names: string[]): ImportPlan => ({
+      slots: [],
+      people: [],
+      units: names.map((name) => ({ name, attachments: [] })),
+      months: [],
+      firstMonth: '2026-05',
+    });
+    const record = newDepartmentRecord('Apply Test', 'saudi-scfhs');
+
+    // Two months whose spellings differ by a double space make one Unit.
+    const spaced = applyRotaImport(record, unitsOnly(['Unit  Old', 'Unit Old']));
+    expect(spaced.department.units.map((unit) => unit.name)).toEqual(['Unit  Old']);
+
+    // The two Arabic digit families fold together; a different digit stays separate.
+    const arabic = applyRotaImport(record, unitsOnly(['وحدة ١', 'وحدة ۱', 'وحدة ٢']));
+    expect(arabic.department.units.map((unit) => unit.name)).toEqual(['وحدة ١', 'وحدة ٢']);
+
+    // Digits are kept: "Unit 1" and "Unit 2" stay two Units.
+    const numbered = applyRotaImport(record, unitsOnly(['Unit 1', 'Unit 2']));
+    expect(numbered.department.units.map((unit) => unit.name)).toEqual(['Unit 1', 'Unit 2']);
+
+    // An existing "Unit Old" is matched by an imported "UNIT  old": nothing is added.
+    const withOld = { ...record, department: { ...record.department, units: [{ id: 'unit-old', name: 'Unit Old' }] } };
+    const matched = applyRotaImport(withOld, unitsOnly(['UNIT  old']));
+    expect(matched.department.units).toEqual([{ id: 'unit-old', name: 'Unit Old' }]);
+  });
+
+  it('applies a JSON round-tripped plan exactly like the live one (the core bridge serialises plans)', () => {
+    const record = newDepartmentRecord('Apply Test', 'saudi-scfhs');
+    const live = applyRotaImport(record, plan());
+    // Same ids and clock, so only the serialisation can move the bytes.
+    let n = 0;
+    const deps = { newId: () => `id-${(n += 1)}`, now: () => '2026-05-01T12:00:00.000Z' };
+    const warnings: string[] = [];
+    const serialised = applyRotaImport(record, JSON.parse(JSON.stringify(plan())), warnings, deps);
+    n = 0;
+    const directWarnings: string[] = [];
+    const direct = applyRotaImport(record, plan(), directWarnings, deps);
+    expect(serialised).toEqual(direct);
+    expect(warnings).toEqual(directWarnings);
+    expect(live.months['2026-04']!.draft).toHaveLength(direct.months['2026-04']!.draft.length);
+  });
+
+  it('rejects a month column mapped to a Slot the plan does not include', () => {
+    const record = newDepartmentRecord('Apply Test', 'saudi-scfhs');
+    const broken = plan({ slots: [] });
+    expect(() => applyRotaImport(record, broken)).toThrow("which is not one of the plan's Slots");
+  });
+
   it('applies signatures on their own, without an export heading', () => {
     const record = newDepartmentRecord('Apply Test', 'saudi-scfhs');
     const signatures = [{ name: 'Signer One', title: 'Chairman' }];

@@ -91,7 +91,13 @@ export async function buildWorkbook(model: ExportModel): Promise<Workbook> {
     dateCell.numFmt = 'd-mmm-yy';
     sheet.getCell(sheetRow, 2).value = row.holiday ? `${row.day} — ${row.holiday}` : row.day;
     row.cells.forEach((name, slotIndex) => {
-      sheet.getCell(sheetRow, slotIndex + 3).value = name;
+      const names = row.cellNames?.[slotIndex];
+      const cell = sheet.getCell(sheetRow, slotIndex + 3);
+      cell.value = names && names.length > 1 ? names.join('\n') : name;
+      if (names && names.length > 1) {
+        cell.alignment = { ...cell.alignment, wrapText: true, vertical: 'middle' };
+        sheet.getRow(sheetRow).height = Math.max(sheet.getRow(sheetRow).height ?? 0, 18 * names.reduce((n, name) => n + Math.max(1, Math.ceil(name.length / 24)), 0));
+      }
     });
     for (let col = 1; col <= mainColumns; col++) {
       const cell = sheet.getCell(sheetRow, col);

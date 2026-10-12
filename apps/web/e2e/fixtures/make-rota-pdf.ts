@@ -8,7 +8,7 @@ import { PDFDocument, StandardFonts, rgb } from 'pdf-lib';
  * last day has its names drawn 4.2 pt below the date — the real file's
  * geometry that date-anchored rows exist for. Never real names or numbers.
  */
-export async function makeRotaPdf(): Promise<Uint8Array<ArrayBuffer>> {
+export async function makeRotaPdf(opts?: { continuation?: boolean }): Promise<Uint8Array<ArrayBuffer>> {
   const doc = await PDFDocument.create();
   const page = doc.addPage([842, 595]);
   const font = await doc.embedFont(StandardFonts.Helvetica);
@@ -94,6 +94,33 @@ export async function makeRotaPdf(): Promise<Uint8Array<ArrayBuffer>> {
   text('Dr. Gamma', 751.8, 560, 7.2);
   left('Head of Surgery', 11.5, 569, 7.2);
   text('Executive Director', 709.55, 569, 7.2);
+
+  if (opts?.continuation) {
+    // A second page WITHOUT its own Date/Day header: days 6–10 continue
+    // the first page's table in its columns, exercising itemsToGrid's
+    // previous-page layout. Same people where months overlap, so the review
+    // links them across files.
+    const next = doc.addPage([842, 595]);
+    const at = (value: string, centre: number, y: number): void => {
+      next.drawText(value, { x: centre - font.widthOfTextAtSize(value, 6.6) / 2, y: 595 - y, size: 6.6, font, color: rgb(0, 0, 0) });
+    };
+    const consultants = ['Dahban', 'Qabbas', 'Dahban', 'Qabbas', 'Dahban'];
+    const assistants = ['Dddd', 'Eeee', 'Ffff', 'Gggg', 'Hhhh'];
+    const seniors = ['Hatal', 'Hatal', 'Hatal', 'Hatal', 'Hatal'];
+    const ward = ['Fawwaz', 'Zumar', 'Fawwaz', 'Zumar', 'Fawwaz'];
+    const er = ['Nabil', 'Nabil', 'Nabil', 'Nabil', 'Nabil'];
+    const days = ['Saturday', 'Sunday', 'Monday', 'Tuesday', 'Wednesday'];
+    for (let day = 6; day <= 10; day++) {
+      const y = 84.6 + (day - 6) * 13;
+      at(`${day}-Jun-26`, MAIN[0]!, y);
+      at(days[day - 6]!, MAIN[1]!, y);
+      at(consultants[day - 6]!, MAIN[2]!, y + 0.1);
+      at(assistants[day - 6]!, MAIN[3]!, y + 0.1);
+      at(seniors[day - 6]!, MAIN[4]!, y + 0.1);
+      at(ward[day - 6]!, MAIN[5]!, y + 0.1);
+      at(er[day - 6]!, MAIN[6]!, y + 0.1);
+    }
+  }
 
   return new Uint8Array(await doc.save());
 }

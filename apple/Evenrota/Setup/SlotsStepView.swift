@@ -232,6 +232,7 @@ struct SlotRow: View {
             // The reading arrives from the core just after the row; nothing
             // is shown before it, so a half reading never stands as the value.
             if let hoursText { line(String(localized: .setupSlotCallHours), hoursText) }
+            line(String(localized: .setupSlotStaffing), staffingText)
             line(String(localized: .setupSlotRunsOn), runsOn)
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: Tokens.Spacing.base * 3) { buttons }
@@ -244,6 +245,13 @@ struct SlotRow: View {
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("setup.slot.\(slot.id)")
         .task(id: hoursKey) { await loadReadings() }
+    }
+
+    private var staffingText: String {
+        var text = String(slot.count?.weekday ?? 1)
+        if let weekend = slot.count?.weekend { text += "; " + String(localized: .setupSlotCountWeekend) + " " + String(weekend) }
+        if let holiday = slot.count?.holiday { text += "; " + String(localized: .setupSlotCountHoliday) + " " + String(holiday) }
+        return text
     }
 
     private var badges: [String] {
@@ -321,6 +329,7 @@ struct SlotFormSheet: View {
     @State private var nameError: String?
     @State private var gradeError = false
     @State private var hoursError = (weekday: false, weekend: false, holiday: false)
+    @State private var countsError = (weekday: false, weekend: false, holiday: false)
     @State private var timesError = (weekday: false, weekend: false, holiday: false)
     @State private var saving = false
     @State private var seeded = false
@@ -348,6 +357,7 @@ struct SlotFormSheet: View {
                             .onChange(of: fields.name) { nameError = nil }
                         gradesSection
                     }
+                    SetupCard { staffingSection }
                     SetupCard { hoursSection }
                     SetupCard { runsSection }
                     SetupCard { balanceSection }
@@ -407,6 +417,7 @@ struct SlotFormSheet: View {
             f.restDaysBefore = "0"
             f.restDaysAfter = "2"
         }
+        f.seedStaffing(editing?.count)
         fields = f
     }
 
@@ -463,6 +474,40 @@ struct SlotFormSheet: View {
             .disabled(gradeIdToAdd.isEmpty)
             .accessibilityIdentifier("setup.slot.grades.addButton")
         }
+    }
+
+    private func countText(_ keyPath: WritableKeyPath<SlotFormFields, String?>) -> Binding<String> {
+        Binding(get: { fields[keyPath: keyPath] ?? "" }, set: { fields[keyPath: keyPath] = $0 })
+    }
+    private func countToggle(_ keyPath: WritableKeyPath<SlotFormFields, Bool?>) -> Binding<Bool> {
+        Binding(get: { fields[keyPath: keyPath] ?? false }, set: { fields[keyPath: keyPath] = $0 })
+    }
+    @ViewBuilder private var staffingSection: some View {
+        SetupHeading(Text(.setupSlotStaffing))
+        SetupFormField(label: String(localized: .setupSlotCountWeekday), text: countText(\.weekdayCount), identifier: "setup.slot.count.weekday", shortTitle: String(localized: .setupSlotCountNumber), error: countsError.weekday ? String(localized: .setupSlotCountInvalid) : nil, accessibilityLabel: String(localized: .setupSlotCountWeekday))
+        Toggle(isOn: countToggle(\.weekendCountDifferent)) {
+            Text(.setupSlotCountWeekendDifferent)
+                .font(.system(Tokens.TextStyle.base))
+                .foregroundStyle(Color("Text"))
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .tint(Color("Accent"))
+        .accessibilityIdentifier("setup.slot.count.weekendDifferent")
+        if fields.weekendCountDifferent == true {
+            SetupFormField(label: String(localized: .setupSlotCountWeekend), text: countText(\.weekendCount), identifier: "setup.slot.count.weekend", shortTitle: String(localized: .setupSlotCountNumber), error: countsError.weekend ? String(localized: .setupSlotCountInvalid) : nil, accessibilityLabel: String(localized: .setupSlotCountWeekend))
+        }
+        Toggle(isOn: countToggle(\.holidayCountDifferent)) {
+            Text(.setupSlotCountHolidayDifferent)
+                .font(.system(Tokens.TextStyle.base))
+                .foregroundStyle(Color("Text"))
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .tint(Color("Accent"))
+        .accessibilityIdentifier("setup.slot.count.holidayDifferent")
+        if fields.holidayCountDifferent == true {
+            SetupFormField(label: String(localized: .setupSlotCountHoliday), text: countText(\.holidayCount), identifier: "setup.slot.count.holiday", shortTitle: String(localized: .setupSlotCountNumber), error: countsError.holiday ? String(localized: .setupSlotCountInvalid) : nil, accessibilityLabel: String(localized: .setupSlotCountHoliday))
+        }
+        SetupHint(Text(.setupSlotCountHint))
     }
 
     private func gradeName(_ id: String) -> String { dept.grade(id)?.name ?? id }
@@ -586,6 +631,7 @@ struct SlotFormSheet: View {
             case .nameTaken: nameError = String(localized: .setupSlotNameTaken)
             case .gradesRequired: gradeError = true
             case .hours(let bad): hoursError = (bad.weekday, bad.weekend, bad.holiday)
+            case .counts(let bad): countsError = (bad.weekday, bad.weekend, bad.holiday)
             case .times(let bad): timesError = (bad.weekday, bad.weekend, bad.holiday)
             case nil: if applied { dismiss() }
             }

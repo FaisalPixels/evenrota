@@ -226,11 +226,49 @@ export function binaryPolicy(path: string, buffer: Buffer, recordedChecksums: Re
  * paths (the first seen), so a vendored font's bytes may arrive under any
  * of its copies' paths. A history blob is skipped only when its bytes match
  * a recorded vendored-font, brand-icon or HiGHS WebAssembly checksum
- * exactly; anything else binary is flagged.
+ * exactly — or, for PNGs only (plan 202b round 2), when its sha256 appears
+ * in ANY committed version of the icon checksum records: a superseded
+ * generated icon, whose record was rewritten with its replacement.
+ * Anything else binary is flagged.
  */
-export function historyBinaryPolicy(buffer: Buffer, recordedChecksums: RecordedChecksums): 'skip' | 'flag' {
+export function historyBinaryPolicy(buffer: Buffer, recordedChecksums: RecordedChecksums, historicIconChecksums: ReadonlySet<string> = new Set()): 'skip' | 'flag' {
   const hash = createHash('sha256').update(buffer).digest('hex');
+  if (isPng(buffer) && historicIconChecksums.has(hash)) return 'skip';
   return [...recordedChecksums.fonts.values(), ...recordedChecksums.icons.values(), ...recordedChecksums.wasm.values()].includes(hash) ? 'skip' : 'flag';
+}
+
+/** The PNG signature: the only blobs the historical icon records can vouch for. */
+const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+
+export function isPng(buffer: Buffer): boolean {
+  return buffer.subarray(0, 8).equals(PNG_SIGNATURE);
+}
+
+/**
+ * Every sha256 any committed version of the icon checksum records
+ * (ICON_CHECKSUM_FILES) ever carried, collected over every ref, stash and
+ * reflog entry — the same reach the --history scan reads. A generated icon's
+ * bytes change when the mark changes, and the CHECKSUMS.txt beside them is
+ * rewritten in the same commit, so the superseded blob's hash survives only
+ * in those older versions (plan 202b round 2). Font and HiGHS WebAssembly
+ * records are deliberately not collected: their bytes must never change, so
+ * the current records stay their only voucher.
+ */
+export function recordedIconChecksumHistory(root: string): Set<string> {
+  const hashes = new Set<string>();
+  const log = spawnSync('git', ['log', '--all', '--reflog', '--format=%H', '--', ...ICON_CHECKSUM_FILES], { cwd: root, encoding: 'utf8', maxBuffer: 1 << 26 });
+  if (log.status !== 0) return hashes; // no commits yet: nothing was ever recorded
+  for (const commit of log.stdout.split('\n').filter(Boolean)) {
+    for (const record of ICON_CHECKSUM_FILES) {
+      const shown = spawnSync('git', ['show', `${commit}:${record}`], { cwd: root, encoding: 'utf8', maxBuffer: 1 << 26 });
+      if (shown.status !== 0) continue; // that version of the tree had no record there
+      for (const line of shown.stdout.split('\n')) {
+        const match = /^([0-9a-f]{64})\s\s(.+)$/.exec(line.trimEnd());
+        if (match) hashes.add(match[1]!);
+      }
+    }
+  }
+  return hashes;
 }
 
 /**
@@ -383,6 +421,7 @@ async function scanObjects(
   if (batch.status !== 0) throw new Error('git cat-file --batch failed');
   const out = batch.stdout as Buffer;
   const checksums = recordedFontChecksums(root);
+  const historicIconChecksums = recordedIconChecksumHistory(root);
   const stats: ObjectScanStats = { blobs: 0, commits: 0 };
   let pos = 0;
   while (pos < out.length) {
@@ -400,7 +439,7 @@ async function scanObjects(
       const path = pathOf.get(id) || '<history>';
       if (!isBinary(path, body)) {
         scanText(body.toString('utf8'), path, dictionary, counter);
-      } else if (historyBinaryPolicy(body, checksums) === 'flag') {
+      } else if (historyBinaryPolicy(body, checksums, historicIconChecksums) === 'flag') {
         scanText(await binaryText(body), path, dictionary, counter);
         if (!flagged.includes(path)) flagged.push(path);
       }

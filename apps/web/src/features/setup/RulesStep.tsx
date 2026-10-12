@@ -1,6 +1,6 @@
 import { Fragment, useId, useState } from 'react';
 import type { Grade, Id, RuleSettings, Strength } from '@rota/engine';
-import { RULES } from '@rota/engine';
+import { RULES, ruleSetting } from '@rota/engine';
 import { t } from '../../i18n';
 import { Badge, Button, Card, Dialog, Table } from '../../ui';
 import { useDepartmentEditor } from './useDepartment';
@@ -8,12 +8,15 @@ import { Checkbox } from './WeekdayPicker';
 import { gradeSelection, patchRule, presetFor, resetRulesToPreset, setClinicPostCallPart, setRuleGradeLimit, setTrainingLevelLimit } from './ops';
 import { webOpDeps } from './opDeps';
 
-/** The 17 configurable engine rules (every non-structural RULES id). */
+/** The 28 configurable engine rules (every non-structural RULES id). */
 type ConfigurableId =
+  | 'maxConsecutiveNights' | 'maxConsecutiveLongShifts' | 'maxConsecutiveDays'
+  | 'noQuickReturn' | 'postCallOff' | 'rollingHours' | 'dayOffPer7' | 'maxShiftLength'
   | 'orDay' | 'academicDay' | 'academicPostCall' | 'clinicPostCall'
   | 'callGap' | 'minRest' | 'spacing' | 'weeklyHours'
   | 'maxCallsPerMonth' | 'maxWeekendsPerMonth'
   | 'nightFloatBlock' | 'nightFloatRest' | 'weekendBlock'
+  | 'cycleBlock' | 'cycleRest' | 'cycleRhythm'
   | 'balance' | 'preferences' | 'fallbackGrade' | 'holidayEquity';
 
 /** Every row: the configurable rules plus fairness and maxContinuousHours, which have no RULES entry. */
@@ -21,29 +24,44 @@ type RowId = ConfigurableId | 'fairness' | 'maxContinuousHours';
 
 type GroupLabelKey =
   | 'setup.rules.group.protected' | 'setup.rules.group.rest' | 'setup.rules.group.limits'
-  | 'setup.rules.group.blocks' | 'setup.rules.group.fairness';
+  | 'setup.rules.group.runs' | 'setup.rules.group.blocks' | 'setup.rules.group.fairness';
 
 /** The plan's grouping. The maintenance test in RulesStep.test.tsx fails when the engine gains a rule missing here. */
 const GROUPS: { labelKey: GroupLabelKey; rows: RowId[] }[] = [
   { labelKey: 'setup.rules.group.protected', rows: ['orDay', 'academicDay', 'academicPostCall', 'clinicPostCall'] },
-  { labelKey: 'setup.rules.group.rest', rows: ['callGap', 'minRest', 'maxContinuousHours', 'spacing', 'weeklyHours'] },
+  { labelKey: 'setup.rules.group.rest', rows: ['callGap', 'minRest', 'maxContinuousHours', 'spacing', 'weeklyHours', 'noQuickReturn', 'postCallOff'] },
+  { labelKey: 'setup.rules.group.runs', rows: ['maxConsecutiveNights', 'maxConsecutiveLongShifts', 'maxConsecutiveDays', 'rollingHours', 'dayOffPer7', 'maxShiftLength'] },
   { labelKey: 'setup.rules.group.limits', rows: ['maxCallsPerMonth', 'maxWeekendsPerMonth'] },
-  { labelKey: 'setup.rules.group.blocks', rows: ['nightFloatBlock', 'nightFloatRest', 'weekendBlock'] },
+  { labelKey: 'setup.rules.group.blocks', rows: ['nightFloatBlock', 'nightFloatRest', 'cycleBlock', 'cycleRest', 'cycleRhythm', 'weekendBlock'] },
   { labelKey: 'setup.rules.group.fairness', rows: ['fairness', 'balance', 'preferences', 'fallbackGrade', 'holidayEquity'] },
 ];
 
 const STRENGTHS: Strength[] = ['hard', 'strict', 'soft', 'off'];
 const TRAINING_LEVEL_KEYS = ['1', '2', '3', '4', '5'];
 
+const SHIFT_RULE_TEXT = {
+  maxConsecutiveNights: { title: 'rules.maxConsecutiveNights.title', description: 'rules.maxConsecutiveNights.description' },
+  maxConsecutiveLongShifts: { title: 'rules.maxConsecutiveLongShifts.title', description: 'rules.maxConsecutiveLongShifts.description' },
+  maxConsecutiveDays: { title: 'rules.maxConsecutiveDays.title', description: 'rules.maxConsecutiveDays.description' },
+  noQuickReturn: { title: 'rules.noQuickReturn.title', description: 'rules.noQuickReturn.description' },
+  postCallOff: { title: 'rules.postCallOff.title', description: 'rules.postCallOff.description' },
+  rollingHours: { title: 'rules.rollingHours.title', description: 'rules.rollingHours.description' },
+  dayOffPer7: { title: 'rules.dayOffPer7.title', description: 'rules.dayOffPer7.description' },
+  maxShiftLength: { title: 'rules.maxShiftLength.title', description: 'rules.maxShiftLength.description' },
+  leave: { title: 'rules.leave.title', description: 'rules.leave.description' },
+} as const;
+
 function ruleTitle(id: RowId): string {
   if (id === 'fairness') return t('rules.fairness.title');
   if (id === 'maxContinuousHours') return t('rules.maxContinuousHours.title');
+  if (id in SHIFT_RULE_TEXT) return t(SHIFT_RULE_TEXT[id as keyof typeof SHIFT_RULE_TEXT].title);
   return RULES[id].title;
 }
 
 function ruleDescription(id: RowId): string {
   if (id === 'fairness') return t('rules.fairness.description');
   if (id === 'maxContinuousHours') return t('rules.maxContinuousHours.description');
+  if (id in SHIFT_RULE_TEXT) return t(SHIFT_RULE_TEXT[id as keyof typeof SHIFT_RULE_TEXT].description);
   return RULES[id].description;
 }
 
@@ -63,6 +81,9 @@ function NumberInput({
   hint,
   value,
   min = 0,
+  max,
+  placeholder,
+  step,
   optional = false,
   onChange,
 }: {
@@ -70,6 +91,9 @@ function NumberInput({
   hint?: string;
   value: number | undefined;
   min?: number;
+  max?: number;
+  placeholder?: string;
+  step?: number | 'any';
   /** An empty field commits undefined (the limit is removed), not a draft error. */
   optional?: boolean;
   onChange(n: number | undefined): void;
@@ -92,6 +116,10 @@ function NumberInput({
         id={inputId}
         type="number"
         min={min}
+        max={max}
+        placeholder={placeholder}
+        aria-describedby={hint ? `${inputId}-hint` : undefined}
+        step={step}
         value={draft}
         onChange={(e) => {
           const raw = e.target.value;
@@ -107,11 +135,11 @@ function NumberInput({
         }}
         onBlur={() => {
           const parsed = Number(draft);
-          if (!optional && (draft === '' || !Number.isFinite(parsed))) setDraft(storedText);
+          if ((!optional && draft === '') || (draft !== '' && (!Number.isFinite(parsed) || parsed < min || (max !== undefined && parsed > max) || (typeof step === 'number' && parsed % step !== 0)))) setDraft(storedText);
         }}
         className="w-28 rounded-md border border-surface-2 bg-surface px-3 py-2 text-sm text-text"
       />
-      {hint && <span className="text-xs text-muted">{hint}</span>}
+      {hint && <span id={`${inputId}-hint`} className="text-xs text-muted">{hint}</span>}
     </div>
   );
 }
@@ -149,7 +177,18 @@ export function RulesStep() {
   const [resetOpen, setResetOpen] = useState(false);
 
   if (!record || !dept) return null;
-  const rules = dept.rules;
+  // A read-only view. Old documents remain sparse until patchRule edits one key.
+  const rules = {
+    ...dept.rules,
+    maxConsecutiveNights: ruleSetting(dept.rules, 'maxConsecutiveNights'),
+    maxConsecutiveLongShifts: ruleSetting(dept.rules, 'maxConsecutiveLongShifts'),
+    maxConsecutiveDays: ruleSetting(dept.rules, 'maxConsecutiveDays'),
+    noQuickReturn: ruleSetting(dept.rules, 'noQuickReturn'),
+    postCallOff: ruleSetting(dept.rules, 'postCallOff'),
+    rollingHours: ruleSetting(dept.rules, 'rollingHours'),
+    dayOffPer7: ruleSetting(dept.rules, 'dayOffPer7'),
+    maxShiftLength: ruleSetting(dept.rules, 'maxShiftLength'),
+  };
   const preset = presetFor(record.presetId);
   const showCallout = record.presetId === 'saudi-scfhs' && rules.academicPostCall.strength === 'strict';
 
@@ -175,8 +214,54 @@ export function RulesStep() {
     setResetOpen(false);
   }
 
+  function factorInput(id: RowId) {
+    switch (id) {
+      case 'minRest': case 'noQuickReturn': case 'maxConsecutiveNights': case 'rollingHours': case 'weeklyHours':
+        return <NumberInput
+          label={t('setup.rules.homeFactor.label')}
+          hint={t(id === 'rollingHours' || id === 'weeklyHours' ? 'setup.rules.homeFactor.hoursHint' : 'setup.rules.homeFactor.restHint')}
+          value={rules[id].homeFactor}
+          min={0} max={1} step="any" optional placeholder="1"
+          onChange={n => {
+            if (n === undefined || (Number.isFinite(n) && n >= 0 && n <= 1)) patch(id, { homeFactor: n === 1 ? undefined : n });
+          }}
+        />;
+      default: return null;
+    }
+  }
+
   function params(id: RowId) {
     switch (id) {
+      case 'maxConsecutiveNights':
+        return <div className="flex flex-wrap gap-3">
+          <NumberInput label={t('setup.rules.nights.max')} value={rules.maxConsecutiveNights.max} min={1} step={1} onChange={n => { if (n !== undefined && Number.isInteger(n) && n >= 1) patch('maxConsecutiveNights', { max: n }); }} />
+          <NumberInput label={t('setup.rules.nights.rest')} hint={t('setup.rules.nights.restHint')} value={rules.maxConsecutiveNights.restHoursAfter} min={1} optional onChange={n => { if (n === undefined || n > 0) patch('maxConsecutiveNights', { restHoursAfter: n }); }} />
+        </div>;
+      case 'maxConsecutiveLongShifts':
+        return <div className="flex flex-wrap gap-3">
+          <NumberInput label={t('setup.rules.long.max')} value={rules.maxConsecutiveLongShifts.max} min={1} step={1} onChange={n => { if (n !== undefined && Number.isInteger(n) && n >= 1) patch('maxConsecutiveLongShifts', { max: n }); }} />
+          <NumberInput label={t('setup.rules.long.threshold')} hint={t('setup.rules.long.hint')} value={rules.maxConsecutiveLongShifts.longShiftHours} min={1} onChange={n => { if (n !== undefined && n > 0) patch('maxConsecutiveLongShifts', { longShiftHours: n }); }} />
+        </div>;
+      case 'maxConsecutiveDays':
+        return <NumberInput label={t('setup.rules.days.max')} value={rules.maxConsecutiveDays.max} min={1} step={1} onChange={n => { if (n !== undefined && Number.isInteger(n) && n >= 1) patch('maxConsecutiveDays', { max: n }); }} />;
+      case 'noQuickReturn':
+        return <NumberInput label={t('setup.rules.quick.hours')} value={rules.noQuickReturn.hours} min={1} onChange={n => { if (n !== undefined && n > 0) patch('noQuickReturn', { hours: n }); }} />;
+      case 'rollingHours':
+        return <div className="flex flex-wrap gap-3">
+          <NumberInput label={t('setup.rules.rolling.max')} value={rules.rollingHours.max} min={1} onChange={n => { if (n !== undefined && n > 0) patch('rollingHours', { max: n }); }} />
+          <NumberInput label={t('setup.rules.rolling.window')} hint={t('setup.rules.rolling.hint')} value={rules.rollingHours.windowHours} min={24} step={24} onChange={n => { if (n !== undefined && n >= 24 && n % 24 === 0) patch('rollingHours', { windowHours: n }); }} />
+        </div>;
+      case 'dayOffPer7':
+        return <label className="flex flex-col gap-1 text-start">
+          <span className="text-sm font-medium text-text">{t('setup.rules.off.mode')}</span>
+          <select aria-label={t('setup.rules.off.mode')} value={rules.dayOffPer7.mode} onChange={e => patch('dayOffPer7', { mode: e.target.value as 'each-7' | 'average-28' })} className="rounded-md border border-surface-2 bg-surface px-3 py-2 text-sm text-text">
+            <option value="each-7">{t('setup.rules.off.each7')}</option>
+            <option value="average-28">{t('setup.rules.off.average28')}</option>
+          </select>
+          <span className="text-xs text-muted">{t('setup.rules.off.hint')}</span>
+        </label>;
+      case 'maxShiftLength':
+        return <p className="text-xs text-muted">{t('setup.rules.shiftLength.hint')}</p>;
       case 'callGap':
         return (
           <NumberInput
@@ -394,7 +479,7 @@ export function RulesStep() {
                             <label className="flex flex-col gap-1 text-start">
                               <span className="text-sm font-medium text-text">{t('setup.rules.strength')}</span>
                               <select
-                                aria-label={`${ruleTitle(id)} — ${t('setup.rules.strength')}`}
+                                aria-label={`${ruleTitle(id)} ${id in SHIFT_RULE_TEXT ? '-' : '—'} ${t('setup.rules.strength')}`}
                                 value={general.strength}
                                 onChange={(e) => onStrengthChange(e.target.value)}
                                 className="rounded-md border border-surface-2 bg-surface px-3 py-2 text-sm text-text"
@@ -425,6 +510,7 @@ export function RulesStep() {
                           </div>
                         )}
                         {params(id)}
+                        {factorInput(id)}
                       </td>
                     </tr>
                   );

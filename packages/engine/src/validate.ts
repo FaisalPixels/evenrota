@@ -5,10 +5,14 @@
  * this on every run.
  */
 import { addDays, diffDays, formatDate, formatShortDate, type ISODate } from './dates';
+import { callBackHoursProblem } from './check';
 import { MonthContext } from './context';
-import { callCosts, pairCosts, pairWindowDays, strengthOf, wantedDates, weightOf } from './evaluate';
+import { sessionHoursBetween } from './dutyHours';
+import { callCosts, runRecoveryCost, pairCosts, pairWindowDays, strengthOf, wantedDates, wantedSlots, preferenceSlotName, weightOf } from './evaluate';
 import { candidatesFor, emptySlotMessage, weekendsWorked } from './explain';
 import { fairnessPlan, fairnessRows } from './fairness';
+import { dutyWindows, windowCosts, RECOVERY_RULES } from './runs';
+import { callsForSlotDate, staffingCountProblem } from './staffing';
 import type { Call, CandidateNote, EmptySlot, Id, RuleBreak, RuleId, Slot, ValidateInput, ValidationResult } from './types';
 
 export interface EvaluateOptions {
@@ -21,7 +25,18 @@ export interface EvaluateOptions {
 }
 
 export function validateRota(input: ValidateInput): ValidationResult {
-  return evaluateMonth(new MonthContext(input), input.calls);
+  for (const slot of input.department.slots) {
+    const problem = staffingCountProblem(slot.count);
+    if (problem) throw new Error(`${slot.name}: ${problem}.`);
+  }
+  const ctx = new MonthContext(input);
+  for (const call of [...input.calls, ...ctx.history]) {
+    if (call.callBackHours === undefined) continue;
+    const slot = ctx.slotById.get(call.slotId);
+    const problem = callBackHoursProblem(call.callBackHours, slot ? ctx.shift(slot, call.date).hours : undefined);
+    if (problem) throw new Error(problem);
+  }
+  return evaluateMonth(ctx, input.calls);
 }
 
 /** Who else could take this Slot on this date, and what stops each of them — for any cell, filled or not. */
@@ -64,7 +79,15 @@ export function evaluateMonth(ctx: MonthContext, calls: Call[], options: Evaluat
     }
   }
   for (const group of groupBy(month, (c) => `${c.slotId}|${c.date}`).values()) {
-    if (group.length > 1) {
+    const first = group[0]!;
+    const slot = ctx.slotById.get(first.slotId);
+    const required = slot ? ctx.staffingCount(slot, first.date) : 1;
+    const distinct = new Set(group.map(c => c.doctorId));
+    if (required > 1) {
+      if (distinct.size < group.length) add('doubleBooked', 1, `${ctx.slotName(first.slotId)} on ${formatDate(first.date)} repeats a doctor Call`, group);
+      const assigned = new Set(group.filter(c => ctx.doctorById.has(c.doctorId)).map(c => c.doctorId)).size;
+      if (assigned > required) add('doubleBooked', 1, `${ctx.slotName(first.slotId)} on ${formatDate(first.date)} has ${assigned} doctors (required ${required})`, group);
+    } else if (group.length > 1) {
       add('doubleBooked', 1, `${ctx.slotName(group[0]!.slotId)} on ${formatDate(group[0]!.date)} has ${group.length} doctors`, group);
     }
   }
@@ -98,6 +121,16 @@ export function evaluateMonth(ctx: MonthContext, calls: Call[], options: Evaluat
     }
   }
 
+  // One shortage for an unmet month-wide Slot request, including unavailable doctors.
+  for (const doctor of ctx.doctors) {
+    for (const want of wantedSlots(ctx, doctor.id)) {
+      if (known.some(c => c.doctorId === doctor.id && c.slotId === want.slotId)) continue;
+      const slot = ctx.slotById.get(want.slotId);
+      const b = add('preferences', want.units, `${doctor.name} asked to be on call as ${slot ? preferenceSlotName(slot) : want.slotId} this month`, [], doctor.id);
+      if (b) b.slotIds = [want.slotId];
+    }
+  }
+
   // Pairs of Calls by the same doctor.
   const window = pairWindowDays(ctx);
   const history = ctx.recentHistory.filter((c) => ctx.doctorById.has(c.doctorId) && ctx.slotById.has(c.slotId));
@@ -111,6 +144,10 @@ export function evaluateMonth(ctx: MonthContext, calls: Call[], options: Evaluat
         if (days > window) break;
         if (days === 0 || (!ctx.inMonth(a.date) && !ctx.inMonth(b.date))) continue;
         for (const cost of pairCosts(ctx, a, b)) add(cost.ruleId, cost.units, cost.message, [a, b], doctorId);
+        for (const id of RECOVERY_RULES) {
+          const recovery = runRecoveryCost(ctx, a, b, own, id);
+          if (recovery) add(recovery.ruleId, recovery.units, recovery.message, [a, b], doctorId);
+        }
       }
     }
   }
@@ -154,6 +191,13 @@ export function evaluateMonth(ctx: MonthContext, calls: Call[], options: Evaluat
         nightFloatRest(ctx, slot, block, holderOf, all, add);
       }
     }
+    if (slot.cycle) {
+      for (const segment of ctx.cycleSegments(slot)) {
+        const knownDates = segment.dates.filter(date => ctx.inMonth(date) || holderOf(slot, date).length > 0);
+        blockConsistency(ctx, slot, knownDates, 'cycleBlock', holderOf, add);
+      }
+      cycleRules(ctx, slot, all, add);
+    }
     if (slot.weekendBlock) {
       for (const run of ctx.weekendRuns()) {
         blockConsistency(ctx, slot, run.filter((d) => ctx.slotRuns(slot, d)), 'weekendBlock', holderOf, add);
@@ -162,15 +206,20 @@ export function evaluateMonth(ctx: MonthContext, calls: Call[], options: Evaluat
   }
 
   weeklyHours(ctx, all, add);
+  runsAndWindows(ctx, all, add);
 
   // Empty Slots.
   const empty: EmptySlot[] = [];
   for (const date of ctx.dates) {
     if (options.emptyScope && !options.emptyScope.has(date)) continue;
     for (const slot of ctx.slots) {
-      if (!ctx.slotRuns(slot, date) || month.some((c) => c.date === date && c.slotId === slot.id)) continue;
+      if (!ctx.slotRuns(slot, date)) continue;
+      const required = ctx.staffingCount(slot, date);
+      const assigned = new Set(callsForSlotDate(month, date, slot.id).filter(c => ctx.doctorById.has(c.doctorId)).map(c => c.doctorId)).size;
+      if (required === 1 ? month.some(c => c.date === date && c.slotId === slot.id) : assigned >= required) continue;
       const candidates = explain ? candidatesFor(ctx, month, date, slot.id) : [];
-      empty.push({ date, slotId: slot.id, candidates, message: emptySlotMessage(ctx, date, slot.id, candidates, options.generated) });
+      const shortage = required > 1 ? { required, assigned, missing: required - assigned } : undefined;
+      empty.push({ date, slotId: slot.id, candidates, message: emptySlotMessage(ctx, date, slot.id, candidates, options.generated, shortage), ...shortage });
     }
   }
 
@@ -222,11 +271,40 @@ function blockConsistency(
   const parts = [...byDoctor].map(
     ([id, cs]) => `${ctx.doctorName(id)} ${cs.map((c) => formatShortDate(c.date)).join(', ')}`,
   );
-  const label = ruleId === 'nightFloatBlock' ? 'Night Float Block' : 'Weekend Block';
+  const label = ruleId === 'cycleBlock' ? 'Cycle Block' : ruleId === 'nightFloatBlock' ? 'Night Float Block' : 'Weekend Block';
   const range = `${formatShortDate(dates[0]!)}–${formatShortDate(dates[dates.length - 1]!)}`;
   const holes = dates.filter((d) => ctx.inMonth(d) && holderOf(slot, d).length === 0).map(formatShortDate);
-  const gap = holes.length ? `; nobody on ${holes.join(', ')}` : '';
+  const partial = dates.filter(d => ctx.inMonth(d) && ctx.staffingCount(slot, d) > 1 && holderOf(slot, d).length > 0 && new Set(holderOf(slot, d).map(c => c.doctorId)).size < ctx.staffingCount(slot, d));
+  const gap = (holes.length ? `; nobody on ${holes.join(', ')}` : '') + (partial.length ? `; understaffed on ${partial.map(formatShortDate).join(', ')}` : '');
   add(ruleId, units, `${slot.name} ${label} ${range} is split: ${parts.join('; ') || 'nobody'}${gap}`, involved, undefined);
+}
+
+function cycleRules(ctx: MonthContext, slot: Slot, all: Call[], add: Add): void {
+  const cycle = slot.cycle!;
+  const segments = ctx.cycleSegments(slot);
+  const holders = segments.map(segment => groupBy(all.filter(c => c.slotId === slot.id && segment.dates.includes(c.date)), c => c.doctorId));
+  for (let i = 0; i < segments.length; i++) {
+    const segment = segments[i]!;
+    for (const [doctorId, calls] of holders[i]!) {
+      for (let day = 1; day <= cycle.offDays; day++) {
+        const date = addDays(segment.end, day);
+        if (!ctx.inMonth(date)) continue;
+        const other = all.find(c => c.doctorId === doctorId && c.date === date);
+        if (other) add('cycleRest', 1, `${ctx.doctorName(doctorId)} has ${ctx.slotName(other.slotId)} on ${date}, an off day after ${slot.name} cycle line ${segment.line + 1} (${segment.start} to ${segment.end})`, [calls.at(-1)!, other], doctorId);
+      }
+    }
+    if (!segment.dates.some(date => ctx.inMonth(date))) continue;
+    const previous = segments.findIndex(s => s.line === segment.line && s.repetition === segment.repetition - 1);
+    if (previous < 0) continue;
+    const before = holders[previous]!;
+    if (!segments[previous]!.dates.some(date => ctx.inMonth(date)) && !before.size) continue;
+    for (const id of new Set([...before.keys(), ...holders[i]!.keys()])) {
+      if (before.has(id) === holders[i]!.has(id)) continue;
+      const dates = [...(before.get(id) ?? []), ...(holders[i]!.get(id) ?? [])];
+      const b = add('cycleRhythm', 1, `${ctx.doctorName(id)} changes holders on ${slot.name} cycle line ${segment.line + 1} between ${segments[previous]!.start} to ${segments[previous]!.end} and ${segment.start} to ${segment.end}`, dates, id);
+      if (b) b.dates = unique([...b.dates, segments[previous]!.start, segment.start]);
+    }
+  }
 }
 
 function nightFloatRest(
@@ -271,7 +349,7 @@ function weeklyHours(ctx: MonthContext, all: Call[], add: Add): void {
     for (const end of ctx.dates) {
       const start = addDays(end, -(rule.windowDays - 1));
       const inWindow = own.filter((c) => c.date >= start && c.date <= end);
-      const hours = sum(inWindow.map((c) => ctx.shift(ctx.slotById.get(c.slotId)!, c.date).hours));
+      const hours = sum(inWindow.map((c) => ctx.callHours(ctx.slotById.get(c.slotId)!, c.date, rule))) + sessionHoursBetween(ctx, doctorId, start, end);
       if (hours > limit + 1e-9) {
         units += hours - limit;
         if (hours > worst.hours) worst = { hours, end };
@@ -287,6 +365,14 @@ function weeklyHours(ctx: MonthContext, all: Call[], add: Add): void {
         doctorId,
       );
     }
+  }
+}
+
+function runsAndWindows(ctx: MonthContext, all: Call[], add: Add): void {
+  const windows = dutyWindows(ctx);
+  if (!windows.length) return;
+  for (const [doctorId, own] of groupBy(all, c => c.doctorId)) {
+    for (const cost of windowCosts(ctx, own, windows)) add(cost.ruleId, cost.units, cost.message, cost.calls, doctorId);
   }
 }
 

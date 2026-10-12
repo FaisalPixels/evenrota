@@ -31,7 +31,10 @@ nonisolated enum XLSXWriter {
             var rows = ""
             for (r, row) in sheet.rows.enumerated() {
                 rows += #"<row r="\#(r + 1)">"#
-                for (c, cell) in row.enumerated() where !cell.isEmpty {
+                // Preserve explicit blanks, as ExcelJS.addRows does. Omitting
+                // them changes the sheet width when its widest row ends
+                // with blanks, so the shared reader returns a narrower grid.
+                for (c, cell) in row.enumerated() {
                     rows += #"<c r="\#(column(c))\#(r + 1)" t="s"><v>\#(shared(cell))</v></c>"#
                 }
                 rows += "</row>"

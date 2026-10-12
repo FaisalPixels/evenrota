@@ -5,10 +5,12 @@
  * "Naji broke the Call Gap because Masarra was on leave and Fayez was
  * operating".
  */
-import { formatDate, type ISODate } from './dates';
+import { addDays, formatDate, type ISODate } from './dates';
 import type { MonthContext } from './context';
-import { callCosts, pairCosts, pairWindowDays, strengthOf } from './evaluate';
+import { callCosts, runRecoveryCost, pairCosts, pairWindowDays, strengthOf, wantedSlots, preferenceSlotName } from './evaluate';
+import { dutyWindows, windowCosts, RECOVERY_RULES } from './runs';
 import { weekendsOf } from './fairness';
+import { callsForSlotDate } from './staffing';
 import type { Call, CandidateNote, Doctor, Id } from './types';
 
 const ORDER: Record<CandidateNote['status'], number> = { free: 0, 'would-break': 1, busy: 2, blocked: 3 };
@@ -24,10 +26,11 @@ export function candidatesFor(
   if (!slot) return [];
   const window = pairWindowDays(ctx);
   const notes: CandidateNote[] = [];
-  const holder = calls.find((c) => c.date === date && c.slotId === slotId)?.doctorId;
+  const cell = callsForSlotDate(calls, date, slotId);
+  const holders = new Set((ctx.staffingCount(slot, date) > 1 ? cell : cell.slice(0, 1)).map(c => c.doctorId));
 
   for (const doctor of ctx.doctors) {
-    if (doctor.id === exclude || doctor.id === holder) continue;
+    if (doctor.id === exclude || holders.has(doctor.id)) continue;
     const hard = ctx.hardReasons(doctor, date, slot).filter((r) => r.ruleId !== 'slotNotRunning');
     if (ctx.gradeRank(doctor, slot) < 0) continue; // Not a candidate at all; listing every Grade is noise.
     if (hard.length) {
@@ -53,10 +56,63 @@ export function candidatesFor(
       const days = ctx.daysSince(other.date, date);
       if (Math.abs(days) > window || days === 0) continue;
       const [a, b] = days > 0 ? [other, candidate] : [candidate, other];
-      for (const c of pairCosts(ctx, a, b)) {
+      const recovery = RECOVERY_RULES.flatMap(id => {
+        const cost = runRecoveryCost(ctx, a, b, [...own, candidate], id);
+        return cost ? [cost] : [];
+      });
+      for (const c of [...pairCosts(ctx, a, b), ...recovery]) {
         const s = strengthOf(ctx, c.ruleId);
         if (s === 'hard') blocked = true;
         if (s === 'hard' || s === 'strict') reasons.push(shorten(c.message, doctor));
+      }
+    }
+    // Cycle edges span a complete template, beyond ordinary pair-rule reach.
+    for (const cycleSlot of ctx.slots) {
+      if (!cycleSlot.cycle) continue;
+      const rest = strengthOf(ctx, 'cycleRest');
+      if (rest !== 'strict' && rest !== 'hard') continue;
+      for (const segment of ctx.cycleSegments(cycleSlot)) {
+        const held = own.some(c => c.slotId === cycleSlot.id && segment.dates.includes(c.date));
+        const candidateHolds = candidate.slotId === cycleSlot.id && segment.dates.includes(candidate.date);
+        const offEnd = addDays(segment.end, cycleSlot.cycle.offDays);
+        const inOff = (d: ISODate): boolean => d > segment.end && d <= offEnd;
+        const clash = held && inOff(date) ? candidate : candidateHolds ? own.find(c => inOff(c.date)) : undefined;
+        if (!clash) continue;
+        if (rest === 'hard') blocked = true;
+        reasons.push(`Cycle rest: line ${segment.line + 1} (${segment.start} to ${segment.end}) requires no Call on ${clash.date}`);
+      }
+    }
+    if (slot.cycle) {
+      const segments = ctx.cycleSegments(slot);
+      const segment = segments.find(s => s.dates.includes(date));
+      if (segment) {
+        const membershipReason = (id: 'cycleBlock' | 'cycleRhythm', conflicts: boolean): void => {
+          const strength = strengthOf(ctx, id);
+          if (!conflicts || (strength !== 'strict' && strength !== 'hard')) return;
+          if (strength === 'hard') blocked = true;
+          reasons.push(`${id === 'cycleBlock' ? 'Cycle Block' : 'Cycle rhythm'}: changing holders on line ${segment.line + 1} (${segment.start} to ${segment.end})`);
+        };
+        const adjacent = [segment.dates[segment.dates.indexOf(date) - 1], segment.dates[segment.dates.indexOf(date) + 1]].filter((d): d is ISODate => d !== undefined);
+        membershipReason('cycleBlock', adjacent.some(d => {
+          const holders = [...ctx.recentHistory, ...calls].filter(c => c.slotId === slotId && c.date === d);
+          return holders.length > 0 && !holders.some(c => c.doctorId === doctor.id);
+        }));
+        const held = own.some(c => c.slotId === slotId && segment.dates.includes(c.date));
+        membershipReason('cycleRhythm', !held && segments.some(s => {
+          if (s.line !== segment.line || Math.abs(s.repetition - segment.repetition) !== 1) return false;
+          const holders = [...ctx.recentHistory, ...calls].filter(c => c.slotId === slotId && s.dates.includes(c.date));
+          return holders.length > 0 && !holders.some(c => c.doctorId === doctor.id);
+        }));
+      }
+    }
+    const windows = dutyWindows(ctx);
+    if (windows.length) {
+      const before = new Map(windowCosts(ctx, own, windows).map(c => [c.key, c.units]));
+      for (const cost of windowCosts(ctx, [...own, candidate], windows)) {
+        const s = strengthOf(ctx, cost.ruleId);
+        if (cost.units <= (before.get(cost.key) ?? 0)) continue;
+        if (s === 'hard') blocked = true;
+        if (s === 'hard' || s === 'strict') reasons.push(shorten(cost.message, doctor));
       }
     }
     if (ctx.countsAsCall(slot) && ctx.inMonth(date)) {
@@ -78,7 +134,9 @@ export function candidatesFor(
         }
       }
     }
-    notes.push(note(doctor, blocked ? 'blocked' : reasons.length ? 'would-break' : 'free', reasons));
+    const status = blocked ? 'blocked' : reasons.length ? 'would-break' : 'free';
+    if (wantedSlots(ctx, doctor.id).some(w => w.slotId === slot.id) && !calls.some(c => c.doctorId === doctor.id && c.slotId === slot.id && ctx.inMonth(c.date))) reasons.push(`requested ${preferenceSlotName(slot)} this month`);
+    notes.push(note(doctor, status, reasons));
   }
   return notes.sort((a, b) => ORDER[a.status] - ORDER[b.status] || a.doctorName.localeCompare(b.doctorName));
 }
@@ -99,7 +157,12 @@ export function emptySlotMessage(
   slotId: Id,
   notes: CandidateNote[],
   generated = false,
+  shortage?: { required: number; assigned: number; missing: number },
 ): string {
+  if (shortage) {
+    const head = `${ctx.slotName(slotId)} on ${formatDate(date)} has ${shortage.assigned} of ${shortage.required} doctors; ${shortage.missing} more ${shortage.missing === 1 ? 'is' : 'are'} required.`;
+    return notes.length ? `${head} ${summarise(notes)}.` : head;
+  }
   const head = `${ctx.slotName(slotId)} on ${formatDate(date)} is empty`;
   if (!notes.length) return `${head}: no doctor of an allowed Grade exists.`;
   if (notes.every((n) => n.status === 'blocked')) {

@@ -131,7 +131,7 @@ final class DocumentSession {
     }
 
     /// The document before anything has been saved (the web's emptyState()).
-    static let emptyState = Data(#"{"schemaVersion":2,"departments":[],"activeDepartmentId":null,"lastBackupAt":null}"#.utf8)
+    static let emptyState = Data(#"{"schemaVersion":3,"departments":[],"activeDepartmentId":null,"lastBackupAt":null}"#.utf8)
 
     // MARK: Changes
 

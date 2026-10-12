@@ -36,6 +36,15 @@ export function asciiDigits(text: string): string {
   return text.replace(/[\u0660-\u0669\u06F0-\u06F9]/g, (digit) => String(digit.charCodeAt(0) & 0x0f));
 }
 
+/**
+ * A Unit name's identity in both imports (DECISIONS §46, plan 207 R2):
+ * spacing, case and digit form ignored; letters, digits and punctuation
+ * kept, so "Unit 1" and "Unit 2" stay two Units.
+ */
+export function unitNameKey(name: string): string {
+  return asciiDigits(name).trim().replace(/\s+/g, ' ').toLowerCase();
+}
+
 /** Keeps a leading + and the digits. A missing leading zero is not guessed. */
 export function normalisePhone(raw: string): string {
   const digits = asciiDigits(String(raw).trim()).replace(/[^\d+]/g, '');

@@ -4,6 +4,7 @@
  */
 import type { ISODate, MonthKey } from '@rota/engine';
 import { fromDayNumber, monthOf, toDayNumber } from '@rota/engine';
+import { cellTokens, type CellNameMode } from './cellNames';
 import { t } from '../../i18n';
 import { asciiDigits, cleanName, isMarkerCell, looksLikeName, nameKey, normalisePhone } from '../names';
 
@@ -34,6 +35,7 @@ export interface ParsedRota {
    * spilled. Its rows are excluded from `rows`.
    */
   extraMonth?: { month: MonthKey; rows: { date: ISODate; names: (string | null)[] }[] };
+  nameModes?: CellNameMode[];
   slotColumns: SlotColumn[];
   rows: { date: ISODate; names: (string | null)[] }[];
   contacts: { name: string; phone?: string; section?: GradeHint }[];
@@ -541,6 +543,7 @@ export function parseRotaGrid(
   grid: string[][],
   extraLines: { top: string[]; bottom: string[] } = { top: [], bottom: [] },
   grades?: readonly UnitsGrade[],
+  nameModes?: CellNameMode[],
 ): ParsedRota {
   const warnings: string[] = [];
   const { row: headerRow, dateCol } = findHeader(grid);
@@ -590,7 +593,7 @@ export function parseRotaGrid(
         if (cell !== '' && !mainTableEnded && !(unitsHeader && rowIndex >= unitsHeader.row) && !looksLikeDateCell(cell)) unreadableDates.push(cell);
         return;
       }
-      const names = slotColumns.map((slot) => {
+      const names = slotColumns.map((slot, position) => {
         const value = (row[slot.col] ?? '').trim();
         if (!value) return null;
         // A marker ("OFF", "-", "لا يوجد") is read as empty and counted,
@@ -599,6 +602,12 @@ export function parseRotaGrid(
           markerCells += 1;
           if (!markerTokens.has(value.toLowerCase())) markerTokens.set(value.toLowerCase(), value);
           return null;
+        }
+        if (nameModes?.[position] === 'list') {
+          for (const token of cellTokens(value, 'list').filter(isMarkerCell)) {
+            markerCells += 1;
+            if (!markerTokens.has(token.toLowerCase())) markerTokens.set(token.toLowerCase(), token);
+          }
         }
         slot.empty = false;
         return value;
@@ -680,5 +689,5 @@ export function parseRotaGrid(
     finalWarnings.push(t('importRota.warning.invalidDate', { cells: invalidCells.length > 5 ? `${shown}, …` : shown }));
   }
 
-  return { month, extraMonth, slotColumns, rows, contacts, units, header, signatures, warnings: finalWarnings };
+  return { month, extraMonth, ...(nameModes ? { nameModes } : {}), slotColumns, rows, contacts, units, header, signatures, warnings: finalWarnings };
 }
