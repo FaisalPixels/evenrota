@@ -354,9 +354,12 @@ final class SetupUITests: XCTestCase {
         XCTAssertTrue(picker.waitForExistence(timeout: 5), "the \(pickerId) picker")
         var option = app.buttons[label].firstMatch
         for _ in 0..<2 {
+            scrollClearForTap(picker, in: app)
             picker.tap()
             if option.waitForExistence(timeout: 5) { break }
             print("MENU-RETRY \(pickerId) for \(label): the menu did not open")
+            print("MENU-STATE enabled=\(picker.isEnabled) frame=\(picker.frame)")
+            attachScreen(app, "menu-missing-\(pickerId)")
             option = app.buttons[label].firstMatch
         }
         if !option.exists {
@@ -1023,6 +1026,11 @@ extension XCTestCase {
     /// navigation bar can report hittable while its tap never reaches it.
     @MainActor func tapVisible(_ element: XCUIElement, in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
         XCTAssertTrue(element.waitForExistence(timeout: 10), "\(element) exists", file: file, line: line)
+        scrollClearForTap(element, in: app)
+        element.tap()
+    }
+
+    @MainActor func scrollClearForTap(_ element: XCUIElement, in app: XCUIApplication) {
         let navigationFrames = app.navigationBars.allElementsBoundByIndex.map(\.frame)
         for _ in 0..<12 {
             let bar = app.tabBars.firstMatch
@@ -1032,7 +1040,6 @@ extension XCTestCase {
             let window = app.windows.firstMatch.frame
             if element.frame.minY < window.midY / 2 { app.swipeDown() } else { app.swipeUp() }
         }
-        element.tap()
     }
 
     @MainActor func usesTabBar(_ app: XCUIApplication) -> Bool {
