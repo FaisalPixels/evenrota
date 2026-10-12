@@ -303,9 +303,62 @@ function addBlockRules(ctx: MonthContext, lm: LinearModel, bySlotDate: Map<strin
         addNightFloatRest(ctx, lm, slot, block, bySlotDate, penalise);
       }
     }
+    if (slot.cycle) {
+      for (const segment of ctx.cycleSegments(slot)) consistency(slot, segment.dates, 'cycleBlock');
+      addCycleRules(ctx, lm, slot, bySlotDate, penalise);
+    }
     if (slot.weekendBlock) {
       for (const run of ctx.weekendRuns()) {
         consistency(slot, run.filter((d) => ctx.slotRuns(slot, d)), 'weekendBlock');
+      }
+    }
+  }
+}
+
+/** A segment holder is any doctor with a Call in it, including partial history.
+ * OR indicators preserve meaning when leave splits a segment or weekdays gap it. */
+function addCycleRules(ctx: MonthContext, lm: LinearModel, slot: Slot, bySlotDate: Map<string, XVar[]>, penalise: Penalise): void {
+  const rest = strengthOf(ctx, 'cycleRest');
+  const rhythm = strengthOf(ctx, 'cycleRhythm');
+  if (rest === 'off' && rhythm === 'off') return;
+  const cycle = slot.cycle!;
+  const segments = ctx.cycleSegments(slot);
+  const holders = segments.map(segment => {
+    const byDoctor = new Map<Id, XVar[]>();
+    for (const date of segment.dates) for (const x of bySlotDate.get(`${slot.id}|${date}`) ?? []) push(byDoctor, x.doctorId, x);
+    return new Map([...byDoctor].map(([id, xs]) => [id, xs.find(x => x.fixed)?.v ?? anyCallIndicator(lm, xs)]));
+  });
+  for (let i = 0; i < segments.length; i++) {
+    const segment = segments[i]!;
+    const held = holders[i]!;
+    if (rest !== 'off') for (const [doctorId, v] of held) {
+      for (let day = 1; day <= cycle.offDays; day++) {
+        const date = addDays(segment.end, day);
+        if (!ctx.inMonth(date)) continue;
+        const others = ctx.slots.flatMap(s => (bySlotDate.get(`${s.id}|${date}`) ?? []).filter(x => x.doctorId === doctorId));
+        if (!others.length) continue;
+        const slack = slackFor(lm, rest);
+        const terms: Term[] = [{ v, c: 1 }, ...others.map(x => ({ v: x.v, c: 1 }))];
+        if (slack !== null) terms.push({ v: slack, c: -1 });
+        if (lm.addRow(terms, '<=', 1) && slack !== null) penalise('cycleRest', slack, 1);
+      }
+    }
+    if (rhythm === 'off' || !segment.dates.some(date => ctx.inMonth(date))) continue;
+    const previous = segments.findIndex(s => s.line === segment.line && s.repetition === segment.repetition - 1);
+    if (previous < 0) continue;
+    const before = holders[previous]!;
+    // Missing history is unknown, never a statement that nobody held the line.
+    if (!segments[previous]!.dates.some(date => ctx.inMonth(date)) && !before.size) continue;
+    for (const id of new Set([...held.keys(), ...before.keys()])) {
+      const diff: Term[] = [];
+      if (before.has(id)) diff.push({ v: before.get(id)!, c: 1 });
+      if (held.has(id)) diff.push({ v: held.get(id)!, c: -1 });
+      if (rhythm === 'hard') lm.addRow(diff, '=', 0);
+      else {
+        const slack = lm.addVar('continuous', 0, 1);
+        lm.addRow([...diff, { v: slack, c: -1 }], '<=', 0);
+        lm.addRow([...diff.map(t => ({ v: t.v, c: -t.c })), { v: slack, c: -1 }], '<=', 0);
+        penalise('cycleRhythm', slack, 1);
       }
     }
   }

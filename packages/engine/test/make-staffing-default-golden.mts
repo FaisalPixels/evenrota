@@ -1,6 +1,8 @@
 /** BASE-only capture; --check never rewrites expected bytes. Invented/anonymised inputs only. */
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
+import { execFileSync } from 'node:child_process';
+import { setTimeout as delay } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { MonthContext } from '../src/context';
 import { pairCosts } from '../src/evaluate';
@@ -173,22 +175,55 @@ export async function staffingDefaultSnapshot(includeRulesOff = false, legacy = 
   }
   return snapshots;
 }
+/** Planner ruling L: every CLI and suite replay is gated independently. */
+async function frozenReplay(name: string, replay: () => Promise<void>): Promise<void> {
+  for (let attempt = 1; attempt <= 2; attempt++) {
+    let load = Infinity;
+    for (let poll = 0; poll <= 20; poll++) {
+      const uptime = execFileSync('uptime', { encoding: 'utf8' }).trim();
+      const match = uptime.match(/load averages?:\s*([\d.]+)/);
+      if (!match) throw new Error(`STOP: cannot read 1-minute load: ${uptime}`);
+      load = Number(match[1]);
+      console.log(`[ruling L] ${name} attempt ${attempt}: ${uptime}`);
+      if (load <= 20) break;
+      if (poll === 20) throw new Error(`STOP: ${name} load remained above 20 for 20 minutes`);
+      await delay(60_000);
+    }
+    const start = performance.now();
+    try {
+      await replay();
+      console.log(`[ruling L] ${name} PASS load=${load} attempt=${attempt} seconds=${((performance.now() - start) / 1000).toFixed(2)}`);
+      return;
+    } catch (error) {
+      console.log(`[ruling L] ${name} FAIL load=${load} attempt=${attempt}: ${String(error)}`);
+      if (attempt === 2 || !/non-optimal|time.limit/i.test(String(error))) throw error;
+    }
+  }
+}
 export async function checkCyclesDefaultGolden() {
+  await frozenReplay('cycles', async () => {
   const actual = JSON.stringify(await staffingDefaultSnapshot(false, false, false, false, true), null, 1) + '\n';
   if (actual !== readFileSync(cyclesGoldenPath, 'utf8')) throw new Error('STOP: frozen cycles-removed complete-result/validation/LP bytes differ');
+  });
 }
 export async function checkDutyDefaultGolden() {
+  await frozenReplay('duty', async () => {
   const actual = JSON.stringify(await staffingDefaultSnapshot(false, false, true), null, 1) + '\n';
   if (actual !== readFileSync(dutyGoldenPath, 'utf8')) throw new Error('STOP: frozen duty-hours complete-result/validation/LP bytes differ');
+  });
 }
 export async function checkRulesDefaultGolden() {
+  await frozenReplay('rules', async () => {
   const actual = JSON.stringify(await staffingDefaultSnapshot(true), null, 1) + '\n';
   if (actual !== readFileSync(rulesGoldenPath, 'utf8')) throw new Error('STOP: frozen rules-off complete-result/validation/LP bytes differ');
+  });
 }
 export async function checkStaffingDefaultGolden(legacy = false, codes = false) {
+  await frozenReplay(legacy ? 'legacy' : codes ? 'codes' : 'staffing', async () => {
   const actual = JSON.stringify(await staffingDefaultSnapshot(false, legacy, false, codes), null, 1) + '\n';
   const expected = readFileSync(goldenPath, 'utf8');
   if (actual !== expected) throw new Error('STOP: frozen count-1 complete-result/validation/LP bytes differ');
+  });
 }
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const rules = process.argv.includes('--rules');
