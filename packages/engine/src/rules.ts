@@ -232,3 +232,10 @@ export function ruleWeight(settings: RuleSettings, id: RuleId): number {
   const s = (settings as unknown as Record<string, { weight?: number } | undefined>)[id];
   return s?.weight ?? 0;
 }
+
+/** Older documents omit newly introduced rules. Reading never patches their stored settings. */
+export function ruleSetting<K extends keyof RuleSettings>(settings: RuleSettings, id: K): RuleSettings[K] {
+  return settings[id] ?? DEFAULT_SETTINGS[id];
+}
+
+const DEFAULT_SETTINGS = defaultRuleSettings();
