@@ -10,6 +10,7 @@ import { MonthContext, sessionHoursOf } from '../src/context';
 import { checkDepartment } from '../src/check';
 import { contractedFractionProblem, fteFactor, sessionHoursProblem } from '../src/dutyHours';
 import { validateRota } from '../src/validate';
+import { checkDutyDefaultGolden } from './make-staffing-default-golden.mjs';
 import type { Department, Doctor } from '../src/types';
 import { department, doctor, juniors, slot } from './helpers';
 
@@ -82,6 +83,10 @@ describe('sessionHoursOf', () => {
     const ctx = new MonthContext({ department: dept, month: '2026-04' });
     expect(sessionHoursOf(ctx, 'j1', MON)).toBe(0);
   });
+
+  it('preserves the frozen duty-hours complete results, validation and every stage LP byte', async () => {
+    await expect(checkDutyDefaultGolden()).resolves.toBeUndefined();
+  }, 240_000);
 });
 
 describe('FTE', () => {
