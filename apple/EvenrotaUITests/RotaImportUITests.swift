@@ -140,15 +140,21 @@ final class RotaImportUITests: XCTestCase {
             }
             return region.insetBy(dx: 0, dy: 44)
         }
-        for _ in 0..<12 {
+        for attempt in 0..<12 {
             let region = visibleRegion()
-            if picker.isHittable && region.contains(picker.frame) { break }
-            let down = picker.frame.midY < region.midY
-            // A short drag within this review's scroll view avoids jumping
-            // past the row or swiping the underlying Settings screen.
-            let start = scroll.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: down ? 0.45 : 0.75))
-            let end = scroll.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: down ? 0.70 : 0.50))
-            start.press(forDuration: 0.01, thenDragTo: end)
+            let frame = picker.frame
+            print("208-picker-placement attempt=\(attempt) picker=\(frame) visible=\(region)")
+            if picker.isHittable && region.contains(frame) { break }
+            // Start in the scroll gutter, clear of text fields and Menus.
+            // The previous center drag could be consumed by those controls.
+            // Measure each correction and release without a momentum fling;
+            // neither endpoint approaches the sheet's dismissal/navigation area.
+            let delta = max(-120, min(120, region.midY - frame.midY))
+            let origin = app.coordinate(withNormalizedOffset: .zero)
+            let x = region.maxX - 8
+            let start = origin.withOffset(CGVector(dx: x, dy: region.midY - delta / 2))
+            let end = origin.withOffset(CGVector(dx: x, dy: region.midY + delta / 2))
+            start.press(forDuration: 0.05, thenDragTo: end, withVelocity: 100, thenHoldForDuration: 0.2)
         }
         let clear = picker.isHittable && visibleRegion().contains(picker.frame)
         XCTAssertTrue(clear, "the \(id) picker is fully clear of the navigation bar")
