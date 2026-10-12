@@ -5,13 +5,14 @@ import Foundation
 import Vision
 
 nonisolated enum ScanVisionDiagnostics {
-    static let version = "208-round4-raw-v1"
+    static let version = "208-round5-photo-scale-v1"
 
     static func measure(_ observations: [DocumentObservation], width: Double, height: Double) -> [String: Any] {
         // Known drawn layout, expressed in page-top pixels. There are no drawn
         // ruling lines in the original generator; this rectangle bounds its cells.
-        let body = CGRect(x: 60, y: 340, width: 1140, height: 1310)
-        let header = CGRect(x: 60, y: 230, width: 1140, height: 110)
+        let scale = CGAffineTransform(scaleX: width / 1800, y: height / 2050)
+        let body = CGRect(x: 60, y: 340, width: 1140, height: 1310).applying(scale)
+        let header = CGRect(x: 60, y: 230, width: 1140, height: 110).applying(scale)
         var counts = Dictionary(uniqueKeysWithValues: [
             "documents", "tables", "tableRows", "tableCells", "lists", "listItems",
             "rootLines", "rootWords", "rootParagraphs", "rootParagraphLines",

@@ -10,14 +10,14 @@ import XCTest
 @testable import Evenrota
 
 final class ScanSmokeTests: XCTestCase {
-    /// Measure the unchanged invented image before attempting another fix.
+    /// Measure the realistic-resolution invented image before choosing V1's route.
     /// This is a diagnostic, not a substitute for the structural smoke gate.
     @MainActor func testInventedJuneVisionStructureDiagnostic() async throws {
         let image = Self.inventedImage()
         let png = try XCTUnwrap(image.pngData())
         let cgImage = try XCTUnwrap(image.cgImage)
         let attachment = XCTAttachment(data: png, uniformTypeIdentifier: "public.png")
-        attachment.name = "208-round4-original-invented-june"
+        attachment.name = "208-round5-photo-scale-invented-june"
         attachment.lifetime = .keepAlways
         add(attachment)
         TestResults.record("scan-diagnostic-version", [
@@ -110,8 +110,10 @@ final class ScanSmokeTests: XCTestCase {
             let columns = try XCTUnwrap(parsed["slotColumns"] as? [Any])
             XCTAssertGreaterThanOrEqual(rows.count, 28, "at least 28 of 30 drawn dates must parse")
             XCTAssertGreaterThanOrEqual(columns.count, 1, "at least one Slot column must survive")
+            let scale = page.height / 2050
             let recognizedNameRuns = page.items.filter {
-                $0.x < 1200 && $0.y >= 340 && $0.y < 1650 && ($0.text == "Doctor" || $0.text.hasPrefix("Doctor "))
+                $0.x < 1200 * scale && $0.y >= 340 * scale && $0.y < 1650 * scale
+                    && ($0.text == "Doctor" || $0.text.hasPrefix("Doctor "))
             }.map(\.text)
             let parsedNames = rows.flatMap { ($0["names"] as? [Any] ?? []).compactMap { $0 as? String } }
             TestResults.record("scan-smoke-parse", [
@@ -150,7 +152,11 @@ final class ScanSmokeTests: XCTestCase {
     @MainActor private static func inventedImage() -> UIImage {
         let size = CGSize(width: 1800, height: 2050)
         let format = UIGraphicsImageRendererFormat()
-        format.scale = 1
+        // Draw the original vector layout directly at 3240 x 3690 pixels,
+        // not an enlargement of the old bitmap. Regular 24-point glyphs now
+        // occupy 43.2 pixels (about 10.4 pt at a 300 dpi scan), on a 75.6 px
+        // row pitch. Keep the same invented content and unruled table layout.
+        format.scale = 1.8
         format.opaque = true
         return UIGraphicsImageRenderer(size: size, format: format).image { renderer in
             let context = renderer.cgContext
