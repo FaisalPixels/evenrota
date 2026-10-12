@@ -24,6 +24,7 @@ import type {
 } from './types';
 import { evaluateMonth } from './validate';
 import { checkDepartment } from './check';
+import { staffingCountProblem } from './staffing';
 
 const DEFAULT_STAGE_SECONDS = 20;
 const DEFAULT_SOFT_GAP = 0.001;
@@ -36,6 +37,10 @@ interface Staged {
 }
 
 export async function generate(input: GenerateInput, solver: Solver = defaultSolver()): Promise<GenerateResult> {
+  for (const slot of input.department.slots) {
+    const problem = staffingCountProblem(slot.count);
+    if (problem) throw new Error(`${slot.name}: ${problem}.`);
+  }
   const ctx = new MonthContext(input);
   const warnings = checkDepartment(input.department);
   const scope = scopeOf(ctx, input.regenerateFrom);
@@ -78,6 +83,10 @@ export async function whatWouldItTake(
   slotId: Id,
   solver: Solver = defaultSolver(),
 ): Promise<WhatWouldItTake> {
+  for (const slot of input.department.slots) {
+    const problem = staffingCountProblem(slot.count);
+    if (problem) throw new Error(`${slot.name}: ${problem}.`);
+  }
   const ctx = new MonthContext(input);
   const slotName = ctx.slotName(slotId);
   const scope = scopeOf(ctx, input.regenerateFrom);

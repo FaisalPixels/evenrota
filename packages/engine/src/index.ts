@@ -7,3 +7,5 @@ export { validateRota, slotCandidates } from './validate';
 export { checkDepartment } from './check';
 export { createHighsSolver, defaultSolver, type Solver, type SolveOptions, type SolveOutcome, type HighsInit } from './solver';
 export { LinearModel, writeLP, type Term, type Row } from './lp';
+
+export { staffingCountProblem, slotStaffingCount, callsForSlotDate, missingPlaces } from './staffing';

@@ -18,6 +18,7 @@ import {
   yearOf,
   type ISODate,
 } from './dates';
+import { slotStaffingCount } from './staffing';
 import type {
   Call,
   ClinicPart,
@@ -118,6 +119,10 @@ export class MonthContext {
 
   slotRuns(slot: Slot, date: ISODate): boolean {
     return !slot.weekdays || slot.weekdays.includes(weekdayOf(date));
+  }
+
+  staffingCount(slot: Slot, date: ISODate): number {
+    return slotStaffingCount(slot, date, this.dept.weekendDays, !!this.holidayOn(date));
   }
 
   countsAsCall(slot: Slot): boolean {
