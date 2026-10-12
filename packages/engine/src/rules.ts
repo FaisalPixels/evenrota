@@ -238,4 +238,4 @@ export function ruleSetting<K extends keyof RuleSettings>(settings: RuleSettings
   return settings[id] ?? DEFAULT_SETTINGS[id];
 }
 
-const DEFAULT_SETTINGS = defaultRuleSettings();
+const DEFAULT_SETTINGS = /* @__PURE__ */ defaultRuleSettings();

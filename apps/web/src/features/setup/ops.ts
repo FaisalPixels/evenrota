@@ -8,7 +8,7 @@
  * DepartmentRecord; nothing is mutated. `deps` supplies new ids and today's
  * date, so callers (and tests) decide where those come from.
  */
-import { genericPreset, saudiScfhsPreset } from '@rota/engine';
+import { genericPreset, ruleSetting, saudiScfhsPreset } from '@rota/engine';
 import type { AcademicDay, Attachment, Call, Department, Doctor, Grade, HolidayWorked, ISODate, Id, MonthKey, OpeningTotals, Preset, RuleSettings, SessionPattern, Slot, Weekday } from '@rota/engine';
 import { t } from '../../i18n';
 import type { DepartmentRecord, UnitLabel } from '../../state/types';
@@ -557,7 +557,7 @@ export function patchRule<K extends keyof RuleSettings>(
   input: { id: K; change: Partial<RuleSettings[K]> },
   deps: OpDeps,
 ): DepartmentRecord {
-  return setRule(record, { id: input.id, value: { ...record.department.rules[input.id], ...input.change } }, deps);
+  return setRule(record, { id: input.id, value: { ...ruleSetting(record.department.rules, input.id), ...input.change } }, deps);
 }
 
 /** Sets or clears (undefined) one Grade's monthly limit; an empty map becomes undefined. */
