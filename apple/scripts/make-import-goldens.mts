@@ -264,9 +264,9 @@ interface GoldenStep {
 async function scriptFiles(pdfBase64: string): Promise<Map<string, string>> {
   counter = 0;
   offset = 0;
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   // The same complete initial AppState as DocumentSession.emptyState and
   // make-setup-goldens, including the schema and backup metadata.
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   let state: any = emptyState();
   let departmentId = '';
   // eslint-disable-next-line @typescript-eslint/no-explicit-any

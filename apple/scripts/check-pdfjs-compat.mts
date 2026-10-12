@@ -1,14 +1,16 @@
 /** Plan 207: exercise the missing WebKit API, not Node's native iterator. */
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { Worker } from 'node:worker_threads';
 // As in make-import-goldens: the legacy Node adapter supplies Promise.try
 // on Node 22. It does NOT supply ReadableStream async iteration.
 import 'pdfjs-dist/legacy/build/pdf.mjs';
-import { installStreamAsyncIterator } from '../core/streamAsyncIterator';
-
 const prototype = ReadableStream.prototype;
 const nativeValues = prototype.values;
 const nativeIterator = prototype[Symbol.asyncIterator];
+const { installStreamAsyncIterator } = await import('../core/streamAsyncIterator');
+assert.equal(prototype.values, nativeValues, 'initial import preserves the native API');
+assert.equal(prototype[Symbol.asyncIterator], nativeIterator);
 installStreamAsyncIterator();
 assert.equal(prototype.values, nativeValues);
 assert.equal(prototype[Symbol.asyncIterator], nativeIterator);
@@ -74,6 +76,26 @@ assert.equal(refusing.locked, false);
 // The real core PDF path under the shim, against the unchanged Node oracle.
 const { runImport } = await import('../core/import');
 const pdfjs = await import('pdfjs-dist');
+if (process.argv.includes('--built-worker')) {
+  // A fresh realm cannot inherit the main core's shim. Prove that the
+  // generated nested-worker prefix installs its OWN missing API.
+  const url = new URL('../.build-out/core/pdf.worker.min.mjs', import.meta.url).href;
+  const worker = new Worker(`
+    const { parentPort } = require('node:worker_threads');
+    delete ReadableStream.prototype.values;
+    delete ReadableStream.prototype[Symbol.asyncIterator];
+    import(${JSON.stringify(url)}).then(async () => {
+      const chunks = [];
+      for await (const chunk of new ReadableStream({ start(c) { c.enqueue(9); c.close(); } })) chunks.push(chunk);
+      parentPort.postMessage(chunks);
+    });
+  `, { eval: true });
+  const chunks = await new Promise((resolve, reject) => {
+    worker.once('message', resolve);
+    worker.once('error', reject);
+  });
+  assert.deepEqual(chunks, [9]);
+}
 pdfjs.GlobalWorkerOptions.workerSrc = new URL(process.argv.includes('--built-worker')
   ? '../.build-out/core/pdf.worker.min.mjs'
   : '../../node_modules/pdfjs-dist/build/pdf.worker.mjs', import.meta.url).href;
