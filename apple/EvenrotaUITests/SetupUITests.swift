@@ -1017,13 +1017,16 @@ private extension Data {
 }
 
 extension XCTestCase {
-    /// Scrolls until the element is on screen and clear of the floating tab bar, then taps it.
+    /// Scrolls clear of both bars before tapping. A field under a sheet's
+    /// navigation bar can report hittable while its tap never reaches it.
     @MainActor func tapVisible(_ element: XCUIElement, in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
         XCTAssertTrue(element.waitForExistence(timeout: 10), "\(element) exists", file: file, line: line)
+        let navigationFrames = app.navigationBars.allElementsBoundByIndex.map(\.frame)
         for _ in 0..<12 {
             let bar = app.tabBars.firstMatch
             let covered = bar.exists && bar.frame.intersects(element.frame)
-            if element.isHittable && !covered { break }
+            let underNavigation = navigationFrames.contains { $0.intersects(element.frame) }
+            if element.isHittable && !covered && !underNavigation { break }
             let window = app.windows.firstMatch.frame
             if element.frame.minY < window.midY / 2 { app.swipeDown() } else { app.swipeUp() }
         }
