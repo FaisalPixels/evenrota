@@ -249,7 +249,11 @@ export interface DayOffRequest {
 export type Preference =
   | { doctorId: Id; kind: 'want-date'; date: ISODate; weight?: number }
   | { doctorId: Id; kind: 'avoid-date'; date: ISODate; weight?: number }
-  | { doctorId: Id; kind: 'avoid-weekday'; weekday: Weekday; weight?: number };
+  | { doctorId: Id; kind: 'avoid-weekday'; weekday: Weekday; weight?: number }
+  /** Month-wide: shortage once if no Call in this Slot. */
+  | { doctorId: Id; kind: 'want-slot'; slotId: Id; weight?: number }
+  /** Month-wide: prices every Call in this Slot. */
+  | { doctorId: Id; kind: 'avoid-slot'; slotId: Id; weight?: number };
 
 /** One person covering one Slot on one date. */
 export interface Call {

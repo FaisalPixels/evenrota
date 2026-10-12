@@ -6,7 +6,7 @@
  */
 import { addDays, diffDays, type ISODate } from './dates';
 import type { MonthContext } from './context';
-import { callCosts, nightRecoveryConflict, pairCosts, pairWindowDays, strengthOf, wantedDates, weightOf } from './evaluate';
+import { callCosts, nightRecoveryConflict, pairCosts, pairWindowDays, strengthOf, wantedDates, wantedSlots, weightOf } from './evaluate';
 import { fairnessPlan, MEASURES, measuresOf, weekendKey, type FairnessPlan } from './fairness';
 import { LinearModel, type Term } from './lp';
 import { dutyWindows, inDutyWindow, type DutyWindow } from './runs';
@@ -138,6 +138,7 @@ export function buildModel(
   addRunRules(ctx, lm, doctorXs, penalise);
   addRollingHours(ctx, lm, doctorXs, penalise);
   addWantedDates(ctx, doctorXs, soft);
+  addWantedSlots(ctx, lm, doctorXs, penalise);
   if (rules.balance.strength !== 'off') addBalance(ctx, lm, doctorXs, penalise);
   if (options.seed !== undefined) addTieBreak(xs, soft, options.seed);
 
@@ -427,6 +428,22 @@ function addWantedDates(ctx: MonthContext, doctorXs: Map<Id, XVar[]>, soft: Term
   for (const [doctorId, list] of doctorXs) {
     for (const want of wantedDates(ctx, doctorId)) {
       for (const x of list) if (x.date === want.date && !x.history) soft.push({ v: x.v, c: -weight * want.units });
+    }
+  }
+}
+
+/** Indicator, rather than a per-Call reward: additional Calls earn no extra credit. */
+function addWantedSlots(ctx: MonthContext, lm: LinearModel, doctorXs: Map<Id, XVar[]>, penalise: Penalise): void {
+  const strength = strengthOf(ctx, 'preferences');
+  if (strength === 'off') return;
+  for (const doctor of ctx.doctors) {
+    for (const want of wantedSlots(ctx, doctor.id)) {
+      const matches = (doctorXs.get(doctor.id) ?? []).filter(x => !x.history && x.slotId === want.slotId);
+      const shortage = slackFor(lm, strength);
+      const terms = matches.map(x => ({ v: x.v, c: 1 }));
+      if (shortage !== null) terms.push({ v: shortage, c: 1 });
+      lm.addRow(terms, '>=', 1);
+      if (shortage !== null) penalise('preferences', shortage, want.units);
     }
   }
 }

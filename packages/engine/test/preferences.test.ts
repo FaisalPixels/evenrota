@@ -25,3 +25,73 @@ describe('217a Slot codes', () => {
   });
 });
 
+import { MonthContext } from '../src/context';
+import { callCosts } from '../src/evaluate';
+import { generate } from '../src/generate';
+import { validateRota, slotCandidates } from '../src/validate';
+import { buildModel } from '../src/model';
+import { writeLP } from '../src/lp';
+import type { Call, Preference, Strength } from '../src/types';
+const month = '2026-04';
+const call = (day: number, slotId = 'night', doctorId = 'j1'): Call => ({ date: `2026-04-${String(day).padStart(2,'0')}`, slotId, doctorId });
+const pref = (kind: 'want-slot' | 'avoid-slot', slotId = 'night', weight = 1): Preference => ({ kind, doctorId: 'j1', slotId, weight } as Preference);
+function base(strength: Strength = 'soft') {
+  const d = department({ doctors: juniors(2, { activeTo: '2026-04-03' }), slots: [slot('day',['junior'],{ hours:{weekday:{start:'07:00',hours:8}} }),slot('night',['junior'],{code:'ن',hours:{weekday:{start:'20:00',hours:8}}} as Partial<Slot>)] });
+  for (const r of Object.values(d.rules)) if ('strength' in r) r.strength = 'off';
+  d.rules.preferences = { strength, weight: 8 };
+  return d;
+}
+describe('217a per-Slot preferences', () => {
+  it('prices each matching avoid-slot Call with its weight, no other Slot', () => {
+    const d = base(); const preferences = [pref('avoid-slot','night',3)];
+    const ctx = new MonthContext({ department:d, month, preferences });
+    expect(callCosts(ctx,d.doctors[0]!,call(1).date,d.slots[1]!)).toEqual([{ruleId:'preferences',units:3,message:expect.stringContaining('Night (ن)')}]);
+    expect(callCosts(ctx,d.doctors[0]!,call(1).date,d.slots[0]!)).toEqual([]);
+    expect(validateRota({department:d,month,preferences,calls:[call(1),call(2),call(3,'day')]}).softCost).toBe(48);
+  });
+  it('wants one Call all month, not one per day; history or another Slot does not satisfy it', () => {
+    const d=base();const preferences=[pref('want-slot','night',2)];
+    for (const calls of [[],[call(1,'day')]]) {
+      const r=validateRota({department:d,month,preferences,calls,history:[{...call(1),date:'2026-03-31'}]});
+      expect(r.softCost).toBe(16);expect(r.breaks.filter(b=>b.ruleId==='preferences')).toHaveLength(1);
+      expect(r.breaks.find(b=>b.ruleId==='preferences')!.slotIds).toEqual(['night']);
+      expect(r.breaks.find(b=>b.ruleId==='preferences')!.message).toContain('Night (ن)');
+    }
+    for(const calls of [[call(1)],[call(1),call(2)]]) expect(validateRota({department:d,month,preferences,calls}).softCost).toBe(0);
+  });
+  it.each(['off','soft','strict'] as const)('keeps model/validator parity at %s for absent, fixed, history, and impossible wants',async strength=>{
+    for(const pinned of [[],[call(1)],[call(1,'day')]]) for(const preferences of [[pref('want-slot')],[pref('avoid-slot','night',3)],[pref('want-slot'),pref('avoid-slot','night',3)]]) {
+      const d=base(strength);
+      const r=await generate({department:d,month,preferences,pinned,regenerateFrom:'2026-04-30',history:[{...call(1),date:'2026-03-31'}]});
+      expect(r.status).toBe('optimal');expect(r.stages.every(s=>s.status==='optimal')).toBe(true);
+      expect(r.stages.find(s=>s.stage==='strict')!.objective).toBeCloseTo(r.strictCost);
+      expect(r.stages.find(s=>s.stage==='soft')!.objective).toBeCloseTo(r.softCost);
+      expect(r.warnings.join()).not.toContain('Internal check failed');
+    }
+  });
+  it('optimises live Strict wants and avoids without buying them with Soft rewards', async () => {
+    const d=base('strict');d.rules.weekendBlock={strength:'soft',weight:1_000_000};
+    const preferences=[pref('want-slot'),pref('avoid-slot','day',3)];
+    const r=await generate({department:d,month,preferences});
+    expect(r.strictCost).toBe(0);expect(r.calls.some(c=>c.doctorId==='j1'&&c.slotId==='night')).toBe(true);
+    expect(r.calls.some(c=>c.doctorId==='j1'&&c.slotId==='day')).toBe(false);
+    expect(r.stages.find(s=>s.stage==='strict')!.objective).toBe(r.strictCost);
+  });
+  it('removal and Off restore exact model bytes; code plus avoid differs only by the priced preference', () => {
+    const d=base();d.slots[1]!.code=undefined;
+    const build=(preferences?:Preference[])=>buildModel(new MonthContext({department:d,month,preferences}),[],new Set([call(1).date]));
+    const before=build();d.slots[1]!.code='ن';const after=build([pref('avoid-slot','night',2)]);
+    expect(after.lm).toEqual(before.lm);expect(after.xs).toEqual(before.xs);expect(after.strict).toEqual(before.strict);
+    expect(after.soft).toEqual([{v:after.xs.find(x=>x.slotId==='night'&&x.doctorId==='j1')!.v,c:16}]);
+    expect(build()).toEqual(before);
+    d.rules.preferences.strength='off';const off=build([pref('want-slot'),pref('avoid-slot')]);
+    for(const objective of ['cover','strict','soft'] as const) expect(writeLP(off.lm,off[objective])).toBe(writeLP(before.lm,before[objective]));
+  });
+  it('candidate reasons name the avoided Slot and requested Slot without calling a wish a break', () => {
+    const d=base('strict');
+    const avoid=slotCandidates({department:d,month,calls:[],preferences:[pref('avoid-slot')]},call(1).date,'night').find(n=>n.doctorId==='j1')!;
+    expect(avoid.reasons.join()).toContain('Night (ن)');expect(avoid.status).toBe('would-break');
+    const want=slotCandidates({department:d,month,calls:[],preferences:[pref('want-slot')]},call(1).date,'night').find(n=>n.doctorId==='j1')!;
+    expect(want.reasons.join()).toContain('Night (ن)');expect(want.status).toBe('free');
+  });
+});

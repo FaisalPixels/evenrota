@@ -6,7 +6,7 @@
  */
 import { addDays, diffDays, formatDate, formatShortDate, type ISODate } from './dates';
 import { MonthContext } from './context';
-import { callCosts, nightRecoveryCost, pairCosts, pairWindowDays, strengthOf, wantedDates, weightOf } from './evaluate';
+import { callCosts, nightRecoveryCost, pairCosts, pairWindowDays, strengthOf, wantedDates, wantedSlots, preferenceSlotName, weightOf } from './evaluate';
 import { candidatesFor, emptySlotMessage, weekendsWorked } from './explain';
 import { fairnessPlan, fairnessRows } from './fairness';
 import { dutyWindows, windowCosts } from './runs';
@@ -109,6 +109,16 @@ export function evaluateMonth(ctx: MonthContext, calls: Call[], options: Evaluat
         add('preferences', want.units, `${doctor.name} asked to be on call on ${formatDate(want.date)}`, [], doctor.id);
         breaks[breaks.length - 1]!.dates = [want.date];
       }
+    }
+  }
+
+  // One shortage for an unmet month-wide Slot request, including unavailable doctors.
+  for (const doctor of ctx.doctors) {
+    for (const want of wantedSlots(ctx, doctor.id)) {
+      if (known.some(c => c.doctorId === doctor.id && c.slotId === want.slotId)) continue;
+      const slot = ctx.slotById.get(want.slotId);
+      const b = add('preferences', want.units, `${doctor.name} asked to be on call as ${slot ? preferenceSlotName(slot) : want.slotId} this month`, [], doctor.id);
+      if (b) b.slotIds = [want.slotId];
     }
   }
 
