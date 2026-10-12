@@ -16,5 +16,5 @@
     "skipLibCheck": true,
     "noEmit": true
   },
-  "include": ["entry.ts", "protocol.ts", "canonical.ts", "setup.ts"]
+  "include": ["entry.ts", "protocol.ts", "canonical.ts", "setup.ts", "import.ts", "pdfjsCore.ts", "web-assets.d.ts"]
 }

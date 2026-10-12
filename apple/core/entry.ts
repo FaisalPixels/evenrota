@@ -3,7 +3,8 @@
  * Apple app's hidden WKWebView (ADR 0002, option A). It exposes the engine
  * unchanged, plus the web app's pure modules the Apple app reuses: the backup
  * `migrate()`, the rota-import `parseRotaGrid`, and (plan 206) the shared
- * setup operations and table reading (setup.ts).
+ * setup operations and table reading (setup.ts), and (plan 207) the
+ * rota-import readers (import.ts, with pdf.js configured in pdfjsCore.ts).
  *
  * Built by apple/scripts/build-core.sh (esbuild), never committed.
  */
@@ -23,11 +24,12 @@ import {
   type ValidateInput,
 } from '@rota/engine';
 import { warmSolver } from '../../apps/web/src/engine/warmSolver';
-import { parseRotaGrid } from '../../apps/web/src/import/rota/parse';
+import { parseRotaGrid, type UnitsGrade } from '../../apps/web/src/import/rota/parse';
 import { migrate } from '../../apps/web/src/state/persistence';
 import { canonicalResult } from './canonical';
 import { CORE_KINDS, type CoreReply, type CoreRequest, type EngineKind } from './protocol';
 import { isInputsKind, runInputs } from './inputs';
+import { isImportKind, runImport } from './import';
 import { isSetupKind, runSetup } from './setup';
 
 declare const self: DedicatedWorkerGlobalScope;
@@ -39,6 +41,7 @@ const solver = warmSolver(() => createHighsSolver({ locateFile: () => new URL('h
 async function run(kind: string, input: unknown): Promise<unknown> {
   if (isInputsKind(kind)) return runInputs(kind, input);
   if (isSetupKind(kind)) return runSetup(kind, input);
+  if (isImportKind(kind)) return runImport(kind, input);
   switch (kind as EngineKind) {
     case 'warmup':
       await solver.warm();
@@ -60,8 +63,15 @@ async function run(kind: string, input: unknown): Promise<unknown> {
     case 'migrate':
       return migrate(input);
     case 'parseRotaGrid': {
-      const { grid, extraLines } = input as { grid: string[][]; extraLines?: { top: string[]; bottom: string[] } };
-      return parseRotaGrid(grid, extraLines);
+      // The input widened with optional grades (plan 207 step 3): the
+      // wizard's Grade-name Units mapping then happens with department
+      // knowledge. Backwards compatible; old callers send no grades.
+      const { grid, extraLines, grades } = input as {
+        grid: string[][];
+        extraLines?: { top: string[]; bottom: string[] };
+        grades?: UnitsGrade[];
+      };
+      return parseRotaGrid(grid, extraLines, grades);
     }
     case 'canonicalResult':
       // Already text: returned as a JSON string so every reply has one shape.

@@ -5,6 +5,9 @@ import SwiftUI
 
 struct SectionScreen: View {
     let section: AppSection
+    @Environment(DocumentSession.self) private var session
+    @State private var importModel = SetupModel()
+    @State private var importOpen = false
     #if DEBUG
     @State private var showEngineCheck = LaunchOptions.engineCheckAutorun
     @Environment(\.dismissWindow) private var dismissWindow
@@ -87,6 +90,29 @@ struct SectionScreen: View {
         #endif
         card {
             BackupSettings()
+        }
+        // The rota import (plan 207): the web's Settings link ("Import a
+        // rota"), opening the import sheet. Hidden when no department exists,
+        // as the web's link hides itself.
+        if let state = session.state, let deptId = DepartmentSnapshot.active(in: state)?.id {
+            card {
+                Button {
+                    importOpen = true
+                } label: {
+                    Label {
+                        Text(.importRotaSettingsLink)
+                            .font(.system(Tokens.TextStyle.base, weight: .medium))
+                    } icon: {
+                        Image(systemName: "square.and.arrow.down")
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .accessibilityIdentifier("settings.importRota")
+            }
+            .sheet(isPresented: $importOpen) {
+                ImportRotaSheet(departmentId: deptId, model: importModel)
+            }
+            .onAppear { importModel.attach(session) }
         }
         card {
             Label {
