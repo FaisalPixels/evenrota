@@ -220,4 +220,3 @@ describe('rollingHours counts Call plus session hours', () => {
     expect(new Set(breaks.map((b) => b.doctorId))).toEqual(new Set(['j1']));
   });
 });
-
