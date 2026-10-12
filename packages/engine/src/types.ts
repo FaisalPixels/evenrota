@@ -117,6 +117,8 @@ export interface CycleSettings {
 export interface CyclePhase { doctorId: Id; line: number; }
 
 export interface Slot {
+  /** Exact accounting class, never a coverage or rest rule. */
+  burdenClass?: string;
   /** The looser effective gap governs each counting pair. */
   callGapMinDays?: number;
   /** Narrows night runs confined to this Slot. */
@@ -196,6 +198,8 @@ export interface Department {
   id: Id;
   name: string;
   weekendDays: Weekday[];
+  /** Inclusive end-clock threshold; absent disables late-finish counting. */
+  lateFinishAfter?: string;
   /** 1–12: the month the Training Year starts. */
   trainingYearStartMonth: number;
   grades: Grade[];
@@ -268,6 +272,12 @@ export interface RuleSettings {
     total: number;
     weekend: number;
     holiday: number;
+    night?: number;
+    lateFinish?: number;
+    home?: number;
+    backup?: number;
+    burdenWeights?: Record<string, number>;
+    weekendUnit?: 'episodes' | 'days' | 'hours';
   };
   balance: RuleSetting;
   preferences: RuleSetting;
@@ -315,6 +325,11 @@ export interface Call {
 
 /** Year-to-date totals brought in when a department starts partway through the year. */
 export interface OpeningTotals {
+  night?: number;
+  lateFinish?: number;
+  home?: number;
+  backup?: number;
+  byBurden?: Record<string, number>;
   doctorId: Id;
   total: number;
   weekend: number;
@@ -449,6 +464,23 @@ export interface EmptySlot {
 }
 
 export interface FairnessRow {
+  /** New accounting columns are absent on legacy/default rows. */
+  night?: number;
+  lateFinish?: number;
+  home?: number;
+  backup?: number;
+  priorNight?: number;
+  priorLateFinish?: number;
+  priorHome?: number;
+  priorBackup?: number;
+  targetNight?: number;
+  targetLateFinish?: number;
+  targetHome?: number;
+  targetBackup?: number;
+  byBurden?: Record<string, number>;
+  priorByBurden?: Record<string, number>;
+  targetByBurden?: Record<string, number>;
+  eligibleExposure?: Record<string, number>;
   doctorId: Id;
   doctorName: string;
   gradeId: Id;

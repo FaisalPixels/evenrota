@@ -17,13 +17,14 @@ import { dmcGeneralSurgery, realCalls } from './fixtures/dmc-gs';
 import { department, juniors, slot } from './helpers';
 import { canonicalResult } from '../../../apple/core/canonical';
 
+const fairnessGoldenPath = new URL('./fixtures/fairness-default-golden.json', import.meta.url);
 const goldenPath = new URL('./fixtures/staffing-default-golden.json', import.meta.url);
 const rulesGoldenPath = new URL('./fixtures/rules-default-golden.json', import.meta.url);
 const cyclesGoldenPath = new URL('./fixtures/cycles-default-golden.json', import.meta.url);
 const callsGoldenPath = new URL('./fixtures/calltypes-default-golden.json', import.meta.url);
 const dutyGoldenPath = new URL('./fixtures/duty-default-golden.json', import.meta.url);
 const packsGoldenPath = new URL('./fixtures/packs-default-golden.json', import.meta.url);
-export async function staffingDefaultSnapshot(includeRulesOff = false, legacy = false, duty = false, codes = false, calls = false, cycles = false) {
+export async function staffingDefaultSnapshot(includeRulesOff = false, legacy = false, duty = false, codes = false, calls = false, cycles = false, fairness = false) {
   const july = JSON.parse(readFileSync(new URL('../../../apple/EvenrotaTests/Fixtures/fixture-july.json', import.meta.url), 'utf8')) as GenerateInput;
   const arabic = JSON.parse(readFileSync(new URL('../../../apple/EvenrotaTests/Fixtures/fixture-july-arabic.json', import.meta.url), 'utf8')) as GenerateInput;
   const small: GenerateInput = { department: department({ doctors: juniors(2), slots: [slot('jr', ['junior'])] }), month: '2026-04', regenerateFrom: '2026-04-29' };
@@ -135,7 +136,32 @@ export async function staffingDefaultSnapshot(includeRulesOff = false, legacy = 
     for (const id of ['minRest', 'noQuickReturn', 'maxConsecutiveNights', 'rollingHours', 'weeklyHours'] as const) Object.assign(explicit.rules[id], { homeFactor: 1 });
     variants.push(['calls-explicit-default', { department: explicit, month: '2026-04' }]);
   }
+  // 221a captures removal/default counterparts before any production edit.
+  if (fairness) {
+    for (const name of ['night', 'late-finish', 'burden-classes', 'home-backup', 'weekend-unit', 'carry-over']) {
+      const d = department({ doctors: juniors(3).map((doc, i) => ({ ...doc, name: `Doctor ${String.fromCharCode(65 + i)}` })), slots: [slot('jr', ['junior'], { hours: { weekday: { start: name === 'night' ? '20:00' : '08:00', hours: 12 } } })] });
+      d.rules.callGap.minDays = 1;
+      d.rules.fairness.carryOver = name === 'carry-over';
+      Object.assign(d.rules.fairness, { night: 0, lateFinish: 0, home: 0, backup: 0 });
+      // These setup identities are removed for the frozen default path.
+      Object.assign(d, { lateFinishAfter: '18:00' });
+      Object.assign(d.slots[0]!, { burdenClass: 'hot' });
+      if (name === 'burden-classes') d.slots.push(slot('other', ['junior'], { hours: { weekday: { start: '08:00', hours: 8 } } }));
+      if (name === 'home-backup') Object.assign(d.slots[0]!, { presence: 'home', tier: 'backup' });
+      variants.push([`fairness-removed-${name}`, { department: d, month: '2026-04', regenerateFrom: '2026-04-24', ...(name === 'carry-over' ? { history: [{ date: '2026-03-30', slotId: 'jr', doctorId: 'j1' }], openingTotals: [{ doctorId: 'j1', total: 4, weekend: 1, holiday: 0 }] } : {}) }]);
+    }
+  }
   const oldDepartment = (dept: GenerateInput['department']) => {
+    if (fairness || legacy) {
+      const { lateFinishAfter: _threshold, ...rest } = dept as typeof dept & { lateFinishAfter?: unknown };
+      dept = { ...rest, slots: dept.slots.map(s => {
+        const { burdenClass: _burden, ...old } = s as typeof s & { burdenClass?: unknown };
+        return old;
+      }) };
+      const f = { ...dept.rules.fairness } as typeof dept.rules.fairness & Record<string, unknown>;
+      for (const key of ['night', 'lateFinish', 'home', 'backup', 'burdenWeights', 'weekendUnit']) delete f[key];
+      dept = { ...dept, rules: { ...dept.rules, fairness: f } };
+    }
     // Read-only 217a replay against the existing frozen bytes, never a new capture.
     if (codes) dept = { ...dept, slots: dept.slots.map((slot, i) => ({ ...slot, code: `C${i + 1}` })) };
     if (cycles || legacy) dept = { ...dept, slots: dept.slots.map(slot => {
@@ -228,6 +254,12 @@ async function frozenReplay(name: string, replay: () => Promise<void>): Promise<
     }
   }
 }
+export async function checkFairnessDefaultGolden() {
+  await frozenReplay('fairness', async () => {
+    const actual = JSON.stringify(await staffingDefaultSnapshot(false, false, false, false, false, false, true), null, 1) + '\n';
+    if (actual !== readFileSync(fairnessGoldenPath, 'utf8')) throw new Error('STOP: frozen fairness-removed complete-result/validation/LP bytes differ');
+  });
+}
 export async function checkCyclesDefaultGolden() {
   await frozenReplay('cycles', async () => {
     const actual = JSON.stringify(await staffingDefaultSnapshot(false, false, false, false, false, true), null, 1) + '\n';
@@ -282,19 +314,25 @@ export async function checkPacksDefaultGolden() {
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  const fairness = process.argv.includes('--fairness');
   const packs = process.argv.includes('--packs');
   const rules = process.argv.includes('--rules');
   const duty = process.argv.includes('--duty');
   const calls = process.argv.includes('--calls');
   const cycles = process.argv.includes('--cycles');
+  if (fairness && !process.argv.includes('--check') && existsSync(fairnessGoldenPath)) throw new Error('STOP: fairness golden is already frozen; use --fairness --check');
   if (cycles && !process.argv.includes('--check') && existsSync(cyclesGoldenPath)) throw new Error('STOP: cycles golden is already frozen; use --cycles --check');
   if (process.argv.includes('--check')) {
-    if (cycles) await checkCyclesDefaultGolden();
+    if (fairness) await checkFairnessDefaultGolden();
+    else if (cycles) await checkCyclesDefaultGolden();
     else if (packs) await checkPacksDefaultGolden();
     else if (calls) await checkCallTypesDefaultGolden();
     else if (duty) await checkDutyDefaultGolden();
     else if (rules) await checkRulesDefaultGolden();
     else await checkStaffingDefaultGolden(process.argv.includes('--legacy'), process.argv.includes('--codes'));
+  } else if (fairness) {
+    await waitForFrozenLoad('fairness capture', 1);
+    writeFileSync(fairnessGoldenPath, JSON.stringify(await staffingDefaultSnapshot(false, false, false, false, false, false, true), null, 1) + '\n');
   } else if (packs) {
     if (await import('node:fs').then(fs => fs.existsSync(packsGoldenPath))) throw new Error('STOP: packs golden already captured');
     writeFileSync(packsGoldenPath, JSON.stringify(await packsDefaultSnapshot(), null, 1) + '\n');
