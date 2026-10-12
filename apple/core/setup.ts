@@ -413,6 +413,7 @@ function openingBalanceView({ state, departmentId }: StateInput) {
     trainingYearStart: firstMonth ? trainingYearStart(firstMonth, dept.trainingYearStartMonth) : null,
     resolved: openingBalanceResolved(record),
     skipped: record.openingBalanceSkipped,
+    listCells: dates.flatMap(date => dept.slots.map(slot => ops.openingCellView(record, date, slot.id))),
     cells: record.history.filter((call) => dates.includes(call.date)),
     totals: record.openingTotals,
     holidaysWorked: record.holidayHistory,

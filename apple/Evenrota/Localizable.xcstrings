@@ -4788,6 +4788,138 @@
           }
         }
       }
+    },
+    "setup.slot.staffing": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Doctors required"
+          }
+        }
+      }
+    },
+    "setup.slot.count.weekday": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Weekday doctors"
+          }
+        }
+      }
+    },
+    "setup.slot.count.weekend": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Weekend doctors"
+          }
+        }
+      }
+    },
+    "setup.slot.count.holiday": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Holiday doctors"
+          }
+        }
+      }
+    },
+    "setup.slot.count.weekendDifferent": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Different staffing at weekends"
+          }
+        }
+      }
+    },
+    "setup.slot.count.holidayDifferent": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Different staffing on Holidays"
+          }
+        }
+      }
+    },
+    "setup.slot.count.invalid": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enter a positive whole number. Use Runs on to turn a weekday off."
+          }
+        }
+      }
+    },
+    "setup.slot.count.hint": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Holiday staffing inherits weekend staffing, then weekday staffing, even on a weekday Holiday. Staffing and Call Hours are independent."
+          }
+        }
+      }
+    },
+    "staffing.add": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add doctor"
+          }
+        }
+      }
+    },
+    "staffing.capacity": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "All required places are filled. Replace or remove an assigned doctor to change the team."
+          }
+        }
+      }
+    },
+    "staffing.remove": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove"
+          }
+        }
+      }
+    },
+    "staffing.replace": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Replace"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

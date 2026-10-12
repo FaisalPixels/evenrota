@@ -1226,6 +1226,163 @@
     },
     {
       "op": "completeSetup"
+    },
+    {
+      "op": "saveSlot",
+      "slotId": null,
+      "form": {
+        "name": "Team Ward",
+        "gradeIds": [
+          "junior"
+        ],
+        "weekdayHours": {
+          "start": "07:00",
+          "hours": "24"
+        },
+        "weekendDifferent": false,
+        "weekendHours": {
+          "start": "07:00",
+          "hours": "24"
+        },
+        "holidayDifferent": false,
+        "holidayHours": {
+          "start": "07:00",
+          "hours": "24"
+        },
+        "runsOn": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6
+        ],
+        "balanceGroup": "",
+        "weekendBlock": false,
+        "nightFloat": false,
+        "blockLength": "",
+        "restDaysBefore": "0",
+        "restDaysAfter": "2",
+        "releasedFromDayWork": true,
+        "countsAsCall": true,
+        "weekdayCount": "٢",
+        "weekendCountDifferent": true,
+        "weekendCount": "۳",
+        "holidayCountDifferent": false,
+        "holidayCount": "1"
+      }
+    },
+    {
+      "op": "saveSlot",
+      "slotId": "id-32",
+      "form": {
+        "name": "Team Ward edited",
+        "gradeIds": [
+          "junior"
+        ],
+        "weekdayHours": {
+          "start": "07:00",
+          "hours": "24"
+        },
+        "weekendDifferent": false,
+        "weekendHours": {
+          "start": "07:00",
+          "hours": "24"
+        },
+        "holidayDifferent": false,
+        "holidayHours": {
+          "start": "07:00",
+          "hours": "24"
+        },
+        "runsOn": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6
+        ],
+        "balanceGroup": "",
+        "weekendBlock": false,
+        "nightFloat": false,
+        "blockLength": "",
+        "restDaysBefore": "0",
+        "restDaysAfter": "2",
+        "releasedFromDayWork": true,
+        "countsAsCall": true
+      }
+    },
+    {
+      "op": "saveSlot",
+      "slotId": null,
+      "form": {
+        "name": "No Count",
+        "gradeIds": [
+          "junior"
+        ],
+        "weekdayHours": {
+          "start": "07:00",
+          "hours": "24"
+        },
+        "weekendDifferent": false,
+        "weekendHours": {
+          "start": "07:00",
+          "hours": "24"
+        },
+        "holidayDifferent": false,
+        "holidayHours": {
+          "start": "07:00",
+          "hours": "24"
+        },
+        "runsOn": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6
+        ],
+        "balanceGroup": "",
+        "weekendBlock": false,
+        "nightFloat": false,
+        "blockLength": "",
+        "restDaysBefore": "0",
+        "restDaysAfter": "2",
+        "releasedFromDayWork": true,
+        "countsAsCall": true,
+        "weekdayCount": "0"
+      }
+    },
+    {
+      "op": "setOpeningCell",
+      "date": "2026-03-31",
+      "slotId": "id-32",
+      "doctorId": "id-12",
+      "mode": "add"
+    },
+    {
+      "op": "setOpeningCell",
+      "date": "2026-03-31",
+      "slotId": "id-32",
+      "doctorId": "id-13",
+      "mode": "add"
+    },
+    {
+      "op": "setOpeningCell",
+      "date": "2026-03-31",
+      "slotId": "id-32",
+      "doctorId": "id-8",
+      "replaceDoctorId": "id-13"
+    },
+    {
+      "op": "setOpeningCell",
+      "date": "2026-03-31",
+      "slotId": "id-32",
+      "doctorId": "",
+      "replaceDoctorId": "id-8"
     }
   ]
 }
