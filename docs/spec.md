@@ -51,6 +51,8 @@ This is the design agreed in the grilling session on 2026-09-28. Terms in **bold
 - **Team Blocks.** Membership equality applies to every doctor in a multi-doctor Block. Different day-type counts can require Strict/Soft membership changes or shortages under Hard consistency; they do not exempt a new member from rest rules.
 - **Per-doctor Exceptions:** a different maximum number of Calls, Slots the doctor never fills, and blocked weekdays.
 
+Call types (220a): a Slot may record in-house/home Presence and primary/backup/escalation Tier. Defaults are in-house primary. Backup and escalation Slots may name a primary Slot; several backups are allowed, and Grade chains remain the department's choice. Coverage is independent, with the existing one-Call-per-doctor/date rule keeping simultaneous holders different. Setup refuses malformed identity and dangling, self, non-primary-target or primary-tier links. Call-back hours are finite non-negative data bounded by the availability interval, with no rest, hours or fairness effect. Forms, display, editing and the schema bump are 220b.
+
 ## 4. Rules
 
 - **Rule Strength** has three levels, and each rule's strength and weight are editable in the Preset:
@@ -105,6 +107,8 @@ This is the design agreed in the grilling session on 2026-09-28. Terms in **bold
 - **Day-off Requests** count only once the Scheduler approves them. There is a cap of 2 per doctor per month by default, and a **Request Deadline**.
 - **Fairness carry-over across the Training Year** is optional per department. **Holiday equity** carries across years: a doctor who worked Eid al-Fitr last year is preferred off it this year.
 - **Preferences** are Soft wishes: wanting a date, avoiding a date, or avoiding a weekday.
+
+Home-call factors (220a, ruling V): `minRest`, `noQuickReturn` and night run-end recovery accept a department-set factor in [0, 1]. When either Call is home, required rest hours are multiplied by that factor; each break remains one integer unit, and Hard remains a prohibition. Zero removes those thresholds, while overlap and Post-call protection stay full. Weekly and rolling hours factors scale only home Call hours through one per-date helper, composing with 218a's full Session hours. Absent factors mean 1 and preserve every default result/LP byte. Call Gap, run caps, occupied dates, maximum shift length, staffing and fairness measures stay unchanged. The five Rules-step fields omit full/cleared defaults and refuse invalid edits. Factors are editable policy, not compliance claims. Recovery here is the existing night-only recovery; 222a owns the later generalisation.
 
 ## 5. Engine ([ADR 0001](adr/0001-optimiser-engine-with-rule-tiers.md))
 

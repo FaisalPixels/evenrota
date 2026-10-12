@@ -80,6 +80,8 @@ function NumberInput({
   hint,
   value,
   min = 0,
+  max,
+  placeholder,
   step,
   optional = false,
   onChange,
@@ -88,7 +90,9 @@ function NumberInput({
   hint?: string;
   value: number | undefined;
   min?: number;
-  step?: number;
+  max?: number;
+  placeholder?: string;
+  step?: number | 'any';
   /** An empty field commits undefined (the limit is removed), not a draft error. */
   optional?: boolean;
   onChange(n: number | undefined): void;
@@ -111,6 +115,9 @@ function NumberInput({
         id={inputId}
         type="number"
         min={min}
+        max={max}
+        placeholder={placeholder}
+        aria-describedby={hint ? `${inputId}-hint` : undefined}
         step={step}
         value={draft}
         onChange={(e) => {
@@ -127,11 +134,11 @@ function NumberInput({
         }}
         onBlur={() => {
           const parsed = Number(draft);
-          if ((!optional && draft === '') || (draft !== '' && (!Number.isFinite(parsed) || parsed < min || (step !== undefined && parsed % step !== 0)))) setDraft(storedText);
+          if ((!optional && draft === '') || (draft !== '' && (!Number.isFinite(parsed) || parsed < min || (max !== undefined && parsed > max) || (typeof step === 'number' && parsed % step !== 0)))) setDraft(storedText);
         }}
         className="w-28 rounded-md border border-surface-2 bg-surface px-3 py-2 text-sm text-text"
       />
-      {hint && <span className="text-xs text-muted">{hint}</span>}
+      {hint && <span id={`${inputId}-hint`} className="text-xs text-muted">{hint}</span>}
     </div>
   );
 }
@@ -204,6 +211,22 @@ export function RulesStep() {
   function resetToPreset() {
     updateRecord((r) => resetRulesToPreset(r, {}, webOpDeps));
     setResetOpen(false);
+  }
+
+  function factorInput(id: RowId) {
+    switch (id) {
+      case 'minRest': case 'noQuickReturn': case 'maxConsecutiveNights': case 'rollingHours': case 'weeklyHours':
+        return <NumberInput
+          label={t('setup.rules.homeFactor.label')}
+          hint={t(id === 'rollingHours' || id === 'weeklyHours' ? 'setup.rules.homeFactor.hoursHint' : 'setup.rules.homeFactor.restHint')}
+          value={rules[id].homeFactor}
+          min={0} max={1} step="any" optional placeholder="1"
+          onChange={n => {
+            if (n === undefined || (Number.isFinite(n) && n >= 0 && n <= 1)) patch(id, { homeFactor: n === 1 ? undefined : n });
+          }}
+        />;
+      default: return null;
+    }
   }
 
   function params(id: RowId) {
@@ -486,6 +509,7 @@ export function RulesStep() {
                           </div>
                         )}
                         {params(id)}
+                        {factorInput(id)}
                       </td>
                     </tr>
                   );

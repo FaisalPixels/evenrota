@@ -608,3 +608,14 @@ Entries 22–26 are the owner questions of brief §3.3, asked together on 2026-1
 - **One per-date duty-hours helper** feeds `weeklyHours` and 216a's `rollingHours` in both the optimiser and the validator (ruling G3), with Strict parity and unchanged limit arithmetic. With no session lengths configured and every fraction absent, complete results, validation and LP bytes are unchanged.
 - **FTE multiplies the availability weights** where the reduced-limit factor already applies, for all three measures; prior counts, the Opening Balance "larger of the two, never their sum", earlier weekends, time in Grade and `expectedCalls`/`expectedWeekends` demand are untouched. Fairness rows gain `hours`/`targetHours` only once a department configures session lengths; rows without them are legacy.
 - **Schema number is taken at build time** in 218b, as one incremental `migrate()` step, per ruling G5 (following plan 217's ruling S); the draft's fixed "schema 5" is superseded.
+
+
+## 61. Call types and home factors (220a builder record)
+
+- Source: plan 220's binding ruling V and accepted questions 1-8; no new product choice.
+- Presence defaults to in-house and tier to primary. Reads tolerate unknown identity without modifying storage; setup reports malformed values. Backup/escalation links are optional explicit primary Slot ids, permit several backups and impose no covering constraint or seniority judgement.
+- Either-side home presence scales **required rest hours**, never priced units, for minRest, noQuickReturn and night run-end recovery. Zero disables those home thresholds, not overlap. Hard, Strict and Soft retain one-unit rest breaks. Home hours factors scale availability Call hours only, composing with 218a's full session hours. All factors default to 1; no preset or default rule object changes.
+- Post-call off, Call Gap, run caps, occupancy, maximum shift length and fairness stay full. Call-back hours are shape-validated data only, with no rest/hours/fairness/LP effect. Escalation is an ordinary Slot.
+- 220a exposes only the five Rules factor inputs. 220b owns Slot forms, display, call-back editing and a coordinated web/Apple schema bump taken at build time under ruling S.
+- 222a interplay follows binding N5: this BASE has night-only recovery. The second merged plan extends home factors over the other's recovery rows and adds tests; no 222a machinery is anticipated here.
+- BASE 027a92b already contains 217a and 218a. The builder re-anchored by symbols; the helper and rule contracts retain their meanings. This branch took the next free section, 61; the planner may renumber on merge to avoid a parallel-branch collision.

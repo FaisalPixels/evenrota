@@ -200,3 +200,14 @@ _Avoid_: Template, profile, ruleset
 **Person-grid codes import:** a separate person × date codec which proposes header/person columns and retains every token with source coordinates for Scheduler review. Blank means unknown until the convention is reviewed per file. SL, OFF and all other tokens have no default meaning. Spaced slash/newline transport is shared with the 215b list-codec grammar; plus/comma splitting requires explicit confirmation. Same-person/date multi-Slot Calls remain conflicts, never automatically reconciled.
 
 **Codes export model:** phone-free person rows and date columns, with department-defined code legend, Call Hours, weekly pattern, month title and caller-supplied generated-at. It is a pure data artifact in 217a; wizard controls, apply and renderers are 217b. Remembered conventions belong on DepartmentRecord, outside the engine, and the schema number is allocated when 217b begins (ruling S).
+
+
+## Call types (220a)
+
+**Presence:** Whether the Slot requires in-house attendance or home availability. Absent means in-house. It does not change whether a Call occupies a date, creates a Post-call Day or counts toward fairness.
+
+**Tier:** Primary, backup or escalation identity. Absent means primary. A backup or escalation Slot may name its primary Slot; it is independently covered, and Grade chains are chosen by the department.
+
+**Home-call factor:** A department's fraction from 0 to 1 for one of the five rest/hours rules. Absent means full contribution. Either-side home presence reduces the required rest threshold, while each break still counts one unit. Hours factors scale home Call hours only; Session hours stay full.
+
+**Call-back:** Actual work recorded during a Call's availability interval. `callBackHours` is data only in 220; it does not recalculate duty hours, rest or fairness. Its editor and display belong to 220b.
