@@ -556,6 +556,15 @@ final class SetupUITests: XCTestCase {
         for step in ["slots", "rules", "opening"] {
             goToStep(dark, step)
             settle(dark)
+            if step == "slots" {
+                // Audit the actions with their complete pixels clear of
+                // system glass, as the AX5 action-geometry test does.
+                for id in ["setup.slots.template", "setup.slots.add"] {
+                    let action = dark.buttons[id]
+                    scrollClearForTap(action, in: dark)
+                    XCTAssertTrue(action.isHittable, "the AX5 action is visible for its audit")
+                }
+            }
             attachScreen(dark, "setup-\(step)-dark-AX5")
             try auditScreen(dark)
         }
