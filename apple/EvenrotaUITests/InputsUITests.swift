@@ -275,17 +275,33 @@ final class InputsUITests: XCTestCase {
                                 "AX5 wraps inside the existing card gutters")
         let visibleTop = dark.navigationBars.firstMatch.frame.maxY + 24
         let visibleBottom = dark.tabBars.firstMatch.frame.minY - 40
+        XCTAssertLessThanOrEqual(largeDates.frame.height, visibleBottom - visibleTop,
+                                "the complete AX5 range fits the clear band on both phones")
+        print("INPUTS-DATE-PLACEMENT before \(largeDates.frame), band \(visibleTop)...\(visibleBottom)")
         for _ in 0..<12 {
             let frame = largeDates.frame
             if frame.minY >= visibleTop && frame.maxY <= visibleBottom { break }
-            if frame.minY < visibleTop { dark.swipeDown() } else { dark.swipeUp() }
+            // Whole-screen swipes overshoot the SE's clear band. Drag from
+            // the list's side gutter, inside the band, never from sheet chrome.
+            // Re-measure after each slow, held drag and bound it by the
+            // remaining distance to centre the range, with no inertial fling.
+            let middle = (visibleTop + visibleBottom) / 2
+            let remaining = middle - frame.midY
+            let distance = min(abs(remaining), 96)
+            let direction: CGFloat = remaining > 0 ? 1 : -1
+            let start = dark.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(
+                dx: dark.windows.firstMatch.frame.minX + 24,
+                dy: middle - direction * 48
+            ))
+            let end = start.withOffset(CGVector(dx: 0, dy: direction * distance))
+            start.press(forDuration: 0.1, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.2)
             pause(dark)
         }
         XCTAssertGreaterThanOrEqual(largeDates.frame.minY, visibleTop, "the complete AX5 range is clear of navigation glass")
         XCTAssertLessThanOrEqual(largeDates.frame.maxY, visibleBottom, "the complete AX5 range is clear of tab glass")
         attachScreen(dark, "inputs-holidays-dates-dark-ax5")
-        try auditScreen(dark)
         print("INPUTS-DATE-SCALING normal \(normalDateHeight), AX5 \(largeDates.frame), label \(largeDates.label)")
+        try auditScreen(dark)
     }
 
     /// The late-add gate: after the Request Deadline, the passed message and
