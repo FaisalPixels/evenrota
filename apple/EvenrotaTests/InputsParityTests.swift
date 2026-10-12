@@ -98,8 +98,9 @@ final class InputsParityTests: XCTestCase {
             draft = try await core.emptyLeaveDraft(doctorId: doctor(try string("doctor")), month: PARITY_MONTH)
             return state
         case "applyLeaveFrom":
-            let held = draft ?? try await core.emptyLeaveDraft(doctorId: doctor("Test One"), month: PARITY_MONTH)
-            draft = try await core.applyLeaveFrom(held, from: string("from"))
+            var held = draft
+            if held == nil { held = try await core.emptyLeaveDraft(doctorId: doctor("Test One"), month: PARITY_MONTH) }
+            draft = try await core.applyLeaveFrom(held!, from: string("from"))
             return state
         case "saveLeaveDraft":
             guard let held = draft else { throw EngineError.badReply("saveLeaveDraft: no draft") }
