@@ -1,8 +1,13 @@
 import { describe, expect, it } from 'vitest';
+import { generate } from '../src/generate';
+import { validateRota } from '../src/validate';
+import { datesBetween, weekdayOf } from '../src/dates';
+import { createHighsSolver, type Solver } from '../src/solver';
+import { writeLP } from '../src/lp';
 import { MonthContext } from '../src/context';
 import { fairnessPlan, fairnessRows, measuresOf } from '../src/fairness';
 import { department, juniors, slot } from './helpers';
-import type { Call, Department } from '../src/types';
+import type { Call, Department, GenerateInput } from '../src/types';
 
 const call = (doctorId: string, date: string, slotId = 'night'): Call => ({ doctorId, date, slotId });
 const setup = (): Department => department({
@@ -96,4 +101,66 @@ describe('F5 row compatibility', () => {
     const ctx = new MonthContext({ department: d, month: '2026-04', openingTotals: [{ doctorId: 'j1', total: 0, weekend: 0, holiday: 0, [key]: key === 'byBurden' ? {} : 0 }] });
     expect(fairnessRows(ctx, fairnessPlan(ctx), [call('j1', '2026-04-01')])[0]).toHaveProperty('night', 1);
   });
+});
+
+
+// Freeze clock-free result/LP evidence locally without changing any engine solver settings.
+async function solved(input: GenerateInput) {
+  const real = createHighsSolver();
+  const lps: string[] = [];
+  const solver: Solver = { async solve(model, objective, extra, options) {
+    lps.push(writeLP(model, objective, extra));
+    return real.solve(model, objective, extra, options);
+  } };
+  const result = await generate(input, solver);
+  expect(result.status).toBe('optimal');
+  expect(result.stages.every(s => s.status === 'optimal')).toBe(true);
+  expect(result.warnings.filter(w => w.startsWith('Internal check failed'))).toEqual([]);
+  expect(result.strictCost).toBeCloseTo(result.stages.find(s => s.stage === 'strict')!.objective, 6);
+  const validated = validateRota({ ...input, calls: result.calls });
+  expect(validated.strictCost).toBeCloseTo(result.stages.find(s => s.stage === 'strict')!.objective, 6);
+  return { result, lps };
+}
+
+function weekendDepartment() {
+  const d = department({ doctors: setup().doctors.slice(0, 2), slots: [slot('night', ['junior'], { weekdays: [5, 6], weekendBlock: true, hours: { weekday: { start: '20:00', hours: 12 } } })] });
+  d.rules.fairness = { strength: 'soft', carryOver: false, total: 0, weekend: 7, holiday: 0 };
+  d.rules.minRest.strength = 'off'; d.rules.callGap.strength = 'off';
+  d.rules.maxCallsPerMonth = { strength: 'strict', weight: 13, default: 1 };
+  d.rules.maxWeekendsPerMonth.strength = 'off'; d.rules.weekendBlock.strength = 'off';
+  return d;
+}
+
+describe('221a weekend Soft units', () => {
+  it.each([['episodes', 21, [3, 1]], ['days', 42, [6, 2]], ['hours', 504, [72, 24]]] as const)('prices %s counts and demand with Strict parity', async (unit, objective, counts) => {
+    const d = weekendDepartment(); d.rules.fairness.weekendUnit = unit;
+    const dates = datesBetween('2026-04-01', '2026-04-30').filter(date => [5, 6].includes(weekdayOf(date)));
+    const pinned = dates.map((date, i) => call(i < 6 ? 'j1' : 'j2', date));
+    const { result } = await solved({ department: d, month: '2026-04', pinned });
+    expect(result.empty).toEqual([]);
+    expect(result.strictCost).toBe(6 * 13);
+    expect(result.fairness.map(row => row.weekend)).toEqual(counts);
+    expect(result.stages.find(s => s.stage === 'soft')!.objective).toBeCloseTo(objective, 6);
+  });
+});
+
+
+it.each([['days', 42], ['hours', 630]] as const)('221a %s demand excludes an unfillable weekend date', async (unit, cost) => {
+  const d = weekendDepartment(); d.rules.fairness.weekendUnit = unit;
+  const dates = datesBetween('2026-04-01', '2026-04-30').filter(date => [5, 6].includes(weekdayOf(date)));
+  const pinned = dates.slice(0, -1).map((date, i) => call(i < 6 ? 'j1' : 'j2', date));
+  const missing = dates.at(-1)!;
+  const { result } = await solved({ department: d, month: '2026-04', pinned, leaves: d.doctors.map(doc => ({ doctorId: doc.id, from: missing, to: missing })) });
+  expect(result.calls).toHaveLength(7);
+  expect(result.empty).toHaveLength(1);
+  expect(result.stages.find(s => s.stage === 'soft')!.objective).toBeCloseTo(cost, 6);
+});
+
+it.each(['days', 'hours'] as const)('221a %s counts a continued weekend date in this month', async unit => {
+  const d = weekendDepartment(); d.rules.fairness.weekendUnit = unit;
+  const dates = datesBetween('2026-08-01', '2026-08-31').filter(date => [5, 6].includes(weekdayOf(date)));
+  const pinned = dates.map((date, i) => call(i < 5 ? 'j1' : 'j2', date));
+  const { result } = await solved({ department: d, month: '2026-08', pinned, history: [call('j1', '2026-07-31')] });
+  expect(result.fairness.map(row => row.weekend)).toEqual(unit === 'days' ? [5, 4] : [60, 48]);
+  expect(result.stages.find(s => s.stage === 'soft')!.objective).toBeCloseTo(unit === 'days' ? 0 : 126, 6);
 });

@@ -8,7 +8,7 @@ import { addDays, diffDays, type ISODate } from './dates';
 import type { MonthContext } from './context';
 import { sessionHoursBetween } from './dutyHours';
 import { callCosts, runRecoveryConflict, pairCosts, pairWindowDays, strengthOf, wantedDates, wantedSlots, weightOf } from './evaluate';
-import { cycleBlockKey, fairnessPlan, MEASURES, measuresOf, weekendKey, type FairnessPlan, type Measure } from './fairness';
+import { cycleBlockKey, fairnessPlan, MEASURES, measuresOf, weekendKey, weekendUnit, type FairnessPlan, type Measure } from './fairness';
 import { qualifiesFor } from './exposure';
 import { LinearModel, type Term } from './lp';
 import { dutyWindows, inDutyWindow, recoveryMember, recoveryRunDates, runReachedMax, RECOVERY_RULES, type DutyWindow } from './runs';
@@ -619,6 +619,12 @@ export function addFairnessTerms(ctx: MonthContext, model: BuiltModel, values: A
           const terms = xs.map((x) => ({ v: x.v, c: measuresOf(ctx, callOf(x))[measure] })).filter((t) => t.c !== 0);
           return { terms };
         }
+        if (weekendUnit(ctx) !== 'episodes') {
+          // One Call per doctor-date is Hard: each weekend date contributes once.
+          return { terms: xs.filter(x => ctx.isWeekend(x.date)).map(x => ({
+            v: x.v, c: weekendUnit(ctx) === 'hours' ? ctx.shift(ctx.slotById.get(x.slotId)!, x.date).hours : 1,
+          })) };
+        }
         // Weekends worked: one indicator per weekend, 1 exactly when there is a Call in it.
         // A weekend the doctor already worked last month (a Block crossing the month
         // boundary) was counted then, exactly as the validator's fairness rows count it.
@@ -647,7 +653,7 @@ export function addFairnessTerms(ctx: MonthContext, model: BuiltModel, values: A
       // splits Weekend Blocks freely, because those only cost in this stage.)
       const monthTotal =
         measure === 'weekend'
-          ? expectedWeekends(ctx, plan, members[0]!.gradeId)
+          ? expectedWeekends(ctx, plan, members[0]!.gradeId, model, valueOf)
           : expectedCalls(ctx, model, valueOf, members[0]!.gradeId, measure, plan);
       const groupTotal = priorTotal + monthTotal;
       const z = lm.addVar('continuous');
@@ -697,7 +703,7 @@ function expectedCalls(
       } else if (filled.has(k) || (open.has(k) && !empty.has(k))) demand = 1;
       const block = measure === 'total' ? cycleBlockKey(ctx, { slotId: slot.id, date, doctorId: '' }) : undefined;
       if (block) blockDemand.set(block, Math.max(blockDemand.get(block) ?? 0, demand));
-      else n += demand;
+      else n += demand * (measure === 'weekend' && weekendUnit(ctx) === 'hours' ? ctx.shift(slot, date).hours : 1);
     }
   }
   for (const [key, demand] of blockDemand) {
@@ -713,7 +719,8 @@ function expectedCalls(
  * anyone taking two separate weekend days of one weekend). A kept Block that
  * began last month adds no new weekend: its holder already worked it then.
  */
-function expectedWeekends(ctx: MonthContext, plan: FairnessPlan, gradeId: Id): number {
+function expectedWeekends(ctx: MonthContext, plan: FairnessPlan, gradeId: Id, model: BuiltModel, valueOf: (v: number) => number): number {
+  if (weekendUnit(ctx) !== 'episodes') return expectedCalls(ctx, model, valueOf, gradeId, 'weekend', plan);
   let n = 0;
   for (const run of ctx.weekendRuns()) {
     const dates = run.filter((d) => ctx.inMonth(d));
