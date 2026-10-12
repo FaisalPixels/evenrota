@@ -156,7 +156,7 @@ describe('216a shift-duty rows', () => {
   });
   it('all eight new rules render Off by default', () => {
     renderSetup();
-    for (const id of ids) expect((screen.getByLabelText(`${RULES[id].title} — Strength`) as HTMLSelectElement).value).toBe('off');
+    for (const id of ids) expect((screen.getByLabelText(`${RULES[id].title} - Strength`) as HTMLSelectElement).value).toBe('off');
   });
   it('old stored rules render Off; enabling one writes only that key with its default parameters', () => {
     const state=useAppStore.getState().state;
@@ -164,9 +164,9 @@ describe('216a shift-duty rows', () => {
     for(const id of ids) delete (old.department.rules as Partial<typeof old.department.rules>)[id];
     useAppStore.setState({state:{...state,departments:[old]}});
     renderSetup();
-    for(const id of ids) expect((screen.getByLabelText(`${RULES[id].title} — Strength`) as HTMLSelectElement).value).toBe('off');
+    for(const id of ids) expect((screen.getByLabelText(`${RULES[id].title} - Strength`) as HTMLSelectElement).value).toBe('off');
     expect(activeRules()).toEqual(old.department.rules);
-    fireEvent.change(screen.getByLabelText('Maximum consecutive nights — Strength'),{target:{value:'strict'}});
+    fireEvent.change(screen.getByLabelText('Maximum consecutive nights - Strength'),{target:{value:'strict'}});
     expect(activeRules()).toEqual({...old.department.rules,maxConsecutiveNights:{strength:'strict',weight:300,max:4,restHoursAfter:46}});
   });
   it('refused zero/fractional caps and partial-day windows revert on blur without changing the stored rule', () => {
@@ -186,7 +186,7 @@ describe('216a shift-duty rows', () => {
   });
   it('strength, cap and day-off mode edits persist through the shared operation', () => {
     renderSetup();
-    fireEvent.change(screen.getByLabelText('Maximum consecutive nights — Strength'), {target:{value:'strict'}});
+    fireEvent.change(screen.getByLabelText('Maximum consecutive nights - Strength'), {target:{value:'strict'}});
     fireEvent.change(screen.getByLabelText('Maximum nights in a row'),{target:{value:'3'}});
     fireEvent.change(screen.getByLabelText('Free-day window'),{target:{value:'average-28'}});
     expect(activeRules().maxConsecutiveNights.max).toBe(3);expect(activeRules().maxConsecutiveNights.strength).toBe('strict');expect(activeRules().dayOffPer7.mode).toBe('average-28');

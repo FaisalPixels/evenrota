@@ -455,7 +455,7 @@ export function RulesStep() {
                             <label className="flex flex-col gap-1 text-start">
                               <span className="text-sm font-medium text-text">{t('setup.rules.strength')}</span>
                               <select
-                                aria-label={`${ruleTitle(id)} — ${t('setup.rules.strength')}`}
+                                aria-label={`${ruleTitle(id)} ${id in SHIFT_RULE_TEXT ? '-' : '—'} ${t('setup.rules.strength')}`}
                                 value={general.strength}
                                 onChange={(e) => onStrengthChange(e.target.value)}
                                 className="rounded-md border border-surface-2 bg-surface px-3 py-2 text-sm text-text"
