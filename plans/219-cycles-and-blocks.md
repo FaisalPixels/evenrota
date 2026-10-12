@@ -247,6 +247,8 @@ Standard commands as in P23 (`npm run typecheck`, `npm test`, both TZ engine run
 
 ## Planner decisions (2026-10-12, binding on both runs; settled by the planner)
 
+- **L. Load-aware frozen replay (Round 2, binding; replaces R2’s re-run-once rule).** Read `uptime` before every frozen replay. If the 1-minute load is above 20, poll every 60 seconds for up to 20 minutes until it is at most 20, then run. A non-optimal/time-limit failure at load at most 20 may be retried once after the same wait. A second failure at load at most 20 is a real STOP: commit, report and end. Record the load next to every replay result. Never raise a time limit or regenerate a fixture. The planner independently replayed legacy on d903259 at load 14: passed in 17 seconds with complete results, validation and every LP SHA-256 matching. The earlier STOP is resolved as machine load, not code.
+
 The planner (Opus) reviewed this draft against phase-2 `b8b132d`. The questions are answered below, in the draft's numbering:
 
 - **1. Accepted: the Night Float precedent.** `cycleBlock` and `cycleRest` default to Strict, `cycleRhythm` to Soft. They are inert unless a Slot has a `cycle`. The frozen gate proves the bytes.
