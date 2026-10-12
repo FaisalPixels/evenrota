@@ -618,6 +618,7 @@ final class SetupUITests: XCTestCase {
             ("setup.slot.hours.weekday.start", "any", "Weekday"),
             ("setup.slot.hours.weekday.hours", "textField", "Weekday"),
             ("setup.slot.runsOn.0", "button", "Runs on"),
+            ("setup.slot.grades.add", "button", "Add a Grade"),
             ("setup.slot.balanceGroup", "textField", "Balance group"),
         ], file: file, line: line)
     }
@@ -700,6 +701,10 @@ final class SetupUITests: XCTestCase {
         tapVisible(app.buttons["setup.slots.add"], in: app)
         XCTAssertTrue(app.otherElements["setup.slot.form"].waitForExistence(timeout: 10))
         pause(app)
+        // A Grade is picked first: in the half-width row the value "Junior
+        // Resident" wraps at this text size, the one value on these screens
+        // that can overrun a control that does not grow with it.
+        try chooseMenuOption(pickerId: "setup.slot.grades.add", option: "Junior Resident", in: app)
         assertSlotFormClear(app)
         tapVisible(app.buttons["setup.slot.cancel"], in: app)
 
