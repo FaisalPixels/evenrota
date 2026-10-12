@@ -206,7 +206,7 @@ final class InputsParityTests: XCTestCase {
             let text = String(decoding: state, as: UTF8.self)
             let list = op == "seedBlankLeave" ? "leaves" : "preferences"
             guard text.contains("\"\(list)\":[]") else { throw EngineError.badReply("\(op): the record already has \(list).") }
-            let doctorId = doctor(string("doctor"))
+            let doctorId = doctor(try string("doctor"))
             let item = op == "seedBlankLeave"
                 ? "{\"id\":\"blank-leave\",\"doctorId\":\(JSONText.quoted(doctorId)),\"from\":\"\",\"to\":\"\",\"type\":\"annual\"}"
                 : "{\"id\":\"blank-pref\",\"doctorId\":\(JSONText.quoted(doctorId)),\"kind\":\"want-date\",\"date\":\"\",\"weight\":2}"

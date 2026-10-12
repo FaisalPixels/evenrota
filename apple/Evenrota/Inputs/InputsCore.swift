@@ -180,7 +180,7 @@ struct RangeErrorView: Decodable, Equatable, Sendable, Error {
 }
 
 /// A Slot that approving a request would make impossible to fill.
-struct UnfillableSlotView: Decodable, Equatable, Sendable {
+struct UnfillableSlotView: Codable, Equatable, Sendable {
     let slotId: String
     let date: String
     let message: String
