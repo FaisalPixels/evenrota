@@ -8,7 +8,7 @@ import type { Call, ISODate, MonthKey, Slot } from '@rota/engine';
 import { monthDates, monthOf, slotStaffingCount, staffingCountProblem } from '@rota/engine';
 import { cellNames, type CellNameMode } from './cellNames';
 import { t } from '../../i18n';
-import { nameKey, normalisePhone } from '../names';
+import { nameKey, normalisePhone, unitNameKey } from '../names';
 import { personKey } from './identity';
 import type { GradeHint } from './parse';
 import type { DepartmentRecord, Revision } from '../../state/types';
@@ -101,10 +101,21 @@ export function slotNameKey(name: string): string {
 }
 
 /**
+ * The ids and clock an apply needs, injected so the Apple core passes
+ * Swift's (deterministic goldens) and the web defaults to its own.
+ */
+export interface RotaApplyDeps {
+  newId?(): string;
+  now?(): string;
+}
+
+/**
  * Applies the plan. Warnings (skipped attachments, unresolvable names) are
  * appended to the optional `warnings` array so the caller can show them.
  */
-export function applyRotaImport(record: DepartmentRecord, plan: ImportPlan, warnings: string[] = []): DepartmentRecord {
+export function applyRotaImport(record: DepartmentRecord, plan: ImportPlan, warnings: string[] = [], deps: RotaApplyDeps = {}): DepartmentRecord {
+  const newId = deps.newId ?? (() => crypto.randomUUID());
+  const now = deps.now ?? (() => new Date().toISOString());
   for (const choice of plan.slots) {
     const problem = staffingCountProblem(choice.count);
     if (problem) { warnings.push(t('setup.slot.count.invalid')); return record; }
@@ -151,7 +162,7 @@ export function applyRotaImport(record: DepartmentRecord, plan: ImportPlan, warn
       continue;
     }
     const phone = importedPhone;
-    const id = crypto.randomUUID();
+    const id = newId();
     resolvedIds.set(targetKey, id);
     doctors.push({
       id,
@@ -165,13 +176,18 @@ export function applyRotaImport(record: DepartmentRecord, plan: ImportPlan, warn
   // Slots: append included ones in header order, skipping existing names.
   // Slot names match on slotNameKey, never on the letters-only nameKey:
   // "Junior 1" and "Junior 2" are two Slots.
+  // Choices are keyed by value, not object identity: the plan crosses the
+  // core bridge as JSON, which breaks identity between plan.slots and the
+  // months' slotChoices entries. Two choices with byte-identical JSON share
+  // one Slot — they are interchangeable.
   const slots = [...record.department.slots];
-  const slotIds = new Map<ImportSlotChoice, string>();
+  const slotIds = new Map<string, string>();
+  const slotKey = (slot: ImportSlotChoice): string => JSON.stringify(slot);
   for (const slot of plan.slots) {
     if (!slot.include) continue;
     const existing = slots.find((s) => slotNameKey(s.name) === slotNameKey(slot.name));
     if (existing) {
-      slotIds.set(slot, existing.id);
+      slotIds.set(slotKey(slot), existing.id);
       if (JSON.stringify(existing.count) !== JSON.stringify(slot.count)) {
         if (slot.updateExistingCount) {
           const updated = { ...existing }; delete updated.count;
@@ -181,8 +197,8 @@ export function applyRotaImport(record: DepartmentRecord, plan: ImportPlan, warn
       }
       continue;
     }
-    const id = crypto.randomUUID();
-    slotIds.set(slot, id);
+    const id = newId();
+    slotIds.set(slotKey(slot), id);
     slots.push({
       id,
       name: slot.name,
@@ -194,13 +210,15 @@ export function applyRotaImport(record: DepartmentRecord, plan: ImportPlan, warn
     });
   }
 
-  // Units: add missing ones, matched by name.
+  // Units: add missing ones, matched by unitNameKey (plan 207 R2): an
+  // imported "UNIT  old" matches an existing "Unit Old", and "وحدة ١"
+  // matches "وحدة ۱" — while "Unit 1" and "Unit 2" stay two Units.
   const units = [...record.department.units];
-  const unitIds = new Map(units.map((unit) => [unit.name.toLowerCase(), unit.id]));
+  const unitIds = new Map(units.map((unit) => [unitNameKey(unit.name), unit.id]));
   for (const unit of plan.units) {
-    if (unitIds.has(unit.name.toLowerCase())) continue;
-    const id = crypto.randomUUID();
-    unitIds.set(unit.name.toLowerCase(), id);
+    if (unitIds.has(unitNameKey(unit.name))) continue;
+    const id = newId();
+    unitIds.set(unitNameKey(unit.name), id);
     units.push({ id, name: unit.name });
   }
 
@@ -265,19 +283,23 @@ export function applyRotaImport(record: DepartmentRecord, plan: ImportPlan, warn
     const calls: Call[] = [];
     for (const row of keptRows) {
       for (const { col, slot } of month.slotChoices) {
+        // A month's columns always resolve to one of the plan's Slots
+        // (buildPlan pairs them); a hand-built plan that does not is rejected.
+        const slotId = slotIds.get(slotKey(slot));
+        if (!slotId) throw new Error(`The plan's month ${month.month} maps a column to "${slot.name}", which is not one of the plan's Slots.`);
         const names = cellNames(row.names[col], slot.nameMode);
         const seen = new Set<string>();
         for (const name of names) {
           const key = personKey(name, slot.gradeHint ?? 'unknown');
           const doctorId = resolveId(key) ?? resolveId(personKey(name, 'unknown'));
           if (!doctorId) { warnings.push(t('importRota.warning.callUnmatched', { date: row.date, name })); continue; }
-          if (seen.has(doctorId) || calls.some(c => c.date === row.date && c.slotId === slotIds.get(slot) && c.doctorId === doctorId)) {
+          if (seen.has(doctorId) || calls.some(c => c.date === row.date && c.slotId === slotId && c.doctorId === doctorId)) {
             warnings.push(t('importRota.staffing.duplicate', { date: row.date, name })); continue;
           }
           seen.add(doctorId);
-          calls.push({ date: row.date, slotId: slotIds.get(slot)!, doctorId });
+          calls.push({ date: row.date, slotId, doctorId });
         }
-        const effective = slots.find(s => s.id === slotIds.get(slot))!;
+        const effective = slots.find(s => s.id === slotId)!;
         const required = slotStaffingCount(effective, row.date, record.department.weekendDays, record.department.holidays.some(h => h.from <= row.date && row.date <= h.to));
         const assigned = new Set(calls.filter(c => c.date === row.date && c.slotId === effective.id).map(c => c.doctorId)).size;
         if (assigned > required) { warnings.push(t('importRota.staffing.capacity', { date: row.date, slot: effective.name, assigned, required })); return record; }
@@ -286,7 +308,7 @@ export function applyRotaImport(record: DepartmentRecord, plan: ImportPlan, warn
     const number = Number(month.revisionLabel?.match(/(\d+)/)?.[1] ?? 0);
     const revision: Revision = {
       number,
-      publishedAt: month.revisionDate ? `${month.revisionDate}T12:00:00` : new Date().toISOString(),
+      publishedAt: month.revisionDate ? `${month.revisionDate}T12:00:00` : now(),
       calls,
       changes: [],
       importedFrom: month.fileName,

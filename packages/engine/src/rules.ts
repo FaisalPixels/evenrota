@@ -249,3 +249,14 @@ const DEFAULT_SETTINGS = /* @__PURE__ */ defaultRuleSettings();
 function isCycleRule(id: RuleId): id is 'cycleBlock' | 'cycleRest' | 'cycleRhythm' {
   return id === 'cycleBlock' || id === 'cycleRest' || id === 'cycleRhythm';
 }
+
+/** Fairness is one Soft group; new measures have no separate rule strength or hidden default. */
+export const FAIRNESS_MEASURE_INFO = {
+  total: 'Counting Calls (or configured total-only cycle blocks)',
+  weekend: 'Worked weekend episodes, days or shift hours; episodes by default',
+  holiday: 'Counting Calls on Holidays',
+  night: 'Counting overnight Calls',
+  lateFinish: 'Counting Calls ending at or after the department clock threshold',
+  home: 'Counting home Calls via Slot presence',
+  backup: 'Counting backup and escalation Calls via Slot tier',
+} as const;

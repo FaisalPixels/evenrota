@@ -538,7 +538,7 @@ final class SetupUITests: XCTestCase {
     /// Low on a tall phone a menu opens upwards and its last action overlaps
     /// the picker that opened it; a synthesized tap there does not select the
     /// action (216b round 7, iPhone 17 Pro Max: Strict at y 617–659 selects,
-    /// Off at 701–743 over the picker at 731–753 does not; DECISIONS §71).
+    /// Off at 701–743 over the picker at 731–753 does not; DECISIONS §77).
     /// Lifting the picker into the upper part of the screen first makes the
     /// menu open below it, clear of the picker. The drag starts in the list's
     /// left margin, outside every card, so it only scrolls.

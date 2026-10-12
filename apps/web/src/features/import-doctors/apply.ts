@@ -7,16 +7,10 @@ import type { Doctor } from '@rota/engine';
 import type { DepartmentRecord } from '../../state/types';
 import type { OpDeps } from '../setup/ops';
 import type { ImportRow } from './model';
-import { asciiDigits } from '../../import/names';
+import { unitNameKey } from '../../import/names';
 
-/**
- * A Unit name's identity in the doctor import (DECISIONS §46): spacing, case
- * and digit form ignored; letters, digits and punctuation kept, so "Unit 1"
- * and "Unit 2" stay two Units.
- */
-export function unitNameKey(name: string): string {
-  return asciiDigits(name).trim().replace(/\s+/g, ' ').toLowerCase();
-}
+/** Re-exported so existing importers are untouched (plan 207 R2 moves the definition to `import/names`). */
+export { unitNameKey };
 
 /** The rows Confirm adds: ticked, with a Grade. */
 export function includedRows(rows: ImportRow[]): ImportRow[] {

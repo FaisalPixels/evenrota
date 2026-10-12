@@ -194,7 +194,7 @@ One cited source statement in a Rule Pack. It either maps to named rule paramete
 The record of which exact pack version was explicitly applied, including an overlay's base and later manual changes. Plan 222b will persist it after preview and confirmation. Plan 222a only supplies data and pure operations; it writes no provenance or department schema field.
 
 **Fair Share**:
-A doctor's portion of their Grade's Calls, weekends worked and Holiday Calls, in proportion to the days they could work.
+A doctor's portion of their Grade's counted work, proportional to exposure, contracted fraction and any reduced Call limit. The legacy measures keep their established availability denominators; each new measure uses its own eligible exposure.
 _Avoid_: Quota, target
 
 **Preset**:
@@ -230,3 +230,18 @@ _Avoid_: Template, profile, ruleset
 **Home-call factor:** A department's fraction from 0 to 1 for one of the seven rest/hours rules, including all three run-recovery classes. Absent means full contribution. Either-side home presence reduces the required rest threshold, while each break still counts one unit. Hours factors scale home Call hours only; Session hours stay full.
 
 **Call-back:** Actual work recorded during a Call's availability interval. `callBackHours` is data only in 220; it does not recalculate duty hours, rest or fairness. Its editor and display belong to 220b.
+
+
+## Fairness measures (221a)
+
+**Night:** A counting Call with a Post-call Day, derived from Call Hours.
+
+**Late finish:** A counting Call ending at or after the department's clock-time threshold, including the end clock of an overnight Call. No threshold means no late-finish count.
+
+**Burden class:** An exact Slot tag used to account for one burden independently, with its own optional Soft price. It changes no eligibility, cover or rest rule; unpriced classes are still counted.
+
+**Eligible exposure:** The dates on which a Doctor could incur a particular new burden through a fillable, running counting Slot. Approved absence and Holidays accrue no exposure. Keep this visible separately from contractual FTE and available days. Equal exposure at FTE 1 / 1 / 0.5 over ten nights gives Doctor A / Doctor B / Doctor C targets 4 / 4 / 2.
+
+**Weekend unit:** Episodes (distinct weekend runs, the default), days (distinct weekend start dates) or hours (full Call Hours on those dates). Only the selected unit is priced; home factors and pay do not change its counts.
+
+The Opening Balance can include each new measure and exact burden class. For every field, history through its cut-off and the entered total reconcile as the larger of the two, then later Calls add. Counts are never scaled by FTE. Named Holiday history adds no new priced credit (Q1).

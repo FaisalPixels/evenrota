@@ -220,7 +220,7 @@ extension XCTestCase {
         }
         if let detail = gradeContrast {
             XCTExpectFailure(
-                "Audit false positive, pixel-verified by the planner — DECISIONS §52 and §71",
+                "Audit false positive, pixel-verified by the planner — DECISIONS §52 and §77",
                 options: .nonStrict()
             ) {
                 XCTFail(detail)

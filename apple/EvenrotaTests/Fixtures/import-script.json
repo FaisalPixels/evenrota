@@ -1,0 +1,466 @@
+{
+ "today": "2026-05-20",
+ "now": "2026-05-20T09:30:00.000Z",
+ "pdf": "JVBERi0xLjcKJYGBgYEKCjcgMCBvYmoKPDwKL0ZpbHRlciAvRmxhdGVEZWNvZGUKL0xlbmd0aCAxOTAyCj4+CnN0cmVhbQp4nK1Z245bRRB891f4GSnDTE9fZiSElF3b4oEXpP0BBAGBglAQ4vupHq+d2cS9zHGwFceyE9fpW1X1nA+7h6dd3vvzr193X3/37v0/7/7+7acf31jujVu21veadP/0y454//T9rox/W/alJNmLtWT7pz9239Ri1ZiykYqpdqsq3+6fft89fbU7Pu1+2H2IgB7+fP/zm47/q41E274l/hytMqVaCg9EHojMXPiAJ14pC7NIFVwBH/GOxfgkxA9r10A555alN3012IzXEWyulU54VbwS/qaqm4KVzNqRrChYTi1XBKuW+jlYYxmBEcJ9RLhV/L35J4JfwvsTUlA2XIWJkdSqiPn2VRgn6rn0y8P2Ipbq+Xreyrgeytvibyy5tFwQ+s1Es1nKqnUvtaVyhjqOOi92U1NU0UqzdhtAqCS2XvPzo8xIBz4xcefHVTRpxKpUa4RmJSnCuYm2Ka6CYfTim9xG0qKpUq9fFI611nopGfm/DaKayv8STkcJmDsF5GIFo2ZfGA1Zbt69Eg21jamumuiM4BRWQV2MZB6NN8ySGrigkSrfhqqU0JYdYHQJByAA2sKRhpnXzi0YnVZTL7XluTgv0PoGLMwP54L2LREh9oSfrFdyeBFb1RMSWE308Y5kdtVWa+UedCEROKJlnhBRRNGjdj0ZbUAiQYdAMYKqERqk4fLn0N56aGcg8LchB6Rbgitk+DVqlaJOoYRfLNcycoju3L+lfYwyUks9YJAKZS212hW5zgnO3LhuQIM0CMyAaRAn+4R/UsSB4VoGC4E5VPairrYOZqM29EEOwivaoF1C7QtblJv2DHMkAXVxgyVibxoS/36AgbqOLtn86CKN94tgBhjXmBZkEVSc8HWfZv6KCjy0CLC7Wwbu7o5ksYRUtFrv6IZgMjRZZ9oLqsjP/o8O/BbpPNJh3Q6wX3zPREF8aEnS3CccPowR2MBn4p4Dkq85aAzQScVkzFQGuGefUwB19P5YLBjMGJgTiJHmMHizzgimzjGP6PfFaYYFbhXGPJA18g7AVV/DaTPawRnLeWs1ItUCHWgQuAAOugPjUSYQ4UGL3RbtKOgeectWAohKMKjd2syJc4UOHo0utgPcGq7PNFIXNkoN5nqGwGd09B3DiclGdItzBCkrcG0akIUUARjNmn1Fha0W/Jmfi/kspalbbAo6RGDjrHR9LURZtSZwPehfhBBRlI+u0OuBLaYThqNmybVFgv1MS2iWCy3RPbRE2DQVgtICW48lBdZHJhxhYLhqbSAmRZkwqHDTAVeA3NHZdcA8lwlTBaoAXaxO1hjdHu0nxWB+XyI0BIIgFm08/Lk64QW/T6iIYOJmAGdT7zJaBSm1qBN4DW1aT9j+JwyxwaioyKo3M3QWPK1EC4lTEDZLmShoCgkciSFYB2u+OMPrRAx+aePGlzaud7UxzACGuXDQYGA6NZ5gkDcZerexk0snjLdwtCxAYRs87UCqF//lEnFaVaGK3Vcqh+sI+ngsehMC5EdpfVSgqZBiuLcgWfDsGPrME4RgG0eiyqr0GEwSGWofUKVLKWNVmyG6b1mQ0kWGRJIwkaY1klJwCrG2OVFuP7AYrI4jGxJFDJv+HwI6QdwvoAImJni3wIh+LqAfUe8XUNgZg20M7e9VQF8JcVlAyT1jhmcMOPQioK8Gtp5OP38rLTJzF+bB5vvMPHwP8xTsR9DQFumOy85o9CsO8tb8RHIb8TCPQ5cS6hv1BO6Uyds75KVkz757tfFb79ahyqGY1uTCc21GmsHeXiXpcRVQYSr8kDfa/gYllawTjOTB4Mvz5acXDVIkobsvfqrEM4RH0tbl24+kYO177O4tdTjyOVmHZ2JdjKL1ip2oW3Toe21rudw8gJ7c0dYNiyp6qESrZMupV6/HFQdx0TjJ2KClfndBsgXc42KKlZ7nlhZOHykQj/NdCoaBHVlc1FgRy+ASihTQd1fDGhbiPajvYsvtjc2+NrCoBZ7Lz/kauiaAExf3h/XwCLrYuWMxilqdXBotDI+GFMuqoYCVYOmm0eLsUgxu0hDPjfLw+4vNCcIpeURwW7TQnYjhPAXnE28Zh6YGRafsJwYuXKNfoUmQsL7uz4wqGhc7Z5Bc2PeUR7AsF8a/gi8OhmBfIlBP4AHxdYIPnBDuP+TrGTDiBy2RAaBUxWQGK3S8H9BtA3SKI8eBXdF5eE7f5iNvqlX9QDZqSO3jSLbMQQ2K3ATSMmOToujEA5KWjDpIpNLHrWOcosMELTKHVF+/a3gzzA9Bc/GF4wqydeGARVKMb45uHmE+UmbfOD5CbNw44NK1dZixqOTd1YTnTG1cOCgXaSipRRWHumNve1GM68JBmU7wsxvV3ndbvwMbGQrtJbXuCwjC47sWkOa7OnXivjcnsps366u8sOWMqlg+n1Sx319YPuIocD9YPxTEeRMNF5Okw7x/imhDDQ/LOJAAvyMv/EpUpJeMiZ+igLVPuLCMefDzFPNTlVWfQQ2+EisO3OxNPIVcYKOnKybYEKj1rAzIh/iNM2+U8Sl/RhH/Atq3gzIKZW5kc3RyZWFtCmVuZG9iagoKOSAwIG9iago8PAovRmlsdGVyIC9GbGF0ZURlY29kZQovTGVuZ3RoIDcwOQo+PgpzdHJlYW0KeJydlsuO00AQRff+Cq+RMF3vagkhDSSIBRuk/ABCgECwGIT4fm5nSOyBNLFja7LIODmpqtO3+354eRjK2O4fn4dnbz5++/Xx55cP75+6qhOVQjn65OPh08A6Ht4OdHyWRvYpqvJoVCb84/vwXJx3ehfme94Ji78YD1+Hw5NhfxjeDfc9Ti3CpYRwvcyJxsFbM8fEKTQs2PETo67jsEqWYqR0mUNsE1eRer6OSDkiWy88nfG6X4dTMuNarWoHh7rY5THjeK/7/mRyEa8UnfFwnVwjl4BsfUMJr1ZOJqVwAOIdROTkcGCJcCBw4fVuHcSrFktitcsQEXy3sC8he9TAXlfX4e7imH0HcTJZa5xMjltMzjCi9tfhoF1ZMhYck8bYYjH8lCKp1FktzWJ0a2lxwz00zujYOFgcsg5HkZYh6F3fYlXMboao+fFeuUyykBp63FkmZ40XgI0a42nSQGZwB5FlgiKybFSb/Q4f5LWTDzUV7VVxlnhRxUaJI6RiNVqviJPDqSeH8xaHCUsRMVmtEytwmL3UBUd3/nqbw1XIseTFe9H4bxI33K1JjLFYJprXTeI6SZKV08VLnD9cK/cYiwysGeklzdnmGbDRZkbiEgrSciWUH9WwMZQzXUi1uypnn2fIZp+tegpKvyJ00EnoeovQaDdBTrbOth8xYWXZgmM4WrghMDYobaHQlCr9R+m/YxnAW2M5oQxytvR25hbLJZIXEA0/3mtjwIoprOkd/s4iz4CNIiu33y8Q7Vosz43aGMsYIreZ1E5ozhrPVWzUWNOMJKt09mPWqZ0ByzJcLE9GEw5YNzitEBaHP+pMPxgJoAuOBTZkRUhvtJqyVKWCOFkf1IDeGtSJg006NobeCf3PkXnBwOPtXrkRmIhiG4hrR+ZHgI1nDZzP0GPurZtzOs+IzenMxWppc7xm9cy4bPVvZWUPpQplbmRzdHJlYW0KZW5kb2JqCgoxMCAwIG9iago8PAovRmlsdGVyIC9GbGF0ZURlY29kZQovVHlwZSAvT2JqU3RtCi9OIDcKL0ZpcnN0IDQxCi9MZW5ndGggMTI0Ngo+PgpzdHJlYW0KeJzVV9tqW1cQfddXnMf2IWjPdc+UYPC1hRIakkBLSx8UWxgVIxVbLunfd23JiUk1oiXQh2KObZ3Zl7msWWtEU5t4sjbJFDrpZBKTTdJEJp+EyKaYhBtPL1/O5u/+/H05zV8vbpcPs/n3q5uH6RdsadMbLBq/f53NzzeP6+3Es5OT2fOO88V2cbe5ne23TjQWf1zx+n5z83i9vJ9eXl1eXbXWW2uueLw1vsDfczyJh/EZNg78j6fr04N3XVqTU9iu9o/3/Z5h3621p/2X+Iu1PtZc7Ndq7D9/unfcdbk/g//JnzyZzV9tbi4W2+X01cU3yJPDSWnarPnPXyMd98vFdvP/DW7n/2qzPhrhZ3Ue5R1Fvl8CA/sqz98sHzaP99co+1h3tYFl/PPd8u6P5XZ1vXjRWwb87JEA3m7Ls+1sc3fzIruyB5sHIPm3BSNp0SzDj262pp7c+uHm3YJunU3EccLBglBrFI2w+eD0cNzaKXoc2ixY3VmksBGCNVbqdmjrEZFEKOOhLXuKanKRJe4tKDPtWBJQbgTI7nosCWLmqXEsSYhSG1knOrIg3UNENOXIAjb4yE2PeUDcTZhD+JiLnRtu4bQjC9RwR+fuxQmITsLEW5F0DSAeILQisx1vRzGDi6yTS88UKcCBDZrZmIt9NlClPb0V91kyMo0FxT6gQ9AmRZHdQdQ9UOXCFoJTW6fKxmLq3bOwAS0omJIXaSEKH13BhS+AWTgN/ij2dRHwhkBpinSSOuoURc847gN4QW5VfLvIs+q1hJr5SGjVh0I+yiCFLx1+EqVVzYZOMG6hUsTOgGCXTlr4SclGzZQOTQI+MFEqTCi5dteICixCzB3eFJnGeQi9uxSV1Y4zGQRegdpQBQY2C1BzgrQQeAV4HsiFKGiRaZw5aJSi8IXQdyh8VNVT3VEWlbZIECJJVVnXbshor5oWkIXWoISFLzLElCSrTokUtF/2iu0DbQ72paqhKccoBV4qcmYG+ZWh+VX3oUsovVd0j8KmJhqwygtiy+4VEyA8pgZlKnzpLHAVLV3FYGg/sF0U+EyMIGSDmor40M/CpiVeoLiDqis/kRBF+3HFPCZd0NWlegJgjuBbJYPoBI8EBovrIGxhGEAKV0azD5mv4BKDJDhB9BVBiqKHIFeFDdw4Zg6rSBBCy+iwT7DGeDX/6Yf3vy2vd2PT+Hj5Yfvt2+2Yx/YvxrtXy5vV4mzzAfN4w08o7oVQYh4/Xa832zGn72bz9RaT2fjUn+b1z8a3MZzN5m8f3293H8dLms3PFg/L3dj27CecWF9vblbr22n+42p9un5YfXzxhSfuJPxfH/tFc6arQiZbqzCQDd9xgIByutJBDODFAv4K7KP3LYtaxhgQxEGaxX1QcgZ+vBLzBDUP6S0gjgEIQIY3hQ0oJRpPYRMZPBRKFVY70D++ZJSzUSNwJVci6QSh6wKtr3yBLqnoEXHFZNQr9YFIjG9AaVXKoNdIC1q8CE/FwM7gtkp9MB4gRinCYx8aAk0rWC/ChVTL0DvUbsxVWpVPOzk01Aq4WNchFEkVXKirmrcKEhQ2JodSffDdqA1QSHmf8LgtqwkhzCCtKQUkFBwL7FLpSkvFN5RKmAIQC+hB5YpgIFEUqBJCh+iiF5RLdgajI58fj/yvCDGfCfEvWvdZzgplbmRzdHJlYW0KZW5kb2JqCgoxMSAwIG9iago8PAovU2l6ZSAxMgovUm9vdCAyIDAgUgovSW5mbyAzIDAgUgovRmlsdGVyIC9GbGF0ZURlY29kZQovVHlwZSAvWFJlZgovTGVuZ3RoIDUxCi9XIFsgMSAyIDIgXQovSW5kZXggWyAwIDEyIF0KPj4Kc3RyZWFtCnicY2Bg+P+fiYGLgQFEMIIIJhDBDCJYQAQrI4MARJaNkf0EAwMj1zUgISDDwAAAkzwEVwplbmRzdHJlYW0KZW5kb2JqCgpzdGFydHhyZWYKNDEyNAolJUVPRg==",
+ "steps": [
+  {
+   "op": "createDepartment",
+   "name": "Import Golden Dept",
+   "presetId": "generic"
+  },
+  {
+   "op": "setUnitLabel",
+   "unitLabel": "Team"
+  },
+  {
+   "op": "addGrade",
+   "name": "Assistant Consultant"
+  },
+  {
+   "op": "importDoctors",
+   "paste": "Name\tGrade\tPhone\tTeam\nDahban\tAttending\t\tUnit Old\nQabbas\tSenior Resident\t0500000001\tوحدة ١\n"
+  },
+  {
+   "op": "readExcel",
+   "sheets": [
+    {
+     "name": "April",
+     "rows": [
+      [
+       "Date",
+       "Day",
+       "Consultant",
+       "Senior",
+       "Jonior ward",
+       "",
+       "NAME",
+       "MOBILE"
+      ],
+      [
+       "1-Apr-26",
+       "Wednesday",
+       "Dahban",
+       "Hatal",
+       "Fawwaz",
+       "",
+       "CONSULTANT",
+       ""
+      ],
+      [
+       "2-Apr-26",
+       "Thursday",
+       "Dahban",
+       "Hatal",
+       "Zumar",
+       "",
+       "Dr. Dahban",
+       "0500000002"
+      ],
+      [
+       "3-Apr-26",
+       "Friday",
+       "Dahban",
+       "OFF",
+       "Fawwaz",
+       "",
+       "Senior Resident",
+       ""
+      ],
+      [
+       "4-Apr-26",
+       "Saturday",
+       "Dahban",
+       "Hatal",
+       "لا يوجد",
+       "",
+       "Dr. Qabbas",
+       "0500000099"
+      ],
+      [
+       "5-Apr-26",
+       "Sunday",
+       "Dahban",
+       "Hatal",
+       "-",
+       "",
+       "",
+       ""
+      ],
+      [
+       "someday",
+       "Monday",
+       "Dahban",
+       "Hatal",
+       "Fawwaz",
+       "",
+       "",
+       ""
+      ],
+      [
+       "7-Apr-26",
+       "Tuesday",
+       "Dahban",
+       "Hatal",
+       "Fawwaz / Zumar",
+       "",
+       "",
+       ""
+      ],
+      [
+       "8-Apr-26",
+       "Wednesday",
+       "Dahban",
+       "Qabbas",
+       "Zumar",
+       "",
+       "",
+       ""
+      ],
+      [
+       "9-Apr-26",
+       "Thursday",
+       "Dahban",
+       "Hatal",
+       "Fawaz",
+       "",
+       "",
+       ""
+      ],
+      [
+       "10-Apr-26",
+       "Friday",
+       "Dahban",
+       "Qabbas",
+       "Zumar",
+       "",
+       "",
+       ""
+      ],
+      [
+       "1-May-26",
+       "Friday",
+       "Dahban",
+       "Hatal",
+       "Fawwaz",
+       "",
+       "",
+       ""
+      ],
+      [
+       "2-May-26",
+       "Saturday",
+       "Dahban",
+       "Qabbas",
+       "Zumar",
+       "",
+       "",
+       ""
+      ],
+      [
+       "3-May-26",
+       "Sunday",
+       "Dahban",
+       "Hatal",
+       "Fawwaz",
+       "",
+       "",
+       ""
+      ],
+      [
+       "4-May-26",
+       "Monday",
+       "Dahban",
+       "Qabbas",
+       "Zumar",
+       "",
+       "",
+       ""
+      ],
+      [
+       "5-May-26",
+       "Tuesday",
+       "Dahban",
+       "Hatal",
+       "Fawwaz",
+       "",
+       "",
+       ""
+      ],
+      [
+       "6-May-26",
+       "Wednesday",
+       "Dahban",
+       "Qabbas",
+       "Zumar",
+       "",
+       "",
+       ""
+      ],
+      [
+       "7-May-26",
+       "Thursday",
+       "Dahban",
+       "Hatal",
+       "Fawwaz",
+       "",
+       "",
+       ""
+      ],
+      [
+       "8-May-26",
+       "Friday",
+       "Dahban",
+       "Qabbas",
+       "Zumar",
+       "",
+       "",
+       ""
+      ],
+      [],
+      [
+       "Team",
+       "",
+       "",
+       "",
+       "",
+       "",
+       "",
+       ""
+      ],
+      [
+       "Units distribution",
+       "",
+       "",
+       "",
+       "",
+       "",
+       "",
+       ""
+      ],
+      [
+       "Units",
+       "Attending",
+       "Senior Resident",
+       "Junior Resident",
+       "",
+       "",
+       "",
+       "",
+       "",
+       ""
+      ],
+      [
+       "UNIT  old",
+       "Dahban",
+       "",
+       "Fawwaz",
+       "",
+       "",
+       "",
+       "",
+       "",
+       ""
+      ],
+      [
+       "وحدة ۱",
+       "Qabbas",
+       "Hatal",
+       "Zumar",
+       "",
+       "",
+       "",
+       "",
+       "",
+       ""
+      ],
+      [
+       "Unit New",
+       "Dahban",
+       "",
+       "Talal",
+       "",
+       "",
+       "",
+       "",
+       "",
+       ""
+      ]
+     ]
+    },
+    {
+     "name": "August",
+     "rows": [
+      [
+       "Date",
+       "Day",
+       "Consultant",
+       "Senior",
+       "Jonior ward"
+      ],
+      [
+       "1-Aug-26",
+       "Saturday",
+       "Dahban",
+       "Hatal",
+       "Fawwaz"
+      ],
+      [
+       "2-Aug-26",
+       "Sunday",
+       "Dahban",
+       "Hatal",
+       "Zumar"
+      ],
+      [
+       "3-Aug-26",
+       "Monday",
+       "Dahban",
+       "Hatal",
+       "Fawwaz"
+      ],
+      [
+       "1-Sep-26",
+       "Tuesday",
+       "Dahban",
+       "Hatal",
+       "Zumar"
+      ]
+     ]
+    }
+   ],
+   "fileName": "april.xlsx"
+  },
+  {
+   "op": "readPdf"
+  },
+  {
+   "op": "reviewInit"
+  },
+  {
+   "op": "reviewHelpers"
+  },
+  {
+   "op": "editReview",
+   "edits": {
+    "nameModes": [
+     {
+      "header": "Jonior ward",
+      "mode": "list"
+     }
+    ],
+    "slotGrades": [
+     {
+      "header": "Consultant",
+      "gradeId": "attending"
+     }
+    ],
+    "personGrades": [
+     {
+      "key": "consultant:dahban",
+      "gradeId": "attending"
+     },
+     {
+      "key": "consultant:qabbas",
+      "gradeId": "attending"
+     },
+     {
+      "key": "consultant:adnan",
+      "gradeId": "attending"
+     },
+     {
+      "key": "consultant:bilal",
+      "gradeId": "attending"
+     },
+     {
+      "key": "consultant:caron",
+      "gradeId": "attending"
+     },
+     {
+      "key": "consultant:dalia",
+      "gradeId": "attending"
+     },
+     {
+      "key": "consultant:ehsan",
+      "gradeId": "attending"
+     },
+     {
+      "key": "consultant:testar",
+      "gradeId": "attending"
+     },
+     {
+      "key": "assistant:ghalib",
+      "gradeId": "assistant-consultant"
+     },
+     {
+      "key": "assistant:huda",
+      "gradeId": "assistant-consultant"
+     },
+     {
+      "key": "assistant:iqbal",
+      "gradeId": "assistant-consultant"
+     },
+     {
+      "key": "assistant:jaleela",
+      "gradeId": "assistant-consultant"
+     },
+     {
+      "key": "assistant:kamla",
+      "gradeId": "assistant-consultant"
+     },
+     {
+      "key": "assistant:dddd",
+      "gradeId": "assistant-consultant"
+     },
+     {
+      "key": "assistant:eeee",
+      "gradeId": "assistant-consultant"
+     },
+     {
+      "key": "assistant:ffff",
+      "gradeId": "assistant-consultant"
+     },
+     {
+      "key": "assistant:gggg",
+      "gradeId": "assistant-consultant"
+     },
+     {
+      "key": "assistant:hhhh",
+      "gradeId": "assistant-consultant"
+     }
+    ],
+    "merge": {
+     "from": "junior:fawaz",
+     "into": "junior:fawwaz"
+    },
+    "mapUnit": {
+     "key": "junior:talal",
+     "to": "junior:fawwaz"
+    },
+    "attachmentEnd": {
+     "residentKey": "junior:fawwaz",
+     "consultantKey": "consultant:dahban",
+     "from": "2026-04-01",
+     "end": "2026-06-30"
+    },
+    "counts": [
+     {
+      "header": "Jonior ward",
+      "weekdayCount": "2"
+     }
+    ]
+   }
+  },
+  {
+   "op": "reviewHelpersEdited"
+  },
+  {
+   "op": "buildPlan"
+  },
+  {
+   "op": "applyAll"
+  },
+  {
+   "op": "applyKept"
+  }
+ ]
+}

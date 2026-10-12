@@ -207,3 +207,16 @@ A Slot may use an anchored on/off cycle instead of Night Float. Whole positive d
 Cycle Block and Cycle rest default to Strict; Cycle rhythm defaults to Soft. Block membership applies per doctor in staffing-count teams. Every doctor who worked a segment gets its following off days free of Calls anywhere; same-line holder sets are compared across repetitions. A replacement changes two membership units. Cover can demand Strict breaks; Hard rules can leave places empty. Supplied history preserves boundary membership, rest and rhythm, with a guarded lookback of at least the period length or 42 days. Missing history is unknown. Enabled run caps, hours and recovery continue to apply, and setup names conflicts instead of adding exemptions.
 
 Optional block fairness collapses total only, including history and boundary-crossing blocks; FTE still scales availability shares. Weekend, holiday, by-Slot counts, Call limits and hours keep their existing meaning. Opening Balances are not reinterpreted as blocks. With no cycle configured, results, validation and LP bytes retain the frozen pre-219 path. This engine checkpoint adds no UI or schema migration.
+
+
+### Fairness measures (221a engine; 221b configuration and display)
+
+Departments can price nights, late finishes, home Calls, backup/escalation Calls and exact Slot burden classes separately. All new prices default to absent/zero. Counts derive from existing Call Hours and 220 identities; a class tag is accounting only. Late finishes require a department `HH:MM` threshold and compare the end clock inclusively. Each positive price uses a floor/ceil band around its own nonnegative fair share; unpriced classes still record counts.
+
+The new measures use eligible exposure: active dates with an eligible running counting Slot, excluding Leave, approved Day-off Requests, Holidays, blocked weekdays and incompatible cycle phases. Exposure composes with the established Call-limit reduction and FTE factor. Equal exposure at fractions 1 / 1 / 0.5 across ten nights gives Doctor A / Doctor B / Doctor C targets 4 / 4 / 2. Legacy total/holiday/default weekend denominators stay unchanged. Available days, contractual FTE and per-measure exposure are distinct values for the later display.
+
+Weekend fairness selects episodes (default), distinct weekend days or full Call Hours on weekend dates. Episode counting retains the first-worked-month invariant. Days/hours count in their actual month; hours exclude home/pay factors and handover additions. Only one weekend unit is priced at a time. Cycle block fairness collapses total alone.
+
+Carry-over extends to every new measure/class in the current Training Year and Grade. Optional Opening Balance fields tolerate absence and reconcile per field as the larger of entered totals and history through the cut-off, then add later Calls. Named Holiday history adds no priced credit (Q1); existing year-on-year Holiday equity stays intact.
+
+Legacy outputs remain byte-identical when 221 keys are absent. F5 defines configuration by key presence, including explicit zero, an explicit weekend unit, threshold, Slot class or extended Opening Balance field; 220 identities alone do not activate extended rows. This engine checkpoint changes no schema or interface. The coordinated schema/configuration/display rollout belongs to 221b.

@@ -8,7 +8,8 @@ import { addDays, diffDays, type ISODate } from './dates';
 import type { MonthContext } from './context';
 import { sessionHoursBetween } from './dutyHours';
 import { callCosts, runRecoveryConflict, pairCosts, pairWindowDays, strengthOf, wantedDates, wantedSlots, weightOf } from './evaluate';
-import { cycleBlockKey, fairnessPlan, MEASURES, measuresOf, weekendKey, type FairnessPlan } from './fairness';
+import { countFor, cycleBlockKey, fairnessMeasures, fairnessPlan, fairnessWeight, measuresOf, weekendKey, weekendUnit, type FairnessPlan, type Measure } from './fairness';
+import { qualifiesFor } from './exposure';
 import { LinearModel, type Term } from './lp';
 import { dutyWindows, inDutyWindow, recoveryMember, recoveryRunDates, runReachedMax, RECOVERY_RULES, type DutyWindow } from './runs';
 import { datesBetween } from './dates';
@@ -594,8 +595,8 @@ export function addFairnessTerms(ctx: MonthContext, model: BuiltModel, values: A
   const soft: Term[] = [];
   for (const members of plan.groups.values()) {
     if (members.length < 2) continue;
-    for (const measure of MEASURES) {
-      const weight = rules.fairness[measure];
+    for (const measure of fairnessMeasures(ctx)) {
+      const weight = fairnessWeight(ctx, measure);
       if (weight <= 0) continue;
       const valueOf = (v: number): number => lm.fixed[v] ?? values[v] ?? 0;
       // Each doctor's count as terms.
@@ -615,8 +616,22 @@ export function addFairnessTerms(ctx: MonthContext, model: BuiltModel, values: A
           return { terms };
         }
         if (measure !== 'weekend') {
-          const terms = xs.map((x) => ({ v: x.v, c: measuresOf(ctx, callOf(x))[measure] })).filter((t) => t.c !== 0);
+          const terms = xs.map((x) => ({ v: x.v, c: measuresOf(ctx, callOf(x))[measure] ?? 0 })).filter((t) => t.c !== 0);
           return { terms };
+        }
+        if (weekendUnit(ctx) !== 'episodes') {
+          const weekends = xs.filter(x => ctx.isWeekend(x.date));
+          if (weekendUnit(ctx) === 'days') {
+            // Retained invalid Pins can breach one-Call-per-day. A date still counts once.
+            const byDate = new Map<ISODate, XVar[]>();
+            for (const x of weekends) push(byDate, x.date, x);
+            return { terms: [...byDate.values()].map(onDate => ({
+              v: onDate.length === 1 ? onDate[0]!.v : anyCallIndicator(lm, onDate), c: 1,
+            })) };
+          }
+          return { terms: weekends.map(x => ({
+            v: x.v, c: weekendUnit(ctx) === 'hours' ? ctx.shift(ctx.slotById.get(x.slotId)!, x.date).hours : 1,
+          })) };
         }
         // Weekends worked: one indicator per weekend, 1 exactly when there is a Call in it.
         // A weekend the doctor already worked last month (a Block crossing the month
@@ -639,15 +654,15 @@ export function addFairnessTerms(ctx: MonthContext, model: BuiltModel, values: A
       const counted = members.map((d) => countOf(d));
       const all = counted.map((c) => c.terms);
       if (all.every((t) => t.length === 0)) continue;
-      const prior = (d: Doctor): number => plan.prior.get(d.id)?.[measure] ?? 0;
+      const prior = (d: Doctor): number => countFor(plan.prior.get(d.id), measure);
       const priorTotal = members.reduce((s, d) => s + prior(d), 0);
       // What the Grade should carry: the Slots it is first choice for, as filled, with every
       // Weekend Block kept. (The Strict-stage Rota is no guide: it uses fallback Grades and
       // splits Weekend Blocks freely, because those only cost in this stage.)
       const monthTotal =
         measure === 'weekend'
-          ? expectedWeekends(ctx, plan, members[0]!.gradeId)
-          : expectedCalls(ctx, model, valueOf, members[0]!.gradeId, measure === 'holiday', plan);
+          ? expectedWeekends(ctx, plan, members[0]!.gradeId, model, valueOf)
+          : expectedCalls(ctx, model, valueOf, members[0]!.gradeId, measure, plan);
       const groupTotal = priorTotal + monthTotal;
       const z = lm.addVar('continuous');
       soft.push({ v: z, c: weight });
@@ -675,7 +690,7 @@ function expectedCalls(
   model: BuiltModel,
   valueOf: (v: number) => number,
   gradeId: Id,
-  holidaysOnly: boolean,
+  measure: Measure,
   plan: FairnessPlan,
 ): number {
   const empty = new Set(model.uncovered.filter((u) => valueOf(u.v) > 0.5).map((u) => `${u.slotId}|${u.date}`));
@@ -684,9 +699,8 @@ function expectedCalls(
   let n = 0;
   const blockDemand = new Map<string, number>();
   for (const date of ctx.dates) {
-    if (holidaysOnly && !ctx.holidayOn(date)) continue;
     for (const slot of ctx.slots) {
-      if (slot.gradeIds[0] !== gradeId || !ctx.countsAsCall(slot) || !ctx.slotRuns(slot, date)) continue;
+      if (slot.gradeIds[0] !== gradeId || !ctx.countsAsCall(slot) || !ctx.slotRuns(slot, date) || !qualifiesFor(ctx, slot, date, measure)) continue;
       const k = `${slot.id}|${date}`;
       const required = ctx.staffingCount(slot, date);
       let demand = 0;
@@ -695,9 +709,9 @@ function expectedCalls(
         const fixed = model.xs.filter(x => x.fixed && !x.history && x.slotId === slot.id && x.date === date).length;
         demand = u ? required - valueOf(u.v) : fixed;
       } else if (filled.has(k) || (open.has(k) && !empty.has(k))) demand = 1;
-      const block = !holidaysOnly ? cycleBlockKey(ctx, { slotId: slot.id, date, doctorId: '' }) : undefined;
+      const block = measure === 'total' ? cycleBlockKey(ctx, { slotId: slot.id, date, doctorId: '' }) : undefined;
       if (block) blockDemand.set(block, Math.max(blockDemand.get(block) ?? 0, demand));
-      else n += demand;
+      else n += demand * (measure === 'weekend' && weekendUnit(ctx) === 'hours' ? ctx.shift(slot, date).hours : 1);
     }
   }
   for (const [key, demand] of blockDemand) {
@@ -713,7 +727,8 @@ function expectedCalls(
  * anyone taking two separate weekend days of one weekend). A kept Block that
  * began last month adds no new weekend: its holder already worked it then.
  */
-function expectedWeekends(ctx: MonthContext, plan: FairnessPlan, gradeId: Id): number {
+function expectedWeekends(ctx: MonthContext, plan: FairnessPlan, gradeId: Id, model: BuiltModel, valueOf: (v: number) => number): number {
+  if (weekendUnit(ctx) !== 'episodes') return expectedCalls(ctx, model, valueOf, gradeId, 'weekend', plan);
   let n = 0;
   for (const run of ctx.weekendRuns()) {
     const dates = run.filter((d) => ctx.inMonth(d));
