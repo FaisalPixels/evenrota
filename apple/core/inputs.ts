@@ -258,8 +258,10 @@ function recordOp(kind: InputsRecordOpKind, p: StateInput & { input: unknown }, 
     case 'addSaudiHolidays':
       return updateRecord(state, departmentId, (r) => addSaudiHolidays(r, i.year as number));
     case 'setDeadline':
+      // Swift sends null for a cleared field; the op deletes only on
+      // undefined, so map null across (the web side does the same).
       return updateRecord(state, departmentId, (r) =>
-        ops.setDeadline(r, { month: i.month as MonthKey, field: i.field as ops.DeadlineField, value: i.value as ISODate | undefined }, deps),
+        ops.setDeadline(r, { month: i.month as MonthKey, field: i.field as ops.DeadlineField, value: (i.value ?? undefined) as ISODate | undefined }, deps),
       );
     case 'setRequestCap': {
       const res = ops.setRequestCap(record, { raw: i.raw as string }, deps);
