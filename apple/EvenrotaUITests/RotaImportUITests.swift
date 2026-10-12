@@ -127,17 +127,48 @@ final class RotaImportUITests: XCTestCase {
         try LocalFiles.clean(storage)
     }
 
+    /// Clear the sheet's navigation bar before opening a Menu. XCTest can
+    /// call a partially covered Menu hittable while its tap lands on the bar.
+    @MainActor private func tapMenuPicker(_ picker: XCUIElement, id: String, in app: XCUIApplication) throws {
+        let scroll = app.scrollViews.containing(.button, identifier: id).firstMatch
+        XCTAssertTrue(scroll.waitForExistence(timeout: 5), "the \(id) review scroll view")
+        func visibleRegion() -> CGRect {
+            var region = scroll.frame.intersection(app.windows.firstMatch.frame)
+            for bar in app.navigationBars.allElementsBoundByIndex where bar.frame.intersects(region) {
+                let top = max(region.minY, bar.frame.maxY)
+                region = CGRect(x: region.minX, y: top, width: region.width, height: max(0, region.maxY - top))
+            }
+            return region.insetBy(dx: 0, dy: 44)
+        }
+        for _ in 0..<12 {
+            let region = visibleRegion()
+            if picker.isHittable && region.contains(picker.frame) { break }
+            let down = picker.frame.midY < region.midY
+            // A short drag within this review's scroll view avoids jumping
+            // past the row or swiping the underlying Settings screen.
+            let start = scroll.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: down ? 0.45 : 0.75))
+            let end = scroll.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: down ? 0.70 : 0.50))
+            start.press(forDuration: 0.01, thenDragTo: end)
+        }
+        let clear = picker.isHittable && visibleRegion().contains(picker.frame)
+        XCTAssertTrue(clear, "the \(id) picker is fully clear of the navigation bar")
+        guard clear else { throw NSError(domain: "RotaImportUITests", code: 1) }
+        picker.tap()
+    }
+
     /// A Menu picker driven by option label, as the setup tests drive them.
     @MainActor func chooseMenuOption(pickerId: String, option label: String, in app: XCUIApplication) throws {
         let picker = app.buttons[pickerId]
         XCTAssertTrue(picker.waitForExistence(timeout: 5), "the \(pickerId) picker")
         var option = app.buttons[label].firstMatch
         for _ in 0..<2 {
-            tapVisible(picker, in: app)
+            try tapMenuPicker(picker, id: pickerId, in: app)
             if option.waitForExistence(timeout: 5) { break }
             option = app.buttons[label].firstMatch
         }
         XCTAssertTrue(option.exists, "the \(label) option")
         option.tap()
+        let selected = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label CONTAINS %@", label), object: picker)
+        XCTAssertEqual(XCTWaiter.wait(for: [selected], timeout: 5), .completed, "the \(pickerId) selection is \(label)")
     }
 }
