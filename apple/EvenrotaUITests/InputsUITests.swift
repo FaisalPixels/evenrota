@@ -10,6 +10,8 @@ final class InputsUITests: XCTestCase {
 
     /// Opens Monthly Inputs on the sample department.
     @MainActor private func openInputs(_ app: XCUIApplication) {
+        // Launch starts on Home; the sample action belongs to Setup.
+        openSetup(app)
         let sample = app.buttons["newDepartment.sample"].firstMatch
         let sampleExists = sample.waitForExistence(timeout: 15)
         if !sampleExists {
@@ -19,7 +21,7 @@ final class InputsUITests: XCTestCase {
             add(hierarchy)
             attachScreen(app, "inputs-missing-sample-screen")
         }
-        XCTAssertTrue(sampleExists, "the home screen offers the sample department")
+        XCTAssertTrue(sampleExists, "Setup offers the sample department after the store reset")
         tapVisible(sample, in: app)
         XCTAssertTrue(app.staticTexts["setup.departmentName"].waitForExistence(timeout: 15), "the sample department opens setup")
         let tab = app.tabBars.buttons["Monthly Inputs"]
