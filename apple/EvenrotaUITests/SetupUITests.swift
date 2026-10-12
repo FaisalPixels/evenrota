@@ -517,6 +517,7 @@ final class SetupUITests: XCTestCase {
         // exact label, excluding our identified picker controls.
         let menuAction = NSPredicate(format: "label == %@ AND NOT (identifier BEGINSWITH 'setup.') AND NOT (identifier BEGINSWITH 'newDepartment.') AND NOT (identifier BEGINSWITH 'doctor.')", label)
         var option = app.buttons.matching(menuAction).firstMatch
+        raiseMenuPicker(picker, in: app)
         for _ in 0..<2 {
             picker.tap()
             if option.waitForExistence(timeout: 5) { break }
@@ -532,6 +533,28 @@ final class SetupUITests: XCTestCase {
         detail.lifetime = .keepAlways
         add(detail)
         option.tap()
+    }
+
+    /// Low on a tall phone a menu opens upwards and its last action overlaps
+    /// the picker that opened it; a synthesized tap there does not select the
+    /// action (216b round 7, iPhone 17 Pro Max: Strict at y 617–659 selects,
+    /// Off at 701–743 over the picker at 731–753 does not; DECISIONS §71).
+    /// Lifting the picker into the upper part of the screen first makes the
+    /// menu open below it, clear of the picker. The drag starts in the list's
+    /// left margin, outside every card, so it only scrolls.
+    @MainActor func raiseMenuPicker(_ picker: XCUIElement, in app: XCUIApplication) {
+        let window = app.windows.firstMatch.frame
+        guard !window.isEmpty else { return }
+        let target = window.minY + window.height * 0.3
+        for _ in 0..<6 {
+            let mid = picker.frame.midY
+            if mid <= window.minY + window.height * 0.45 { return }
+            let lift = min(mid - target, window.height * 0.4)
+            let start = app.coordinate(withNormalizedOffset: .zero)
+                .withOffset(CGVector(dx: window.minX + 12, dy: mid))
+            start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -lift)))
+            settle(app)
+        }
     }
 
     // MARK: Walking steps 4–6 (plan 206b)

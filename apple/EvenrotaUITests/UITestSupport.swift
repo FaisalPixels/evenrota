@@ -138,9 +138,15 @@ extension XCTestCase {
     /// One more case is not excused but expected: a contrast issue on the
     /// element labelled exactly "Grade" is the planner-verified sampling
     /// false positive (plan 206 round 3: near-white pixels on dark, far above
-    /// 4.5:1). It is matched by element label AND issue type only, and
+    /// 4.5:1). Plan 216b round 7 adds two more, pixel-verified the same way:
+    /// "Balance group" (16.7:1) and the "Training Level for …" picker heading
+    /// (15:1). They are matched by element label AND issue type only, and
     /// re-raised after the audit as a non-strict expected failure, so every
     /// other issue stays strict.
+    nonisolated static func isVerifiedContrastFalsePositive(_ label: String) -> Bool {
+        label == "Grade" || label == "Balance group" || label.hasPrefix("Training Level for ")
+    }
+
     @MainActor private func runAudit(_ app: XCUIApplication) throws {
         var gradeContrast: String?
         for attempt in 1...3 {
@@ -188,10 +194,11 @@ extension XCTestCase {
                 // Grade label in the tab-bar glass is glass wash, excused as
                 // such). Recorded, not failed; re-raised as expected below.
                 if !offscreen && !underChrome && !inTabGlass && !inNavGlass
-                    && issue.auditType == .contrast, issue.element?.label == "Grade" {
+                    && issue.auditType == .contrast, let label = issue.element?.label,
+                    Self.isVerifiedContrastFalsePositive(label) {
                     print("AUDIT-ISSUE expected (planner-verified false positive): \(issue.compactDescription); "
-                        + "element Grade frame \(frame); \(issue.detailedDescription)")
-                    gradeContrast = "Grade frame \(frame): \(issue.detailedDescription)"
+                        + "element \(label) frame \(frame); \(issue.detailedDescription)")
+                    gradeContrast = "\(label) frame \(frame): \(issue.detailedDescription)"
                     return true
                 }
                 let lost = (frame.isNull || frame.isInfinite) && attempt < 3
@@ -213,7 +220,7 @@ extension XCTestCase {
         }
         if let detail = gradeContrast {
             XCTExpectFailure(
-                "Audit false positive, pixel-verified by the planner — DECISIONS §52",
+                "Audit false positive, pixel-verified by the planner — DECISIONS §52 and §71",
                 options: .nonStrict()
             ) {
                 XCTFail(detail)
