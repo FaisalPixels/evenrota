@@ -7,8 +7,8 @@
  */
 import { formatDate, type ISODate } from './dates';
 import type { MonthContext } from './context';
-import { callCosts, nightRecoveryCost, pairCosts, pairWindowDays, strengthOf, wantedSlots, preferenceSlotName } from './evaluate';
-import { dutyWindows, windowCosts } from './runs';
+import { callCosts, runRecoveryCost, pairCosts, pairWindowDays, strengthOf, wantedSlots, preferenceSlotName } from './evaluate';
+import { dutyWindows, windowCosts, RECOVERY_RULES } from './runs';
 import { weekendsOf } from './fairness';
 import { callsForSlotDate } from './staffing';
 import type { Call, CandidateNote, Doctor, Id } from './types';
@@ -56,8 +56,11 @@ export function candidatesFor(
       const days = ctx.daysSince(other.date, date);
       if (Math.abs(days) > window || days === 0) continue;
       const [a, b] = days > 0 ? [other, candidate] : [candidate, other];
-      const recovery = nightRecoveryCost(ctx, a, b, [...own, candidate]);
-      for (const c of [...pairCosts(ctx, a, b), ...(recovery ? [recovery] : [])]) {
+      const recovery = RECOVERY_RULES.flatMap(id => {
+        const cost = runRecoveryCost(ctx, a, b, [...own, candidate], id);
+        return cost ? [cost] : [];
+      });
+      for (const c of [...pairCosts(ctx, a, b), ...recovery]) {
         const s = strengthOf(ctx, c.ruleId);
         if (s === 'hard') blocked = true;
         if (s === 'hard' || s === 'strict') reasons.push(shorten(c.message, doctor));
