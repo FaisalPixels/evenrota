@@ -81,3 +81,15 @@ describe('SlotForm', () => {
     expect(screen.getByText('Choose at least one Grade')).not.toBeNull();
   });
 });
+
+it('saves independent staffing controls with Arabic counts and preserves them on re-edit', () => {
+  const { onSave } = renderForm({ id: 'team', name: 'Team', gradeIds: ['junior'], hours: { weekday: { start: '07:00', hours: 8 } }, count: { weekday: 2, weekend: 3, holiday: 1 } });
+  expect((screen.getByLabelText('Weekday doctors') as HTMLInputElement).value).toBe('2');
+  fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Team edited' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+  expect(onSave.mock.calls[0]![0].count).toEqual({ weekday: 2, weekend: 3, holiday: 1 });
+  fireEvent.change(screen.getByLabelText('Weekday doctors'), { target: { value: '۰' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+  expect(onSave).toHaveBeenCalledTimes(1);
+  expect(screen.getByText('Enter a positive whole number. Use Runs on to turn a weekday off.')).toBeTruthy();
+});

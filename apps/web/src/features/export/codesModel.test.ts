@@ -74,7 +74,7 @@ describe('217a codes export model', () => {
     const restored=parseBackup(JSON.stringify({app:'rota',schemaVersion:SCHEMA_VERSION,state})).departments[0]!;
     expect(restored.preferences).toEqual(r.preferences);expect(restored.department.slots[0]!.code).toBe('و١');
     delete restored.department.slots[0]!.code;restored.preferences=[];
-    expect(JSON.stringify(restored.department.slots[0])).not.toContain('"code"');expect(restored.preferences).toEqual([]);expect(SCHEMA_VERSION).toBe(2);
+    expect(JSON.stringify(restored.department.slots[0])).not.toContain('"code"');expect(restored.preferences).toEqual([]);
   });
   it('never changes existing name-grid export bytes when optional codes are added', () => {
     const r=department();const before=JSON.stringify(buildExportModel(r,'2026-05'));r.department.slots[0]!.code='N';

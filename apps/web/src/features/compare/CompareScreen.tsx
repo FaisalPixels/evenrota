@@ -305,8 +305,8 @@ export default function CompareScreen({ month }: { month: MonthKey }) {
                       {diffs.map((d) => (
                         <p key={`${d.date}|${d.slotId}`} className="text-sm" data-testid={`compare-diff-${d.date}-${d.slotId}`}>
                           {d.date} · {slotName(record.department, d.slotId)}:{' '}
-                          {(d.real && doctorName(record.department, d.real)) ?? t('compare.differences.emptyCell')} →{' '}
-                          {(d.engine && doctorName(record.department, d.engine)) ?? t('compare.differences.emptyCell')}
+                          {(d.real && d.real.map(id => doctorName(record.department, id)).join(' / ')) ?? t('compare.differences.emptyCell')} →{' '}
+                          {(d.engine && d.engine.map(id => doctorName(record.department, id)).join(' / ')) ?? t('compare.differences.emptyCell')}
                         </p>
                       ))}
                     </div>
@@ -454,13 +454,13 @@ function betterSide(real: CellValue, engine: CellValue, better: MetricRow['bette
 interface CellDiff {
   date: ISODate;
   slotId: string;
-  real?: string;
-  engine?: string;
+  real?: string[];
+  engine?: string[];
 }
 
-function cellMap(calls: Call[]): Map<string, string> {
-  const m = new Map<string, string>();
-  for (const c of calls) m.set(`${c.date}|${c.slotId}`, c.doctorId);
+function cellMap(calls: Call[]): Map<string, string[]> {
+  const m = new Map<string, string[]>();
+  for (const c of calls) { const key = `${c.date}|${c.slotId}`; m.set(key, [...(m.get(key) ?? []), c.doctorId].sort()); }
   return m;
 }
 
@@ -478,7 +478,7 @@ function diffCells(dept: Department, real: Call[], engine: Call[]): CellDiff[] {
   for (const key of new Set([...a.keys(), ...b.keys()])) {
     const realDoctor = a.get(key);
     const engineDoctor = b.get(key);
-    if (realDoctor === engineDoctor) continue;
+    if (JSON.stringify(realDoctor) === JSON.stringify(engineDoctor)) continue;
     const [date, slotId] = key.split('|') as [ISODate, string];
     diffs.push({ date, slotId, real: realDoctor, engine: engineDoctor });
   }

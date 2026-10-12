@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { MonthContext } from '../src/context';
 import { pairCosts } from '../src/evaluate';
 import { ruleStrength } from '../src/rules';
+import { applyRulePackSettings, rulePack } from '../src/packs';
 import { generate } from '../src/generate';
 import { validateRota } from '../src/validate';
 import { createHighsSolver, type Solver } from '../src/solver';
@@ -18,6 +19,7 @@ const goldenPath = new URL('./fixtures/staffing-default-golden.json', import.met
 const rulesGoldenPath = new URL('./fixtures/rules-default-golden.json', import.meta.url);
 const callsGoldenPath = new URL('./fixtures/calltypes-default-golden.json', import.meta.url);
 const dutyGoldenPath = new URL('./fixtures/duty-default-golden.json', import.meta.url);
+const packsGoldenPath = new URL('./fixtures/packs-default-golden.json', import.meta.url);
 export async function staffingDefaultSnapshot(includeRulesOff = false, legacy = false, duty = false, codes = false, calls = false) {
   const july = JSON.parse(readFileSync(new URL('../../../apple/EvenrotaTests/Fixtures/fixture-july.json', import.meta.url), 'utf8')) as GenerateInput;
   const arabic = JSON.parse(readFileSync(new URL('../../../apple/EvenrotaTests/Fixtures/fixture-july-arabic.json', import.meta.url), 'utf8')) as GenerateInput;
@@ -185,15 +187,40 @@ export async function checkStaffingDefaultGolden(legacy = false, codes = false) 
   const expected = readFileSync(goldenPath, 'utf8');
   if (actual !== expected) throw new Error('STOP: frozen count-1 complete-result/validation/LP bytes differ');
 }
+
+export async function packsDefaultSnapshot() {
+  const dept = department({ doctors: juniors(2, { activeFrom: '2026-04-30', activeTo: '2026-04-30' }), slots: [slot('day', ['junior'], { hours: { weekday: { start: '07:00', hours: 11 } } })] });
+  dept.rules = applyRulePackSettings(dept.rules, rulePack('eng-tcs'));
+  const input: GenerateInput = { department: dept, month: '2026-04', regenerateFrom: '2026-04-30' };
+  const real = createHighsSolver();
+  const lp: string[] = [];
+  const solver: Solver = { async solve(model, objective, rows, options) {
+    lp.push(createHash('sha256').update(writeLP(model, objective, rows)).digest('hex'));
+    return { ...await real.solve(model, objective, rows, options), seconds: 0 };
+  } };
+  const result = await generate(input, solver);
+  if (result.status !== 'optimal' || result.stages.some(s => s.status !== 'optimal')) throw new Error('packs-eng: non-optimal baseline is a STOP');
+  return { 'packs-eng': { result: JSON.stringify(result), validation: JSON.stringify(validateRota({ ...input, calls: result.calls })), lp } };
+}
+export async function checkPacksDefaultGolden() {
+  const actual = JSON.stringify(await packsDefaultSnapshot(), null, 1) + '\n';
+  if (actual !== readFileSync(packsGoldenPath, 'utf8')) throw new Error('STOP: frozen packs complete-result/validation/LP bytes differ');
+}
+
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  const packs = process.argv.includes('--packs');
   const rules = process.argv.includes('--rules');
   const duty = process.argv.includes('--duty');
   const calls = process.argv.includes('--calls');
   if (process.argv.includes('--check')) {
-    if (calls) await checkCallTypesDefaultGolden();
+    if (packs) await checkPacksDefaultGolden();
+    else if (calls) await checkCallTypesDefaultGolden();
     else if (duty) await checkDutyDefaultGolden();
     else if (rules) await checkRulesDefaultGolden();
     else await checkStaffingDefaultGolden(process.argv.includes('--legacy'), process.argv.includes('--codes'));
+  } else if (packs) {
+    if (await import('node:fs').then(fs => fs.existsSync(packsGoldenPath))) throw new Error('STOP: packs golden already captured');
+    writeFileSync(packsGoldenPath, JSON.stringify(await packsDefaultSnapshot(), null, 1) + '\n');
   } else writeFileSync(calls ? callsGoldenPath : duty ? dutyGoldenPath : rules ? rulesGoldenPath : goldenPath, JSON.stringify(await staffingDefaultSnapshot(rules, false, duty, false, calls), null, 1) + '\n');
   console.log('staffing-default golden: complete results, deterministic validation and all stage LP SHA-256 bytes agree');
 }

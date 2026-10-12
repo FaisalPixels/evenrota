@@ -8,8 +8,9 @@
  * DepartmentRecord; nothing is mutated. `deps` supplies new ids and today's
  * date, so callers (and tests) decide where those come from.
  */
-import { genericPreset, ruleSetting, saudiScfhsPreset } from '@rota/engine';
+import { genericPreset, ruleSetting, saudiScfhsPreset, callsForSlotDate, slotStaffingCount } from '@rota/engine';
 import type { AcademicDay, Attachment, Call, Department, Doctor, Grade, HolidayWorked, ISODate, Id, MonthKey, OpeningTotals, Preset, RuleSettings, SessionPattern, Slot, Weekday } from '@rota/engine';
+import { asciiDigits } from '../../import/names';
 import { t } from '../../i18n';
 import type { DepartmentRecord, UnitLabel } from '../../state/types';
 import { departmentWithoutDoctor } from './departmentWithoutDoctor';
@@ -424,13 +425,36 @@ export interface SlotFormInput {
   restDaysAfter: string;
   releasedFromDayWork: boolean;
   countsAsCall: boolean;
+  weekdayCount?: string;
+  weekendCountDifferent?: boolean;
+  weekendCount?: string;
+  holidayCountDifferent?: boolean;
+  holidayCount?: string;
 }
 
 export type SlotFormResult =
   | { ok: true; slot: Slot }
   | { ok: false; error: 'nameRequired' | 'nameTaken' | 'gradesRequired' }
   | { ok: false; error: 'hours'; badHours: Record<'weekday' | 'weekend' | 'holiday', boolean> }
+  | { ok: false; error: 'counts'; badCounts: Record<'weekday' | 'weekend' | 'holiday', boolean> }
   | { ok: false; error: 'times'; badTimes: Record<'weekday' | 'weekend' | 'holiday', boolean> };
+
+/** Counts parse in one place for web forms, import review and Apple. */
+export function staffingFromForm(input: Pick<SlotFormInput, 'initial' | 'weekdayCount' | 'weekendCountDifferent' | 'weekendCount' | 'holidayCountDifferent' | 'holidayCount'>):
+  { ok: true; count?: Slot['count'] } | { ok: false; error: 'counts'; badCounts: Record<'weekday' | 'weekend' | 'holiday', boolean> } {
+  if (input.weekdayCount === undefined && input.weekendCountDifferent === undefined && input.holidayCountDifferent === undefined) return { ok: true, ...(input.initial?.count ? { count: input.initial.count } : {}) };
+  const parse = (raw: string | undefined) => {
+    const digits = asciiDigits(raw ?? '').trim();
+    return /^\d+$/.test(digits) && Number.isSafeInteger(Number(digits)) && Number(digits) > 0 ? Number(digits) : undefined;
+  };
+  const weekday = parse(input.weekdayCount);
+  const weekend = input.weekendCountDifferent ? parse(input.weekendCount) : undefined;
+  const holiday = input.holidayCountDifferent ? parse(input.holidayCount) : undefined;
+  const badCounts = { weekday: weekday === undefined, weekend: !!input.weekendCountDifferent && weekend === undefined, holiday: !!input.holidayCountDifferent && holiday === undefined };
+  if (Object.values(badCounts).some(Boolean)) return { ok: false, error: 'counts', badCounts };
+  const count = { weekday: weekday!, ...(weekend !== undefined ? { weekend } : {}), ...(holiday !== undefined ? { holiday } : {}) };
+  return { ok: true, ...(Object.values(count).every(n => n === 1) ? {} : { count }) };
+}
 
 /** A start time as the engine reads it: HH:MM, 00–23 hours and 00–59 minutes. */
 export function validTime(start: string): boolean {
@@ -470,6 +494,9 @@ export function slotFromForm(input: SlotFormInput, deps: OpDeps): SlotFormResult
   };
   if (badHours.weekday || badHours.weekend || badHours.holiday) return { ok: false, error: 'hours', badHours };
 
+  const countResult = staffingFromForm(input);
+  if (!countResult.ok) return countResult;
+
   const hours: Slot['hours'] = { weekday: { start: input.weekdayHours.start || '07:00', hours: weekdayH } };
   if (input.weekendDifferent) hours.weekend = { start: input.weekendHours.start || '07:00', hours: weekendH };
   if (input.holidayDifferent) hours.holiday = { start: input.holidayHours.start || '07:00', hours: holidayH };
@@ -480,6 +507,7 @@ export function slotFromForm(input: SlotFormInput, deps: OpDeps): SlotFormResult
     gradeIds: input.gradeIds,
     hours,
   };
+  if (countResult.count) slot.count = countResult.count;
   if (input.runsOn.length !== ALL_WEEKDAYS.length) slot.weekdays = [...input.runsOn].sort((a, b) => a - b) as Slot['weekdays'];
   if (input.balanceGroup.trim()) slot.balanceGroup = input.balanceGroup.trim();
   if (input.weekendBlock) slot.weekendBlock = true;
@@ -630,18 +658,33 @@ export function setFirstMonth(record: DepartmentRecord, input: { month: MonthKey
  * Call on `date` in `slotId`. Calls on the window's other dates stay; filling
  * a cell un-skips the step. Without a first month nothing changes.
  */
-export function setOpeningCell(record: DepartmentRecord, input: { date: ISODate; slotId: Id; doctorId: Id | '' }, _deps: OpDeps): DepartmentRecord {
-  const { date, slotId, doctorId } = input;
-  if (!record.firstMonth) return record;
+export function openingCellView(record: DepartmentRecord, date: ISODate, slotId: Id) {
+  const slot = record.department.slots.find(s => s.id === slotId);
+  const holders = callsForSlotDate(record.history, date, slotId);
+  const required = slot ? slotStaffingCount(slot, date, record.department.weekendDays, record.department.holidays.some(h => h.from <= date && date <= h.to)) : 0;
+  const doctorIds = slot ? record.department.doctors.filter(d => slot.gradeIds.includes(d.gradeId)).map(d => d.id) : [];
+  return { date, slotId, holders, required, canAdd: holders.length < required, doctorIds: doctorIds.filter(id => !holders.some(c => c.doctorId === id)) };
+}
+
+export function setOpeningCell(record: DepartmentRecord, input: { date: ISODate; slotId: Id; doctorId: Id | ''; replaceDoctorId?: Id; mode?: 'add' }, _deps: OpDeps): DepartmentRecord {
+  const { date, slotId, doctorId, replaceDoctorId, mode } = input;
+  if (!record.firstMonth || !lastDaysBefore(record.firstMonth).includes(date)) return record;
+  const view = openingCellView(record, date, slotId);
+  const source = mode === 'add' ? undefined : replaceDoctorId !== undefined ? view.holders.find(c => c.doctorId === replaceDoctorId) : view.holders.length <= 1 ? view.holders[0] : undefined;
+  if (mode !== 'add' && (replaceDoctorId !== undefined && !source || replaceDoctorId === undefined && view.holders.length > 1)) return record;
+  const slot = record.department.slots.find(s => s.id === slotId);
+  // Frozen legacy wrapper accepts the old synthetic/no-Slot history callers.
+  // Real Slot edits and every list edit use the shared eligibility/capacity gate.
+  const legacy = !slot && replaceDoctorId === undefined && mode === undefined && view.holders.length <= 1;
+  if (!slot && !legacy) return record;
+  if (doctorId && !legacy) {
+    const doctor = record.department.doctors.find(d => d.id === doctorId);
+    if (!doctor || !slot!.gradeIds.includes(doctor.gradeId) || view.holders.some(c => c !== source && c.doctorId === doctorId) || !source && !view.canAdd) return record;
+  }
   const window = lastDaysBefore(record.firstMonth);
-  const kept = record.history.filter((call) => window.includes(call.date) && !(call.date === date && call.slotId === slotId));
+  const kept = record.history.filter(call => window.includes(call.date) && !(source && call === source));
   const calls: Call[] = doctorId ? [...kept, { date, slotId, doctorId }] : kept;
-  return {
-    ...record,
-    history: setHistoryForDates(record.history, window, calls),
-    // Filling a required cell un-skips the step.
-    openingBalanceSkipped: doctorId ? false : record.openingBalanceSkipped,
-  };
+  return { ...record, history: setHistoryForDates(record.history, window, calls), openingBalanceSkipped: doctorId ? false : record.openingBalanceSkipped };
 }
 
 export type OpeningTotalField = 'total' | 'weekend' | 'holiday';

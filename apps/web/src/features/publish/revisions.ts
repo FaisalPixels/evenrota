@@ -4,15 +4,21 @@
  * and what publishing produces. No I/O, no store access — the caller applies
  * the returned record through updateRecord. Inputs are never mutated.
  */
-import type { Call, ISODate } from '@rota/engine';
+import type { Call } from '@rota/engine';
+import { swapIndividualCalls, transitionKey, type CellIdentity } from '../rota/ops';
 import { isPublished, latestCalls } from '../../state/selectors';
 import type { MonthRecord, Revision, RevisionChange } from '../../state/types';
 
 export type ChangeKind = RevisionChange['kind'];
 
 /** Key the Calls of one cell set by date/Slot, so comparison is order-independent. */
-function byCell(calls: Call[]): Map<string, Call> {
-  return new Map(calls.map((c) => [`${c.date}|${c.slotId}`, c]));
+function byCell(calls: Call[]): Map<string, Call[]> {
+  const cells = new Map<string, Call[]>();
+  for (const c of calls) {
+    const key = `${c.date}|${c.slotId}`;
+    cells.set(key, [...(cells.get(key) ?? []), c]);
+  }
+  return cells;
 }
 
 /** Same set of (date, Slot, Doctor) cells, in any order. */
@@ -43,19 +49,22 @@ export function diffCalls(before: Call[], after: Call[], kind: ChangeKind = 'ass
   const beforeByCell = byCell(before);
   const afterByCell = byCell(after);
   const changes: RevisionChange[] = [];
-  for (const [key, next] of afterByCell) {
-    const prev = beforeByCell.get(key);
-    if (prev?.doctorId === next.doctorId) continue;
-    changes.push({ date: next.date, slotId: next.slotId, from: prev?.doctorId, to: next.doctorId, kind });
-  }
-  for (const [key, prev] of beforeByCell) {
-    if (afterByCell.has(key)) continue;
-    changes.push({ date: prev.date, slotId: prev.slotId, from: prev.doctorId, kind });
+  for (const key of new Set([...afterByCell.keys(), ...beforeByCell.keys()])) {
+    const before = beforeByCell.get(key) ?? [];
+    const after = afterByCell.get(key) ?? [];
+    const removed = before.filter(c => !after.some(n => n.doctorId === c.doctorId)).sort((a, b) => a.doctorId < b.doctorId ? -1 : 1);
+    const added = after.filter(c => !before.some(p => p.doctorId === c.doctorId)).sort((a, b) => a.doctorId < b.doctorId ? -1 : 1);
+    for (let i = 0; i < Math.max(removed.length, added.length); i++) {
+      const cell = added[i] ?? removed[i]!;
+      // Pairing is deterministic attribution, not evidence of an unrecorded Swap.
+      const change: RevisionChange = { date: cell.date, slotId: cell.slotId, from: removed[i]?.doctorId, ...(added[i] ? { to: added[i]!.doctorId } : {}), kind };
+      changes.push(change);
+    }
   }
   changes.sort((a, b) => (a.date === b.date ? (a.slotId < b.slotId ? -1 : a.slotId > b.slotId ? 1 : 0) : a.date < b.date ? -1 : 1));
   if (kindOverrides) {
     for (const change of changes) {
-      const override = kindOverrides.get(`${change.date}|${change.slotId}`);
+      const override = kindOverrides.get(transitionKey(change)) ?? kindOverrides.get(`${change.date}|${change.slotId}`);
       if (override) change.kind = override;
     }
   }
@@ -110,14 +119,6 @@ export function publish(m: MonthRecord, now: string, note?: string, kindOverride
  * with itself changes nothing; swapping an empty cell throws, because there
  * is no holder to move — the Swap dialog reports that clearly before calling.
  */
-export function swapCalls(calls: Call[], a: { date: ISODate; slotId: string }, b: { date: ISODate; slotId: string }): Call[] {
-  if (a.date === b.date && a.slotId === b.slotId) return [...calls];
-  const first = calls.find((c) => c.date === a.date && c.slotId === a.slotId);
-  const second = calls.find((c) => c.date === b.date && c.slotId === b.slotId);
-  if (!first || !second) throw new Error(`Cannot swap an empty cell: ${!first ? `${a.date}|${a.slotId}` : `${b.date}|${b.slotId}`} holds no Call.`);
-  return calls.map((c) => {
-    if (c.date === a.date && c.slotId === a.slotId) return { ...c, doctorId: second.doctorId };
-    if (c.date === b.date && c.slotId === b.slotId) return { ...c, doctorId: first.doctorId };
-    return c;
-  });
+export function swapCalls(calls: Call[], a: CellIdentity, b: CellIdentity): Call[] {
+  return swapIndividualCalls(calls, a, b);
 }

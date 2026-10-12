@@ -379,3 +379,27 @@ describe('Excel round trip', () => {
     expect(applied.exportLayout.signatures).toEqual(record.exportLayout.signatures);
   });
 });
+
+it('round-trips every team Call through generated Excel, real table reading and explicit list/count review', async () => {
+  const source = department();
+  const slot = source.department.slots[0]!;
+  slot.count = { weekday: 3 };
+  source.department.doctors.push({ id: 'team-extra', name: 'د. ريم الاختبار ٣ ۴', gradeId: slot.gradeIds[0] ?? 'consultant' });
+  const team: Call[] = ['team-extra', source.department.doctors[0]!.id, source.department.doctors[1]!.id].map(doctorId => ({ date: '2026-05-01', slotId: slot.id, doctorId }));
+  source.months['2026-05']!.draft = team;
+  source.months['2026-05']!.revisions = [];
+  const workbook = await buildWorkbook(buildExportModel(source, '2026-05'));
+  expect(workbook.worksheets[0]!.getCell(6, 3).alignment.wrapText).toBe(true);
+  const buffer = await workbook.xlsx.writeBuffer();
+  const sheets = await readTableFile(new File([buffer as ArrayBuffer], 'team.xlsx'));
+  const parsed = parseRotaGrid(sheets[0]!.grid, undefined, source.department.grades, source.department.slots.map(() => 'list'));
+  const plan = planFromParsed(source, parsed, 'team.xlsx');
+  for (const choice of plan.slots) { choice.nameMode = 'list'; choice.count = source.department.slots.find(s => s.name === choice.name)?.count; }
+  // Re-import the rota, keeping already established Unit/Attachment configuration.
+  plan.units = [];
+  const warnings: string[] = [];
+  const result = applyRotaImport(source, plan, warnings);
+  expect(warnings).toEqual([]);
+  expect(callsKey(latestCalls(result.months['2026-05']))).toEqual(callsKey(team));
+  expect(collectPeople([parsed]).some(p => p.name.includes(' / ') || p.name.includes('\n'))).toBe(false);
+});

@@ -118,6 +118,7 @@ Every listed existing source file is a permitted edit at the cited anchor. Files
 | `apps/web/src/features/export/excel.ts:86–101` | Multiline/wrapped multi-holder cells with sufficient row height; default single-holder layout unchanged. |
 | `apps/web/src/features/export/pdf.ts:23–28,181–222,398–413` | Render every holder separately and permit multi-page multi-holder tables, subject to planner resolution below. |
 | `apps/web/src/features/export/html.ts:26–41,75,103–109` | Individual names without reconstructing them by splitting display text; wrapping, search and by-doctor view. |
+| `apps/web/src/import/rota/pdfGrid.ts` and `pdfGrid.test.ts` (P1, round 2) | Derive first/last row reach from actual date-row spacing/table geometry; preserve wrapped count-one names and exclude off-table notes. Exact BASE and full-team PDF round-trip regressions. |
 | **new** `apps/web/src/import/rota/cellNames.ts` | Pure reviewed-cell list codec for existing name-grid imports. |
 | `apps/web/src/import/rota/parse.ts:593–606` | Apply marker checks per token of a recognised list; preserve legacy raw `rows.names` transport. |
 | `apps/web/src/import/rota/identity.ts:134–143` | One person/appearance for each name in the cell list. |

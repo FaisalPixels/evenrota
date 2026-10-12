@@ -37,7 +37,7 @@ import type { Call } from '@rota/engine';
 import { sampleDepartment } from '../../apps/web/src/engine/sample';
 import { backupFileName, parseBackup, serialiseBackup } from '../../apps/web/src/state/backup';
 import { defaultDepartmentRecordFields } from '../../apps/web/src/state/factory';
-import type { AppState, DepartmentRecord } from '../../apps/web/src/state/types';
+import { SCHEMA_VERSION, type AppState, type DepartmentRecord } from '../../apps/web/src/state/types';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = join(here, '..', '..');
@@ -182,9 +182,9 @@ function v1Backup(): unknown {
   return { app: 'rota', schemaVersion: 1, exportedAt: '2025-12-31T23:59:59.999Z', state };
 }
 
-function v3Backup(): unknown {
-  const state = { ...sampleState(), schemaVersion: 3, newInV3: { anything: true } };
-  return { app: 'rota', schemaVersion: 3, exportedAt: '2027-06-01T12:00:00.000Z', state };
+function v4Backup(): unknown {
+  const state = { ...sampleState(), schemaVersion: 4, newInV4: { anything: true } };
+  return { app: 'rota', schemaVersion: 4, exportedAt: '2027-06-01T12:00:00.000Z', state };
 }
 
 const files = new Map<string, string>();
@@ -192,11 +192,23 @@ const pretty = (value: unknown) => JSON.stringify(value, null, 2);
 
 const originals = new Map<string, string>([
   ['v1', pretty(v1Backup())],
-  ['v2-sample', atFixedClock('2026-03-26T09:30:01.250Z', () => serialiseBackup(sampleState()))],
-  ['unknown-fields', atFixedClock('2026-05-02T07:15:30.500Z', () => serialiseBackup(unknownFieldsState()))],
+  ['v2-sample', pretty({ app: 'rota', schemaVersion: 2, exportedAt: '2026-03-26T09:30:01.250Z', state: sampleState() })],
+  ['unknown-fields', pretty({ app: 'rota', schemaVersion: 2, exportedAt: '2026-05-02T07:15:30.500Z', state: unknownFieldsState() })],
 ]);
 for (const [name, text] of originals) files.set(`backup-${name}.json`, text);
-files.set('backup-v3.json', pretty(v3Backup()));
+files.set('backup-v4.json', pretty(v4Backup()));
+const staffing = unknownFieldsState();
+staffing.schemaVersion = SCHEMA_VERSION;
+const team = staffing.departments[0]!;
+team.department.slots[0]!.count = { weekday: 2, weekend: 3, holiday: 1 };
+const slotId = team.department.slots[0]!.id;
+const calls: Call[] = ['c1', 'c2'].map(doctorId => ({ date: '2026-05-01', slotId, doctorId }));
+team.history = calls;
+team.months['2026-05']!.draft = calls;
+team.months['2026-05']!.pinned = calls;
+team.months['2026-05']!.revisions = [{ number: 0, publishedAt: '2026-05-01T00:00:00.000Z', calls, changes: [] }];
+originals.set('v3-staffing', atFixedClock(EXPORTED_AT, () => serialiseBackup(staffing)));
+files.set('backup-v3-staffing.json', originals.get('v3-staffing')!);
 
 // Plan 203's golden: a real publish backup from the browser (already copied by make-reference.mts).
 const goldens = new Map(originals);
@@ -231,7 +243,7 @@ function verify(dir: string): void {
     for (const file of readdirSync(dir).filter((f) => f.endsWith('.json')).sort()) {
       const text = readFileSync(join(dir, file), 'utf8');
       const envelope = JSON.parse(text) as { app?: unknown; schemaVersion?: unknown; exportedAt?: unknown; state?: unknown };
-      const shapeOk = envelope.app === 'rota' && envelope.schemaVersion === 2 && typeof envelope.exportedAt === 'string' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(envelope.exportedAt);
+      const shapeOk = envelope.app === 'rota' && envelope.schemaVersion === SCHEMA_VERSION && typeof envelope.exportedAt === 'string' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(envelope.exportedAt);
       const parsed = parseBackup(text);
       let equal: boolean;
       let what: string;

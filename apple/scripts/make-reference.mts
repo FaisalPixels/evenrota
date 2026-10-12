@@ -27,6 +27,7 @@ import { generate, type Call, type GenerateInput } from '@rota/engine';
 import { dmcGeneralSurgery, realCalls } from '../../packages/engine/test/fixtures/dmc-gs';
 import { migrate } from '../../apps/web/src/state/persistence';
 import { canonicalResult } from '../core/canonical';
+import { department, juniors, slot } from '../../packages/engine/test/helpers';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = join(here, '..', '..');
@@ -49,8 +50,17 @@ arabic.department.doctors.push({
 });
 files.set('fixture-july-arabic.json', json(arabic));
 
+// Invented small staffing fixture: a partial team Pin on the only regenerated date.
+const staffing: GenerateInput = {
+  month: '2026-04', regenerateFrom: '2026-04-30',
+  department: department({ doctors: juniors(4), slots: [slot('jr', ['junior'], { count: { weekday: 3, weekend: 2 }, hours: { weekday: { start: '07:00', hours: 8 } } })] }),
+  pinned: [{ date: '2026-04-30', slotId: 'jr', doctorId: 'j1' }],
+};
+files.set('fixture-staffing.json', json(staffing));
+
 // The references.
 const variants: { name: string; input: GenerateInput; seed?: number }[] = [
+  { name: 'staffing', input: staffing },
   { name: 'none', input },
   { name: '1', input, seed: 1 },
   { name: 'arabic-none', input: arabic },

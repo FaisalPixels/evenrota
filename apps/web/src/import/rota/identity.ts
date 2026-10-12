@@ -3,6 +3,7 @@
  * name + Grade hint — two people may share a name across Grades — and the
  * Units table's columns give the hint where the rota cells do not.
  */
+import { cellNames } from './cellNames';
 import type { GradeHint, ParsedRota } from './parse';
 import { nameKey, looksLikeName } from '../names';
 import { t } from '../../i18n';
@@ -134,12 +135,15 @@ export function collectPeople(parsed: ParsedRota[]): Person[] {
   for (const file of parsed) {
     for (const row of file.rows) {
       file.slotColumns.forEach((slot, i) => {
-        const name = row.names[i];
-        if (!name) return;
-        // Slot columns carry their own hint from the header.
         const hint = slot.gradeHint === 'unknown' ? 'unknown' : slot.gradeHint;
-        const person = touch(personKey(name, hint), name, hint);
-        person.appearances += 1;
+        const seen = new Set<string>();
+        for (const name of cellNames(row.names[i], file.nameModes?.[i])) {
+          const key = personKey(name, hint);
+          if (seen.has(key)) continue;
+          seen.add(key);
+          const person = touch(key, name, hint);
+          person.appearances += 1;
+        }
       });
     }
     for (const contact of file.contacts) {

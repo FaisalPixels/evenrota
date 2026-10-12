@@ -95,6 +95,12 @@ export function SlotForm({ initial, grades, slots, maxContinuousHours, onSave, o
       ? { start: initial.hours.holiday.start, hours: String(initial.hours.holiday.hours) }
       : DEFAULT_WEEKEND_HOURS,
   );
+  const [weekdayCount, setWeekdayCount] = useState(String(initial?.count?.weekday ?? 1));
+  const [weekendCountDifferent, setWeekendCountDifferent] = useState(initial?.count?.weekend !== undefined);
+  const [weekendCount, setWeekendCount] = useState(String(initial?.count?.weekend ?? initial?.count?.weekday ?? 1));
+  const [holidayCountDifferent, setHolidayCountDifferent] = useState(initial?.count?.holiday !== undefined);
+  const [holidayCount, setHolidayCount] = useState(String(initial?.count?.holiday ?? initial?.count?.weekend ?? initial?.count?.weekday ?? 1));
+  const [countsError, setCountsError] = useState({ weekday: false, weekend: false, holiday: false });
   const [runsOn, setRunsOn] = useState<number[]>(initial?.weekdays ?? [...ALL_WEEKDAYS]);
   const [balanceGroup, setBalanceGroup] = useState(initial?.balanceGroup ?? '');
   const [weekendBlock, setWeekendBlock] = useState(!!initial?.weekendBlock);
@@ -156,7 +162,7 @@ export function SlotForm({ initial, grades, slots, maxContinuousHours, onSave, o
         restDaysBefore,
         restDaysAfter,
         releasedFromDayWork,
-        countsAsCall,
+        countsAsCall, weekdayCount, weekendCountDifferent, weekendCount, holidayCountDifferent, holidayCount,
       },
       webOpDeps,
     );
@@ -168,6 +174,8 @@ export function SlotForm({ initial, grades, slots, maxContinuousHours, onSave, o
       setNameError(t('setup.slot.nameTaken'));
     } else if (result.error === 'hours') {
       setHoursError(result.badHours);
+    } else if (result.error === 'counts') {
+      setCountsError(result.badCounts);
     } else if (result.error === 'times') {
       setTimesError(result.badTimes);
     } else {
@@ -253,6 +261,16 @@ export function SlotForm({ initial, grades, slots, maxContinuousHours, onSave, o
           </Button>
         </div>
       </div>
+
+      <fieldset className="flex flex-col gap-3">
+        <legend className="mb-2 text-sm font-medium">{t('setup.slot.staffing')}</legend>
+        <Field label={t('setup.slot.count.weekday')} inputMode="numeric" value={weekdayCount} onChange={e => { setWeekdayCount(e.target.value); setCountsError(p => ({ ...p, weekday: false })); }} error={countsError.weekday ? t('setup.slot.count.invalid') : undefined} />
+        <Checkbox label={t('setup.slot.count.weekendDifferent')} checked={weekendCountDifferent} onChange={setWeekendCountDifferent} />
+        {weekendCountDifferent && <Field label={t('setup.slot.count.weekend')} inputMode="numeric" value={weekendCount} onChange={e => { setWeekendCount(e.target.value); setCountsError(p => ({ ...p, weekend: false })); }} error={countsError.weekend ? t('setup.slot.count.invalid') : undefined} />}
+        <Checkbox label={t('setup.slot.count.holidayDifferent')} checked={holidayCountDifferent} onChange={setHolidayCountDifferent} />
+        {holidayCountDifferent && <Field label={t('setup.slot.count.holiday')} inputMode="numeric" value={holidayCount} onChange={e => { setHolidayCount(e.target.value); setCountsError(p => ({ ...p, holiday: false })); }} error={countsError.holiday ? t('setup.slot.count.invalid') : undefined} />}
+        <p className="text-xs text-muted">{t('setup.slot.count.hint')}</p>
+      </fieldset>
 
       <div className="flex flex-col gap-2">
         <span className="text-sm font-medium text-text">{t('setup.slot.callHours')}</span>

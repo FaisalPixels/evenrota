@@ -1,9 +1,9 @@
 {
   "app": "rota",
-  "schemaVersion": 3,
+  "schemaVersion": 4,
   "exportedAt": "2027-06-01T12:00:00.000Z",
   "state": {
-    "schemaVersion": 3,
+    "schemaVersion": 4,
     "departments": [
       {
         "department": {
@@ -658,7 +658,7 @@
     ],
     "activeDepartmentId": "a7e0c2d4-0000-4000-8000-000000000205",
     "lastBackupAt": "2026-03-26T09:30:01.250Z",
-    "newInV3": {
+    "newInV4": {
       "anything": true
     }
   }
