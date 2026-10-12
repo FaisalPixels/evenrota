@@ -39,6 +39,8 @@ export interface ExportModel {
     holiday?: string;
     /** The doctor names for each Slot, in `slotNames` order; '' when empty. */
     cells: string[];
+    /** Structured individual names, present only where a team needs list transport. */
+    cellNames?: string[][];
   }[];
   /** Contacts grouped by Grade, in the department's Grade order, sorted by name. */
   contacts: { heading: string; people: { name: string }[] }[];
@@ -179,14 +181,8 @@ export function buildExportModel(record: DepartmentRecord, month: MonthKey): Exp
   const slotNames = department.slots.map((slot) => slot.name);
   const rows = monthDates(month).map((date) => {
     const dayCalls = calls.filter((call: Call) => call.date === date);
-    const cells = department.slots.map((slot) => {
-      const names = dayCalls
-        .filter((call) => call.slotId === slot.id)
-        .map((call) => byId.get(call.doctorId)?.name ?? '')
-        .filter(Boolean)
-        .sort((a, b) => a.localeCompare(b));
-      return names.join(' / ');
-    });
+    const cellNames = department.slots.map(slot => dayCalls.filter(call => call.slotId === slot.id).map(call => byId.get(call.doctorId)?.name ?? call.doctorId).sort((a, b) => a.localeCompare(b)));
+    const cells = cellNames.map(names => names.join(' / '));
     const weekday = weekdayOf(date);
     return {
       date,
@@ -195,6 +191,7 @@ export function buildExportModel(record: DepartmentRecord, month: MonthKey): Exp
       weekend: department.weekendDays.includes(weekday),
       holiday: holidayOn(record, date),
       cells,
+      ...(cellNames.some(names => names.length > 1) ? { cellNames } : {}),
     };
   });
 

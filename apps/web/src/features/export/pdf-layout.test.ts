@@ -127,3 +127,35 @@ describe('PDF small print', () => {
     expect(strings).toContain('Made with Evenrota');
   });
 });
+
+it('round-trips paginated teams and wrapped full names through real pdf.js, review and application', async () => {
+  const { readRotaPdf } = await import('../../import/rota/pdf');
+  const pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs');
+  const { collectPeople } = await import('../../import/rota/identity');
+  const { applyRotaImport } = await import('../../import/rota/apply');
+  const { monthDates } = await import('@rota/engine');
+  const r = newDepartmentRecord('Staffing PDF', 'generic');
+  r.exportLayout.title = 'STAFFING ROTA';
+  r.department.slots = Array.from({ length: 8 }, (_, i) => ({ id: `s${i}`, name: `Junior ${i + 1}`, gradeIds: ['junior'], hours: { weekday: { start: '07:00', hours: 8 } }, ...(i === 0 ? { count: { weekday: 3 } } : {}) }));
+  const names = ['Alexandra Meridian Featherstone', 'Benedict Rowan Vandermeer', 'Cornelius Ocean Hallowell', 'Desmond Arthur Testperson', 'Eleanor Meadow Testperson', 'Felix River Testperson', 'Grace Valley Testperson', 'Helen Aspen Testperson', 'Iris Grove Testperson', 'James Cedar Testperson'];
+  r.department.doctors = names.map((name, i) => ({ id: `d${i}`, name, gradeId: 'junior' }));
+  const calls: Call[] = monthDates('2026-05').flatMap((date, day) => r.department.slots.flatMap((slot, i) => (i === 0 ? day % 2 ? ['d0'] : ['d0', 'd1', 'd2'] : [`d${i + 2}`]).map(doctorId => ({ date, slotId: slot.id, doctorId }))));
+  r.months['2026-05'] = { month: '2026-05', draft: calls, pinned: [], revisions: [] };
+  const bytes = await renderPdf(r);
+  const read = await readBack(bytes);
+  expect(read.pages).toBeGreaterThan(1);
+  expect(read.strings.join(' ')).not.toContain('…');
+  const file = { arrayBuffer: async () => bytes.slice().buffer } as File;
+  const rotas = await readRotaPdf(file, pdfjs as unknown as import('../../import/rota/pdf').PdfjsModule, r.department.grades);
+  expect(rotas).toHaveLength(1);
+  const rota = { ...rotas[0]!, nameModes: r.department.slots.map(() => 'list' as const) };
+  expect(rota.rows).toHaveLength(31);
+  const people = collectPeople([rota]);
+  expect(people.filter(p => p.appearances > 0).map(p => p.name).sort()).toEqual(names.slice().sort());
+  const slots = r.department.slots.map((slot, i) => ({ include: true, name: slot.name, gradeId: 'junior', gradeHint: rota.slotColumns[i]!.gradeHint, hours: slot.hours, count: slot.count, nameMode: 'list' as const }));
+  const warnings: string[] = [];
+  const result = applyRotaImport(r, { slots, people: people.map(p => ({ ...p, gradeId: 'junior' })), units: [], firstMonth: '2026-06', months: [{ month: '2026-05', fileName: 'team.pdf', rows: rota.rows, replaceExisting: true, slotChoices: slots.map((slot, col) => ({ col, slot })) }] }, warnings);
+  expect(warnings).toEqual([]);
+  const keys = (values: Call[]) => values.map(c => `${c.date}|${c.slotId}|${c.doctorId}`).sort();
+  expect(keys(result.months['2026-05']!.draft)).toEqual(keys(calls));
+});

@@ -1,15 +1,18 @@
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router';
-import type { ISODate, MonthKey } from '@rota/engine';
-import { monthDates } from '@rota/engine';
+import type { ISODate, MonthKey, Slot } from '@rota/engine';
+import { monthDates, slotStaffingCount } from '@rota/engine';
 import { t } from '../../i18n';
-import { Badge, Button, Card, Dialog, Select, Table } from '../../ui';
+import { Badge, Button, Card, Dialog, Select, Table, Field } from '../../ui';
 import { readTableFile, type Sheet } from '../../import/table';
 import { nameKey } from '../../import/names';
 import { hasRotaHeader, parseRotaGrid, spillRows, spillSummary, type GradeHint, type ParsedRota } from '../../import/rota/parse';
 import { readRotaPdf, ScannedPdfError, type PdfRota } from '../../import/rota/pdf';
 import { collectPeople, personKey, suggestMerges, suggestPerson, type Person } from '../../import/rota/identity';
-import { applyRotaImport, thirdMonthEnd, uniqueSignatures, type ImportPlan, type ImportSlotChoice, type SlotHours } from '../../import/rota/apply';
+import { cellNames, cellTokens, hasListSeparator, type CellNameMode } from '../../import/rota/cellNames';
+import { staffingFromForm } from '../setup/ops';
+import { isMarkerCell } from '../../import/names';
+import { applyRotaImport, slotNameKey, thirdMonthEnd, uniqueSignatures, type ImportPlan, type ImportSlotChoice, type SlotHours } from '../../import/rota/apply';
 import { attachmentRanges, type MonthPairing } from '../../import/rota/attachments';
 import { mostWeekendsSingle } from './prefill';
 import { useAppStore } from '../../state/store';
@@ -31,6 +34,12 @@ interface FileError {
 
 interface SlotChoiceState extends Omit<ImportSlotChoice, 'col'> {
   header: string;
+  needsMode: boolean;
+  weekdayCount: string;
+  weekendCountDifferent: boolean;
+  weekendCount: string;
+  holidayCountDifferent: boolean;
+  holidayCount: string;
   empty: boolean;
   /** The parsed column index, per file that carries this header. */
   cols: { fileName: string; col: number }[];
@@ -168,7 +177,7 @@ export function ImportRotaWizard({ onClose }: { onClose(): void }) {
   function monthCalls(rota: FileState['rota']): number {
     // The label describes what will be imported: the month's own rows only.
     const spill = spillSet(rota);
-    return rota.rows.reduce((sum, row) => (spill.has(row) ? sum : sum + row.names.filter(Boolean).length), 0);
+    return rota.rows.reduce((sum, row) => (spill.has(row) ? sum : sum + row.names.reduce((n, raw, col) => n + new Set(cellNames(raw, slotChoices.find(s => s.header.toLowerCase() === rota.slotColumns[col]!.header.toLowerCase())?.nameMode).map(nameKey)).size, 0)), 0);
   }
 
   function monthLabel(rota: FileState['rota']): string {
@@ -288,6 +297,13 @@ export function ImportRotaWizard({ onClose }: { onClose(): void }) {
           const weekendBlock = slot.gradeHint === 'consultant' && mostWeekendsSingle(file.rota.rows, position, dept!.weekendDays);
           byHeader.set(key, {
             header: slot.header,
+            needsMode: files.some(f => f.rota.slotColumns.some((s, col) => s.header.toLowerCase() === key && f.rota.rows.some(row => hasListSeparator(row.names[col])))),
+            nameMode: files.some(f => f.rota.slotColumns.some((s, col) => s.header.toLowerCase() === key && f.rota.rows.some(row => hasListSeparator(row.names[col])))) ? undefined : 'single',
+            weekdayCount: String(dept!.slots.find(s => slotNameKey(s.name) === slotNameKey(fixSlotName(slot.header)))?.count?.weekday ?? 1),
+            weekendCountDifferent: dept!.slots.find(s => slotNameKey(s.name) === slotNameKey(fixSlotName(slot.header)))?.count?.weekend !== undefined,
+            weekendCount: String(dept!.slots.find(s => slotNameKey(s.name) === slotNameKey(fixSlotName(slot.header)))?.count?.weekend ?? 1),
+            holidayCountDifferent: dept!.slots.find(s => slotNameKey(s.name) === slotNameKey(fixSlotName(slot.header)))?.count?.holiday !== undefined,
+            holidayCount: String(dept!.slots.find(s => slotNameKey(s.name) === slotNameKey(fixSlotName(slot.header)))?.count?.holiday ?? 1),
             cols: [],
             empty: slot.empty,
             include: !slot.empty,
@@ -329,7 +345,40 @@ export function ImportRotaWizard({ onClose }: { onClose(): void }) {
     setStage('slots');
   }
 
+  function reviewedFiles(): ParsedRota[] {
+    return files.map(file => ({ ...file.rota, nameModes: file.rota.slotColumns.map(column => slotChoices.find(s => s.header.toLowerCase() === column.header.toLowerCase())?.nameMode ?? 'single') }));
+  }
+
+  function continueToDoctors(): void {
+    const collected = collectPeople(reviewedFiles());
+    setPeople(collected.map(p => ({ ...people.find(old => old.key === p.key), ...p, gradeId: people.find(old => old.key === p.key)?.gradeId ?? gradeForHint(p.hint, dept!.grades), restore: people.find(old => old.key === p.key)?.restore ?? record!.presetId === 'saudi-scfhs' })));
+    setStage('doctors');
+  }
+
+  const staffingWarnings = slotChoices.filter(s => s.include).flatMap(choice => {
+    if (choice.needsMode && !choice.nameMode) return [t('importRota.staffing.chooseMode')];
+    const parsedCount = staffingFromForm({ ...choice, initial: null });
+    if (!parsedCount.ok) return [t('setup.slot.count.invalid')];
+    const existing = dept.slots.find(s => slotNameKey(s.name) === slotNameKey(choice.name));
+    const effective: Slot = existing && !choice.updateExistingCount ? existing : { id: existing?.id ?? choice.header, name: choice.name, gradeIds: [], hours: choice.hours, ...(parsedCount.count ? { count: parsedCount.count } : {}) };
+    const warnings: string[] = [];
+    for (const col of choice.cols) {
+      const file = files.find(f => f.fileName === col.fileName)!;
+      for (const row of file.rota.rows.filter(row => !spillSet(file.rota).has(row))) {
+        const assigned = new Set(cellNames(row.names[col.col], choice.nameMode).map(nameKey)).size;
+        const required = slotStaffingCount(effective, row.date, dept.weekendDays, dept.holidays.some(h => h.from <= row.date && row.date <= h.to));
+        if (assigned > required) warnings.push(t('importRota.staffing.capacity', { date: row.date, slot: choice.name, assigned, required }));
+      }
+    }
+    return warnings;
+  });
+
+  function observed(choice: SlotChoiceState): number {
+    return Math.max(0, ...choice.cols.flatMap(col => files.find(f => f.fileName === col.fileName)!.rota.rows.map(row => new Set(cellNames(row.names[col.col], choice.nameMode).map(nameKey)).size)));
+  }
+
   function patchSlot(header: string, change: Partial<SlotChoiceState>) {
+    if (change.nameMode !== undefined) { setUnitNameMap({}); setAttachmentEnds({}); }
     setSlotChoices((list) => list.map((slot) => (slot.header === header ? { ...slot, ...change } : slot)));
   }
 
@@ -533,6 +582,7 @@ export function ImportRotaWizard({ onClose }: { onClose(): void }) {
                   <th scope="col" className="p-2 text-start">{t('setup.col.grade')}</th>
                   <th scope="col" className="p-2 text-start">{t('importRota.col.balance')}</th>
                   <th scope="col" className="p-2 text-start">{t('importRota.col.weekendBlock')}</th>
+                  <th scope="col" className="p-2 text-start">{t('setup.slot.staffing')}</th>
                 </tr>
               </thead>
               <tbody>
@@ -578,10 +628,25 @@ export function ImportRotaWizard({ onClose }: { onClose(): void }) {
                         onChange={(on: boolean) => patchSlot(slot.header, { weekendBlock: on })}
                       />
                     </td>
+                    <td className="p-2">
+                      <div className="flex min-w-52 flex-col gap-3">
+                        <Select aria-label={t('importRota.staffing.mode', { slot: slot.header })} value={slot.nameMode ?? ''} onChange={e => patchSlot(slot.header, { nameMode: e.target.value as CellNameMode })} options={[...(slot.needsMode ? [{ value: '', label: t('importRota.staffing.chooseMode') }] : []), { value: 'single', label: t('importRota.staffing.single') }, { value: 'list', label: t('importRota.staffing.list') }]} />
+                        <Field label={`${slot.header}: ${t('setup.slot.count.weekday')}`} inputMode="numeric" value={slot.weekdayCount} onChange={e => patchSlot(slot.header, { weekdayCount: e.target.value })} />
+                        <Checkbox label={t('setup.slot.count.weekendDifferent')} checked={slot.weekendCountDifferent} onChange={on => patchSlot(slot.header, { weekendCountDifferent: on })} />
+                        {slot.weekendCountDifferent && <Field label={`${slot.header}: ${t('setup.slot.count.weekend')}`} inputMode="numeric" value={slot.weekendCount} onChange={e => patchSlot(slot.header, { weekendCount: e.target.value })} />}
+                        <Checkbox label={t('setup.slot.count.holidayDifferent')} checked={slot.holidayCountDifferent} onChange={on => patchSlot(slot.header, { holidayCountDifferent: on })} />
+                        {slot.holidayCountDifferent && <Field label={`${slot.header}: ${t('setup.slot.count.holiday')}`} inputMode="numeric" value={slot.holidayCount} onChange={e => patchSlot(slot.header, { holidayCount: e.target.value })} />}
+                        <p className="text-xs text-muted">{t('setup.slot.count.hint')}</p>
+                        <p className="text-xs text-muted">{t('importRota.staffing.observed', { count: observed(slot) })}</p>
+                        {slot.nameMode === 'list' && slot.cols.some(col => files.find(f => f.fileName === col.fileName)!.rota.rows.some(row => cellTokens(row.names[col.col], 'list').some(isMarkerCell))) && <p className="text-xs text-strict">{t('importRota.staffing.markers')}</p>}
+                        {dept.slots.some(s => slotNameKey(s.name) === slotNameKey(slot.name)) && <Checkbox label={t('importRota.staffing.update')} checked={!!slot.updateExistingCount} onChange={on => patchSlot(slot.header, { updateExistingCount: on })} />}
+                      </div>
+                    </td>
                   </tr>
                 ))}
               </tbody>
             </Table>
+            {staffingWarnings.length > 0 && <div role="alert" className="text-sm text-hard">{[...new Set(staffingWarnings)].slice(0, 5).map(message => <p key={message}>{message}</p>)}</div>}
             {slotGradeError && (
               <p className="text-sm text-hard" role="alert">
                 {slotGradeError}
@@ -591,7 +656,7 @@ export function ImportRotaWizard({ onClose }: { onClose(): void }) {
               <Button variant="secondary" onClick={() => setStage('files')}>
                 {t('importRota.back')}
               </Button>
-              <Button onClick={() => setStage('doctors')}>{t('importRota.continue')}</Button>
+              <Button disabled={staffingWarnings.length > 0} onClick={continueToDoctors}>{t('importRota.continue')}</Button>
             </div>
           </div>
         )}
@@ -829,6 +894,7 @@ export function ImportRotaWizard({ onClose }: { onClose(): void }) {
                 {gradeError}
               </p>
             )}
+            {staffingWarnings.length > 0 && <div role="alert" className="text-sm text-hard">{[...new Set(staffingWarnings)].slice(0, 5).map(message => <p key={message}>{message}</p>)}</div>}
             {slotGradeError && (
               <p className="text-sm text-hard" role="alert">
                 {slotGradeError}
@@ -840,7 +906,7 @@ export function ImportRotaWizard({ onClose }: { onClose(): void }) {
               </Button>
               <Button
                 disabled={
-                  !firstMonth ||
+                  !firstMonth || staffingWarnings.length > 0 ||
                   gradeless.length > 0 ||
                   gradelessSlots.length > 0 ||
                   // An unticked existing month is skipped and the others import
@@ -899,6 +965,8 @@ export function ImportRotaWizard({ onClose }: { onClose(): void }) {
 
 /** Strips wizard-only fields so the choice matches ImportSlotChoice by identity. */
 function stripState(slot: SlotChoiceState): ImportSlotChoice {
-  const { header: _header, empty: _empty, cols: _cols, ...choice } = slot;
-  return choice;
+  const { header: _header, empty: _empty, cols: _cols, needsMode: _needsMode, weekdayCount: _weekday, weekendCountDifferent: _weekendOn, weekendCount: _weekend, holidayCountDifferent: _holidayOn, holidayCount: _holiday, ...choice } = slot;
+  const staffing = staffingFromForm({ ...slot, initial: null });
+  if (!staffing.ok) throw new Error(t('setup.slot.count.invalid'));
+  return { ...choice, ...(staffing.count ? { count: staffing.count } : {}) };
 }
