@@ -399,6 +399,7 @@ struct InputsScreen: View {
                 .contentShape(Capsule())
         }
         .buttonStyle(.plain)
+        .accessibilityLabel(candidate.title)
         .accessibilityAddTraits(tab == candidate ? [.isSelected] : [])
         .accessibilityIdentifier("inputs.tab.\(candidate.id)")
     }
