@@ -469,7 +469,7 @@ Entries 22–26 are the owner questions of brief §3.3, asked together on 2026-1
   3. **Not widened:** Unit matching in rota import (`import/rota/apply.ts:174`). It is left for plan 207, where real files gate it.
 
   Tests: the plan's three "Unit New" spellings make one Unit; "Unit 1"/"Unit 2" stay two; "وحدة ١"/"وحدة ۱" make one and "وحدة ٢" stays separate; "UNIT  old" matches the existing "Unit Old"; and the 206w pinned test is replaced.
-- **Affected plans:** 206x (resumed), 206 (the Apple parity goldens follow), 207 (rota-import Unit matching, to decide there).
+- **Affected plans:** 206x (resumed), 206 (the Apple parity goldens follow), 207 (R2 implementation recorded in §74).
 
 ## 47. Time-limit parity risk is a checkpoint-2 gate (plan 206e; owner gate, no code change now)
 
@@ -498,7 +498,7 @@ Entries 22–26 are the owner questions of brief §3.3, asked together on 2026-1
 - **Units header (finding 2).** The Units table is found in either of two ways: the plan 007 shape (a "Unit(s)" column with "Consultant" after it) or — new — the **"Units distribution" label in any column**, whose next non-blank row is the header *whatever its words*. The header's columns are mapped to roles by `nameKey` against the importing department's Grade names first (non-resident Grades take the consultant role, the second one the assistant role; resident Grades take the senior/junior roles), falling back to plan 007's regex vocabulary. A label with no readable header after it warns: "A Units table was found but its columns could not be matched; Units and Attachments were not imported." Our own Excel export therefore round-trips whatever the department calls its Units ("Team") and its consultant Grade ("Attending").
 - **Two-month sheets (finding 4).** When every row outside a sheet's majority month falls in **one other month with at least seven dated rows**, that minority month is split into a second parsed month that goes through the same per-month review and duplicate-month check. Anything less stays spill, and the spill warning now names the months and counts ("3 rows outside 2026-04 were ignored (2026-05: 3).").
 - **Note for the owner (not changed by 206i):** fairness `balanceGaps` reports **1-vs-0 across a two-Slot group as even**, because a group only counts as uneven when a Slot is *more than 0.5 from the mean* (`apps/web/src/features/fairness/bands.ts`, the `uneven` line). A doctor with one Junior Ward Call and no Junior ER Call therefore shows no balance gap. Plan 013 is the reference for any change; 206i leaves it as designed.
-- **Affected plans:** 206i (implemented), 207 (rota-import Unit matching still to decide, §46), the Apple parity plans (207+) inherit the same reading rules through the core.
+- **Affected plans:** 206i (implemented), 207 (implemented: §74 records R2 adopting §46's key for rota import, and the Apple parity goldens prove the reading rules through the core), the Apple parity plans (207+) inherit the same reading rules through the core.
 
 ## 50. Web review fixes: settled policies and two deferrals (planner record, from plan 206y)
 
@@ -752,3 +752,13 @@ Round-2 WIP budget checkpoint: source/PDF scope and all web/engine/mutation chec
 
 
 - **§73 final disposition:** 221a is DONE on its assigned plan branch, source `03d92e8`. Final engines 354/354 in each timezone, web 978/978, both-browser E2E 122 passed/4 existing skips, axe 0 violations, all nine frozen variants and Apple make checks pass. Fresh priced bench 4.722 s versus 4.811 s BASE; four new arithmetic mutations plus F5 caught/restored. Self-review fixed distinct-day counting of retained invalid Pins. Full loads/sizes/proof are in Round 4's final acceptance section. Privacy exit 2 and raw-file checks remain planner-local. No merge/push or 221b work.
+
+## 74. Plan 207 rota-import Unit matching (R2 implementation record)
+
+- **Resolved by plan 207 (R2, 2026-10-12):** rota import adopts the same key. `unitNameKey` moved to `import/names.ts` (re-exported from `import-doctors/apply.ts`, so its importers are untouched); `import/rota/apply.ts` keys the existing-Unit map and the new-Unit dedupe by it instead of `toLowerCase()`. The planner's real-file gate holds: the 206i expected counts (Slots 5; Calls 455 = 150/155/150; Units per month 5/6/6; Attachments 7) must come out unchanged — the real months' Unit spellings match exactly today, so nothing should move (planner-local gate e). The import parity goldens pin the R2 proof on invented data ("UNIT  old" → "Unit Old", "وحدة ۱" → "وحدة ١", one Unit each).
+- **Affected plans:** 206x, 206, 207. This moves the existing 207 record after merged §73; no new product ruling.
+
+## 75. Plan 207 Excel grid parity repair (C2 implementation record)
+
+- Actual is the Swift test XLSX writer read through SetupCore; expected is the Node shared-core golden. Parsed real workbook bytes prove the unchanged web/core reader agrees on both inputs. Swift omitted explicit blank cells, reducing April width from 10 to 8. Preserving those cells restores exact golden equality without changing production code, comparison or oracle.
+- The merge of phase-2 f8850c1 is local to plan/207-apple-rota-import. Existing decisions through §73 remain intact; no engine semantics or source changed by 207. Detailed evidence and verification are in plans/reports/207.md, implementation round 3.
