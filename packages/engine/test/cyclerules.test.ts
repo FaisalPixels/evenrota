@@ -191,3 +191,14 @@ describe('each cycle-rule row independently', () => {
     expect(notes.find(p => p.doctorId === 'd0')!.reasons.join()).toContain('line 1');
   });
 });
+
+describe('cycle empty-date explanations', () => {
+  it.each(['cycleBlock', 'cycleRhythm'] as const)('names %s and the line for a Hard membership conflict', id => {
+    const d = cycleDepartment(); d.rules.cycleBlock.strength = 'off'; d.rules.cycleRest.strength = 'off'; d.rules.cycleRhythm.strength = 'off'; d.rules[id].strength = 'hard';
+    const date = id === 'cycleBlock' ? '2026-04-02' : '2026-04-15';
+    const notes = slotCandidates({ department: d, month: '2026-04', calls: [call('2026-04-01')] }, date, 'day');
+    const note = notes.find(n => n.doctorId === 'd1')!;
+    expect(note.status).toBe('blocked'); expect(note.reasons.join()).toContain('line 1');
+    expect(note.reasons.join()).toContain(id === 'cycleBlock' ? 'Cycle Block' : 'Cycle rhythm');
+  });
+});

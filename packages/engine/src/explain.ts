@@ -79,6 +79,29 @@ export function candidatesFor(
         reasons.push(`Cycle rest: line ${segment.line + 1} (${segment.start} to ${segment.end}) requires no Call on ${clash.date}`);
       }
     }
+    if (slot.cycle) {
+      const segments = ctx.cycleSegments(slot);
+      const segment = segments.find(s => s.dates.includes(date));
+      if (segment) {
+        const membershipReason = (id: 'cycleBlock' | 'cycleRhythm', conflicts: boolean): void => {
+          const strength = strengthOf(ctx, id);
+          if (!conflicts || (strength !== 'strict' && strength !== 'hard')) return;
+          if (strength === 'hard') blocked = true;
+          reasons.push(`${id === 'cycleBlock' ? 'Cycle Block' : 'Cycle rhythm'}: changing holders on line ${segment.line + 1} (${segment.start} to ${segment.end})`);
+        };
+        const adjacent = [segment.dates[segment.dates.indexOf(date) - 1], segment.dates[segment.dates.indexOf(date) + 1]].filter((d): d is ISODate => d !== undefined);
+        membershipReason('cycleBlock', adjacent.some(d => {
+          const holders = [...ctx.recentHistory, ...calls].filter(c => c.slotId === slotId && c.date === d);
+          return holders.length > 0 && !holders.some(c => c.doctorId === doctor.id);
+        }));
+        const held = own.some(c => c.slotId === slotId && segment.dates.includes(c.date));
+        membershipReason('cycleRhythm', !held && segments.some(s => {
+          if (s.line !== segment.line || Math.abs(s.repetition - segment.repetition) !== 1) return false;
+          const holders = [...ctx.recentHistory, ...calls].filter(c => c.slotId === slotId && s.dates.includes(c.date));
+          return holders.length > 0 && !holders.some(c => c.doctorId === doctor.id);
+        }));
+      }
+    }
     const windows = dutyWindows(ctx);
     if (windows.length) {
       const before = new Map(windowCosts(ctx, own, windows).map(c => [c.key, c.units]));
