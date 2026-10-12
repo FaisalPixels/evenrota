@@ -516,23 +516,49 @@ final class SetupUITests: XCTestCase {
         // the same value while the menu is open. Match the menu action's
         // exact label, excluding our identified picker controls.
         let menuAction = NSPredicate(format: "label == %@ AND NOT (identifier BEGINSWITH 'setup.') AND NOT (identifier BEGINSWITH 'newDepartment.') AND NOT (identifier BEGINSWITH 'doctor.')", label)
-        var option = app.buttons.matching(menuAction).firstMatch
         raiseMenuPicker(picker, in: app)
-        for _ in 0..<2 {
-            picker.tap()
-            if option.waitForExistence(timeout: 5) { break }
-            print("MENU-RETRY \(pickerId) for \(label): the menu did not open")
-            option = app.buttons.matching(menuAction).firstMatch
+        // One re-selection, printed, when the picker has not taken the value
+        // (DECISIONS §77): on the iPhone 17 Pro Max a tap on a menu action
+        // can be dropped while the menu is still placing itself. The callers'
+        // own assertions on the picker's final value are unchanged.
+        for attempt in 1...2 {
+            var option = app.buttons.matching(menuAction).firstMatch
+            for _ in 0..<2 {
+                picker.tap()
+                if option.waitForExistence(timeout: 5) { break }
+                print("MENU-RETRY \(pickerId) for \(label): the menu did not open")
+                option = app.buttons.matching(menuAction).firstMatch
+            }
+            if !option.exists {
+                print("MENU-TREE \(app.debugDescription.prefix(3000))")
+            }
+            XCTAssertTrue(option.exists, "the \(label) option")
+            waitForStableFrame(option)
+            let detail = XCTAttachment(string: option.debugDescription)
+            detail.name = "216b-\(pickerId)-menu-\(label)-\(attempt)"
+            detail.lifetime = .keepAlways
+            add(detail)
+            option.tap()
+            if pickerShows(picker, label) { return }
+            print("MENU-RESELECT \(pickerId) for \(label): attempt \(attempt) left \(picker.label)")
         }
-        if !option.exists {
-            print("MENU-TREE \(app.debugDescription.prefix(3000))")
+    }
+
+    /// The picker's label ends with its value ("Strength, Strict").
+    @MainActor func pickerShows(_ picker: XCUIElement, _ value: String) -> Bool {
+        let shows = NSPredicate(format: "label == %@ OR label ENDSWITH %@", value, ", \(value)")
+        return XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: shows, object: picker)], timeout: 3) == .completed
+    }
+
+    /// Waits until the element's frame stops moving (a menu animating open).
+    @MainActor func waitForStableFrame(_ element: XCUIElement) {
+        var last = element.frame
+        for _ in 0..<12 {
+            Thread.sleep(forTimeInterval: 0.15)
+            let now = element.frame
+            if now == last { return }
+            last = now
         }
-        XCTAssertTrue(option.exists, "the \(label) option")
-        let detail = XCTAttachment(string: option.debugDescription)
-        detail.name = "216b-\(pickerId)-menu-\(label)"
-        detail.lifetime = .keepAlways
-        add(detail)
-        option.tap()
     }
 
     /// Low on a tall phone a menu opens upwards and its last action overlaps
@@ -540,21 +566,30 @@ final class SetupUITests: XCTestCase {
     /// action (216b round 7, iPhone 17 Pro Max: Strict at y 617–659 selects,
     /// Off at 701–743 over the picker at 731–753 does not; DECISIONS §77).
     /// Lifting the picker into the upper part of the screen first makes the
-    /// menu open below it, clear of the picker. The drag starts in the list's
-    /// left margin, outside every card, so it only scrolls.
+    /// menu open below it. Slow drags start in the list's left margin,
+    /// outside every card, so they only scroll; there is no swipe down from
+    /// the top (settle), which would undo the lift and can dismiss a sheet.
     @MainActor func raiseMenuPicker(_ picker: XCUIElement, in app: XCUIApplication) {
         let window = app.windows.firstMatch.frame
-        guard !window.isEmpty else { return }
-        let target = window.minY + window.height * 0.3
-        for _ in 0..<6 {
+        guard !window.isEmpty, picker.waitForExistence(timeout: 5) else { return }
+        let navBottom = app.navigationBars.allElementsBoundByIndex.map(\.frame.maxY).max() ?? window.minY
+        let top = max(navBottom, window.minY) + 24
+        let upper = window.minY + window.height * 0.45
+        let target = (top + upper) / 2
+        let origin = app.coordinate(withNormalizedOffset: .zero)
+        for _ in 0..<14 {
             let mid = picker.frame.midY
-            if mid <= window.minY + window.height * 0.45 { return }
-            let lift = min(mid - target, window.height * 0.4)
-            let start = app.coordinate(withNormalizedOffset: .zero)
-                .withOffset(CGVector(dx: window.minX + 12, dy: mid))
-            start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -lift)))
-            settle(app)
+            if mid >= top && mid <= upper { return }
+            let step = window.height * 0.45
+            let delta = max(-step, min(step, mid - target))
+            // Content moves up for a positive delta: start low and drag up.
+            let y = delta > 0 ? window.minY + window.height * 0.8 : window.minY + window.height * 0.5
+            let start = origin.withOffset(CGVector(dx: window.minX + 12, dy: y))
+            start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -delta)),
+                        withVelocity: .slow, thenHoldForDuration: 0.1)
+            pause(app)
         }
+        print("MENU-LIFT \(picker.identifier) left at y \(picker.frame.midY)")
     }
 
     // MARK: Walking steps 4–6 (plan 206b)
