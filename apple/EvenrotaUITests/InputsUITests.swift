@@ -278,20 +278,22 @@ final class InputsUITests: XCTestCase {
         XCTAssertLessThanOrEqual(largeDates.frame.height, visibleBottom - visibleTop,
                                 "the complete AX5 range fits the clear band on both phones")
         print("INPUTS-DATE-PLACEMENT before \(largeDates.frame), band \(visibleTop)...\(visibleBottom)")
-        for _ in 0..<12 {
+        for _ in 0..<24 {
             let frame = largeDates.frame
             if frame.minY >= visibleTop && frame.maxY <= visibleBottom { break }
             // Whole-screen swipes overshoot the SE's clear band. Drag from
             // the list's side gutter, inside the band, never from sheet chrome.
             // Re-measure after each slow, held drag and bound it by the
             // remaining distance to centre the range, with no inertial fling.
+            // A step may cover most of the band: the range can start ~1900 pt
+            // below it at AX5 (planner, round 5: 12 × 96 pt fell short).
             let middle = (visibleTop + visibleBottom) / 2
             let remaining = middle - frame.midY
-            let distance = min(abs(remaining), 96)
+            let distance = min(abs(remaining), (visibleBottom - visibleTop) * 0.8)
             let direction: CGFloat = remaining > 0 ? 1 : -1
             let start = dark.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(
                 dx: dark.windows.firstMatch.frame.minX + 24,
-                dy: middle - direction * 48
+                dy: direction > 0 ? visibleTop + 8 : visibleBottom - 8
             ))
             let end = start.withOffset(CGVector(dx: 0, dy: direction * distance))
             start.press(forDuration: 0.1, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.2)
