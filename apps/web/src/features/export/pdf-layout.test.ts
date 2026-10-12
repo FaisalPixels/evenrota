@@ -1,3 +1,7 @@
+import { execFileSync } from 'node:child_process';
+import { looksLikeDateCell, parseRotaGrid } from '../../import/rota/parse';
+import { itemsToGrid } from '../../import/rota/pdfGrid';
+import { t } from '../../i18n';
 import { describe, expect, it } from 'vitest';
 import type { Call } from '@rota/engine';
 import { newDepartmentRecord } from '../../state/factory';
@@ -158,4 +162,28 @@ it('round-trips paginated teams and wrapped full names through real pdf.js, revi
   expect(warnings).toEqual([]);
   const keys = (values: Call[]) => values.map(c => `${c.date}|${c.slotId}|${c.doctorId}`).sort();
   expect(keys(result.months['2026-05']!.draft)).toEqual(keys(calls));
+});
+
+// The pre-215b parser is read from the immutable BASE, never a mutable golden.
+it('deep-compares count-one export → pdf.js → parse against BASE behaviour', async () => {
+  const source = execFileSync('git', ['show', '9ea8548fb57070d69c8d3964f8a0e15cc1963047:apps/web/src/import/rota/pdfGrid.ts'], { encoding: 'utf8' });
+  const code = execFileSync(process.execPath, ['--input-type=module', '-e', "import { readFileSync } from 'node:fs'; import { transformSync } from 'esbuild'; process.stdout.write(transformSync(readFileSync(0, 'utf8'), { loader: 'ts', format: 'cjs' }).code)"], { input: source, encoding: 'utf8' });
+  const baseline = { exports: {} as { itemsToGrid: typeof itemsToGrid } };
+  new Function('require', 'module', 'exports', code)(() => ({ looksLikeDateCell }), baseline, baseline.exports);
+  const { readPdfText, readRotaPdf } = await import('../../import/rota/pdf');
+  const pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs');
+  for (const record of [department(), longNameMonth(5), longNameMonth(8)]) {
+    const bytes = await renderPdf(record);
+    const lib = pdfjs as unknown as import('../../import/rota/pdf').PdfjsModule;
+    const { pages } = await readPdfText(bytes.slice().buffer as ArrayBuffer, lib);
+    expect(pages).toHaveLength(1);
+    const page = pages[0]!;
+    const old = baseline.exports.itemsToGrid(page.items, page.width);
+    const current = itemsToGrid(page.items, page.width);
+    // layout may carry additional geometry; every reconstructed input stays exact.
+    expect({ ...current, layout: undefined }).toEqual({ ...old, layout: undefined });
+    const parsed = parseRotaGrid(old.grid, { top: old.top, bottom: old.bottom }, record.department.grades);
+    const expected = { ...parsed, warnings: [...parsed.warnings, ...(old.unplaced ? [old.unplaced === 1 ? t('importRota.warning.pageUnplacedOne', { page: 1 }) : t('importRota.warning.pageUnplaced', { page: 1, n: old.unplaced })] : [])], pages: [1] };
+    expect(await readRotaPdf({ arrayBuffer: async () => bytes.slice().buffer } as File, lib, record.department.grades)).toEqual([expected]);
+  }
 });
