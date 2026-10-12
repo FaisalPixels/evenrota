@@ -1,5 +1,5 @@
 // Plan 209 step 5's UI walk: the five tabs end to end on the sample
-// department — add Leave over the balance (warns, saves), a request
+// department plus a real Saudi Setup fixture — add Leave over the balance (warns, saves), a request
 // approved and another declined and reset, the late-add gate with its
 // tick, an estimated Holiday edited by index, both deadlines cleared,
 // the cap saved as 0 — with the accessibility audit on every new screen,
@@ -31,6 +31,29 @@ final class InputsUITests: XCTestCase {
             app.buttons["Monthly Inputs"].firstMatch.tap()
         }
         XCTAssertTrue(app.staticTexts["inputs.monthTitle"].waitForExistence(timeout: 10), "the month header")
+    }
+
+    /// The Generic sample intentionally has no Preset entitlements or Saudi
+    /// controls. Build the fixture for those assertions through real Setup.
+    @MainActor private func openSaudiInputs(_ app: XCUIApplication) {
+        openSetup(app)
+        focusAndType(app.textFields["newDepartment.name"], "Inputs Test", in: app)
+        if app.keyboards.buttons["Return"].exists { app.keyboards.buttons["Return"].tap() }
+        tapVisible(app.buttons["newDepartment.preset"], in: app)
+        let saudi = app.buttons["Saudi Arabia (SCFHS)"].firstMatch
+        XCTAssertTrue(saudi.waitForExistence(timeout: 5), "the real Saudi Preset option")
+        saudi.tap()
+        tapVisible(app.buttons["newDepartment.create"], in: app)
+        XCTAssertTrue(app.staticTexts["setup.departmentName"].waitForExistence(timeout: 15))
+        tapVisible(app.buttons["setup.step.residents"], in: app)
+        tapVisible(app.buttons["setup.resident.add"], in: app)
+        XCTAssertTrue(app.otherElements["doctor.form"].waitForExistence(timeout: 10))
+        focusAndType(app.textFields["doctor.name"], "Doctor A", in: app)
+        if app.keyboards.buttons["Return"].exists { app.keyboards.buttons["Return"].tap() }
+        tapVisible(app.buttons["doctor.save"], in: app)
+        XCTAssertTrue(app.staticTexts["Doctor A"].waitForExistence(timeout: 15), "the invented resident is saved")
+        app.tabBars.buttons["Monthly Inputs"].tap()
+        XCTAssertTrue(app.staticTexts["inputs.monthTitle"].waitForExistence(timeout: 10))
     }
 
     @MainActor private func goToTab(_ app: XCUIApplication, _ id: String) {
@@ -73,7 +96,7 @@ final class InputsUITests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments += ["-EvenrotaResetStore", "YES"]
         app.launch()
-        openInputs(app)
+        openSaudiInputs(app)
         settle(app)
         attachScreen(app, "inputs-leave")
 
@@ -82,7 +105,7 @@ final class InputsUITests: XCTestCase {
         tapVisible(app.buttons["inputs.leave.add"], in: app)
         XCTAssertTrue(app.otherElements["inputs.leave.form"].waitForExistence(timeout: 5), "the add form")
         // The live preview appears for a resident with entitlements (the
-        // sample department's residents); an over-entitlement only warns.
+        // Saudi Preset's resident); an over-entitlement only warns.
         _ = app.otherElements["inputs.leave.preview"].waitForExistence(timeout: 5)
         tapVisible(app.buttons["inputs.leave.save"], in: app)
         XCTAssertTrue(app.buttons["inputs.leave.add"].waitForExistence(timeout: 5), "the form closes after the save")
@@ -91,15 +114,15 @@ final class InputsUITests: XCTestCase {
 
         // Balances sub-view: every resident and the entitlements editor.
         tapVisible(app.buttons["inputs.leave.sub.balances"], in: app)
-        XCTAssertTrue(app.staticTexts["inputs.balances"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.buttons["inputs.entitlement.annual"].waitForExistence(timeout: 5), "the entitlement field")
+        XCTAssertTrue(app.otherElements["inputs.balances"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.textFields["inputs.entitlement.annual"].waitForExistence(timeout: 5), "the entitlement field")
         settle(app)
         attachScreen(app, "inputs-balances")
         try auditScreen(app)
         tapVisible(app.buttons["inputs.leave.sub.leaves"], in: app)
 
-        // Requests: add one, approve it (the sample department has cover, so
-        // the plain save), decline it, reset it.
+        // Requests: add one, approve it (the fixture has no Slots, so
+        // no candidate coverage can be removed), decline it, reset it.
         goToTab(app, "requests")
         XCTAssertTrue(app.staticTexts["inputs.requests.add"].waitForExistence(timeout: 5) || app.buttons["inputs.requests.add"].waitForExistence(timeout: 5))
         tapVisible(app.buttons["inputs.requests.add"], in: app)
@@ -146,7 +169,9 @@ final class InputsUITests: XCTestCase {
         let saudi = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'inputs.holidays.saudi.'")).firstMatch
         XCTAssertTrue(saudi.waitForExistence(timeout: 5), "the Saudi Preset button")
         tapVisible(saudi, in: app)
-        let edit = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'inputs.holidays.edit.'")).firstMatch
+        // Saudi rows are stored Founding Day, National Day, then the
+        // estimated Eids. Edit the first Eid by its real stored index.
+        let edit = app.buttons["inputs.holidays.edit.2"]
         XCTAssertTrue(edit.waitForExistence(timeout: 10), "the year's holidays")
         tapVisible(edit, in: app)
         XCTAssertTrue(app.otherElements["inputs.holidays.form"].waitForExistence(timeout: 5))
@@ -158,7 +183,7 @@ final class InputsUITests: XCTestCase {
 
         // Deadlines: set both, clear both, save the cap 0.
         goToTab(app, "deadlines")
-        XCTAssertTrue(app.staticTexts["inputs.deadlines"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.otherElements["inputs.deadlines"].waitForExistence(timeout: 5))
         for field in ["requestDeadline", "dueDate"] {
             choosePastDate(app, identifier: "inputs.deadline.\(field)")
             let clear = app.buttons["inputs.deadline.\(field).clear"]
@@ -194,7 +219,10 @@ final class InputsUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'has passed'")).firstMatch.waitForExistence(timeout: 5), "the passed message")
         let save = app.buttons["inputs.requests.save"]
         XCTAssertFalse(save.isEnabled, "Save is disabled until the tick")
-        tapVisible(app.buttons["inputs.requests.form.late"], in: app)
+        let confirmation = app.switches["inputs.requests.form.late"]
+        XCTAssertTrue(confirmation.waitForExistence(timeout: 5), "the native late-add confirmation")
+        XCTAssertEqual(confirmation.value as? String, "0", "confirmation starts off")
+        tapVisible(confirmation, in: app)
         pause(app)
         XCTAssertTrue(save.isEnabled, "the tick enables Save")
         tapVisible(save, in: app)
