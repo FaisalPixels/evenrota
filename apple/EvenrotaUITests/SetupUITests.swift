@@ -1061,3 +1061,93 @@ extension XCTestCase {
         XCTAssertTrue(app.staticTexts["setup.stepTitle"].waitForExistence(timeout: 5))
     }
 }
+
+extension SetupUITests {
+    /// Plan 215b: real count controls and per-holder Opening Balance pickers.
+    @MainActor func testStaffingCountsAndOpeningLists() throws {
+        XCUIDevice.shared.orientation = .portrait
+        let app = XCUIApplication()
+        app.launchArguments += ["-EvenrotaResetStore", "YES"]
+        app.launch()
+        openSetup(app)
+        tapVisible(app.buttons["newDepartment.sample"], in: app)
+        XCTAssertTrue(app.staticTexts["setup.departmentName"].waitForExistence(timeout: 15))
+        goToStep(app, "slots")
+        tapVisible(app.buttons["setup.slot.cons.edit"], in: app)
+        clearAndType(app.textFields["setup.slot.count.weekday"], "2", in: app)
+        tapVisible(app.buttons["setup.keyboard.done"], in: app)
+        let weekend = app.switches["setup.slot.count.weekendDifferent"].firstMatch
+        for _ in 0..<12 where !weekend.isHittable { app.swipeUp() }
+        pause(app)
+        attachScreen(app, "staffing-switch-before")
+        print("STAFFING-SWITCH \(weekend.frame) value \(String(describing: weekend.value))")
+        weekend.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
+        clearAndType(app.textFields["setup.slot.count.weekend"], "3", in: app)
+        tapVisible(app.buttons["setup.keyboard.done"], in: app)
+        let holiday = app.switches["setup.slot.count.holidayDifferent"].firstMatch
+        for _ in 0..<12 where !holiday.isHittable { app.swipeUp() }
+        pause(app)
+        holiday.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
+        clearAndType(app.textFields["setup.slot.count.holiday"], "1", in: app)
+        if app.buttons["setup.keyboard.done"].exists { tapVisible(app.buttons["setup.keyboard.done"], in: app) }
+        tapSettled(app.buttons["setup.slot.save"], in: app)
+        XCTAssertTrue(app.buttons["setup.slot.cons.edit"].waitForExistence(timeout: 10))
+        tapVisible(app.buttons["setup.slot.cons.edit"], in: app)
+        for id in ["weekday", "weekend", "holiday"] {
+            let field = app.textFields["setup.slot.count.\(id)"]
+            XCTAssertTrue(field.waitForExistence(timeout: 5))
+            XCTAssertEqual(field.value as? String, id == "weekday" ? "2" : id == "weekend" ? "3" : "1")
+        }
+        tapVisible(app.textFields["setup.slot.count.weekday"], in: app)
+        if app.buttons["setup.keyboard.done"].exists { tapVisible(app.buttons["setup.keyboard.done"], in: app) }
+        attachScreen(app, "staffing-count-form")
+        try auditScreen(app)
+        tapVisible(app.buttons["setup.slot.cancel"], in: app)
+        goToStep(app, "opening")
+        try chooseMenuOption(pickerId: "setup.opening.month", option: "April", in: app)
+        try chooseMenuOption(pickerId: "setup.opening.year", option: "2026", in: app)
+        let cell = "setup.opening.cell.2026-03-29.cons"
+        try chooseMenuOption(pickerId: cell, option: "C1", in: app)
+        XCTAssertTrue(app.buttons[cell + ".c1"].waitForExistence(timeout: 10))
+        try chooseMenuOption(pickerId: cell, option: "C2", in: app)
+        XCTAssertTrue(app.buttons[cell + ".c2"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons[cell + ".c1"].exists, "adding a teammate retains C1")
+        try chooseMenuOption(pickerId: cell + ".c2", option: "C3", in: app)
+        XCTAssertTrue(app.buttons[cell + ".c3"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons[cell + ".c1"].exists, "replacing C2 retains C1")
+        try chooseMenuOption(pickerId: cell + ".c3", option: "Remove", in: app)
+        XCTAssertTrue(app.buttons[cell].waitForExistence(timeout: 10), "removing one creates a vacancy")
+        XCTAssertTrue(app.buttons[cell + ".c1"].exists)
+        try chooseMenuOption(pickerId: cell, option: "C2", in: app)
+        attachScreen(app, "staffing-opening-list")
+        try auditScreen(app)
+        if UIDevice.current.userInterfaceIdiom == .pad {
+            XCUIDevice.shared.orientation = .landscapeLeft
+            pause(app)
+            attachScreen(app, "staffing-opening-landscape")
+            XCTAssertGreaterThan(app.windows.firstMatch.frame.width, app.windows.firstMatch.frame.height)
+            try auditScreen(app)
+            XCUIDevice.shared.orientation = .portrait
+        }
+        app.terminate()
+        XCUIDevice.shared.appearance = .dark
+        let dark = XCUIApplication()
+        dark.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL", "-EvenrotaAppearance", "dark"]
+        dark.launch()
+        openSetup(dark)
+        goToStep(dark, "opening")
+        for _ in 0..<12 where !dark.buttons[cell + ".c1"].isHittable { dark.swipeUp() }
+        pause(dark)
+        attachScreen(dark, "staffing-opening-dark-AX5")
+        try auditScreen(dark)
+        goToStep(dark, "slots")
+        tapVisible(dark.buttons["setup.slot.cons.edit"], in: dark)
+        tapVisible(dark.textFields["setup.slot.count.weekday"], in: dark)
+        if dark.buttons["setup.keyboard.done"].exists { tapVisible(dark.buttons["setup.keyboard.done"], in: dark) }
+        XCTAssertEqual(dark.textFields["setup.slot.count.weekday"].value as? String, "2")
+        attachScreen(dark, "staffing-count-dark-AX5")
+        try auditScreen(dark)
+        tapVisible(dark.buttons["setup.slot.cancel"], in: dark)
+        XCUIDevice.shared.appearance = .light
+    }
+}

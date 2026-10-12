@@ -10,7 +10,7 @@ import type { GenerateResult } from '@rota/engine';
 export function canonicalResult(result: Pick<GenerateResult, 'status' | 'stages' | 'strictCost' | 'softCost' | 'calls'>): string {
   const calls = result.calls
     .map((c) => ({ date: c.date, slotId: c.slotId, doctorId: c.doctorId }))
-    .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : a.slotId < b.slotId ? -1 : a.slotId > b.slotId ? 1 : 0));
+    .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : a.slotId < b.slotId ? -1 : a.slotId > b.slotId ? 1 : a.doctorId < b.doctorId ? -1 : a.doctorId > b.doctorId ? 1 : 0));
   const out = {
     status: result.status,
     stages: result.stages.map((s) => ({ stage: s.stage, status: s.status })),

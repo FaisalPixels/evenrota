@@ -42,7 +42,7 @@ export function BreaksPanel({ validation, onSelect }: BreaksPanelProps) {
       onClick={() => onSelect({ date: b.dates[0]!, slotId: b.slotIds[0]! })}
       className="flex w-full items-start gap-2 rounded-lg px-2 py-1.5 text-start text-sm transition-colors hover:bg-surface-2"
     >
-      <Badge variant={b.strength}>{b.strength === 'hard' ? 'Hard' : b.strength === 'strict' ? 'Strict' : 'Soft'}</Badge>
+      <span className="text-xs font-semibold text-text">{t(b.strength === 'hard' ? 'rota.breaks.group.hard' : b.strength === 'strict' ? 'rota.breaks.group.strict' : 'rota.breaks.group.soft')}</span>
       <span className="min-w-0">{b.message}</span>
     </button>
   );
@@ -70,7 +70,7 @@ export function BreaksPanel({ validation, onSelect }: BreaksPanelProps) {
       )}
       {empty.length > 0 && (
         <div className="flex flex-col gap-0.5">
-          <h4 className="text-[11px] font-semibold tracking-wide text-muted uppercase">{t('rota.breaks.group.empty')}</h4>
+          <h4 className="text-[11px] font-semibold tracking-wide text-muted uppercase">{empty.some(e => e.required !== undefined) ? t('staffing.missing', { places: empty.reduce((n, e) => n + (e.missing ?? 1), 0), cells: empty.length }) : t('rota.breaks.group.empty')}</h4>
           {empty.map(emptyButton)}
         </div>
       )}

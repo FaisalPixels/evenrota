@@ -5,7 +5,7 @@
  */
 import type { Call, Department, HolidayWorked, ISODate, Leave, MonthKey, OpeningTotals, Preference, StageReport, Weekday } from '@rota/engine';
 
-export const SCHEMA_VERSION = 2;
+export const SCHEMA_VERSION = 3;
 
 /** Everything the app stores. One document, saved as a whole. */
 export interface AppState {
@@ -78,8 +78,8 @@ export interface MonthRecord {
    * Session change kinds that outlive a reload (plan 206y step 13), keyed
    * `${date}|${slotId}`: a Swap or Find cover made in the working copy that
    * is not published yet. Optional and omitted when empty, so a record
-   * without changes serialises exactly as before; no schema version bump —
-   * an older reader simply drops it.
+   * without changes serialises exactly as before; schema 3 adds encoded full-transition keys for teams; legacy cell keys
+   * remain readable.
    */
   pendingKinds?: Record<string, 'swap' | 'cover'>;
 }

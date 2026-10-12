@@ -553,3 +553,34 @@ describe('ImportRotaWizard file loading', () => {
     expect(record.months['2026-05']).toBeUndefined();
   });
 });
+
+it('requires explicit single/list review, recomputes identities, and refuses team capacity until staffing is reviewed', async () => {
+  await openWizard();
+  const workbook = new ExcelJS.Workbook();
+  const sheet = workbook.addWorksheet('April');
+  sheet.addRows([['Date', 'Day', 'Junior Ward'], ['1-Apr-26', 'Wednesday', 'Test Alpha / Test Beta']]);
+  const bytes = await workbook.xlsx.writeBuffer();
+  chooseFiles([new File([bytes as ArrayBuffer], 'team.xlsx')]);
+  await screen.findByText('team.xlsx');
+  fireEvent.click(dialogButton('Continue'));
+  const mode = await screen.findByLabelText('Names in Junior Ward');
+  expect(dialogButton('Continue').disabled).toBe(true);
+  fireEvent.change(mode, { target: { value: 'single' } });
+  fireEvent.click(dialogButton('Continue'));
+  expect(await screen.findByDisplayValue('Test Alpha / Test Beta')).toBeTruthy();
+  fireEvent.click(dialogButton('Back'));
+  fireEvent.change(screen.getByLabelText('Names in Junior Ward'), { target: { value: 'list' } });
+  expect(dialogButton('Continue').disabled).toBe(true);
+  fireEvent.change(screen.getByLabelText('Junior Ward: Weekday doctors'), { target: { value: '٢' } });
+  fireEvent.click(dialogButton('Continue'));
+  expect(await screen.findByDisplayValue('Test Alpha')).toBeTruthy();
+  expect(screen.getByDisplayValue('Test Beta')).toBeTruthy();
+  expect(screen.queryByDisplayValue('Test Alpha / Test Beta')).toBeNull();
+  fireEvent.click(dialogButton('Continue'));
+  fireEvent.click(dialogButton('Continue'));
+  fireEvent.click(dialogButton('Confirm import'));
+  await screen.findByText('The import was applied.');
+  const record = useAppStore.getState().state.departments.find(r => r.department.id === useAppStore.getState().state.activeDepartmentId)!;
+  expect(record.months['2026-04']!.draft).toHaveLength(2);
+  expect(record.department.slots.find(s => s.name === 'Junior Ward')!.count).toEqual({ weekday: 2 });
+});

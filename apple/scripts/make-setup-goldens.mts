@@ -86,7 +86,7 @@ type Step =
   | { op: 'resetRulesToPreset' }
   | { op: 'ensureFirstMonth' }
   | { op: 'setFirstMonth'; month: string | null }
-  | { op: 'setOpeningCell'; date: string; slotId: string; doctorId: string }
+  | { op: 'setOpeningCell'; date: string; slotId: string; doctorId: string; replaceDoctorId?: string; mode?: 'add' }
   | { op: 'setOpeningTotal'; doctorId: string; field: OpeningTotalField; raw: string }
   | { op: 'setHolidayWorked'; holidayName: string; doctorId: string; on: boolean }
   | { op: 'skipOpeningBalance' }
@@ -319,6 +319,14 @@ const SCRIPT: Step[] = [
   { op: 'skipOpeningBalance' },
   { op: 'setOpeningCell', date: '2026-03-30', slotId: 'id-27', doctorId: 'id-16' },
   { op: 'completeSetup' },
+  // 215b: counted Slot through the same form mapping, then unrelated legacy edit.
+  { op: 'saveSlot', slotId: null, form: slotForm({ name: 'Team Ward', gradeIds: ['junior'], weekdayCount: '٢', weekendCountDifferent: true, weekendCount: '۳', holidayCountDifferent: false, holidayCount: '1' }) },
+  { op: 'saveSlot', slotId: 'id-32', form: slotForm({ name: 'Team Ward edited', gradeIds: ['junior'] }) },
+  { op: 'saveSlot', slotId: null, form: slotForm({ name: 'No Count', gradeIds: ['junior'], weekdayCount: '0' }) },
+  { op: 'setOpeningCell', date: '2026-03-31', slotId: 'id-32', doctorId: 'id-12', mode: 'add' },
+  { op: 'setOpeningCell', date: '2026-03-31', slotId: 'id-32', doctorId: 'id-13', mode: 'add' },
+  { op: 'setOpeningCell', date: '2026-03-31', slotId: 'id-32', doctorId: 'id-8', replaceDoctorId: 'id-13' },
+  { op: 'setOpeningCell', date: '2026-03-31', slotId: 'id-32', doctorId: '', replaceDoctorId: 'id-8' },
 ];
 
 // ── Running the script through the web's operations ─────────────────────
@@ -444,7 +452,7 @@ async function apply(state: AppState, step: Step): Promise<AppState> {
     case 'ensureFirstMonth': return updateRecord(state, (r) => ops.ensureFirstMonth(r, {}, deps));
     case 'setFirstMonth': return updateRecord(state, (r) => ops.setFirstMonth(r, { month: step.month as MonthKey | null }, deps));
     case 'setOpeningCell':
-      return updateRecord(state, (r) => ops.setOpeningCell(r, { date: step.date as never, slotId: step.slotId, doctorId: step.doctorId }, deps));
+      return updateRecord(state, (r) => ops.setOpeningCell(r, { date: step.date as never, slotId: step.slotId, doctorId: step.doctorId, replaceDoctorId: step.replaceDoctorId, mode: step.mode }, deps));
     case 'setOpeningTotal':
       return updateRecord(state, (r) => ops.setOpeningTotal(r, { doctorId: step.doctorId, field: step.field, raw: step.raw }, deps));
     case 'setHolidayWorked':

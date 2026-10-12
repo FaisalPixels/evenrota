@@ -9,7 +9,7 @@
  * silently overwrite another tab's newer save.
  */
 import { get, update } from 'idb-keyval';
-import type { Department } from '@rota/engine';
+import { staffingCountProblem, type Department } from '@rota/engine';
 import { validDated, validHolidays, validLeaves, validPreferences } from '../lib/validDates';
 import { defaultDepartmentRecordFields, presetLeaveEntitlements } from './factory';
 import { SCHEMA_VERSION } from './types';
@@ -79,7 +79,17 @@ function migrateDepartmentRecord(raw: unknown): DepartmentRecord {
   }
   const name = typeof raw.department.name === 'string' ? raw.department.name : '';
   const presetId = typeof raw.presetId === 'string' ? raw.presetId : 'generic';
-  const department = raw.department as unknown as Department;
+  let department = raw.department as unknown as Department;
+  for (const slot of department.slots) {
+    const problem = staffingCountProblem(slot.count);
+    if (problem) throw new Error(`${slot.name}: ${problem}.`);
+  }
+  if (department.slots.some(slot => slot.count && Object.values(slot.count).every(n => n === 1))) {
+    department = { ...department, slots: department.slots.map(slot => {
+      if (!slot.count || !Object.values(slot.count).every(n => n === 1)) return slot;
+      const normal = { ...slot }; delete normal.count; return normal;
+    }) };
+  }
   return repairOpeningTotals(
     repairPendingKinds(
       repairInputDates({
@@ -182,6 +192,8 @@ export function migrate(raw: unknown): AppState {
   if (!isRecord(raw) || typeof raw.schemaVersion !== 'number' || !Array.isArray(raw.departments)) {
     throw new Error('Not a Rota app-state document.');
   }
+  if (!Number.isSafeInteger(raw.schemaVersion) || raw.schemaVersion < 1) throw new Error('Invalid schema version.');
+  if (raw.schemaVersion > SCHEMA_VERSION) throw new StateVersionError(raw.schemaVersion);
   return {
     schemaVersion: SCHEMA_VERSION,
     departments: raw.departments.map(migrateDepartmentRecord),

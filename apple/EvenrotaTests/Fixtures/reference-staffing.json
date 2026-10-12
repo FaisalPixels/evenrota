@@ -1,0 +1,36 @@
+{
+ "status": "optimal",
+ "stages": [
+  {
+   "stage": "cover",
+   "status": "optimal"
+  },
+  {
+   "stage": "strict",
+   "status": "optimal"
+  },
+  {
+   "stage": "soft",
+   "status": "optimal"
+  }
+ ],
+ "strictCost": 0,
+ "softCost": 0,
+ "calls": [
+  {
+   "date": "2026-04-30",
+   "slotId": "jr",
+   "doctorId": "j1"
+  },
+  {
+   "date": "2026-04-30",
+   "slotId": "jr",
+   "doctorId": "j3"
+  },
+  {
+   "date": "2026-04-30",
+   "slotId": "jr",
+   "doctorId": "j4"
+  }
+ ]
+}

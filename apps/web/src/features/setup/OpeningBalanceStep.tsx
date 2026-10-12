@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import { useNavigate } from 'react-router';
 import type { ISODate, MonthKey } from '@rota/engine';
-import { monthOf, weekdayOf } from '@rota/engine';
+import { monthOf, weekdayOf, callsForSlotDate } from '@rota/engine';
 import { t } from '../../i18n';
 import { Badge, Button, Card, Select, Table } from '../../ui';
 import { latestCalls } from '../../state/selectors';
@@ -16,6 +16,7 @@ import {
   setFirstMonth,
   setHolidayWorked,
   setOpeningCell,
+  openingCellView,
   setOpeningTotal,
   skipOpeningBalance,
 } from './ops';
@@ -73,13 +74,8 @@ export function OpeningBalanceStep() {
   const importedMonth = previousMonth ? record.months[previousMonth] : undefined;
   const importedCalls = importedMonth ? latestCalls(importedMonth) : [];
 
-  /** Existing typed Call for a date+slot, else blank. */
-  function historyCell(date: ISODate, slotId: string): string {
-    return record!.history.find((call) => call.date === date && call.slotId === slotId)?.doctorId ?? '';
-  }
-
-  function setCell(date: ISODate, slotId: string, doctorId: string) {
-    updateRecord((r) => setOpeningCell(r, { date, slotId, doctorId }, webOpDeps));
+  function setCell(date: ISODate, slotId: string, doctorId: string, replaceDoctorId?: string, mode?: 'add') {
+    updateRecord((r) => setOpeningCell(r, { date, slotId, doctorId, replaceDoctorId, mode }, webOpDeps));
   }
 
   /** Upserts this doctor's row from the saved row plus the one edited field. */
@@ -129,9 +125,7 @@ export function OpeningBalanceStep() {
                     <td className="p-2">{weekdayLabel(date)}</td>
                     {dept.slots.map((slot) => (
                       <td key={slot.id} className="p-2">
-                        {importedCalls.find((call) => call.date === date && call.slotId === slot.id)?.doctorId &&
-                          dept.doctors.find((doc) => doc.id === importedCalls.find((call) => call.date === date && call.slotId === slot.id)!.doctorId)
-                            ?.name}
+                        {callsForSlotDate(importedCalls, date, slot.id).map(call => <div key={call.doctorId}>{dept.doctors.find(doc => doc.id === call.doctorId)?.name ?? call.doctorId}</div>)}
                       </td>
                     ))}
                   </tr>
@@ -157,15 +151,16 @@ export function OpeningBalanceStep() {
                   <td className="p-2">{weekdayLabel(date)}</td>
                   {dept.slots.map((slot) => (
                     <td key={slot.id} className="p-2">
-                      <Select
-                        aria-label={`${slot.name} — ${weekdayLabel(date)}`}
-                        value={historyCell(date, slot.id)}
-                        onChange={(e) => setCell(date, slot.id, e.target.value)}
-                        options={[
-                          { value: '', label: t('opening.nobody') },
-                          ...eligible(slot.gradeIds).map((doc) => ({ value: doc.id, label: doc.name })),
-                        ]}
-                      />
+                      {(() => {
+                        const view = openingCellView(record, date, slot.id);
+                        if (view.required <= 1 && view.holders.length <= 1) return <Select aria-label={`${slot.name} — ${weekdayLabel(date)}`} value={view.holders[0]?.doctorId ?? ''} onChange={e => setCell(date, slot.id, e.target.value)} options={[{ value: '', label: t('opening.nobody') }, ...eligible(slot.gradeIds).map(doc => ({ value: doc.id, label: doc.name }))]} />;
+                        return <div className="flex flex-col gap-3">
+                          {view.holders.map(call => <div key={call.doctorId} className="flex flex-col gap-1">
+                            <Select aria-label={`${t('staffing.replace')} ${dept.doctors.find(d => d.id === call.doctorId)?.name ?? call.doctorId}, ${slot.name}, ${weekdayLabel(date)}`} value={call.doctorId} onChange={e => setCell(date, slot.id, e.target.value, call.doctorId)} options={[{ value: '', label: t('staffing.remove') }, ...eligible(slot.gradeIds).filter(doc => doc.id === call.doctorId || view.doctorIds.includes(doc.id)).map(doc => ({ value: doc.id, label: doc.name }))]} />
+                          </div>)}
+                          {view.canAdd ? <Select aria-label={`${t('staffing.add')}, ${slot.name}, ${weekdayLabel(date)}`} value="" onChange={e => { if (e.target.value) setCell(date, slot.id, e.target.value, undefined, 'add'); }} options={[{ value: '', label: t('staffing.add') }, ...view.doctorIds.map(id => ({ value: id, label: dept.doctors.find(d => d.id === id)?.name ?? id }))]} /> : <p className="text-xs text-muted">{t('staffing.capacity')}</p>}
+                        </div>;
+                      })()}
                     </td>
                   ))}
                 </tr>

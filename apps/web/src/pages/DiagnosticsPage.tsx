@@ -91,7 +91,7 @@ export function DiagnosticsPage() {
           {[
             t('diagnostics.result.status', { status: result.status }),
             t('diagnostics.result.calls', { count: result.calls.length }),
-            t('diagnostics.result.empty', { count: result.empty.length }),
+            result.empty.some(e => e.required !== undefined) ? t('staffing.missing', { places: result.empty.reduce((n, e) => n + (e.missing ?? 1), 0), cells: result.empty.length }) : t('diagnostics.result.empty', { count: result.empty.length }),
             t('diagnostics.result.strictCost', { cost: result.strictCost }),
             t('diagnostics.result.time', { seconds: elapsedSeconds }),
           ].join('\n')}
