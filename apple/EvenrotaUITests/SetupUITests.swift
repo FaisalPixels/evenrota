@@ -208,6 +208,7 @@ final class SetupUITests: XCTestCase {
         }
         attachScreen(dark, "setup-import-review-dark-AX5")
         try auditScreen(dark)
+        print("SETUP-PASTE-COMPLETE: dark AX5 review audit returned")
         XCUIDevice.shared.appearance = .light
     }
 
@@ -531,6 +532,7 @@ final class SetupUITests: XCTestCase {
         assertSlotFormClear(dark)
         attachScreen(dark, "setup-slot-form-dark-AX5")
         try auditScreen(dark)
+        print("SETUP-WALK-COMPLETE: dark AX5 Slot form audit returned")
         XCUIDevice.shared.appearance = .light
     }
 
