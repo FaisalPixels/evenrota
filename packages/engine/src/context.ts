@@ -373,6 +373,29 @@ export class MonthContext {
   }
 }
 
+/**
+ * The doctor's session (day-work) hours on this date: the department's OR-day,
+ * OPD and Academic-Day lengths for the sessions the doctor actually has that
+ * day — their own or their attached consultant's OR Day, their own or
+ * inherited OPD parts, and the Academic Day release. An unconfigured session
+ * kind contributes 0 h. Sessions do not accrue on Leave, an approved day off
+ * or a Holiday: hours that were not worked never break weekly hours (ruling
+ * G1). Call hours are separate: `ctx.shift`.
+ */
+export function sessionHoursOf(ctx: MonthContext, doctorId: Id, date: ISODate): number {
+  const doctor = ctx.doctorById.get(doctorId);
+  const config = ctx.dept.sessionHours;
+  if (!doctor || !config) return 0;
+  if (ctx.leaveOn(doctorId, date) || ctx.hasApprovedDayOff(doctorId, date) || ctx.holidayOn(date)) return 0;
+  let hours = 0;
+  if (config.orDay && ctx.orDayOwner(doctor, date)) hours += config.orDay;
+  if (config.opdAm || config.opdPm) {
+    for (const part of ctx.clinicParts(doctor, date)) hours += part === 'am' ? config.opdAm ?? 0 : config.opdPm ?? 0;
+  }
+  if (config.academicDay && ctx.academicSession(date) && ctx.releasedForAcademicDay(doctor)) hours += config.academicDay;
+  return hours;
+}
+
 function hasOr(doctor: Doctor, date: ISODate): boolean {
   const s = doctor.sessions;
   if (!s) return false;

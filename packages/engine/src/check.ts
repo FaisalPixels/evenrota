@@ -3,6 +3,7 @@
  * generation fail or mislead, reported in plain language before any solving.
  */
 import { isISODate, parseTime } from './dates';
+import { contractedFractionProblem, sessionHoursProblem } from './dutyHours';
 import { RULES, ruleSetting } from './rules';
 import { staffingCountProblem } from './staffing';
 import type { Department } from './types';
@@ -19,6 +20,18 @@ export function checkDepartment(dept: Department): string[] {
     if (!gradeIds.has(d.gradeId)) out.push(`${d.name} has an unknown Grade "${d.gradeId}".`);
     if (d.activeFrom && !isISODate(d.activeFrom)) out.push(`${d.name}'s start date "${d.activeFrom}" is not a date.`);
     if (d.activeTo && !isISODate(d.activeTo)) out.push(`${d.name}'s end date "${d.activeTo}" is not a date.`);
+    const fractionProblem = contractedFractionProblem(d.contractedFraction);
+    if (fractionProblem) out.push(`${d.name}'s contracted fraction ${fractionProblem}.`);
+  }
+
+  for (const [label, value] of [
+    ['OR Day', dept.sessionHours?.orDay],
+    ['OPD morning', dept.sessionHours?.opdAm],
+    ['OPD afternoon', dept.sessionHours?.opdPm],
+    ['Academic Day', dept.sessionHours?.academicDay],
+  ] as const) {
+    const problem = sessionHoursProblem(value);
+    if (problem) out.push(`${dept.name}'s ${label} session length ${problem}.`);
   }
 
   const limit = dept.rules.maxContinuousHours.hours;
