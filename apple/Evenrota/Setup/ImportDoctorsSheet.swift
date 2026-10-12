@@ -329,7 +329,7 @@ struct ImportReviewRow: View {
                 SetupPicker(label: String(localized: .importDoctorsLevelOf(row.name)), selection: Binding(
                     get: { row.trainingLevel.map(String.init) ?? "" },
                     set: { update(ImportRowEdit.level(row, Int($0))) }
-                ), options: [("", SetupWords.dash)] + (1...5).map { (String($0), String($0)) }, identifier: "import.row.\(index).level")
+                ), options: [("", SetupWords.dash)] + (1...5).map { (String($0), String($0)) }, identifier: "import.row.\(index).level", usesUIKitLabel: true)
                 SetupFormField(label: String(localized: .importDoctorsPhoneOf(row.name)), text: Binding(
                     get: { row.phone ?? "" },
                     set: { update(ImportRowEdit.phone(row, $0)) }

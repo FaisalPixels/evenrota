@@ -340,6 +340,9 @@ struct SetupPicker: View {
     @Binding var selection: String
     let options: [(value: String, label: String)]
     var identifier: String?
+    /// UIKit-exact wrapping frames for the import review's long caption,
+    /// whose SwiftUI frame is mis-sampled by the iOS 27 contrast audit.
+    var usesUIKitLabel = false
 
     private var selectedLabel: String {
         options.first { $0.value == selection }?.label ?? selection
@@ -347,8 +350,15 @@ struct SetupPicker: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Tokens.Spacing.base) {
-            SetupLabel(Text(verbatim: label))
-                .accessibilityHidden(true)
+            if usesUIKitLabel {
+                PickerValueText(text: label, textStyle: .footnote, colorName: "Text", weight: .medium)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .accessibilityHidden(true)
+            } else {
+                SetupLabel(Text(verbatim: label))
+                    .accessibilityHidden(true)
+            }
             Menu {
                 ForEach(options, id: \.value) { option in
                     Button {
@@ -391,6 +401,9 @@ struct SetupPicker: View {
 /// like SetupLabel: the Menu announces "label, value" (plan 206 round 3).
 private struct PickerValueText: UIViewRepresentable {
     var text: String
+    var textStyle: UIFont.TextStyle = .body
+    var colorName = "AccentStrong"
+    var weight: UIFont.Weight?
 
     func makeUIView(context: Context) -> UILabel {
         let label = UILabel()
@@ -398,9 +411,14 @@ private struct PickerValueText: UIViewRepresentable {
         label.lineBreakMode = .byWordWrapping
         label.textAlignment = .natural
         label.backgroundColor = .clear
-        label.font = .preferredFont(forTextStyle: .body)
+        let font = UIFont.preferredFont(forTextStyle: textStyle)
+        label.font = weight.map {
+            UIFont(descriptor: font.fontDescriptor.addingAttributes([
+                .traits: [UIFontDescriptor.TraitKey.weight: $0]
+            ]), size: 0)
+        } ?? font
         label.adjustsFontForContentSizeCategory = true
-        label.textColor = UIColor(named: "AccentStrong")
+        label.textColor = UIColor(named: colorName)
         return label
     }
 
