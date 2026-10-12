@@ -27,7 +27,7 @@ final class CoreSchemeHandler: NSObject, WKURLSchemeHandler {
     static func mimeType(for name: String) -> String {
         switch (name as NSString).pathExtension.lowercased() {
         case "html": "text/html"
-        case "js": "text/javascript"
+        case "js", "mjs": "text/javascript"
         case "wasm": "application/wasm"
         default: "application/octet-stream"
         }
