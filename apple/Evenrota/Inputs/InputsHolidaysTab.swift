@@ -11,6 +11,7 @@ struct InputsHolidaysTab: View {
     let dept: DepartmentSnapshot
     let model: InputsModel
     let state: Data
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var draft: HolidayDraft?
 
     /// The Holiday form's draft: the original row and its proof when
@@ -88,18 +89,20 @@ struct InputsHolidaysTab: View {
                 InputsBadge(text: Text(.inputsHolidaysEstimated), kind: .strict)
                     .accessibilityHint(Text(.inputsHolidaysEstimatedHint))
             }
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: Tokens.Spacing.base * 2) { rowActions(row) }
-                    .fixedSize(horizontal: true, vertical: true)
-                VStack(alignment: .leading, spacing: Tokens.Spacing.base * 2) { rowActions(row) }
+            // One set of controls keeps its accessibility identity while
+            // Dynamic Type changes the layout; no alternate copy is measured.
+            actionsLayout {
+                rowActions(row)
             }
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: Tokens.Spacing.base * 2) {
-                    dateText(row.from)
-                    Text(verbatim: SetupWords.dash)
-                    dateText(row.to)
-                }
-                .fixedSize(horizontal: true, vertical: true)
+            if let from = InputsWords.shortDate(row.from), let to = InputsWords.shortDate(row.to) {
+                // The entire range, including its separator, scales and wraps
+                // as one body-text run, with unrestricted vertical growth.
+                Text(verbatim: "\(from) \(SetupWords.dash) \(to)")
+                    .font(.body)
+                    .foregroundStyle(Color("Text"))
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("inputs.holidays.dates.\(row.index)")
+            } else {
                 VStack(alignment: .leading, spacing: Tokens.Spacing.base) {
                     dateText(row.from)
                     dateText(row.to)
@@ -109,6 +112,14 @@ struct InputsHolidaysTab: View {
         .padding(.vertical, Tokens.Spacing.base)
         .accessibilityElement(children: .contain)
         .accessibilityLabel(Text(verbatim: "\(row.name), \(row.from) \(SetupWords.dash) \(row.to)\(row.estimated ? ", \(String(localized: .inputsHolidaysEstimated))" : "")"))
+    }
+
+    private var actionsLayout: AnyLayout {
+        if dynamicTypeSize.isAccessibilitySize {
+            AnyLayout(VStackLayout(alignment: .leading, spacing: Tokens.Spacing.base * 2))
+        } else {
+            AnyLayout(HStackLayout(spacing: Tokens.Spacing.base * 2))
+        }
     }
 
     @ViewBuilder private func rowActions(_ row: HolidayRow) -> some View {

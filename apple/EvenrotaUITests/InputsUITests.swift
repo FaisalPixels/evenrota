@@ -168,7 +168,9 @@ final class InputsUITests: XCTestCase {
         pause(app)
         attachScreen(app, "inputs-requests-approved")
         for id in ["leave", "requests", "preferences", "holidays", "deadlines"] {
-            XCTAssertTrue(app.buttons["inputs.tab.\(id)"].exists, "the \(id) navigation action stays in the tree while scrolled")
+            let navigation = app.buttons["inputs.tab.\(id)"]
+            XCTAssertTrue(navigation.exists, "the \(id) navigation action stays in the tree while scrolled")
+            XCTAssertFalse(navigation.label.isEmpty, "the \(id) navigation action retains its VoiceOver name while scrolled")
         }
         let tree = XCTAttachment(string: app.debugDescription)
         tree.name = "inputs-approved-audit-tree"
@@ -213,6 +215,11 @@ final class InputsUITests: XCTestCase {
         attachScreen(app, "inputs-holidays")
         try auditScreen(app)
         try auditEstimatedHoliday(app, screenshot: "inputs-holidays-estimated")
+        let dates = app.staticTexts["inputs.holidays.dates.2"]
+        XCTAssertTrue(dates.waitForExistence(timeout: 5), "the complete Eid date range")
+        let dateRangeLabel = dates.label
+        let normalDateHeight = dates.frame.height
+        XCTAssertGreaterThan(normalDateHeight, 0)
 
         // Deadlines: set both, clear both, save the cap 0.
         goToTab(app, "deadlines")
@@ -257,6 +264,16 @@ final class InputsUITests: XCTestCase {
         XCTAssertTrue(dark.staticTexts["inputs.monthTitle"].waitForExistence(timeout: 10))
         goToTab(dark, "holidays")
         try auditEstimatedHoliday(dark, screenshot: "inputs-holidays-estimated-dark-ax5")
+        let largeDates = dark.staticTexts["inputs.holidays.dates.2"]
+        XCTAssertTrue(largeDates.waitForExistence(timeout: 5), "the same saved range at AX5")
+        XCTAssertEqual(largeDates.label, dateRangeLabel, "both dates and the separator survive AX5")
+        XCTAssertEqual(dark.staticTexts.matching(identifier: "inputs.holidays.dates.2").count, 1,
+                       "one date range is exposed, with no alternate layout copy")
+        XCTAssertGreaterThan(largeDates.frame.height, normalDateHeight * 1.5,
+                             "the date range grows with Dynamic Type, rather than merely passing an audit")
+        XCTAssertLessThanOrEqual(largeDates.frame.width, dark.windows.firstMatch.frame.width - 64,
+                                "AX5 wraps inside the existing card gutters")
+        print("INPUTS-DATE-SCALING normal \(normalDateHeight), AX5 \(largeDates.frame), label \(largeDates.label)")
     }
 
     /// The late-add gate: after the Request Deadline, the passed message and
