@@ -5,7 +5,7 @@ import { datesBetween, weekdayOf } from '../src/dates';
 import { createHighsSolver, type Solver } from '../src/solver';
 import { writeLP } from '../src/lp';
 import { MonthContext } from '../src/context';
-import { fairnessPlan, fairnessRows, measuresOf } from '../src/fairness';
+import { fairnessPlan, fairnessRows, fairnessWeight, measuresOf } from '../src/fairness';
 import { department, juniors, slot } from './helpers';
 import type { Call, Department, GenerateInput } from '../src/types';
 
@@ -253,4 +253,112 @@ it('221a block fairness collapses total alone while a priced night counts every 
   expect(result.fairness.map(row => row.total)).toEqual([1, 1, 1]);
   expect(result.fairness.map(row => row.night)).toEqual([6, 2, 2]);
   expect(result.stages.find(s => s.stage === 'soft')!.objective).toBeCloseTo(42, 6);
+});
+
+
+function priorInput(): GenerateInput {
+  const d = bandDepartment(); d.rules.fairness.carryOver = true;
+  d.slots[0]!.burdenClass = 'hot'; d.lateFinishAfter = '18:00';
+  d.slots.push(slot('day', ['junior'], { burdenClass: 'take', hours: { weekday: { start: '08:00', hours: 12 } } }));
+  return { department: d, month: '2026-04', history: [call('j1', '2026-03-28'), call('j1', '2026-03-30'), call('j1', '2026-03-31'), call('j1', '2026-03-27', 'day')] };
+}
+
+describe('221a carry-over and Opening Balance', () => {
+  it('aggregates every new measure and exact class from prior Calls without scaling counts by FTE', () => {
+    const input = priorInput(); input.department.doctors[0]!.contractedFraction = 0.5;
+    const ctx = new MonthContext(input); const plan = fairnessPlan(ctx);
+    expect(plan.prior.get('j1')).toMatchObject({ total: 4, weekend: 1, holiday: 0, night: 3, lateFinish: 1, home: 3, backup: 3, byBurden: { hot: 3, take: 1 } });
+    const row = fairnessRows(ctx, plan, tenCalls())[0]!;
+    expect(row).toMatchObject({ priorNight: 3, priorLateFinish: 1, priorHome: 3, priorBackup: 3, priorByBurden: { hot: 3, take: 1 } });
+  });
+  it('takes the larger history/Opening Balance value per field through the cut-off, then adds later Calls', () => {
+    const input = priorInput(); input.openingTotalsThrough = '2026-03-30';
+    input.openingTotals = [{ doctorId: 'j1', total: 5, weekend: 3, holiday: 2, night: 5, lateFinish: 0, home: 1, backup: 4, byBurden: { hot: 6, take: 0, unused: 7 } }];
+    const ctx = new MonthContext(input); const plan = fairnessPlan(ctx);
+    expect(plan.prior.get('j1')).toMatchObject({ total: 6, weekend: 3, holiday: 2, night: 6, lateFinish: 1, home: 3, backup: 5, byBurden: { hot: 7, take: 1, unused: 7 } });
+    input.department.rules.fairness.night = 7; input.department.rules.fairness.burdenWeights = { hot: 7 };
+    const rows = fairnessRows(ctx, plan, tenCalls());
+    expect(rows[0]!.targetNight).toBeCloseTo(0.4, 6);
+    expect(rows[0]!.targetByBurden).toEqual({ hot: 0 });
+    expect(rows[1]!.targetByBurden!.hot).toBeCloseTo(6.8, 6);
+    expect(rows[0]!.targetByBurden).not.toHaveProperty('take');
+  });
+  it('uses new priors in priced bands with explicit Strict parity', async () => {
+    const input = priorInput(); input.history = input.history!.filter(c => c.slotId === 'night');
+    input.department.rules.fairness.night = 7;
+    input.department.rules.fairness.burdenWeights = { hot: 7 };
+    input.pinned = tenCalls(); input.regenerateFrom = '2026-05-01';
+    const { result } = await solved(input);
+    expect(result.stages.find(s => s.stage === 'soft')!.objective).toBeCloseTo(126, 6);
+    expect(result.fairness[0]).toMatchObject({ priorNight: 3, priorByBurden: { hot: 3 } });
+    expect(result.fairness.map(row => row.targetNight)).toEqual([2.2, 5.2, 2.6]);
+  });
+  it('keeps new prior fields zero with carry-over off and respects Grade/year boundaries', () => {
+    const input = priorInput(); input.department.rules.fairness.carryOver = false;
+    let ctx = new MonthContext(input);
+    expect(fairnessPlan(ctx).prior.get('j1')).toMatchObject({ night: 0, lateFinish: 0, home: 0, backup: 0, byBurden: {} });
+    input.department.rules.fairness.carryOver = true;
+    input.department.doctors[0]!.gradeId = 'senior'; input.department.slots[0]!.gradeIds = ['senior'];
+    input.department.slots.push(slot('old-grade', ['junior'], { burdenClass: 'hot' }));
+    input.history = [call('j1', '2025-09-30'), call('j1', '2026-03-10'), call('j1', '2026-03-20', 'old-grade'), call('j1', '2026-03-25')];
+    input.openingTotalsThrough = '2026-03-20'; input.openingTotals = [{ doctorId: 'j1', total: 99, weekend: 99, holiday: 99, night: 99, byBurden: { hot: 99 } }];
+    ctx = new MonthContext(input); const plan = fairnessPlan(ctx);
+    expect(plan.gradeSince.get('j1')).toBe('2026-03-21');
+    expect(plan.prior.get('j1')).toMatchObject({ total: 1, night: 1, home: 1, backup: 1, byBurden: { hot: 1 } });
+  });
+  it('Q1 adds no priced holiday-history credit', () => {
+    const input = priorInput(); input.department.rules.fairness.holiday = 7;
+    input.department.holidays = [{ name: 'Holiday A', from: '2026-04-15', to: '2026-04-15' }];
+    const without = fairnessPlan(new MonthContext(input));
+    input.holidayHistory = [{ doctorId: 'j1', holidayName: 'Holiday A', year: 2025 }, { doctorId: 'j1', holidayName: 'Holiday A', year: 2024 }];
+    const withHistory = fairnessPlan(new MonthContext(input));
+    expect(withHistory.prior).toEqual(without.prior);
+    expect(withHistory.share).toEqual(without.share);
+    expect(withHistory.prior.get('j1')!.holiday).toBe(0);
+  });
+  it('tolerates the three-field legacy Opening Balance with identical LPs and legacy result fields', async () => {
+    const d = bandDepartment(); d.rules.fairness.carryOver = true;
+    const input: GenerateInput = { department: d, month: '2026-04', pinned: tenCalls(), regenerateFrom: '2026-05-01', history: [call('j1', '2026-03-30')], openingTotals: [{ doctorId: 'j1', total: 4, weekend: 1, holiday: 0 }] };
+    const old = await solved(input);
+    expect(old.result.fairness[0]).not.toHaveProperty('night');
+    expect(old.result.fairness[0]!.priorTotal).toBe(4);
+    Object.assign(input.openingTotals![0]!, { night: 0, lateFinish: 0, home: 0, backup: 0, byBurden: {} });
+    const extended = await solved(input);
+    expect(extended.lps).toEqual(old.lps);
+    for (const row of extended.result.fairness) for (const key of Object.keys(row)) if (!Object.hasOwn(old.result.fairness[0]!, key)) delete (row as unknown as Record<string, unknown>)[key];
+    expect({ ...extended.result, stages: extended.result.stages.map(({ seconds: _seconds, ...stage }) => stage) }).toEqual({ ...old.result, stages: old.result.stages.map(({ seconds: _seconds, ...stage }) => stage) });
+  });
+});
+
+
+it('221a prices the reconciled extended Opening Balance with Strict parity', async () => {
+  const input = priorInput(); input.openingTotalsThrough = '2026-03-30';
+  input.openingTotals = [{ doctorId: 'j1', total: 5, weekend: 3, holiday: 2, night: 5, lateFinish: 0, home: 1, backup: 4, byBurden: { hot: 6, take: 0 } }];
+  input.department.rules.fairness.night = 7; input.department.rules.fairness.burdenWeights = { hot: 7 };
+  input.pinned = tenCalls(); input.regenerateFrom = '2026-05-01';
+  const { result } = await solved(input);
+  expect(result.stages.find(s => s.stage === 'soft')!.objective).toBeCloseTo(224, 6);
+  expect(result.fairness[0]).toMatchObject({ priorNight: 6, priorByBurden: { hot: 7, take: 1 } });
+});
+
+it('221a an absent threshold prices no late finishes and an empty department stays inert', async () => {
+  const d = bandDepartment(); d.rules.fairness.lateFinish = 7;
+  const { result } = await solved({ department: d, month: '2026-04', pinned: tenCalls(), regenerateFrom: '2026-05-01' });
+  expect(result.fairness.map(row => row.lateFinish)).toEqual([0, 0, 0]);
+  expect(result.stages.find(s => s.stage === 'soft')!.objective).toBe(0);
+  expect(result.warnings.some(w => w.includes('threshold'))).toBe(true);
+  d.doctors = []; d.slots = [];
+  const empty = await solved({ department: d, month: '2026-04' });
+  expect(empty.result.calls).toEqual([]); expect(empty.result.fairness).toEqual([]);
+});
+
+
+it('221a exact burden names never inherit a price from Object.prototype', () => {
+  const d = bandDepartment(); d.slots[0]!.burdenClass = 'constructor'; d.rules.fairness.burdenWeights = {};
+  const ctx = new MonthContext({ department: d, month: '2026-04' });
+  expect(fairnessWeight(ctx, 'burden:constructor')).toBe(0);
+  expect(fairnessWeight(ctx, 'burden:__proto__')).toBe(0);
+  d.rules.fairness.burdenWeights = Object.fromEntries([['constructor', 7], ['__proto__', 11]]);
+  expect(fairnessWeight(ctx, 'burden:constructor')).toBe(7);
+  expect(fairnessWeight(ctx, 'burden:__proto__')).toBe(11);
 });

@@ -4,8 +4,9 @@
  * could have worked, reduced when an Exception lowers their Call limit. With
  * carry-over on, Calls earlier in the Training Year count too.
  *
- * Three measures: total Calls, weekends worked (a Friday–Saturday Weekend
- * Block is one weekend, not two), and Calls on Holidays.
+ * Legacy measures: total Calls, weekend episodes and Holiday Calls. Configured
+ * departments can also account for nights, late finishes, home/backup Calls
+ * and exact burden classes, and choose weekend days or full availability hours.
  *
  * A weekend that crosses a month boundary (Friday 31 July, Saturday 1
  * August) is still one weekend: it counts in the month in which the doctor
@@ -95,9 +96,10 @@ export function fairnessMeasures(ctx: MonthContext): Measure[] {
 
 /** Each exact known class has its own price; absent/zero adds no objective term. */
 export function fairnessWeight(ctx: MonthContext, measure: Measure): number {
-  return measure.startsWith('burden:')
-    ? ctx.dept.rules.fairness.burdenWeights?.[measure.slice(7)] ?? 0
-    : ctx.dept.rules.fairness[measure as StaticMeasure] ?? 0;
+  if (!measure.startsWith('burden:')) return ctx.dept.rules.fairness[measure as StaticMeasure] ?? 0;
+  const weights = ctx.dept.rules.fairness.burdenWeights;
+  const name = measure.slice(7);
+  return weights && Object.hasOwn(weights, name) ? weights[name] ?? 0 : 0;
 }
 
 export function countFor(counts: Counts | undefined, measure: Measure): number {
@@ -185,12 +187,7 @@ export function fairnessPlan(ctx: MonthContext): FairnessPlan {
     prior.set(d.id, p);
     if (!carryOver) continue;
     gradeSince.set(d.id, since);
-    for (const c of counted) {
-      const m = measuresOf(ctx, c);
-      p.total += m.total;
-      p.holiday += m.holiday;
-      p.bySlot[c.slotId] = (p.bySlot[c.slotId] ?? 0) + 1;
-    }
+    for (const c of counted) addCall(ctx, p, c);
     if (ctx.slots.some(s => s.cycle?.fairnessUnit === 'blocks')) p.total = cycleTotalUnits(ctx.slots, counted);
     p.weekend += weekendCount(ctx, counted);
   }
@@ -205,6 +202,10 @@ export function fairnessPlan(ctx: MonthContext): FairnessPlan {
       p.total += Math.max(0, o.total - seen.total);
       p.weekend += Math.max(0, o.weekend - seen.weekend);
       p.holiday += Math.max(0, o.holiday - seen.holiday);
+      for (const m of ['night', 'lateFinish', 'home', 'backup'] as const) p[m] += Math.max(0, (o[m] ?? 0) - seen[m]);
+      for (const [name, total] of Object.entries(o.byBurden ?? {})) {
+        p.byBurden[name] = (p.byBurden[name] ?? 0) + Math.max(0, total - (seen.byBurden[name] ?? 0));
+      }
     }
   }
 
@@ -255,14 +256,11 @@ export function fairnessPlan(ctx: MonthContext): FairnessPlan {
   return { groups, prior, gradeSince, earlierWeekends, earlierBlocks, share, available, exposure };
 }
 
-/** Total, weekend and Holiday counts of these Calls (weekends counted per weekend). */
-function countsOf(ctx: MonthContext, calls: Call[]): Record<Measure, number> {
-  const out: Record<Measure, number> = { total: 0, weekend: weekendCount(ctx, calls), holiday: 0, night: 0, lateFinish: 0, home: 0, backup: 0 };
-  for (const c of calls) {
-    const m = measuresOf(ctx, c);
-    out.total += m.total;
-    out.holiday += m.holiday;
-  }
+/** All per-Call accounting seen through an Opening Balance cut-off; total is not block-converted. */
+function countsOf(ctx: MonthContext, calls: Call[]): Counts {
+  const out = emptyCounts();
+  out.weekend = weekendCount(ctx, calls);
+  for (const c of calls) addCall(ctx, out, c);
   return out;
 }
 
@@ -315,6 +313,7 @@ export function fairnessRows(ctx: MonthContext, plan: FairnessPlan, calls: Call[
   }
   for (const [id, k] of counts) k.weekend = weekendUnit(ctx) === 'episodes' ? newWeekendsOf(plan, id, weekendsOf(ctx, month.filter((c) => c.doctorId === id))).length : weekendCount(ctx, month.filter(c => c.doctorId === id));
   const rows: FairnessRow[] = [];
+  const newMeasures = fairnessMeasures(ctx).filter(m => !['total', 'weekend', 'holiday'].includes(m));
   for (const members of plan.groups.values()) {
     let groupTotal = 0;
     let groupHours = 0;
@@ -351,7 +350,22 @@ export function fairnessRows(ctx: MonthContext, plan: FairnessPlan, calls: Call[
         || has(ctx.dept, ['lateFinishAfter']) || ctx.slots.some(s => has(s, ['burdenClass']))
         || (ctx.input.openingTotals ?? []).some(o => has(o, ['night', 'lateFinish', 'home', 'backup', 'byBurden']));
       if (configured) {
-        Object.assign(row, { night: k.night, lateFinish: k.lateFinish, home: k.home, backup: k.backup, byBurden: k.byBurden, eligibleExposure: plan.exposure.get(d.id) });
+        Object.assign(row, {
+          night: k.night, lateFinish: k.lateFinish, home: k.home, backup: k.backup,
+          byBurden: k.byBurden, eligibleExposure: plan.exposure.get(d.id),
+          priorNight: p.night, priorLateFinish: p.lateFinish, priorHome: p.home, priorBackup: p.backup,
+          priorByBurden: p.byBurden,
+        });
+        const targets: Record<string, number> = Object.create(null) as Record<string, number>;
+        for (const m of newMeasures) {
+          if (fairnessWeight(ctx, m) <= 0) continue;
+          const group = members.reduce((n, member) => n + countFor(plan.prior.get(member.id), m) + countFor(counts.get(member.id), m), 0);
+          // Retain precision so a display band never changes the floor/ceil through rounding.
+          const target = Math.max(0, (plan.share.get(d.id)?.[m] ?? 0) * group - countFor(p, m));
+          if (m.startsWith('burden:')) targets[m.slice(7)] = target;
+          else Object.assign(row, { [`target${m[0]!.toUpperCase()}${m.slice(1)}`]: target });
+        }
+        if (Object.keys(targets).length) row.targetByBurden = targets;
       }
       if (withHours) {
         // No hours are carried into the month, so the target is the doctor's
