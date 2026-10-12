@@ -37,6 +37,7 @@
 import { addDays, datesBetween, type ISODate } from './dates';
 import type { MonthContext } from './context';
 import { fteFactor, sessionHoursBetween } from './dutyHours';
+import { cycleSegmentAt, cycleTotalUnits } from './cycles';
 import type { Call, Doctor, FairnessRow, Id } from './types';
 
 export type Measure = 'total' | 'weekend' | 'holiday';
@@ -61,6 +62,8 @@ export interface FairnessPlan {
    * month was counted then, so this month's count leaves it out.
    */
   earlierWeekends: Map<Id, Set<ISODate>>;
+  /** Block units already counted before this month, including carry-over-off boundaries. */
+  earlierBlocks: Map<Id, Set<string>>;
   /** share[doctorId][measure]: fraction of the group's total that is this doctor's fair share. */
   share: Map<Id, Record<Measure, number>>;
   available: Map<Id, number>;
@@ -111,12 +114,14 @@ export function fairnessPlan(ctx: MonthContext): FairnessPlan {
   const gradeSince = new Map<Id, ISODate>();
   const earlierWeekends = new Map<Id, Set<ISODate>>();
   const countedHistory = new Map<Id, Call[]>();
+  const earlierBlocks = new Map<Id, Set<string>>();
   const inYear = ctx.history.filter((c) => c.date >= yearStart);
   for (const d of ctx.doctors) {
     const own = inYear.filter((c) => c.doctorId === d.id);
     const since = timeInGradeStart(ctx, d, own, yearStart);
     const counted = own.filter((c) => c.date >= since);
     countedHistory.set(d.id, counted);
+    earlierBlocks.set(d.id, new Set(counted.map(c => cycleBlockKey(ctx, c)).filter((key): key is string => key !== undefined)));
     earlierWeekends.set(d.id, weekendsOf(ctx, counted));
     const p: Counts = { total: 0, weekend: 0, holiday: 0, bySlot: {} };
     prior.set(d.id, p);
@@ -128,6 +133,7 @@ export function fairnessPlan(ctx: MonthContext): FairnessPlan {
       p.holiday += m.holiday;
       p.bySlot[c.slotId] = (p.bySlot[c.slotId] ?? 0) + 1;
     }
+    if (ctx.slots.some(s => s.cycle?.fairnessUnit === 'blocks')) p.total = cycleTotalUnits(ctx.slots, counted);
     p.weekend += earlierWeekends.get(d.id)!.size;
   }
   if (carryOver) {
@@ -185,7 +191,7 @@ export function fairnessPlan(ctx: MonthContext): FairnessPlan {
       });
     });
   }
-  return { groups, prior, gradeSince, earlierWeekends, share, available };
+  return { groups, prior, gradeSince, earlierWeekends, earlierBlocks, share, available };
 }
 
 /** Total, weekend and Holiday counts of these Calls (weekends counted per weekend). */
@@ -246,6 +252,9 @@ export function fairnessRows(ctx: MonthContext, plan: FairnessPlan, calls: Call[
     k.bySlot[c.slotId] = (k.bySlot[c.slotId] ?? 0) + 1;
     counts.set(c.doctorId, k);
   }
+  if (ctx.slots.some(s => s.cycle?.fairnessUnit === 'blocks')) {
+    for (const [id, k] of counts) k.total = cycleTotalUnits(ctx.slots, month.filter(c => c.doctorId === id && !plan.earlierBlocks.get(id)?.has(cycleBlockKey(ctx, c) ?? '')));
+  }
   for (const [id, k] of counts) k.weekend = newWeekendsOf(plan, id, weekendsOf(ctx, month.filter((c) => c.doctorId === id))).length;
   const rows: FairnessRow[] = [];
   for (const members of plan.groups.values()) {
@@ -288,6 +297,13 @@ export function fairnessRows(ctx: MonthContext, plan: FairnessPlan, calls: Call[
     }
   }
   return rows;
+}
+
+/** Identity of a total-measure block; no key for ordinary Call units. */
+export function cycleBlockKey(ctx: MonthContext, call: Call): string | undefined {
+  const slot = ctx.slotById.get(call.slotId);
+  if (slot?.cycle?.fairnessUnit !== 'blocks' || !ctx.countsAsCall(slot)) return;
+  return `${slot.id}|${cycleSegmentAt(slot.cycle, call.date).start}`;
 }
 
 function limitFactor(ctx: MonthContext, d: Doctor): number {

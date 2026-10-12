@@ -134,6 +134,19 @@ The existing `Preference` union also accepts `{doctorId, kind: 'want-slot' | 'av
 
 The pure web/core sibling modules `import/rota/personGrid.ts`, `import/rota/codes.ts`, and `features/export/codesModel.ts` retain reviewed code conventions, a per-cell Call-set diff, and person-major export data. They use no DOM, store, clock or generated ids. No built-in token-to-duty mapping, solver setting, staffing count, date-major parser or name-grid renderer changes here. App controls and the coordinated schema bump are 217b.
 
+## Repeating cycles (219a)
+
+A Slot may opt into `cycle: { anchorDate, onDays, offDays, phases?, fairnessUnit? }` alongside the unchanged Night Float option. Choose one: both together are refused. Positive whole on/off days must tile the full period into whole lines; 7/7 has two lines, Q4 is 1/3 with four. This is one Slot's rolling template, not a department-wide multi-Slot pattern.
+
+An **On-segment** is a whole anchored calendar interval of `onDays` days. **Line** is its zero-based position in the repeated template. A doctor's **Start line** (`phases`) is a Hard eligibility pin; unphased doctors can cover any line. Weekday gaps omit Calls without shifting boundaries. A cycle does not restart on the first of a month.
+
+`cycleBlock` (Strict, 300) preserves each doctor's membership throughout an on-segment, including staffing-count teams. `cycleRest` (Strict, 300) gives every segment holder the following `offDays` calendar dates free of every other Call anywhere in the department. A holder is any doctor who worked a running date in that segment, even when leave splits it or history is partial. `cycleRhythm` (Soft, 60) compares holder membership with the same line's preceding repetition. Each added or removed doctor is one unit; a replacement is two units. All three rules support Off, Soft, Strict and Hard. Cover precedes Strict continuity, which precedes Soft rhythm and fairness. Pinned Hard conflicts remain visible rather than silently dropping Pins.
+
+History carries both rest and rhythm across months. With a cycle configured, lookback is at least `max(42, onDays + offDays)`; larger existing duty-rule windows still apply. Missing history remains unknown. Without cycles the original history, costs, model rows and frozen bytes stay unchanged. Cycles inherit ordinary Call/day-work semantics and never bypass enabled run caps or recovery. Setup names conflicting Hard/Strict run and rolling-hour caps; shorten the on-segment or explicitly change the cap's strength/limit.
+
+`fairnessUnit: 'blocks'` counts a doctor once per held on-segment for **total** only, including historical segments. A block already counted in this Training Year is not counted again as it crosses into the month, also when carry-over is off. Expected total demand is scaled to staffed segments. Availability weights still multiply 218a's `fteFactor`; prior counts are never FTE-scaled. Weekend, holiday, `bySlot`, Call limits and duty hours retain their per-Call meanings. Omitted or explicit `'calls'` retains ordinary Call counting. Opening Balance entries remain per-Call numbers and are not reinterpreted as blocks; use entered history for block credit. App configuration and backup/schema changes belong to 219b.
+
+Frozen replay entry points read `uptime` and follow planner ruling L (load at most 20, bounded 60-second polling and a single retry for solver non-optimality). They never rewrite a fixture or alter solver limits.
 
 ## Call types and home factors (220a)
 

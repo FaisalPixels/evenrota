@@ -191,6 +191,13 @@ export function evaluateMonth(ctx: MonthContext, calls: Call[], options: Evaluat
         nightFloatRest(ctx, slot, block, holderOf, all, add);
       }
     }
+    if (slot.cycle) {
+      for (const segment of ctx.cycleSegments(slot)) {
+        const knownDates = segment.dates.filter(date => ctx.inMonth(date) || holderOf(slot, date).length > 0);
+        blockConsistency(ctx, slot, knownDates, 'cycleBlock', holderOf, add);
+      }
+      cycleRules(ctx, slot, all, add);
+    }
     if (slot.weekendBlock) {
       for (const run of ctx.weekendRuns()) {
         blockConsistency(ctx, slot, run.filter((d) => ctx.slotRuns(slot, d)), 'weekendBlock', holderOf, add);
@@ -264,12 +271,40 @@ function blockConsistency(
   const parts = [...byDoctor].map(
     ([id, cs]) => `${ctx.doctorName(id)} ${cs.map((c) => formatShortDate(c.date)).join(', ')}`,
   );
-  const label = ruleId === 'nightFloatBlock' ? 'Night Float Block' : 'Weekend Block';
+  const label = ruleId === 'cycleBlock' ? 'Cycle Block' : ruleId === 'nightFloatBlock' ? 'Night Float Block' : 'Weekend Block';
   const range = `${formatShortDate(dates[0]!)}–${formatShortDate(dates[dates.length - 1]!)}`;
   const holes = dates.filter((d) => ctx.inMonth(d) && holderOf(slot, d).length === 0).map(formatShortDate);
   const partial = dates.filter(d => ctx.inMonth(d) && ctx.staffingCount(slot, d) > 1 && holderOf(slot, d).length > 0 && new Set(holderOf(slot, d).map(c => c.doctorId)).size < ctx.staffingCount(slot, d));
   const gap = (holes.length ? `; nobody on ${holes.join(', ')}` : '') + (partial.length ? `; understaffed on ${partial.map(formatShortDate).join(', ')}` : '');
   add(ruleId, units, `${slot.name} ${label} ${range} is split: ${parts.join('; ') || 'nobody'}${gap}`, involved, undefined);
+}
+
+function cycleRules(ctx: MonthContext, slot: Slot, all: Call[], add: Add): void {
+  const cycle = slot.cycle!;
+  const segments = ctx.cycleSegments(slot);
+  const holders = segments.map(segment => groupBy(all.filter(c => c.slotId === slot.id && segment.dates.includes(c.date)), c => c.doctorId));
+  for (let i = 0; i < segments.length; i++) {
+    const segment = segments[i]!;
+    for (const [doctorId, calls] of holders[i]!) {
+      for (let day = 1; day <= cycle.offDays; day++) {
+        const date = addDays(segment.end, day);
+        if (!ctx.inMonth(date)) continue;
+        const other = all.find(c => c.doctorId === doctorId && c.date === date);
+        if (other) add('cycleRest', 1, `${ctx.doctorName(doctorId)} has ${ctx.slotName(other.slotId)} on ${date}, an off day after ${slot.name} cycle line ${segment.line + 1} (${segment.start} to ${segment.end})`, [calls.at(-1)!, other], doctorId);
+      }
+    }
+    if (!segment.dates.some(date => ctx.inMonth(date))) continue;
+    const previous = segments.findIndex(s => s.line === segment.line && s.repetition === segment.repetition - 1);
+    if (previous < 0) continue;
+    const before = holders[previous]!;
+    if (!segments[previous]!.dates.some(date => ctx.inMonth(date)) && !before.size) continue;
+    for (const id of new Set([...before.keys(), ...holders[i]!.keys()])) {
+      if (before.has(id) === holders[i]!.has(id)) continue;
+      const dates = [...(before.get(id) ?? []), ...(holders[i]!.get(id) ?? [])];
+      const b = add('cycleRhythm', 1, `${ctx.doctorName(id)} changes holders on ${slot.name} cycle line ${segment.line + 1} between ${segments[previous]!.start} to ${segments[previous]!.end} and ${segment.start} to ${segment.end}`, dates, id);
+      if (b) b.dates = unique([...b.dates, segments[previous]!.start, segment.start]);
+    }
+  }
 }
 
 function nightFloatRest(

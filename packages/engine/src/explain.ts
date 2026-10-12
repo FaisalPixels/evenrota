@@ -5,7 +5,7 @@
  * "Naji broke the Call Gap because Masarra was on leave and Fayez was
  * operating".
  */
-import { formatDate, type ISODate } from './dates';
+import { addDays, formatDate, type ISODate } from './dates';
 import type { MonthContext } from './context';
 import { callCosts, runRecoveryCost, pairCosts, pairWindowDays, strengthOf, wantedSlots, preferenceSlotName } from './evaluate';
 import { dutyWindows, windowCosts, RECOVERY_RULES } from './runs';
@@ -64,6 +64,45 @@ export function candidatesFor(
         const s = strengthOf(ctx, c.ruleId);
         if (s === 'hard') blocked = true;
         if (s === 'hard' || s === 'strict') reasons.push(shorten(c.message, doctor));
+      }
+    }
+    // Cycle edges span a complete template, beyond ordinary pair-rule reach.
+    for (const cycleSlot of ctx.slots) {
+      if (!cycleSlot.cycle) continue;
+      const rest = strengthOf(ctx, 'cycleRest');
+      if (rest !== 'strict' && rest !== 'hard') continue;
+      for (const segment of ctx.cycleSegments(cycleSlot)) {
+        const held = own.some(c => c.slotId === cycleSlot.id && segment.dates.includes(c.date));
+        const candidateHolds = candidate.slotId === cycleSlot.id && segment.dates.includes(candidate.date);
+        const offEnd = addDays(segment.end, cycleSlot.cycle.offDays);
+        const inOff = (d: ISODate): boolean => d > segment.end && d <= offEnd;
+        const clash = held && inOff(date) ? candidate : candidateHolds ? own.find(c => inOff(c.date)) : undefined;
+        if (!clash) continue;
+        if (rest === 'hard') blocked = true;
+        reasons.push(`Cycle rest: line ${segment.line + 1} (${segment.start} to ${segment.end}) requires no Call on ${clash.date}`);
+      }
+    }
+    if (slot.cycle) {
+      const segments = ctx.cycleSegments(slot);
+      const segment = segments.find(s => s.dates.includes(date));
+      if (segment) {
+        const membershipReason = (id: 'cycleBlock' | 'cycleRhythm', conflicts: boolean): void => {
+          const strength = strengthOf(ctx, id);
+          if (!conflicts || (strength !== 'strict' && strength !== 'hard')) return;
+          if (strength === 'hard') blocked = true;
+          reasons.push(`${id === 'cycleBlock' ? 'Cycle Block' : 'Cycle rhythm'}: changing holders on line ${segment.line + 1} (${segment.start} to ${segment.end})`);
+        };
+        const adjacent = [segment.dates[segment.dates.indexOf(date) - 1], segment.dates[segment.dates.indexOf(date) + 1]].filter((d): d is ISODate => d !== undefined);
+        membershipReason('cycleBlock', adjacent.some(d => {
+          const holders = [...ctx.recentHistory, ...calls].filter(c => c.slotId === slotId && c.date === d);
+          return holders.length > 0 && !holders.some(c => c.doctorId === doctor.id);
+        }));
+        const held = own.some(c => c.slotId === slotId && segment.dates.includes(c.date));
+        membershipReason('cycleRhythm', !held && segments.some(s => {
+          if (s.line !== segment.line || Math.abs(s.repetition - segment.repetition) !== 1) return false;
+          const holders = [...ctx.recentHistory, ...calls].filter(c => c.slotId === slotId && s.dates.includes(c.date));
+          return holders.length > 0 && !holders.some(c => c.doctorId === doctor.id);
+        }));
       }
     }
     const windows = dutyWindows(ctx);

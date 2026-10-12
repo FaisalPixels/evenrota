@@ -19,6 +19,7 @@ import {
   type ISODate,
 } from './dates';
 import { ruleSetting } from './rules';
+import { cycleGrid, cyclePhaseAllows, cycleSegmentAt, type CycleSegment } from './cycles';
 import { slotStaffingCount } from './staffing';
 import type {
   Call,
@@ -111,6 +112,7 @@ export class MonthContext {
     const restHours = Math.max(nights.strength === 'off' ? 0 : finite(nights.restHoursAfter), quick.strength === 'off' ? 0 : finite(quick.hours));
     const lookback = Math.ceil(Math.max(
       HISTORY_LOOKBACK_DAYS,
+      ...this.slots.map(s => s.cycle ? finite(s.cycle.onDays) + finite(s.cycle.offDays) : 0),
       nights.strength === 'off' ? 0 : finite(nights.max) + 1,
       long.strength === 'off' ? 0 : finite(long.max) + 1,
       days.strength === 'off' ? 0 : finite(days.max) + 1,
@@ -217,6 +219,15 @@ export class MonthContext {
     return blocks.filter((b) => b.some((d) => this.inMonth(d)));
   }
 
+  /** Whole calendar segments, including the previous repetition for history edges.
+   * Non-running dates contribute no variables, but never move a segment boundary. */
+  cycleSegments(slot: Slot): CycleSegment[] {
+    if (!slot.cycle) return [];
+    const length = slot.cycle.onDays + slot.cycle.offDays;
+    return cycleGrid(slot.cycle, addDays(this.firstDate, -length), this.lastDate)
+      .map(segment => ({ ...segment, dates: segment.dates.filter(date => this.slotRuns(slot, date)) }));
+  }
+
   // ── People ─────────────────────────────────────────────────────────────────
 
   doctorName(id: Id): string {
@@ -256,6 +267,10 @@ export class MonthContext {
   /** Everything that makes a Call impossible, regardless of the rest of the Rota. */
   hardReasons(doctor: Doctor, date: ISODate, slot: Slot): HardReason[] {
     const out: HardReason[] = [];
+    if (!cyclePhaseAllows(slot, doctor.id, date)) {
+      const segment = cycleSegmentAt(slot.cycle!, date);
+      out.push({ ruleId: 'excludedSlot', message: `their cycle start line excludes line ${segment.line + 1} (${segment.start} to ${segment.end}) of ${slot.name}` });
+    }
     if (!this.slotRuns(slot, date)) {
       out.push({ ruleId: 'slotNotRunning', message: `${slot.name} does not run on ${formatDate(date)}` });
     }
