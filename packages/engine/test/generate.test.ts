@@ -367,3 +367,28 @@ describe('216a cap priority and longest-shift generation', () => {
     const empty=r.empty.find(e=>e.slotId==='long'&&e.date==='2026-04-01')!;expect(empty.candidates.map(c=>c.status)).toEqual(['busy','blocked']);expect(empty.candidates.find(c=>c.status==='blocked')!.reasons.join()).toContain('maximum shift length');expect(empty.message).toContain('maximum shift length');
   });
 });
+
+describe('222a run-end recovery generation and explanations', () => {
+  it('moves a fifth long shift after a gap, or leaves it empty with named recovery reasons', async () => {
+    const d = department({ doctors: juniors(2, { activeTo: '2026-04-06' }), slots: [slot('long', ['junior'], { weekdays: [1,2,3,4,5,6], hours: { weekday: { start: '07:00', hours: 11 } } })] });
+    for (const rule of Object.values(d.rules)) if ('strength' in rule) rule.strength = 'off';
+    d.rules.maxConsecutiveLongShifts = { strength: 'hard', weight: 300, max: 4, longShiftHours: 10, restHoursAfter: 48 };
+    const fixed: Call[] = [1,2,3,4].map(n => ({ date: `2026-04-0${n}`, slotId: 'long', doctorId: 'j1' }));
+    const moved = await run({ department: d, pinned: fixed, regenerateFrom: '2026-04-06' });
+    expect(moved.calls.find(c => c.date === '2026-04-06')!.doctorId).toBe('j2');
+    expect(moved.strictCost).toBe(0);
+    expect(moved.stages.find(s => s.stage === 'strict')!.objective).toBe(0);
+    d.doctors = [d.doctors[0]!];
+    const short = await run({ department: d, pinned: fixed, regenerateFrom: '2026-04-06' });
+    const missing = short.empty.find(e => e.date === '2026-04-06')!;
+    expect(missing.candidates.some(c => c.reasons.some(r => r.includes('last long shift')))).toBe(true);
+    expect(missing.candidates.map(c => c.reasons.join()).join()).toContain('last long shift');
+    const impossible = await whatWouldItTake({ department: d, month, pinned: fixed }, short.calls, '2026-04-06', 'long');
+    expect(impossible.possible).toBe(false);
+    expect(impossible.message).toContain('Hard');
+    d.rules.maxConsecutiveLongShifts.strength = 'strict';
+    const possible = await whatWouldItTake({ department: d, month, pinned: fixed }, short.calls, '2026-04-06', 'long');
+    expect(possible.possible).toBe(true);
+    expect(possible.addedBreaks.some(b => b.ruleId === 'maxConsecutiveLongShifts' && b.message.includes('last long shift'))).toBe(true);
+  });
+});

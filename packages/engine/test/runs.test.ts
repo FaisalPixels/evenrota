@@ -103,3 +103,68 @@ it('enabled long windows retain older supplied history beyond the default 42-day
   const ctx=new MonthContext({department:d,month,history});expect(ctx.recentHistory).toEqual(history);
   const r=await generate({department:d,month,history,regenerateFrom:'2026-03-31'});parity(r);expect(r.strictCost).toBe(3000);
 });
+
+// 222a recovery is owed at each run end, across Slots and supplied history.
+describe('222a long-shift and working-day recovery', () => {
+  function recoveryDept(id: 'maxConsecutiveLongShifts' | 'maxConsecutiveDays', strength: 'strict' | 'soft' | 'hard' | 'off' = 'strict') {
+    const d = dept();
+    d.slots = [slot('long', ['junior'], { hours: { weekday: { start: '07:00', hours: 11 } } }), slot('short', ['junior'], { hours: { weekday: { start: '17:00', hours: 10 } } })];
+    Object.assign(d.rules[id], { strength, restHoursAfter: 48 });
+    return d;
+  }
+  it.each(['maxConsecutiveLongShifts', 'maxConsecutiveDays'] as const)('%s charges 47 h but passes 48 h and 49 h after the last shift', async id => {
+    const d = recoveryDept(id);
+    const length = id === 'maxConsecutiveLongShifts' ? 4 : 7;
+    const run = Array.from({ length }, (_, i) => c(i + 1, 'long'));
+    const after = c(length + 2, 'short');
+    const bad = breaks(d, [...run, after], id);
+    expect(bad).toHaveLength(1);
+    expect(bad[0]!.message).toContain(id === 'maxConsecutiveDays' ? 'last working day' : 'last long shift');
+    expect(bad[0]!.message).toContain('47 h');
+    const pinned = await generate({ department: d, month, pinned: [...run, after], regenerateFrom: date(31) });
+    parity(pinned); expect(pinned.strictCost).toBe(300);
+    for (const hour of ['18:00', '19:00']) {
+      d.slots[1]!.hours.weekday.start = hour;
+      expect(breaks(d, [...run, after], id)).toEqual([]);
+      const r = await generate({ department: d, month, pinned: [...run, after], regenerateFrom: date(31) });
+      parity(r); expect(r.strictCost).toBe(0);
+    }
+  });
+  it('a next-date 11 h shift continues a long run; exactly 10 h does not', async () => {
+    const d = recoveryDept('maxConsecutiveLongShifts');
+    d.slots[1]!.hours.weekday.start = '07:00';
+    const continuing = [c(1, 'long'), c(2, 'long'), c(3, 'long')];
+    expect(breaks(d, continuing, 'maxConsecutiveLongShifts')).toEqual([]);
+    const short = [c(1, 'long'), c(2, 'short'), c(3, 'long')];
+    expect(breaks(d, short, 'maxConsecutiveLongShifts')).toHaveLength(2);
+    const r = await generate({ department: d, month, pinned: short, regenerateFrom: date(31) });
+    parity(r); expect(r.strictCost).toBe(600);
+  });
+  it('working days continue across two Slots, but a weekdays gap starts recovery', async () => {
+    const d = recoveryDept('maxConsecutiveDays');
+    d.slots[0]!.weekdays = [0, 1, 2, 3, 4, 5]; // Saturday 7 March interrupts the run.
+    const run = [1,2,3,4,5,6].map(n => c(n, n % 2 ? 'long' : 'short'));
+    expect(breaks(d, run, 'maxConsecutiveDays')).toEqual([]);
+    const after = c(8, 'long');
+    expect(breaks(d, [...run, after], 'maxConsecutiveDays')).toHaveLength(1);
+    const r = await generate({ department: d, month, pinned: [...run, after], regenerateFrom: date(31) });
+    parity(r); expect(r.strictCost).toBe(300);
+  });
+  it.each(['maxConsecutiveLongShifts', 'maxConsecutiveDays'] as const)('%s folds history continuation and run ends into fixed constants', async id => {
+    const d = recoveryDept(id);
+    const history = ['2026-02-26', '2026-02-27', '2026-02-28'].map(date => ({ date, slotId: 'long', doctorId: 'j1' }));
+    const ongoing = await generate({ department: d, month, history, pinned: [c(1, 'long')], regenerateFrom: date(31) });
+    parity(ongoing); expect(ongoing.strictCost).toBe(0);
+    const ended = await generate({ department: d, month, history, pinned: [c(2, 'short')], regenerateFrom: date(31) });
+    parity(ended); expect(ended.strictCost).toBe(300);
+    expect(ended.breaks.find(b => b.ruleId === id)!.dates).toContain('2026-02-28');
+  });
+  it.each(['strict', 'soft', 'hard'] as const)('prices recovery as %s with model/validator parity, including pinned hard breaks', async strength => {
+    const d = recoveryDept('maxConsecutiveLongShifts', strength);
+    const r = await generate({ department: d, month, pinned: [c(1, 'long'), c(3, 'short')], regenerateFrom: date(31) });
+    parity(r);
+    expect(r.breaks.filter(b => b.ruleId === 'maxConsecutiveLongShifts')).toHaveLength(1);
+    expect(r.breaks.find(b => b.ruleId === 'maxConsecutiveLongShifts')!.strength).toBe(strength);
+    expect(r.strictCost).toBe(strength === 'strict' ? 300 : 0);
+  });
+});

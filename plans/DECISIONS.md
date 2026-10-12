@@ -591,3 +591,12 @@ Entries 22–26 are the owner questions of brief §3.3, asked together on 2026-1
 - **Requested ruling:** authorize that acceptance correction, or prescribe a different meaning for one mode. This is a genuine semantic acceptance conflict outside ruling H, not a mechanical snapshot STOP. Keep existing Hard/Strict/Soft semantics and the occupied-date union. The report records the completed engine/UI work and all counts but cannot honestly claim P23 COMPLETE.
 
 **Resolved (planner, 2026-10-12).** The builder is right: `each-7` implies `average-28`. Four disjoint 7-date windows inside any 28 dates each need a free date, so at most 24 dates are occupied. The "25 worked dates passes each-7" case is struck from the plan. The required distinction is the valid direction alone, already tested: a rota with 7 consecutive worked days inside 24-in-28 breaks `each-7` but not `average-28`. 216a is accepted as COMPLETE.
+
+
+## 59. Plan 222a candidate-recovery explanation scope (round-2 builder STOP)
+
+- **Date:** 2026-10-12. R1/R2 resolved the original citation/contention blockers; all three original frozen variants passed sequentially before engine edits. Steps 1–3 are committed, Step 4 is WIP.
+- **Conflict:** plan 222 marks `explain.ts` verify-only and requires new recovery candidate reasons with zero edits. Its actual candidate loop invokes only `nightRecoveryCost`, a single night-cost result, so generalized long/day model and validation do not reach that surface.
+- **Invented counterexample:** one Doctor, 07:00 + 11 h Monday–Saturday Slot, Hard long-run max 4 / threshold 10 / rest 48; fixed Calls 1–4 April 2026; next Call 6 April after Sunday's gap has 37 h rest. The model leaves it empty, and hypothetical validation reports Hard long-run recovery; slotCandidates instead reports free with zero reasons. The new acceptance test fails on that named explanation, while 12 focused recovery tests pass.
+- **Requested ruling:** allow only `explain.ts`'s candidate pair loop to enumerate shared recovery classes through `runRecoveryCost`, retaining strength filtering and night ordering; test that a Hard class cannot be masked by another Soft/Strict class. No rule/schema/UI/weight or solver-limit change. This is a scope request, not an approved change.
+- **State:** STOPPED; final post-recovery frozen proofs, mutations and full gates remain open in `plans/reports/222a.md`. No frozen expected value or verify-only source changed.

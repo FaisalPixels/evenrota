@@ -90,3 +90,17 @@ export function windowCosts(ctx: MonthContext, own: Call[], windows = dutyWindow
   }
   return out;
 }
+
+/** Ruling E's class membership, used for both potential and selected continuations. */
+export const RECOVERY_RULES = ['maxConsecutiveNights', 'maxConsecutiveLongShifts', 'maxConsecutiveDays'] as const;
+export type RecoveryRuleId = typeof RECOVERY_RULES[number];
+export function recoveryMember(ctx: MonthContext, call: Call, id: RecoveryRuleId): boolean {
+  const slot = ctx.slotById.get(call.slotId);
+  if (!slot) return false;
+  if (id === 'maxConsecutiveNights') return ctx.isOvernight(slot, call.date);
+  if (id === 'maxConsecutiveLongShifts') return ctx.isLongShift(slot, call.date, ruleSetting(ctx.dept.rules, id).longShiftHours);
+  return true;
+}
+export function runContinues(ctx: MonthContext, a: Call, own: Call[], id: RecoveryRuleId): boolean {
+  return own.some(c => c.doctorId === a.doctorId && c.date === addDays(a.date, 1) && recoveryMember(ctx, c, id));
+}
