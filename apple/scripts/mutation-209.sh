@@ -5,13 +5,17 @@ set -eu
 cd "$(dirname "$0")/../.."
 LOCK="/Users/faisal/Rota app/.claude/worktrees/.simulator.lock"
 
-echo "=== mutation 1: drop status from the request JSON Swift sends dayOffUnfillable ==="
+echo "=== mutation 1: drop date from the request JSON Swift sends dayOffUnfillable ==="
 python3 - <<'EOF'
 import pathlib
 p = pathlib.Path("apple/Evenrota/Inputs/InputsCore.swift")
 t = p.read_text()
 old = '("state", .raw(state)), ("departmentId", .string(dept)), ("month", .string(month)), ("request", request.json),'
-new = '("state", .raw(state)), ("departmentId", .string(dept)), ("month", .string(month)), ("request", .object([("id", .string(request.id)), ("doctorId", .string(request.doctorId)), ("date", .string(request.date)), ("createdAt", .string(request.createdAt))])),'
+# NOTE: dropping `status` proves nothing — buildDayOffValidateInputs matches
+# on doctorId+date and force-sets approved, never reading status. Dropping
+# `date` is the load-bearing probe: nothing matches, proposed equals
+# baseline, and the step-33 unfillable golden fails.
+new = '("state", .raw(state)), ("departmentId", .string(dept)), ("month", .string(month)), ("request", .object([("id", .string(request.id)), ("doctorId", .string(request.doctorId)), ("status", .string(request.status)), ("createdAt", .string(request.createdAt))])),'
 assert old in t
 p.write_text(t.replace(old, new))
 EOF
