@@ -335,7 +335,7 @@ async function run(kind: SetupKind, p: Record<string, unknown>, deps: Deps): Pro
       return createsPostCallDay({ start, hours });
     }
     case 'rulesCatalog':
-      // The seventeen configurable rules (RULES minus the structural rows):
+      // The configurable rules (RULES minus the structural rows):
       // fairness and maxContinuousHours keep their words in the String Catalog.
       return Object.values(RULES)
         .filter((rule) => !rule.structural)
