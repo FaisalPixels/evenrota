@@ -29,7 +29,7 @@ final class InputsCoreTests: XCTestCase {
         }
         func dates(_ name: String) throws -> (from: String, to: String, estimated: Bool) {
             let holiday = try row(name)["holiday"] as! [String: Any]
-            return (holiday["from"] as! String, holiday["to"] as! String, row(name)["estimated"] as! Bool)
+            return try (holiday["from"] as! String, holiday["to"] as! String, row(name)["estimated"] as! Bool)
         }
         let fitr = try dates("Eid al-Fitr")
         XCTAssertEqual(fitr.from, "2026-03-20")
