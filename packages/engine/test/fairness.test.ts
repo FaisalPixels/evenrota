@@ -5,6 +5,8 @@
  * Calls entered for the last days before the first month.
  */
 import { describe, expect, it } from 'vitest';
+import { MonthContext } from '../src/context';
+import { fairnessPlan } from '../src/fairness';
 import { addDays, datesBetween, weekdayOf } from '../src/dates';
 import { generate } from '../src/generate';
 import { validateRota } from '../src/validate';
@@ -184,5 +186,123 @@ describe('the Opening Balance totals and the last days before the first month (f
     const { dept, history, openingTotals, openingTotalsThrough } = opening();
     const r = validateRota({ department: dept, month: '2026-10', history, openingTotals, openingTotalsThrough, calls: [] });
     expect(row(r.fairness, 'j1').priorTotal).toBe(0);
+  });
+});
+
+describe('FTE-aware fair shares (218a)', () => {
+  const thursdays = ['2026-04-02', '2026-04-09', '2026-04-16', '2026-04-23', '2026-04-30'];
+  /** Three juniors, two Thursday Slots: ten first-choice places, all comparable. */
+  function fteDept(parts: { fte?: Record<string, number>; weekend?: boolean } = {}) {
+    const dept = department({
+      doctors: [doctor('f1', 'junior'), doctor('f2', 'junior'), doctor('f3', 'junior', { contractedFraction: parts.fte?.f3 })],
+      slots: [
+        slot('na', ['junior'], { weekdays: [4] }),
+        slot('nb', ['junior'], { weekdays: parts.weekend ? [5] : [4] }),
+      ],
+    });
+    for (const [id, fte] of Object.entries(parts.fte ?? {})) dept.doctors.find((d) => d.id === id)!.contractedFraction = fte;
+    return dept;
+  }
+  const tenCalls = (): Call[] => {
+    const out: Call[] = [];
+    for (const d of thursdays) {
+      out.push(call('f1', d, 'na'), call('f2', d, 'nb'));
+    }
+    return out;
+  };
+
+  it('gives 1.0/1.0/0.5 weights 4/4/2 of ten comparable nights', () => {
+    const dept = fteDept({ fte: { f3: 0.5, f1: 1 } });
+    const r = validateRota({ department: dept, month: '2026-04', calls: tenCalls() });
+    expect(row(r.fairness, 'f1').targetTotal).toBe(4);
+    expect(row(r.fairness, 'f2').targetTotal).toBe(4);
+    expect(row(r.fairness, 'f3').targetTotal).toBe(2);
+    // Explicit 1 takes the identical path: shares and every count are unchanged.
+    const unset = structuredClone(dept);
+    unset.doctors.find((d) => d.id === 'f1')!.contractedFraction = undefined;
+    expect(JSON.stringify(validateRota({ department: unset, month: '2026-04', calls: tenCalls() }).fairness)).toBe(
+      JSON.stringify(r.fairness),
+    );
+  });
+
+  it('scales weekend and holiday shares the same way, and composes with a halved limit', () => {
+    const dept = fteDept({ fte: { f3: 0.5 }, weekend: true });
+    dept.holidays = [{ name: 'Invented day', from: '2026-04-10', to: '2026-04-10' }]; // a Friday the weekend Slot runs
+    const ctx = new MonthContext({ department: dept, month: '2026-04' });
+    const plan = fairnessPlan(ctx);
+    expect(plan.share.get('f1')!.total).toBeCloseTo(0.4, 9);
+    expect(plan.share.get('f3')!.total).toBeCloseTo(0.2, 9);
+    expect(plan.share.get('f1')!.weekend).toBeCloseTo(0.4, 9);
+    expect(plan.share.get('f3')!.weekend).toBeCloseTo(0.2, 9);
+    expect(plan.share.get('f1')!.holiday).toBeCloseTo(0.4, 9);
+    expect(plan.share.get('f3')!.holiday).toBeCloseTo(0.2, 9);
+
+    const limited = fteDept({ fte: { f3: 0.5 } });
+    limited.doctors.find((d) => d.id === 'f3')!.exception = { maxCallsPerMonth: 3 };
+    limited.rules.maxCallsPerMonth = { ...limited.rules.maxCallsPerMonth, default: 6 };
+    const plan2 = fairnessPlan(new MonthContext({ department: limited, month: '2026-04' }));
+    expect(plan2.share.get('f3')!.total).toBeCloseTo(0.5 * 0.5 / (1 + 1 + 0.25), 9); // limitFactor × fteFactor
+  });
+
+  it('keeps carry-over, Opening Balance and earlier weekends unscaled by FTE', () => {
+    const dept = fteDept({ fte: { f3: 0.5 } });
+    dept.rules.fairness.carryOver = true;
+    const history = [call('f3', '2026-03-05', 'na'), call('f3', '2026-03-12', 'na'), call('f2', '2026-03-05', 'nb')];
+    const r = validateRota({
+      department: dept,
+      month: '2026-04',
+      history,
+      openingTotals: [{ doctorId: 'f3', total: 4, weekend: 1, holiday: 0 }],
+      openingTotalsThrough: '2026-03-31',
+      calls: tenCalls(),
+    });
+    // One seen history Call plus 3 from the Opening Balance: the larger of the two, never their sum, never halved.
+    expect(row(r.fairness, 'f3').priorTotal).toBe(4);
+    expect(row(r.fairness, 'f3').priorWeekend).toBe(1);
+    expect(row(r.fairness, 'f3').priorHoliday).toBe(0);
+    // Counts are demand: identical with and without FTE on the same Calls.
+    const unset = structuredClone(dept);
+    unset.doctors.find((d) => d.id === 'f3')!.contractedFraction = undefined;
+    const bare = validateRota({
+      department: unset, month: '2026-04', history,
+      openingTotals: [{ doctorId: 'f3', total: 4, weekend: 1, holiday: 0 }],
+      openingTotalsThrough: '2026-03-31', calls: tenCalls(),
+    });
+    expect(row(bare.fairness, 'f3').total).toBe(row(r.fairness, 'f3').total);
+    expect(row(bare.fairness, 'f3').priorTotal).toBe(4);
+    expect(row(bare.fairness, 'f3').targetTotal).not.toBe(row(r.fairness, 'f3').targetTotal);
+  });
+
+  it('keeps a fraction stable across departments with different full-time hours', () => {
+    const shareOfHalfTimer = (orDay: number) => {
+      const dept = department({
+        doctors: [doctor('f1', 'junior'), doctor('f2', 'junior'), doctor('f3', 'junior', { contractedFraction: 0.5 })],
+        slots: [slot('jr', ['junior'])],
+      });
+      dept.sessionHours = { orDay };
+      return fairnessPlan(new MonthContext({ department: dept, month: '2026-04' })).share.get('f3')!.total;
+    };
+    expect(shareOfHalfTimer(8)).toBeCloseTo(shareOfHalfTimer(12), 9);
+    expect(shareOfHalfTimer(8)).toBeCloseTo(0.2, 9);
+  });
+
+  it('adds hours and targetHours to fairness rows only once sessions are configured', () => {
+    const dept = fteDept({ fte: { f3: 0.5 } });
+    dept.sessionHours = { orDay: 8 };
+    dept.doctors.find((d) => d.id === 'f1')!.sessions = { orWeekdays: [4] };
+    const calls = tenCalls();
+    calls[9] = call('f3', '2026-04-30', 'na'); // f3 takes one Thursday Call
+    const r = validateRota({ department: dept, month: '2026-04', calls });
+    const f1 = row(r.fairness, 'f1');
+    const f2 = row(r.fairness, 'f2');
+    const f3 = row(r.fairness, 'f3');
+    expect(f1.hours).toBe(5 * 8 + 5 * 24); // every OR Thursday attended, five 24 h Calls
+    expect(f2.hours).toBe(4 * 24); // f2's last Call was handed to f3
+    expect(f3.hours).toBe(1 * 24); // no OR days; one 24 h Call
+    expect(f1.targetHours).toBe(112); // share 0.4 × (160 + 96 + 24) h, one decimal
+    expect(r.fairness.every((x) => typeof x.targetHours === 'number')).toBe(true);
+
+    const legacy = validateRota({ department: fteDept(), month: '2026-04', calls: tenCalls() });
+    expect(legacy.fairness.every((x) => !('hours' in x) && !('targetHours' in x))).toBe(true);
   });
 });

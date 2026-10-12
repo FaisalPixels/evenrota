@@ -8,6 +8,7 @@ import { validateRota } from '../src/validate';
 import type { Solver } from '../src/solver';
 import type { Call, Department, GenerateInput, GenerateResult } from '../src/types';
 import { dmcGeneralSurgery } from './fixtures/dmc-gs';
+import { datesBetween, weekdayOf } from '../src/dates';
 import { department, doctor, juniors, seniors, slot } from './helpers';
 
 const month = '2026-04';
@@ -389,4 +390,86 @@ describe('217a optional code default bytes', () => {
     };
     expect(await capture('و۱')).toEqual(await capture());
   });
+});
+
+describe('218a duty hours flow through the optimiser', () => {
+  const parity = async (d: Department, leaves: GenerateInput['leaves']) => {
+    const full: GenerateInput = { department: d, month, leaves };
+    const r = await generate(full);
+    expect(r.warnings.filter((w) => w.startsWith('Internal check failed'))).toEqual([]);
+    const again = validateRota({ ...full, calls: r.calls });
+    expect(again.strictCost).toBeCloseTo(r.strictCost, 6);
+    expect(again.softCost).toBeCloseTo(r.softCost, 6);
+    return r;
+  };
+  const duty = (parts: { rolling?: boolean } = {}) => {
+    const d = department({
+      doctors: juniors(3, { sessions: { orWeekdays: [0, 1, 2, 3, 4] } }),
+      slots: [slot('jr', ['junior'], ...(parts.rolling ? [] : [{ hours: { weekday: { start: '08:00', hours: 12 } } }]))],
+    });
+    d.sessionHours = { orDay: 8 }; // five OR days: 40 h of sessions in every 7-day window
+    return d;
+  };
+
+  it('weeklyHours prices Call plus session hours in the Soft stage with validator parity', async () => {
+    const d = duty();
+    d.rules.weeklyHours = { strength: 'soft', weight: 5, maxAverage: 40, windowDays: 7 };
+    const bare = structuredClone(d);
+    delete bare.sessionHours;
+    const callOnly = await parity(bare, undefined); // 3 Calls a window at most (Call Gap 3): 36 h ≤ 40 h
+    expect(callOnly.breaks.filter((b) => b.ruleId === 'weeklyHours')).toEqual([]);
+    const r = await parity(d, undefined); // sessions add 40 h: any Call breaks the window
+    expect(r.breaks.some((b) => b.ruleId === 'weeklyHours')).toBe(true);
+    expect(r.softCost).toBeGreaterThan(callOnly.softCost);
+  }, T);
+
+  it('weeklyHours Strict parity survives session hours', async () => {
+    const d = department({
+      doctors: juniors(2, { sessions: { orWeekdays: [0, 1, 2, 3, 4] } }),
+      slots: [slot('jr', ['junior'], { hours: { weekday: { start: '08:00', hours: 12 } } })],
+    });
+    d.rules.weeklyHours = { strength: 'strict', weight: 200, maxAverage: 13, windowDays: 7 };
+    d.sessionHours = { orDay: 8 };
+    const full: GenerateInput = { department: d, month };
+    const r = await generate(full);
+    expect(r.warnings.filter((w) => w.startsWith('Internal check failed'))).toEqual([]);
+    expect(r.breaks.some((b) => b.ruleId === 'weeklyHours' && b.strength === 'strict')).toBe(true);
+  }, T);
+
+  it('rollingHours prices Call plus session hours in the Strict stage with validator parity', async () => {
+    const d = duty({ rolling: true }); // 24 h Calls
+    d.rules.rollingHours = { strength: 'strict', weight: 300, max: 72, windowHours: 168 };
+    const bare = structuredClone(d);
+    delete bare.sessionHours;
+    const callOnly = await parity(bare, undefined); // ≤ 3 Calls a window (Call Gap 3): 72 h ≤ 72 h
+    expect(callOnly.breaks.filter((b) => b.ruleId === 'rollingHours')).toEqual([]);
+    const r = await parity(d, undefined); // sessions leave room for at most one 24 h Call per window
+    expect(r.calls).toHaveLength(30);
+    expect(r.breaks.some((b) => b.ruleId === 'rollingHours')).toBe(true);
+    expect(r.strictCost).toBeGreaterThan(callOnly.strictCost);
+  }, T);
+
+  it('session-only overload is charged exactly when the doctor holds a Call, keeping parity', async () => {
+    const d = duty();
+    d.rules.weeklyHours = { strength: 'soft', weight: 5, maxAverage: 2, windowDays: 7 };
+    const r = await parity(d, undefined);
+    const byDoctor = new Set(r.breaks.filter((b) => b.ruleId === 'weeklyHours').map((b) => b.doctorId));
+    expect(byDoctor).toEqual(new Set(['j1', 'j2', 'j3']));
+    const bare = structuredClone(d);
+    delete bare.sessionHours;
+    const withoutSessions = await parity(bare, undefined); // Call-only: 12 h > 2 h, but once per window
+    expect(r.softCost).toBeGreaterThan(withoutSessions.softCost);
+  }, T);
+
+  it('a doctor whose OR days all fall inside Leave accrues no session hours (ruling G1)', async () => {
+    const d = duty();
+    d.rules.weeklyHours = { strength: 'soft', weight: 5, maxAverage: 40, windowDays: 7 };
+    // Weekdays Sun–Thu are Leave; Friday and Saturday stay available for Calls.
+    const leaves = [0, 1, 2, 3, 4].map((wd) => datesBetween('2026-03-25', '2026-04-30').filter((x) => weekdayOf(x) === wd)).flat()
+      .filter((x) => x >= '2026-04-01').map((x) => ({ doctorId: 'j1', from: x, to: x }));
+    const r = await parity(d, leaves);
+    expect(r.calls.some((c) => c.doctorId === 'j1')).toBe(true);
+    expect(r.breaks.filter((b) => b.ruleId === 'weeklyHours' && b.doctorId === 'j1')).toEqual([]);
+    expect(r.breaks.some((b) => b.ruleId === 'weeklyHours' && b.doctorId === 'j2')).toBe(true);
+  }, T);
 });

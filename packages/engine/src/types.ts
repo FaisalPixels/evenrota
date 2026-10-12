@@ -23,7 +23,11 @@ export interface Unit {
 
 export type ClinicPart = 'am' | 'pm';
 
-/** A consultant's weekly OR Days and OPD Sessions, plus one-off changes. */
+/**
+ * A consultant's weekly OR Days and OPD Sessions, plus one-off changes. A
+ * pattern says only when each session happens; how long it lasts is one
+ * department-wide number per session kind (`Department.sessionHours`).
+ */
 export interface SessionPattern {
   orWeekdays?: Weekday[];
   /** Extra OR Days outside the weekly pattern. */
@@ -56,6 +60,13 @@ export interface Doctor {
   /** First and last dates the doctor is in this department (rotators). */
   activeFrom?: ISODate;
   activeTo?: ISODate;
+  /**
+   * Contracted fraction of full-time (FTE), e.g. 0.6 for a 60% post.
+   * Absent means 1 (full-time). Full-time itself is not a number here: it is
+   * the department's session lengths and Slot hours, so the two can never
+   * disagree. The fraction scales the doctor's fair share, never demand.
+   */
+  contractedFraction?: number;
   /**
    * Consultants: their own OR Days and OPD Sessions.
    * Residents: extra sessions on top of those inherited through their Attachment.
@@ -147,6 +158,20 @@ export interface Holiday {
   to: ISODate;
 }
 
+/**
+ * How long each kind of day-work session lasts, in hours, for the whole
+ * department: one OR-day length, one OPD-morning length and so on. Absent
+ * (or an absent single key) means that session contributes 0 duty hours —
+ * never a hidden default. Hours accrue only on dates the doctor actually
+ * works the session: not on Leave, an approved day off or a Holiday.
+ */
+export interface SessionHours {
+  orDay?: number;
+  opdAm?: number;
+  opdPm?: number;
+  academicDay?: number;
+}
+
 export interface Department {
   id: Id;
   name: string;
@@ -160,6 +185,7 @@ export interface Department {
   slots: Slot[];
   academicDay?: AcademicDay;
   holidays: Holiday[];
+  sessionHours?: SessionHours;
   rules: RuleSettings;
 }
 
@@ -412,6 +438,14 @@ export interface FairnessRow {
   targetTotal: number;
   bySlot: Record<Id, number>;
   availableDays: number;
+  /**
+   * This month's duty hours: Call hours of counting Calls plus accrued
+   * session hours. Present only once the department configures session
+   * lengths; a row without them is a legacy row.
+   */
+  hours?: number;
+  /** The doctor's fair share of the group's duty hours, one decimal like `targetTotal`. */
+  targetHours?: number;
 }
 
 export interface StageReport {

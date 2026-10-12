@@ -36,6 +36,7 @@
  */
 import { addDays, datesBetween, type ISODate } from './dates';
 import type { MonthContext } from './context';
+import { fteFactor, sessionHoursBetween } from './dutyHours';
 import type { Call, Doctor, FairnessRow, Id } from './types';
 
 export type Measure = 'total' | 'weekend' | 'holiday';
@@ -160,7 +161,10 @@ export function fairnessPlan(ctx: MonthContext): FairnessPlan {
   for (const members of groups.values()) {
     const avail: Record<Measure, number[]> = { total: [], weekend: [], holiday: [] };
     for (const d of members) {
-      const factor = limitFactor(ctx, d);
+      // Availability weighted by any reduced Call limit and by the doctor's
+      // contracted fraction: a 0.5-FTE doctor's fair share is half. Prior
+      // counts are never scaled by it (see `fairnessRows`).
+      const factor = limitFactor(ctx, d) * fteFactor(d);
       const days = ctx.availableDays(d, ctx.dates);
       available.set(d.id, days);
       const ownPriorWeekends = priorWeekends.map((run) => inGrade(d, run)).filter((run) => run.length > 0);
@@ -222,6 +226,18 @@ function timeInGradeStart(ctx: MonthContext, d: Doctor, own: Call[], yearStart: 
 export function fairnessRows(ctx: MonthContext, plan: FairnessPlan, calls: Call[]): FairnessRow[] {
   const counts = new Map<Id, Counts>();
   const month = calls.filter((c) => ctx.inMonth(c.date));
+  // Duty hours are shown once the department prices its sessions; rows stay
+  // legacy (no hours keys) until then.
+  const withHours = ctx.dept.sessionHours !== undefined;
+  const callHours = (d: Id): number =>
+    month.reduce((n, c) => {
+      if (c.doctorId !== d) return n;
+      const slot = ctx.slotById.get(c.slotId);
+      return slot && ctx.countsAsCall(slot) ? n + ctx.shift(slot, c.date).hours : n;
+    }, 0);
+  const dutyHours = (d: Doctor): number =>
+    callHours(d.id) + sessionHoursBetween(ctx, d.id, ctx.firstDate, ctx.lastDate);
+  const round1 = (x: number): number => Math.round(x * 10) / 10;
   for (const c of month) {
     const k = counts.get(c.doctorId) ?? { total: 0, weekend: 0, holiday: 0, bySlot: {} };
     const m = measuresOf(ctx, c);
@@ -234,12 +250,21 @@ export function fairnessRows(ctx: MonthContext, plan: FairnessPlan, calls: Call[
   const rows: FairnessRow[] = [];
   for (const members of plan.groups.values()) {
     let groupTotal = 0;
-    for (const d of members) groupTotal += (plan.prior.get(d.id)?.total ?? 0) + (counts.get(d.id)?.total ?? 0);
+    let groupHours = 0;
+    const hoursOf = new Map<Id, number>();
+    for (const d of members) {
+      groupTotal += (plan.prior.get(d.id)?.total ?? 0) + (counts.get(d.id)?.total ?? 0);
+      if (withHours) {
+        const h = dutyHours(d);
+        hoursOf.set(d.id, h);
+        groupHours += h;
+      }
+    }
     for (const d of members) {
       const k = counts.get(d.id) ?? { total: 0, weekend: 0, holiday: 0, bySlot: {} };
       const p = plan.prior.get(d.id)!;
       const share = plan.share.get(d.id)?.total ?? 0;
-      rows.push({
+      const row: FairnessRow = {
         doctorId: d.id,
         doctorName: d.name,
         gradeId: d.gradeId,
@@ -252,7 +277,14 @@ export function fairnessRows(ctx: MonthContext, plan: FairnessPlan, calls: Call[
         targetTotal: Math.round((share * groupTotal - p.total) * 10) / 10,
         bySlot: k.bySlot,
         availableDays: plan.available.get(d.id) ?? 0,
-      });
+      };
+      if (withHours) {
+        // No hours are carried into the month, so the target is the doctor's
+        // share of the group's duty hours this month, one decimal like targetTotal.
+        row.hours = round1(hoursOf.get(d.id)!);
+        row.targetHours = round1(share * groupHours);
+      }
+      rows.push(row);
     }
   }
   return rows;

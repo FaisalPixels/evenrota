@@ -42,6 +42,10 @@ _Avoid_: Rotation
 A per-doctor change to the department's rules, e.g. a lower maximum number of Calls or Slots the doctor never fills.
 _Avoid_: Override
 
+**Contracted fraction (FTE)**:
+How much of a full-time post a doctor holds, e.g. 0.6. Absent means full-time (1). It scales the doctor's fair share of the work, never the department's demand. Full-time is not a number here: it is the department's Session hours and Call Hours.
+_Avoid_: Contracted hours, part-time percentage
+
 ## Calendar
 
 **OR Day**:
@@ -171,6 +175,13 @@ A configurable ban on other Calls on the Post-call Day. It is a rule, not Leave 
 
 **Shift-duty settings**:
 Eight optional rules default to Off, also when absent in an older stored department. The rule values are the department's to set; they are not a compliance standard. A per-Slot Call Gap uses the looser effective gap of the two counting Slots, and removing the override restores the global.
+
+**Session hours**:
+How long each kind of day-work session lasts — the OR Day, the OPD morning and afternoon, the Academic Day — as one number per kind for the whole department. A session kind with no length contributes 0 duty hours; there is no hidden default. Sessions do not accrue on Leave, an approved Day-off Request or a Holiday: hours that were not worked never count.
+
+**Duty hours**:
+A doctor's Call hours plus their accrued Session hours on the same dates. The average-hours-per-week rule and the rolling-hours rule both measure this total; the limit arithmetic itself is unchanged.
+_Avoid_: Working time, workload units
 
 **Fair Share**:
 A doctor's portion of their Grade's Calls, weekends worked and Holiday Calls, in proportion to the days they could work.

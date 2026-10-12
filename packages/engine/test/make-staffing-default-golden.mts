@@ -9,14 +9,15 @@ import { generate } from '../src/generate';
 import { validateRota } from '../src/validate';
 import { createHighsSolver, type Solver } from '../src/solver';
 import { writeLP } from '../src/lp';
-import type { GenerateInput } from '../src/types';
+import type { GenerateInput, RuleSettings } from '../src/types';
 import { dmcGeneralSurgery, realCalls } from './fixtures/dmc-gs';
 import { department, juniors, slot } from './helpers';
 import { canonicalResult } from '../../../apple/core/canonical';
 
 const goldenPath = new URL('./fixtures/staffing-default-golden.json', import.meta.url);
 const rulesGoldenPath = new URL('./fixtures/rules-default-golden.json', import.meta.url);
-export async function staffingDefaultSnapshot(includeRulesOff = false, legacy = false, codes = false) {
+const dutyGoldenPath = new URL('./fixtures/duty-default-golden.json', import.meta.url);
+export async function staffingDefaultSnapshot(includeRulesOff = false, legacy = false, duty = false, codes = false) {
   const july = JSON.parse(readFileSync(new URL('../../../apple/EvenrotaTests/Fixtures/fixture-july.json', import.meta.url), 'utf8')) as GenerateInput;
   const arabic = JSON.parse(readFileSync(new URL('../../../apple/EvenrotaTests/Fixtures/fixture-july-arabic.json', import.meta.url), 'utf8')) as GenerateInput;
   const small: GenerateInput = { department: department({ doctors: juniors(2), slots: [slot('jr', ['junior'])] }), month: '2026-04', regenerateFrom: '2026-04-29' };
@@ -48,6 +49,50 @@ export async function staffingDefaultSnapshot(includeRulesOff = false, legacy = 
       dept.rules = { ...dept.rules, ...inertRules, callGap: { ...dept.rules.callGap, minDays: 1 }, minRest: { ...dept.rules.minRest, hours: 8 } } as typeof dept.rules;
       variants.push([`rules-off-${name}`, { ...small, department: dept, regenerateFrom: '2026-04-24', pinned: [pin] }]);
     }
+  }
+  // 218a duty-hours cases: captured once, after session hours and FTE were
+  // fully wired. The staffing and rules fixtures above are never rewritten.
+  let dutyValidationDept: GenerateInput['department'] | undefined;
+  if (duty) {
+    // dmcGeneralSurgery() shares its doctor objects, so every duty case
+    // clones first: setting fractions must never leak into another variant.
+    const dutyDmc = () => {
+      const d = structuredClone(dmcGeneralSurgery());
+      d.sessionHours = { orDay: 8, opdPm: 4, academicDay: 3 };
+      const byId = (id: string) => d.doctors.find((x) => x.id === id)!;
+      byId('j-maysoon').contractedFraction = 0.6;
+      byId('s-muath').contractedFraction = 0.5;
+      return d;
+    };
+    variants.push(['duty-april-none', { department: dutyDmc(), month: '2026-04' }]);
+    variants.push(['duty-april-1', { department: dutyDmc(), month: '2026-04', options: { seed: 1 } }]);
+    // Explicit full-time fractions on every doctor must reproduce the frozen
+    // default-path result exactly (absent ≡ 1 on the real solver path).
+    const explicitFull = structuredClone(dmcGeneralSurgery());
+    for (const doc of explicitFull.doctors) doc.contractedFraction = 1;
+    variants.push(['duty-april-explicit-full', { department: explicitFull, month: '2026-04' }]);
+    const smallDuty = (rules: Partial<RuleSettings>, doctorsCount: number, sessions: { orDay: number }, hours: { start: string; hours: number }) => {
+      const d = department({
+        doctors: juniors(doctorsCount, { sessions: { orWeekdays: [0, 1, 2, 3, 4] } }),
+        slots: [slot('jr', ['junior'], { hours: { weekday: hours } })],
+      });
+      d.sessionHours = sessions;
+      Object.assign(d.rules, rules);
+      return d;
+    };
+    variants.push(['duty-small-strict', {
+      department: smallDuty({ weeklyHours: { strength: 'strict', weight: 200, maxAverage: 13, windowDays: 7 } }, 3, { orDay: 8 }, { start: '08:00', hours: 12 }),
+      month: '2026-04', options: { seed: 1 },
+    }]);
+    variants.push(['duty-small-overload', {
+      department: smallDuty({ weeklyHours: { strength: 'soft', weight: 5, maxAverage: 2, windowDays: 7 } }, 2, { orDay: 8 }, { start: '08:00', hours: 12 }),
+      month: '2026-04',
+    }]);
+    variants.push(['duty-small-rolling', {
+      department: smallDuty({ rollingHours: { strength: 'strict', weight: 300, max: 72, windowHours: 168 } }, 3, { orDay: 8 }, { start: '07:00', hours: 24 }),
+      month: '2026-04', options: { seed: 1 },
+    }]);
+    dutyValidationDept = dutyDmc();
   }
   const oldDepartment = (dept: GenerateInput['department']) => {
     // Read-only 217a replay against the existing frozen bytes, never a new capture.
@@ -95,22 +140,36 @@ export async function staffingDefaultSnapshot(includeRulesOff = false, legacy = 
     snapshots[`failed-${stage}`] = JSON.stringify(await generate(small, solver));
   }
   snapshots['published-may'] = JSON.stringify(validateRota({ department: oldDepartment(dmcGeneralSurgery()), month: '2026-05', calls: realCalls['2026-05']!, history: realCalls['2026-04'] }));
+  if (duty && dutyValidationDept) {
+    snapshots['duty-published-may'] = JSON.stringify(validateRota({ department: dutyValidationDept, month: '2026-05', calls: realCalls['2026-05']!, history: realCalls['2026-04'] }));
+    // Explicit full-time fractions must reproduce the frozen default path byte for byte.
+    const frozenApril = JSON.parse(readFileSync(goldenPath, 'utf8'))['april-none'];
+    if (JSON.stringify(snapshots['duty-april-explicit-full']) !== JSON.stringify(frozenApril)) {
+      throw new Error('STOP: explicit contractedFraction 1 changed the frozen default-path April result');
+    }
+  }
   return snapshots;
+}
+export async function checkDutyDefaultGolden() {
+  const actual = JSON.stringify(await staffingDefaultSnapshot(false, false, true), null, 1) + '\n';
+  if (actual !== readFileSync(dutyGoldenPath, 'utf8')) throw new Error('STOP: frozen duty-hours complete-result/validation/LP bytes differ');
 }
 export async function checkRulesDefaultGolden() {
   const actual = JSON.stringify(await staffingDefaultSnapshot(true), null, 1) + '\n';
   if (actual !== readFileSync(rulesGoldenPath, 'utf8')) throw new Error('STOP: frozen rules-off complete-result/validation/LP bytes differ');
 }
 export async function checkStaffingDefaultGolden(legacy = false, codes = false) {
-  const actual = JSON.stringify(await staffingDefaultSnapshot(false, legacy, codes), null, 1) + '\n';
+  const actual = JSON.stringify(await staffingDefaultSnapshot(false, legacy, false, codes), null, 1) + '\n';
   const expected = readFileSync(goldenPath, 'utf8');
   if (actual !== expected) throw new Error('STOP: frozen count-1 complete-result/validation/LP bytes differ');
 }
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const rules = process.argv.includes('--rules');
+  const duty = process.argv.includes('--duty');
   if (process.argv.includes('--check')) {
-    if (rules) await checkRulesDefaultGolden();
+    if (duty) await checkDutyDefaultGolden();
+    else if (rules) await checkRulesDefaultGolden();
     else await checkStaffingDefaultGolden(process.argv.includes('--legacy'), process.argv.includes('--codes'));
-  } else writeFileSync(rules ? rulesGoldenPath : goldenPath, JSON.stringify(await staffingDefaultSnapshot(rules), null, 1) + '\n');
+  } else writeFileSync(duty ? dutyGoldenPath : rules ? rulesGoldenPath : goldenPath, JSON.stringify(await staffingDefaultSnapshot(rules, false, duty), null, 1) + '\n');
   console.log('staffing-default golden: complete results, deterministic validation and all stage LP SHA-256 bytes agree');
 }
