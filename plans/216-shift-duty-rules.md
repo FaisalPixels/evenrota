@@ -287,6 +287,12 @@ Replaces Contract 4's pure pair predicate for recovery only. A night a on d star
 
 Replaces Contract 4's additive day-off formulation, preserving ruling A. Only when dayOffPer7 is on, create continuous o_d in [0,1] separately constrained by `o_d >= S_d` and `o_d >= N_{d-1}`, including fixed/history constants. Window sums are <=6+s over 7 dates or <=24+s over 28 dates. With binary one-Call-per-date sums, the minimum feasible value is the occupied-date union; priced overflow has the same optimum as validation (o may remain above its lower bound in a zero-cost window without changing that optimum). Validator uses Call-on-d OR overnight-Call-on-d-1. Test nights 1-4 (occupied 1-5, two free dates) and nights 1,3,5, plus explicit continuous-variable optimum parity. Other run caps count Calls additively.
 
+### H. Mechanical refresh and old-document tolerance (binding planner ruling, 2026-10-12)
+
+Exactly the two web characterisation snapshot files, the stale setup golden (`npx tsx apple/scripts/make-setup-goldens.mts`) and ten stale backup goldens (normal `npx tsx apple/scripts/make-backup-goldens.mts` regeneration) may change only by adding the eight off-default rule objects. Prove parsed equality against previous content after removing those eight keys, record it in the report, and commit regeneration separately. Replay frozen staffing/rules engine goldens and three Apple references with `--check`; never regenerate them.
+
+Old v1/v2 backups and stored departments have no eight-rule entries. Without a schema bump, every engine read (model/evaluate/validate/explain/check/pairWindowDays) and RulesStep read uses a tolerant accessor: absence is the off default. Optional Slot overrides also tolerate absence. Test missing-key complete frozen generation/validation equality, v1/v2 web parse/migrate generation, eight Off rows, and enabling one rule writing only its key through shared `patchRule`. Mutate to a direct non-tolerant read and prove the missing-key byte test fails.
+
 ## Planner notes and open questions
 
 1. **Rest after long-shift/day runs (48 h after 4 long shifts / 7 days) is deferred.** It needs run-end indicator variables in the model (`r_d ≥ Σ_{window} x − (cap−1)`, `r_d ≤ x_d`, then pair rows `r_d + x + x′ ≤ 2 + slack`) against a direct validator scan — buildable, but the highest-risk LP piece in the family and only the England pack needs it. Recommend implementing it with the England pack plan (note 7), reusing `runs.ts`. Say so if you want it in 216c instead.
