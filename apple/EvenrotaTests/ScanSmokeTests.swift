@@ -1,0 +1,132 @@
+// Step 1 hard gate: invented image -> Vision line boxes -> the web gridifier
+// (test bundle only) -> the existing WKWebView core parser. No store writes.
+import CoreText
+import Darwin
+import JavaScriptCore
+import UIKit
+import Vision
+import XCTest
+@testable import Evenrota
+
+final class ScanSmokeTests: XCTestCase {
+    @MainActor func testInventedJuneImageRunsThroughVisionAndCore() async throws {
+        let image = Self.inventedImage()
+        let png = try XCTUnwrap(image.pngData())
+        let attachment = XCTAttachment(data: png, uniformTypeIdentifier: "public.png")
+        attachment.name = "208-invented-june"
+        attachment.lifetime = .keepAlways
+        add(attachment)
+
+        let recognizer = ScanRecognizer()
+        let start = ContinuousClock.now
+        do {
+            let result = try await recognizer.recognize(png)
+            let elapsed = start.duration(to: .now)
+            let seconds = Double(elapsed.components.seconds) + Double(elapsed.components.attoseconds) / 1e18
+            let page = result.page
+            let items = page.items.map(\.text)
+            var usage = rusage()
+            getrusage(RUSAGE_SELF, &usage)
+            TestResults.record("scan-smoke-recognition", [
+                "supportedRecognitionLanguages": result.languages,
+                "recognitionSeconds": seconds,
+                "processLifetimePeakBytes": usage.ru_maxrss,
+                "width": page.width, "height": page.height, "lineBoxes": items.count,
+                "pngBytes": png.count,
+            ])
+            XCTAssertTrue(items.contains { $0 == "Date" }, "Vision must expose the Date line box")
+            XCTAssertTrue(items.contains { $0 == "Day" }, "Vision must expose the Day line box")
+            XCTAssertFalse(page.items.isEmpty, "no line boxes is a Step 1 STOP")
+
+            let context = try XCTUnwrap(JSContext())
+            var exception: String?
+            context.exceptionHandler = { _, value in exception = value?.toString() }
+            context.evaluateScript(String(decoding: try Fixture.data("scan-smoke-gridifier.js"), as: UTF8.self))
+            let pageJSON = String(decoding: try JSONEncoder().encode(page), as: UTF8.self)
+            let gridText = try XCTUnwrap(context.evaluateScript(
+                "JSON.stringify(ScanSmoke.itemsToGrid((\(pageJSON)).items, (\(pageJSON)).width))"
+            )?.toString())
+            XCTAssertNil(exception, "the unchanged web gridifier must run")
+            let grid = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(gridText.utf8)) as? [String: Any])
+            let host = await SharedEngine.get()
+            let payload = try JSONSerialization.data(withJSONObject: [
+                "grid": try XCTUnwrap(grid["grid"]),
+                "extraLines": ["top": try XCTUnwrap(grid["top"]), "bottom": try XCTUnwrap(grid["bottom"])],
+            ])
+            let parsed = try jsonObject(try await host.request(.parseRotaGrid, json: payload))
+            XCTAssertEqual(parsed["month"] as? String, "2026-06")
+            let rows = try XCTUnwrap(parsed["rows"] as? [[String: Any]])
+            let columns = try XCTUnwrap(parsed["slotColumns"] as? [Any])
+            XCTAssertGreaterThanOrEqual(rows.count, 28, "at least 28 of 30 drawn dates must parse")
+            XCTAssertGreaterThanOrEqual(columns.count, 1, "at least one Slot column must survive")
+            let recognizedNames = items.filter { $0.hasPrefix("Doctor ") }
+            TestResults.record("scan-smoke-parse", [
+                "month": parsed["month"] ?? NSNull(), "datedRows": rows.count, "slotColumns": columns.count,
+                "drawnMainNames": 60, "recognizedMainNameLines": recognizedNames.count,
+                "unexpectedNameLines": recognizedNames.filter { !["Doctor A", "Doctor B"].contains($0) }.count,
+                "grid": grid, "parsed": parsed,
+            ])
+        } catch {
+            TestResults.record("scan-smoke-error", ["error": String(reflecting: error)])
+            throw error // exact Vision failure is retained; never use a fallback
+        }
+    }
+
+    /// Image pixels only. CoreText draws names and invented phone numbers;
+    /// main cells are centred, with a wrapped Assistant header and side tables.
+    @MainActor private static func inventedImage() -> UIImage {
+        let size = CGSize(width: 1800, height: 2050)
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        format.opaque = true
+        return UIGraphicsImageRenderer(size: size, format: format).image { renderer in
+            let context = renderer.cgContext
+            UIColor.white.setFill()
+            context.fill(CGRect(origin: .zero, size: size))
+            func text(_ value: String, _ center: CGFloat, _ top: CGFloat, _ fontSize: CGFloat = 24) {
+                let font = CTFontCreateWithName("Helvetica" as CFString, fontSize, nil)
+                let line = CTLineCreateWithAttributedString(NSAttributedString(string: value, attributes: [
+                    NSAttributedString.Key(kCTFontAttributeName as String): font,
+                    NSAttributedString.Key(kCTForegroundColorAttributeName as String): UIColor.black.cgColor,
+                ]))
+                let width = CGFloat(CTLineGetTypographicBounds(line, nil, nil, nil))
+                context.saveGState()
+                context.translateBy(x: 0, y: size.height)
+                context.scaleBy(x: 1, y: -1)
+                context.textPosition = CGPoint(x: center - width / 2, y: size.height - top - fontSize)
+                CTLineDraw(line, context)
+                context.restoreGState()
+            }
+            text("Invented Department", 900, 70, 36)
+            text("June 2026", 900, 125, 32)
+            text("Date", 190, 265)
+            text("Day", 405, 265)
+            text("Consultant", 675, 265)
+            text("Assitant", 1070, 237)
+            text("Consultant", 1070, 293)
+            text("NAME", 1400, 265)
+            text("MOBILE", 1630, 265)
+            let days = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
+            for i in 0..<30 {
+                let y = CGFloat(355 + i * 42)
+                text("\(i + 1)-Jun-26", 190, y)
+                text(days[i % 7], 405, y)
+                text("Doctor A", 675, y + 4)
+                text("Doctor B", 1070, y + 4)
+            }
+            text("Doctor A", 1400, 355)
+            text("0500000001", 1630, 355)
+            text("Doctor B", 1400, 397)
+            text("0500000002", 1630, 397)
+            text("Units distribution", 1490, 565)
+            text("Unit", 1325, 607)
+            text("Consultant", 1510, 607)
+            text("Unit 1", 1325, 649)
+            text("Doctor A", 1510, 649)
+            text("Dr Doctor A", 550, 1810)
+            text("Head of Department", 550, 1852)
+            text("Dr Doctor B", 1220, 1810)
+            text("Rota Coordinator", 1220, 1852)
+        }
+    }
+}
