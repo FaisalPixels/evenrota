@@ -192,3 +192,43 @@ describe('216a shift-duty rows', () => {
     expect(activeRules().maxConsecutiveNights.max).toBe(3);expect(activeRules().maxConsecutiveNights.strength).toBe('strict');expect(activeRules().dayOffPer7.mode).toBe('average-28');
   });
 });
+
+describe('220a home-factor inputs', () => {
+  beforeEach(async () => {
+    await useAppStore.getState().load();
+    useAppStore.getState().createDepartment('Factor Test Department', 'generic');
+  });
+  it('shows five absent-default inputs and hints without writing defaults', () => {
+    const before = JSON.stringify(activeRules());
+    renderSetup();
+    expect(screen.getAllByLabelText('Home-call factor')).toHaveLength(5);
+    for (const field of screen.getAllByLabelText('Home-call factor')) {
+      expect((field as HTMLInputElement).value).toBe('');
+      expect((field as HTMLInputElement).placeholder).toBe('1');
+    }
+    expect(screen.getAllByText('A pair involving home call needs this fraction of the rest.')).toHaveLength(3);
+    expect(screen.getAllByText('Home Call hours count at this fraction; session hours stay full.')).toHaveLength(2);
+    expect(JSON.stringify(activeRules())).toBe(before);
+  });
+  it.each(['minRest','noQuickReturn','maxConsecutiveNights','rollingHours','weeklyHours'] as const)('persists %s factor, refuses invalid drafts, and omits cleared/full defaults', id => {
+    renderSetup();
+    const row = document.getElementById(`rule-${id}`)!;
+    const field = within(row).getByLabelText('Home-call factor') as HTMLInputElement;
+    fireEvent.change(field, { target: { value: '0.5' } });
+    expect(activeRules()[id].homeFactor).toBe(0.5);
+    for (const bad of ['1.1','-0.1']) {
+      const before = JSON.stringify(activeRules());
+      fireEvent.change(field, { target: { value: bad } });
+      expect(JSON.stringify(activeRules())).toBe(before);
+      fireEvent.blur(field);
+      expect(field.value).toBe('0.5');
+    }
+    fireEvent.change(field, { target: { value: '0' } });
+    expect(activeRules()[id].homeFactor).toBe(0);
+    fireEvent.change(field, { target: { value: '1' } });
+    expect(JSON.stringify(activeRules()[id])).not.toContain('homeFactor');
+    fireEvent.change(field, { target: { value: '0.25' } });
+    fireEvent.change(field, { target: { value: '' } });
+    expect(JSON.stringify(activeRules()[id])).not.toContain('homeFactor');
+  });
+});

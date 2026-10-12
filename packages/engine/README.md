@@ -54,12 +54,33 @@ Counting Call pairs use the minimum of each Slot's override or inherited global 
 
 The Rules screen exposes these eight controls, including free-day mode. Per-Slot form controls, new starting Presets and the schema rollout remain 216b work. Old v1/v2 web backups and sparse stored departments generate without adding default keys; enabling a rule uses shared `patchRule` to write only that rule's settings. Candidate explanations include run/window overflow and run-ending recovery; `whatWouldItTake` reports resulting Strict costs or displaced Slots.
 
+## Rule packs and reached-max recovery (222a)
+
+`PACKS` contains four cited version-1 packs: `eu-wtd`, `eng-tcs`, `acgme-general` and the `acgme-em` overlay. They are settings based on the named sources, with explicit approximations, unconfirmed parameters and provisions the engine cannot model. There is no universal Saudi pack. Packs never apply automatically and do not certify a department's Rota.
+
+```ts
+import { rulePack, rulePackDiff, applyRulePackSettings } from '@rota/engine';
+
+const pack = rulePack('eng-tcs', 1); // exact version; omit version for latest
+const preview = rulePackDiff(department.rules, pack);
+const nextRules = applyRulePackSettings(department.rules, pack);
+```
+
+Preview and apply are pure. Application returns rule settings, preserves the input, custom weights and unrelated keys, and writes only confirmed, unconditional parameters. Unconfirmed and conditional provisions stay in the diff for review. EM previews and applies its general base plus overlay together. Pack versions identify pack data; `published` identifies the source edition, and `effective` identifies the pack-data release dates. Once merged into phase-2 and shipped to users, an entry is immutable; a correction then requires a new version.
+
+Long-shift and working-day settings accept optional `restHoursAfter`, absent by default. If enabled, recovery starts only after a consecutive start-date run that reached that rule's configured `max`, including supplied history. Next-date class membership continues the run. Editing max to five long shifts or eight days also changes when recovery starts. Nights retain recovery after any run, including one night.
+
+The long/day model row is `x_a + x_b + Σ C_(d−k) − N_(d+1) ≤ max + s` for preceding dates k=1…max−1. Per-doctor/date Hard rows make each class sum zero or one; fixed/history terms fold into constants. Evaluation, validation and candidate explanations share the reached-max predicate. Night rows retain ruling E's bound 1 and omit the preceding-date terms. Removing recovery or leaving it Off emits no recovery rows or extra pair reach. No-pack complete-result, validation and LP bytes remain frozen.
+
+This checkpoint adds engine APIs only. Pack selection/confirmation, stored provenance, web/Apple controls and the coordinated schema update remain plan 222b.
+
 ## Source map
 
 | File | What it holds |
 |---|---|
 | `types.ts` | Every input and output type |
 | `rules.ts` | The rule catalogue and default strengths and weights |
+| `packs.ts` | Cited versioned pack data, exact/latest lookup and pure diff/apply |
 | `presets.ts` | Presets, including Saudi (SCFHS), with the source of every value |
 | `context.ts` | One department-month's facts: availability, OR Days via Attachments, shift times, weekends, Night Float Blocks |
 | `evaluate.ts` | **The rule definitions**, shared by the optimiser, the validator and the explanations |
@@ -126,3 +147,15 @@ History carries both rest and rhythm across months. With a cycle configured, loo
 `fairnessUnit: 'blocks'` counts a doctor once per held on-segment for **total** only, including historical segments. A block already counted in this Training Year is not counted again as it crosses into the month, also when carry-over is off. Expected total demand is scaled to staffed segments. Availability weights still multiply 218a's `fteFactor`; prior counts are never FTE-scaled. Weekend, holiday, `bySlot`, Call limits and duty hours retain their per-Call meanings. Omitted or explicit `'calls'` retains ordinary Call counting. Opening Balance entries remain per-Call numbers and are not reinterpreted as blocks; use entered history for block credit. App configuration and backup/schema changes belong to 219b.
 
 Frozen replay entry points read `uptime` and follow planner ruling L (load at most 20, bounded 60-second polling and a single retry for solver non-optimality). They never rewrite a fixture or alter solver limits.
+
+## Call types and home factors (220a)
+
+Slots may store `presence: 'inHouse' | 'home'`, `tier: 'primary' | 'backup' | 'escalation'`, and an optional `primarySlotId` on backup/escalation Slots. Tolerant reads `slotPresence`, `slotTier` and `isHome` in `context.ts` interpret absent or unknown identity as in-house primary without changing JSON. Setup reports unknown values, dangling/self/non-primary targets and links on primary Slots. Grade chains remain the department's choice. Several backups may name one primary. Each Slot fills independently; the existing one-Call-per-doctor/date rule keeps simultaneous holders distinct, and an empty primary does not forbid a filled backup.
+
+Seven rules accept an optional `homeFactor` in [0, 1], absent meaning 1. Under ruling V, **either side** being home multiplies the required hours for `minRest`, `noQuickReturn` and every run-recovery `restHoursAfter` (`maxConsecutiveNights`, `maxConsecutiveLongShifts`, `maxConsecutiveDays`). A break still costs one integer unit, including at Hard strength. Zero disables these rest thresholds for home-involving pairs; overlap remains separate. `pairWindowDays` stays unchanged. Night recovery starts after any run's last night; long-shift and working-day recovery require a run reaching max (222a R4). All three use the shared `runRecoveryConflict` predicate, so the model, validator and candidate explanations apply identical home scaling (N5). The two new recovery factors are engine fields; this checkpoint retains the five existing Rules inputs.
+
+For `weeklyHours` and `rollingHours`, the per-date `MonthContext.callHours` scales only a home Call's availability hours. Both model and validator compose that contribution with 218a's unchanged `sessionHoursBetween`, which sums `sessionHoursOf`. Session hours stay full. The Rules step exposes the five optional factors, omits 1/cleared defaults from JSON, and refuses out-of-range drafts without writing.
+
+Post-call off, Call Gap, all run caps, occupied dates, maximum shift length, staffing and the three fairness measures keep their existing meanings. `Call.callBackHours` is finite, non-negative actual-work data, bounded by that date's availability hours in validation. It changes no rule cost, break, LP bytes or fairness calculation. Forms, grid/export display, call-back editing and the coordinated schema bump are 220b, not this checkpoint. No factor value is a compliance standard.
+
+The frozen `--calls --check` variant of `test/make-staffing-default-golden.mts` pins BASE complete results, validation and all three stage LP hashes. Its fractional factors are on Off rules; active fractional behavior is proved separately with threshold, hours and Strict-parity tests. Never regenerate a frozen fixture.

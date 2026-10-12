@@ -1,0 +1,659 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`222a cited rule packs > pins the full data of each released version > acgme-em@1 1`] = `
+{
+  "base": "acgme-general",
+  "effective": {
+    "from": "2026-10-12",
+  },
+  "id": "acgme-em",
+  "jurisdiction": "US accredited EM programs",
+  "provisions": [
+    {
+      "citation": {
+        "accessed": "2026-10-12",
+        "locator": "§6.17; FAQs pp 81–82",
+        "ref": "R08",
+        "title": "ACGME Emergency Medicine requirements, July 2026 with FAQs",
+        "url": "https://www.acgme.org/globalassets/pfassets/programrequirements/2026-prs/110_emergencymedicine_2026.pdf",
+      },
+      "id": "em-shift-12",
+      "kind": "contract",
+      "note": "Overrides the general pack's 24 h number.",
+      "setting": {
+        "params": {
+          "hours": 12,
+          "source": "ACGME EM 2026 §6.17 [R08]",
+        },
+        "rule": "maxContinuousHours",
+      },
+      "text": "≤12 h continuous scheduled clinical hours",
+    },
+    {
+      "citation": {
+        "accessed": "2026-10-12",
+        "locator": "§6.17; FAQs pp 81–82",
+        "ref": "R08",
+        "title": "ACGME Emergency Medicine requirements, July 2026 with FAQs",
+        "url": "https://www.acgme.org/globalassets/pfassets/programrequirements/2026-prs/110_emergencymedicine_2026.pdf",
+      },
+      "id": "em-shift-strength",
+      "kind": "contract",
+      "setting": {
+        "params": {
+          "strength": "strict",
+        },
+        "rule": "maxShiftLength",
+      },
+      "text": "≤12 h continuous scheduled clinical hours",
+    },
+    {
+      "citation": {
+        "accessed": "2026-10-12",
+        "locator": "§6.17; FAQs pp 81–82",
+        "ref": "R08",
+        "title": "ACGME Emergency Medicine requirements, July 2026 with FAQs",
+        "url": "https://www.acgme.org/globalassets/pfassets/programrequirements/2026-prs/110_emergencymedicine_2026.pdf",
+      },
+      "id": "em-equivalent-rest",
+      "kind": "contract",
+      "setting": {
+        "params": {},
+        "rule": "minRest",
+      },
+      "text": "Equivalent scheduled time off between work periods",
+      "unconfirmed": {
+        "param": "hours",
+        "reason": "Equivalent publishes no fixed number in the supplied research; confirm with your program.",
+      },
+    },
+    {
+      "citation": {
+        "accessed": "2026-10-12",
+        "locator": "§6.17; FAQs pp 81–82",
+        "ref": "R08",
+        "title": "ACGME Emergency Medicine requirements, July 2026 with FAQs",
+        "url": "https://www.acgme.org/globalassets/pfassets/programrequirements/2026-prs/110_emergencymedicine_2026.pdf",
+      },
+      "id": "em-weekly-total",
+      "kind": "contract",
+      "note": "Counts rostered Call hours. The ≤60 h patient-care-only distinction is not modelled.",
+      "setting": {
+        "params": {
+          "max": 72,
+          "strength": "strict",
+          "windowHours": 168,
+        },
+        "rule": "rollingHours",
+      },
+      "text": "≤60 h scheduled patient-care / ≤72 h total per week",
+    },
+    {
+      "citation": {
+        "accessed": "2026-10-12",
+        "locator": "§6.17; FAQs pp 81–82",
+        "ref": "R08",
+        "title": "ACGME Emergency Medicine requirements, July 2026 with FAQs",
+        "url": "https://www.acgme.org/globalassets/pfassets/programrequirements/2026-prs/110_emergencymedicine_2026.pdf",
+      },
+      "id": "em-free-day",
+      "kind": "contract",
+      "note": "Date-based approximation of a continuous 24 h window, excluding Call and Post-call occupancy (ruling A).",
+      "setting": {
+        "params": {
+          "mode": "each-7",
+          "strength": "strict",
+        },
+        "rule": "dayOffPer7",
+      },
+      "text": "One continuous 24 h free in each 7-day period, no averaging",
+    },
+  ],
+  "published": "Emergency Medicine, July 2026",
+  "scope": "EM residents while in the ED; layers on general residency requirements",
+  "source": {
+    "accessed": "2026-10-12",
+    "ref": "R08",
+    "title": "ACGME Emergency Medicine requirements, July 2026 with FAQs",
+    "url": "https://www.acgme.org/globalassets/pfassets/programrequirements/2026-prs/110_emergencymedicine_2026.pdf",
+  },
+  "version": 1,
+}
+`;
+
+exports[`222a cited rule packs > pins the full data of each released version > acgme-general@1 1`] = `
+{
+  "effective": {
+    "from": "2026-10-12",
+  },
+  "id": "acgme-general",
+  "jurisdiction": "US accredited programs",
+  "provisions": [
+    {
+      "citation": {
+        "accessed": "2026-10-12",
+        "ref": "R07",
+        "title": "ACGME Common Program Requirements, residency, July 2026 with FAQs",
+        "url": "https://www.acgme.org/globalassets/pfassets/programrequirements/2026-prs/cprresidency_2026.pdf",
+      },
+      "id": "acgme-weekly-80",
+      "kind": "contract",
+      "note": "Counts rostered Calls. External, moonlighting and clinical work at home are not modelled; averaging is within the applicable rotation.",
+      "setting": {
+        "params": {
+          "maxAverage": 80,
+          "strength": "strict",
+          "windowDays": 28,
+        },
+        "rule": "weeklyHours",
+      },
+      "text": "80 h/week averaged over 4 weeks, including moonlighting and clinical work at home",
+    },
+    {
+      "citation": {
+        "accessed": "2026-10-12",
+        "ref": "R07",
+        "title": "ACGME Common Program Requirements, residency, July 2026 with FAQs",
+        "url": "https://www.acgme.org/globalassets/pfassets/programrequirements/2026-prs/cprresidency_2026.pdf",
+      },
+      "id": "acgme-shift-24",
+      "kind": "contract",
+      "note": "The +4 h education/transition extension is not modelled.",
+      "setting": {
+        "params": {
+          "hours": 24,
+          "source": "ACGME CPR 2026 [R07]",
+        },
+        "rule": "maxContinuousHours",
+      },
+      "text": "Scheduled continuous clinical assignments ≤24 h (+≤4 h transition/education without new patient care)",
+    },
+    {
+      "citation": {
+        "accessed": "2026-10-12",
+        "ref": "R07",
+        "title": "ACGME Common Program Requirements, residency, July 2026 with FAQs",
+        "url": "https://www.acgme.org/globalassets/pfassets/programrequirements/2026-prs/cprresidency_2026.pdf",
+      },
+      "id": "acgme-shift-strength",
+      "kind": "contract",
+      "note": "Enables the shared 24 h number above. Strict is a preference under cover dominance, not enforcement.",
+      "setting": {
+        "params": {
+          "strength": "strict",
+        },
+        "rule": "maxShiftLength",
+      },
+      "text": "Scheduled continuous clinical assignments ≤24 h",
+    },
+    {
+      "citation": {
+        "accessed": "2026-10-12",
+        "ref": "R07",
+        "title": "ACGME Common Program Requirements, residency, July 2026 with FAQs",
+        "url": "https://www.acgme.org/globalassets/pfassets/programrequirements/2026-prs/cprresidency_2026.pdf",
+      },
+      "id": "acgme-recovery-14",
+      "kind": "contract",
+      "note": "Applies after any overnight Call to a non-overnight Call, not only after a 24 h in-house Call (N2).",
+      "setting": {
+        "params": {
+          "hours": 14,
+          "strength": "strict",
+        },
+        "rule": "noQuickReturn",
+      },
+      "text": "14 h off after 24 h in-house",
+    },
+    {
+      "citation": {
+        "accessed": "2026-10-12",
+        "ref": "R07",
+        "title": "ACGME Common Program Requirements, residency, July 2026 with FAQs",
+        "url": "https://www.acgme.org/globalassets/pfassets/programrequirements/2026-prs/cprresidency_2026.pdf",
+      },
+      "id": "acgme-free-day",
+      "kind": "contract",
+      "note": "Date-based approximation: four free dates in each 28, excluding Call and Post-call occupancy (rulings A/F).",
+      "setting": {
+        "params": {
+          "mode": "average-28",
+          "strength": "strict",
+        },
+        "rule": "dayOffPer7",
+      },
+      "text": "1 day free in 7, averaged over 4 weeks",
+    },
+    {
+      "citation": {
+        "accessed": "2026-10-12",
+        "ref": "R07",
+        "title": "ACGME Common Program Requirements, residency, July 2026 with FAQs",
+        "url": "https://www.acgme.org/globalassets/pfassets/programrequirements/2026-prs/cprresidency_2026.pdf",
+      },
+      "id": "acgme-third-night",
+      "kind": "contract",
+      "note": "Per-pair calendar spacing for counting Calls: the strict, non-averaged form. Four-week averaging is not modelled.",
+      "setting": {
+        "params": {
+          "minDays": 3,
+          "strength": "strict",
+        },
+        "rule": "callGap",
+      },
+      "text": "In-house call no more frequently than every third night, averaged over 4 weeks",
+    },
+    {
+      "citation": {
+        "accessed": "2026-10-12",
+        "ref": "R07",
+        "title": "ACGME Common Program Requirements, residency, July 2026 with FAQs",
+        "url": "https://www.acgme.org/globalassets/pfassets/programrequirements/2026-prs/cprresidency_2026.pdf",
+      },
+      "id": "acgme-rest-8",
+      "kind": "recommendation",
+      "note": "A recommendation, distinct from strict overnight recovery (N2).",
+      "setting": {
+        "params": {
+          "hours": 8,
+          "strength": "soft",
+        },
+        "rule": "minRest",
+      },
+      "text": "8 h between scheduled periods (a should)",
+    },
+  ],
+  "published": "Residency, July 2026",
+  "scope": "Residents; not attending employment rules",
+  "source": {
+    "accessed": "2026-10-12",
+    "ref": "R07",
+    "title": "ACGME Common Program Requirements, residency, July 2026 with FAQs",
+    "url": "https://www.acgme.org/globalassets/pfassets/programrequirements/2026-prs/cprresidency_2026.pdf",
+  },
+  "version": 1,
+}
+`;
+
+exports[`222a cited rule packs > pins the full data of each released version > eng-tcs@1 1`] = `
+{
+  "effective": {
+    "from": "2026-10-12",
+  },
+  "id": "eng-tcs",
+  "jurisdiction": "England",
+  "provisions": [
+    {
+      "citation": {
+        "accessed": "2026-10-12",
+        "locator": "Schedule 3",
+        "ref": "R02",
+        "title": "NHS doctors/dentists in training TCS, version 14, June 2026",
+        "url": "https://www.nhsemployers.org/system/files/2026-06/Doctors-dentists-in-training-2016-TCS-version-14-June-2026.pdf",
+      },
+      "id": "eng-weekly-48",
+      "kind": "contract",
+      "setting": {
+        "params": {
+          "maxAverage": 48,
+          "strength": "strict",
+        },
+        "rule": "weeklyHours",
+      },
+      "text": "Normally 48 h average",
+      "unconfirmed": {
+        "param": "windowDays",
+        "reason": "The averaging window is not published in the supplied research; confirm with your contract.",
+      },
+    },
+    {
+      "citation": {
+        "accessed": "2026-10-12",
+        "locator": "Schedule 3",
+        "ref": "R02",
+        "title": "NHS doctors/dentists in training TCS, version 14, June 2026",
+        "url": "https://www.nhsemployers.org/system/files/2026-06/Doctors-dentists-in-training-2016-TCS-version-14-June-2026.pdf",
+      },
+      "id": "eng-rolling-72",
+      "kind": "contract",
+      "note": "Counts rostered Call hours; external work is not modelled.",
+      "setting": {
+        "params": {
+          "max": 72,
+          "strength": "strict",
+          "windowHours": 168,
+        },
+        "rule": "rollingHours",
+      },
+      "text": "72 h in any rolling 168 h",
+    },
+    {
+      "citation": {
+        "accessed": "2026-10-12",
+        "locator": "Schedule 3",
+        "ref": "R02",
+        "title": "NHS doctors/dentists in training TCS, version 14, June 2026",
+        "url": "https://www.nhsemployers.org/system/files/2026-06/Doctors-dentists-in-training-2016-TCS-version-14-June-2026.pdf",
+      },
+      "id": "eng-shift-13",
+      "kind": "contract",
+      "note": "The shared continuous-duty number; the companion maximum-shift-length provision enables its rule.",
+      "setting": {
+        "params": {
+          "hours": 13,
+          "source": "England TCS v14 [R02]",
+        },
+        "rule": "maxContinuousHours",
+      },
+      "text": "13 h maximum shift",
+    },
+    {
+      "citation": {
+        "accessed": "2026-10-12",
+        "locator": "Schedule 3",
+        "ref": "R02",
+        "title": "NHS doctors/dentists in training TCS, version 14, June 2026",
+        "url": "https://www.nhsemployers.org/system/files/2026-06/Doctors-dentists-in-training-2016-TCS-version-14-June-2026.pdf",
+      },
+      "id": "eng-shift-strength",
+      "kind": "contract",
+      "note": "Enables the shared 13 h number above. Strict is a preference under cover dominance, not enforcement.",
+      "setting": {
+        "params": {
+          "strength": "strict",
+        },
+        "rule": "maxShiftLength",
+      },
+      "text": "13 h maximum shift",
+    },
+    {
+      "citation": {
+        "accessed": "2026-10-12",
+        "locator": "Schedule 3",
+        "ref": "R02",
+        "title": "NHS doctors/dentists in training TCS, version 14, June 2026",
+        "url": "https://www.nhsemployers.org/system/files/2026-06/Doctors-dentists-in-training-2016-TCS-version-14-June-2026.pdf",
+      },
+      "id": "eng-rest-11",
+      "kind": "contract",
+      "setting": {
+        "params": {
+          "hours": 11,
+          "strength": "strict",
+        },
+        "rule": "minRest",
+      },
+      "text": "11 h rest",
+    },
+    {
+      "citation": {
+        "accessed": "2026-10-12",
+        "locator": "Schedule 3",
+        "ref": "R02",
+        "title": "NHS doctors/dentists in training TCS, version 14, June 2026",
+        "url": "https://www.nhsemployers.org/system/files/2026-06/Doctors-dentists-in-training-2016-TCS-version-14-June-2026.pdf",
+      },
+      "id": "eng-nights-4",
+      "kind": "contract",
+      "setting": {
+        "params": {
+          "max": 4,
+          "restHoursAfter": 46,
+          "strength": "strict",
+        },
+        "rule": "maxConsecutiveNights",
+      },
+      "text": "Maximum 4 consecutive nights, then 46 h rest, even after a single night",
+    },
+    {
+      "citation": {
+        "accessed": "2026-10-12",
+        "locator": "Schedule 3",
+        "ref": "R02",
+        "title": "NHS doctors/dentists in training TCS, version 14, June 2026",
+        "url": "https://www.nhsemployers.org/system/files/2026-06/Doctors-dentists-in-training-2016-TCS-version-14-June-2026.pdf",
+      },
+      "id": "eng-long-4",
+      "kind": "contract",
+      "note": "Recovery begins after the last long shift of a consecutive start-date run that reached the configured maximum.",
+      "setting": {
+        "params": {
+          "longShiftHours": 10,
+          "max": 4,
+          "restHoursAfter": 48,
+          "strength": "strict",
+        },
+        "rule": "maxConsecutiveLongShifts",
+      },
+      "text": "4 long shifts (>10 h) then 48 h",
+    },
+    {
+      "citation": {
+        "accessed": "2026-10-12",
+        "locator": "Schedule 3",
+        "ref": "R02",
+        "title": "NHS doctors/dentists in training TCS, version 14, June 2026",
+        "url": "https://www.nhsemployers.org/system/files/2026-06/Doctors-dentists-in-training-2016-TCS-version-14-June-2026.pdf",
+      },
+      "id": "eng-days-7",
+      "kind": "contract",
+      "note": "Recovery begins after the last Call of a consecutive start-date run that reached the configured maximum.",
+      "setting": {
+        "params": {
+          "max": 7,
+          "restHoursAfter": 48,
+          "strength": "strict",
+        },
+        "rule": "maxConsecutiveDays",
+      },
+      "text": "7 consecutive working days then 48 h",
+    },
+    {
+      "citation": {
+        "accessed": "2026-10-12",
+        "locator": "Schedule 3",
+        "ref": "R02",
+        "title": "NHS doctors/dentists in training TCS, version 14, June 2026",
+        "url": "https://www.nhsemployers.org/system/files/2026-06/Doctors-dentists-in-training-2016-TCS-version-14-June-2026.pdf",
+      },
+      "conditional": true,
+      "id": "eng-exception-long-5",
+      "kind": "contract",
+      "note": "A local agreement and manual edit, never applied by the pack.",
+      "setting": {
+        "params": {
+          "max": 5,
+          "strength": "strict",
+        },
+        "rule": "maxConsecutiveLongShifts",
+      },
+      "text": "Locally agreed exceptions: 5 long shifts, with conditions",
+    },
+    {
+      "citation": {
+        "accessed": "2026-10-12",
+        "locator": "Schedule 3",
+        "ref": "R02",
+        "title": "NHS doctors/dentists in training TCS, version 14, June 2026",
+        "url": "https://www.nhsemployers.org/system/files/2026-06/Doctors-dentists-in-training-2016-TCS-version-14-June-2026.pdf",
+      },
+      "conditional": true,
+      "id": "eng-exception-days-8",
+      "kind": "contract",
+      "note": "A local agreement and manual edit, never applied by the pack.",
+      "setting": {
+        "params": {
+          "max": 8,
+          "strength": "strict",
+        },
+        "rule": "maxConsecutiveDays",
+      },
+      "text": "Locally agreed exceptions: 8 days, with conditions",
+    },
+    {
+      "citation": {
+        "accessed": "2026-10-12",
+        "locator": "Schedule 3",
+        "ref": "R02",
+        "title": "NHS doctors/dentists in training TCS, version 14, June 2026",
+        "url": "https://www.nhsemployers.org/system/files/2026-06/Doctors-dentists-in-training-2016-TCS-version-14-June-2026.pdf",
+      },
+      "id": "eng-weekends",
+      "kind": "recommendation",
+      "notModelled": "A period frequency, not a monthly cap; cycle rhythm and fairness are later plans 219/221.",
+      "text": "Aim ≤1:3 weekends; approved exceptions ≤1:2",
+    },
+    {
+      "citation": {
+        "accessed": "2026-10-12",
+        "locator": "Schedule 3",
+        "ref": "R02",
+        "title": "NHS doctors/dentists in training TCS, version 14, June 2026",
+        "url": "https://www.nhsemployers.org/system/files/2026-06/Doctors-dentists-in-training-2016-TCS-version-14-June-2026.pdf",
+      },
+      "id": "eng-non-resident",
+      "kind": "contract",
+      "notModelled": "No rule expresses intra-availability rest expectations or disrupted-rest responses. Presence and home factors remain department choices (220); packs never set them.",
+      "text": "Non-resident call may span 24 h; expected rest 8 h total including 5 continuous overnight hours; distinct next-working-day and disrupted-rest responses",
+    },
+    {
+      "citation": {
+        "accessed": "2026-10-12",
+        "ref": "R03",
+        "title": "BMA rota checker",
+        "url": "https://www.bma.org.uk/pay-and-contracts/working-hours/work-schedule/bma-rota-checker",
+      },
+      "id": "eng-notice",
+      "kind": "recommendation",
+      "notModelled": "Publication workflow, not a rule.",
+      "text": "8-week work-schedule / 6-week duty-roster notice (BMA)",
+    },
+  ],
+  "published": "v14, June 2026",
+  "scope": "Doctors and dentists in training on the 2016 TCS",
+  "source": {
+    "accessed": "2026-10-12",
+    "ref": "R02",
+    "title": "NHS doctors/dentists in training TCS, version 14, June 2026",
+    "url": "https://www.nhsemployers.org/system/files/2026-06/Doctors-dentists-in-training-2016-TCS-version-14-June-2026.pdf",
+  },
+  "version": 1,
+}
+`;
+
+exports[`222a cited rule packs > pins the full data of each released version > eu-wtd@1 1`] = `
+{
+  "effective": {
+    "from": "2026-10-12",
+  },
+  "id": "eu-wtd",
+  "jurisdiction": "EU member states (national implementation varies)",
+  "provisions": [
+    {
+      "citation": {
+        "accessed": "2026-10-12",
+        "ref": "R01",
+        "title": "European Commission: Working Time Directive",
+        "url": "https://employment-social-affairs.ec.europa.eu/policies-and-activities/rights-work/labour-law/working-conditions/working-time-directive_en",
+      },
+      "id": "eu-weekly-48",
+      "kind": "law",
+      "setting": {
+        "params": {
+          "maxAverage": 48,
+          "strength": "strict",
+        },
+        "rule": "weeklyHours",
+      },
+      "text": "Average 48 h/week including overtime",
+      "unconfirmed": {
+        "param": "windowDays",
+        "reason": "The averaging window is not published in the supplied research; confirm with your contract.",
+      },
+    },
+    {
+      "citation": {
+        "accessed": "2026-10-12",
+        "ref": "R01",
+        "title": "European Commission: Working Time Directive",
+        "url": "https://employment-social-affairs.ec.europa.eu/policies-and-activities/rights-work/labour-law/working-conditions/working-time-directive_en",
+      },
+      "id": "eu-rest-11",
+      "kind": "law",
+      "note": "Symmetric all-pairs clock rest between rostered Calls.",
+      "setting": {
+        "params": {
+          "hours": 11,
+          "strength": "strict",
+        },
+        "rule": "minRest",
+      },
+      "text": "Normally 11 continuous hours daily rest",
+    },
+    {
+      "citation": {
+        "accessed": "2026-10-12",
+        "ref": "R01",
+        "title": "European Commission: Working Time Directive",
+        "url": "https://employment-social-affairs.ec.europa.eu/policies-and-activities/rights-work/labour-law/working-conditions/working-time-directive_en",
+      },
+      "id": "eu-weekly-rest",
+      "kind": "law",
+      "note": "Date-based approximation: one Call-free date in each 7, excluding Post-call dates (ruling A). The uninterrupted 24 h plus daily rest formulation is not modelled.",
+      "setting": {
+        "params": {
+          "mode": "each-7",
+          "strength": "strict",
+        },
+        "rule": "dayOffPer7",
+      },
+      "text": "Weekly 24 h rest in addition to daily rest",
+    },
+    {
+      "citation": {
+        "accessed": "2026-10-12",
+        "ref": "R01",
+        "title": "European Commission: Working Time Directive",
+        "url": "https://employment-social-affairs.ec.europa.eu/policies-and-activities/rights-work/labour-law/working-conditions/working-time-directive_en",
+      },
+      "id": "eu-breaks",
+      "kind": "law",
+      "notModelled": "Intra-shift breaks have no rule.",
+      "text": "Break when working more than 6 h",
+    },
+    {
+      "citation": {
+        "accessed": "2026-10-12",
+        "ref": "R01",
+        "title": "European Commission: Working Time Directive",
+        "url": "https://employment-social-affairs.ec.europa.eu/policies-and-activities/rights-work/labour-law/working-conditions/working-time-directive_en",
+      },
+      "id": "eu-leave",
+      "kind": "law",
+      "notModelled": "Leave entitlements are department data, not a rule; packs set rules only.",
+      "text": "At least 4 weeks paid annual leave",
+    },
+    {
+      "citation": {
+        "accessed": "2026-10-12",
+        "ref": "R01",
+        "title": "European Commission: Working Time Directive",
+        "url": "https://employment-social-affairs.ec.europa.eu/policies-and-activities/rights-work/labour-law/working-conditions/working-time-directive_en",
+      },
+      "id": "eu-night-limits",
+      "kind": "law",
+      "notModelled": "The research publishes no general night-work number; confirm with your contract.",
+      "text": "Night-work limits",
+    },
+  ],
+  "published": "Working Time Directive",
+  "scope": "Employed doctors; not automatically any NHS or Saudi contract",
+  "source": {
+    "accessed": "2026-10-12",
+    "ref": "R01",
+    "title": "European Commission: Working Time Directive",
+    "url": "https://employment-social-affairs.ec.europa.eu/policies-and-activities/rights-work/labour-law/working-conditions/working-time-directive_en",
+  },
+  "version": 1,
+}
+`;

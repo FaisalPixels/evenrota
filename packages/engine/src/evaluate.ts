@@ -4,8 +4,9 @@
  * two can never disagree about what a rule means.
  */
 import { addDays, formatDate, weekdayOf, WEEKDAY_NAMES, type ISODate } from './dates';
-import type { MonthContext } from './context';
+import { homeFactor, isHome, slotTier, type MonthContext } from './context';
 import { ruleSetting, ruleStrength, ruleWeight } from './rules';
+import { recoveryMember, runContinues, runReachedMax, type RecoveryRuleId } from './runs';
 import type { Call, Doctor, Id, RuleId, Slot, Strength } from './types';
 
 export interface Cost {
@@ -169,6 +170,8 @@ export function pairCosts(ctx: MonthContext, a: Call, b: Call): Cost[] {
   const sa = ctx.shift(slotA, a.date);
   const sb = ctx.shift(slotB, b.date);
   const rest = sb.start - sa.end;
+  const home = isHome(slotA) || isHome(slotB);
+  const minRestHours = rules.minRest.hours * (home ? homeFactor(rules.minRest) : 1);
 
   // Calls inside one Weekend Block are meant to be back to back: they form one stretch.
   const sameBlock = a.slotId === b.slotId && !!slotA.weekendBlock && ctx.sameWeekend(a.date, b.date);
@@ -179,17 +182,18 @@ export function pairCosts(ctx: MonthContext, a: Call, b: Call): Cost[] {
       units: 1,
       message: `${name}'s ${slotA.name} Call on ${formatDate(a.date)} overlaps the ${slotB.name} Call on ${formatDate(b.date)}`,
     });
-  } else if (days > 0 && !sameBlock && rules.minRest.strength !== 'off' && rest < rules.minRest.hours * 60) {
+  } else if (days > 0 && !sameBlock && rules.minRest.strength !== 'off' && minRestHours > 0 && rest < minRestHours * 60) {
     out.push({
       ruleId: 'minRest',
       units: 1,
-      message: `${name} has ${formatHours(rest)} rest between ${slotA.name} on ${formatDate(a.date)} and ${slotB.name} on ${formatDate(b.date)} (minimum ${rules.minRest.hours} h)`,
+      message: `${name} has ${formatHours(rest)} rest between ${slotA.name} on ${formatDate(a.date)} and ${slotB.name} on ${formatDate(b.date)} (minimum ${minRestHours} h${minRestHours !== rules.minRest.hours ? homeRestNote(ctx, slotA, slotB) : ''})`,
     });
   }
 
   const quick = ruleSetting(rules, 'noQuickReturn');
-  if (days > 0 && quick.strength !== 'off' && sa.postCallDate && !sb.postCallDate && rest < quick.hours * 60) {
-    out.push({ ruleId: 'noQuickReturn', units: 1, message: `${name} has ${formatHours(rest)} rest between ${slotA.name} on ${formatDate(a.date)} and ${slotB.name} on ${formatDate(b.date)} (minimum ${quick.hours} h after an overnight Call)` });
+  const quickHours = quick.hours * (home ? homeFactor(quick) : 1);
+  if (days > 0 && quick.strength !== 'off' && sa.postCallDate && !sb.postCallDate && quickHours > 0 && rest < quickHours * 60) {
+    out.push({ ruleId: 'noQuickReturn', units: 1, message: `${name} has ${formatHours(rest)} rest between ${slotA.name} on ${formatDate(a.date)} and ${slotB.name} on ${formatDate(b.date)} (minimum ${quickHours} h after an overnight Call${quickHours !== quick.hours ? homeRestNote(ctx, slotA, slotB) : ''})` });
   }
   const post = ruleSetting(rules, 'postCallOff');
   if (days > 0 && post.strength !== 'off' && sa.postCallDate === b.date) {
@@ -219,25 +223,32 @@ export function pairCosts(ctx: MonthContext, a: Call, b: Call): Cost[] {
   return out;
 }
 
-/** Potential recovery pair; the model subtracts next-date nights using ruling E. */
-export function nightRecoveryConflict(ctx: MonthContext, a: Call, b: Call): Cost | undefined {
-  const rule = ruleSetting(ctx.dept.rules, 'maxConsecutiveNights');
+/** Potential recovery pair; the model subtracts next-date class members (ruling E). */
+export function runRecoveryConflict(ctx: MonthContext, a: Call, b: Call, id: RecoveryRuleId): Cost | undefined {
+  const rule = ruleSetting(ctx.dept.rules, id);
   if (rule.strength === 'off' || rule.restHoursAfter === undefined || b.date <= a.date) return undefined;
   const slotA = ctx.slotById.get(a.slotId);
   const slotB = ctx.slotById.get(b.slotId);
-  if (!slotA || !slotB || !ctx.isOvernight(slotA, a.date)) return undefined;
-  if (b.date === addDays(a.date, 1) && ctx.isOvernight(slotB, b.date)) return undefined;
+  if (!slotA || !slotB || !recoveryMember(ctx, a, id)) return undefined;
+  if (b.date === addDays(a.date, 1) && recoveryMember(ctx, b, id)) return undefined;
   const rest = ctx.shift(slotB, b.date).start - ctx.shift(slotA, a.date).end;
-  if (rest >= rule.restHoursAfter * 60) return undefined;
-  return { ruleId: 'maxConsecutiveNights', units: 1, message: `${ctx.doctorName(a.doctorId)} has ${formatHours(rest)} rest between the last night of a run (${slotA.name} on ${formatDate(a.date)}) and ${slotB.name} on ${formatDate(b.date)} (minimum ${rule.restHoursAfter} h)` };
+  const required = rule.restHoursAfter * (isHome(slotA) || isHome(slotB) ? homeFactor(rule) : 1);
+  if (required === 0 || rest >= required * 60) return undefined;
+  const last = id === 'maxConsecutiveNights' ? 'night' : id === 'maxConsecutiveLongShifts' ? 'long shift' : 'working day';
+  return { ruleId: id, units: 1, message: `${ctx.doctorName(a.doctorId)} has ${formatHours(rest)} rest between the last ${last} of a run (${slotA.name} on ${formatDate(a.date)}) and ${slotB.name} on ${formatDate(b.date)} (minimum ${required} h${required !== rule.restHoursAfter ? homeRestNote(ctx, slotA, slotB) : ''})` };
 }
 
-/** Recovery is charged only after a run's last night, including history continuations. */
+/** R4: long/day recovery needs max consecutive dates; E nights need only a run end. */
+export function runRecoveryCost(ctx: MonthContext, a: Call, b: Call, own: Call[], id: RecoveryRuleId): Cost | undefined {
+  const conflict = runRecoveryConflict(ctx, a, b, id);
+  return conflict && runReachedMax(ctx, a, own, id) && !runContinues(ctx, a, own, id) ? conflict : undefined;
+}
+// Preserve the existing night predicate API and exact message/ordering.
+export function nightRecoveryConflict(ctx: MonthContext, a: Call, b: Call): Cost | undefined {
+  return runRecoveryConflict(ctx, a, b, 'maxConsecutiveNights');
+}
 export function nightRecoveryCost(ctx: MonthContext, a: Call, b: Call, own: Call[]): Cost | undefined {
-  const conflict = nightRecoveryConflict(ctx, a, b);
-  if (!conflict) return undefined;
-  if (own.some(c => c.doctorId === a.doctorId && c.date === addDays(a.date, 1) && ctx.slotById.has(c.slotId) && ctx.isOvernight(ctx.slotById.get(c.slotId)!, c.date))) return undefined;
-  return conflict;
+  return runRecoveryCost(ctx, a, b, own, 'maxConsecutiveNights');
 }
 
 /** How many days apart two Calls can be and still interact through a pair rule. */
@@ -246,7 +257,9 @@ export function pairWindowDays(ctx: MonthContext): number {
   const longest = Math.max(1, ...ctx.slots.flatMap((s) => [s.hours.weekday, s.hours.weekend, s.hours.holiday].filter(Boolean).map((h) => h!.hours)));
   const nights = ruleSetting(rules, 'maxConsecutiveNights');
   const quick = ruleSetting(rules, 'noQuickReturn');
-  const restHours = Math.max(rules.minRest.strength === 'off' ? 0 : rules.minRest.hours, nights.strength === 'off' ? 0 : nights.restHoursAfter ?? 0, quick.strength === 'off' ? 0 : quick.hours);
+  const long = ruleSetting(rules, 'maxConsecutiveLongShifts');
+  const days = ruleSetting(rules, 'maxConsecutiveDays');
+  const restHours = Math.max(rules.minRest.strength === 'off' ? 0 : rules.minRest.hours, nights.strength === 'off' ? 0 : nights.restHoursAfter ?? 0, quick.strength === 'off' ? 0 : quick.hours, long.strength === 'off' ? 0 : long.restHoursAfter ?? 0, days.strength === 'off' ? 0 : days.restHoursAfter ?? 0);
   const restReach = Math.ceil((longest + restHours) / 24) + 1;
   const gapReach = rules.callGap.strength === 'off' ? 0 : Math.max(rules.callGap.minDays, ...ctx.slots.map(s => s.callGapMinDays ?? rules.callGap.minDays)) - 1;
   const spacingReach = rules.spacing.strength === 'off' ? 0 : rules.spacing.preferredGapDays - 1;
@@ -268,4 +281,13 @@ function ownerPhrase(owner: Doctor, doctor: Doctor): string {
 function formatHours(minutes: number): string {
   const h = minutes / 60;
   return `${Number.isInteger(h) ? h : h.toFixed(1)} h`;
+}
+
+/** Explain the non-default threshold, while default-factor messages stay frozen. */
+function homeRestNote(ctx: MonthContext, a: Slot, b: Slot): string {
+  const names = [a, b].filter(isHome).map(s => {
+    const tier = slotTier(s);
+    return `${s.name}: home${tier === 'primary' ? '' : `, ${tier}${s.primarySlotId ? ` for ${ctx.slotName(s.primarySlotId)}` : ''}`}`;
+  });
+  return `; ${[...new Set(names)].join(' / ')}`;
 }

@@ -850,3 +850,39 @@ describe('readable and sampleDepartmentRecord', () => {
     expect(a.department.doctors).not.toBe(b.department.doctors);
   });
 });
+
+describe('staffing forms and Opening Balance', () => {
+  it('saves Arabic counts independently, retains an override 1, and preserves count on legacy re-edit', () => {
+    const deps = fakeDeps();
+    const result = slotFromForm({ ...slotForm(), weekdayCount: '٢', weekendCountDifferent: true, weekendCount: '۳', holidayCountDifferent: true, holidayCount: '١' }, deps);
+    expect(result).toMatchObject({ ok: true, slot: { count: { weekday: 2, weekend: 3, holiday: 1 } } });
+    if (!result.ok) throw new Error('save refused');
+    expect(slotFromForm(slotForm({ initial: result.slot }), deps)).toMatchObject({ ok: true, slot: { count: result.slot.count } });
+    const reset = slotFromForm({ ...slotForm({ initial: result.slot }), weekdayCount: '1', weekendCountDifferent: false, holidayCountDifferent: false }, deps);
+    expect(reset.ok && reset.slot.count).toBeUndefined();
+  });
+  it('refuses every invalid enabled count before consuming an id', () => {
+    const deps = fakeDeps();
+    for (const raw of ['', '0', '-1', '1.5', '1e2', 'NaN', '9007199254740992']) {
+      expect(slotFromForm({ ...slotForm(), weekdayCount: raw }, deps)).toMatchObject({ ok: false, error: 'counts', badCounts: { weekday: true } });
+    }
+    expect(slotFromForm({ ...slotForm(), weekdayCount: '1' }, deps)).toMatchObject({ ok: true, slot: { id: 'id-1' } });
+  });
+  it('edits a history holder by identity, adds vacancies and preserves all other history dates', () => {
+    const deps = fakeDeps();
+    const r = generic();
+    r.firstMonth = '2026-04';
+    r.department.slots = [{ ...WARD, count: { weekday: 2 } }];
+    r.department.doctors = ['a', 'b', 'c'].map(id => ({ id, name: `Doctor ${id}`, gradeId: 'junior' }));
+    const cell = { date: '2026-03-31' as const, slotId: WARD.id };
+    const old = { date: '2026-02-01' as const, slotId: WARD.id, doctorId: 'a' };
+    r.history = [old, { ...cell, doctorId: 'a' }, { ...cell, doctorId: 'b' }];
+    expect(setOpeningCell(r, { ...cell, doctorId: 'c', replaceDoctorId: 'b' }, deps).history).toEqual([old, { ...cell, doctorId: 'a' }, { ...cell, doctorId: 'c' }]);
+    expect(setOpeningCell(r, { ...cell, doctorId: '' }, deps)).toBe(r);
+    const removed = setOpeningCell(r, { ...cell, doctorId: '', replaceDoctorId: 'b' }, deps);
+    expect(removed.history).toEqual([old, { ...cell, doctorId: 'a' }]);
+    expect(setOpeningCell(removed, { ...cell, doctorId: 'c', mode: 'add' }, deps).history).toHaveLength(3);
+    expect(setOpeningCell(r, { ...cell, doctorId: 'c', mode: 'add' }, deps)).toBe(r);
+    expect(setOpeningCell(r, { ...cell, doctorId: 'a', replaceDoctorId: 'b' }, deps)).toBe(r);
+  });
+});

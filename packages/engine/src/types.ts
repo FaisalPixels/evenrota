@@ -150,6 +150,12 @@ export interface Slot {
    * Float Slots, which default to false.
    */
   countsAsCall?: boolean;
+  /** Absent or unknown presence reads as in-house. */
+  presence?: 'inHouse' | 'home';
+  /** Identity only; absence means primary. */
+  tier?: 'primary' | 'backup' | 'escalation';
+  /** Optional primary Slot named by a backup or escalation Slot. */
+  primarySlotId?: Id;
 }
 
 export interface AcademicDay {
@@ -223,12 +229,12 @@ export interface RuleSetting {
 }
 
 export interface RuleSettings {
-  maxConsecutiveNights: RuleSetting & { max: number; restHoursAfter?: number };
-  maxConsecutiveLongShifts: RuleSetting & { max: number; longShiftHours: number };
-  maxConsecutiveDays: RuleSetting & { max: number };
-  noQuickReturn: RuleSetting & { hours: number };
+  maxConsecutiveNights: RuleSetting & { max: number; restHoursAfter?: number; homeFactor?: number };
+  maxConsecutiveLongShifts: RuleSetting & { max: number; longShiftHours: number; restHoursAfter?: number; homeFactor?: number };
+  maxConsecutiveDays: RuleSetting & { max: number; restHoursAfter?: number; homeFactor?: number };
+  noQuickReturn: RuleSetting & { hours: number; homeFactor?: number };
   postCallOff: RuleSetting;
-  rollingHours: RuleSetting & { max: number; windowHours: number };
+  rollingHours: RuleSetting & { max: number; windowHours: number; homeFactor?: number };
   dayOffPer7: RuleSetting & { mode: 'each-7' | 'average-28' };
   maxShiftLength: RuleSetting;
   /** On call, or Post-call, on the doctor's OR Day. */
@@ -245,7 +251,7 @@ export interface RuleSettings {
     byTrainingLevel?: Record<string, number>;
   };
   maxWeekendsPerMonth: RuleSetting & { default?: number; byGrade?: Record<Id, number> };
-  minRest: RuleSetting & { hours: number };
+  minRest: RuleSetting & { hours: number; homeFactor?: number };
   /** Checked against Slot hours when setting up; one shift may not exceed it. */
   maxContinuousHours: { hours: number; source?: string };
   nightFloatBlock: RuleSetting;
@@ -268,7 +274,7 @@ export interface RuleSettings {
   weekendBlock: RuleSetting;
   fallbackGrade: RuleSetting;
   holidayEquity: RuleSetting;
-  weeklyHours: RuleSetting & { maxAverage: number; windowDays: number };
+  weeklyHours: RuleSetting & { maxAverage: number; windowDays: number; homeFactor?: number };
   /** Prefer Calls at least this many days apart, beyond the Call Gap. */
   spacing: RuleSetting & { preferredGapDays: number };
 }
@@ -300,6 +306,8 @@ export type Preference =
 
 /** One person covering one Slot on one date. */
 export interface Call {
+  /** Actual work recorded during availability, data only in plan 220. */
+  callBackHours?: number;
   date: ISODate;
   slotId: Id;
   doctorId: Id;

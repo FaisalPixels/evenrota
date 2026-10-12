@@ -39,7 +39,7 @@ const MERGE_GAP = 0.9;
 const BAND_HEIGHTS = 1.6;
 /**
  * Main-table text joins the date row whose vertical centre is nearest; the
- * first and last rows reach this many heights beyond their own centre.
+ * legacy minimum reach preserves bottom/top-aligned wrapped count-one names.
  */
 const ROW_REACH = 2.5;
 /** Side columns split when centre gaps exceed this many median heights. */
@@ -87,6 +87,8 @@ export interface GridLayout {
   sideBound: number;
   /** Side-table column centres, left to right. */
   sideColumns: number[];
+  /** Date-row pitch, retained for a continuation page with only one date. */
+  rowPitch?: number;
 }
 
 export interface PageGrid {
@@ -240,6 +242,14 @@ export function itemsToGrid(items: TextItem[], pageWidth: number, previous?: Gri
   const anchorLines = tableLines.filter(firstMainIsDate);
   const vCentre = (cell: Cell): number => cell.y + cell.h / 2;
   const rowCentres = anchorLines.map((line) => vCentre(line.cells.find(isMain)!));
+  const rowPitches = rowCentres.slice(1).map((centre, i) => centre - rowCentres[i]!).filter(delta => delta > 0);
+  const rowPitch = rowPitches.length ? median(rowPitches) : previous?.rowPitch;
+  // Interior ownership already ends at the midpoint between date centres.
+  // Extend that geometry to the outside edges, retaining the old wrapped-name
+  // allowance for tightly spaced legacy tables. Header-band and signature
+  // removal still bound the table; prose beyond these edges is never a name.
+  const firstReach = Math.max(ROW_REACH * h, (rowPitches[0] ?? rowPitch ?? 0) / 2);
+  const lastReach = Math.max(ROW_REACH * h, (rowPitches.at(-1) ?? rowPitch ?? 0) / 2);
   const bandBelowSet = new Set(bandBelowLines);
   const mainCellsBelow = tableLines.filter((line) => !bandBelowSet.has(line)).flatMap((line) => line.cells.filter(isMain));
   /** The nearest date row by vertical centre, or -1 beyond the first or last row's reach. */
@@ -255,7 +265,7 @@ export function itemsToGrid(items: TextItem[], pageWidth: number, previous?: Gri
       }
     });
     if (best === -1) return -1;
-    if (centre < rowCentres[0]! - ROW_REACH * h || centre > rowCentres.at(-1)! + ROW_REACH * h) return -1;
+    if (centre < rowCentres[0]! - firstReach || centre > rowCentres.at(-1)! + lastReach) return -1;
     return best;
   };
   const nearestAnchor = (cell: Cell): number => {
@@ -401,7 +411,7 @@ export function itemsToGrid(items: TextItem[], pageWidth: number, previous?: Gri
     top,
     bottom,
     hasHeader: headerLine !== undefined,
-    layout: { columns: anchors.map((anchor) => anchor.centre), sideBound, sideColumns: columnReps },
+    layout: { columns: anchors.map((anchor) => anchor.centre), sideBound, sideColumns: columnReps, ...(rowPitch === undefined ? {} : { rowPitch }) },
     unplaced,
   };
 }

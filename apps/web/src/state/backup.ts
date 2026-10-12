@@ -25,7 +25,7 @@ export function backupFileName(now: Date = new Date()): string {
 
 /** The backup file's contents: the whole AppState document plus a little metadata. */
 export function serialiseBackup(state: AppState): string {
-  return JSON.stringify({ app: 'rota', schemaVersion: SCHEMA_VERSION, exportedAt: new Date().toISOString(), state }, null, 2);
+  return JSON.stringify({ app: 'rota', schemaVersion: SCHEMA_VERSION, exportedAt: new Date().toISOString(), state: { ...state, schemaVersion: SCHEMA_VERSION } }, null, 2);
 }
 
 /**
@@ -41,7 +41,7 @@ export function parseBackup(text: string): AppState {
   if (parsed.app !== 'rota') throw new Error(t('backup.invalid'));
   const inner = typeof parsed.state === 'object' && parsed.state !== null ? (parsed.state as { schemaVersion?: unknown }) : {};
   const versions = [parsed, inner].filter((v) => 'schemaVersion' in v).map((v) => v.schemaVersion);
-  if (versions.some((v) => !Number.isInteger(v))) throw new Error(t('backup.invalid'));
+  if (versions.some((v) => !Number.isSafeInteger(v) || (v as number) < 1)) throw new Error(t('backup.invalid'));
   const stored = Math.max(...(versions as number[]));
   if (stored > SCHEMA_VERSION) throw new Error(t('backup.versionTooNew', { stored, current: SCHEMA_VERSION }));
   return migrate(parsed.state);

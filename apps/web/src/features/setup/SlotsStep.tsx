@@ -98,6 +98,7 @@ export function SlotsStep() {
               <tr className="border-b border-surface-2">
                 <th className="p-2 text-start">{t('setup.slot.name')}</th>
                 <th className="p-2 text-start">{t('setup.col.grade')}</th>
+                <th className="p-2 text-start">{t('setup.slot.staffing')}</th>
                 <th className="p-2 text-start">{t('setup.slot.callHours')}</th>
                 <th className="p-2 text-start">{t('setup.slot.runsOn')}</th>
                 <th className="p-2 text-start">{t('setup.col.actions')}</th>
@@ -126,6 +127,7 @@ export function SlotsStep() {
                         <span className="text-muted"> · {t('setup.slot.fallback', { grade: g.fallbacks.join(', ') })}</span>
                       )}
                     </td>
+                    <td className="p-2">{t('setup.slot.count.summary', { weekday: slot.count?.weekday ?? 1, weekend: slot.count?.weekend ?? slot.count?.weekday ?? 1, holiday: slot.count?.holiday ?? slot.count?.weekend ?? slot.count?.weekday ?? 1 })}</td>
                     <td className="p-2">{hoursText(slot)}</td>
                     <td className="p-2">{runsOnText(slot)}</td>
                     <td className="flex gap-2 p-2">

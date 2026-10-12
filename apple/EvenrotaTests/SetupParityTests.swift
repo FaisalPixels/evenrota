@@ -120,7 +120,7 @@ final class SetupParityTests: XCTestCase {
         case "resetRulesToPreset": return try await core.resetRulesToPreset(state, dept)
         case "ensureFirstMonth": return try await core.ensureFirstMonth(state, dept)
         case "setFirstMonth": return try await core.setFirstMonth(state, dept, month: step["month"] as? String)
-        case "setOpeningCell": return try await core.setOpeningCell(state, dept, date: string("date"), slotId: string("slotId"), doctorId: step["doctorId"] as? String ?? "")
+        case "setOpeningCell": return try await core.setOpeningCell(state, dept, date: string("date"), slotId: string("slotId"), doctorId: step["doctorId"] as? String ?? "", replaceDoctorId: step["replaceDoctorId"] as? String, mode: step["mode"] as? String)
         case "setOpeningTotal":
             return try await core.setOpeningTotal(state, dept, doctorId: string("doctorId"), field: string("field"), raw: string("raw"))
         case "setHolidayWorked":
@@ -302,6 +302,11 @@ final class SetupParityTests: XCTestCase {
         f.restDaysAfter = form["restDaysAfter"] as? String ?? ""
         f.releasedFromDayWork = form["releasedFromDayWork"] as? Bool ?? true
         f.countsAsCall = form["countsAsCall"] as? Bool ?? true
+        f.weekdayCount = form["weekdayCount"] as? String
+        f.weekendCountDifferent = form["weekendCountDifferent"] as? Bool
+        f.weekendCount = form["weekendCount"] as? String
+        f.holidayCountDifferent = form["holidayCountDifferent"] as? Bool
+        f.holidayCount = form["holidayCount"] as? String
         return f
     }
 

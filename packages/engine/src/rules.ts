@@ -15,8 +15,8 @@ export interface RuleInfo {
 
 export const RULES: Record<RuleId, RuleInfo> = {
   maxConsecutiveNights: { id: 'maxConsecutiveNights', title: 'Maximum consecutive nights', description: 'Limit consecutive overnight Calls and require recovery after the last night of a run.', structural: false },
-  maxConsecutiveLongShifts: { id: 'maxConsecutiveLongShifts', title: 'Maximum consecutive long shifts', description: 'Limit consecutive Calls longer than the configured threshold.', structural: false },
-  maxConsecutiveDays: { id: 'maxConsecutiveDays', title: 'Maximum consecutive working days', description: 'Limit consecutive dates with a Call in any Slot.', structural: false },
+  maxConsecutiveLongShifts: { id: 'maxConsecutiveLongShifts', title: 'Maximum consecutive long shifts', description: 'Limit consecutive Calls longer than the configured threshold, with optional recovery after a run reaching the configured maximum.', structural: false },
+  maxConsecutiveDays: { id: 'maxConsecutiveDays', title: 'Maximum consecutive working days', description: 'Limit consecutive dates with a Call in any Slot, with optional recovery after a run reaching the configured maximum.', structural: false },
   noQuickReturn: { id: 'noQuickReturn', title: 'No quick return', description: 'Require rest between an overnight Call and a later non-overnight Call.', structural: false },
   postCallOff: { id: 'postCallOff', title: 'Post-call off', description: 'Keep the Post-call Day free of other Calls.', structural: false },
   rollingHours: { id: 'rollingHours', title: 'Rolling hours', description: 'Limit total Call hours in every sliding window.', structural: false },

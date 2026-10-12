@@ -4,8 +4,9 @@
  * `record.history` — monthInput() already counts earlier months' Calls, so
  * writing them twice would double-count the Call Gap and fairness.
  */
-import type { Call, ISODate, MonthKey } from '@rota/engine';
-import { monthDates, monthOf } from '@rota/engine';
+import type { Call, ISODate, MonthKey, Slot } from '@rota/engine';
+import { monthDates, monthOf, slotStaffingCount, staffingCountProblem } from '@rota/engine';
+import { cellNames, type CellNameMode } from './cellNames';
 import { t } from '../../i18n';
 import { nameKey, normalisePhone } from '../names';
 import { personKey } from './identity';
@@ -29,6 +30,9 @@ export interface ImportSlotChoice {
   hours: SlotHours;
   balanceGroup?: string;
   weekendBlock?: boolean;
+  count?: Slot['count'];
+  nameMode?: CellNameMode;
+  updateExistingCount?: boolean;
 }
 
 export interface ImportPersonChoice {
@@ -101,6 +105,10 @@ export function slotNameKey(name: string): string {
  * appended to the optional `warnings` array so the caller can show them.
  */
 export function applyRotaImport(record: DepartmentRecord, plan: ImportPlan, warnings: string[] = []): DepartmentRecord {
+  for (const choice of plan.slots) {
+    const problem = staffingCountProblem(choice.count);
+    if (problem) { warnings.push(t('setup.slot.count.invalid')); return record; }
+  }
   // F7: a non-merged person needs a real Grade of this department — there is
   // no first-Grade fallback. Validating before anything is built means an
   // invalid plan throws with no mutation and no partial record.
@@ -164,6 +172,13 @@ export function applyRotaImport(record: DepartmentRecord, plan: ImportPlan, warn
     const existing = slots.find((s) => slotNameKey(s.name) === slotNameKey(slot.name));
     if (existing) {
       slotIds.set(slot, existing.id);
+      if (JSON.stringify(existing.count) !== JSON.stringify(slot.count)) {
+        if (slot.updateExistingCount) {
+          const updated = { ...existing }; delete updated.count;
+          if (slot.count) updated.count = slot.count;
+          slots[slots.indexOf(existing)] = updated;
+        } else warnings.push(t('importRota.staffing.existing', { slot: existing.name }));
+      }
       continue;
     }
     const id = crypto.randomUUID();
@@ -173,6 +188,7 @@ export function applyRotaImport(record: DepartmentRecord, plan: ImportPlan, warn
       name: slot.name,
       gradeIds: slot.gradeId ? [slot.gradeId] : [],
       hours: slot.hours,
+      ...(slot.count ? { count: slot.count } : {}),
       ...(slot.balanceGroup ? { balanceGroup: slot.balanceGroup } : {}),
       ...(slot.weekendBlock ? { weekendBlock: true } : {}),
     });
@@ -249,17 +265,22 @@ export function applyRotaImport(record: DepartmentRecord, plan: ImportPlan, warn
     const calls: Call[] = [];
     for (const row of keptRows) {
       for (const { col, slot } of month.slotChoices) {
-        const name = row.names[col] ?? null;
-        if (!name) continue;
-        // Key Calls with the parsed header hint — the same source collectPeople
-        // used — not with the reviewed Grade's name.
-        const key = personKey(name, slot.gradeHint ?? 'unknown');
-        const doctorId = resolveId(key) ?? resolveId(personKey(name, 'unknown'));
-        if (!doctorId) {
-          warnings.push(t('importRota.warning.callUnmatched', { date: row.date, name }));
-          continue;
+        const names = cellNames(row.names[col], slot.nameMode);
+        const seen = new Set<string>();
+        for (const name of names) {
+          const key = personKey(name, slot.gradeHint ?? 'unknown');
+          const doctorId = resolveId(key) ?? resolveId(personKey(name, 'unknown'));
+          if (!doctorId) { warnings.push(t('importRota.warning.callUnmatched', { date: row.date, name })); continue; }
+          if (seen.has(doctorId) || calls.some(c => c.date === row.date && c.slotId === slotIds.get(slot) && c.doctorId === doctorId)) {
+            warnings.push(t('importRota.staffing.duplicate', { date: row.date, name })); continue;
+          }
+          seen.add(doctorId);
+          calls.push({ date: row.date, slotId: slotIds.get(slot)!, doctorId });
         }
-        calls.push({ date: row.date, slotId: slotIds.get(slot)!, doctorId });
+        const effective = slots.find(s => s.id === slotIds.get(slot))!;
+        const required = slotStaffingCount(effective, row.date, record.department.weekendDays, record.department.holidays.some(h => h.from <= row.date && row.date <= h.to));
+        const assigned = new Set(calls.filter(c => c.date === row.date && c.slotId === effective.id).map(c => c.doctorId)).size;
+        if (assigned > required) { warnings.push(t('importRota.staffing.capacity', { date: row.date, slot: effective.name, assigned, required })); return record; }
       }
     }
     const number = Number(month.revisionLabel?.match(/(\d+)/)?.[1] ?? 0);

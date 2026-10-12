@@ -14,6 +14,7 @@ nonisolated struct DepartmentSnapshot: Equatable, Sendable {
         let restDaysAfter: Int?
         let releasedFromDayWork: Bool?
     }
+    struct StaffingCount: Equatable, Sendable { let weekday: Int; let weekend: Int?; let holiday: Int? }
     struct Slot: Equatable, Sendable, Identifiable {
         let id: String
         let name: String
@@ -28,6 +29,7 @@ nonisolated struct DepartmentSnapshot: Equatable, Sendable {
         let nightFloat: NightFloat?
         /// Nil means the default (true, except Night Float Slots, which default to false).
         let countsAsCall: Bool?
+        let count: StaffingCount?
     }
     struct AcademicDay: Equatable, Sendable {
         let weekday: Int
@@ -209,7 +211,8 @@ nonisolated struct DepartmentSnapshot: Equatable, Sendable {
             balanceGroup: obj["balanceGroup"] as? String,
             weekendBlock: (obj["weekendBlock"] as? Bool) ?? false,
             nightFloat: night,
-            countsAsCall: obj["countsAsCall"] as? Bool
+            countsAsCall: obj["countsAsCall"] as? Bool,
+            count: (obj["count"] as? [String: Any]).map { StaffingCount(weekday: int($0["weekday"]) ?? 1, weekend: int($0["weekend"]), holiday: int($0["holiday"])) }
         )
     }
 

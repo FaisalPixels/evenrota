@@ -3,6 +3,7 @@
  * generation fail or mislead, reported in plain language before any solving.
  */
 import { cycleProblem } from './cycles';
+import { slotTier } from './context';
 import { datesBetween, isISODate, parseTime, weekdayOf } from './dates';
 import { contractedFractionProblem, sessionHoursProblem } from './dutyHours';
 import { RULES, ruleSetting } from './rules';
@@ -36,6 +37,10 @@ export function checkDepartment(dept: Department): string[] {
     if (problem) out.push(`${dept.name}'s ${label} session length ${problem}.`);
   }
 
+  for (const id of ['minRest', 'noQuickReturn', 'maxConsecutiveNights', 'maxConsecutiveLongShifts', 'maxConsecutiveDays', 'rollingHours', 'weeklyHours'] as const) {
+    const factor = ruleSetting(dept.rules, id).homeFactor;
+    if (factor !== undefined && (typeof factor !== 'number' || !Number.isFinite(factor) || factor < 0 || factor > 1)) out.push(`${RULES[id].title}: home factor must be a finite number from 0 to 1.`);
+  }
   const limit = dept.rules.maxContinuousHours.hours;
   for (const s of dept.slots) {
     if (slotIds.has(s.id)) out.push(`Two Slots share the id "${s.id}".`);
@@ -48,6 +53,15 @@ export function checkDepartment(dept: Department): string[] {
         if (codes.has(key)) out.push(`${s.name}'s code "${s.code}" is used by another Slot.`);
         codes.add(key);
       }
+    }
+    if (s.presence !== undefined && s.presence !== 'inHouse' && s.presence !== 'home') out.push(`${s.name}'s presence must be inHouse or home.`);
+    if (s.tier !== undefined && !['primary', 'backup', 'escalation'].includes(s.tier)) out.push(`${s.name}'s tier must be primary, backup or escalation.`);
+    if (s.primarySlotId !== undefined) {
+      const primary = dept.slots.find(p => p.id === s.primarySlotId);
+      if (!primary) out.push(`${s.name}'s primary Slot is unknown.`);
+      else if (primary.id === s.id) out.push(`${s.name} cannot name itself as its primary Slot.`);
+      else if (slotTier(primary) !== 'primary') out.push(`${s.name}'s link must name a primary-tier Slot.`);
+      if (slotTier(s) === 'primary') out.push(`${s.name} is primary and cannot name a primary Slot.`);
     }
     if (!s.gradeIds.length) out.push(`${s.name} has no Grades allowed to fill it.`);
     for (const g of s.gradeIds) if (!gradeIds.has(g)) out.push(`${s.name} lists an unknown Grade "${g}".`);
@@ -126,6 +140,7 @@ export function checkDepartment(dept: Department): string[] {
   for (const id of ['maxConsecutiveNights', 'maxConsecutiveLongShifts', 'maxConsecutiveDays'] as const) {
     const rule = ruleSetting(dept.rules, id);
     if (rule.strength !== 'off' && (!Number.isInteger(rule.max) || rule.max < 1)) out.push(`${RULES[id].title}: maximum must be a whole number of at least 1.`);
+    if (id !== 'maxConsecutiveNights' && rule.strength !== 'off' && rule.restHoursAfter !== undefined && (!Number.isInteger(rule.restHoursAfter) || rule.restHoursAfter < 1)) out.push(`${RULES[id].title}: recovery hours must be a whole number of at least 1.`);
   }
   const nights = ruleSetting(dept.rules, 'maxConsecutiveNights');
   if (nights.strength !== 'off' && nights.restHoursAfter !== undefined && !(Number.isFinite(nights.restHoursAfter) && nights.restHoursAfter > 0)) out.push('Maximum consecutive nights: recovery hours must be more than zero.');
@@ -153,4 +168,12 @@ export function checkDepartment(dept: Department): string[] {
     out.push('The Training Year start month must be between 1 and 12.');
   }
   return out;
+}
+
+/** Shape validation only: recorded call-back work never changes duty accounting. */
+export function callBackHoursProblem(value: number | undefined, shiftHours?: number): string | undefined {
+  if (value === undefined) return undefined;
+  if (typeof value !== 'number' || !Number.isFinite(value) || value < 0) return 'Call-back hours must be a finite non-negative number.';
+  if (shiftHours !== undefined && value > shiftHours) return 'Call-back hours cannot exceed the Slot availability hours.';
+  return undefined;
 }

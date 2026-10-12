@@ -7,10 +7,10 @@
 import { addDays, diffDays, type ISODate } from './dates';
 import type { MonthContext } from './context';
 import { sessionHoursBetween } from './dutyHours';
-import { callCosts, nightRecoveryConflict, pairCosts, pairWindowDays, strengthOf, wantedDates, wantedSlots, weightOf } from './evaluate';
+import { callCosts, runRecoveryConflict, pairCosts, pairWindowDays, strengthOf, wantedDates, wantedSlots, weightOf } from './evaluate';
 import { cycleBlockKey, fairnessPlan, MEASURES, measuresOf, weekendKey, type FairnessPlan } from './fairness';
 import { LinearModel, type Term } from './lp';
-import { dutyWindows, inDutyWindow, type DutyWindow } from './runs';
+import { dutyWindows, inDutyWindow, recoveryMember, recoveryRunDates, runReachedMax, RECOVERY_RULES, type DutyWindow } from './runs';
 import { datesBetween } from './dates';
 import { ruleSetting } from './rules';
 import type { Call, Doctor, Id, RuleId, Slot, Strength } from './types';
@@ -132,7 +132,7 @@ export function buildModel(
   for (const list of doctorXs.values()) list.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
 
   addPairRules(ctx, lm, doctorXs, penalise);
-  addNightRunRecovery(ctx, lm, doctorXs, penalise);
+  addRunRecovery(ctx, lm, doctorXs, penalise);
   addCountRules(ctx, lm, doctorXs, penalise);
   addBlockRules(ctx, lm, bySlotDate, penalise);
   addWeeklyHours(ctx, lm, doctorXs, penalise);
@@ -204,24 +204,30 @@ function addPairRules(ctx: MonthContext, lm: LinearModel, doctorXs: Map<Id, XVar
   }
 }
 
-/** Ruling E: each run-ending night/candidate pair, next-date nights folded by LinearModel. */
-function addNightRunRecovery(ctx: MonthContext, lm: LinearModel, doctorXs: Map<Id, XVar[]>, penalise: Penalise): void {
-  const rule = ruleSetting(ctx.dept.rules, 'maxConsecutiveNights');
-  if (rule.strength === 'off' || rule.restHoursAfter === undefined) return;
-  const reach = pairWindowDays(ctx);
-  for (const list of doctorXs.values()) {
-    for (let i = 0; i < list.length; i++) {
-      const a = list[i]!;
-      if (!ctx.isOvernight(ctx.slotById.get(a.slotId)!, a.date)) continue;
-      const next = list.filter(x => x.date === addDays(a.date, 1) && ctx.isOvernight(ctx.slotById.get(x.slotId)!, x.date));
-      for (let j = i + 1; j < list.length; j++) {
-        const b = list[j]!;
-        if (diffDays(a.date, b.date) > reach) break;
-        if ((!ctx.inMonth(a.date) && !ctx.inMonth(b.date)) || !nightRecoveryConflict(ctx, callOf(a), callOf(b))) continue;
-        const slack = slackFor(lm, rule.strength);
-        const terms: Term[] = [{ v: a.v, c: 1 }, { v: b.v, c: 1 }, ...next.map(x => ({ v: x.v, c: -1 }))];
-        if (slack !== null) terms.push({ v: slack, c: -1 });
-        if (lm.addRow(terms, '<=', 1) && slack !== null) penalise('maxConsecutiveNights', slack, 1);
+/** E nights; R4 long/days additionally require the preceding max−1 dates. */
+function addRunRecovery(ctx: MonthContext, lm: LinearModel, doctorXs: Map<Id, XVar[]>, penalise: Penalise): void {
+  for (const id of RECOVERY_RULES) {
+    const rule = ruleSetting(ctx.dept.rules, id);
+    if (rule.strength === 'off' || rule.restHoursAfter === undefined) continue;
+    const reach = pairWindowDays(ctx);
+    for (const list of doctorXs.values()) {
+      const potential = list.map(callOf);
+      for (let i = 0; i < list.length; i++) {
+        const a = list[i]!;
+        if (!recoveryMember(ctx, callOf(a), id) || !runReachedMax(ctx, callOf(a), potential, id)) continue;
+        const precedingDates = recoveryRunDates(ctx, callOf(a), id);
+        // Same class sums as addRunRules: the hard doctor/date row makes each 0 or 1.
+        const preceding = list.filter(x => precedingDates.includes(x.date) && recoveryMember(ctx, callOf(x), id));
+        const next = list.filter(x => x.date === addDays(a.date, 1) && recoveryMember(ctx, callOf(x), id));
+        for (let j = i + 1; j < list.length; j++) {
+          const b = list[j]!;
+          if (diffDays(a.date, b.date) > reach) break;
+          if ((!ctx.inMonth(a.date) && !ctx.inMonth(b.date)) || !runRecoveryConflict(ctx, callOf(a), callOf(b), id)) continue;
+          const slack = slackFor(lm, rule.strength);
+          const terms: Term[] = [{ v: a.v, c: 1 }, { v: b.v, c: 1 }, ...preceding.map(x => ({ v: x.v, c: 1 })), ...next.map(x => ({ v: x.v, c: -1 }))];
+          if (slack !== null) terms.push({ v: slack, c: -1 });
+          if (lm.addRow(terms, '<=', precedingDates.length + 1) && slack !== null) penalise(id, slack, 1);
+        }
       }
     }
   }
@@ -413,7 +419,7 @@ function addWeeklyHours(ctx: MonthContext, lm: LinearModel, doctorXs: Map<Id, XV
   if (strength === 'off') return;
   const limit = (rule.maxAverage * rule.windowDays) / 7;
   for (const [doctorId, list] of doctorXs) {
-    const hours = (x: XVar): number => ctx.shift(ctx.slotById.get(x.slotId)!, x.date).hours;
+    const hours = (x: XVar): number => ctx.callHours(ctx.slotById.get(x.slotId)!, x.date, rule);
     for (const end of ctx.dates) {
       const start = addDays(end, -(rule.windowDays - 1));
       const inWindow = list.filter((x) => x.date >= start && x.date <= end);
@@ -474,7 +480,7 @@ function addRollingHours(ctx: MonthContext, lm: LinearModel, doctorXs: Map<Id, X
   const windows = dutyWindows(ctx).filter(w => w.kind === 'hours');
   if (!windows.length) return;
   for (const [doctorId, list] of doctorXs) {
-    const hours = (x: XVar): number => ctx.shift(ctx.slotById.get(x.slotId)!, x.date).hours;
+    const hours = (x: XVar): number => ctx.callHours(ctx.slotById.get(x.slotId)!, x.date, ruleSetting(ctx.dept.rules, 'rollingHours'));
     for (const w of windows) {
       const inWindow = list.filter(x => inDutyWindow(ctx, callOf(x), w));
       const sessions = sessionHoursBetween(ctx, doctorId, w.start, w.end);

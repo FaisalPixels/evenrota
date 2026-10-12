@@ -131,5 +131,5 @@ export function rotaMetrics(dept: Department, v: ValidationResult, calls: Call[]
     }
   }
 
-  return { empty: v.empty.length, strictCost: v.strictCost, breaksByRule, callsRange, weekendsRange, balanceGap, shortestGapDays };
+  return { empty: v.empty.reduce((n, e) => n + (e.missing ?? 1), 0), strictCost: v.strictCost, breaksByRule, callsRange, weekendsRange, balanceGap, shortestGapDays };
 }

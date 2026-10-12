@@ -162,7 +162,7 @@ How firmly the engine obeys a rule. A **Hard** rule is never broken. A **Strict*
 _Avoid_: Severity, priority
 
 **Run**:
-Consecutive dates with a Call of the relevant kind, across Slots. A night-run ends when the doctor has no overnight Call on the next date. Recovery starts after that last night, even in a run of one.
+Consecutive start dates with a Call of the relevant kind, across Slots. A run ends when the doctor has no class-member Call on the next date. Night recovery starts after its last night, even in a run of one. Optional long-shift and working-day recovery starts only after a run reaching the configured maximum; supplied history counts.
 
 **Long Shift**:
 A Call strictly longer than the configured long-shift hours threshold. It is derived from Call Hours, not a stored shift code.
@@ -182,6 +182,16 @@ How long each kind of day-work session lasts — the OR Day, the OPD morning and
 **Duty hours**:
 A doctor's Call hours plus their accrued Session hours on the same dates. The average-hours-per-week rule and the rolling-hours rule both measure this total; the limit arithmetic itself is unchanged.
 _Avoid_: Working time, workload units
+
+**Rule Pack**:
+A versioned, cited set of settings based on a scoped source. Applying a pack changes only confirmed rule parameters, never weights or other department data. It is explicit and editable, not automatic or a certification. Unconfirmed, conditional and not-modelled provisions remain visible in the preview. Pack-data versions and effective dates are distinct from the source edition. The engine supplies four packs (EU WTD, England TCS, ACGME general and its EM overlay); selection and provenance persistence belong to 222b.
+_Avoid_: Compliance pack, legal approval, universal Saudi rules
+
+**Provision**:
+One cited source statement in a Rule Pack. It either maps to named rule parameters or explains why it is not modelled. Notes describe approximations; unconfirmed numbers and conditional exceptions are excluded from application.
+
+**Pack Provenance**:
+The record of which exact pack version was explicitly applied, including an overlay's base and later manual changes. Plan 222b will persist it after preview and confirmation. Plan 222a only supplies data and pure operations; it writes no provenance or department schema field.
 
 **Fair Share**:
 A doctor's portion of their Grade's Calls, weekends worked and Holiday Calls, in proportion to the days they could work.
@@ -208,3 +218,13 @@ _Avoid_: Template, profile, ruleset
 **Line / Start line**: A line is a zero-based position in a cycle. A doctor's configured Start line is a Hard eligibility pin; doctors without one can cover any line. Cycle Block holds membership, Cycle rest forbids all other Calls in the following off days, and Cycle rhythm prefers the same holder set in the next repetition.
 
 **Block fairness**: An optional cycle unit for total fairness only: one unit per doctor per held on-segment, collapsed in history too and counted once across month boundaries. Weekend/holiday, by-Slot counts, hours and monthly limits remain Calls. FTE scales fair shares, not counts. Opening Balances are not converted to blocks.
+
+## Call types (220a)
+
+**Presence:** Whether the Slot requires in-house attendance or home availability. Absent means in-house. It does not change whether a Call occupies a date, creates a Post-call Day or counts toward fairness.
+
+**Tier:** Primary, backup or escalation identity. Absent means primary. A backup or escalation Slot may name its primary Slot; it is independently covered, and Grade chains are chosen by the department.
+
+**Home-call factor:** A department's fraction from 0 to 1 for one of the seven rest/hours rules, including all three run-recovery classes. Absent means full contribution. Either-side home presence reduces the required rest threshold, while each break still counts one unit. Hours factors scale home Call hours only; Session hours stay full.
+
+**Call-back:** Actual work recorded during a Call's availability interval. `callBackHours` is data only in 220; it does not recalculate duty hours, rest or fairness. Its editor and display belong to 220b.
