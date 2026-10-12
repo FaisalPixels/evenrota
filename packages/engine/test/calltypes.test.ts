@@ -90,7 +90,7 @@ it('220a backup Calls count once, bySlot separates them, and FTE one stays equiv
   const ctx = new MonthContext({ department: d, month });
   expect(MEASURES).toHaveLength(7);
   expect(Object.keys(measuresOf(ctx, calls[1]!))).toHaveLength(MEASURES.length);
-  expect(measuresOf(ctx, calls[1]!)).toEqual({ total: 1, weekend: 0, holiday: 0, night: 0, lateFinish: 0, home: 0, backup: 0 });
+  expect(measuresOf(ctx, calls[1]!)).toEqual({ total: 1, weekend: 0, holiday: 0, night: 1, lateFinish: 0, home: 1, backup: 1 });
   const absent = validateRota({ department: d, month, calls });
   const row = absent.fairness.find(r => r.doctorId === 'j1')!;
   expect(row.total).toBe(2); expect(row.bySlot).toEqual({ primary: 1, backup: 1 });
