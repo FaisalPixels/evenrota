@@ -7,10 +7,11 @@
 import { addDays, diffDays, type ISODate } from './dates';
 import type { MonthContext } from './context';
 import { sessionHoursBetween } from './dutyHours';
-import { callCosts, nightRecoveryConflict, pairCosts, pairWindowDays, strengthOf, wantedDates, wantedSlots, weightOf } from './evaluate';
-import { fairnessPlan, MEASURES, measuresOf, weekendKey, type FairnessPlan } from './fairness';
+import { callCosts, runRecoveryConflict, pairCosts, pairWindowDays, strengthOf, wantedDates, wantedSlots, weightOf } from './evaluate';
+import { countFor, cycleBlockKey, fairnessMeasures, fairnessPlan, fairnessWeight, measuresOf, weekendKey, weekendUnit, type FairnessPlan, type Measure } from './fairness';
+import { qualifiesFor } from './exposure';
 import { LinearModel, type Term } from './lp';
-import { dutyWindows, inDutyWindow, type DutyWindow } from './runs';
+import { dutyWindows, inDutyWindow, recoveryMember, recoveryRunDates, runReachedMax, RECOVERY_RULES, type DutyWindow } from './runs';
 import { datesBetween } from './dates';
 import { ruleSetting } from './rules';
 import type { Call, Doctor, Id, RuleId, Slot, Strength } from './types';
@@ -132,7 +133,7 @@ export function buildModel(
   for (const list of doctorXs.values()) list.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
 
   addPairRules(ctx, lm, doctorXs, penalise);
-  addNightRunRecovery(ctx, lm, doctorXs, penalise);
+  addRunRecovery(ctx, lm, doctorXs, penalise);
   addCountRules(ctx, lm, doctorXs, penalise);
   addBlockRules(ctx, lm, bySlotDate, penalise);
   addWeeklyHours(ctx, lm, doctorXs, penalise);
@@ -204,24 +205,30 @@ function addPairRules(ctx: MonthContext, lm: LinearModel, doctorXs: Map<Id, XVar
   }
 }
 
-/** Ruling E: each run-ending night/candidate pair, next-date nights folded by LinearModel. */
-function addNightRunRecovery(ctx: MonthContext, lm: LinearModel, doctorXs: Map<Id, XVar[]>, penalise: Penalise): void {
-  const rule = ruleSetting(ctx.dept.rules, 'maxConsecutiveNights');
-  if (rule.strength === 'off' || rule.restHoursAfter === undefined) return;
-  const reach = pairWindowDays(ctx);
-  for (const list of doctorXs.values()) {
-    for (let i = 0; i < list.length; i++) {
-      const a = list[i]!;
-      if (!ctx.isOvernight(ctx.slotById.get(a.slotId)!, a.date)) continue;
-      const next = list.filter(x => x.date === addDays(a.date, 1) && ctx.isOvernight(ctx.slotById.get(x.slotId)!, x.date));
-      for (let j = i + 1; j < list.length; j++) {
-        const b = list[j]!;
-        if (diffDays(a.date, b.date) > reach) break;
-        if ((!ctx.inMonth(a.date) && !ctx.inMonth(b.date)) || !nightRecoveryConflict(ctx, callOf(a), callOf(b))) continue;
-        const slack = slackFor(lm, rule.strength);
-        const terms: Term[] = [{ v: a.v, c: 1 }, { v: b.v, c: 1 }, ...next.map(x => ({ v: x.v, c: -1 }))];
-        if (slack !== null) terms.push({ v: slack, c: -1 });
-        if (lm.addRow(terms, '<=', 1) && slack !== null) penalise('maxConsecutiveNights', slack, 1);
+/** E nights; R4 long/days additionally require the preceding max−1 dates. */
+function addRunRecovery(ctx: MonthContext, lm: LinearModel, doctorXs: Map<Id, XVar[]>, penalise: Penalise): void {
+  for (const id of RECOVERY_RULES) {
+    const rule = ruleSetting(ctx.dept.rules, id);
+    if (rule.strength === 'off' || rule.restHoursAfter === undefined) continue;
+    const reach = pairWindowDays(ctx);
+    for (const list of doctorXs.values()) {
+      const potential = list.map(callOf);
+      for (let i = 0; i < list.length; i++) {
+        const a = list[i]!;
+        if (!recoveryMember(ctx, callOf(a), id) || !runReachedMax(ctx, callOf(a), potential, id)) continue;
+        const precedingDates = recoveryRunDates(ctx, callOf(a), id);
+        // Same class sums as addRunRules: the hard doctor/date row makes each 0 or 1.
+        const preceding = list.filter(x => precedingDates.includes(x.date) && recoveryMember(ctx, callOf(x), id));
+        const next = list.filter(x => x.date === addDays(a.date, 1) && recoveryMember(ctx, callOf(x), id));
+        for (let j = i + 1; j < list.length; j++) {
+          const b = list[j]!;
+          if (diffDays(a.date, b.date) > reach) break;
+          if ((!ctx.inMonth(a.date) && !ctx.inMonth(b.date)) || !runRecoveryConflict(ctx, callOf(a), callOf(b), id)) continue;
+          const slack = slackFor(lm, rule.strength);
+          const terms: Term[] = [{ v: a.v, c: 1 }, { v: b.v, c: 1 }, ...preceding.map(x => ({ v: x.v, c: 1 })), ...next.map(x => ({ v: x.v, c: -1 }))];
+          if (slack !== null) terms.push({ v: slack, c: -1 });
+          if (lm.addRow(terms, '<=', precedingDates.length + 1) && slack !== null) penalise(id, slack, 1);
+        }
       }
     }
   }
@@ -303,9 +310,67 @@ function addBlockRules(ctx: MonthContext, lm: LinearModel, bySlotDate: Map<strin
         addNightFloatRest(ctx, lm, slot, block, bySlotDate, penalise);
       }
     }
+    if (slot.cycle) {
+      for (const segment of ctx.cycleSegments(slot)) {
+        // Unknown historical dates are omitted, not treated as empty. Connect
+        // the last known holder to this month's running dates across such gaps.
+        const knownDates = segment.dates.filter(date => ctx.inMonth(date) || holders(slot, date).length > 0);
+        consistency(slot, knownDates, 'cycleBlock');
+      }
+      addCycleRules(ctx, lm, slot, bySlotDate, penalise);
+    }
     if (slot.weekendBlock) {
       for (const run of ctx.weekendRuns()) {
         consistency(slot, run.filter((d) => ctx.slotRuns(slot, d)), 'weekendBlock');
+      }
+    }
+  }
+}
+
+/** A segment holder is any doctor with a Call in it, including partial history.
+ * OR indicators preserve meaning when leave splits a segment or weekdays gap it. */
+function addCycleRules(ctx: MonthContext, lm: LinearModel, slot: Slot, bySlotDate: Map<string, XVar[]>, penalise: Penalise): void {
+  const rest = strengthOf(ctx, 'cycleRest');
+  const rhythm = strengthOf(ctx, 'cycleRhythm');
+  if (rest === 'off' && rhythm === 'off') return;
+  const cycle = slot.cycle!;
+  const segments = ctx.cycleSegments(slot);
+  const holders = segments.map(segment => {
+    const byDoctor = new Map<Id, XVar[]>();
+    for (const date of segment.dates) for (const x of bySlotDate.get(`${slot.id}|${date}`) ?? []) push(byDoctor, x.doctorId, x);
+    return new Map([...byDoctor].map(([id, xs]) => [id, xs.find(x => x.fixed)?.v ?? anyCallIndicator(lm, xs)]));
+  });
+  for (let i = 0; i < segments.length; i++) {
+    const segment = segments[i]!;
+    const held = holders[i]!;
+    if (rest !== 'off') for (const [doctorId, v] of held) {
+      for (let day = 1; day <= cycle.offDays; day++) {
+        const date = addDays(segment.end, day);
+        if (!ctx.inMonth(date)) continue;
+        const others = ctx.slots.flatMap(s => (bySlotDate.get(`${s.id}|${date}`) ?? []).filter(x => x.doctorId === doctorId));
+        if (!others.length) continue;
+        const slack = slackFor(lm, rest);
+        const terms: Term[] = [{ v, c: 1 }, ...others.map(x => ({ v: x.v, c: 1 }))];
+        if (slack !== null) terms.push({ v: slack, c: -1 });
+        if (lm.addRow(terms, '<=', 1) && slack !== null) penalise('cycleRest', slack, 1);
+      }
+    }
+    if (rhythm === 'off' || !segment.dates.some(date => ctx.inMonth(date))) continue;
+    const previous = segments.findIndex(s => s.line === segment.line && s.repetition === segment.repetition - 1);
+    if (previous < 0) continue;
+    const before = holders[previous]!;
+    // Missing history is unknown, never a statement that nobody held the line.
+    if (!segments[previous]!.dates.some(date => ctx.inMonth(date)) && !before.size) continue;
+    for (const id of new Set([...held.keys(), ...before.keys()])) {
+      const diff: Term[] = [];
+      if (before.has(id)) diff.push({ v: before.get(id)!, c: 1 });
+      if (held.has(id)) diff.push({ v: held.get(id)!, c: -1 });
+      if (rhythm === 'hard') lm.addRow(diff, '=', 0);
+      else {
+        const slack = lm.addVar('continuous', 0, 1);
+        lm.addRow([...diff, { v: slack, c: -1 }], '<=', 0);
+        lm.addRow([...diff.map(t => ({ v: t.v, c: -t.c })), { v: slack, c: -1 }], '<=', 0);
+        penalise('cycleRhythm', slack, 1);
       }
     }
   }
@@ -355,7 +420,7 @@ function addWeeklyHours(ctx: MonthContext, lm: LinearModel, doctorXs: Map<Id, XV
   if (strength === 'off') return;
   const limit = (rule.maxAverage * rule.windowDays) / 7;
   for (const [doctorId, list] of doctorXs) {
-    const hours = (x: XVar): number => ctx.shift(ctx.slotById.get(x.slotId)!, x.date).hours;
+    const hours = (x: XVar): number => ctx.callHours(ctx.slotById.get(x.slotId)!, x.date, rule);
     for (const end of ctx.dates) {
       const start = addDays(end, -(rule.windowDays - 1));
       const inWindow = list.filter((x) => x.date >= start && x.date <= end);
@@ -416,7 +481,7 @@ function addRollingHours(ctx: MonthContext, lm: LinearModel, doctorXs: Map<Id, X
   const windows = dutyWindows(ctx).filter(w => w.kind === 'hours');
   if (!windows.length) return;
   for (const [doctorId, list] of doctorXs) {
-    const hours = (x: XVar): number => ctx.shift(ctx.slotById.get(x.slotId)!, x.date).hours;
+    const hours = (x: XVar): number => ctx.callHours(ctx.slotById.get(x.slotId)!, x.date, ruleSetting(ctx.dept.rules, 'rollingHours'));
     for (const w of windows) {
       const inWindow = list.filter(x => inDutyWindow(ctx, callOf(x), w));
       const sessions = sessionHoursBetween(ctx, doctorId, w.start, w.end);
@@ -530,8 +595,8 @@ export function addFairnessTerms(ctx: MonthContext, model: BuiltModel, values: A
   const soft: Term[] = [];
   for (const members of plan.groups.values()) {
     if (members.length < 2) continue;
-    for (const measure of MEASURES) {
-      const weight = rules.fairness[measure];
+    for (const measure of fairnessMeasures(ctx)) {
+      const weight = fairnessWeight(ctx, measure);
       if (weight <= 0) continue;
       const valueOf = (v: number): number => lm.fixed[v] ?? values[v] ?? 0;
       // Each doctor's count as terms.
@@ -539,9 +604,34 @@ export function addFairnessTerms(ctx: MonthContext, model: BuiltModel, values: A
         const xs = (doctorXs.get(d.id) ?? []).filter(
           (x) => !x.history && ctx.inMonth(x.date) && ctx.countsAsCall(ctx.slotById.get(x.slotId)!),
         );
-        if (measure !== 'weekend') {
-          const terms = xs.map((x) => ({ v: x.v, c: measuresOf(ctx, callOf(x))[measure] })).filter((t) => t.c !== 0);
+        if (measure === 'total' && xs.some(x => ctx.slotById.get(x.slotId)?.cycle?.fairnessUnit === 'blocks')) {
+          const terms: Term[] = [];
+          const blocks = new Map<string, XVar[]>();
+          for (const x of xs) {
+            const key = cycleBlockKey(ctx, callOf(x));
+            if (!key) terms.push({ v: x.v, c: 1 });
+            else if (!plan.earlierBlocks.get(d.id)?.has(key)) push(blocks, key, x);
+          }
+          for (const block of blocks.values()) terms.push({ v: anyCallIndicator(lm, block), c: 1 });
           return { terms };
+        }
+        if (measure !== 'weekend') {
+          const terms = xs.map((x) => ({ v: x.v, c: measuresOf(ctx, callOf(x))[measure] ?? 0 })).filter((t) => t.c !== 0);
+          return { terms };
+        }
+        if (weekendUnit(ctx) !== 'episodes') {
+          const weekends = xs.filter(x => ctx.isWeekend(x.date));
+          if (weekendUnit(ctx) === 'days') {
+            // Retained invalid Pins can breach one-Call-per-day. A date still counts once.
+            const byDate = new Map<ISODate, XVar[]>();
+            for (const x of weekends) push(byDate, x.date, x);
+            return { terms: [...byDate.values()].map(onDate => ({
+              v: onDate.length === 1 ? onDate[0]!.v : anyCallIndicator(lm, onDate), c: 1,
+            })) };
+          }
+          return { terms: weekends.map(x => ({
+            v: x.v, c: weekendUnit(ctx) === 'hours' ? ctx.shift(ctx.slotById.get(x.slotId)!, x.date).hours : 1,
+          })) };
         }
         // Weekends worked: one indicator per weekend, 1 exactly when there is a Call in it.
         // A weekend the doctor already worked last month (a Block crossing the month
@@ -564,15 +654,15 @@ export function addFairnessTerms(ctx: MonthContext, model: BuiltModel, values: A
       const counted = members.map((d) => countOf(d));
       const all = counted.map((c) => c.terms);
       if (all.every((t) => t.length === 0)) continue;
-      const prior = (d: Doctor): number => plan.prior.get(d.id)?.[measure] ?? 0;
+      const prior = (d: Doctor): number => countFor(plan.prior.get(d.id), measure);
       const priorTotal = members.reduce((s, d) => s + prior(d), 0);
       // What the Grade should carry: the Slots it is first choice for, as filled, with every
       // Weekend Block kept. (The Strict-stage Rota is no guide: it uses fallback Grades and
       // splits Weekend Blocks freely, because those only cost in this stage.)
       const monthTotal =
         measure === 'weekend'
-          ? expectedWeekends(ctx, plan, members[0]!.gradeId)
-          : expectedCalls(ctx, model, valueOf, members[0]!.gradeId, measure === 'holiday');
+          ? expectedWeekends(ctx, plan, members[0]!.gradeId, model, valueOf)
+          : expectedCalls(ctx, model, valueOf, members[0]!.gradeId, measure, plan);
       const groupTotal = priorTotal + monthTotal;
       const z = lm.addVar('continuous');
       soft.push({ v: z, c: weight });
@@ -600,24 +690,33 @@ function expectedCalls(
   model: BuiltModel,
   valueOf: (v: number) => number,
   gradeId: Id,
-  holidaysOnly: boolean,
+  measure: Measure,
+  plan: FairnessPlan,
 ): number {
   const empty = new Set(model.uncovered.filter((u) => valueOf(u.v) > 0.5).map((u) => `${u.slotId}|${u.date}`));
   const filled = new Set(model.xs.filter((x) => x.fixed && !x.history).map((x) => `${x.slotId}|${x.date}`));
   const open = new Set(model.uncovered.map((u) => `${u.slotId}|${u.date}`));
   let n = 0;
+  const blockDemand = new Map<string, number>();
   for (const date of ctx.dates) {
-    if (holidaysOnly && !ctx.holidayOn(date)) continue;
     for (const slot of ctx.slots) {
-      if (slot.gradeIds[0] !== gradeId || !ctx.countsAsCall(slot) || !ctx.slotRuns(slot, date)) continue;
+      if (slot.gradeIds[0] !== gradeId || !ctx.countsAsCall(slot) || !ctx.slotRuns(slot, date) || !qualifiesFor(ctx, slot, date, measure)) continue;
       const k = `${slot.id}|${date}`;
       const required = ctx.staffingCount(slot, date);
+      let demand = 0;
       if (required > 1) {
         const u = model.uncovered.find(u => u.slotId === slot.id && u.date === date);
         const fixed = model.xs.filter(x => x.fixed && !x.history && x.slotId === slot.id && x.date === date).length;
-        n += u ? required - valueOf(u.v) : fixed;
-      } else if (filled.has(k) || (open.has(k) && !empty.has(k))) n++;
+        demand = u ? required - valueOf(u.v) : fixed;
+      } else if (filled.has(k) || (open.has(k) && !empty.has(k))) demand = 1;
+      const block = measure === 'total' ? cycleBlockKey(ctx, { slotId: slot.id, date, doctorId: '' }) : undefined;
+      if (block) blockDemand.set(block, Math.max(blockDemand.get(block) ?? 0, demand));
+      else n += demand * (measure === 'weekend' && weekendUnit(ctx) === 'hours' ? ctx.shift(slot, date).hours : 1);
     }
+  }
+  for (const [key, demand] of blockDemand) {
+    const earlier = (plan.groups.get(gradeId) ?? []).filter(d => plan.earlierBlocks.get(d.id)?.has(key)).length;
+    n += Math.max(0, demand - earlier);
   }
   return n;
 }
@@ -628,7 +727,8 @@ function expectedCalls(
  * anyone taking two separate weekend days of one weekend). A kept Block that
  * began last month adds no new weekend: its holder already worked it then.
  */
-function expectedWeekends(ctx: MonthContext, plan: FairnessPlan, gradeId: Id): number {
+function expectedWeekends(ctx: MonthContext, plan: FairnessPlan, gradeId: Id, model: BuiltModel, valueOf: (v: number) => number): number {
+  if (weekendUnit(ctx) !== 'episodes') return expectedCalls(ctx, model, valueOf, gradeId, 'weekend', plan);
   let n = 0;
   for (const run of ctx.weekendRuns()) {
     const dates = run.filter((d) => ctx.inMonth(d));

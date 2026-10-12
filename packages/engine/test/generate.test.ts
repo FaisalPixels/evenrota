@@ -4,7 +4,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { generate, whatWouldItTake } from '../src/generate';
-import { validateRota } from '../src/validate';
+import { slotCandidates, validateRota } from '../src/validate';
 import type { Solver } from '../src/solver';
 import type { Call, Department, GenerateInput, GenerateResult } from '../src/types';
 import { dmcGeneralSurgery } from './fixtures/dmc-gs';
@@ -472,4 +472,111 @@ describe('218a duty hours flow through the optimiser', () => {
     expect(r.breaks.filter((b) => b.ruleId === 'weeklyHours' && b.doctorId === 'j1')).toEqual([]);
     expect(r.breaks.some((b) => b.ruleId === 'weeklyHours' && b.doctorId === 'j2')).toBe(true);
   }, T);
+});
+
+describe('220a optimiser home rest parity', () => {
+  function homeRest(strength: 'hard' | 'strict', factor: number, start: string) {
+    const d = department({ doctors: [doctor('j1', 'junior', { name: 'Doctor A', activeFrom: '2026-04-01', activeTo: '2026-04-02' })], slots: [
+      slot('night', ['junior'], { presence: 'home', weekdays: [3], hours: { weekday: { start: '20:00', hours: 12 } } }),
+      slot('day', ['junior'], { weekdays: [4], hours: { weekday: { start, hours: 8 } } }),
+    ] });
+    for (const rule of Object.values(d.rules)) if ('strength' in rule) rule.strength = 'off';
+    d.rules.minRest = { strength, weight: 200, hours: 10, homeFactor: factor };
+    return d;
+  }
+  it('factor zero preserves both holders and Strict parity', async () => {
+    const d = homeRest('strict', 0, '12:00');
+    const r = await run({ department: d });
+    expect(r.calls).toHaveLength(2);
+    expect(r.strictCost).toBe(0);
+    expect(r.stages.find(s => s.stage === 'strict')!.objective).toBe(0);
+  });
+  it('fractional rest retains one-unit Strict cost and stage-2 equality', async () => {
+    const r = await run({ department: homeRest('strict', 0.5, '12:00') });
+    expect(r.calls).toHaveLength(2);
+    expect(r.strictCost).toBe(200);
+    expect(r.stages.find(s => s.stage === 'strict')!.objective).toBe(200);
+  });
+  it('Hard half-threshold allows 0.6 of full rest and forbids 0.4', async () => {
+    const allowed = await run({ department: homeRest('hard', 0.5, '14:00') });
+    const forbidden = await run({ department: homeRest('hard', 0.5, '12:00') });
+    expect(allowed.calls).toHaveLength(2);
+    expect(forbidden.calls).toHaveLength(1);
+  });
+});
+
+it.each(['noQuickReturn', 'maxConsecutiveNights'] as const)('220a %s home factors retain Strict stage-2 equality', async id => {
+  for (const factor of [0, 0.5, 1]) {
+    const d = department({ doctors: [doctor('j1', 'junior', { name: 'Doctor A', activeFrom: '2026-04-01', activeTo: '2026-04-02' })], slots: [
+      slot('night', ['junior'], { presence: 'home', weekdays: [3], hours: { weekday: { start: '20:00', hours: 12 } } }),
+      slot('day', ['junior'], { weekdays: [4], hours: { weekday: { start: '14:00', hours: 8 } } }),
+    ] });
+    for (const rule of Object.values(d.rules)) if ('strength' in rule) rule.strength = 'off';
+    if (id === 'noQuickReturn') d.rules.noQuickReturn = { strength: 'strict', weight: 300, hours: 10, homeFactor: factor };
+    else d.rules.maxConsecutiveNights = { strength: 'strict', weight: 300, max: 4, restHoursAfter: 10, homeFactor: factor };
+    const r = await run({ department: d });
+    expect(r.calls).toHaveLength(2);
+    expect(r.strictCost).toBe(factor === 1 ? 300 : 0);
+    expect(r.stages.find(s => s.stage === 'strict')!.objective).toBe(r.strictCost);
+  }
+});
+
+describe('222a run-end recovery generation and explanations', () => {
+  it('moves a fifth long shift after a gap, or leaves it empty with named recovery reasons', async () => {
+    const d = department({ doctors: juniors(2, { activeTo: '2026-04-06' }), slots: [slot('long', ['junior'], { weekdays: [1,2,3,4,5,6], hours: { weekday: { start: '07:00', hours: 11 } } })] });
+    for (const rule of Object.values(d.rules)) if ('strength' in rule) rule.strength = 'off';
+    d.rules.maxConsecutiveLongShifts = { strength: 'hard', weight: 300, max: 4, longShiftHours: 10, restHoursAfter: 48 };
+    const fixed: Call[] = [1,2,3,4].map(n => ({ date: `2026-04-0${n}`, slotId: 'long', doctorId: 'j1' }));
+    const moved = await run({ department: d, pinned: fixed, regenerateFrom: '2026-04-06' });
+    expect(moved.calls.find(c => c.date === '2026-04-06')!.doctorId).toBe('j2');
+    expect(moved.strictCost).toBe(0);
+    expect(moved.stages.find(s => s.stage === 'strict')!.objective).toBe(0);
+    d.doctors = [d.doctors[0]!];
+    const short = await run({ department: d, pinned: fixed, regenerateFrom: '2026-04-06' });
+    const missing = short.empty.find(e => e.date === '2026-04-06')!;
+    expect(missing.candidates.some(c => c.reasons.some(r => r.includes('last long shift')))).toBe(true);
+    expect(missing.candidates.map(c => c.reasons.join()).join()).toContain('last long shift');
+    const impossible = await whatWouldItTake({ department: d, month, pinned: fixed }, short.calls, '2026-04-06', 'long');
+    expect(impossible.possible).toBe(false);
+    expect(impossible.message).toContain('Hard');
+    d.rules.maxConsecutiveLongShifts.strength = 'strict';
+    const possible = await whatWouldItTake({ department: d, month, pinned: fixed }, short.calls, '2026-04-06', 'long');
+    expect(possible.possible).toBe(true);
+    expect(possible.addedBreaks.some(b => b.ruleId === 'maxConsecutiveLongShifts' && b.message.includes('last long shift'))).toBe(true);
+  });
+});
+
+
+describe('222a mixed-strength recovery explanations', () => {
+  it.each(['soft', 'strict'] as const)('keeps Hard long recovery visible behind %s night recovery', nightStrength => {
+    const d = department({ doctors: juniors(1, { name: 'Doctor A' }), slots: [slot('night-long', ['junior'], { hours: { weekday: { start: '20:00', hours: 11 } } })] });
+    for (const rule of Object.values(d.rules)) if ('strength' in rule) rule.strength = 'off';
+    d.rules.maxConsecutiveNights = { strength: nightStrength, weight: 300, max: 100, restHoursAfter: 48 };
+    d.rules.maxConsecutiveLongShifts = { strength: 'hard', weight: 300, max: 1, longShiftHours: 10, restHoursAfter: 48 };
+    d.rules.maxConsecutiveDays = { strength: nightStrength === 'soft' ? 'strict' : 'soft', weight: 300, max: 1, restHoursAfter: 48 };
+    const calls: Call[] = [{ date: '2026-04-01', doctorId: 'j1', slotId: 'night-long' }];
+    const [candidate] = slotCandidates({ department: d, month, calls }, '2026-04-03', 'night-long');
+    expect(candidate!.status).toBe('blocked');
+    expect(candidate!.reasons.map(reason => /last (night|long shift|working day)/.exec(reason)?.[1])).toEqual(
+      nightStrength === 'strict' ? ['night', 'long shift'] : ['long shift', 'working day'],
+    );
+    const hypothetical = validateRota({ department: d, month, calls: [...calls, { date: '2026-04-03', doctorId: 'j1', slotId: 'night-long' }] });
+    expect(hypothetical.breaks.filter(b => b.strength === 'hard').map(b => b.ruleId)).toEqual(['maxConsecutiveLongShifts']);
+  });
+});
+
+
+describe('R4 reached-max candidate explanations', () => {
+  it.each(['maxConsecutiveLongShifts', 'maxConsecutiveDays'] as const)('%s leaves isolated Calls free and explains completed runs', id => {
+    const d = department({ doctors: juniors(1, { name: 'Doctor A' }), slots: [slot('long', ['junior'], { hours: { weekday: { start: '07:00', hours: 11 } } })] });
+    for (const rule of Object.values(d.rules)) if ('strength' in rule) rule.strength = 'off';
+    Object.assign(d.rules[id], { strength: 'hard', restHoursAfter: 48 });
+    const call = (n: number): Call => ({ date: `2026-04-${String(n).padStart(2, '0')}`, doctorId: 'j1', slotId: 'long' });
+    const [isolated] = slotCandidates({ department: d, month, calls: [call(1)] }, call(3).date, 'long');
+    expect(isolated!.status).toBe('free'); expect(isolated!.reasons).toEqual([]);
+    const max = d.rules[id].max;
+    const calls = Array.from({ length: max }, (_, i) => call(i + 1));
+    const [blocked] = slotCandidates({ department: d, month, calls }, call(max + 2).date, 'long');
+    expect(blocked!.status).toBe('blocked'); expect(blocked!.reasons.join()).toContain(id === 'maxConsecutiveDays' ? 'last working day' : 'last long shift');
+  });
 });
