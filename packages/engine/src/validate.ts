@@ -5,6 +5,7 @@
  * this on every run.
  */
 import { addDays, diffDays, formatDate, formatShortDate, type ISODate } from './dates';
+import { callBackHoursProblem } from './check';
 import { MonthContext } from './context';
 import { sessionHoursBetween } from './dutyHours';
 import { callCosts, nightRecoveryCost, pairCosts, pairWindowDays, strengthOf, wantedDates, wantedSlots, preferenceSlotName, weightOf } from './evaluate';
@@ -28,7 +29,14 @@ export function validateRota(input: ValidateInput): ValidationResult {
     const problem = staffingCountProblem(slot.count);
     if (problem) throw new Error(`${slot.name}: ${problem}.`);
   }
-  return evaluateMonth(new MonthContext(input), input.calls);
+  const ctx = new MonthContext(input);
+  for (const call of [...input.calls, ...ctx.history]) {
+    if (call.callBackHours === undefined) continue;
+    const slot = ctx.slotById.get(call.slotId);
+    const problem = callBackHoursProblem(call.callBackHours, slot ? ctx.shift(slot, call.date).hours : undefined);
+    if (problem) throw new Error(problem);
+  }
+  return evaluateMonth(ctx, input.calls);
 }
 
 /** Who else could take this Slot on this date, and what stops each of them — for any cell, filled or not. */

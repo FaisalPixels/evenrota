@@ -428,3 +428,14 @@ function runs(dates: ISODate[]): ISODate[][] {
 function byDate(a: Call, b: Call): number {
   return a.date < b.date ? -1 : a.date > b.date ? 1 : 0;
 }
+
+/** Tolerant identity reads never mutate old or future documents. */
+export function slotPresence(slot: Slot): 'inHouse' | 'home' {
+  return slot.presence === 'home' ? 'home' : 'inHouse';
+}
+export function slotTier(slot: Slot): 'primary' | 'backup' | 'escalation' {
+  return slot.tier === 'backup' || slot.tier === 'escalation' ? slot.tier : 'primary';
+}
+export function isHome(slot: Slot): boolean {
+  return slotPresence(slot) === 'home';
+}
