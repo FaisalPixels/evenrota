@@ -252,6 +252,7 @@ These rulings settle the questions below; the builder implements them, never re-
   - an OR weekday that is a Holiday accrues 0 h.
 - **G2: citation fix.** `limitFactor` is at `fairness.ts:261`, not 281–287. The FTE factor multiplies where `factor` is applied inside `fairnessPlan` (`fairness.ts:163–168`).
 - **G3: release order is 218a after 216a merges.** 216a adds a `rollingHours` clone of `addWeeklyHours` and touches the same `model.ts` and `validate.ts` regions. 218a's session hours must flow through **both** `weeklyHours` and 216a's `rollingHours`: one per-date duty-hours helper that both use. The schema order stays 215b → 3, 216b → 4, 218b → 5.
+- **G5: the schema number is taken at build time.** This follows plan 217's ruling S, which overrides "schema 5" in Contract 9 and decision 6: after 216b (4), the next free number on phase-2 when the builder starts, as one incremental `migrate()` step.
 - **G4: planner notes 1–6 are accepted as recommended.** Presets stay silent (0 h), with no low-FTE warning, no Academic-length derivation, no leave-proof flag, and no hours in compare or export.
 
 ## Planner notes and open questions
