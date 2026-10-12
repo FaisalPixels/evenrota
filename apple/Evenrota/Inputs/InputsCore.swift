@@ -104,7 +104,7 @@ struct LeaveRow: Decodable, Equatable, Sendable, Identifiable {
 }
 
 /// One resident's per-type balance row (also the form's live preview).
-struct BalanceRow: Decodable, Equatable, Sendable {
+struct BalanceRow: Decodable, Equatable, Sendable, Hashable {
     let doctor: String?
     let type: String
     let entitled: Int

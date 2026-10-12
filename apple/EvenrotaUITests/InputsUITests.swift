@@ -145,9 +145,7 @@ final class InputsUITests: XCTestCase {
         XCTAssertTrue(picker.waitForExistence(timeout: 5), "the deadline picker")
         picker.tap()
         // The wheel's first day of the shown month.
-        let wheel = picker.pickerWheels.firstMatch
-        let firstDay = wheel.adjust(toPickerWheelValue: "1")
-        XCTAssertTrue(firstDay, "the first of the month")
+        picker.pickerWheels.firstMatch.adjust(toPickerWheelValue: "1")
         pause(app)
         goToTab(app, "requests")
         tapVisible(app.buttons["inputs.requests.add"], in: app)
