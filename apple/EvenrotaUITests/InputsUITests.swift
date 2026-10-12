@@ -10,7 +10,9 @@ final class InputsUITests: XCTestCase {
 
     /// Opens Monthly Inputs on the sample department.
     @MainActor private func openInputs(_ app: XCUIApplication) {
-        app.buttons["newDepartment.sample"].firstMatch.tap()
+        let sample = app.buttons["newDepartment.sample"].firstMatch
+        XCTAssertTrue(sample.waitForExistence(timeout: 15), "the home screen offers the sample department")
+        tapVisible(sample, in: app)
         XCTAssertTrue(app.staticTexts["setup.departmentName"].waitForExistence(timeout: 15), "the sample department opens setup")
         let tab = app.tabBars.buttons["Monthly Inputs"]
         if tab.waitForExistence(timeout: 5) {
