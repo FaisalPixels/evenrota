@@ -284,3 +284,8 @@ The planner (Opus) reviewed this draft against phase-2 `b8b132d`. The questions 
 8. **If 216b has not merged before 219b**, nothing in 219b depends on presets or per-Slot gap overrides except the mutual-exclusion wording; verify `SlotForm.tsx`'s Night Float section anchor (`:331–360`) after any rebase.
 
 **Design-law re-check for this draft:** the plan adds functional setup controls and summary rows using the existing accessible primitives (Field, NumberInput, date input, select, list rows); no landing-page work, palette/type/mark change, icon tiles, pills, glow or decorative elements; all new strings through `t()`; RTL safety inherited from logical CSS and the `?dir=rtl` walks; the anchor preview is data in a table, not a designed artifact; the builder performs the point-by-point rendered review in 219b.
+
+### Round 3 planner rulings (binding, 2026-10-12)
+
+- **Z1:** the Rules-row STOP is resolved by adding the minimal web rows in 219a (`cycleBlock`, `cycleRest` and `cycleRhythm` in the Blocks group), as 216a and 220a did, so the every-rule maintenance check never goes red on phase-2. Apple rows and the cycle Slot form remain 219b's.
+- **Z2:** the cycle rules' preset defaults change saved-state snapshots and Apple goldens. The planner regenerated them; a parsed proof shows the only difference is the three cycle rule objects. Further regeneration under the same proof is allowed; a frozen engine golden or `reference-*.json` change is still a STOP.
