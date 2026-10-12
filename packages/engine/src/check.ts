@@ -3,7 +3,7 @@
  * generation fail or mislead, reported in plain language before any solving.
  */
 import { cycleProblem } from './cycles';
-import { isISODate, parseTime } from './dates';
+import { datesBetween, isISODate, parseTime, weekdayOf } from './dates';
 import { contractedFractionProblem, sessionHoursProblem } from './dutyHours';
 import { RULES, ruleSetting } from './rules';
 import { staffingCountProblem } from './staffing';
@@ -75,6 +75,27 @@ export function checkDepartment(dept: Department): string[] {
     if (ruleSetting(dept.rules, 'maxConsecutiveNights').strength !== 'off' && s.maxConsecutiveNights !== undefined && (!Number.isInteger(s.maxConsecutiveNights) || s.maxConsecutiveNights < 1)) out.push(`${s.name}'s night-run override must be a whole number of at least 1.`);
     const cycleIssue = cycleProblem(s.cycle, doctorIds);
     if (cycleIssue) out.push(`${s.name}'s cycle: ${cycleIssue}.`);
+    if (s.cycle && !cycleIssue) {
+      const cycle = s.cycle;
+      // Check actual calendar runs, including weekday gaps and every hours variant.
+      const dates = datesBetween('2026-01-01', '2026-01-14');
+      const runs = (test: (date: string) => boolean): number => {
+        let run = 0, max = 0;
+        for (const date of dates) { run = (!s.weekdays || s.weekdays.includes(weekdayOf(date))) && test(date) ? run + 1 : 0; max = Math.max(max, run); }
+        return Math.min(cycle.onDays, !s.weekdays || s.weekdays.length === 7 ? (dates.every(test) ? cycle.onDays : max) : max);
+      };
+      const hours = Object.values(s.hours).filter(h => h !== undefined);
+      const conflict = (id: 'maxConsecutiveDays' | 'maxConsecutiveNights' | 'maxConsecutiveLongShifts' | 'rollingHours', exceeds: boolean): void => {
+        const strength = ruleSetting(dept.rules, id).strength;
+        if ((strength === 'strict' || strength === 'hard') && exceeds) out.push(`${s.name}'s cycle conflicts with ${id}: shorten onDays, raise or switch off the cap, or accept the named Strict breaks.`);
+      };
+      conflict('maxConsecutiveDays', runs(() => true) > ruleSetting(dept.rules, 'maxConsecutiveDays').max);
+      conflict('maxConsecutiveNights', runs(() => hours.some(h => { try { return parseTime(h.start) + h.hours * 60 > 1440; } catch { return false; } })) > (s.maxConsecutiveNights ?? ruleSetting(dept.rules, 'maxConsecutiveNights').max));
+      const long = ruleSetting(dept.rules, 'maxConsecutiveLongShifts');
+      conflict('maxConsecutiveLongShifts', runs(() => hours.some(h => h.hours > long.longShiftHours)) > long.max);
+      const rolling = ruleSetting(dept.rules, 'rollingHours');
+      conflict('rollingHours', Math.min(runs(() => true), rolling.windowHours / 24) * Math.max(...hours.map(h => h.hours)) > rolling.max);
+    }
     if (s.cycle !== undefined && s.nightFloat !== undefined) out.push(`${s.name}: choose either a repeating cycle or Night Float, never both.`);
     if (s.weekdays && !s.weekdays.length) out.push(`${s.name} runs on no weekdays.`);
     if (s.nightFloat?.blockLength !== undefined && s.nightFloat.blockLength < 1) {

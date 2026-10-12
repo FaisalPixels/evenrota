@@ -8,7 +8,7 @@ import { addDays, diffDays, type ISODate } from './dates';
 import type { MonthContext } from './context';
 import { sessionHoursBetween } from './dutyHours';
 import { callCosts, nightRecoveryConflict, pairCosts, pairWindowDays, strengthOf, wantedDates, wantedSlots, weightOf } from './evaluate';
-import { fairnessPlan, MEASURES, measuresOf, weekendKey, type FairnessPlan } from './fairness';
+import { cycleBlockKey, fairnessPlan, MEASURES, measuresOf, weekendKey, type FairnessPlan } from './fairness';
 import { LinearModel, type Term } from './lp';
 import { dutyWindows, inDutyWindow, type DutyWindow } from './runs';
 import { datesBetween } from './dates';
@@ -592,6 +592,17 @@ export function addFairnessTerms(ctx: MonthContext, model: BuiltModel, values: A
         const xs = (doctorXs.get(d.id) ?? []).filter(
           (x) => !x.history && ctx.inMonth(x.date) && ctx.countsAsCall(ctx.slotById.get(x.slotId)!),
         );
+        if (measure === 'total' && xs.some(x => ctx.slotById.get(x.slotId)?.cycle?.fairnessUnit === 'blocks')) {
+          const terms: Term[] = [];
+          const blocks = new Map<string, XVar[]>();
+          for (const x of xs) {
+            const key = cycleBlockKey(ctx, callOf(x));
+            if (!key) terms.push({ v: x.v, c: 1 });
+            else if (!plan.earlierBlocks.get(d.id)?.has(key)) push(blocks, key, x);
+          }
+          for (const block of blocks.values()) terms.push({ v: anyCallIndicator(lm, block), c: 1 });
+          return { terms };
+        }
         if (measure !== 'weekend') {
           const terms = xs.map((x) => ({ v: x.v, c: measuresOf(ctx, callOf(x))[measure] })).filter((t) => t.c !== 0);
           return { terms };
@@ -625,7 +636,7 @@ export function addFairnessTerms(ctx: MonthContext, model: BuiltModel, values: A
       const monthTotal =
         measure === 'weekend'
           ? expectedWeekends(ctx, plan, members[0]!.gradeId)
-          : expectedCalls(ctx, model, valueOf, members[0]!.gradeId, measure === 'holiday');
+          : expectedCalls(ctx, model, valueOf, members[0]!.gradeId, measure === 'holiday', plan);
       const groupTotal = priorTotal + monthTotal;
       const z = lm.addVar('continuous');
       soft.push({ v: z, c: weight });
@@ -654,23 +665,33 @@ function expectedCalls(
   valueOf: (v: number) => number,
   gradeId: Id,
   holidaysOnly: boolean,
+  plan: FairnessPlan,
 ): number {
   const empty = new Set(model.uncovered.filter((u) => valueOf(u.v) > 0.5).map((u) => `${u.slotId}|${u.date}`));
   const filled = new Set(model.xs.filter((x) => x.fixed && !x.history).map((x) => `${x.slotId}|${x.date}`));
   const open = new Set(model.uncovered.map((u) => `${u.slotId}|${u.date}`));
   let n = 0;
+  const blockDemand = new Map<string, number>();
   for (const date of ctx.dates) {
     if (holidaysOnly && !ctx.holidayOn(date)) continue;
     for (const slot of ctx.slots) {
       if (slot.gradeIds[0] !== gradeId || !ctx.countsAsCall(slot) || !ctx.slotRuns(slot, date)) continue;
       const k = `${slot.id}|${date}`;
       const required = ctx.staffingCount(slot, date);
+      let demand = 0;
       if (required > 1) {
         const u = model.uncovered.find(u => u.slotId === slot.id && u.date === date);
         const fixed = model.xs.filter(x => x.fixed && !x.history && x.slotId === slot.id && x.date === date).length;
-        n += u ? required - valueOf(u.v) : fixed;
-      } else if (filled.has(k) || (open.has(k) && !empty.has(k))) n++;
+        demand = u ? required - valueOf(u.v) : fixed;
+      } else if (filled.has(k) || (open.has(k) && !empty.has(k))) demand = 1;
+      const block = !holidaysOnly ? cycleBlockKey(ctx, { slotId: slot.id, date, doctorId: '' }) : undefined;
+      if (block) blockDemand.set(block, Math.max(blockDemand.get(block) ?? 0, demand));
+      else n += demand;
     }
+  }
+  for (const [key, demand] of blockDemand) {
+    const earlier = (plan.groups.get(gradeId) ?? []).filter(d => plan.earlierBlocks.get(d.id)?.has(key)).length;
+    n += Math.max(0, demand - earlier);
   }
   return n;
 }

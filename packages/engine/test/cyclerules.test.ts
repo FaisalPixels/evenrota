@@ -99,3 +99,94 @@ describe('cycle model and validator', () => {
     const r = await generate({ department: d, month: '2026-04' }); parity(r); expect(r.calls).toHaveLength(60); expect(r.breaks).toEqual([]);
   });
 });
+
+describe('cycle block fairness', () => {
+  it('collapses totals and history only, retaining Call counts by Slot and weekend/holiday units', async () => {
+    const { fairnessPlan, fairnessRows } = await import('../src/fairness');
+    const d = cycleDepartment(); d.rules.fairness.carryOver = true; d.slots[0]!.cycle!.fairnessUnit = 'blocks';
+    d.slots.push(slot('other', ['junior'], { hours: { weekday: { start: '08:00', hours: 12 } } }));
+    d.holidays = [{ name: 'Invented holiday', from: '2026-04-02', to: '2026-04-02' }];
+    const history = datesBetween('2026-03-29', '2026-03-31').map(date => call(date));
+    const calls = [...datesBetween('2026-04-01', '2026-04-04').map(date => call(date)), ...datesBetween('2026-04-12', '2026-04-18').map(date => call(date)), call('2026-04-22', 'd0', 'other'), ...datesBetween('2026-04-05', '2026-04-11').map(date => call(date, 'd1')), ...datesBetween('2026-04-19', '2026-04-25').map(date => call(date, 'd1'))];
+    const ctx = new MonthContext({ department: d, month: '2026-04', history });
+    const rows = fairnessRows(ctx, fairnessPlan(ctx), calls);
+    expect(rows[0]).toMatchObject({ total: 2, priorTotal: 1, holiday: 1, bySlot: { day: 11, other: 1 } });
+    expect(rows[1]).toMatchObject({ total: 2, priorTotal: 0, bySlot: { day: 14 } });
+  });
+  it('composes expected block totals with 218a FTE and matches the fairness band objective', async () => {
+    const d = cycleDepartment(7, 7, 3); d.slots[0]!.cycle!.fairnessUnit = 'blocks';
+    d.doctors[0]!.contractedFraction = 0.5;
+    d.rules.fairness = { ...d.rules.fairness, strength: 'soft', total: 10, weekend: 0, holiday: 0, carryOver: false };
+    d.rules.cycleRest.strength = 'off'; d.rules.cycleRhythm.strength = 'off';
+    const r = await generate({ department: d, month: '2026-04' }); parity(r);
+    expect(r.fairness.reduce((n, row) => n + row.total, 0)).toBe(5);
+    expect(r.fairness[0]!.targetTotal).toBe(1);
+    expect(r.fairness[1]!.targetTotal).toBe(2); expect(r.fairness[2]!.targetTotal).toBe(2);
+    const errors = r.fairness.map(row => Math.max(0, row.total - Math.ceil(row.targetTotal), Math.floor(row.targetTotal) - row.total));
+    expect(r.stages.find(s => s.stage === 'soft')!.objective).toBeCloseTo(10 * (errors.reduce((a, b) => a + b, 0) + Math.max(...errors)), 6);
+  });
+  it('makes omitted calls-unit and explicit calls-unit generate identical schedules and LPs', async () => {
+    const { createHighsSolver } = await import('../src/solver'); const { writeLP } = await import('../src/lp');
+    const d = cycleDepartment();
+    async function snapshot() {
+      const lp: string[] = []; const real = createHighsSolver();
+      const r = await generate({ department: d, month: '2026-04' }, { async solve(model, objective, rows, options) { lp.push(writeLP(model, objective, rows)); return { ...await real.solve(model, objective, rows, options), seconds: 0 }; } });
+      parity(r); return { r, lp };
+    }
+    const before = await snapshot(); d.slots[0]!.cycle!.fairnessUnit = 'calls'; expect(await snapshot()).toEqual(before);
+  });
+});
+
+describe('cycle setup conflicts and duty-rule interaction', () => {
+  it.each(['maxConsecutiveDays', 'maxConsecutiveNights', 'maxConsecutiveLongShifts', 'rollingHours'] as const)('surfaces %s only when enforced', async id => {
+    const { checkDepartment } = await import('../src/check');
+    const d = cycleDepartment(); d.slots[0]!.hours.weekday = { start: '21:00', hours: 12 };
+    d.rules[id].strength = 'strict';
+    if (id === 'maxConsecutiveDays') d.rules[id].max = 6;
+    expect(checkDepartment(d).some(p => p.includes('cycle') && p.includes(id))).toBe(true);
+    d.rules[id].strength = 'hard'; expect(checkDepartment(d).some(p => p.includes(id))).toBe(true);
+    d.rules[id].strength = 'soft'; expect(checkDepartment(d)).toEqual([]);
+    d.rules[id].strength = 'off'; expect(checkDepartment(d)).toEqual([]);
+    if (id === 'maxConsecutiveDays') { d.rules[id].strength = 'strict'; d.rules[id].max = 7; expect(checkDepartment(d)).toEqual([]); }
+    delete d.slots[0]!.cycle; d.rules[id].strength = 'strict'; expect(checkDepartment(d)).toEqual([]);
+  });
+  it('never exempts a cycle from night caps or recovery after its last night', async () => {
+    const d = cycleDepartment(); d.slots[0]!.hours.weekday = { start: '21:00', hours: 10 };
+    d.rules.maxConsecutiveNights = { strength: 'strict', weight: 300, max: 4, restHoursAfter: 46 };
+    d.rules.cycleRest.strength = 'off'; d.rules.cycleRhythm.strength = 'off';
+    const r = await generate({ department: d, month: '2026-04', pinned: datesBetween('2026-04-05', '2026-04-11').map(date => call(date)) }); parity(r);
+    expect(r.breaks.some(b => b.ruleId === 'maxConsecutiveNights')).toBe(true);
+    const edited = validateRota({ department: d, month: '2026-04', calls: [...datesBetween('2026-04-05', '2026-04-11').map(date => call(date)), call('2026-04-13')] });
+    expect(edited.breaks.some(b => b.ruleId === 'maxConsecutiveNights' && b.message.includes('last night of a run') && b.message.includes('minimum 46 h'))).toBe(true);
+  });
+  it('keeps Arabic names and digit families intact in cycle break messages', () => {
+    const d = cycleDepartment(); d.doctors[0]!.name = 'طبيب أ ١۲'; d.slots[0]!.name = 'وردية ٣۴';
+    const r = validateRota({ department: d, month: '2026-04', calls: [call('2026-04-01'), call('2026-04-06')] });
+    expect(r.breaks.find(b => b.ruleId === 'cycleRest')!.message).toContain('طبيب أ ١۲');
+    expect(r.breaks.find(b => b.ruleId === 'cycleRest')!.message).toContain('وردية ٣۴');
+  });
+});
+
+describe('each cycle-rule row independently', () => {
+  it.each(['off', 'soft', 'strict', 'hard'] as Strength[])('keeps cycleRest objective parity at %s on an unavoidable pinned conflict', async strength => {
+    const d = cycleDepartment(7, 7, 3); d.rules.cycleRest.strength = strength; d.rules.cycleBlock.strength = 'off'; d.rules.cycleRhythm.strength = 'off';
+    const r = await generate({ department: d, month: '2026-04', pinned: [call('2026-04-01'), call('2026-04-06')] }); parity(r);
+    const breaks = r.breaks.filter(b => b.ruleId === 'cycleRest');
+    if (strength === 'off') expect(breaks).toEqual([]); else expect(breaks.length).toBeGreaterThan(0);
+    if (strength === 'soft') expect(r.stages.find(s => s.stage === 'soft')!.objective).toBeCloseTo(r.softCost, 6);
+  });
+  it.each(['off', 'soft', 'strict', 'hard'] as Strength[])('keeps cycleBlock objective parity at %s on a pinned split', async strength => {
+    const d = cycleDepartment(7, 7, 3); d.rules.cycleBlock.strength = strength; d.rules.cycleRest.strength = 'off'; d.rules.cycleRhythm.strength = 'off';
+    const r = await generate({ department: d, month: '2026-04', pinned: [call('2026-04-01'), call('2026-04-02', 'd1')] }); parity(r);
+    const breaks = r.breaks.filter(b => b.ruleId === 'cycleBlock');
+    if (strength === 'off') expect(breaks).toEqual([]); else expect(breaks.length).toBeGreaterThan(0);
+    if (strength === 'soft') expect(r.stages.find(s => s.stage === 'soft')!.objective).toBeCloseTo(r.softCost, 6);
+  });
+  it('names the cycle line and rest rule for a blocked empty-date candidate', () => {
+    const d = cycleDepartment(); d.rules.cycleRest.strength = 'hard';
+    const notes = slotCandidates({ department: d, month: '2026-04', calls: [call('2026-04-01')] }, '2026-04-06', 'day');
+    expect(notes.find(p => p.doctorId === 'd0')).toMatchObject({ status: 'blocked' });
+    expect(notes.find(p => p.doctorId === 'd0')!.reasons.join()).toContain('Cycle rest');
+    expect(notes.find(p => p.doctorId === 'd0')!.reasons.join()).toContain('line 1');
+  });
+});
