@@ -113,3 +113,5 @@ Supervised by the planner, one builder at a time. Each builder works on `plan/NN
 | 209 | Apple: monthly inputs (Leave and balances, Day-off Requests, Preferences, Holidays incl. Umm al-Qura in the core, deadlines) via the core | 206, 206b, 206y, 209w | TODO (written; drafted by GLM-5.3, planner-approved) |
 | 210–214 | Apple app, option A (DECISIONS §36): editor (checkpoint 2; real iPhone first, §38), publish, exports, fairness and compare, acceptance (final checkpoint) | 204a | TODO (written one at a time; 210 waits for the real-iPhone session, §38) |
 | 215 | Engine + app: Slot staffing counts (several doctors per Slot-date, weekday/weekend/Holiday variants); two runs, 215a engine then 215b app, backups schema 3 and Apple (every-specialty sequence, research 2026-10-12) | 215a: —; 215b: 215a, 206b | TODO (written; drafted by Sol, planner decisions recorded) |
+| 215a | Slot staffing counts: engine checkpoint only | phase-2 | IN PROGRESS (engine built; planner-local gates and spot-check pending) |
+| 215b | Slot staffing counts: app readers, setup and schema 3 together | 215a merged; scope refreshed against 206b | TODO (not executed by 215a) |

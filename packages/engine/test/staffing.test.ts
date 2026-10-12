@@ -1,12 +1,22 @@
 import { expect, it } from 'vitest';
 import { checkStaffingDefaultGolden } from './make-staffing-default-golden.mjs';
+import { checkDepartment } from '../src/check';
+import { department, juniors, slot } from './helpers';
+import type { Slot } from '../src/types';
+import { slotStaffingCount, callsForSlotDate, missingPlaces } from '../src/staffing';
+import { generate } from '../src/generate';
+import type { GenerateInput, Call } from '../src/types';
+import { validateRota, slotCandidates } from '../src/validate';
+import { whatWouldItTake } from '../src/generate';
+import { MonthContext } from '../src/context';
+import { addFairnessTerms, buildModel } from '../src/model';
+import { createHighsSolver } from '../src/solver';
+import { writeLP } from '../src/lp';
+
 it('preserves BASE complete count-1 results, validation, canonical Apple references and every stage LP byte', async () => {
   await expect(checkStaffingDefaultGolden()).resolves.toBeUndefined();
 }, 180_000);
 
-import { checkDepartment } from '../src/check';
-import { department, juniors, slot } from './helpers';
-import type { Slot } from '../src/types';
 it('refuses malformed staffing counts and warns about an insufficient distinct Grade pool', () => {
   for (const count of [null, {}, { weekday: 0 }, { weekday: -1 }, { weekday: 1.5 }, { weekday: NaN }, { weekday: Infinity }, { weekday: Number.MAX_SAFE_INTEGER + 1 }, { weekday: '2' }, { weekday: 2, weekend: 0 }]) {
     const s = { ...slot('jr', ['junior']), count } as unknown as Slot;
@@ -16,8 +26,6 @@ it('refuses malformed staffing counts and warns about an insufficient distinct G
   expect(checkDepartment(department({ doctors: juniors(2), slots: [s] })).some(x => x.includes('3 doctors'))).toBe(true);
 });
 
-import { slotStaffingCount, callsForSlotDate, missingPlaces } from '../src/staffing';
-import { generate } from '../src/generate';
 it('resolves counts independently of hours with Holiday fallback and non-running dates', () => {
   const s = slot('jr', ['junior'], { count: { weekday: 2, weekend: 3 } });
   expect(slotStaffingCount(s, '2026-04-01', [5, 6])).toBe(2);
@@ -37,7 +45,6 @@ it('refuses invalid count before calling the solver', async () => {
   expect(solves).toBe(0);
 });
 
-import type { GenerateInput, Call } from '../src/types';
 const teamInput = (n = 3, pool = 4): GenerateInput => ({
   month: '2026-04', regenerateFrom: '2026-04-30',
   department: department({ doctors: juniors(pool), slots: [slot('jr', ['junior'], { count: { weekday: n }, hours: { weekday: { start: '07:00', hours: 8 } } })], rules: { callGap: { strength: 'strict', weight: 200, minDays: 1 }, maxCallsPerMonth: { strength: 'strict', weight: 150, default: 31 } } }),
@@ -50,12 +57,14 @@ it('fills three places and the residual of one Pin, retaining full and excess pi
     expect(r.calls).toHaveLength(Math.max(3, ids.length));
     for (const id of ids) expect(r.calls).toContainEqual(teamCall(id));
     expect(r.stages[0]!.objective).toBe(0);
+    expect(r.breaks.filter(b => b.strength === 'hard')).toHaveLength(ids.length > 3 ? 1 : 0);
   }
 });
 it('counts each missing place, deduplicates identical Pins and preserves all earlier kept Calls', async () => {
   const r = await generate(teamInput(3, 1));
   expect(r.calls).toHaveLength(1);
   expect(r.stages[0]!.objective).toBe(2);
+  expect(r.empty.filter(e => e.date >= '2026-04-30').reduce((n, e) => n + missingPlaces(e), 0)).toBe(r.stages[0]!.objective);
   const pinned = await generate({ ...teamInput(), pinned: [teamCall('j1'), teamCall('j1'), teamCall('j2')] });
   expect(pinned.calls).toHaveLength(3);
   expect(pinned.warnings.some(w => w.includes('given twice'))).toBe(true);
@@ -72,7 +81,6 @@ it('fills three eight-hour ER Slots with two distinct doctors each and one Call 
   for (const s of input.department.slots) expect(callsForSlotDate(r.calls, '2026-04-30', s.id)).toHaveLength(2);
 });
 
-import { validateRota, slotCandidates } from '../src/validate';
 it('validates zero through four holders by capacity, distinct known identities and existing Hard rules', () => {
   const input = teamInput();
   for (let n = 0; n <= 4; n++) {
@@ -109,7 +117,6 @@ it('prices fairness on filled places including a partially staffed pinned team',
   expect(r.fairness.map(f => f.targetTotal)).toEqual([2, 2, 2]);
 });
 
-import { whatWouldItTake } from '../src/generate';
 it('fully staffs a partial pinned target, refuses jointly impossible teams and returns full targets unchanged', async () => {
   const input = { ...teamInput(), pinned: [teamCall('j1')] };
   const r = await whatWouldItTake(input, input.pinned, '2026-04-30', 'jr');
@@ -174,7 +181,7 @@ it('keeps constant Weekend and Night Float teams with membership equality, inclu
   expect(r.breaks.filter(b => b.ruleId === 'weekendBlock')).toEqual([]);
   const fri = callsForSlotDate(r.calls, '2026-04-24', 'jr').map(c => c.doctorId).sort();
   expect(callsForSlotDate(r.calls, '2026-04-25', 'jr').map(c => c.doctorId).sort()).toEqual(fri);
-  const partial = validateRota({ ...input, calls: r.calls.filter((c, i) => i !== 3) });
+  const partial = validateRota({ ...input, calls: r.calls.filter((_c, i) => i !== 3) });
   expect(partial.breaks.find(b => b.ruleId === 'weekendBlock')!.message).toContain('understaffed on 25 Apr');
   input.department.slots[0]!.nightFloat = { restDaysAfter: 0 };
   input.department.slots[0]!.weekendBlock = false;
@@ -185,8 +192,6 @@ it('keeps constant Weekend and Night Float teams with membership equality, inclu
   expect(nf.fairness.every(f => f.total === 0)).toBe(true);
 });
 
-import { MonthContext } from '../src/context';
-import { addFairnessTerms, buildModel } from '../src/model';
 it('uses max Weekend Block demand minus distinct continuing historical holders at a month boundary', () => {
   const input = teamInput(3, 3);
   input.month = '2026-08';
@@ -247,4 +252,65 @@ it('allows changing team sizes to incur membership changes or shortages under Ha
   expect(strict.stages[0]!.objective).toBe(0);
   expect(strict.breaks.find(b => b.ruleId === 'weekendBlock')!.cost).toBe(6);
   expect(strict.stages[1]!.objective).toBe(strict.strictCost);
+});
+it('preserves complete results and LP bytes for omitted versus explicit count one', async () => {
+  const omitted = teamInput(1, 3);
+  delete omitted.department.slots[0]!.count;
+  const explicit = structuredClone(omitted);
+  explicit.department.slots[0]!.count = { weekday: 1, weekend: 1, holiday: 1 };
+  const capture = async (input: GenerateInput) => {
+    const real = createHighsSolver();
+    const lp: string[] = [];
+    const r = await generate(input, { async solve(m, objective, rows, options) {
+      lp.push(writeLP(m, objective, rows));
+      return { ...await real.solve(m, objective, rows, options), seconds: 0 };
+    } });
+    return { result: JSON.stringify(r), lp };
+  };
+  expect(await capture(explicit)).toEqual(await capture(omitted));
+});
+it('checks every continuing historical team member for rest and Call Gap', async () => {
+  const input = teamInput(2, 2);
+  input.month = '2026-05';
+  input.regenerateFrom = '2026-05-01';
+  input.department.doctors = input.department.doctors.map(d => ({ ...d, activeTo: '2026-05-01' }));
+  input.history = [teamCall('j1'), teamCall('j2')];
+  input.department.rules.minRest.hours = 20;
+  input.department.rules.callGap.minDays = 3;
+  const r = await generate(input);
+  expect(r.calls).toHaveLength(2);
+  for (const id of ['j1', 'j2']) {
+    expect(r.breaks.filter(b => b.doctorId === id).map(b => b.ruleId)).toEqual(expect.arrayContaining(['minRest', 'callGap']));
+  }
+  expect(r.stages[1]!.objective).toBe(r.strictCost);
+});
+it('handles empty pools, removed Pins, non-counting Slots and no Slots without coercing demand', async () => {
+  const none = await generate(teamInput(3, 0));
+  expect(none.calls).toEqual([]);
+  expect(none.stages[0]!.objective).toBe(3);
+  expect(none.empty.find(e => e.date === '2026-04-30')).toMatchObject({ missing: 3 });
+  const input = teamInput();
+  input.department.slots[0]!.countsAsCall = false;
+  const unpinned = await generate({ ...input, pinned: [] });
+  expect(unpinned.calls).toHaveLength(3);
+  expect(unpinned.fairness.every(f => f.total === 0)).toBe(true);
+  input.department.slots = [];
+  const empty = await generate(input);
+  expect(empty.calls).toEqual([]);
+  expect(empty.empty).toEqual([]);
+});
+
+it('prices each fallback-Grade team Call separately and agrees with validation', async () => {
+  const input = teamInput(3, 1);
+  input.department.doctors.push({ id: 'c1', name: 'Invented C1', gradeId: 'consultant' }, { id: 'c2', name: 'Invented C2', gradeId: 'consultant' });
+  input.department.slots[0]!.gradeIds.push('consultant');
+  input.department.rules.fairness.strength = 'off';
+  const r = await generate(input);
+  expect(r.calls).toHaveLength(3);
+  const checked = validateRota({ ...input, calls: r.calls });
+  const fallback = checked.breaks.filter(b => b.ruleId === 'fallbackGrade');
+  expect(fallback).toHaveLength(2);
+  expect(fallback.reduce((n, b) => n + b.cost, 0)).toBe(40);
+  expect(r.stages[2]!.objective).toBe(checked.softCost);
+  expect(r.stages[1]!.objective).toBe(checked.strictCost);
 });
