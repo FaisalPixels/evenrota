@@ -17,18 +17,25 @@ struct InputsDateField: View {
     var identifier: String
     var error: String?
     var range: ClosedRange<Date>? = nil
+    var emptyLabel: String? = nil
 
     var body: some View {
         VStack(alignment: .leading, spacing: Tokens.Spacing.base) {
             SetupLabel(Text(verbatim: label))
                 .accessibilityHidden(true)
-            if InputsWords.isValidISODate(iso) {
+            if iso.isEmpty, let emptyLabel {
+                SetupHint(Text(verbatim: emptyLabel))
+                picker
+            } else if InputsWords.isValidISODate(iso) {
                 picker
             } else {
-                HStack(spacing: Tokens.Spacing.base * 2) {
-                    Text(verbatim: iso.isEmpty ? String(localized: .inputsInvalidDate) : iso)
-                        .font(.system(Tokens.TextStyle.base))
-                        .foregroundStyle(Color("Muted"))
+                VStack(alignment: .leading, spacing: Tokens.Spacing.base) {
+                    if !iso.isEmpty {
+                        Text(verbatim: iso)
+                            .font(.system(Tokens.TextStyle.base))
+                            .foregroundStyle(Color("Muted"))
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
                     InputsBadge(text: Text(.inputsInvalidDate), kind: .hard)
                 }
                 picker
@@ -116,6 +123,7 @@ struct InputsRows<Content: View>: View {
 }
 
 struct InputsLeaveTab: View {
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     let dept: DepartmentSnapshot
     let model: InputsModel
     let state: Data
@@ -129,20 +137,7 @@ struct InputsLeaveTab: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Tokens.Spacing.base * 4) {
-            HStack(spacing: Tokens.Spacing.base * 2) {
-                subViewButton(.leaves, Text(.inputsLeaveList))
-                subViewButton(.balances, Text(.inputsLeaveBalances))
-                Spacer(minLength: 0)
-                if subView == .leaves {
-                    Button {
-                        addDraft()
-                    } label: {
-                        Text(.inputsLeaveAdd)
-                    }
-                    .buttonStyle(SetupButtonStyle())
-                    .accessibilityIdentifier("inputs.leave.add")
-                }
-            }
+            toolbar
             if subView == .balances {
                 balancesCard
                 entitlementsCard
@@ -152,6 +147,37 @@ struct InputsLeaveTab: View {
             }
         }
         .modifier(KeyboardDoneBar())
+    }
+
+    private var toolbar: some View {
+        Group {
+            if dynamicTypeSize.isAccessibilitySize {
+                VStack(alignment: .leading, spacing: Tokens.Spacing.base * 2) {
+                    subViewButton(.leaves, Text(.inputsLeaveList))
+                    subViewButton(.balances, Text(.inputsLeaveBalances))
+                    addLeaveButton
+                }
+            } else {
+                HStack(spacing: Tokens.Spacing.base * 2) {
+                    subViewButton(.leaves, Text(.inputsLeaveList))
+                    subViewButton(.balances, Text(.inputsLeaveBalances))
+                    Spacer(minLength: 0)
+                    addLeaveButton
+                }
+            }
+        }
+    }
+
+    @ViewBuilder private var addLeaveButton: some View {
+        if subView == .leaves {
+            Button {
+                addDraft()
+            } label: {
+                Text(.inputsLeaveAdd)
+            }
+            .buttonStyle(SetupButtonStyle())
+            .accessibilityIdentifier("inputs.leave.add")
+        }
     }
 
     private func subViewButton(_ candidate: SubView, _ title: Text) -> some View {

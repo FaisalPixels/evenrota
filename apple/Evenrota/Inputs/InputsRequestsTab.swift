@@ -26,14 +26,13 @@ struct InputsDeadlineEditor: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Tokens.Spacing.base) {
-            SetupLabel(field == "requestDeadline" ? Text(.inputsDeadlinesRequestDeadline) : Text(.inputsDeadlinesDueDate))
-                .accessibilityHidden(true)
-            HStack(spacing: Tokens.Spacing.base * 2) {
+            VStack(alignment: .leading, spacing: Tokens.Spacing.base * 2) {
                 InputsDateField(label: field == "requestDeadline" ? String(localized: .inputsDeadlinesRequestDeadline) : String(localized: .inputsDeadlinesDueDate),
                                 iso: Binding(
                                     get: { value ?? "" },
                                     set: { set($0) }
-                                ), identifier: "inputs.deadline.\(field)")
+                                ), identifier: "inputs.deadline.\(field)",
+                                emptyLabel: value == nil ? String(localized: .setupDoctorNotSet) : nil)
                 if let countdown {
                     InputsBadge(text: Text(verbatim: InputsWords.countdown(countdown)),
                                 kind: countdown.variant == "hard" ? .hard : countdown.variant == "strict" ? .strict : .muted)

@@ -277,11 +277,38 @@ struct InputsScreen: View {
     // MARK: The month header
 
     private var monthHeader: some View {
+        Group {
+            if dynamicTypeSize.isAccessibilitySize {
+                VStack(alignment: .leading, spacing: Tokens.Spacing.base * 2) {
+                    monthTitle
+                    monthButtons
+                }
+            } else {
+                HStack(spacing: Tokens.Spacing.base * 2) {
+                    monthButtons
+                    monthTitle
+                }
+            }
+        }
+    }
+
+    private var monthTitle: some View {
+        Text(verbatim: InputsWords.monthTitle(model.month))
+            .font(.system(Tokens.TextStyle.xl, design: .rounded, weight: .semibold))
+            .foregroundStyle(Color("Text"))
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .accessibilityAddTraits(.isHeader)
+            .accessibilityIdentifier("inputs.monthTitle")
+    }
+
+    private var monthButtons: some View {
         HStack(spacing: Tokens.Spacing.base * 2) {
             Button {
                 shift(-1)
             } label: {
                 Image(systemName: "chevron.backward")
+                    .font(.system(size: Tokens.Spacing.base * 5, weight: .semibold))
                     .frame(width: 44, height: 44)
                     .contentShape(Rectangle())
             }
@@ -293,6 +320,7 @@ struct InputsScreen: View {
                 shift(1)
             } label: {
                 Image(systemName: "chevron.forward")
+                    .font(.system(size: Tokens.Spacing.base * 5, weight: .semibold))
                     .frame(width: 44, height: 44)
                     .contentShape(Rectangle())
             }
@@ -300,12 +328,6 @@ struct InputsScreen: View {
             .foregroundStyle(Color("AccentStrong"))
             .accessibilityLabel(Text(.inputsMonthNext))
             .accessibilityIdentifier("inputs.month.next")
-            Text(verbatim: InputsWords.monthTitle(model.month))
-                .font(.system(Tokens.TextStyle.xl, design: .rounded, weight: .semibold))
-                .foregroundStyle(Color("Text"))
-                .accessibilityAddTraits(.isHeader)
-                .accessibilityIdentifier("inputs.monthTitle")
-            Spacer(minLength: 0)
         }
     }
 
@@ -356,12 +378,11 @@ struct InputsScreen: View {
             } label: {
                 candidate.title
                     .fixedSize(horizontal: false, vertical: true)
-                    .frame(maxWidth: .infinity)
                     .font(.system(Tokens.TextStyle.base, weight: .medium))
                     .foregroundStyle(Color(tab == candidate ? "OnAccent" : "Text"))
                     .padding(.vertical, Tokens.Spacing.base * 2)
                     .padding(.horizontal, Tokens.Spacing.base * 3)
-                    .frame(minHeight: 44)
+                    .frame(maxWidth: .infinity, minHeight: Tokens.Spacing.base * 16)
                     .background(Color(tab == candidate ? "Accent" : "Surface"), in: Capsule())
                     .overlay(Capsule().strokeBorder(Color(tab == candidate ? "Accent" : "Line")))
                     .contentShape(Capsule())
