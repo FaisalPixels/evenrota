@@ -53,6 +53,7 @@ struct DoctorFormSheet: View {
             .background(Color("Canvas"))
             .navigationTitle(Text(title))
             .navigationBarTitleDisplayMode(.inline)
+            .modifier(KeyboardDoneBar())
         }
         .onAppear(perform: seed)
         .interactiveDismissDisabled(saving)
