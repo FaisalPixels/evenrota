@@ -199,7 +199,7 @@ Whole-diff review; the assumption search (below); every gate a–f (+m–n) with
 - **Directional quick return:** `noQuickReturn.hours = 30`, `minRest = 8`: night→day with 28 h rest breaks; day→night with 28 h rest does not (and no other break fires); night→next-night is not `noQuickReturn`'s case.
 - **`postCallOff`:** a Call on the Post-call Day breaks; the same pair is *not* reported as a separate `minRest` break when rest ≥ minRest (rules are independent; both can fire on one pair when both are broken — assert the exact units).
 - **Per-Slot gap:** Q-call Slot (`callGapMinDays 3`, 24 h) + Day Slot (8 h, global gap 1): Q on d and d+3 allowed, Q on d and d+2 breaks (message names the Q Slot); Day daily for the same doctor allowed; surgical default (global 3, no overrides) unchanged.
-- **`dayOffPer7` variants:** a rota with 7 consecutive worked days inside 24 worked-in-28 breaks `each-7` but not `average-28`; ~~a rota with no 7-day run but 25 worked days in 28 breaks `average-28` but not `each-7`~~ (struck by the planner, 2026-10-12: impossible, because `each-7` implies `average-28`; DECISIONS §58).
+- **`dayOffPer7` variants:** a rota with 7 consecutive worked days inside 24 worked-in-28 breaks `each-7` but not `average-28`; prove that `each-7` implies `average-28` by summing four disjoint 7-date occupied-union windows inside any 28 dates (user-approved implication proof, 2026-10-13). ~~a rota with no 7-day run but 25 worked days in 28 breaks `average-28` but not `each-7`~~ (struck by the planner, 2026-10-12: impossible, because `each-7` implies `average-28`; DECISIONS §58).
 - **`rollingHours`:** 72/168 with 12 h shifts: six shifts in the window pass, seven break (84 h); window slides (the same Calls pass when the window ends two days earlier).
 - **`maxShiftLength`:** a 26 h Slot with the limit at 24: Strict prices one unit per Call; Hard makes the Slot unfillable with candidates naming the rule; setup warning from `check.ts` still fires.
 - **Parity:** for every scenario above solved through `generate`, validator `strictCost` equals the optimiser's stage-2 objective, and the "Internal check failed" warning never appears.
@@ -292,6 +292,10 @@ Replaces Contract 4's additive day-off formulation, preserving ruling A. Only wh
 Exactly the two web characterisation snapshot files, the stale setup golden (`npx tsx apple/scripts/make-setup-goldens.mts`) and ten stale backup goldens (normal `npx tsx apple/scripts/make-backup-goldens.mts` regeneration) may change only by adding the eight off-default rule objects. Prove parsed equality against previous content after removing those eight keys, record it in the report, and commit regeneration separately. Replay frozen staffing/rules engine goldens and three Apple references with `--check`; never regenerate them.
 
 Old v1/v2 backups and stored departments have no eight-rule entries. Without a schema bump, every engine read (model/evaluate/validate/explain/check/pairWindowDays) and RulesStep read uses a tolerant accessor: absence is the off default. Optional Slot overrides also tolerate absence. Test missing-key complete frozen generation/validation equality, v1/v2 web parse/migrate generation, eight Off rows, and enabling one rule writing only its key through shared `patchRule`. Mutate to a direct non-tolerant read and prove the missing-key byte test fails.
+
+### I. Day-off implication proof (user confirmation, 2026-10-13)
+
+The user selected “Use implication proof”. Replace only the impossible reverse acceptance case with the proof that four disjoint each-7 windows permit at most `4 × 6 = 24` occupied dates in any 28-date window. Occupancy remains the Call-or-recovery union from A/F. Retain the valid distinguishing case that passes average-28 but fails each-7. This confirms the planner's existing §58 resolution; no rule, golden or schema semantics change.
 
 ## Planner notes and open questions
 
