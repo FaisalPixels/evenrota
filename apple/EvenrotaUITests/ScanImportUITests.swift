@@ -57,7 +57,17 @@ final class ScanImportUITests: XCTestCase {
         tap(app.buttons["import.photos"], in: app)
         let cell = app.images.matching(NSPredicate(format: "label BEGINSWITH 'Photo'")).firstMatch
         if !cell.waitForExistence(timeout: 15) { print("SCAN-PHOTO-TREE \(app.debugDescription)"); attachScreen(app, "scan-photo-missing") }
-        XCTAssertTrue(cell.exists); cell.tap()
+        XCTAssertTrue(cell.exists)
+        // iOS 26's remote picker grid cells never pass hit-testing (the hit
+        // lands on the PXG grid container), so wait for the grid to settle
+        // and tap coordinates inside the cell itself.
+        var settled = cell.frame
+        for _ in 0..<20 {
+            Thread.sleep(forTimeInterval: 0.25)
+            if cell.frame == settled { break }
+            settled = cell.frame
+        }
+        cell.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         let add = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Add'")).firstMatch
         XCTAssertTrue(add.waitForExistence(timeout: 5)); add.tap()
     }
@@ -133,7 +143,10 @@ final class ScanImportUITests: XCTestCase {
             let app = launch(args); open(app)
             try auditScreen(app); attachScreen(app, "scan-source-\(args.last ?? "light")")
             tap(app.buttons["import.photos"], in: app)
-            let cancel = app.buttons["Cancel"].firstMatch
+            // The system picker's own Cancel (identifier 'Cancel'); the app's
+            // covered Cancel shares the label and can never be hittable beneath
+            // the presented picker.
+            let cancel = app.buttons.matching(NSPredicate(format: "identifier == 'Cancel'")).firstMatch
             XCTAssertTrue(cancel.waitForExistence(timeout: 15)); cancel.tap()
             XCTAssertTrue(app.buttons["import.photos"].waitForExistence(timeout: 10))
             tap(app.buttons["import.cancel"], in: app); app.terminate()
