@@ -234,3 +234,32 @@ describe('migrate', () => {
     expect(() => migrate({ schemaVersion: 1, departments: [{ presetId: 'generic' }] })).toThrow();
   });
 });
+
+
+describe('218b schema 5 duty fields', () => {
+  it('coordinates schema 5 and validates 4→5 without inserting fields', () => {
+    expect(SCHEMA_VERSION).toBe(5);
+    const state = stateWith('Duty');
+    const original = JSON.stringify(state.departments.map(r => r.department));
+    for (const version of [1,2,3,4,5]) {
+      expect(JSON.stringify(migrate({...state, schemaVersion: version}).departments.map(r => r.department))).toBe(original);
+    }
+  });
+  it('refuses malformed FTE/session defaults without overwriting the stored document', async () => {
+    for (const version of [4,5]) for (const bad of [0,-0.1,1.1,NaN,Infinity,'0.6',null]) {
+      const state = stateWith('Invalid');
+      state.schemaVersion = version;
+      state.departments[0]!.department.doctors = [{id:'d',name:'Test',gradeId:'junior',contractedFraction:bad as number}];
+      await set('rota:state', state);
+      await expect(loadDocument()).rejects.toThrow(/fraction/);
+      expect(await get('rota:state')).toEqual(state);
+    }
+    for (const bad of [-1,25,NaN,Infinity,'8',null,[]]) {
+      const state = stateWith('Invalid');
+      state.departments[0]!.department.sessionHours = (typeof bad === 'number' || typeof bad === 'string' ? {orDay:bad} : bad) as never;
+      await set('rota:state', state);
+      await expect(loadDocument()).rejects.toThrow(/session/i);
+      expect(await get('rota:state')).toEqual(state);
+    }
+  });
+});
