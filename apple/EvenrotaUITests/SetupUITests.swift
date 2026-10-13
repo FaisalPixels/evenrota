@@ -15,6 +15,42 @@
 //   - iPad landscape geometry for the setup card.
 import XCTest
 
+/// Choose an in-content audit position where totals captions do not straddle
+/// the top sampling band. This changes scroll placement, never audit policy.
+enum HolidayCaptionAuditPlacement {
+    private static func finitePositive(_ frame: CGRect) -> Bool {
+        [frame.minX, frame.minY, frame.maxX, frame.maxY, frame.width, frame.height].allSatisfy(\.isFinite)
+            && frame.size.width > 0 && frame.size.height > 0
+    }
+
+    static func clearsNavigation(_ frames: [CGRect], navigationBottom: CGFloat, contentBand: CGRect, clearance: CGFloat = 8) -> Bool {
+        !frames.isEmpty && navigationBottom.isFinite && finitePositive(contentBand) && frames.allSatisfy {
+            finitePositive($0) && ($0.maxY <= navigationBottom - clearance || $0.minY >= contentBand.minY + clearance)
+        }
+    }
+
+    static func targetY(caption: CGRect, captions: [CGRect], window: CGRect, navigationBottom: CGFloat, contentBand: CGRect) -> CGFloat? {
+        let frames = [caption, window, contentBand] + captions
+        guard !captions.isEmpty, frames.allSatisfy(finitePositive), navigationBottom.isFinite,
+              navigationBottom >= window.minY, navigationBottom <= contentBand.minY else { return nil }
+        let lower = contentBand.minY + caption.height / 2 + 16
+        let upper = contentBand.maxY - caption.height / 2 - 16
+        guard lower <= upper else { return nil }
+        func clamped(_ value: CGFloat) -> CGFloat { min(upper, max(lower, value)) }
+        // The nearest safe position is either the center or a boundary where
+        // one caption is wholly under chrome or clear of its sampling edge.
+        var candidates = [clamped(contentBand.midY), lower, upper]
+        for frame in captions {
+            candidates.append(clamped(navigationBottom - 16 - (frame.maxY - caption.midY)))
+            candidates.append(clamped(contentBand.minY + 16 - (frame.minY - caption.midY)))
+        }
+        return candidates.filter { target in
+            let moved = captions.map { $0.offsetBy(dx: 0, dy: target - caption.midY) }
+            return clearsNavigation(moved, navigationBottom: navigationBottom, contentBand: contentBand, clearance: 16)
+        }.min { abs($0 - contentBand.midY) < abs($1 - contentBand.midY) }
+    }
+}
+
 final class SetupUITests: XCTestCase {
     override func setUp() {
         continueAfterFailure = false
@@ -46,6 +82,8 @@ final class SetupUITests: XCTestCase {
             XCTAssertFalse(excused(invalid), "non-finite frame stays strict: \(invalid)")
         }
         XCTAssertFalse(excused(CGRect(x: 44, y: 0, width: 80, height: 18)), "fully in-window caption is audited")
+        XCTAssertFalse(excused(CGRect(x: 44, y: 108, width: 96, height: 58.5)),
+                       "the round-7 SE Calls finding reaches content and cannot qualify for H1")
         XCTAssertFalse(excused(CGRect(x: 44, y: -18, width: 80, height: 18)), "must end below window top")
         XCTAssertFalse(excused(CGRect(x: -1, y: -8, width: 80, height: 18)), "horizontal overflow stays strict")
         XCTAssertFalse(excused(CGRect(x: 400, y: -8, width: 80, height: 18)), "trailing overflow stays strict")
@@ -59,6 +97,29 @@ final class SetupUITests: XCTestCase {
         XCTAssertTrue(TopEdgeAuditBand.contains(caption.offsetBy(dx: 10, dy: 20), contrast: true,
                                               window: shiftedWindow, navigationBars: [nav.offsetBy(dx: 10, dy: 20)]),
                       "uses measured window origin")
+    }
+
+    func testHolidayCaptionPlacementClearsNavigationBand() throws {
+        let window = CGRect(x: 0, y: 0, width: 375, height: 667)
+        let band = CGRect(x: 0, y: 106, width: 375, height: 430)
+        let holiday = CGRect(x: 44, y: 292, width: 252.5, height: 58.5)
+        let calls = CGRect(x: 44, y: 108, width: 96, height: 58.5)
+        let target = try XCTUnwrap(HolidayCaptionAuditPlacement.targetY(caption: holiday, captions: [calls, holiday],
+                                                                      window: window, navigationBottom: 74, contentBand: band))
+        let moved = [calls, holiday].map { $0.offsetBy(dx: 0, dy: target - holiday.midY) }
+        XCTAssertTrue(band.contains(moved[1]), "the same Holiday Calls caption remains entirely in content")
+        XCTAssertGreaterThanOrEqual(moved[0].minY, band.minY + 16, "Calls clears the nav edge without an exemption")
+        XCTAssertTrue(HolidayCaptionAuditPlacement.clearsNavigation(moved, navigationBottom: 74, contentBand: band))
+        XCTAssertFalse(HolidayCaptionAuditPlacement.clearsNavigation([calls, holiday], navigationBottom: 74, contentBand: band))
+        let offscreen = CGRect(x: 44, y: -80, width: 96, height: 58.5)
+        XCTAssertTrue(HolidayCaptionAuditPlacement.clearsNavigation([offscreen, holiday], navigationBottom: 74, contentBand: band))
+        let crossing = CGRect(x: 44, y: 60, width: 96, height: 58.5)
+        XCTAssertFalse(HolidayCaptionAuditPlacement.clearsNavigation([crossing, holiday], navigationBottom: 74, contentBand: band))
+        XCTAssertFalse(HolidayCaptionAuditPlacement.clearsNavigation([.null], navigationBottom: 74, contentBand: band))
+        XCTAssertNil(HolidayCaptionAuditPlacement.targetY(caption: holiday, captions: [], window: window, navigationBottom: 74, contentBand: band))
+        XCTAssertNil(HolidayCaptionAuditPlacement.targetY(caption: holiday, captions: [.null], window: window, navigationBottom: 74, contentBand: band))
+        XCTAssertNil(HolidayCaptionAuditPlacement.targetY(caption: holiday, captions: [holiday], window: window, navigationBottom: 74,
+                                                         contentBand: CGRect(x: 0, y: 106, width: 375, height: 60)))
     }
 
     /// Audit the exact S1 caption from round 3 after all its pixels are in
@@ -92,7 +153,13 @@ final class SetupUITests: XCTestCase {
             XCTAssertTrue(caption.isHittable)
             XCTAssertFalse(TopEdgeAuditBand.contains(frame, contrast: true, window: app.windows.firstMatch.frame,
                                                     navigationBars: app.navigationBars.allElementsBoundByIndex.map(\.frame)))
+            let totalsCaptions = totalCaptionFrames(in: app)
+            XCTAssertGreaterThanOrEqual(totalsCaptions.count, 3, "measure the real totals captions, including Calls")
+            XCTAssertTrue(HolidayCaptionAuditPlacement.clearsNavigation(totalsCaptions, navigationBottom: navigationBottom(in: app),
+                                                                       contentBand: band),
+                          "no totals caption occupies the navigation sampling band")
             print("HOLIDAY-CONTENT-AUDIT s1 Holiday Calls: \(frame); content \(top)...\(bottom); darkAX5 \(darkAX5)")
+            print("HOLIDAY-CONTENT-PEERS: \(totalsCaptions)")
             attachScreen(app, darkAX5 ? "holiday-calls-s1-in-content-dark-AX5" : "holiday-calls-s1-in-content-light")
             try auditScreen(app)
             app.terminate()
@@ -230,23 +297,35 @@ final class SetupUITests: XCTestCase {
         return previous
     }
 
-    /// Page the measured distance to S1, then center its caption in content.
+    @MainActor private func navigationBottom(in app: XCUIApplication) -> CGFloat {
+        app.navigationBars.allElementsBoundByIndex.map(\.frame.maxY).max() ?? app.windows.firstMatch.frame.minY
+    }
+
+    @MainActor private func totalCaptionFrames(in app: XCUIApplication) -> [CGRect] {
+        app.otherElements["setup.opening.totals"].staticTexts
+            .matching(NSPredicate(format: "label IN %@", ["Calls", "Weekends worked", "Holiday Calls"]))
+            .allElementsBoundByIndex.map(\.frame)
+    }
+
+    /// Page the measured distance to S1, then place its caption in content.
     /// AX5 on SE starts more than 9,000 pt down: twelve half-page drags
     /// cannot reach it. The page budget comes from that actual distance;
-    /// every drag must make progress, and all original bounds stay strict.
+    /// Each accepted scroll step must make progress. A no-op gets bounded
+    /// settling/retries, and all original final bounds stay strict.
     @MainActor private func positionCaptionForAudit(_ caption: XCUIElement, in app: XCUIApplication) -> CGRect {
         func contentBand() -> CGRect {
             let window = app.windows.firstMatch.frame
-            let navs = app.navigationBars.allElementsBoundByIndex.map(\.frame)
             let bars = app.tabBars.allElementsBoundByIndex.map(\.frame)
-            let top = (navs.map(\.maxY).max() ?? window.minY) + 24 + 8
+            let top = navigationBottom(in: app) + 24 + 8
             let bottom = (bars.map(\.minY).min() ?? window.maxY - 25) - 40 - 8
             return CGRect(x: window.minX, y: top, width: window.width, height: bottom - top)
         }
         var band = contentBand()
         var frame = stableCaptionFrame(caption, in: app)
         XCTAssertGreaterThan(band.height, frame.height, "the caption fits in normal content")
-        let page = band.height - 32
+        // Budget for the smallest fallback step too, so a taken short retry
+        // cannot exhaust a budget calculated only for full-page gestures.
+        let page = min(180, band.height - 32)
         guard page > 10, frame.minY.isFinite, frame.height.isFinite else {
             XCTFail("finite caption and positive content band required")
             return band
@@ -255,20 +334,51 @@ final class SetupUITests: XCTestCase {
         let pages = Int(ceil(abs(frame.midY - band.midY) / (page - 10))) + 2
         for _ in 0..<pages {
             band = contentBand()
-            let correction = frame.midY - band.midY
-            if abs(correction) <= 16, frame.minY >= band.minY,
-               frame.maxY <= band.maxY, caption.isHittable { return band }
-            let distance = min(abs(correction) + 10, band.height - 32)
-            let startY = correction > 0 ? band.maxY - 16 : band.minY + 16
-            let endY = startY + (correction > 0 ? -distance : distance)
             let window = app.windows.firstMatch.frame
-            let origin = app.coordinate(withNormalizedOffset: .zero)
-            let start = origin.withOffset(CGVector(dx: window.width - 12, dy: startY - window.minY))
-            let end = origin.withOffset(CGVector(dx: window.width - 12, dy: endY - window.minY))
-            print("HOLIDAY-POSITION S1: \(frame); band \(band); correction \(correction)")
-            start.press(forDuration: 0.1, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.1)
-            let next = stableCaptionFrame(caption, in: app)
-            XCTAssertLessThan(abs(next.midY - band.midY), abs(correction), "each caption drag approaches the content center")
+            let peers = totalCaptionFrames(in: app)
+            guard let target = HolidayCaptionAuditPlacement.targetY(caption: frame, captions: peers,
+                                                                    window: window, navigationBottom: navigationBottom(in: app), contentBand: band) else {
+                attachScreen(app, "holiday-calls-no-clear-audit-position")
+                XCTFail("a measured in-content caption position clear of other nav-edge captions is required")
+                return band
+            }
+            let correction = frame.midY - target
+            if abs(correction) <= 4, frame.minY >= band.minY, frame.maxY <= band.maxY, caption.isHittable,
+               HolidayCaptionAuditPlacement.clearsNavigation(peers, navigationBottom: navigationBottom(in: app), contentBand: band) { return band }
+            let before = frame
+            var next = before
+            for attempt in 0..<3 {
+                if app.keyboards.firstMatch.exists {
+                    let done = app.buttons["Done"].firstMatch
+                    XCTAssertTrue(done.exists && done.isHittable, "dismiss an unexpected keyboard before caption scrolling")
+                    done.tap()
+                    XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 3))
+                }
+                // Do not call settle(): its top-reset swipes undo placement.
+                // After a no-op, let transitions finish, remeasure, and use
+                // the opposite gutter with a shorter, longer-held drag.
+                if attempt > 0 { pause(app) }
+                next = stableCaptionFrame(caption, in: app)
+                if abs(next.midY - before.midY) > 0.5 { break }
+                let remaining = next.midY - target
+                let limit = attempt == 2 ? min(180, band.height - 32) : band.height - 32
+                let distance = min(abs(remaining) + 10, limit)
+                let startY = remaining > 0 ? band.maxY - 16 : band.minY + 16
+                let endY = startY + (remaining > 0 ? -distance : distance)
+                let origin = app.coordinate(withNormalizedOffset: .zero)
+                let x: CGFloat = attempt == 0 ? window.width - 12 : 12
+                let start = origin.withOffset(CGVector(dx: x, dy: startY - window.minY))
+                let end = origin.withOffset(CGVector(dx: x, dy: endY - window.minY))
+                print("HOLIDAY-POSITION S1: \(next); band \(band); target \(target); correction \(remaining); attempt \(attempt + 1)")
+                start.press(forDuration: attempt == 0 ? 0.1 : 0.25, thenDragTo: end,
+                            withVelocity: .slow, thenHoldForDuration: 0.1)
+                next = stableCaptionFrame(caption, in: app)
+                if abs(next.midY - before.midY) > 0.5 { break }
+                print("HOLIDAY-POSITION no-op: attempt \(attempt + 1); frame \(next)")
+            }
+            // No-op retries never consume another measured page. Persistent
+            // no movement and movement away still fail this progress check.
+            XCTAssertLessThan(abs(next.midY - target), abs(correction), "each accepted caption scroll approaches the in-content audit target")
             frame = next
         }
         attachScreen(app, "holiday-calls-placement-failed")
