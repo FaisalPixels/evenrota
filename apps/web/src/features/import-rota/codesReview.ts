@@ -79,9 +79,10 @@ export interface LegendEntry {
 export function legendEntries(rows: string[][]): LegendEntry[] {
   return rows.flatMap((row) => {
     const [code, name, hours, weekdays] = row.map((cell) => cell.trim());
-    // A legend line is a short code beside a name; titles, footers and page
-    // furniture never pass both.
-    if (!code || !name || !/^[\p{L}\p{Nd}]{1,4}$/u.test(code)) return [];
+    // An old Slot without a code exports its full name as the token. The
+    // department confirms that spelling through legendConventions; it is
+    // never validated as a new Slot code or inferred from page furniture.
+    if (!code || !name || (code === t('export.codes.code') && name === t('export.codes.slot'))) return [];
     return [{ code, name, ...(hours ? { hours } : {}), ...(weekdays ? { weekdays } : {}) }];
   });
 }

@@ -8,6 +8,7 @@ import {HTML_PAGE_COLOURS, PDF_FILLS} from '../../styles/tokens.generated';
 import type {CodesExportModel} from './codesModel';
 import {FONT_FAMILY,loadPdfMake,pdfText} from './pdf';
 import {modelFileName} from './model';
+import {textWidth} from './fontMetrics';
 
 type Legend = CodesExportModel['legend'][number];
 export function codesLegendHours(entry: Legend): string {
@@ -37,24 +38,37 @@ export async function buildCodesWorkbook(model: CodesExportModel): Promise<Workb
   sheet.getRow(6).font={bold:true};
   sheet.views=[{state:'frozen',xSplit:1,ySplit:6}];
   sheet.addRow([]);sheet.addRow([t('export.codes.legend')]);
-  model.legend.forEach(entry=>sheet.addRow([entry.code,entry.name,codesLegendHours(entry),codesLegendWeekdays(entry)]));
+  model.legend.forEach(entry=>{
+    const values=[entry.code,entry.name,codesLegendHours(entry),codesLegendWeekdays(entry)];
+    const row=sheet.addRow(values);
+    row.alignment={vertical:'top',wrapText:true};
+    row.height=18*Math.max(...values.map((value,index)=>Math.ceil(value.length/(index===0?24:12))));
+  });
   return book;
 }
 
-/** Seven dates per band, readable 9 pt type, repeated headers on vertical page breaks. */
+/** At most seven dates per band; full uncoded Slot names get wider columns. */
 export function buildCodesPdfDefinition(model: CodesExportModel): TDocumentDefinitions {
   const content:Content[]=[];
   const tableLayout={hLineWidth:()=>0,vLineWidth:()=>0,paddingLeft:()=>6,paddingRight:()=>6,paddingTop:()=>5,paddingBottom:()=>5};
-  for (let start=0;start<model.columns.length;start+=7) {
-    const dates=model.columns.slice(start,start+7);
-    content.push({stack:[{text:pdfText(model.organisation),bold:true},{text:pdfText(model.title),fontSize:14,bold:true},{text:model.monthTitle},{text:model.draft?t('export.codes.draft'):`${model.revisionLabel??''} ${model.revisionDate??''}`},{text:t('export.codes.generated',{at:model.generatedAt}),color:PDF_FILLS.draftLabel}],margin:[0,0,0,12],...(start?{pageBreak:'before' as const}:{})});
-    content.push({layout:tableLayout,table:{headerRows:1,keepWithHeaderRows:1,widths:[150,...dates.map(()=>'*')],body:[
+  // Measure the actual vendored face. Never shrink the 9 pt type or wrap
+  // a single token onto a new line, which the list codec reads as a split.
+  const personWidth=Math.max(150,...model.rows.map(row=>textWidth(row.name,9)+4));
+  const tokenWidth=Math.max(76,...model.legend.map(entry=>textWidth(entry.code,9)+4));
+  const bandSize=Math.max(1,Math.min(7,Math.floor((841.89-48-personWidth-12)/(tokenWidth+12))));
+  for (let start=0;start<model.columns.length;start+=bandSize) {
+    const dates=model.columns.slice(start,start+bandSize);
+    content.push({stack:[{text:pdfText(model.organisation),bold:true},{text:pdfText(model.title),fontSize:14,bold:true},{text:model.monthTitle},{text:model.draft?t('export.codes.draft'):`${model.revisionLabel??''} ${model.revisionDate??''}`},{text:t('export.codes.generated',{at:model.generatedAt})}],margin:[0,0,0,12],...(start?{pageBreak:'before' as const}:{})});
+    content.push({layout:tableLayout,table:{headerRows:1,keepWithHeaderRows:1,widths:[personWidth,...dates.map(()=>'*')],body:[
       [{text:t('export.codes.person'),bold:true},...dates.map(column=>({text:column.date,bold:true}))],
-      ...model.rows.map(row=>[{text:pdfText(row.name)},...dates.map((column,index)=>({text:pdfText(row.cells[start+index]!.split(' / ').join('\n')),...(column.holiday?{fillColor:PDF_FILLS.holidayFill}:column.weekend?{fillColor:PDF_FILLS.weekendFill}:{})}))])
+      ...model.rows.map(row=>[{text:pdfText(row.name),noWrap:true},...dates.map((column,index)=>({stack:row.cells[start+index]!.split(' / ').map(token=>({text:pdfText(token),noWrap:true})),...(column.holiday?{fillColor:PDF_FILLS.holidayFill}:column.weekend?{fillColor:PDF_FILLS.weekendFill}:{})}))])
     ]}});
   }
   content.push({text:t('export.codes.legend'),bold:true,fontSize:12,margin:[0,16,0,8]});
-  content.push({layout:tableLayout,table:{headerRows:0,widths:[50,140,260,'*'],body:model.legend.map(entry=>[{text:pdfText(entry.code)},{text:pdfText(entry.name)},{text:codesLegendHours(entry)},{text:codesLegendWeekdays(entry)}])}});
+  if(model.legend.length) content.push({layout:tableLayout,table:{headerRows:1,widths:['auto',140,260,'*'],body:[
+    ['code','slot','hours','weekdays'].map(key=>({text:t(('export.codes.'+key) as 'export.codes.code'),bold:true})),
+    ...model.legend.map(entry=>[{text:pdfText(entry.code),noWrap:true},{text:pdfText(entry.name)},{text:codesLegendHours(entry)},{text:codesLegendWeekdays(entry)}])
+  ]}});
   return {pageSize:'A4',pageOrientation:'landscape',pageMargins:[24,24,24,28],defaultStyle:{font:FONT_FAMILY,fontSize:9},content,footer:{text:`${PRODUCT_NAME}`,fontSize:8,margin:[24,6,24,0]},info:{creator:PRODUCT_NAME,producer:PRODUCT_NAME}};
 }
 
@@ -63,10 +77,10 @@ export function buildCodesHtmlPage(model:CodesExportModel):string {
   const e=escape, colors=HTML_PAGE_COLOURS;
   const tonal=(pair:{light:string;dark:string})=>`light-dark(${pair.light},${pair.dark})`;
   return `<!DOCTYPE html><html lang="en" dir="ltr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${e(model.title)}: ${e(model.monthTitle)}</title><style>
-:root{color-scheme:light dark}body{font-family:system-ui,sans-serif;margin:0;padding:clamp(16px,4vw,48px);background:${'light-dark(#f6f5f1,#0b1012)'};color:${'light-dark(#1a1f1e,#e6eeec)'}}h1{font-size:1.6rem;margin-block:8px}p{max-width:70ch}label{display:block;margin-block:24px 8px}input{font:inherit;padding:10px;background:${'light-dark(#ffffff,#121a1c)'};color:inherit;border:2px solid currentColor;border-radius:4px;max-inline-size:100%;box-sizing:border-box}.scroll{overflow:auto;margin-block:16px 32px}table{border-collapse:collapse;min-inline-size:100%;text-align:start}th,td{padding:12px;vertical-align:top;text-align:start;white-space:pre-line}thead th{background:${'light-dark(#ffffff,#121a1c)'};position:sticky;inset-block-start:0}tbody th{min-inline-size:160px}td{min-inline-size:84px}.weekend{background:${tonal(colors.weekend)}}caption{text-align:start;font-weight:600;padding-block:12px}.legend td{min-inline-size:0}.legend{min-inline-size:0}input:focus-visible,.scroll:focus-visible{outline:3px solid currentColor;outline-offset:4px}[hidden]{display:none!important}</style></head><body>
+:root{color-scheme:light dark}body{font-family:system-ui,sans-serif;margin:0;padding:clamp(16px,4vw,48px);background:Canvas;color:CanvasText}h1{font-size:1.6rem;margin-block:8px}p{max-width:70ch}label{display:block;margin-block:24px 8px}input{font:inherit;padding:10px;background:Canvas;color:inherit;border:2px solid currentColor;border-radius:4px;max-inline-size:100%;box-sizing:border-box}.scroll{overflow:auto;margin-block:16px 32px}table{border-collapse:collapse;min-inline-size:100%;text-align:start}th,td{padding:12px;vertical-align:top;text-align:start;white-space:pre-line}thead th{white-space:nowrap;background:Canvas;position:sticky;inset-block-start:0}tbody th{min-inline-size:160px}td{min-inline-size:84px}.weekend{background:${tonal(colors.weekend)}}.holiday{background:${tonal(colors.holiday)}}caption{text-align:start;font-weight:600;padding-block:12px}.legend td,.legend tbody th{min-inline-size:0;white-space:normal;overflow-wrap:anywhere}.legend{min-inline-size:0;inline-size:100%;table-layout:fixed}.legend th:first-child{inline-size:3.5rem}.legend thead th{white-space:normal}input:focus-visible,.scroll:focus-visible{outline:3px solid currentColor;outline-offset:4px}[hidden]{display:none!important}</style></head><body>
 <header><p>${e(model.organisation)}</p><h1>${e(model.title)}</h1><p>${e(model.monthTitle)} · ${e(model.draft?t('export.codes.draft'):`${model.revisionLabel??''} ${model.revisionDate??''}`)}</p><p>${e(t('export.codes.generated',{at:model.generatedAt}))}</p></header>
-<main><label for="search">${e(t('export.codes.search'))}</label><input id="search" type="search" autocomplete="off"><p id="result" role="status"></p><div class="scroll" tabindex="0" role="region" aria-label="${e(t('export.codes.grid'))}"><table><caption>${e(t('export.codes.grid'))}</caption><thead><tr><th scope="col">${e(t('export.codes.person'))}</th>${model.columns.map(col=>`<th scope="col">${e(col.date)}<br>${e(col.day)}</th>`).join('')}</tr></thead><tbody>${model.rows.map(row=>`<tr data-person="${e(row.name.toLocaleLowerCase())}"><th scope="row" dir="auto">${e(row.name)}</th>${row.cells.map((cell,i)=>`<td dir="auto"${model.columns[i]!.weekend?' class="weekend"':''}>${e(cell.split(' / ').join('\n'))}</td>`).join('')}</tr>`).join('')}</tbody></table></div>
-<div class="scroll"><table class="legend"><caption>${e(t('export.codes.legend'))}</caption><thead><tr>${['code','slot','hours','weekdays'].map(key=>`<th scope="col">${e(t(('export.codes.'+key) as 'export.codes.code'))}</th>`).join('')}</tr></thead><tbody>${model.legend.map(entry=>`<tr><th scope="row" dir="auto">${e(entry.code)}</th><td dir="auto">${e(entry.name)}</td><td>${e(codesLegendHours(entry))}</td><td>${e(codesLegendWeekdays(entry))}</td></tr>`).join('')}</tbody></table></div></main>
+<main><label for="search">${e(t('export.codes.search'))}</label><input id="search" type="search" autocomplete="off"><p id="result" role="status"></p><div class="scroll" tabindex="0" role="region" aria-label="${e(t('export.codes.grid'))}"><table><caption>${e(t('export.codes.grid'))}</caption><thead><tr><th scope="col">${e(t('export.codes.person'))}</th>${model.columns.map(col=>`<th scope="col">${e(col.date)}<br>${e(col.day)}</th>`).join('')}</tr></thead><tbody>${model.rows.map(row=>`<tr data-person="${e(row.name.toLocaleLowerCase())}"><th scope="row" dir="auto">${e(row.name)}</th>${row.cells.map((cell,i)=>`<td dir="auto"${model.columns[i]!.holiday?' class="holiday"':model.columns[i]!.weekend?' class="weekend"':''}>${e(cell.split(' / ').join('\n'))}</td>`).join('')}</tr>`).join('')}</tbody></table></div>
+<div class="scroll" tabindex="0" role="region" aria-label="${e(t('export.codes.legend'))}"><table class="legend"><caption>${e(t('export.codes.legend'))}</caption><thead><tr>${['code','slot','hours','weekdays'].map(key=>`<th scope="col">${e(t(('export.codes.'+key) as 'export.codes.code'))}</th>`).join('')}</tr></thead><tbody>${model.legend.map(entry=>`<tr><th scope="row" dir="auto">${e(entry.code)}</th><td dir="auto">${e(entry.name)}</td><td>${e(codesLegendHours(entry))}</td><td>${e(codesLegendWeekdays(entry))}</td></tr>`).join('')}</tbody></table></div></main>
 <script>const search=document.getElementById('search');search.addEventListener('input',()=>{const query=search.value.trim().toLocaleLowerCase();let shown=0;document.querySelectorAll('[data-person]').forEach(row=>{row.hidden=!row.dataset.person.includes(query);if(!row.hidden)shown++});document.getElementById('result').textContent=shown+' / '+${model.rows.length};});if(new URLSearchParams(location.search).get('dir')==='rtl')document.documentElement.dir='rtl';</script></body></html>`;
 }
 
