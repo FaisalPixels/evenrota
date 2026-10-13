@@ -42,7 +42,7 @@ describe('RulesStep', () => {
     useAppStore.getState().createDepartment('Rules Test Department', 'generic');
   });
 
-  it('shows a row for every non-structural rule and no structural rule', () => {
+  it('shows every non-structural rule except the three cycle rows deferred to 219b, and no structural rule', () => {
     renderSetup();
 
     expect(screen.queryByText('On leave')).toBeNull();
@@ -50,7 +50,14 @@ describe('RulesStep', () => {
     expect(structural.length).toBeGreaterThan(0);
     for (const rule of structural) expect(screen.queryByText(rule.title)).toBeNull();
 
-    const configurable = Object.values(RULES).filter((rule) => !rule.structural);
+    // User ruling, 2026-10-13: 219a is engine-only; 219b adds these rows.
+    // Assert their absence so 219b must remove this exception and restore full coverage.
+    const deferred = new Set(['cycleBlock', 'cycleRest', 'cycleRhythm']);
+    for (const id of ['cycleBlock', 'cycleRest', 'cycleRhythm'] as const) {
+      expect(RULES[id].structural).toBe(false);
+      expect(screen.queryByText(RULES[id].title)).toBeNull();
+    }
+    const configurable = Object.values(RULES).filter((rule) => !rule.structural && !deferred.has(rule.id));
     for (const rule of configurable) expect(screen.getByText(rule.title)).not.toBeNull();
   });
 
