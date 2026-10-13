@@ -195,8 +195,8 @@ describe('217b codes review: proposed Calls', () => {
     expect(review.firstMonth).toBe('2026-05');
     expect(proposedCodesCalls(state, file, people)).toEqual([
       { date: '2026-04-01', slotId: 'day', doctorId: 'doc-1' },
-      { date: '2026-04-01', slotId: 'night', doctorId: 'person:unknown:other' },
-      { date: '2026-04-03', slotId: 'day', doctorId: 'person:unknown:other' },
+      { date: '2026-04-01', slotId: 'night', doctorId: 'person:["other","consultant"]'  },
+      { date: '2026-04-03', slotId: 'day', doctorId: 'person:["other","consultant"]'  },
     ]);
   });
 });

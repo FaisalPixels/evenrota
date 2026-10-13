@@ -196,13 +196,14 @@ export function codesPeopleGradeError(people: CodesPersonChoice[], grades: { id:
 }
 
 /** 206i for the codes mode: a Slot created from a token needs a Grade too. */
-export function codesSlotGradeError(files: CodesFileReview[], slotGrades: Record<string, string | undefined>, grades: { id: string }[]): string | null {
+export function codesSlotGradeError(files: CodesFileReview[], slotGrades: Record<string, string | undefined>, grades: { id: string }[], slots: Slot[] = []): string | null {
   const gradeIds = new Set(grades.map((grade) => grade.id));
   const gradeless: string[] = [];
   for (const file of files) {
     for (const { token, meaning } of file.conventions.tokens) {
       if (meaning.kind !== 'slot' || !('newSlot' in meaning)) continue;
-      const gradeId = slotGrades[codeTokenKey(token)];
+      if (slots.some(slot => slotNameKey(slot.name) === slotNameKey(meaning.newSlot.name) || slot.code && codeTokenKey(slot.code) === codeTokenKey(meaning.newSlot.code ?? ''))) continue;
+      const gradeId = slotGrades[JSON.stringify([file.fileName, codeTokenKey(token)])] ?? slotGrades[codeTokenKey(token)];
       if (gradeId === undefined || !gradeIds.has(gradeId)) gradeless.push(`${meaning.newSlot.name} (${token})`);
     }
   }
@@ -219,9 +220,9 @@ export function newSlotProblems(files: CodesFileReview[]): string[] {
       const code = slot.code ?? '';
       const badHours = (['weekday', 'weekend', 'holiday'] as const).some((group) => {
         const part = slot.hours[group] ?? slot.hours.weekday;
-        return part.hours <= 0 || (part.start !== '' && !/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(part.start));
+        return !Number.isFinite(part.hours) || part.hours <= 0 || (part.start !== '' && !/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(part.start));
       });
-      if (!slot.name.trim() || code !== code.trim() || !/^[\p{L}\p{Nd}]{1,4}$/u.test(code) || badHours || (slot.count?.weekday ?? 1) < 1) {
+      if (!slot.name.trim() || code !== code.trim() || !/^[\p{L}\p{Nd}]{1,4}$/u.test(code) || badHours || Object.values(slot.count ?? {weekday:1}).some(n => !Number.isSafeInteger(n) || n < 1)) {
         problems.push(t('importRota.codes.newSlot.invalid', { token }));
       }
     }
@@ -329,7 +330,7 @@ export function proposedCodesCalls(
   // "Dr" prefix the parser already stripped from the grid's spelling.
   const doctorIdOf = (person: { name: string; gradeId?: string }): string => {
     const doctor = record.department.doctors.find((doc) => doc.gradeId === person.gradeId && nameKey(doc.name) === nameKey(person.name));
-    return doctor?.id ?? `person:${personKey(person.name, 'unknown')}`;
+    return doctor?.id ?? `person:${JSON.stringify([nameKey(person.name), person.gradeId])}`;
   };
   const slotIdOf = (meaning: Extract<CodeMeaning, { kind: 'slot' }>): string => {
     if ('slotId' in meaning) return meaning.slotId;
@@ -409,7 +410,7 @@ export function codesMonthDiff(record: DepartmentRecord, file: CodesFileReview, 
   const doctorName = (doctorId: string): string => {
     const doctor = record.department.doctors.find((d) => d.id === doctorId);
     if (doctor) return doctor.name;
-    return people.find((p) => `person:${personKey(p.name, 'unknown')}` === doctorId)?.name ?? doctorId;
+    return people.find((p) => `person:${JSON.stringify([nameKey(p.name), p.gradeId])}` === doctorId)?.name ?? doctorId;
   };
   return {
     month: file.month,

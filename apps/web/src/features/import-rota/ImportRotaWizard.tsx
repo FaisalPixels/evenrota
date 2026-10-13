@@ -12,7 +12,7 @@ import { suggestMerges } from '../../import/rota/identity';
 import { cellTokens, type CellNameMode } from '../../import/rota/cellNames';
 import { isMarkerCell, asciiDigits } from '../../import/names';
 import { applyRotaImport, slotNameKey } from '../../import/rota/apply';
-import { applyCodesImport } from '../../import/rota/codesApply';
+import { applyCodesImport, codesApplyProblems, codesSlotKey } from '../../import/rota/codesApply';
 import { codeTokenKey, resolveCodeMeaning } from '../../import/rota/codes';
 import {
   codesConflicts,
@@ -342,13 +342,13 @@ export function ImportRotaWizard({ onClose }: { onClose(): void }) {
   const codesConflictLists = codesFiles.map((file) => ({ file, conflicts: codesConflicts(file) }));
   const codesConflictCount = codesConflictLists.reduce((sum, entry) => sum + entry.conflicts.length, 0);
   const codesGradeError = codesFiles.length > 0 ? codesPeopleGradeError(codesPeople, dept.grades) : null;
-  const codesSlotsGradeError = codesFiles.length > 0 ? codesSlotGradeError(codesFiles, slotGrades, dept.grades) : null;
+  const codesSlotsGradeError = codesFiles.length > 0 ? codesSlotGradeError(codesFiles, slotGrades, dept.grades, dept.slots) : null;
   const codesGate =
     codesUnresolved.length > 0
       ? t('importRota.codes.unresolved', { tokens: [...new Set(codesUnresolved)].join(', ') })
       : codesConflictCount > 0
         ? t('importRota.codes.conflicts')
-        : codesGradeError ?? codesSlotsGradeError ?? newSlotProblems(codesFiles)[0] ?? null;
+        : codesGradeError ?? codesSlotsGradeError ?? newSlotProblems(codesFiles)[0] ?? codesApplyProblems(record, {files:codesFiles, people:codesPeople, slotGrades, replaceMonths, firstMonth:firstMonth ?? '2026-01'})[0] ?? null;
 
   function patchCodesFile(fileName: string, change: Partial<CodesFileReview>) {
     setCodesFiles((list) => list.map((file) => (file.fileName === fileName ? { ...file, ...change } : file)));
@@ -645,8 +645,8 @@ export function ImportRotaWizard({ onClose }: { onClose(): void }) {
                                     <Field label={t('importRota.codes.newSlot.code', { token })} value={meaning.newSlot.code ?? ''} onChange={(e) => patchCodesToken(file.fileName, token, { kind: 'slot', newSlot: { ...meaning.newSlot, code: e.target.value } })} />
                                     <Select
                                       aria-label={t('importRota.gradeOf', { slot: meaning.newSlot.name })}
-                                      value={slotGrades[codeTokenKey(token)] ?? ''}
-                                      onChange={(e) => setSlotGrades((prev) => ({ ...prev, [codeTokenKey(token)]: e.target.value || undefined }))}
+                                      value={slotGrades[codesSlotKey(file.fileName, token)] ?? ''}
+                                      onChange={(e) => setSlotGrades((prev) => ({ ...prev, [codesSlotKey(file.fileName, token)]: e.target.value || undefined }))}
                                       options={[{ value: '', label: t('importRota.grade.none') }, ...dept!.grades.map((grade) => ({ value: grade.id, label: grade.name }))]}
                                     />
                                     {(['weekday', 'weekend', 'holiday'] as const).map((group) => (

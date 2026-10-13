@@ -190,7 +190,31 @@ describe('217b codesApply: re-import diff and replaceExisting', () => {
     const file = decidedFile();
     const replaced = applyCodesImport(published, planOf(file, gradedPeople(file), { n: 'consultant' }, { '2026-04': true }), []);
     // The import's revision is its own; the published revision object is untouched.
-    expect(replaced.months['2026-04']!.revisions).toHaveLength(1);
+    expect(replaced.months['2026-04']!.revisions).toHaveLength(2);
+    expect(replaced.months['2026-04']!.revisions[0]).toEqual(published.months['2026-04']!.revisions[0]);
     expect(published.months['2026-04']!.revisions[0]!.publishedAt).toBe('2026-04-02T12:00:00.000Z');
+  });
+});
+
+ describe('217b apply refusal boundaries', () => {
+  it('refuses unresolved tokens, missing Slots and a second Slot across continuation rows atomically', () => {
+    for (const value of ['unknown', 'missing', 'conflict']) {
+      const file = decidedFile();
+      if (value === 'unknown') file.conventions.tokens.find(t => t.token === 'D')!.meaning = { kind: 'unknown' };
+      if (value === 'missing') file.conventions.tokens.find(t => t.token === 'D')!.meaning = { kind: 'slot', slotId: 'missing' };
+      if (value === 'conflict') file.grid = [['Name', '2026-04-01'], ['Dr Test', 'D'], ['', 'N']];
+      const base = record();
+      expect(applyCodesImport(base, planOf(file, gradedPeople(file), { n: 'consultant' }))).toBe(base);
+    }
+  });
+  it('applies the reviewed leave rather than discarding its meaning', () => {
+    const file = decidedFile();
+    const applied = applyCodesImport(record(), planOf(file, gradedPeople(file), { n: 'consultant' }));
+    expect(applied.leaves).toContainEqual(expect.objectContaining({doctorId: applied.department.doctors[1]!.id, from: '2026-04-02', to: '2026-04-02', type: 'Sick leave'}));
+  });
+  it('does not create people or Slots for a month without replace authorisation', () => {
+    const base = record({'2026-04': {month:'2026-04', draft:[], pinned:[], revisions:[]}});
+    const file = decidedFile();
+    expect(applyCodesImport(base, planOf(file, gradedPeople(file), {n:'consultant'}))).toBe(base);
   });
 });

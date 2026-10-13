@@ -7,12 +7,13 @@
  * grid through the reviewed conventions instead of Slot name columns.
  */
 import type { Call, MonthKey, Slot } from '@rota/engine';
-import { slotStaffingCount } from '@rota/engine';
+import { callsForSlotDate, slotStaffingCount } from '@rota/engine';
 import { t } from '../../i18n';
 import { nameKey } from '../names';
 import { codeTokenKey, resolveCodeMeaning, type CodeConventions, type CodeMeaning, type TokenSplitConvention } from './codes';
 import { parsePersonGrid } from './personGrid';
 import { personKey } from './identity';
+import { newSlotProblems, proposedCodesCalls, unresolvedCodesTokens, codesPeopleGradeError, codesSlotGradeError } from '../../features/import-rota/codesReview';
 import type { RotaApplyDeps } from './apply';
 import type { DepartmentRecord, Revision } from '../../state/types';
 
@@ -44,16 +45,49 @@ export interface CodesApplyPlan {
 /** A Slot the review decided to create from a token (CodesApplyFile's meaning shape). */
 type NewSlotMeaning = Extract<CodeMeaning, { kind: 'slot' }> & { newSlot: Pick<Slot, 'name' | 'code' | 'hours' | 'count'> };
 
-/** A reviewed new Slot, checked like the Slot form checks it (redundant with the review gate). */
-function newSlotProblem(name: string, code: string | undefined, hours: { weekday: { start: string; hours: number } }): boolean {
-  const text = code ?? '';
-  return !name.trim() || text !== text.trim() || !/^[\p{L}\p{Nd}]{1,4}$/u.test(text)
-    || hours.weekday.hours <= 0 || (hours.weekday.start !== '' && !/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(hours.weekday.start));
-}
-
 /** The name identity a new Slot is matched by (applyRotaImport's slotNameKey, inlined to avoid a cycle). */
 function slotNameKeyOf(name: string): string {
   return name.trim().replace(/\s+/g, ' ').toLowerCase();
+}
+
+/** File-scoped Grade choices, including identical tokens in different files. */
+export function codesSlotKey(fileName: string, token: string): string {
+  return JSON.stringify([fileName, codeTokenKey(token)]);
+}
+
+/** A pure preflight used by both Confirm and direct/core callers. */
+export function codesApplyProblems(record: DepartmentRecord, plan: CodesApplyPlan): string[] {
+  const files = plan.files.map(file => ({ ...file }));
+  const people = plan.people.map(person => ({ ...person, hint: 'unknown' as const, appearances: 1 }));
+  const errors = [codesPeopleGradeError(people, record.department.grades), codesSlotGradeError(files, plan.slotGrades, record.department.grades, record.department.slots), ...newSlotProblems(files)].filter((p): p is string => p !== null);
+  const newCodes = new Map<string, string>();
+  for (const file of files) {
+    if (unresolvedCodesTokens(file).length) errors.push(t('importRota.codes.unresolved', {tokens: unresolvedCodesTokens(file).join(', ')}));
+    const parsed = parsePersonGrid(file.grid, {months: [file.month], split: file.split});
+    for (const {token, meaning} of file.conventions.tokens) {
+      if (!parsed.tokens.some(entry => codeTokenKey(entry.token) === codeTokenKey(token))) continue;
+      if (meaning.kind === 'slot' && 'slotId' in meaning && !record.department.slots.some(slot => slot.id === meaning.slotId)) errors.push(t('importRota.codes.missingSlot', {token}));
+      if (meaning.kind === 'slot' && 'newSlot' in meaning) {
+        const key = codeTokenKey(meaning.newSlot.code ?? '');
+        const name = slotNameKeyOf(meaning.newSlot.name);
+        if (newCodes.has(key) && newCodes.get(key) !== name) errors.push(t('importRota.codes.newSlot.invalid', {token}));
+        newCodes.set(key, name);
+      }
+    }
+    const calls = proposedCodesCalls(record, file, people);
+    const occupied = new Map<string, string>();
+    for (const call of calls) {
+      const key = JSON.stringify([call.date, call.doctorId]);
+      if (occupied.has(key) && occupied.get(key) !== call.slotId) errors.push(t('importRota.codes.conflicts'));
+      occupied.set(key, call.slotId);
+      const slot = record.department.slots.find(slot => slot.id === call.slotId) ?? file.conventions.tokens.flatMap(({meaning}) => meaning.kind === 'slot' && 'newSlot' in meaning && `newslot:${codeTokenKey(meaning.newSlot.code ?? meaning.newSlot.name)}` === call.slotId ? [{...meaning.newSlot, id:call.slotId, gradeIds:[]}] : [])[0];
+      if (!slot) continue;
+      const assigned = callsForSlotDate(calls, call.date, call.slotId).length;
+      const required = slotStaffingCount(slot, call.date, record.department.weekendDays, record.department.holidays.some(h => h.from <= call.date && call.date <= h.to));
+      if (assigned > required) errors.push(t('importRota.staffing.capacity', {date: call.date, slot: slot.name, assigned, required}));
+    }
+  }
+  return [...new Set(errors)];
 }
 
 /**
@@ -71,14 +105,15 @@ export function applyCodesImport(record: DepartmentRecord, plan: CodesApplyPlan,
     .filter((person) => person.gradeId === undefined || !gradeIds.has(person.gradeId))
     .map((person) => person.name);
   if (gradeless.length > 0) throw new Error(t('importRota.error.gradeRequired', { names: gradeless.join(', ') }));
-  for (const file of plan.files) {
-    for (const { token, meaning } of file.conventions.tokens) {
-      if (meaning.kind === 'slot' && 'newSlot' in meaning && newSlotProblem(meaning.newSlot.name, meaning.newSlot.code, meaning.newSlot.hours)) {
-        warnings.push(t('importRota.codes.newSlot.invalid', { token }));
-        return record;
-      }
-    }
-  }
+  const activeFiles = plan.files.filter(file => {
+    if (!record.months[file.month] || plan.replaceMonths[file.month] === true) return true;
+    warnings.push(t('importRota.warning.monthKept', {month:file.month}));
+    return false;
+  });
+  if (!activeFiles.length) return record;
+  plan = { ...plan, files: activeFiles };
+  const problems = codesApplyProblems(record, plan);
+  if (problems.length) { warnings.push(...problems); return record; }
 
   // Doctors: link existing ones by cleanName identity and Grade, create the rest.
   const doctors = [...record.department.doctors];
@@ -115,7 +150,7 @@ export function applyCodesImport(record: DepartmentRecord, plan: CodesApplyPlan,
       const key = codeTokenKey(meaning.newSlot.code ?? meaning.newSlot.name);
       const id = slotIdOfNew(meaning);
       if (slots.some((slot) => slot.id === id)) continue;
-      const gradeId = plan.slotGrades[codeTokenKey(token)] ?? plan.slotGrades[key];
+      const gradeId = plan.slotGrades[codesSlotKey(file.fileName, token)] ?? plan.slotGrades[codeTokenKey(token)] ?? plan.slotGrades[key];
       slots.push({
         id,
         name: meaning.newSlot.name,
@@ -130,6 +165,7 @@ export function applyCodesImport(record: DepartmentRecord, plan: CodesApplyPlan,
   // Months: one Call per slot-meaning token of a kept (non-spill) cell. An
   // existing MonthRecord is skipped unless the plan explicitly replaces it.
   const months = { ...record.months };
+  const leaves = [...record.leaves];
   for (const file of plan.files) {
     if (record.months[file.month] && plan.replaceMonths[file.month] !== true) {
       warnings.push(t('importRota.warning.monthKept', { month: file.month }));
@@ -148,6 +184,10 @@ export function applyCodesImport(record: DepartmentRecord, plan: CodesApplyPlan,
         if (cell.spill) continue;
         for (const token of cell.tokens) {
           const meaning = resolveCodeMeaning(token, file.conventions);
+          if (meaning.kind === 'leave') {
+            if (!leaves.some(leave => leave.doctorId === doctorId && leave.from === cell.date && leave.to === cell.date && leave.type === meaning.type)) leaves.push({id:newId(), doctorId, from:cell.date, to:cell.date, type:meaning.type});
+            continue;
+          }
           if (meaning.kind !== 'slot') continue;
           const slotId = 'slotId' in meaning ? meaning.slotId : slotIdOfNew(meaning);
           if (calls.some((c) => c.date === cell.date && c.slotId === slotId && c.doctorId === doctorId)) {
@@ -170,14 +210,15 @@ export function applyCodesImport(record: DepartmentRecord, plan: CodesApplyPlan,
         return record;
       }
     }
-    const revision: Revision = { number: 0, publishedAt: now(), calls, changes: [], importedFrom: file.fileName };
-    months[file.month] = { month: file.month, draft: calls, pinned: [], revisions: [revision] };
+    const archived = record.months[file.month]?.revisions.filter(revision => revision.number > 0) ?? [];
+    const revision: Revision = { number: archived.length ? Math.max(...archived.map(revision => revision.number)) + 1 : 0, publishedAt: now(), calls, changes: [], importedFrom: file.fileName };
+    months[file.month] = { month: file.month, draft: calls, pinned: [], revisions: [...archived, revision] };
   }
 
   return {
     ...record,
     department: { ...record.department, slots, doctors },
-    months,
+    months, leaves,
     firstMonth: plan.firstMonth,
   };
 }

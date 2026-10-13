@@ -279,6 +279,7 @@ export const en = {
   'importRota.mode.bothFailed': 'This file read neither as a name grid ({reason}) nor as a codes grid.',
   'importRota.stage.codes': 'Codes',
   'importRota.codes.monthSummary': '{month}: {people} people, {tokens} codes',
+  'importRota.codes.missingSlot': 'The Slot mapped to {token} no longer exists. Review its meaning.',
   'importRota.codes.reason.unreadable': '{file} has no person column with date columns beside it, so it cannot be read as a codes grid.',
   'importRota.codes.warning.totals': 'Row {row} looks like a totals row and was skipped.',
   'importRota.codes.warning.spillRow': 'Row {row} looks like a date row and was skipped.',
