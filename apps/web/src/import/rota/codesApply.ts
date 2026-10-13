@@ -210,7 +210,9 @@ export function applyCodesImport(record: DepartmentRecord, plan: CodesApplyPlan,
         return record;
       }
     }
-    const archived = record.months[file.month]?.revisions.filter(revision => revision.number > 0) ?? [];
+    // Imported revision zero can be replaced by a fresh reading. A first
+    // publication also has number zero, and must remain in the history.
+    const archived = record.months[file.month]?.revisions.filter(revision => revision.number > 0 || !revision.importedFrom) ?? [];
     const revision: Revision = { number: archived.length ? Math.max(...archived.map(revision => revision.number)) + 1 : 0, publishedAt: now(), calls, changes: [], importedFrom: file.fileName };
     months[file.month] = { month: file.month, draft: calls, pinned: [], revisions: [...archived, revision] };
   }

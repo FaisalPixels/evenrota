@@ -174,7 +174,7 @@ describe('217b codesApply: re-import diff and replaceExisting', () => {
     expect(replaced.months['2026-04']!.revisions[0]!.calls).not.toBe(base.months['2026-04']!.revisions[0]!.calls);
   });
 
-  it('preserves published Revisions of a replaced month from a direct caller (history stays readable)', () => {
+  it.each([0, 1])('preserves published Revision %s of a replaced month from a direct caller (history stays readable)', (number) => {
     const base = appliedRecord();
     const published = {
       ...base,
@@ -182,7 +182,7 @@ describe('217b codesApply: re-import diff and replaceExisting', () => {
         '2026-04': {
           ...base.months['2026-04']!,
           revisions: [
-            { number: 1, publishedAt: '2026-04-02T12:00:00.000Z', calls: base.months['2026-04']!.draft, changes: [] },
+            { number, publishedAt: '2026-04-02T12:00:00.000Z', calls: base.months['2026-04']!.draft, changes: [] },
           ],
         },
       },
