@@ -308,6 +308,7 @@ export const en = {
   'importDoctors.column.phone': 'Phone',
   'importDoctors.column.unit': 'Unit',
   'importDoctors.column.fte': 'FTE (optional)',
+  'importDoctors.fteReview': 'Correct the FTE of each included row, or untick it. Use a fraction greater than 0 and no more than 1.',
   'importDoctors.fteOf': 'FTE of {name}',
   'importDoctors.headerRow': 'First row is a header',
   'importDoctors.col.include': 'Add',

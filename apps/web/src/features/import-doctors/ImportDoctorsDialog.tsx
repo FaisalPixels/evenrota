@@ -201,7 +201,7 @@ export function ImportDoctorsDialog({ onClose }: { onClose(): void }) {
         ) : (
           <>
             <div className="overflow-x-auto">
-            <table>
+            <table className="min-w-max border-separate border-spacing-0 text-sm">
               <thead>
                 <tr className="border-b border-surface-2 text-start">
                   <th scope="col" className="p-2 text-start">{t('importDoctors.col.include')}</th>
@@ -301,6 +301,7 @@ export function ImportDoctorsDialog({ onClose }: { onClose(): void }) {
               </tbody>
             </table>
             </div>
+            {rows.some(row => row.include && importFteProblem(row)) && <p role="alert" className="text-sm text-hard">{t('importDoctors.fteReview')}</p>}
             <p className="text-sm">{t('importDoctors.summary', { n: includedRows.length, m: newUnitCount })}</p>
             <div className="flex justify-between">
               <Button variant="secondary" onClick={() => setStage('columns')}>
