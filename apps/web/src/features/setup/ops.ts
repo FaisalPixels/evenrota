@@ -8,7 +8,7 @@
  * DepartmentRecord; nothing is mutated. `deps` supplies new ids and today's
  * date, so callers (and tests) decide where those come from.
  */
-import { presetById, ruleSetting, callsForSlotDate, slotStaffingCount } from '@rota/engine';
+import { presetById, ruleSetting, callsForSlotDate, slotStaffingCount, contractedFractionProblem, sessionHoursProblem } from '@rota/engine';
 import type { AcademicDay, Attachment, Call, Department, Doctor, Grade, HolidayWorked, ISODate, Id, MonthKey, OpeningTotals, Preset, RuleSettings, SessionPattern, Slot, Weekday } from '@rota/engine';
 import { asciiDigits } from '../../import/names';
 import { t } from '../../i18n';
@@ -57,6 +57,33 @@ export function setDepartmentName(record: DepartmentRecord, input: { name: strin
 
 export function setWeekendDays(record: DepartmentRecord, input: { weekendDays: Weekday[] }, _deps: OpDeps): DepartmentRecord {
   return withDepartment(record, (d) => ({ ...d, weekendDays: input.weekendDays }));
+}
+
+/** Accepts either Arabic digit family and decimal separator. */
+function dutyNumber(raw: string): number {
+  const decimal = asciiDigits(raw.trim()).replace(/\u066b/g, '.');
+  return /^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/i.test(decimal) ? Number(decimal) : NaN;
+}
+
+export type SessionHoursKey = keyof NonNullable<Department['sessionHours']>;
+
+export function sessionHoursInputProblem(raw: string): string | undefined {
+  return raw.trim() === '' ? undefined : sessionHoursProblem(dutyNumber(raw));
+}
+
+/** Invalid drafts leave the whole record untouched. Zero/blank removes the optional key. */
+export function setSessionHours(record: DepartmentRecord, input: { key: SessionHoursKey; raw: string }, _deps: OpDeps): DepartmentRecord {
+  if (sessionHoursInputProblem(input.raw)) return record;
+  const value = input.raw.trim() === '' ? 0 : dutyNumber(input.raw);
+  const sessionHours = { ...record.department.sessionHours };
+  if (value === 0) delete sessionHours[input.key];
+  else sessionHours[input.key] = value;
+  return withDepartment(record, (d) => {
+    const next = { ...d };
+    if (Object.keys(sessionHours).length) next.sessionHours = sessionHours;
+    else delete next.sessionHours;
+    return next;
+  });
 }
 
 export function setTrainingYearStartMonth(record: DepartmentRecord, input: { month: number }, _deps: OpDeps): DepartmentRecord {
@@ -180,6 +207,8 @@ export interface DoctorFormInput {
   activeFrom: string;
   activeTo: string;
   trainingLevel: string;
+  /** Omitted draft preserves the initial value; an enabled blank is refused. */
+  contractedFraction?: string;
   sessions: SessionDraft;
   maxCalls: string;
   maxWeekends: string;
@@ -190,7 +219,7 @@ export interface DoctorFormInput {
 
 export type DoctorFormResult =
   | { ok: true; doctor: Doctor; attachments: Attachment[] }
-  | { ok: false; error: 'nameRequired' | 'gradeRequired' };
+  | { ok: false; error: 'nameRequired' | 'gradeRequired' | 'fte' };
 
 /**
  * The doctor form's save: trims text, writes undefined for blank fields (so
@@ -201,6 +230,11 @@ export function doctorFromForm(input: DoctorFormInput, deps: OpDeps): DoctorForm
   const { initial, resident, sessions } = input;
   if (!input.name.trim()) return { ok: false, error: 'nameRequired' };
   if (!input.gradeId) return { ok: false, error: 'gradeRequired' };
+
+  const fraction = input.contractedFraction === undefined ? initial?.contractedFraction : dutyNumber(input.contractedFraction);
+  if (input.contractedFraction !== undefined && (!input.contractedFraction.trim() || contractedFractionProblem(fraction))) {
+    return { ok: false, error: 'fte' };
+  }
 
   const cleanSessions: SessionPattern = {};
   if (sessions.orWeekdays.length) cleanSessions.orWeekdays = sessions.orWeekdays;
@@ -238,6 +272,11 @@ export function doctorFromForm(input: DoctorFormInput, deps: OpDeps): DoctorForm
     sessions: Object.keys(cleanSessions).length ? cleanSessions : undefined,
     exception: Object.keys(exception).length ? exception : undefined,
   };
+
+  if (input.contractedFraction !== undefined) {
+    if (fraction === 1) delete doctor.contractedFraction;
+    else doctor.contractedFraction = fraction;
+  }
 
   const attachments: Attachment[] = resident
     ? input.attachments

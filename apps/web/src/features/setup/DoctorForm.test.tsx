@@ -116,3 +116,22 @@ describe('DoctorForm', () => {
     expect(doctor.exception).toEqual({ maxWeekendsPerMonth: 0, maxCallsPerMonth: 5 });
   });
 });
+
+
+describe('218b FTE control', () => {
+  it('saves a fraction, refuses blank, and removes full-time from JSON', () => {
+    const onSave = vi.fn();
+    render(<DoctorForm initial={{ id: 'd', name: 'Doctor A', gradeId: 'attending' }} grades={grades} units={[]} slots={[]} unitName="Unit" onSave={onSave} onCancel={vi.fn()} />);
+    const field = screen.getByLabelText('Contracted fraction (FTE)');
+    fireEvent.change(field, { target: { value: '' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(onSave).not.toHaveBeenCalled();
+    expect(field.getAttribute('aria-invalid')).toBe('true');
+    fireEvent.change(field, { target: { value: '0.6' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(onSave.mock.calls[0]![0].contractedFraction).toBe(0.6);
+    fireEvent.change(field, { target: { value: '1' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(JSON.stringify(onSave.mock.calls[1]![0])).not.toContain('contractedFraction');
+  });
+});

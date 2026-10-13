@@ -10,6 +10,17 @@
 import { PRODUCT_NAME } from '../brand';
 
 export const en = {
+  'setup.doctor.fte': 'Contracted fraction (FTE)',
+  'setup.doctor.fte.hint': 'Part-time fraction of full-time, e.g. 0.6. Use 1 for full-time.',
+  'setup.doctor.fte.error': 'Enter a fraction greater than 0 and no more than 1.',
+  'setup.department.sessionHours': 'Session hours',
+  'setup.department.sessionHours.hint': 'Unconfigured sessions contribute 0 hours. Sessions do not accrue on Leave, approved Day-off Requests or Holidays.',
+  'setup.department.sessionHours.orDay': 'OR Day hours',
+  'setup.department.sessionHours.opdAm': 'OPD morning hours',
+  'setup.department.sessionHours.opdPm': 'OPD afternoon hours',
+  'setup.department.sessionHours.academicDay': 'Academic Day hours',
+  'setup.department.sessionHours.error': 'Enter hours from 0 to 24, or leave blank for 0.',
+
   'app.title': PRODUCT_NAME,
   'app.tagline': 'Fair on-call, made simple',
   'nav.main': 'Main',
