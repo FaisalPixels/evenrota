@@ -5983,6 +5983,1302 @@
           }
         }
       }
+    },
+    "inputsMonthPrev": {
+      "comment": "The previous-month arrow (plan 209).",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Previous month"
+          }
+        }
+      }
+    },
+    "inputsMonthNext": {
+      "comment": "The next-month arrow (plan 209).",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Next month"
+          }
+        }
+      }
+    },
+    "inputsTabLeave": {
+      "comment": "The Leave tab.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Leave"
+          }
+        }
+      }
+    },
+    "inputsTabRequests": {
+      "comment": "The Day-off Requests tab.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Day-off Requests"
+          }
+        }
+      }
+    },
+    "inputsTabPreferences": {
+      "comment": "The Preferences tab.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Preferences"
+          }
+        }
+      }
+    },
+    "inputsTabHolidays": {
+      "comment": "The Holidays tab.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Holidays"
+          }
+        }
+      }
+    },
+    "inputsTabDeadlines": {
+      "comment": "The Deadlines tab.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deadlines"
+          }
+        }
+      }
+    },
+    "inputsColDoctor": {
+      "comment": "Table column.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Doctor"
+          }
+        }
+      }
+    },
+    "inputsColType": {
+      "comment": "Table column.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Type"
+          }
+        }
+      }
+    },
+    "inputsColFrom": {
+      "comment": "Table column.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "From"
+          }
+        }
+      }
+    },
+    "inputsColTo": {
+      "comment": "Table column.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "To"
+          }
+        }
+      }
+    },
+    "inputsColDays": {
+      "comment": "Table column.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Days"
+          }
+        }
+      }
+    },
+    "inputsColDate": {
+      "comment": "Table column.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Date"
+          }
+        }
+      }
+    },
+    "inputsColNote": {
+      "comment": "Table column.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Note"
+          }
+        }
+      }
+    },
+    "inputsColStatus": {
+      "comment": "Table column.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Status"
+          }
+        }
+      }
+    },
+    "inputsColStrength": {
+      "comment": "Table column.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Strength"
+          }
+        }
+      }
+    },
+    "inputsColActions": {
+      "comment": "Table column (visually hidden on Apple).",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Actions"
+          }
+        }
+      }
+    },
+    "inputsColName": {
+      "comment": "Table column.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Name"
+          }
+        }
+      }
+    },
+    "inputsEdit": {
+      "comment": "Row action.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Edit"
+          }
+        }
+      }
+    },
+    "inputsDelete": {
+      "comment": "Row action.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete"
+          }
+        }
+      }
+    },
+    "inputsSave": {
+      "comment": "Form action.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save"
+          }
+        }
+      }
+    },
+    "inputsCancel": {
+      "comment": "Form action.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cancel"
+          }
+        }
+      }
+    },
+    "inputsErrorDate": {
+      "comment": "The date fields (plan 209).",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enter a valid date."
+          }
+        }
+      }
+    },
+    "inputsErrorBeforeFrom": {
+      "comment": "The Leave To field.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The end date must be on or after the start date."
+          }
+        }
+      }
+    },
+    "inputsInvalidDate": {
+      "comment": "Badge for a stored date that is not a real calendar date.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Invalid date"
+          }
+        }
+      }
+    },
+    "inputsLeaveList": {
+      "comment": "The Leave list sub-view.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Leaves"
+          }
+        }
+      }
+    },
+    "inputsLeaveBalances": {
+      "comment": "The Balances sub-view.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Balances"
+          }
+        }
+      }
+    },
+    "inputsLeaveAdd": {
+      "comment": "Button.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add Leave"
+          }
+        }
+      }
+    },
+    "inputsLeaveAddTitle": {
+      "comment": "Form title.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add Leave"
+          }
+        }
+      }
+    },
+    "inputsLeaveEditTitle": {
+      "comment": "Form title.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Edit Leave"
+          }
+        }
+      }
+    },
+    "inputsLeaveDoctor": {
+      "comment": "Field label.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Doctor"
+          }
+        }
+      }
+    },
+    "inputsLeaveType": {
+      "comment": "Field label.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Type"
+          }
+        }
+      }
+    },
+    "inputsLeaveNone": {
+      "comment": "The month key, as the web passes it.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No Leave overlaps %@."
+          }
+        }
+      }
+    },
+    "inputsLeaveTypeAnnual": {
+      "comment": "Leave type.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Annual"
+          }
+        }
+      }
+    },
+    "inputsLeaveTypeEid": {
+      "comment": "Leave type.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eid"
+          }
+        }
+      }
+    },
+    "inputsLeaveTypeConference": {
+      "comment": "Leave type.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Conference"
+          }
+        }
+      }
+    },
+    "inputsLeaveTypeEmergency": {
+      "comment": "Leave type.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Emergency"
+          }
+        }
+      }
+    },
+    "inputsLeaveTypeSick": {
+      "comment": "Leave type.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sick"
+          }
+        }
+      }
+    },
+    "inputsLeaveTypeMaternity": {
+      "comment": "Leave type.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Maternity"
+          }
+        }
+      }
+    },
+    "inputsLeaveTypeOther": {
+      "comment": "Leave type.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Other"
+          }
+        }
+      }
+    },
+    "inputsLeaveBalanceEntitled": {
+      "comment": "Balances column.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Entitled"
+          }
+        }
+      }
+    },
+    "inputsLeaveBalanceUsed": {
+      "comment": "Balances column.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Used"
+          }
+        }
+      }
+    },
+    "inputsLeaveBalanceRemaining": {
+      "comment": "Balances column.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remaining"
+          }
+        }
+      }
+    },
+    "inputsLeaveBalanceSource": {
+      "comment": "Balances column.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Source"
+          }
+        }
+      }
+    },
+    "inputsLeaveBalancesHeading": {
+      "comment": "The formatted date range.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Balances for the Training Year %@"
+          }
+        }
+      }
+    },
+    "inputsLeaveBalancesNone": {
+      "comment": "Empty state.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No residents with Leave entitlements."
+          }
+        }
+      }
+    },
+    "inputsLeaveOverBadge": {
+      "comment": "Balance badge.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Over by %lld"
+          }
+        }
+      }
+    },
+    "inputsLeaveOverWarning": {
+      "comment": "The live over-entitlement warning.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ would be over the %2$@ balance (%3$lld days used of %4$lld). Leave over a balance is allowed: it warns and never blocks. %5$@"
+          }
+        }
+      }
+    },
+    "inputsLeaveBalancesOf": {
+      "comment": "The live preview heading (a doctor).",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Balances for %@"
+          }
+        }
+      }
+    },
+    "inputsLeaveEntitlementsHeading": {
+      "comment": "Card heading.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Leave entitlements per Training Year"
+          }
+        }
+      }
+    },
+    "inputsLeaveEntitlementsExplain": {
+      "comment": "Card explanation.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Started from the Preset; change any value for this department. 0 means set by the hospital, with no balance warning."
+          }
+        }
+      }
+    },
+    "inputsLeaveEntitlementLabel": {
+      "comment": "One entitlement field (the type label).",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ days per Training Year"
+          }
+        }
+      }
+    },
+    "inputsLeaveEntitlementError": {
+      "comment": "The entitlement refusal (plan 206y step 16).",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enter a whole number of days, 0 or more."
+          }
+        }
+      }
+    },
+    "inputsLeaveEntitlementDepartment": {
+      "comment": "An entitlement with no Preset citation.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Set by this department"
+          }
+        }
+      }
+    },
+    "inputsRequestsAdd": {
+      "comment": "Button.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add request"
+          }
+        }
+      }
+    },
+    "inputsRequestsAddTitle": {
+      "comment": "Form title.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add Day-off Request"
+          }
+        }
+      }
+    },
+    "inputsRequestsDoctor": {
+      "comment": "Field label.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Doctor"
+          }
+        }
+      }
+    },
+    "inputsRequestsNone": {
+      "comment": "The month key, as the web passes it.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No Day-off Requests for %@."
+          }
+        }
+      }
+    },
+    "inputsRequestsStatusPending": {
+      "comment": "Status badge.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pending"
+          }
+        }
+      }
+    },
+    "inputsRequestsStatusApproved": {
+      "comment": "Status badge.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Approved"
+          }
+        }
+      }
+    },
+    "inputsRequestsStatusDeclined": {
+      "comment": "Status badge.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Declined"
+          }
+        }
+      }
+    },
+    "inputsRequestsApprove": {
+      "comment": "Row action.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Approve"
+          }
+        }
+      }
+    },
+    "inputsRequestsDecline": {
+      "comment": "Row action.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Decline"
+          }
+        }
+      }
+    },
+    "inputsRequestsReset": {
+      "comment": "Row action.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reset to pending"
+          }
+        }
+      }
+    },
+    "inputsRequestsDeadlinePassed": {
+      "comment": "The late-add gate; the formatted date.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The Request Deadline (%@) has passed."
+          }
+        }
+      }
+    },
+    "inputsRequestsAddLate": {
+      "comment": "The confirmation tick.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add it after the deadline anyway"
+          }
+        }
+      }
+    },
+    "inputsRequestsCapReached": {
+      "comment": "The cap refusal notice.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ already has %2$lld approved Day-off Requests this month; the cap is %3$lld. Nothing was changed."
+          }
+        }
+      }
+    },
+    "inputsRequestsChecking": {
+      "comment": "While the unfillable check runs.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Checking the Slots…"
+          }
+        }
+      }
+    },
+    "inputsRequestsChangedDuringCheck": {
+      "comment": "The 206y step-14 abort notice.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This Day-off Request changed or was deleted while it was being checked, so it was not approved. Nothing was changed."
+          }
+        }
+      }
+    },
+    "inputsRequestsUnfillableTitle": {
+      "comment": "Dialog title.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Approve this Day-off Request?"
+          }
+        }
+      }
+    },
+    "inputsRequestsUnfillableLine": {
+      "comment": "Dialog line; the reasons are the engine’s own words.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Approving this leaves %1$@ on %2$@ with nobody who can cover it: %3$@"
+          }
+        }
+      }
+    },
+    "inputsRequestsUnfillableEmpty": {
+      "comment": "Dialog line.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Approving this leaves %1$@ on %2$@ with no candidates at all."
+          }
+        }
+      }
+    },
+    "inputsRequestsApproveAnyway": {
+      "comment": "Dialog action.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Approve anyway"
+          }
+        }
+      }
+    },
+    "inputsPreferencesAdd": {
+      "comment": "Button.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add preference"
+          }
+        }
+      }
+    },
+    "inputsPreferencesAddTitle": {
+      "comment": "Form title.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add Preference"
+          }
+        }
+      }
+    },
+    "inputsPreferencesEditTitle": {
+      "comment": "Form title.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Edit Preference"
+          }
+        }
+      }
+    },
+    "inputsPreferencesKind": {
+      "comment": "Field label.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kind"
+          }
+        }
+      }
+    },
+    "inputsPreferencesKindWantDate": {
+      "comment": "Preference kind.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Want a date"
+          }
+        }
+      }
+    },
+    "inputsPreferencesKindAvoidDate": {
+      "comment": "Preference kind.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Avoid a date"
+          }
+        }
+      }
+    },
+    "inputsPreferencesKindAvoidWeekday": {
+      "comment": "Preference kind.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Avoid a weekday"
+          }
+        }
+      }
+    },
+    "inputsPreferencesWeekday": {
+      "comment": "Field label.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Weekday"
+          }
+        }
+      }
+    },
+    "inputsPreferencesStrength": {
+      "comment": "Field label.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Strength"
+          }
+        }
+      }
+    },
+    "inputsPreferencesStrengthLight": {
+      "comment": "Strength.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Light"
+          }
+        }
+      }
+    },
+    "inputsPreferencesStrengthNormal": {
+      "comment": "Strength.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Normal"
+          }
+        }
+      }
+    },
+    "inputsPreferencesStrengthStrong": {
+      "comment": "Strength.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Strong"
+          }
+        }
+      }
+    },
+    "inputsPreferencesNone": {
+      "comment": "Empty state.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No Preferences yet."
+          }
+        }
+      }
+    },
+    "inputsPreferencesExplain": {
+      "comment": "Card explanation.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Preferences are Soft wishes: the engine weighs them but can set them aside. To guarantee a day off, approve a Day-off Request for that date."
+          }
+        }
+      }
+    },
+    "inputsHolidaysExplain": {
+      "comment": "Card explanation.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Holidays are department-wide and named without a year. Names must match across years: a doctor who worked a Holiday last year is preferred off it this year."
+          }
+        }
+      }
+    },
+    "inputsHolidaysAdd": {
+      "comment": "Button.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add Holiday"
+          }
+        }
+      }
+    },
+    "inputsHolidaysAddTitle": {
+      "comment": "Form title.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add Holiday"
+          }
+        }
+      }
+    },
+    "inputsHolidaysEditTitle": {
+      "comment": "Form title.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Edit Holiday"
+          }
+        }
+      }
+    },
+    "inputsHolidaysName": {
+      "comment": "Field label.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Name"
+          }
+        }
+      }
+    },
+    "inputsHolidaysEstimated": {
+      "comment": "Badge.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Estimated"
+          }
+        }
+      }
+    },
+    "inputsHolidaysEstimatedHint": {
+      "comment": "Badge hint.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Estimated dates: confirm them when they are announced."
+          }
+        }
+      }
+    },
+    "inputsHolidaysAddSaudi": {
+      "comment": "The Saudi Preset buttons (a year).",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add Saudi holidays for %lld"
+          }
+        }
+      }
+    },
+    "inputsHolidaysNone": {
+      "comment": "Empty state.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No Holidays yet."
+          }
+        }
+      }
+    },
+    "inputsDeadlinesHeading": {
+      "comment": "Card heading.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deadlines"
+          }
+        }
+      }
+    },
+    "inputsDeadlinesRequestDeadline": {
+      "comment": "Field label.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Request Deadline"
+          }
+        }
+      }
+    },
+    "inputsDeadlinesRequestDeadlineHint": {
+      "comment": "Field hint.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The date after which Day-off Requests for this month are closed."
+          }
+        }
+      }
+    },
+    "inputsDeadlinesDueDate": {
+      "comment": "Field label.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Due Date"
+          }
+        }
+      }
+    },
+    "inputsDeadlinesDueDateHint": {
+      "comment": "Field hint.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The date by which this Rota must be published."
+          }
+        }
+      }
+    },
+    "inputsDeadlinesClear": {
+      "comment": "Removes the deadline entirely.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Clear"
+          }
+        }
+      }
+    },
+    "inputsDeadlinesCap": {
+      "comment": "The cap field.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Approved Day-off Requests per doctor per month"
+          }
+        }
+      }
+    },
+    "inputsDeadlinesCapHint": {
+      "comment": "The cap hint.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Type 0 to approve none; leave it empty for no cap."
+          }
+        }
+      }
+    },
+    "inputsDeadlinesIn": {
+      "comment": "Countdown badge.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "in %lld days"
+          }
+        }
+      }
+    },
+    "inputsDeadlinesToday": {
+      "comment": "Countdown badge.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "today"
+          }
+        }
+      }
+    },
+    "inputsDeadlinesPassed": {
+      "comment": "Countdown badge.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld days ago"
+          }
+        }
+      }
+    },
+    "inputsDeadlinesCapShort": {
+      "comment": "Short field title; the full wrapping cap label remains visible and accessible above it.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Request cap"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

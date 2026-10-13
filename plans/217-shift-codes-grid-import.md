@@ -219,7 +219,7 @@ The planner (Opus) reviewed this draft against phase-2 `9ea8548`.
 - **U. Release order.** 217a starts after 216a merges, because both edit `evaluate.ts` and `model.ts`. 217a may run in parallel with 218a. 217b needs 215b and 216b.
 
 
-1. **Where the remembered code conventions live** (binding on 217b once settled). Recommended: an app-level field on `DepartmentRecord` (beside `exportLayout`), not on engine `Department` — the engine never reads conventions; the core still serialises the whole record. Alternative: engine `Department.codeTokens`. 
+1. **Where the remembered code conventions live** (binding on 217b once settled). Recommended: an app-level field on `DepartmentRecord` (beside `exportLayout`), not on engine `Department` — the engine never reads conventions; the core still serialises the whole record. Alternative: engine `Department.codeTokens`.
 2. **`want-slot`/`avoid-slot` are month-wide per Slot** (the `avoid-weekday` shape). Confirm, or require dated per-Slot requests too (a second, date-scoped pair of kinds — more UI, more LP rows).
 3. **Codes sheet shape** for Excel: person-major with one column per date (recommended — it is the round-trip target) versus a second date-major sheet carrying codes instead of names (rejected: two round-trip targets, no new information).
 4. **Blank-cell convention scope**: per file (recommended) versus per department (a remembered default that could silently change meaning on a differently-built file).

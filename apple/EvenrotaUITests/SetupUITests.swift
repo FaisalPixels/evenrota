@@ -727,7 +727,8 @@ final class SetupUITests: XCTestCase {
         attachScreen(app, "setup-opening")
         try auditScreen(app)
         tapVisible(app.buttons["setup.opening.finish"], in: app)
-        XCTAssertTrue(app.buttons["setup.step.opening"].waitForExistence(timeout: 10), "Finish setup returns to the step list")
+        XCTAssertTrue(app.staticTexts["inputs.monthTitle"].waitForExistence(timeout: 10), "Finish setup opens Monthly Inputs")
+        XCTAssertEqual(app.staticTexts["inputs.monthTitle"].label, "April 2026", "the landing adopts Setup's first month")
 
         // Dark mode at the largest accessibility text size: steps 4–6 and the Slot form again.
         app.terminate()
