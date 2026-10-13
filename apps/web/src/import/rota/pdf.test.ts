@@ -5,7 +5,7 @@ import * as legacyPdfjs from 'pdfjs-dist/legacy/build/pdf.mjs';
 import type { ISODate } from '@rota/engine';
 import { monthDates } from '@rota/engine';
 import { applyRotaImport, type ImportPlan } from './apply';
-import { readRotaPdf, ScannedPdfError, type PdfjsModule } from './pdf';
+import { readRotaPdf, readPdfText, rotasFromPages, ScannedPdfError, type PdfjsModule } from './pdf';
 import { newDepartmentRecord } from '../../state/factory';
 import { makeRotaPdf } from '../../../e2e/fixtures/make-rota-pdf';
 
@@ -163,5 +163,31 @@ describe('readRotaPdf across pages', () => {
     const withStray = await readRotaPdf(await splitTablePdf({ repeatHeader: false, stray: true }), legacy);
     expect(withStray[0]!.rows).toHaveLength(30);
     expect(withStray[0]!.warnings).toEqual(['Page 2: 1 text item could not be placed in the table and was not imported.']);
+  });
+});
+
+// Plan 208: call the pure page seam directly, independently of file reading.
+describe('rotasFromPages', () => {
+  it('continues a headerless second page on the first page layout', async () => {
+    const { pages } = await readPdfText(await (await splitTablePdf({ repeatHeader: false })).arrayBuffer(), legacy);
+    const rotas = rotasFromPages(pages);
+    expect(rotas).toHaveLength(1);
+    expect(rotas[0]!.rows.map(row => row.date)).toEqual(monthDates('2026-04'));
+    expect(rotas[0]!.pages).toEqual([1, 2]);
+    expect(rotas[0]!.warnings).toEqual([]);
+  });
+  it('merges same-month segments and keeps repeated-date warnings', async () => {
+    const { pages } = await readPdfText(await (await splitTablePdf({ repeatHeader: true, repeatDays: true })).arrayBuffer(), legacy);
+    const rotas = rotasFromPages(pages);
+    expect(rotas).toHaveLength(1);
+    expect(rotas[0]!.rows).toHaveLength(15);
+    expect(rotas[0]!.warnings).toEqual(['Page 2: 15 dated rows repeat dates already read and were not imported again.']);
+  });
+  it('carries orphan notes before the first table to that rota', async () => {
+    const { pages } = await readPdfText(await (await splitTablePdf({ repeatHeader: false, cover: true })).arrayBuffer(), legacy);
+    const rotas = rotasFromPages(pages);
+    expect(rotas[0]!.rows).toHaveLength(30);
+    expect(rotas[0]!.pages).toEqual([2, 3]);
+    expect(rotas[0]!.warnings).toEqual(['Page 1 has no rota table and does not continue one; its text was not imported.']);
   });
 });
