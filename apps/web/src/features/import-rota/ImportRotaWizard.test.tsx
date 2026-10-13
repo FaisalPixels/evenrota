@@ -602,7 +602,10 @@ describe('ImportRotaWizard codes mode (217b)', () => {
     await openWizard();
     chooseFiles([await codesGridFile()]);
     const mode = await screen.findByLabelText('Read codes.xlsx as');
-    expect((mode as HTMLSelectElement).value).toBe('codes');
+    expect((mode as HTMLSelectElement).value).toBe('names');
+    expect(dialogButton('Continue').disabled).toBe(true);
+    fireEvent.change(mode, { target: { value: 'codes' } });
+    expect(dialogButton('Continue').disabled).toBe(false);
     expect(screen.getByText(/codes mode is offered/)).not.toBeNull();
     fireEvent.change(mode, { target: { value: 'names' } });
     expect((screen.getByLabelText('Read codes.xlsx as') as HTMLSelectElement).value).toBe('names');
@@ -614,7 +617,7 @@ describe('ImportRotaWizard codes mode (217b)', () => {
   it('reviews every code, asks the blank convention, and gates Continue until all are decided', async () => {
     await openWizard();
     chooseFiles([await codesGridFile()]);
-    await screen.findByLabelText('Read codes.xlsx as');
+    fireEvent.change(await screen.findByLabelText('Read codes.xlsx as'), { target: { value: 'codes' } });
     fireEvent.click(dialogButton('Continue'));
     expect(await screen.findByText('2026-04: 2 people, 4 codes')).not.toBeNull();
     // Unknown tokens (including the blank) gate: nothing is guessed.
@@ -624,7 +627,9 @@ describe('ImportRotaWizard codes mode (217b)', () => {
     fireEvent.change(screen.getByLabelText('An empty cell means'), { target: { value: 'off' } });
     // An ambiguous token becomes a leave only through the question.
     fireEvent.change(screen.getByLabelText('Meaning of "SL"'), { target: { value: 'leave-other' } });
+    fireEvent.change(screen.getByLabelText('Leave type for "SL"'), { target: { value: 'S' } });
     fireEvent.change(screen.getByLabelText('Leave type for "SL"'), { target: { value: 'Study' } });
+    expect((screen.getByLabelText('Leave type for "SL"') as HTMLInputElement).value).toBe('Study');
     fireEvent.change(screen.getByLabelText('Meaning of "OFF"'), { target: { value: 'off' } });
     // D and N create Slots carrying their codes, each needing a Grade.
     fireEvent.change(screen.getByLabelText('Meaning of "D"'), { target: { value: 'new' } });
@@ -656,12 +661,14 @@ describe('ImportRotaWizard codes mode (217b)', () => {
   it('shows the re-import diff before apply and replaces an existing month only with its tick', async () => {
     await openWizard();
     chooseFiles([await codesGridFile()]);
-    await screen.findByLabelText('Read codes.xlsx as');
+    fireEvent.change(await screen.findByLabelText('Read codes.xlsx as'), { target: { value: 'codes' } });
     fireEvent.click(dialogButton('Continue'));
     await screen.findByText('2026-04: 2 people, 4 codes');
     fireEvent.change(screen.getByLabelText('An empty cell means'), { target: { value: 'off' } });
     fireEvent.change(screen.getByLabelText('Meaning of "SL"'), { target: { value: 'leave-other' } });
+    fireEvent.change(screen.getByLabelText('Leave type for "SL"'), { target: { value: 'S' } });
     fireEvent.change(screen.getByLabelText('Leave type for "SL"'), { target: { value: 'Study' } });
+    expect((screen.getByLabelText('Leave type for "SL"') as HTMLInputElement).value).toBe('Study');
     fireEvent.change(screen.getByLabelText('Meaning of "OFF"'), { target: { value: 'off' } });
     fireEvent.change(screen.getByLabelText('Meaning of "D"'), { target: { value: 'new' } });
     fireEvent.change(screen.getByLabelText('Meaning of "N"'), { target: { value: 'new' } });
@@ -681,12 +688,14 @@ describe('ImportRotaWizard codes mode (217b)', () => {
     fireEvent.click(screen.getByRole('link', { name: 'Setup' }));
     fireEvent.click(screen.getByRole('button', { name: 'Start from an existing rota' }));
     chooseFiles([await codesGridFile('again.xlsx')]);
-    await screen.findByLabelText('Read again.xlsx as');
+    fireEvent.change(await screen.findByLabelText('Read again.xlsx as'), { target: { value: 'codes' } });
     fireEvent.click(dialogButton('Continue'));
     await screen.findByText('2026-04: 2 people, 4 codes');
     fireEvent.change(screen.getByLabelText('An empty cell means'), { target: { value: 'off' } });
     fireEvent.change(screen.getByLabelText('Meaning of "SL"'), { target: { value: 'leave-other' } });
+    fireEvent.change(screen.getByLabelText('Leave type for "SL"'), { target: { value: 'S' } });
     fireEvent.change(screen.getByLabelText('Leave type for "SL"'), { target: { value: 'Study' } });
+    expect((screen.getByLabelText('Leave type for "SL"') as HTMLInputElement).value).toBe('Study');
     fireEvent.change(screen.getByLabelText('Meaning of "OFF"'), { target: { value: 'off' } });
     // The created Slots join by their reviewed labels; their ids are generated.
     const meaningOf = (token: string) => screen.getByLabelText(`Meaning of "${token}"`) as HTMLSelectElement;
@@ -716,7 +725,7 @@ describe('ImportRotaWizard codes mode (217b)', () => {
     await openWizard();
     const before = JSON.stringify(useAppStore.getState().state);
     chooseFiles([await codesGridFile()]);
-    await screen.findByLabelText('Read codes.xlsx as');
+    fireEvent.change(await screen.findByLabelText('Read codes.xlsx as'), { target: { value: 'codes' } });
     fireEvent.click(dialogButton('Continue'));
     await screen.findByText('2026-04: 2 people, 4 codes');
     fireEvent.change(screen.getByLabelText('An empty cell means'), { target: { value: 'off' } });

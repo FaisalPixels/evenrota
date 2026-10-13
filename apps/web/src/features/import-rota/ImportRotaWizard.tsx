@@ -247,9 +247,8 @@ export function ImportRotaWizard({ onClose }: { onClose(): void }) {
           next.push({ fileName: file.name, mode: 'names', names: null, personPdf: null, namesReason: null, personOk: false, readError });
           continue;
         }
-        // The mode is offered, never inferred: a file the name grid
-        // refuses but the person grid reads starts on the codes mode; the
-        // Scheduler can always switch it back.
+        // Keep the existing name mode until the Scheduler chooses codes.
+        // The file card offers the alternative when its headers fit.
         const namesDecision = initFiles([source!], dept!.grades, []);
         const personSource: CodesSource | null = source!.kind === 'workbook'
           ? { kind: 'workbook', fileName: file.name, sheets: source!.sheets }
@@ -258,10 +257,9 @@ export function ImportRotaWizard({ onClose }: { onClose(): void }) {
             : null;
         const personDecision = personSource ? initCodesFiles([personSource], [], dept!.slots) : { files: [], errors: [] };
         const personOk = personDecision.files.length > 0;
-        const offered = namesDecision.files.length === 0 && namesDecision.errors.length > 0 && personOk;
         next.push({
           fileName: file.name,
-          mode: offered ? 'codes' : 'names',
+          mode: 'names',
           names: source!,
           personPdf,
           namesReason: namesDecision.errors[0]?.message ?? null,
@@ -548,7 +546,7 @@ export function ImportRotaWizard({ onClose }: { onClose(): void }) {
                     <span className="font-medium">{t('importRota.codes.blank')}</span>
                     <Select
                       aria-label={t('importRota.codes.blank')}
-                      value={file.conventions.blank.kind === 'unknown' ? 'unknown' : file.conventions.blank.kind === 'off' ? 'off' : file.conventions.blank.type.trim() ? `leave:${file.conventions.blank.type}` : 'leave-other'}
+                      value={file.conventions.blank.kind === 'unknown' ? 'unknown' : file.conventions.blank.kind === 'off' ? 'off' : leaveVocabulary(record!).includes(file.conventions.blank.type) ? `leave:${file.conventions.blank.type}` : 'leave-other'}
                       onChange={(e) => {
                         const value = e.target.value;
                         patchCodesFile(file.fileName, {
@@ -565,7 +563,7 @@ export function ImportRotaWizard({ onClose }: { onClose(): void }) {
                         { value: 'leave-other', label: t('importRota.codes.meaning.leaveOther') },
                       ]}
                     />
-                    {file.conventions.blank.kind === 'leave' && !file.conventions.blank.type.trim() && (
+                    {file.conventions.blank.kind === 'leave' && (
                       <Field
                         label={t('importRota.codes.blank.leaveType')}
                         value={file.conventions.blank.type}
@@ -589,7 +587,7 @@ export function ImportRotaWizard({ onClose }: { onClose(): void }) {
                         // value instead of snapping back to unknown.
                         const meaning = file.conventions.tokens.find((entry) => codeTokenKey(entry.token) === codeTokenKey(token))?.meaning
                           ?? resolveCodeMeaning(token, file.conventions);
-                        const value = meaning.kind === 'unknown' ? 'unknown' : meaning.kind === 'off' ? 'off' : meaning.kind === 'leave' ? (meaning.type.trim() ? `leave:${meaning.type}` : 'leave-other') : 'slotId' in meaning ? `slot:${meaning.slotId}` : 'new';
+                        const value = meaning.kind === 'unknown' ? 'unknown' : meaning.kind === 'off' ? 'off' : meaning.kind === 'leave' ? (leaveVocabulary(record!).includes(meaning.type) ? `leave:${meaning.type}` : 'leave-other') : 'slotId' in meaning ? `slot:${meaning.slotId}` : 'new';
                         return (
                           <Fragment key={token}>
                             <tr className="border-b border-surface-2 align-top">
@@ -629,7 +627,7 @@ export function ImportRotaWizard({ onClose }: { onClose(): void }) {
                                     { value: 'leave-other', label: t('importRota.codes.meaning.leaveOther') },
                                   ]}
                                 />
-                                {meaning.kind === 'leave' && !meaning.type.trim() && (
+                                {meaning.kind === 'leave' && (
                                   <Field
                                     label={t('importRota.codes.leaveType', { token })}
                                     value={meaning.type}
