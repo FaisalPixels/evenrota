@@ -849,3 +849,8 @@ Planner ruling F2, committed `a49941b` in `plans/218-duty-hours-fte.md`, resolve
 | `inputs-goldens.json` | 76 / 76 | 76 `steps[i].state.schemaVersion` changes, each 4→5; all other differences: none. |
 
 Scripts, IDs, existing imports, derived values and non-schema state fields are unchanged. Full path/value proof is retained in ignored `apple/.build-out/218b-r3/f2-parsed-proof.json`; every index 0–12 and 0–75 has exactly the stated change. No engine/frozen/reference golden was refreshed. Full gates and the unstarted simulator queue are reported in the round-3 report.
+
+
+### §81 additional F2 proof: migrated backup golden (round 3)
+
+The full `make-reference.mts --check` reached optimal reference stages but found `golden-migrated.json` stale. It holds **one** migrated state; recursive parsed comparison proves its exact difference set is **one root `schemaVersion` 4→5**, with no other difference. The existing generator logic was executed in an ignored copy with only import/root/output paths redirected; all nine generated candidates were checked. The other **eight** files are byte-identical, including every engine reference/input and `golden-backup.json`. Only the generated `golden-migrated.json` candidate was installed, so engine references were never rewritten. Proof: `apple/.build-out/218b-r3/reference-schema-only-proof.json`. This is the same schema step authorized by F2, not a frozen engine refresh.
