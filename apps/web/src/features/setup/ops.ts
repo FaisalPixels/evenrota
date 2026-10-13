@@ -60,7 +60,7 @@ export function setWeekendDays(record: DepartmentRecord, input: { weekendDays: W
 }
 
 /** Accepts either Arabic digit family and decimal separator. */
-function dutyNumber(raw: string): number {
+export function dutyNumber(raw: string): number {
   const decimal = asciiDigits(raw.trim()).replace(/\u066b/g, '.');
   return /^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/i.test(decimal) ? Number(decimal) : NaN;
 }

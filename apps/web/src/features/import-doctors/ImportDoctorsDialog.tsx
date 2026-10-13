@@ -1,23 +1,26 @@
 import { useState } from 'react';
 import { t } from '../../i18n';
-import { Badge, Button, Dialog, Select } from '../../ui';
+import { Badge, Button, Dialog, Field, Select } from '../../ui';
 import { useDepartmentEditor } from '../setup/useDepartment';
 import { readPastedText, readTableFile, type Grid } from '../../import/table';
-import { buildRows, detectColumns, type DetectedColumns, type ImportRow } from './model';
+import { buildRows, detectColumns, importFteProblem, type DetectedColumns, type ImportRow } from './model';
 import { applyDoctorImport, includedRows as includedRowsOf, unitNameKey } from './apply';
+import { contractedFractionProblem } from '@rota/engine';
+import { dutyNumber } from '../setup/ops';
 import { webOpDeps } from '../setup/opDeps';
 
 type Stage = 'source' | 'columns' | 'review';
 
-const COLUMN_FIELDS = ['name', 'grade', 'level', 'phone', 'unit'] as const;
+const COLUMN_FIELDS = ['name', 'grade', 'level', 'phone', 'unit', 'fte'] as const;
 type ColumnField = (typeof COLUMN_FIELDS)[number];
 
-const COLUMN_LABELS: Record<ColumnField, 'importDoctors.column.name' | 'importDoctors.column.grade' | 'importDoctors.column.level' | 'importDoctors.column.phone' | 'importDoctors.column.unit'> = {
+const COLUMN_LABELS: Record<ColumnField, 'importDoctors.column.name' | 'importDoctors.column.grade' | 'importDoctors.column.level' | 'importDoctors.column.phone' | 'importDoctors.column.unit' | 'importDoctors.column.fte'> = {
   name: 'importDoctors.column.name',
   grade: 'importDoctors.column.grade',
   level: 'importDoctors.column.level',
   phone: 'importDoctors.column.phone',
   unit: 'importDoctors.column.unit',
+  fte: 'importDoctors.column.fte',
 };
 
 /**
@@ -79,6 +82,7 @@ export function ImportDoctorsDialog({ onClose }: { onClose(): void }) {
   }
 
   function confirm() {
+    if (rows.some(row => row.include && importFteProblem(row))) return;
     updateRecord((r) => applyDoctorImport(r, rows, webOpDeps));
     setAddedCount(includedRowsOf(rows).length);
   }
@@ -93,7 +97,7 @@ export function ImportDoctorsDialog({ onClose }: { onClose(): void }) {
 
   return (
     <Dialog open onClose={onClose}>
-      <div className="flex max-h-[80vh] w-[42rem] flex-col gap-3 overflow-y-auto">
+      <div className="flex max-h-[80vh] w-[42rem] max-w-[calc(100vw-4rem)] flex-col gap-3 overflow-y-auto">
         <h3 className="text-lg font-medium">{t('importDoctors.heading')}</h3>
 
         {addedCount !== null ? (
@@ -196,6 +200,7 @@ export function ImportDoctorsDialog({ onClose }: { onClose(): void }) {
           </>
         ) : (
           <>
+            <div className="overflow-x-auto">
             <table>
               <thead>
                 <tr className="border-b border-surface-2 text-start">
@@ -205,6 +210,7 @@ export function ImportDoctorsDialog({ onClose }: { onClose(): void }) {
                   <th scope="col" className="p-2 text-start">{t('setup.col.trainingLevel')}</th>
                   <th scope="col" className="p-2 text-start">{t('setup.col.phone')}</th>
                   <th scope="col" className="p-2 text-start">{t('importDoctors.col.unit')}</th>
+                  {columns.fte !== undefined && <th scope="col" className="p-2 text-start">{t('importDoctors.column.fte')}</th>}
                   <th scope="col" className="p-2 text-start">{t('importDoctors.col.problems')}</th>
                 </tr>
               </thead>
@@ -277,18 +283,30 @@ export function ImportDoctorsDialog({ onClose }: { onClose(): void }) {
                           options={unitOptions}
                         />
                       </td>
+                      {columns.fte !== undefined && <td className="min-w-32 p-2">
+                        <Field type="text" inputMode="decimal" label={t('importDoctors.fteOf', {name: row.name})}
+                          value={row.fte ?? ''} error={importFteProblem(row) ? t('setup.doctor.fte.error') : undefined}
+                          onChange={e => {
+                            const fte = e.target.value;
+                            const value = fte.trim() ? dutyNumber(fte) : undefined;
+                            const invalid = !!contractedFractionProblem(value);
+                            patchRow(index, {fte, contractedFraction: value !== 1 && !invalid ? value : undefined,
+                              problems: [...row.problems.filter(p => p !== t('setup.doctor.fte.error')), ...(invalid ? [t('setup.doctor.fte.error')] : [])]});
+                          }} />
+                      </td>}
                       <td className="p-2 text-xs text-muted">{row.problems.join('; ')}</td>
                     </tr>
                   );
                 })}
               </tbody>
             </table>
+            </div>
             <p className="text-sm">{t('importDoctors.summary', { n: includedRows.length, m: newUnitCount })}</p>
             <div className="flex justify-between">
               <Button variant="secondary" onClick={() => setStage('columns')}>
                 {t('importDoctors.back')}
               </Button>
-              <Button disabled={includedRows.length === 0} onClick={confirm}>
+              <Button disabled={includedRows.length === 0 || rows.some(row => row.include && importFteProblem(row))} onClick={confirm}>
                 {t('importDoctors.confirm')}
               </Button>
             </div>

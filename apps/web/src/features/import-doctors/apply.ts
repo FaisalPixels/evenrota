@@ -6,7 +6,7 @@
 import type { Doctor } from '@rota/engine';
 import type { DepartmentRecord } from '../../state/types';
 import type { OpDeps } from '../setup/ops';
-import type { ImportRow } from './model';
+import { importFteProblem, type ImportRow } from './model';
 import { unitNameKey } from '../../import/names';
 
 /** Re-exported so existing importers are untouched (plan 207 R2 moves the definition to `import/names`). */
@@ -14,7 +14,7 @@ export { unitNameKey };
 
 /** The rows Confirm adds: ticked, with a Grade. */
 export function includedRows(rows: ImportRow[]): ImportRow[] {
-  return rows.filter((row) => row.include && row.gradeId);
+  return rows.filter((row) => row.include && row.gradeId && !importFteProblem(row));
 }
 
 /**
@@ -42,6 +42,7 @@ export function applyDoctorImport(record: DepartmentRecord, rows: ImportRow[], d
       gradeId: row.gradeId!,
       unitId: row.unitId ?? (row.unitName ? createdIdByKey.get(unitNameKey(row.unitName)) : undefined),
       phone: row.phone,
+      ...(row.contractedFraction !== undefined && row.contractedFraction !== 1 ? { contractedFraction: row.contractedFraction } : {}),
       // Training Level applies to resident Grades only.
       ...(grade?.isResident && row.trainingLevel !== undefined ? { trainingLevel: row.trainingLevel } : {}),
     };
