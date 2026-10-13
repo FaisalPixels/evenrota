@@ -8,7 +8,7 @@ import { Checkbox } from './WeekdayPicker';
 import { gradeSelection, patchRule, presetFor, resetRulesToPreset, setClinicPostCallPart, setRuleGradeLimit, setTrainingLevelLimit } from './ops';
 import { webOpDeps } from './opDeps';
 
-/** The 25 visible configurable rules; plan 219a defers its three cycle rows to 219b. */
+/** The 28 configurable engine rules (every non-structural RULES id). */
 type ConfigurableId =
   | 'maxConsecutiveNights' | 'maxConsecutiveLongShifts' | 'maxConsecutiveDays'
   | 'noQuickReturn' | 'postCallOff' | 'rollingHours' | 'dayOffPer7' | 'maxShiftLength'
@@ -16,6 +16,7 @@ type ConfigurableId =
   | 'callGap' | 'minRest' | 'spacing' | 'weeklyHours'
   | 'maxCallsPerMonth' | 'maxWeekendsPerMonth'
   | 'nightFloatBlock' | 'nightFloatRest' | 'weekendBlock'
+  | 'cycleBlock' | 'cycleRest' | 'cycleRhythm'
   | 'balance' | 'preferences' | 'fallbackGrade' | 'holidayEquity';
 
 /** Every row: the configurable rules plus fairness and maxContinuousHours, which have no RULES entry. */
@@ -25,13 +26,13 @@ type GroupLabelKey =
   | 'setup.rules.group.protected' | 'setup.rules.group.rest' | 'setup.rules.group.limits'
   | 'setup.rules.group.runs' | 'setup.rules.group.blocks' | 'setup.rules.group.fairness';
 
-/** The plan's grouping. The maintenance test permits only 219a's explicit cycle-row deferral. */
+/** The plan's grouping. The maintenance test in RulesStep.test.tsx fails when the engine gains a rule missing here. */
 const GROUPS: { labelKey: GroupLabelKey; rows: RowId[] }[] = [
   { labelKey: 'setup.rules.group.protected', rows: ['orDay', 'academicDay', 'academicPostCall', 'clinicPostCall'] },
   { labelKey: 'setup.rules.group.rest', rows: ['callGap', 'minRest', 'maxContinuousHours', 'spacing', 'weeklyHours', 'noQuickReturn', 'postCallOff'] },
   { labelKey: 'setup.rules.group.runs', rows: ['maxConsecutiveNights', 'maxConsecutiveLongShifts', 'maxConsecutiveDays', 'rollingHours', 'dayOffPer7', 'maxShiftLength'] },
   { labelKey: 'setup.rules.group.limits', rows: ['maxCallsPerMonth', 'maxWeekendsPerMonth'] },
-  { labelKey: 'setup.rules.group.blocks', rows: ['nightFloatBlock', 'nightFloatRest', 'weekendBlock'] },
+  { labelKey: 'setup.rules.group.blocks', rows: ['nightFloatBlock', 'nightFloatRest', 'cycleBlock', 'cycleRest', 'cycleRhythm', 'weekendBlock'] },
   { labelKey: 'setup.rules.group.fairness', rows: ['fairness', 'balance', 'preferences', 'fallbackGrade', 'holidayEquity'] },
 ];
 

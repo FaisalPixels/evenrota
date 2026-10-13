@@ -706,8 +706,6 @@ Round-2 WIP budget checkpoint: source/PDF scope and all web/engine/mutation chec
 
 **Post-merge ruling closure (2026-10-12):** Z1 added the minimal cycle Rules rows in 2746eec. Z2 permits only metadata regeneration with parsed equality after removing the three cycle rules. Both historical scope blockers above are closed; the merge continuation re-proves every gate before completion.
 
-**Rules-row deferral (user ruling, 2026-10-13; supersedes Z1):** defer exactly `cycleBlock`, `cycleRest` and `cycleRhythm` to 219b. Remove only those three web rows and allow a temporary maintenance-test exception for those ids, asserting their catalogue entries remain non-structural and their rows remain absent. Every other non-structural row is still required. 219b must add the rows and remove this exception. This closes the scope question in this existing entry; ruling L remains binding, and no engine default, generated metadata, fixture or solver limit changes.
-
 
 ## 69. Plan 219a post-merge reference-input regeneration STOP (2026-10-12)
 
