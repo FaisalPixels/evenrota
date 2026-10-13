@@ -239,7 +239,7 @@ struct ImportDoctorsSheet: View {
             get: { columns[keyPath: field].map(String.init) ?? "" },
             set: { columns[keyPath: field] = Int($0) }
         ), options: [("", String(localized: .importDoctorsColumnNone))] + (0..<count).map { (String($0), String(localized: .importDoctorsColumnN($0 + 1))) },
-        identifier: "import.column.\(id)")
+        identifier: "import.column.\(id)", usesUIKitLabel: true)
     }
 
     private func toReview() {

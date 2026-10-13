@@ -803,7 +803,7 @@ final class SetupUITests: XCTestCase {
         try auditScreen(app)
 
         // The refusals: an empty name, a taken name, no hours.
-        tapVisible(app.buttons["setup.slots.add"], in: app)
+        tapSettled(app.buttons["setup.slots.add"], in: app)
         XCTAssertTrue(app.otherElements["setup.slot.form"].waitForExistence(timeout: 10))
         tapVisible(app.buttons["setup.slot.save"], in: app)
         XCTAssertTrue(app.staticTexts["Name is required"].waitForExistence(timeout: 5), "the name refusal")
@@ -1230,14 +1230,13 @@ final class SetupUITests: XCTestCase {
         XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 5), "the pad puts down", file: file, line: line)
     }
 
-    /// Taps a button at the end of a long sheet: scrolls it into view, lets
-    /// the scroll settle, then taps once with a stable frame. tapVisible taps
-    /// the moment its scroll loop ends, which misses when the content is
-    /// still moving under the finger.
+    /// Taps after sheet/audit transitions finish, with the whole button
+    /// clear of chrome and a measured stable frame. One tap only.
     @MainActor func tapSettled(_ element: XCUIElement, in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
         XCTAssertTrue(element.waitForExistence(timeout: 10), "\(element) exists", file: file, line: line)
-        for _ in 0..<8 where !element.isHittable { app.swipeUp() }
+        scrollClearForTap(element, in: app)
         pause(app)
+        waitForStableFrame(element)
         if !element.isHittable {
             print("TAP-SETTLED keyboard \(app.keyboards.firstMatch.exists), frame \(element.frame), "
                 + "save \(app.buttons["setup.slot.save"].firstMatch.frame)")
@@ -1462,12 +1461,19 @@ extension XCTestCase {
     /// Waits until the element's frame stops moving (a menu animating open).
     @MainActor func waitForStableFrame(_ element: XCUIElement) {
         var last = element.frame
+        var matches = 0
         for _ in 0..<12 {
             Thread.sleep(forTimeInterval: 0.15)
             let now = element.frame
-            if now == last { return }
+            if now == last {
+                matches += 1
+                if matches == 3 { return }
+            } else {
+                matches = 0
+            }
             last = now
         }
+        XCTFail("the element frame must stop moving before a tap: \(element.identifier) \(last)")
     }
 
     /// Scrolls clear of both bars before tapping. A field under a sheet's
@@ -1475,6 +1481,7 @@ extension XCTestCase {
     @MainActor func tapVisible(_ element: XCUIElement, in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
         XCTAssertTrue(element.waitForExistence(timeout: 10), "\(element) exists", file: file, line: line)
         scrollClearForTap(element, in: app)
+        waitForStableFrame(element)
         element.tap()
     }
 
