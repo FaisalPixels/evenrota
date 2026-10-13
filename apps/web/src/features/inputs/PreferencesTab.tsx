@@ -19,12 +19,15 @@ const WEIGHT_LABEL: Record<1 | 2 | 3, 'inputs.preferences.strength.light' | 'inp
 function kindLabel(kind: PreferenceKind): string {
   if (kind === 'want-date') return t('inputs.preferences.kind.wantDate');
   if (kind === 'avoid-date') return t('inputs.preferences.kind.avoidDate');
+  if (kind === 'want-slot') return t('inputs.preferences.kind.wantSlot');
+  if (kind === 'avoid-slot') return t('inputs.preferences.kind.avoidSlot');
   return t('inputs.preferences.kind.avoidWeekday');
 }
 
 /** The weekday or short date, or null when the stored value is not valid (shown as invalid, never a crash). */
 function describe(row: PreferenceRow): string | null {
   if (row.kind === 'avoid-weekday') return row.invalid ? null : (WEEKDAY_NAMES[row.weekday!] ?? null);
+  if (row.kind === 'want-slot' || row.kind === 'avoid-slot') return row.invalid ? null : row.slotName ?? null;
   return shortDateOrNull(row.date);
 }
 
@@ -36,7 +39,7 @@ export function PreferencesTab({ record }: { record: DepartmentRecord }) {
   const [showErrors, setShowErrors] = useState(false);
   const dept = record.department;
   const rows = preferenceRows(record);
-  const dateError = draft && draft.kind !== 'avoid-weekday' && !isValidDate(draft.date) ? t('inputs.error.date') : undefined;
+  const dateError = draft && (draft.kind === 'want-date' || draft.kind === 'avoid-date') && !isValidDate(draft.date) ? t('inputs.error.date') : undefined;
 
   /** Opens (or closes, with null) the form with fresh error state. */
   function openDraft(next: PreferenceDraftInput | null) {
@@ -50,7 +53,8 @@ export function PreferencesTab({ record }: { record: DepartmentRecord }) {
       id: row.id,
       doctorId: row.doctorId,
       kind: row.kind,
-      date: row.kind === 'avoid-weekday' ? '' : row.date!,
+      date: row.date ?? '',
+      slotId: row.slotId ?? dept.slots[0]?.id ?? '',
       weekday: (row.kind === 'avoid-weekday' ? row.weekday! : 0) as Weekday,
       weight: row.weight,
     };
@@ -77,7 +81,7 @@ export function PreferencesTab({ record }: { record: DepartmentRecord }) {
       <div className="flex justify-end">
         <Button
           onClick={() =>
-            openDraft({ id: null, doctorId: dept.doctors[0]?.id ?? '', kind: 'avoid-date', date: '', weekday: 0, weight: 2 })
+            openDraft({ id: null, doctorId: dept.doctors[0]?.id ?? '', kind: 'avoid-date', slotId:dept.slots[0]?.id ?? '', date: '', weekday: 0, weight: 2 })
           }
         >
           {t('inputs.preferences.add')}
@@ -92,7 +96,7 @@ export function PreferencesTab({ record }: { record: DepartmentRecord }) {
             <tr>
               <th className="text-start">{t('inputs.col.doctor')}</th>
               <th className="text-start">{t('inputs.preferences.kind')}</th>
-              <th className="text-start">{t('inputs.col.date')}</th>
+              <th className="text-start">{t('inputs.preferences.value')}</th>
               <th className="text-start">{t('inputs.col.strength')}</th>
               <th className="text-start">{t('inputs.col.actions')}</th>
             </tr>
@@ -102,7 +106,7 @@ export function PreferencesTab({ record }: { record: DepartmentRecord }) {
               <tr key={p.id}>
                 <td>{p.doctorName}</td>
                 <td>{kindLabel(p.kind)}</td>
-                <td>{describe(p) ?? <Badge variant="hard">{t('inputs.invalidDate')}</Badge>}</td>
+                <td>{describe(p) ?? <span className="text-hard">{t('inputs.preferences.invalid')}</span>}</td>
                 <td>
                   <Badge variant="soft">{t(WEIGHT_LABEL[p.weight])}</Badge>
                 </td>
@@ -140,9 +144,13 @@ export function PreferencesTab({ record }: { record: DepartmentRecord }) {
                 { value: 'want-date', label: t('inputs.preferences.kind.wantDate') },
                 { value: 'avoid-date', label: t('inputs.preferences.kind.avoidDate') },
                 { value: 'avoid-weekday', label: t('inputs.preferences.kind.avoidWeekday') },
+                { value: 'want-slot', label: t('inputs.preferences.kind.wantSlot') },
+                { value: 'avoid-slot', label: t('inputs.preferences.kind.avoidSlot') },
               ]}
             />
-            {draft.kind === 'avoid-weekday' ? (
+            {draft.kind === 'want-slot' || draft.kind === 'avoid-slot' ? (
+              <Select label={t('inputs.preferences.slot')} value={draft.slotId ?? ''} onChange={e => setDraft({...draft,slotId:e.target.value})} options={[{value:'',label:t('inputs.preferences.chooseSlot')},...dept.slots.map(slot => ({value:slot.id,label:slot.name + (slot.code ? ` (${slot.code})` : '')}))]} aria-invalid={showErrors && !dept.slots.some(slot => slot.id === draft.slotId)} />
+            ) : draft.kind === 'avoid-weekday' ? (
               <Select
                 label={t('inputs.preferences.weekday')}
                 value={String(draft.weekday)}
@@ -168,6 +176,7 @@ export function PreferencesTab({ record }: { record: DepartmentRecord }) {
               options={([1, 2, 3] as const).map((w) => ({ value: String(w), label: t(WEIGHT_LABEL[w]) }))}
             />
           </div>
+          {showErrors && (draft.kind === 'want-slot' || draft.kind === 'avoid-slot') && !dept.slots.some(slot => slot.id === draft.slotId) && <p role="alert" className="text-sm text-hard">{t('inputs.preferences.chooseSlot')}</p>}
           <div className="flex gap-2">
             <Button onClick={save}>{t('inputs.save')}</Button>
             <Button variant="secondary" onClick={() => openDraft(null)}>

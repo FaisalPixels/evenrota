@@ -109,3 +109,17 @@ it('edits, refuses and clears Slot overrides with inherited placeholders', () =>
   expect(onSave.mock.calls[1]![0]).not.toHaveProperty('callGapMinDays');
   expect(onSave.mock.calls[1]![0]).not.toHaveProperty('maxConsecutiveNights');
 });
+
+it('requires an enabled code, saves Arabic text and removes the code when disabled', () => {
+  const {onSave} = renderForm();
+  fillAndAddGrade();
+  fireEvent.click(screen.getByLabelText('Use a shift code'));
+  fireEvent.click(screen.getByRole('button', {name:'Save'}));
+  expect(onSave).not.toHaveBeenCalled();
+  fireEvent.change(screen.getByLabelText('Shift code'), {target:{value:' و۲ '}});
+  fireEvent.click(screen.getByRole('button', {name:'Save'}));
+  expect(onSave.mock.calls[0]![0].code).toBe('و۲');
+  fireEvent.click(screen.getByLabelText('Use a shift code'));
+  fireEvent.click(screen.getByRole('button', {name:'Save'}));
+  expect(onSave.mock.calls[1]![0]).not.toHaveProperty('code');
+});
