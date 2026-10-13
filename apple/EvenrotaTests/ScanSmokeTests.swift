@@ -77,6 +77,16 @@ final class ScanSmokeTests: XCTestCase {
 
             let core = ImportCore(engine: { await SharedEngine.get() })
             let rotasData = try await core.readRotaBoxes(pages: [page], grades: [])
+            let host = await SharedEngine.get()
+            let served = await host.schemeLog().filter { $0.kind == .served }
+            XCTAssertFalse(served.isEmpty)
+            XCTAssertTrue(served.allSatisfy { $0.url.hasPrefix("evenrota-core://core/") })
+            XCTAssertEqual(CoreSchemeHandler.files, Set([
+                "host.html", "core.js", "highs.wasm", "pdf.worker.min.mjs",
+                "pdf-fonts/FoxitSans.pfb", "pdf-fonts/FoxitSansBold.pfb",
+                "pdf-fonts/FoxitSansBoldItalic.pfb", "pdf-fonts/FoxitSansItalic.pfb",
+            ]), "207's exact allowlist has no image or OCR asset")
+            TestResults.record("scan-scheme-log", ["servedURLs": served.map(\.url), "allowedFiles": CoreSchemeHandler.files.sorted()])
             let rotas = try XCTUnwrap(JSONSerialization.jsonObject(with: rotasData) as? [[String: Any]])
             // A simulator can return no recognized table (V1); parsing must
             // still complete through the actual production multi-page kind.

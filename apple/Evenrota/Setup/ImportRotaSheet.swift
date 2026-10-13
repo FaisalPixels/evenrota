@@ -24,7 +24,7 @@ struct ImportRotaSheet: View {
     @State private var camera = false
     @State private var scannedPDFs: [String: URL] = [:]
     @State private var sourceTask: Task<Void, Never>?
-    @State private var pageProgress: (current: Int, total: Int)?
+    @State private var pageProgress: (current: Int, total: Int, completed: Int)?
     /// Bumped by every new source: a file read that finishes after the Scheduler
     /// moved on (another file) is dropped.
     @State private var sourceGeneration = 0
@@ -104,7 +104,7 @@ struct ImportRotaSheet: View {
             }
             if working {
                 if let progress = pageProgress {
-                    ProgressView(value: Double(progress.current), total: Double(progress.total)) {
+                    ProgressView(value: Double(progress.completed), total: Double(progress.total)) {
                         Text(.importScanProgress(progress.current, progress.total))
                     }
                     .accessibilityIdentifier("import.scanProgress")
@@ -334,8 +334,12 @@ struct ImportRotaSheet: View {
         for (index, page) in pages.enumerated() {
             try Task.checkCancellation()
             guard generation == sourceGeneration else { return }
-            pageProgress = (index + 1, pages.count)
-            boxes.append(try await recognizer.recognize(page.data).page)
+            pageProgress = (index + 1, pages.count, boxes.count)
+            let recognized = try await recognizer.recognize(page.data).page
+            try Task.checkCancellation()
+            guard generation == sourceGeneration else { return }
+            boxes.append(recognized)
+            pageProgress = (index + 1, pages.count, boxes.count)
         }
         try Task.checkCancellation()
         guard generation == sourceGeneration else { return }
