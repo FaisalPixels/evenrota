@@ -582,15 +582,18 @@ Entries 22–26 are the owner questions of brief §3.3, asked together on 2026-1
 - **Compatibility ruling H:** no schema bump. Every engine/UI read of the eight rules and optional Slot overrides is tolerant; absent means the off default. Prove missing-key frozen-byte generation/validation, old v1/v2 web parse/migrate generation, Off rows and a single-key shared `patchRule` write. A direct-read mutation must fail the missing-key byte test. Mechanical fixture blocker resolved; only a new semantic conflict warrants STOP.
 
 
-## 58. Plan 216a impossible reverse day-off acceptance (round-3 builder STOP, 2026-10-12)
+## 58. Plan 216a reverse day-off acceptance resolved (planner, 2026-10-12; user confirmation, 2026-10-13)
 
 - Rulings E/F/H and the mechanical fixture blocker are resolved and implemented. Steps 2–6 and the feasible Step-7 scenarios are built. The original required-case sentence still asks for “a rota with no 7-day run but 25 worked days in 28” that breaks `average-28` but not `each-7`.
 - Under the binding each-7 contract, every sliding 7-date window has a free date. Partition any 28-date window into four disjoint 7-date windows: there must be at least four distinct free dates, so at most 24 occupied dates. Twenty-five worked dates alone already occupy at least 25 dates; Post-call recovery can only increase occupancy. The requested case is impossible.
 - Independent enumeration of all `C(28,3) = 3276` placements of three free dates (25 worked) found **0** satisfying all 22 sliding each-7 windows. The valid reverse direction (average-28 passes, each-7 fails) is implemented and passing. No rule semantics or expected values were weakened.
-- A narrow asynchronous planner question requested replacing only this impossible case with the implication proof (`each-7` implies `average-28`) while retaining the valid distinguishing example. No answer has arrived; the preselected option and elapsed time are not authorization.
-- **Requested ruling:** authorize that acceptance correction, or prescribe a different meaning for one mode. This is a genuine semantic acceptance conflict outside ruling H, not a mechanical snapshot STOP. Keep existing Hard/Strict/Soft semantics and the occupied-date union. The report records the completed engine/UI work and all counts but cannot honestly claim P23 COMPLETE.
+- A narrow asynchronous planner question requested replacing only this impossible case with the implication proof (`each-7` implies `average-28`) while retaining the valid distinguishing example. At the round-3 handoff no answer had arrived; no authorization was inferred from the preselected option or elapsed time.
+- **Historical requested ruling (now resolved below):** authorize that acceptance correction, or prescribe a different meaning for one mode. This is a genuine semantic acceptance conflict outside ruling H, not a mechanical snapshot STOP. Keep existing Hard/Strict/Soft semantics and the occupied-date union. The round-3 report recorded completed engine/UI work but stayed STOPPED until the planner resolved the acceptance contract.
 
 **Resolved (planner, 2026-10-12).** The builder is right: `each-7` implies `average-28`. Four disjoint 7-date windows inside any 28 dates each need a free date, so at most 24 dates are occupied. The "25 worked dates passes each-7" case is struck from the plan. The required distinction is the valid direction alone, already tested: a rota with 7 consecutive worked days inside 24-in-28 breaks `each-7` but not `average-28`. 216a is accepted as COMPLETE.
+
+
+**User confirmation (2026-10-13):** “Use implication proof”. An executable proof in `runs.test.ts` inspects the shared engine windows at all four sliding 28-date offsets within March: each is covered exactly once by four disjoint 7-date occupied-union windows, and their upper bounds sum to `4 × 6 = 24`, the average-28 bound. The argument holds for any occupied-date union, not just an enumerated assignment. The valid average-28-passes/each-7-fails example remains unchanged. No active STOP remains.
 
 ## 59. Shift codes and month-wide Slot Preferences (217a builder record)
 
