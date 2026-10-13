@@ -1240,6 +1240,14 @@ extension XCTestCase {
             if element.isHittable && !covered { break }
             let window = app.windows.firstMatch.frame
             if element.frame.minY < window.midY / 2 { app.swipeDown() } else { app.swipeUp() }
+            // A swipe keeps gliding after the finger lifts; checking, tapping
+            // or auditing mid-glide reads stale frames (§77, round 12).
+            var last = element.frame
+            for _ in 0..<12 {
+                Thread.sleep(forTimeInterval: 0.15)
+                if element.frame == last { break }
+                last = element.frame
+            }
         }
         element.tap()
     }
