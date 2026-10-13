@@ -44,6 +44,18 @@ nonisolated enum EngineKind: String, Codable, Sendable, CaseIterable {
     case readTableFile, readPastedText, detectColumns, buildRows, importSummary
     case slotFromForm, gradeSelection, templateSlots, callHoursEnd, createsPostCallDay
     case rulesCatalog, openingBalanceView
+    // Plan 209 (apple/core/inputs.ts): the shared monthly-inputs operations.
+    // Record operations (Leave, Day-off Requests, Preferences, Holidays,
+    // deadlines and the cap), read-only helpers, the aggregate inputsView,
+    // and the two Umm al-Qura kinds.
+    case inputsView, previewLeaveBalances, canApprove, dayOffUnfillable
+    case applyLeaveFrom, emptyLeaveDraft
+    case upsertLeave, removeLeave, setLeaveEntitlement
+    case addDayOffRequest, setRequestStatus, removeDayOffRequest
+    case upsertPreference, removePreference
+    case addHoliday, editHolidayAt, removeHolidayAt, addSaudiHolidays
+    case setDeadline, setRequestCap, shiftMonth, rangeErrors
+    case hijriParts, saudiHolidays
 
     /// The kinds that run the solver; each gets a fresh Web Worker.
     var solves: Bool { self == .generate || self == .whatWouldItTake }
