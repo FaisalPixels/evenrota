@@ -98,13 +98,23 @@ export function removeGrade(record: DepartmentRecord, input: { gradeId: Id }, _d
 /** Re-apply Preset: Grades, rules, weekend and Academic Day go back to the Preset's. */
 export function reapplyPreset(record: DepartmentRecord, _input: Record<string, never>, _deps: OpDeps): DepartmentRecord {
   const preset = presetFor(record.presetId);
-  return withDepartment(record, (d) => ({
+  const next = withDepartment(record, (d) => ({
     ...d,
     grades: preset.grades,
     rules: preset.rules,
     weekendDays: preset.weekendDays,
     academicDay: preset.academicDay,
   }));
+  // The rules are the Preset's again, no longer the pack's.
+  return withoutRulePack(next);
+}
+
+/** Drops pack provenance: the department's values are no longer the pack's. A pack-free record is returned as is. */
+function withoutRulePack(record: DepartmentRecord): DepartmentRecord {
+  if (record.rulePack === undefined) return record;
+  const cleared = { ...record };
+  delete cleared.rulePack;
+  return cleared;
 }
 
 // ── Units, consultants and residents ─────────────────────────────────────
@@ -675,11 +685,7 @@ export function gradeSelection(grades: Grade[], selected: Id[] | undefined, grad
 /** Reset rules to Preset: a fresh copy of the Preset's rules. The values are no longer the pack's, so provenance is cleared. */
 export function resetRulesToPreset(record: DepartmentRecord, _input: Record<string, never>, _deps: OpDeps): DepartmentRecord {
   const preset = presetFor(record.presetId);
-  const next = withDepartment(record, (d) => ({ ...d, rules: structuredClone(preset.rules) }));
-  if (next.rulePack === undefined) return next;
-  const cleared = { ...next };
-  delete cleared.rulePack;
-  return cleared;
+  return withoutRulePack(withDepartment(record, (d) => ({ ...d, rules: structuredClone(preset.rules) })));
 }
 
 /**

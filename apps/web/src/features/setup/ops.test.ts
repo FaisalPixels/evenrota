@@ -995,6 +995,10 @@ describe('222b rule packs: apply, provenance lifecycle', () => {
     // Reset on a pack-free department is the same object shape as before.
     const plain = resetRulesToPreset(frozen(generic()), {}, deps);
     expect('rulePack' in plain).toBe(false);
+    // Reapplying the Preset also replaces the rules, so it clears provenance too.
+    const reapplied = reapplyPreset(edited, {}, deps);
+    expect('rulePack' in reapplied).toBe(false);
+    expect(reapplied.department.rules).toEqual(presetFor(reapplied.presetId).rules);
     // An unknown pack throws and the input record is untouched.
     const before = frozen(generic());
     expect(() => applyRulePack(before, { packId: 'no-such-pack' as never }, deps)).toThrow();
