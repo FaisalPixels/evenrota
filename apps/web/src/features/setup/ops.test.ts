@@ -921,3 +921,37 @@ describe('216b Slot overrides', () => {
     }
   });
 });
+
+describe('219b anchored cycle drafts', () => {
+  const cycle = { anchorDate: '2026-03-29', onDays: 7, offDays: 7, phases: [{ doctorId: 'a', line: 0 }] };
+  it('preserves an omitted legacy draft, removes an explicitly disabled cycle, and keeps Revisions', () => {
+    const initial = { id: 's', name: 'Day', gradeIds: ['junior'], hours: { weekday: { start: '08:00', hours: 12 } }, cycle };
+    const kept = slotFromForm(slotForm({ initial }), fakeDeps());
+    expect(kept.ok && kept.slot.cycle).toEqual(cycle);
+    const cleared = slotFromForm(slotForm({ initial, cycleEnabled: false }), fakeDeps());
+    expect(cleared.ok && JSON.parse(JSON.stringify(cleared.slot))).not.toHaveProperty('cycle');
+    const record = generic();
+    record.department.slots = [initial];
+    record.months['2026-03'] = { month: '2026-03', draft: [], pinned: [], revisions: [{ calls: [{ date: '2026-03-29', slotId: 's', doctorId: 'a' }], changes: [] }] } as never;
+    const before = frozen(record);
+    if (cleared.ok) expect(upsertSlot(before, { slot: cleared.slot }, fakeDeps()).months).toBe(before.months);
+  });
+  it('normalises both Arabic digit families and one-based displayed lines, omitting defaults', () => {
+    const result = slotFromForm(slotForm({ cycleEnabled: true, cycleAnchorDate: '2026-03-29', cycleOnDays: '٧', cycleOffDays: '۷', cyclePhases: [{ doctorId: 'a', line: '١' }, { doctorId: 'b', line: '۲' }], cycleFairnessUnit: 'calls', doctorIds: ['a','b'] }), fakeDeps());
+    expect(result.ok && result.slot.cycle).toEqual({ ...cycle, phases: [{ doctorId: 'a', line: 0 }, { doctorId: 'b', line: 1 }] });
+    const blank = slotFromForm(slotForm({ cycleEnabled: true, cycleAnchorDate: '2026-03-29', cycleOnDays: '1', cycleOffDays: '3', cyclePhases: [], cycleFairnessUnit: 'blocks' }), fakeDeps());
+    expect(blank.ok && blank.slot.cycle).toEqual({ anchorDate: '2026-03-29', onDays: 1, offDays: 3, fairnessUnit: 'blocks' });
+  });
+  it.each([
+    { cycleAnchorDate: '' }, { cycleAnchorDate: '2026-02-30' }, { cycleOnDays: '' }, { cycleOnDays: '0' }, { cycleOffDays: '-1' },
+    { cycleOnDays: '4', cycleOffDays: '3' }, { cycleFairnessUnit: 'other' }, { nightFloat: true },
+    { cyclePhases: [{ doctorId: 'a', line: '' }] }, { cyclePhases: [{ doctorId: 'a', line: '0' }] },
+    { cyclePhases: [{ doctorId: 'a', line: '3' }] }, { cyclePhases: [{ doctorId: 'unknown', line: '1' }] },
+    { cyclePhases: [{ doctorId: 'a', line: '1' }, { doctorId: 'a', line: '2' }] },
+  ])('refuses malformed or mutually exclusive drafts before issuing any id: %j', patch => {
+    const deps = fakeDeps();
+    const input = frozen(slotForm({ cycleEnabled: true, cycleAnchorDate: '2026-03-29', cycleOnDays: '7', cycleOffDays: '7', doctorIds: ['a'], ...patch }));
+    expect(slotFromForm(input, deps)).toMatchObject({ ok: false, error: 'cycle' });
+    expect(deps.issued).toEqual([]);
+  });
+});

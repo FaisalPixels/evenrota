@@ -123,6 +123,9 @@ export function SlotsStep() {
                           </Badge>
                         )}
                       </div>
+                      {slot.cycle && <p className="mt-1 text-sm text-muted">{t('setup.slot.cycle.summary', { on: slot.cycle.onDays, off: slot.cycle.offDays, anchor: slot.cycle.anchorDate })}
+                        {!!slot.cycle.phases?.length && <> · {t('setup.slot.cycle.linesSummary', { lines: slot.cycle.phases.map(p => `${dept.doctors.find(d => d.id === p.doctorId)?.name ?? p.doctorId} ${p.line + 1}`).join(', ') })}</>}
+                      </p>}
                     </td>
                     <td className="p-2">
                       <span className="font-medium">{g.first}</span>
@@ -176,6 +179,7 @@ export function SlotsStep() {
           {formOpen && (
             <SlotForm
               initial={editing}
+              doctors={dept.doctors}
               grades={dept.grades}
               slots={dept.slots.filter((s) => s.id !== editing?.id)}
               maxContinuousHours={dept.rules.maxContinuousHours.hours}

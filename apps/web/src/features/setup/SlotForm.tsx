@@ -1,18 +1,19 @@
 import { useState } from 'react';
-import type { Grade, Slot } from '@rota/engine';
+import type { Doctor, Grade, Slot } from '@rota/engine';
 import { t } from '../../i18n';
 import { Button, Field, Select } from '../../ui';
 import { Checkbox, WeekdayPicker } from './WeekdayPicker';
 import { ALL_WEEKDAYS, weekdayLabel } from './labels';
 import { createsPostCallDay, describeHours } from './callHours';
-import { slotFromForm } from './ops';
-import type { HoursDraft } from './ops';
+import { cyclePreview, slotFromForm } from './ops';
+import type { CycleDraftProblem, CyclePhaseDraft, HoursDraft } from './ops';
 import { webOpDeps } from './opDeps';
 
 export interface SlotFormProps {
   /** The Slot being edited, or null to add one. */
   initial: Slot | null;
   grades: Grade[];
+  doctors?: Pick<Doctor, 'id' | 'name'>[];
   /** The department's other Slots, for the unique-name check and balance-group suggestions. */
   slots: Slot[];
   /** The department's continuous-duty limit (rules.maxContinuousHours.hours). */
@@ -77,7 +78,7 @@ function HoursInputs({
 }
 
 /** The add/edit Slot form: presentational, no store calls. */
-export function SlotForm({ initial, grades, slots, maxContinuousHours, callGapMinDays = 3, maxConsecutiveNights = 4, onSave, onCancel }: SlotFormProps) {
+export function SlotForm({ initial, grades, doctors = [], slots, maxContinuousHours, callGapMinDays = 3, maxConsecutiveNights = 4, onSave, onCancel }: SlotFormProps) {
   const [callGapOverride, setCallGapOverride] = useState(initial?.callGapMinDays !== undefined);
   const [gapDraft, setGapDraft] = useState(String(initial?.callGapMinDays ?? ''));
   const [nightCapOverride, setNightCapOverride] = useState(initial?.maxConsecutiveNights !== undefined);
@@ -112,6 +113,15 @@ export function SlotForm({ initial, grades, slots, maxContinuousHours, callGapMi
   const [balanceGroup, setBalanceGroup] = useState(initial?.balanceGroup ?? '');
   const [weekendBlock, setWeekendBlock] = useState(!!initial?.weekendBlock);
   const [nightFloat, setNightFloat] = useState(!!initial?.nightFloat);
+  const [cycleEnabled, setCycleEnabled] = useState(!!initial?.cycle);
+  const [cycleAnchorDate, setCycleAnchorDate] = useState(initial?.cycle?.anchorDate ?? '');
+  const [cycleOnDays, setCycleOnDays] = useState(String(initial?.cycle?.onDays ?? ''));
+  const [cycleOffDays, setCycleOffDays] = useState(String(initial?.cycle?.offDays ?? ''));
+  const [cyclePhases, setCyclePhases] = useState<CyclePhaseDraft[]>(initial?.cycle?.phases?.map(p => ({ doctorId: p.doctorId, line: String(p.line + 1) })) ?? []);
+  const [cycleFairnessUnit, setCycleFairnessUnit] = useState(initial?.cycle?.fairnessUnit ?? 'calls');
+  const [cycleError, setCycleError] = useState<CycleDraftProblem | null>(null);
+  const cycleDraft = { initial, nightFloat, cycleEnabled, cycleAnchorDate, cycleOnDays, cycleOffDays, cyclePhases, cycleFairnessUnit, doctorIds: doctors.map(d => d.id) };
+  const preview = cyclePreview(cycleDraft);
   const [blockLength, setBlockLength] = useState(initial?.nightFloat?.blockLength ? String(initial.nightFloat.blockLength) : '');
   const [restDaysBefore, setRestDaysBefore] = useState(String(initial?.nightFloat?.restDaysBefore ?? 0));
   const [restDaysAfter, setRestDaysAfter] = useState(String(initial?.nightFloat?.restDaysAfter ?? 2));
@@ -152,6 +162,7 @@ export function SlotForm({ initial, grades, slots, maxContinuousHours, callGapMi
   function save() {
     const result = slotFromForm(
       {
+        ...cycleDraft,
         initial,
         callGapOverride, callGapMinDays: gapDraft, nightCapOverride, maxConsecutiveNights: nightDraft,
         inheritedCallGap: callGapMinDays, inheritedNightCap: maxConsecutiveNights,
@@ -177,6 +188,8 @@ export function SlotForm({ initial, grades, slots, maxContinuousHours, callGapMi
     );
     if (result.ok) {
       onSave(result.slot);
+    } else if (result.error === 'cycle') {
+      setCycleError(result.reason);
     } else if (result.error === 'nameRequired') {
       setNameError(t('setup.slot.nameRequired'));
     } else if (result.error === 'nameTaken') {
@@ -406,6 +419,34 @@ export function SlotForm({ initial, grades, slots, maxContinuousHours, callGapMi
           </div>
         )}
       </div>
+
+      <fieldset className="flex min-w-0 flex-col gap-3" onChange={() => setCycleError(null)}>
+        <legend className="text-sm font-medium">{t('setup.slot.cycle.heading')}</legend>
+        <Checkbox label={t('setup.slot.cycle.enabled')} checked={cycleEnabled} onChange={setCycleEnabled} />
+        {cycleEnabled && <>
+          <p className="text-sm text-muted">{t('setup.slot.cycle.hint')}</p>
+          <Field label={t('setup.slot.cycle.anchor')} type="date" value={cycleAnchorDate} onChange={e => setCycleAnchorDate(e.target.value)} />
+          <div className="grid grid-cols-2 gap-3">
+            <Field label={t('setup.slot.cycle.on')} inputMode="numeric" value={cycleOnDays} onChange={e => setCycleOnDays(e.target.value)} />
+            <Field label={t('setup.slot.cycle.off')} inputMode="numeric" value={cycleOffDays} onChange={e => setCycleOffDays(e.target.value)} />
+          </div>
+          <p className="text-xs text-muted">{t('setup.slot.cycle.tileHint')}</p>
+          <Select label={t('setup.slot.cycle.fairness')} value={cycleFairnessUnit} onChange={e => setCycleFairnessUnit(e.target.value as 'calls' | 'blocks')} options={[{ value: 'calls', label: t('setup.slot.cycle.calls') }, { value: 'blocks', label: t('setup.slot.cycle.blocks') }]} />
+          <p className="text-xs text-muted">{t('setup.slot.cycle.phaseHint')}</p>
+          {cyclePhases.map((phase, i) => <div key={i} className="flex flex-col gap-2">
+            <Select label={t('setup.slot.cycle.doctor', { n: i + 1 })} value={phase.doctorId} onChange={e => setCyclePhases(ps => ps.map((p, j) => j === i ? { ...p, doctorId: e.target.value } : p))} options={[{ value: '', label: t('setup.slot.cycle.pickDoctor') }, ...doctors.map(d => ({ value: d.id, label: d.name }))]} />
+            <Field label={t('setup.slot.cycle.line', { n: i + 1 })} inputMode="numeric" value={phase.line} onChange={e => setCyclePhases(ps => ps.map((p, j) => j === i ? { ...p, line: e.target.value } : p))} />
+            <Button variant="ghost" aria-label={t('setup.slot.cycle.removePhase', { n: i + 1 })} onClick={() => setCyclePhases(ps => ps.filter((_, j) => j !== i))}>{t('setup.slot.cycle.remove')}</Button>
+          </div>)}
+          <Button variant="ghost" onClick={() => setCyclePhases(ps => [...ps, { doctorId: '', line: '' }])}>{t('setup.slot.cycle.addPhase')}</Button>
+          {preview.length > 0 && <table className="text-start text-sm">
+            <caption className="pb-2 text-start font-medium">{t('setup.slot.cycle.preview', { month: cycleAnchorDate.slice(0, 7) })}</caption>
+            <thead><tr><th className="pe-3 text-start">{t('setup.slot.cycle.previewLine')}</th><th className="text-start">{t('setup.slot.cycle.previewDates')}</th></tr></thead>
+            <tbody>{preview.map(p => <tr key={p.start}><td className="py-1 pe-3">{p.line + 1}</td><td className="py-1"><bdi>{p.start} – {p.end}</bdi></td></tr>)}</tbody>
+          </table>}
+        </>}
+        {cycleError && <p role="alert" className="text-sm text-hard">{t(`setup.slot.cycle.error.${cycleError}`)}</p>}
+      </fieldset>
 
       <div className="flex flex-col gap-1">
         <Checkbox label={t('setup.slot.countsAsCall')} checked={countsAsCall} onChange={setCountsAsCall} />
