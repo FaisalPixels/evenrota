@@ -55,10 +55,9 @@ struct ImportDoctorsSheet: View {
                         }
                     }
                 }
-                // The scroll gutter must clear Continue/Import hit targets,
-                // even when the final drag is shorter than a control's height.
-                .padding(.vertical, Tokens.Spacing.base * 4)
-                .padding(.horizontal, Tokens.Spacing.base * 10)
+                // Review fields keep the full content width. Only the action
+                // rows reserve extra room for the scroll-clear drag gutter.
+                .padding(Tokens.Spacing.base * 4)
                 .contentShape(Rectangle())
                 // Breathing room below the navigation bar: the first row must
                 // sit clear of its blur, or the audit samples glass.
@@ -149,6 +148,7 @@ struct ImportDoctorsSheet: View {
                 .disabled(working || (pasteText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && sheets.isEmpty))
                 .accessibilityIdentifier("import.continue")
         }
+        .padding(.horizontal, Tokens.Spacing.base * 6)
     }
 
     /// Reads a picked file in the core. The error names the file, as the web's import does.
@@ -230,6 +230,7 @@ struct ImportDoctorsSheet: View {
                 .disabled(working)
                 .accessibilityIdentifier("import.continue")
         }
+        .padding(.horizontal, Tokens.Spacing.base * 6)
     }
 
     private func columnPicker(_ label: LocalizedStringResource, _ field: WritableKeyPath<ImportColumns, Int?>, _ id: String) -> some View {
@@ -284,6 +285,7 @@ struct ImportDoctorsSheet: View {
                 .disabled(working || (summary?.doctors ?? 0) == 0)
                 .accessibilityIdentifier("import.confirm")
         }
+        .padding(.horizontal, Tokens.Spacing.base * 6)
         .task(id: rows) {
             let counted = try? await model.core.importSummary(rows)
             if !Task.isCancelled { summary = counted }
