@@ -102,8 +102,8 @@ export function personItemsToGrid(items: TextItem[]): PersonPdfGrid {
   // person header beside at least one date column. Titles above it are page
   // furniture and never reach the parser.
   const headerIndex = tableLines.findIndex((line) => line.cells.length > 1 && isRepeatedHeader(line.cells.map((cell) => cell.text)));
-  const gridLines = headerIndex === -1 ? tableLines : tableLines.slice(headerIndex);
-  const columns = columnsOf(gridLines, height || 1);
+  const gridLines = headerIndex === -1 ? [] : tableLines.slice(headerIndex);
+  const columns = gridLines[0]?.cells.map(cell => cell.x0) ?? [];
   const placedRows = gridLines.map((line) => placed(line, columns));
   // A row starts in the first column (the person's name); a line without a
   // first-column cell continues the row above (a wrapped cell's next line).
@@ -125,13 +125,29 @@ export function personItemsToGrid(items: TextItem[]): PersonPdfGrid {
 /** Every page of a person-major PDF: pages concatenate, repeated headers drop. */
 export async function readPersonGridPdf(file: File, pdfjs?: PdfjsModule): Promise<PersonPdfGrid> {
   const { pages } = await readPdfText(await file.arrayBuffer(), pdfjs);
-  const merged: PersonPdfGrid = { grid: [], legend: [] };
+  const dates: string[] = [];
+  const people = new Map<string, Map<string, string>>();
+  const legend: string[][] = [];
   for (const page of pages) {
-    const { grid, legend } = personItemsToGrid(page.items);
-    merged.grid.push(...grid);
-    merged.legend.push(...legend);
+    const part = personItemsToGrid(page.items.filter(item => item.y < page.height - 28));
+    legend.push(...part.legend);
+    const header = part.grid[0];
+    if (!header || !isRepeatedHeader(header)) continue;
+    const columns = header.slice(1);
+    for (const date of columns) if (!dates.includes(date)) dates.push(date);
+    for (const row of part.grid.slice(1)) {
+      if (isRepeatedHeader(row)) continue;
+      const name = row[0]?.trim();
+      if (!name) continue;
+      const cells = people.get(name) ?? new Map<string, string>();
+      columns.forEach((date, index) => {
+        const value = row[index + 1] ?? '';
+        if (value) cells.set(date, cells.get(date) ? `${cells.get(date)}\n${value}` : value);
+      });
+      people.set(name, cells);
+    }
   }
-  return merged;
+  return {grid: dates.length ? [['Person', ...dates], ...[...people].map(([name,cells]) => [name, ...dates.map(date => cells.get(date) ?? '')])] : [], legend};
 }
 
 export { ScannedPdfError };

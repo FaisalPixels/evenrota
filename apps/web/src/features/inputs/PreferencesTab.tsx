@@ -106,7 +106,7 @@ export function PreferencesTab({ record }: { record: DepartmentRecord }) {
               <tr key={p.id}>
                 <td>{p.doctorName}</td>
                 <td>{kindLabel(p.kind)}</td>
-                <td>{describe(p) ?? <span className="text-hard">{t('inputs.preferences.invalid')}</span>}</td>
+                <td>{describe(p) ?? <span className="text-hard">{t(p.kind === 'want-slot' || p.kind === 'avoid-slot' ? 'inputs.preferences.invalid' : 'inputs.invalidDate')}</span>}</td>
                 <td>
                   <Badge variant="soft">{t(WEIGHT_LABEL[p.weight])}</Badge>
                 </td>
