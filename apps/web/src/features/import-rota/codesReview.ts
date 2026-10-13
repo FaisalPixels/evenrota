@@ -14,6 +14,7 @@ import { t } from '../../i18n';
 import { parsePersonGrid, type ParsedPersonGrid } from '../../import/rota/personGrid';
 import {
   codeTokenKey,
+  diffCodesImport,
   prefillCodeConventions,
   resolveCodeMeaning,
   type CodeConventions,
@@ -356,8 +357,7 @@ export function proposedCodesCalls(
 }
 
 /** The month label for the files table: what the codes review found. */
-export function codesMonthLabel(file: CodesFileReview): string {
-  const parsed = parseCodesFile(file);
+export function codesMonthLabel(file: CodesFileReview): string {  const parsed = parseCodesFile(file);
   const people = new Set(parsed.rows.map((row) => row.name)).size;
   const tokens = keptTokens(parsed).filter(({ token }) => token.trim()).length;
   return t('importRota.codes.monthSummary', { month: file.month, people, tokens });
@@ -378,4 +378,49 @@ export function codesWarnings(file: CodesFileReview): string[] {
     if (warning.kind === 'unread-column') return [t('importRota.codes.warning.unread', { col: warning.col + 1, value: warning.value })];
     return [];
   });
+}
+
+/** A re-import's reviewable diff: per cell, names — never raw ids. */
+export interface CodesMonthDiffView {
+  month: MonthKey;
+  counts: { added: number; removed: number; kept: number };
+  cells: { date: ISODate; slotName: string; added: string[]; removed: string[] }[];
+}
+
+/**
+ * The diff before apply for one codes file whose month already exists
+ * (Contract 5): proposed Calls against the month's latest Calls, with the
+ * Slot and doctor names the Scheduler reads.
+ */
+export function codesMonthDiff(record: DepartmentRecord, file: CodesFileReview, people: CodesPersonChoice[]): CodesMonthDiffView {
+  const existing = record.months[file.month];
+  const current = existing ? (existing.revisions.at(-1)?.calls ?? existing.draft) : [];
+  const diff = diffCodesImport(current, proposedCodesCalls(record, file, people));
+  const slotName = (slotId: string): string => {
+    const slot = record.department.slots.find((s) => s.id === slotId);
+    if (slot) return slot.name;
+    for (const { meaning } of file.conventions.tokens) {
+      if (meaning.kind === 'slot' && 'newSlot' in meaning && `newslot:${codeTokenKey(meaning.newSlot.code ?? meaning.newSlot.name)}` === slotId) {
+        return meaning.newSlot.name;
+      }
+    }
+    return slotId;
+  };
+  const doctorName = (doctorId: string): string => {
+    const doctor = record.department.doctors.find((d) => d.id === doctorId);
+    if (doctor) return doctor.name;
+    return people.find((p) => `person:${personKey(p.name, 'unknown')}` === doctorId)?.name ?? doctorId;
+  };
+  return {
+    month: file.month,
+    counts: diff.counts,
+    cells: diff.cells
+      .filter((cell) => cell.added.length > 0 || cell.removed.length > 0)
+      .map((cell) => ({
+        date: cell.date,
+        slotName: slotName(cell.slotId),
+        added: cell.added.map((call) => doctorName(call.doctorId)),
+        removed: cell.removed.map((call) => doctorName(call.doctorId)),
+      })),
+  };
 }

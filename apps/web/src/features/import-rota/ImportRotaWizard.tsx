@@ -12,6 +12,7 @@ import { suggestMerges } from '../../import/rota/identity';
 import { cellTokens, type CellNameMode } from '../../import/rota/cellNames';
 import { isMarkerCell, asciiDigits } from '../../import/names';
 import { applyRotaImport, slotNameKey } from '../../import/rota/apply';
+import { applyCodesImport } from '../../import/rota/codesApply';
 import { codeTokenKey, resolveCodeMeaning } from '../../import/rota/codes';
 import {
   codesConflicts,
@@ -20,6 +21,7 @@ import {
   codesSlotGradeError,
   codesSpillCount,
   codesWarnings,
+  codesMonthDiff,
   collectCodesPeople,
   initCodesFiles,
   keptTokens,
@@ -1035,6 +1037,30 @@ export function ImportRotaWizard({ onClose }: { onClose(): void }) {
             {(files.some((file) => record.months[file.rota.month]) || codesFiles.some((file) => record.months[file.month])) && (
               <div className="flex flex-col gap-2 rounded-md border border-surface-2 bg-surface-2 p-3">
                 <p className="text-sm font-medium text-text">{t('importRota.existingMonths')}</p>
+                {codesFiles.filter((file) => record.months[file.month]).map((file) => {
+                  const diff = codesMonthDiff(record!, file, codesPeople);
+                  return (
+                    <div key={file.fileName} className="flex flex-col gap-1 border-b border-surface-2 pb-2 text-sm">
+                      <p className="font-medium">{t('importRota.codes.diff.heading', { month: file.month })}</p>
+                      <p className="text-xs text-muted">{t('importRota.codes.diff.counts', diff.counts)}</p>
+                      {diff.cells.slice(0, 10).map((cell) => (
+                        <p key={`${cell.date}-${cell.slotName}`} className="text-xs">
+                          {t('importRota.codes.diff.cell', {
+                            date: cell.date,
+                            slot: cell.slotName,
+                            detail: [
+                              ...(cell.added.length > 0 ? [`+ ${cell.added.join(', ')}`] : []),
+                              ...(cell.removed.length > 0 ? [`- ${cell.removed.join(', ')}`] : []),
+                            ].join(' · '),
+                          })}
+                        </p>
+                      ))}
+                      {diff.cells.length > 10 && (
+                        <p className="text-xs text-muted">{t('importRota.codes.diff.more', { n: diff.cells.length - 10 })}</p>
+                      )}
+                    </div>
+                  );
+                })}
                 {[
                   ...files.filter((file) => record.months[file.rota.month]).map((file) => ({ month: file.rota.month, key: file.fileName })),
                   ...codesFiles.filter((file) => record.months[file.month]).map((file) => ({ month: file.month, key: file.fileName })),
@@ -1092,7 +1118,7 @@ export function ImportRotaWizard({ onClose }: { onClose(): void }) {
                 {codesGate}
               </p>
             )}
-            {codesFiles.length > 0 && codesGate === null && <p className="text-xs text-muted">{t('importRota.codes.applyDisabled')}</p>}
+            {codesFiles.length > 0 && codesGate !== null && <p className="text-xs text-muted">{t('importRota.codes.applyDisabled')}</p>}
             <div className="flex justify-between">
               <Button variant="secondary" onClick={() => setStage(files.length > 0 ? 'units' : codesFiles.length > 0 ? 'codes' : 'files')}>
                 {t('importRota.back')}
@@ -1102,15 +1128,28 @@ export function ImportRotaWizard({ onClose }: { onClose(): void }) {
                   !firstMonth || slotStaffingWarnings.length > 0 ||
                   gradeless ||
                   gradelessSlots ||
-                  codesFiles.length > 0 ||
+                  codesGate !== null ||
                   // An unticked existing month is skipped and the others import
                   // (as the note says); only a choice with no eligible month at
                   // all — every month exists and none is ticked — is locked.
-                  files.every((file) => record.months[file.rota.month] && !replaceMonths[file.rota.month])
+                  [...files.map((file) => file.rota.month), ...codesFiles.map((file) => file.month)]
+                    .every((month) => record.months[month] && !replaceMonths[month])
                 }
                 onClick={() => {
                   const warnings: string[] = [];
-                  updateRecord(activeId!, (r) => applyRotaImport(r, buildPlan(reviewState(), r), warnings));
+                  updateRecord(activeId!, (r) => {
+                    let next = files.length > 0 ? applyRotaImport(r, buildPlan(reviewState(), r), warnings) : r;
+                    if (codesFiles.length > 0) {
+                      next = applyCodesImport(next, {
+                        files: codesFiles,
+                        people: codesPeople,
+                        slotGrades,
+                        replaceMonths,
+                        firstMonth: firstMonth!,
+                      }, warnings);
+                    }
+                    return next;
+                  });
                   // The wizard hands apply only kept rows, so the spill
                   // warnings come from the review counts; apply adds its own
                   // (skipped Attachments) for direct callers. Shown instead of

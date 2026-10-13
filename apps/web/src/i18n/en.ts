@@ -314,7 +314,11 @@ export const en = {
   'importRota.codes.unresolved': 'These codes still have no meaning: {tokens}.',
   'importRota.codes.people': 'People found in the codes files',
   'importRota.codes.people.none': 'No people were found in the codes files.',
-  'importRota.codes.applyDisabled': 'The codes import is applied once every code, person and new Slot is reviewed.',
+  'importRota.codes.applyDisabled': 'The codes import applies once every code, person and new Slot above is reviewed.',
+  'importRota.codes.diff.heading': 'What re-importing {month} would change',
+  'importRota.codes.diff.counts': '{added} Call(s) added, {removed} removed, {kept} unchanged',
+  'importRota.codes.diff.cell': '{date}, {slot}: {detail}',
+  'importRota.codes.diff.more': 'and {n} more changed Slots',
   'importRota.codes.months': 'Codes files',
 
   'import.unsupportedType': 'Please save the file as .xlsx, .csv or .txt — the old .xls format is not supported.',
