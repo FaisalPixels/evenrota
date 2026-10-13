@@ -17,6 +17,8 @@ export interface SlotFormProps {
   slots: Slot[];
   /** The department's continuous-duty limit (rules.maxContinuousHours.hours). */
   maxContinuousHours: number;
+  callGapMinDays?: number;
+  maxConsecutiveNights?: number;
   onSave(slot: Slot): void;
   onCancel(): void;
 }
@@ -75,7 +77,12 @@ function HoursInputs({
 }
 
 /** The add/edit Slot form: presentational, no store calls. */
-export function SlotForm({ initial, grades, slots, maxContinuousHours, onSave, onCancel }: SlotFormProps) {
+export function SlotForm({ initial, grades, slots, maxContinuousHours, callGapMinDays = 3, maxConsecutiveNights = 4, onSave, onCancel }: SlotFormProps) {
+  const [callGapOverride, setCallGapOverride] = useState(initial?.callGapMinDays !== undefined);
+  const [gapDraft, setGapDraft] = useState(String(initial?.callGapMinDays ?? ''));
+  const [nightCapOverride, setNightCapOverride] = useState(initial?.maxConsecutiveNights !== undefined);
+  const [nightDraft, setNightDraft] = useState(String(initial?.maxConsecutiveNights ?? ''));
+  const [badOverrides, setBadOverrides] = useState({ callGapMinDays: false, maxConsecutiveNights: false });
   const [name, setName] = useState(initial?.name ?? '');
   const [nameError, setNameError] = useState<string | null>(null);
   const [gradeIds, setGradeIds] = useState<string[]>(initial?.gradeIds ?? []);
@@ -146,6 +153,8 @@ export function SlotForm({ initial, grades, slots, maxContinuousHours, onSave, o
     const result = slotFromForm(
       {
         initial,
+        callGapOverride, callGapMinDays: gapDraft, nightCapOverride, maxConsecutiveNights: nightDraft,
+        inheritedCallGap: callGapMinDays, inheritedNightCap: maxConsecutiveNights,
         otherSlots: slots,
         name,
         gradeIds,
@@ -174,6 +183,8 @@ export function SlotForm({ initial, grades, slots, maxContinuousHours, onSave, o
       setNameError(t('setup.slot.nameTaken'));
     } else if (result.error === 'hours') {
       setHoursError(result.badHours);
+    } else if (result.error === 'rules-override') {
+      setBadOverrides(result.badOverrides);
     } else if (result.error === 'counts') {
       setCountsError(result.badCounts);
     } else if (result.error === 'times') {
@@ -216,7 +227,7 @@ export function SlotForm({ initial, grades, slots, maxContinuousHours, onSave, o
           {gradeIds.map((id, i) => {
             const grade = grades.find((g) => g.id === id);
             return (
-              <li key={id} className="flex items-center gap-2 text-sm">
+              <li key={id} className="flex flex-wrap items-center gap-2 text-sm">
                 <span className={i === 0 ? 'font-medium' : ''}>
                   {i === 0 ? grade?.name ?? id : t('setup.slot.fallback', { grade: grade?.name ?? id })}
                 </span>
@@ -312,7 +323,17 @@ export function SlotForm({ initial, grades, slots, maxContinuousHours, onSave, o
         ))}
       </div>
 
-      <div className="flex flex-col gap-1">
+      <fieldset className="flex flex-col gap-3">
+        <legend className="mb-2 text-sm font-medium">{t('setup.slot.overrides')}</legend>
+        <Checkbox label={t('setup.slot.gapOverride')} checked={callGapOverride} onChange={setCallGapOverride} />
+        {callGapOverride && <Field label={t('setup.slot.gap')} inputMode="numeric" placeholder={String(callGapMinDays)} value={gapDraft} onChange={e => { setGapDraft(e.target.value); setBadOverrides(p => ({ ...p, callGapMinDays: false })); }} error={badOverrides.callGapMinDays ? t('setup.slot.overrideInvalid') : undefined} />}
+        <p className="text-xs text-muted">{t('setup.slot.gapHint', { inherited: callGapMinDays })}</p>
+        <Checkbox label={t('setup.slot.nightOverride')} checked={nightCapOverride} onChange={setNightCapOverride} />
+        {nightCapOverride && <Field label={t('setup.slot.nightCap')} inputMode="numeric" placeholder={String(maxConsecutiveNights)} value={nightDraft} onChange={e => { setNightDraft(e.target.value); setBadOverrides(p => ({ ...p, maxConsecutiveNights: false })); }} error={badOverrides.maxConsecutiveNights ? t('setup.slot.overrideInvalid') : undefined} />}
+        <p className="text-xs text-muted">{t('setup.slot.nightHint', { inherited: maxConsecutiveNights })}</p>
+      </fieldset>
+
+      <div className="flex flex-col gap-1 [&>[role=group]]:flex-wrap">
         <span className="text-sm font-medium text-text">{t('setup.slot.runsOn')}</span>
         <WeekdayPicker
           inline

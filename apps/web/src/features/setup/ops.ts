@@ -8,7 +8,7 @@
  * DepartmentRecord; nothing is mutated. `deps` supplies new ids and today's
  * date, so callers (and tests) decide where those come from.
  */
-import { genericPreset, ruleSetting, saudiScfhsPreset, callsForSlotDate, slotStaffingCount } from '@rota/engine';
+import { presetById, ruleSetting, callsForSlotDate, slotStaffingCount } from '@rota/engine';
 import type { AcademicDay, Attachment, Call, Department, Doctor, Grade, HolidayWorked, ISODate, Id, MonthKey, OpeningTotals, Preset, RuleSettings, SessionPattern, Slot, Weekday } from '@rota/engine';
 import { asciiDigits } from '../../import/names';
 import { t } from '../../i18n';
@@ -34,7 +34,7 @@ function withDepartment(record: DepartmentRecord, fn: (d: Department) => Departm
 // ── Department step ──────────────────────────────────────────────────────
 
 export function presetFor(presetId: string): Preset {
-  return presetId === 'saudi-scfhs' ? saudiScfhsPreset() : genericPreset();
+  return presetById(presetId);
 }
 
 /** A new Grade's id is a slug of its name, unless that clashes, when a new id is used. */
@@ -425,6 +425,13 @@ export interface SlotFormInput {
   restDaysAfter: string;
   releasedFromDayWork: boolean;
   countsAsCall: boolean;
+  /** Omitted drafts preserve stored overrides; disabled removes them. */
+  callGapOverride?: boolean;
+  callGapMinDays?: string;
+  nightCapOverride?: boolean;
+  maxConsecutiveNights?: string;
+  inheritedCallGap?: number;
+  inheritedNightCap?: number;
   weekdayCount?: string;
   weekendCountDifferent?: boolean;
   weekendCount?: string;
@@ -437,6 +444,7 @@ export type SlotFormResult =
   | { ok: false; error: 'nameRequired' | 'nameTaken' | 'gradesRequired' }
   | { ok: false; error: 'hours'; badHours: Record<'weekday' | 'weekend' | 'holiday', boolean> }
   | { ok: false; error: 'counts'; badCounts: Record<'weekday' | 'weekend' | 'holiday', boolean> }
+  | { ok: false; error: 'rules-override'; badOverrides: { callGapMinDays: boolean; maxConsecutiveNights: boolean } }
   | { ok: false; error: 'times'; badTimes: Record<'weekday' | 'weekend' | 'holiday', boolean> };
 
 /** Counts parse in one place for web forms, import review and Apple. */
@@ -497,6 +505,23 @@ export function slotFromForm(input: SlotFormInput, deps: OpDeps): SlotFormResult
   const countResult = staffingFromForm(input);
   if (!countResult.ok) return countResult;
 
+  const overrides: Partial<Pick<Slot, 'callGapMinDays' | 'maxConsecutiveNights'>> = {};
+  const badOverrides = { callGapMinDays: false, maxConsecutiveNights: false };
+  for (const [key, enabled, draft, inherited] of [
+    ['callGapMinDays', input.callGapOverride, input.callGapMinDays, input.inheritedCallGap],
+    ['maxConsecutiveNights', input.nightCapOverride, input.maxConsecutiveNights, input.inheritedNightCap],
+  ] as const) {
+    if (enabled === undefined && draft === undefined) {
+      if (initial?.[key] !== undefined) overrides[key] = initial[key];
+    } else if (enabled !== false) {
+      const digits = asciiDigits(draft ?? '').trim();
+      const value = Number(digits);
+      if (!/^\d+$/.test(digits) || !Number.isSafeInteger(value) || value < 1) badOverrides[key] = true;
+      else if (value !== inherited) overrides[key] = value;
+    }
+  }
+  if (Object.values(badOverrides).some(Boolean)) return { ok: false, error: 'rules-override', badOverrides };
+
   const hours: Slot['hours'] = { weekday: { start: input.weekdayHours.start || '07:00', hours: weekdayH } };
   if (input.weekendDifferent) hours.weekend = { start: input.weekendHours.start || '07:00', hours: weekendH };
   if (input.holidayDifferent) hours.holiday = { start: input.holidayHours.start || '07:00', hours: holidayH };
@@ -520,6 +545,8 @@ export function slotFromForm(input: SlotFormInput, deps: OpDeps): SlotFormResult
     };
   }
   if (input.countsAsCall !== !input.nightFloat) slot.countsAsCall = input.countsAsCall;
+  if (initial?.code !== undefined) slot.code = initial.code;
+  Object.assign(slot, overrides);
   return { ok: true, slot };
 }
 
@@ -585,6 +612,13 @@ export function patchRule<K extends keyof RuleSettings>(
   input: { id: K; change: Partial<RuleSettings[K]> },
   deps: OpDeps,
 ): DepartmentRecord {
+  // Schema 4 refuses invalid shift-rule weights. Both web and Apple edit
+  // through this operation, so refuse here before an unloadable state is saved.
+  const shiftIds: (keyof RuleSettings)[] = ['maxConsecutiveNights', 'maxConsecutiveLongShifts', 'maxConsecutiveDays', 'noQuickReturn', 'postCallOff', 'rollingHours', 'dayOffPer7', 'maxShiftLength'];
+  if (shiftIds.includes(input.id) && 'weight' in input.change) {
+    const weight = (input.change as { weight?: number }).weight;
+    if (typeof weight !== 'number' || !Number.isFinite(weight) || weight < 0) return record;
+  }
   return setRule(record, { id: input.id, value: { ...ruleSetting(record.department.rules, input.id), ...input.change } }, deps);
 }
 

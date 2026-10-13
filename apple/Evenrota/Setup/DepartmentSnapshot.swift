@@ -29,6 +29,8 @@ nonisolated struct DepartmentSnapshot: Equatable, Sendable {
         let nightFloat: NightFloat?
         /// Nil means the default (true, except Night Float Slots, which default to false).
         let countsAsCall: Bool?
+        let callGapMinDays: Int?
+        let maxConsecutiveNights: Int?
         let count: StaffingCount?
     }
     struct AcademicDay: Equatable, Sendable {
@@ -48,6 +50,11 @@ nonisolated struct DepartmentSnapshot: Equatable, Sendable {
         let strength: String?
         let weight: Double?
         let source: String?
+        let max: Double?
+        let restHoursAfter: Double?
+        let longShiftHours: Double?
+        let windowHours: Double?
+        let mode: String?
         let minDays: Double?
         let hours: Double?
         let preferredGapDays: Double?
@@ -212,6 +219,8 @@ nonisolated struct DepartmentSnapshot: Equatable, Sendable {
             weekendBlock: (obj["weekendBlock"] as? Bool) ?? false,
             nightFloat: night,
             countsAsCall: obj["countsAsCall"] as? Bool,
+            callGapMinDays: int(obj["callGapMinDays"]),
+            maxConsecutiveNights: int(obj["maxConsecutiveNights"]),
             count: (obj["count"] as? [String: Any]).map { StaffingCount(weekday: int($0["weekday"]) ?? 1, weekend: int($0["weekend"]), holiday: int($0["holiday"])) }
         )
     }
@@ -234,6 +243,11 @@ nonisolated struct DepartmentSnapshot: Equatable, Sendable {
             strength: obj["strength"] as? String,
             weight: num(obj["weight"]),
             source: obj["source"] as? String,
+            max: num(obj["max"]),
+            restHoursAfter: num(obj["restHoursAfter"]),
+            longShiftHours: num(obj["longShiftHours"]),
+            windowHours: num(obj["windowHours"]),
+            mode: obj["mode"] as? String,
             minDays: num(obj["minDays"]),
             hours: num(obj["hours"]),
             preferredGapDays: num(obj["preferredGapDays"]),

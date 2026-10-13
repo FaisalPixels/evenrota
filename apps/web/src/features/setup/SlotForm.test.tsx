@@ -93,3 +93,19 @@ it('saves independent staffing controls with Arabic counts and preserves them on
   expect(onSave).toHaveBeenCalledTimes(1);
   expect(screen.getByText('Enter a positive whole number. Use Runs on to turn a weekday off.')).toBeTruthy();
 });
+
+it('edits, refuses and clears Slot overrides with inherited placeholders', () => {
+  const { onSave } = renderForm({ id: 'night', name: 'ليل', gradeIds: ['junior'], hours: { weekday: { start: '23:00', hours: 8 } }, callGapMinDays: 2, maxConsecutiveNights: 2 });
+  const gap = screen.getByLabelText('Call Gap for this Slot');
+  fireEvent.change(gap, { target: { value: '' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+  expect(onSave).not.toHaveBeenCalled();
+  fireEvent.change(gap, { target: { value: '٢' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+  expect(onSave.mock.calls[0]![0].callGapMinDays).toBe(2);
+  fireEvent.click(screen.getByLabelText('Override Call Gap'));
+  fireEvent.click(screen.getByLabelText('Override maximum consecutive nights'));
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+  expect(onSave.mock.calls[1]![0]).not.toHaveProperty('callGapMinDays');
+  expect(onSave.mock.calls[1]![0]).not.toHaveProperty('maxConsecutiveNights');
+});

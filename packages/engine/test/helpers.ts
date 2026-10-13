@@ -1,6 +1,9 @@
 import { defaultRuleSettings } from '../src/rules';
 import type { CallHours, Department, Doctor, RuleSettings, Slot } from '../src/types';
 
+// The existing real-solver generation budget, shared by solver-backed proofs.
+export const T = 60_000;
+
 export const H24: CallHours = { start: '07:00', hours: 24 };
 
 export function doctor(id: string, gradeId: string, extra: Partial<Doctor> = {}): Doctor {

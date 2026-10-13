@@ -36,6 +36,8 @@ enum SetupWords {
     static func preset(_ presetId: String) -> String {
         switch presetId {
         case "saudi-scfhs": String(localized: .presetSaudiScfhs)
+        case "emergency-3x8h": String(localized: .presetEmergency)
+        case "medicine-2x12h": String(localized: .presetMedicine)
         case "generic": String(localized: .presetGeneric)
         default: presetId
         }
@@ -225,6 +227,9 @@ struct SetupTextField: View {
         .onChange(of: value) { _, newValue in
             if !focused { draft = newValue }
         }
+        .onChange(of: focused) { _, isFocused in
+            if !isFocused { draft = value }
+        }
         .onChange(of: draft) { _, newValue in
             if seeded, newValue != value { commit(newValue) }
         }
@@ -303,6 +308,19 @@ enum NumberText {
             case 0x660...0x669: Character(String(scalar.value - 0x660))
             case 0x6F0...0x6F9: Character(String(scalar.value - 0x6F0))
             default: nil
+            }
+        })
+    }
+
+    /// Normalise both Arabic digit families without deleting invalid input.
+    /// Rule validation must see the sign and punctuation: "-1" must never
+    /// become the valid positive value "1" before its minimum is checked.
+    static func number(_ text: String) -> String {
+        String(text.unicodeScalars.map { scalar -> Character in
+            switch scalar.value {
+            case 0x660...0x669: Character(String(scalar.value - 0x660))
+            case 0x6F0...0x6F9: Character(String(scalar.value - 0x6F0))
+            default: Character(scalar)
             }
         })
     }
@@ -452,10 +470,9 @@ struct SetupToggle<Label: View>: View {
                 .font(.system(Tokens.TextStyle.base))
                 .foregroundStyle(Color("Text"))
                 .fixedSize(horizontal: false, vertical: true)
-                // Wrapping handles phrases; a lone long word (Afternoon, a
-                // Grade name) cannot wrap, so it shrinks slightly instead of
-                // clipping at the largest text sizes.
-                .lineLimit(2)
+                // Long override labels may need more than two lines on SE
+                // at AX5. Let the row grow to the label's full height.
+                .lineLimit(nil)
                 .minimumScaleFactor(0.85)
         }
         .tint(Color("Accent"))
@@ -651,13 +668,15 @@ struct DateListEditor: View {
 
 /// Numbers as the web writes them: whole numbers without a decimal point
 /// (JSONEncoder writes Double 24 as "24", matching `${24}`), others shortest.
-enum SetupNumber {
+nonisolated enum SetupNumber {
     static func text(_ value: Double) -> String {
-        value == Double(Int(value)) ? String(Int(value)) : String(value)
+        if let integer = Int(exactly: value) { return String(integer) }
+        return String(value)
     }
 
     static func json(_ value: Double) -> JSONInput {
-        value == Double(Int(value)) ? .int(Int(value)) : .raw(Data(String(value).utf8))
+        if let integer = Int(exactly: value) { return .int(integer) }
+        return .raw(Data(String(value).utf8))
     }
 }
 

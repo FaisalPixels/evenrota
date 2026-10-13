@@ -54,6 +54,25 @@ describe('RulesStep', () => {
     for (const rule of configurable) expect(screen.getByText(rule.title)).not.toBeNull();
   });
 
+  it('legacy documents without cycle keys show engine defaults without writing them', () => {
+    const old = structuredClone(activeDepartment());
+    for (const id of ['cycleBlock', 'cycleRest', 'cycleRhythm'] as const) {
+      delete (old.department.rules as Partial<typeof old.department.rules>)[id];
+    }
+    useAppStore.setState({ state: { ...useAppStore.getState().state, departments: [old] } });
+    renderSetup();
+    for (const [id, strength, weight] of [
+      ['cycleBlock', 'strict', '300'], ['cycleRest', 'strict', '300'], ['cycleRhythm', 'soft', '60'],
+    ] as const) {
+      expect((screen.getByLabelText(`${RULES[id].title} — Strength`) as HTMLSelectElement).value).toBe(strength);
+      const row = screen.getByText(RULES[id].title).closest('tr')!;
+      expect((within(row).getByRole('spinbutton') as HTMLInputElement).value).toBe(weight);
+    }
+    expect(activeRules()).toEqual(old.department.rules);
+    fireEvent.change(screen.getByLabelText('Cycle rhythm — Strength'), { target: { value: 'hard' } });
+    expect(activeRules()).toEqual({ ...old.department.rules, cycleRhythm: { strength: 'hard', weight: 60 } });
+  });
+
   it('changing a strength persists', () => {
     renderSetup();
 

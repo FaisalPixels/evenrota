@@ -188,6 +188,9 @@ export function RulesStep() {
     rollingHours: ruleSetting(dept.rules, 'rollingHours'),
     dayOffPer7: ruleSetting(dept.rules, 'dayOffPer7'),
     maxShiftLength: ruleSetting(dept.rules, 'maxShiftLength'),
+    cycleBlock: ruleSetting(dept.rules, 'cycleBlock'),
+    cycleRest: ruleSetting(dept.rules, 'cycleRest'),
+    cycleRhythm: ruleSetting(dept.rules, 'cycleRhythm'),
   };
   const preset = presetFor(record.presetId);
   const showCallout = record.presetId === 'saudi-scfhs' && rules.academicPostCall.strength === 'strict';

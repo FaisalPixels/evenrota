@@ -258,6 +258,12 @@ nonisolated struct SlotFormFields: Equatable, Sendable {
     var releasedFromDayWork = true
     var countsAsCall = true
     // Nil keeps old script/caller fields omitted; the visible form always sends the full set.
+    var callGapOverride: Bool?
+    var callGapMinDays: String?
+    var nightCapOverride: Bool?
+    var maxConsecutiveNights: String?
+    var inheritedCallGap: Double?
+    var inheritedNightCap: Double?
     var weekdayCount: String?
     var weekendCountDifferent: Bool?
     var weekendCount: String?
@@ -292,6 +298,12 @@ nonisolated struct SlotFormFields: Equatable, Sendable {
             ("releasedFromDayWork", .bool(releasedFromDayWork)),
             ("countsAsCall", .bool(countsAsCall)),
         ]
+        if let callGapOverride { out.append(("callGapOverride", .bool(callGapOverride))) }
+        if let callGapMinDays { out.append(("callGapMinDays", .string(callGapMinDays))) }
+        if let nightCapOverride { out.append(("nightCapOverride", .bool(nightCapOverride))) }
+        if let maxConsecutiveNights { out.append(("maxConsecutiveNights", .string(maxConsecutiveNights))) }
+        if let inheritedCallGap { out.append(("inheritedCallGap", SetupNumber.json(inheritedCallGap))) }
+        if let inheritedNightCap { out.append(("inheritedNightCap", SetupNumber.json(inheritedNightCap))) }
         if let weekdayCount { out.append(("weekdayCount", .string(weekdayCount))) }
         if let weekendCountDifferent { out.append(("weekendCountDifferent", .bool(weekendCountDifferent))) }
         if let weekendCount { out.append(("weekendCount", .string(weekendCount))) }
@@ -392,6 +404,7 @@ nonisolated enum SlotFormError: Error, Equatable, Sendable {
     case hours(SlotFormGroups)
     case times(SlotFormGroups)
     case counts(SlotFormGroups)
+    case rulesOverride
 }
 
 /// The setup operations, through the core.
@@ -553,6 +566,7 @@ final class SetupCore {
             case "hours":
                 let bad = try JSONText.member("badHours", of: result).flatMap { try? JSONDecoder().decode(SlotFormGroups.self, from: $0) }
                 return .failure(.hours(bad ?? SlotFormGroups()))
+            case "rules-override": return .failure(.rulesOverride)
             case "counts":
                 let bad = try JSONText.member("badCounts", of: result).flatMap { try? JSONDecoder().decode(SlotFormGroups.self, from: $0) }
                 return .failure(.counts(bad ?? SlotFormGroups()))
