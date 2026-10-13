@@ -3,7 +3,7 @@
  * Scheduler enters, as it is saved to IndexedDB. See
  * plans/002-app-state-persistence-backups.md for the rationale.
  */
-import type { Call, Department, HolidayWorked, ISODate, Leave, MonthKey, OpeningTotals, Preference, StageReport, Weekday } from '@rota/engine';
+import type { Call, Department, HolidayWorked, ISODate, Leave, MonthKey, OpeningTotals, Preference, RulePack, StageReport, Weekday } from '@rota/engine';
 
 export const SCHEMA_VERSION = 4;
 
@@ -111,6 +111,26 @@ export interface DepartmentRecord {
   estimatedHolidays: Record<string, true>;
   months: Record<MonthKey, MonthRecord>;
   exportLayout: ExportLayout;
+  /**
+   * Which rule pack the settings are based on (plan 222b): set only by the
+   * explicit Apply confirmation, never by presets or new departments.
+   * Absent means no pack was applied. The schema version that validates
+   * this shape lands with the 222b schema bump (Step 3); until then the
+   * field is optional-additive and old documents simply omit it.
+   */
+  rulePack?: RulePackProvenance;
+}
+
+/** The record of an explicitly applied rule pack (plan 222, Contract item 4). */
+export interface RulePackProvenance {
+  id: RulePack['id'];
+  version: number;
+  /** The Scheduler's own clock on the day of Apply, as YYYY-MM-DD. */
+  appliedAt: ISODate;
+  /** Set by any later rules write; cleared only by re-applying or reset. */
+  modifiedAt?: ISODate;
+  /** Provision ids left unapplied (unconfirmed or conditional). */
+  pending: string[];
 }
 
 export type { Weekday };

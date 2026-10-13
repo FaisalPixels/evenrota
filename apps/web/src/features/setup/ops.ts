@@ -8,8 +8,8 @@
  * DepartmentRecord; nothing is mutated. `deps` supplies new ids and today's
  * date, so callers (and tests) decide where those come from.
  */
-import { presetById, ruleSetting, callsForSlotDate, slotStaffingCount } from '@rota/engine';
-import type { AcademicDay, Attachment, Call, Department, Doctor, Grade, HolidayWorked, ISODate, Id, MonthKey, OpeningTotals, Preset, RuleSettings, SessionPattern, Slot, Weekday } from '@rota/engine';
+import { applyRulePackSettings, presetById, rulePack, ruleSetting, callsForSlotDate, slotStaffingCount } from '@rota/engine';
+import type { AcademicDay, Attachment, Call, Department, Doctor, Grade, HolidayWorked, ISODate, Id, MonthKey, OpeningTotals, Preset, RulePack, RuleSettings, SessionPattern, Slot, Weekday } from '@rota/engine';
 import { asciiDigits } from '../../import/names';
 import { t } from '../../i18n';
 import type { DepartmentRecord, UnitLabel } from '../../state/types';
@@ -601,9 +601,12 @@ export function removeAcademicDoctor(
 
 // ── Rules ────────────────────────────────────────────────────────────────
 
-/** Replaces one rule's settings object. */
-export function setRule<K extends keyof RuleSettings>(record: DepartmentRecord, input: { id: K; value: RuleSettings[K] }, _deps: OpDeps): DepartmentRecord {
-  return withDepartment(record, (d) => ({ ...d, rules: { ...d.rules, [input.id]: input.value } }));
+/** Replaces one rule's settings object. On a pack-bearing department the write marks provenance modified. */
+export function setRule<K extends keyof RuleSettings>(record: DepartmentRecord, input: { id: K; value: RuleSettings[K] }, deps: OpDeps): DepartmentRecord {
+  const next = withDepartment(record, (d) => ({ ...d, rules: { ...d.rules, [input.id]: input.value } }));
+  // No pack means no provenance key: the returned bytes stay exactly as before.
+  if (record.rulePack === undefined) return next;
+  return { ...next, rulePack: { ...record.rulePack, modifiedAt: deps.today() } };
 }
 
 /** Changes some fields of one rule; a field set to undefined is omitted from the JSON. */
@@ -669,10 +672,36 @@ export function gradeSelection(grades: Grade[], selected: Id[] | undefined, grad
   return exactlyResident ? undefined : inGradeOrder;
 }
 
-/** Reset rules to Preset: a fresh copy of the Preset's rules. */
+/** Reset rules to Preset: a fresh copy of the Preset's rules. The values are no longer the pack's, so provenance is cleared. */
 export function resetRulesToPreset(record: DepartmentRecord, _input: Record<string, never>, _deps: OpDeps): DepartmentRecord {
   const preset = presetFor(record.presetId);
-  return withDepartment(record, (d) => ({ ...d, rules: structuredClone(preset.rules) }));
+  const next = withDepartment(record, (d) => ({ ...d, rules: structuredClone(preset.rules) }));
+  if (next.rulePack === undefined) return next;
+  const cleared = { ...next };
+  delete cleared.rulePack;
+  return cleared;
+}
+
+/**
+ * Applies a rule pack after the Scheduler's explicit preview + Apply (plan
+ * 222, Contract item 3): the engine's confirmed, non-conditional provisions
+ * are merged over the current rules, weights and unnamed rules untouched.
+ * The EM overlay applies its general base first in the same write (N3).
+ * Provenance records the overlay id; pending lists the provision ids left
+ * unapplied (unconfirmed or conditional). An unknown pack id throws and
+ * writes nothing.
+ */
+export function applyRulePack(record: DepartmentRecord, input: { packId: RulePack['id'] }, deps: OpDeps): DepartmentRecord {
+  const pack = rulePack(input.packId);
+  const layers = pack.base ? [rulePack(pack.base, pack.version), pack] : [pack];
+  const pending = layers.flatMap((layer) =>
+    layer.provisions.filter((p) => p.unconfirmed !== undefined || p.conditional === true).map((p) => p.id),
+  );
+  return {
+    ...record,
+    department: { ...record.department, rules: applyRulePackSettings(record.department.rules, pack) },
+    rulePack: { id: pack.id, version: pack.version, appliedAt: deps.today(), pending },
+  };
 }
 
 // ── Opening Balance ──────────────────────────────────────────────────────
