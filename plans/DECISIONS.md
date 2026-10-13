@@ -837,3 +837,15 @@ F1 authorizes the shared optional-FTE importer and requires unchanged no-column 
 **Planner question:** does Step 3's coordinated schema signal authorize these 89 schemaVersion-only golden changes as an explicit exception to F1, with the parsed proof retained and every non-schema field unchanged? The inputs golden also needs its 76 schema signals refreshed for the required check. No source or script change is needed to generate these candidates.
 
 The full gates and planner-started native queue must follow the ruling. `apple/.build-out/218b-r1/queue.sh` is written, syntax-valid and unstarted; its make-* preflight currently refuses the two stale goldens. No simulator was started. Catalogue/schema pins were mechanically migrated under C2 in the staffing/shift migration tests, future-backup tests, `persistence.spec.ts`, and `shift-presets.spec.ts`; historical migration guards remain frozen.
+
+
+### §81 continuation: 218b round 3 F2 proof (2026-10-13)
+
+Planner ruling F2, committed `a49941b` in `plans/218-duty-hours-fte.md`, resolves the round-2 schema-only golden STOP. The original generator scripts refreshed only `apple/EvenrotaTests/Fixtures/import-goldens.json` and `inputs-goldens.json`. Recursive parsed comparison against `a49941b`, including each embedded state JSON string, proves:
+
+| File | States before/after | Exact parsed difference set |
+|---|---:|---|
+| `import-goldens.json` | 13 / 13 | 13 `steps[i].state.schemaVersion` changes, each 4→5; optional FTE differences: none; all other differences: none. |
+| `inputs-goldens.json` | 76 / 76 | 76 `steps[i].state.schemaVersion` changes, each 4→5; all other differences: none. |
+
+Scripts, IDs, existing imports, derived values and non-schema state fields are unchanged. Full path/value proof is retained in ignored `apple/.build-out/218b-r3/f2-parsed-proof.json`; every index 0–12 and 0–75 has exactly the stated change. No engine/frozen/reference golden was refreshed. Full gates and the unstarted simulator queue are reported in the round-3 report.
