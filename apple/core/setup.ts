@@ -104,6 +104,7 @@ function withRandomUUID<T>(next: () => string, body: () => T): T {
 const RECORD_OPS = {
   setDepartmentName: ops.setDepartmentName,
   setWeekendDays: ops.setWeekendDays,
+  setSessionHours: ops.setSessionHours,
   setTrainingYearStartMonth: ops.setTrainingYearStartMonth,
   setUnitLabel: ops.setUnitLabel,
   addGrade: ops.addGrade,
@@ -169,6 +170,7 @@ export const SETUP_HELPER_KINDS = [
   'sampleDepartmentRecord',
   'addDepartment',
   'doctorFromForm',
+  'sessionHoursInputProblem',
   'setupView',
   'gradeUsers',
   'presetFor',
@@ -244,6 +246,7 @@ async function run(kind: SetupKind, p: Record<string, unknown>, deps: Deps): Pro
       const { state, record } = p as { state: AppState; record: DepartmentRecord };
       return addDepartment(state, record);
     }
+    case 'sessionHoursInputProblem': return ops.sessionHoursInputProblem((p as {raw: string}).raw) ?? null;
     case 'doctorFromForm': {
       // The doctor being edited is looked up in the department, as the web
       // form receives it, so its keys keep their stored order.

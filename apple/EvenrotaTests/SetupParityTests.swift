@@ -120,6 +120,7 @@ final class SetupParityTests: XCTestCase {
         switch op {
         case "createDepartment": return try await core.createDepartment(state, name: string("name"), presetId: string("presetId"))
         case "setDepartmentName": return try await core.setDepartmentName(state, dept, name: string("name"))
+        case "setSessionHours": return try await core.setSessionHours(state, dept, key: string("key"), raw: string("raw"))
         case "setWeekendDays": return try await core.setWeekendDays(state, dept, weekendDays: try XCTUnwrap(step["weekendDays"] as? [Int]))
         case "setTrainingYearStartMonth": return try await core.setTrainingYearStartMonth(state, dept, month: try XCTUnwrap(step["month"] as? Int))
         case "setUnitLabel": return try await core.setUnitLabel(state, dept, unitLabel: string("unitLabel"))
@@ -379,6 +380,7 @@ final class SetupParityTests: XCTestCase {
         f.gradeId = form["gradeId"] as? String ?? ""
         f.unitId = form["unitId"] as? String ?? ""
         f.phone = form["phone"] as? String ?? ""
+        f.contractedFraction = form["contractedFraction"] as? String
         f.activeFrom = form["activeFrom"] as? String ?? ""
         f.activeTo = form["activeTo"] as? String ?? ""
         f.trainingLevel = form["trainingLevel"] as? String ?? ""

@@ -274,6 +274,33 @@ final class SetupUITests: XCTestCase {
         XCUIDevice.shared.appearance = .light
     }
 
+    @MainActor func testSessionHourDraftsRefuseAndRemoveThroughSharedCore() throws {
+        let app = XCUIApplication()
+        app.launchArguments += ["-EvenrotaResetStore", "YES"]
+        app.launch(); openSetup(app)
+        tapVisible(app.buttons["newDepartment.sample"], in: app)
+        XCTAssertTrue(app.staticTexts["setup.departmentName"].waitForExistence(timeout: 15))
+        goToStep(app, "department")
+        let field = app.textFields["setup.department.sessionHours.orDay"]
+        clearAndType(field, "25", in: app)
+        tapVisible(app.buttons["setup.keyboard.done"], in: app)
+        XCTAssertTrue(app.staticTexts["Enter hours from 0 to 24, or clear to remove the default."].waitForExistence(timeout: 10))
+        attachScreen(app, "218b-session-refused")
+        clearAndType(field, "8", in: app)
+        tapVisible(app.buttons["setup.keyboard.done"], in: app)
+        goToStep(app, "people"); goToStep(app, "department")
+        XCTAssertEqual(field.value as? String, "8")
+        attachScreen(app, "218b-session-saved")
+        try auditScreen(app)
+        clearField(field, in: app)
+        tapVisible(app.buttons["setup.keyboard.done"], in: app)
+        goToStep(app, "people"); goToStep(app, "department")
+        XCTAssertNotEqual(field.value as? String, "8")
+        let stored = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: AppStoreFile.url())) as? [String: Any])
+        let records = try XCTUnwrap(stored["departments"] as? [[String: Any]])
+        XCTAssertTrue(records.allSatisfy { ($0["department"] as? [String: Any])?["sessionHours"] == nil })
+    }
+
     // MARK: The doctor form
 
     @MainActor func testAddDoctorThroughTheForm() throws {
@@ -298,9 +325,20 @@ final class SetupUITests: XCTestCase {
         focusAndType(app.textFields["doctor.phone"], "0500000008", in: app)
         try chooseMenuOption(pickerId: "doctor.grade", option: "Consultant", in: app)
         pause(app)
+        clearAndType(app.textFields["doctor.fte"], "0", in: app)
+        tapVisible(app.buttons["setup.keyboard.done"], in: app)
+        tapVisible(app.buttons["doctor.save"], in: app)
+        XCTAssertTrue(app.staticTexts["Enter a fraction greater than 0 and no more than 1."].waitForExistence(timeout: 10))
+        attachScreen(app, "218b-fte-refused")
+        clearAndType(app.textFields["doctor.fte"], "0.6", in: app)
+        tapVisible(app.buttons["setup.keyboard.done"], in: app)
         tapVisible(app.buttons["doctor.save"], in: app)
         XCTAssertTrue(app.staticTexts["Test Doctor H"].waitForExistence(timeout: 20), "the saved doctor is listed")
         settle(app)
+        let stored = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: AppStoreFile.url())) as? [String: Any])
+        let records = try XCTUnwrap(stored["departments"] as? [[String: Any]])
+        let doctors = records.flatMap { ($0["department"] as? [String: Any])?["doctors"] as? [[String: Any]] ?? [] }
+        XCTAssertEqual(doctors.first { $0["name"] as? String == "Test Doctor H" }?["contractedFraction"] as? Double, 0.6)
         attachScreen(app, "setup-doctor-saved")
         try auditScreen(app)
 

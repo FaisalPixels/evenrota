@@ -15,6 +15,7 @@ struct DoctorFormSheet: View {
     @State private var fields = DoctorFormFields()
     @State private var nameError = false
     @State private var gradeError = false
+    @State private var fteError = false
     @State private var saving = false
     @State private var seeded = false
 
@@ -91,6 +92,7 @@ struct DoctorFormSheet: View {
         seeded = true
         var f = DoctorFormFields()
         f.resident = target.resident
+        f.contractedFraction = "1"
         let initial = target.doctorId.flatMap(dept.doctor)
         let known = Set(grades.map(\.id))
         if let doc = initial {
@@ -99,6 +101,7 @@ struct DoctorFormSheet: View {
             f.gradeId = known.contains(doc.gradeId) ? doc.gradeId : ""
             f.unitId = doc.unitId ?? ""
             f.phone = doc.phone ?? ""
+            f.contractedFraction = doc.contractedFraction.map(SetupNumber.text) ?? "1"
             f.activeFrom = doc.activeFrom ?? ""
             f.activeTo = doc.activeTo ?? ""
             f.trainingLevel = doc.trainingLevel.map(String.init) ?? ""
@@ -143,6 +146,12 @@ struct DoctorFormSheet: View {
         }
         SetupFormField(label: String(localized: .setupDoctorPhone), text: $fields.phone, identifier: "doctor.phone",
                        keyboard: .phonePad, hint: String(localized: .setupDoctorPhoneHint))
+        SetupFormField(label: String(localized: .setupDoctorFte), text: Binding(
+            get: { fields.contractedFraction ?? "1" },
+            set: { fields.contractedFraction = $0; fteError = false }
+        ), identifier: "doctor.fte", keyboard: .decimalPad, shortTitle: String(localized: .setupDoctorFteShort),
+           hint: String(localized: .setupDoctorFteHint), error: fteError ? String(localized: .setupDoctorFteError) : nil,
+           accessibilityLabel: String(localized: .setupDoctorFte))
         OptionalDateRow(label: String(localized: .setupDoctorActiveFrom), iso: $fields.activeFrom, identifier: "doctor.activeFrom")
         OptionalDateRow(label: String(localized: .setupDoctorActiveTo), iso: $fields.activeTo, identifier: "doctor.activeTo")
         SetupHint(Text(.setupDoctorActiveHint))
@@ -281,6 +290,7 @@ struct DoctorFormSheet: View {
             switch failure.error {
             case .nameRequired: nameError = true
             case .gradeRequired: gradeError = true
+            case .fte: fteError = true
             case nil: if applied { dismiss() }
             }
         }

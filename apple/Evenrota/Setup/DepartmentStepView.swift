@@ -69,6 +69,14 @@ struct DepartmentStepView: View {
                 )
             }
 
+            SetupCard(identifier: "setup.department.sessionHours") {
+                SetupHeading(Text(.setupDepartmentSessionHours))
+                SetupHint(Text(.setupDepartmentSessionHoursHint))
+                ForEach(["orDay", "opdAm", "opdPm", "academicDay"], id: \.self) { key in
+                    SessionHoursDraftField(key: key, value: dept.sessionHours[key].map(SetupNumber.text) ?? "", deptId: dept.id, model: model).id("\(dept.id):\(key)")
+                }
+            }
+
             SetupCard {
                 SetupHeading(Text(.setupDepartmentGrades))
                 ForEach(dept.grades) { grade in
@@ -157,6 +165,51 @@ struct DepartmentStepView: View {
                 .foregroundStyle(Color("Muted"))
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityIdentifier("setup.grade.\(grade.id).usedBy")
+        }
+    }
+}
+
+
+/// Collects a raw draft; all numeric parsing/range validation remains in the shared core.
+private struct SessionHoursDraftField: View {
+    let key: String
+    let value: String
+    let deptId: String
+    let model: SetupModel
+    @State private var draft = ""
+    @State private var seeded = false
+    @State private var error: String?
+
+    private var label: String {
+        switch key {
+        case "orDay": String(localized: .setupDepartmentSessionHoursOrDay)
+        case "opdAm": String(localized: .setupDepartmentSessionHoursOpdAm)
+        case "opdPm": String(localized: .setupDepartmentSessionHoursOpdPm)
+        default: String(localized: .setupDepartmentSessionHoursAcademicDay)
+        }
+    }
+
+    var body: some View {
+        SetupFormField(label: label, text: $draft, identifier: "setup.department.sessionHours.\(key)", keyboard: .decimalPad,
+                       shortTitle: String(localized: .setupDepartmentSessionHoursShort), error: error, accessibilityLabel: label)
+        .onAppear { if !seeded { draft = value; seeded = true } }
+        .onChange(of: value) { old, next in if draft == old { draft = next } }
+        .task(id: draft) {
+            guard seeded, draft != value else { return }
+            let raw = draft
+            do {
+                let problem = try await model.core.sessionHoursInputProblem(raw)
+                guard !Task.isCancelled, draft == raw else { return }
+                error = problem == nil ? nil : String(localized: .setupDepartmentSessionHoursError)
+                if problem == nil {
+                    model.send("department.sessionHours.\(key)") { state in
+                        try await model.core.setSessionHours(state, deptId, key: key, raw: raw)
+                    }
+                }
+            } catch {
+                guard !Task.isCancelled else { return }
+                self.error = String(describing: error)
+            }
         }
     }
 }
