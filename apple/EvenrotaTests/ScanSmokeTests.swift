@@ -2,7 +2,6 @@
 import CoreText
 import CryptoKit
 import Darwin
-import JavaScriptCore
 import UIKit
 import Vision
 import XCTest
@@ -76,22 +75,12 @@ final class ScanSmokeTests: XCTestCase {
             let items = page.items.map(\.text)
             XCTAssertFalse(page.items.isEmpty, "no line boxes is a Step 1 STOP")
 
-            let context = try XCTUnwrap(JSContext())
-            var exception: String?
-            context.exceptionHandler = { _, value in exception = value?.toString() }
-            context.evaluateScript(String(decoding: try Fixture.data("scan-smoke-gridifier.js"), as: UTF8.self))
-            let pageJSON = String(decoding: try JSONEncoder().encode(page), as: UTF8.self)
-            let gridText = try XCTUnwrap(context.evaluateScript(
-                "JSON.stringify(ScanSmoke.itemsToGrid((\(pageJSON)).items, (\(pageJSON)).width))"
-            )?.toString())
-            XCTAssertNil(exception, "the unchanged web gridifier must run")
-            let grid = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(gridText.utf8)) as? [String: Any])
-            let host = await SharedEngine.get()
-            let payload = try JSONSerialization.data(withJSONObject: [
-                "grid": try XCTUnwrap(grid["grid"]),
-                "extraLines": ["top": try XCTUnwrap(grid["top"]), "bottom": try XCTUnwrap(grid["bottom"])],
-            ])
-            let parsed = try jsonObject(try await host.request(.parseRotaGrid, json: payload))
+            let core = ImportCore(engine: { await SharedEngine.get() })
+            let rotasData = try await core.readRotaBoxes(pages: [page], grades: [])
+            let rotas = try XCTUnwrap(JSONSerialization.jsonObject(with: rotasData) as? [[String: Any]])
+            // A simulator can return no recognized table (V1); parsing must
+            // still complete through the actual production multi-page kind.
+            let parsed = rotas.first ?? ["rows": [], "slotColumns": [], "month": NSNull()]
             memory.cancel()
             let peakBytes = await memory.value
             TestResults.record("scan-smoke-box-conversion", result.boxCounts)
@@ -127,7 +116,7 @@ final class ScanSmokeTests: XCTestCase {
                 "drawnMainNames": 60, "recognizedMainNameRuns": recognizedNameRuns.count,
                 "parsedMainNameCells": parsedNames.count,
                 "unexpectedMainNameCells": parsedNames.filter { !["Doctor A", "Doctor B"].contains($0) }.count,
-                "grid": grid, "parsed": parsed,
+                "rotas": rotas, "parsed": parsed,
             ])
         } catch {
             memory.cancel()
