@@ -278,7 +278,12 @@ final class SetupUITests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments += ["-EvenrotaResetStore", "YES"]
         app.launch(); openSetup(app)
-        tapVisible(app.buttons["newDepartment.sample"], in: app)
+        // This draft-only journey needs no sample Doctors or Slots. Keep
+        // the retained People screen small when returning here for audit.
+        focusAndType(app.textFields["newDepartment.name"], "Hours", in: app)
+        app.keyboards.buttons["Return"].tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 5))
+        tapVisible(app.buttons["newDepartment.create"], in: app)
         XCTAssertTrue(app.staticTexts["setup.departmentName"].waitForExistence(timeout: 15))
         goToStep(app, "department")
         let field = app.textFields["setup.department.sessionHours.orDay"]
@@ -297,6 +302,12 @@ final class SetupUITests: XCTestCase {
         tapVisible(app.buttons["setup.keyboard.done"], in: app)
         XCTAssertTrue(app.staticTexts["Enter hours from 0 to 24, or clear to remove the default."].waitForNonExistence(timeout: 10), "correcting to the stored value clears the refusal")
         XCTAssertEqual(field.value as? String, "8")
+        XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 5), "the session pad is down for the audit")
+        XCTAssertTrue(waitForLabel(app.staticTexts["save.status"].firstMatch, "All changes saved"), "session edits have autosaved before the audit")
+        pause(app)
+        let auditFrame = field.frame
+        pause(app)
+        XCTAssertEqual(field.frame, auditFrame, "the saved session field has a settled frame")
         attachScreen(app, "218b-session-saved")
         try auditScreen(app)
         clearField(field, in: app)
