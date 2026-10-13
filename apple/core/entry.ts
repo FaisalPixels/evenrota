@@ -28,6 +28,7 @@ import { parseRotaGrid, type UnitsGrade } from '../../apps/web/src/import/rota/p
 import { migrate } from '../../apps/web/src/state/persistence';
 import { canonicalResult } from './canonical';
 import { CORE_KINDS, type CoreReply, type CoreRequest, type EngineKind } from './protocol';
+import { isInputsKind, runInputs } from './inputs';
 import { isImportKind, runImport } from './import';
 import { isSetupKind, runSetup } from './setup';
 
@@ -38,6 +39,7 @@ declare const self: DedicatedWorkerGlobalScope;
 const solver = warmSolver(() => createHighsSolver({ locateFile: () => new URL('highs.wasm', self.location.href).href }));
 
 async function run(kind: string, input: unknown): Promise<unknown> {
+  if (isInputsKind(kind)) return runInputs(kind, input);
   if (isSetupKind(kind)) return runSetup(kind, input);
   if (isImportKind(kind)) return runImport(kind, input);
   switch (kind as EngineKind) {

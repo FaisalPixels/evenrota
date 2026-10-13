@@ -12,6 +12,7 @@ struct OpeningBalanceStepView: View {
     /// the department snapshot alone does not change when they do.
     let state: Data
     @Environment(\.dismiss) private var dismiss
+    @Environment(SectionRouter.self) private var router
     @State private var view: OpeningBalanceView?
     @State private var defaultedDept: String?
     @State private var monthSel = 1
@@ -45,7 +46,14 @@ struct OpeningBalanceStepView: View {
                     Button {
                         Task {
                             let applied = await model.run { state in try await model.core.completeSetup(state, dept.id) }
-                            if applied { dismiss() }
+                            if applied {
+                                // 206b note 6's promised landing: setup ends
+                                // at Monthly Inputs, at the record's first
+                                // month.
+                                router.switchTo = .monthlyInputs
+                                router.inputsMonth = view.firstMonth
+                                dismiss()
+                            }
                         }
                     } label: {
                         Text(.openingFinish)

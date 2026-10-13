@@ -10,6 +10,7 @@
  * Plan 206 adds the setup kinds (setup.ts): one per shared setup operation
  * and read-only helper. Each replies `{ value, idsUsed }`.
  */
+import { INPUTS_KINDS } from './inputs';
 import { IMPORT_KINDS } from './import';
 import { SETUP_KINDS } from './setup';
 
@@ -25,7 +26,7 @@ export const ENGINE_KINDS = [
   'canonicalResult',
 ] as const;
 
-export const CORE_KINDS: readonly string[] = [...ENGINE_KINDS, ...SETUP_KINDS, ...IMPORT_KINDS];
+export const CORE_KINDS: readonly string[] = [...ENGINE_KINDS, ...SETUP_KINDS, ...INPUTS_KINDS, ...IMPORT_KINDS];
 
 export type EngineKind = (typeof ENGINE_KINDS)[number];
 

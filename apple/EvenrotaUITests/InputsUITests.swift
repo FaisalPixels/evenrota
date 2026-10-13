@@ -1,0 +1,423 @@
+// Plan 209 step 5's UI walk: the five tabs end to end on the sample
+// department plus a real Saudi Setup fixture — add Leave over the balance (warns, saves), a request
+// approved and another declined and reset, the late-add gate with its
+// tick, an estimated Holiday edited by index, both deadlines cleared,
+// the cap saved as 0 — with the accessibility audit on every new screen,
+// in light mode, dark mode at AX5, and right to left.
+import XCTest
+
+final class InputsUITests: XCTestCase {
+
+    /// Opens Monthly Inputs on the sample department.
+    @MainActor private func openInputs(_ app: XCUIApplication) {
+        // Launch starts on Home; the sample action belongs to Setup.
+        openSetup(app)
+        let sample = app.buttons["newDepartment.sample"].firstMatch
+        let sampleExists = sample.waitForExistence(timeout: 15)
+        if !sampleExists {
+            let hierarchy = XCTAttachment(string: app.debugDescription)
+            hierarchy.name = "inputs-missing-sample-hierarchy"
+            hierarchy.lifetime = .keepAlways
+            add(hierarchy)
+            attachScreen(app, "inputs-missing-sample-screen")
+        }
+        XCTAssertTrue(sampleExists, "Setup offers the sample department after the store reset")
+        tapVisible(sample, in: app)
+        XCTAssertTrue(app.staticTexts["setup.departmentName"].waitForExistence(timeout: 15), "the sample department opens setup")
+        let tab = app.tabBars.buttons["Monthly Inputs"]
+        if tab.waitForExistence(timeout: 5) {
+            tab.tap()
+        } else {
+            app.buttons["Monthly Inputs"].firstMatch.tap()
+        }
+        XCTAssertTrue(app.staticTexts["inputs.monthTitle"].waitForExistence(timeout: 10), "the month header")
+    }
+
+    /// The Generic sample intentionally has no Preset entitlements or Saudi
+    /// controls. Build the fixture for those assertions through real Setup.
+    @MainActor private func openSaudiInputs(_ app: XCUIApplication) {
+        openSetup(app)
+        focusAndType(app.textFields["newDepartment.name"], "Inputs Test", in: app)
+        if app.keyboards.buttons["Return"].exists { app.keyboards.buttons["Return"].tap() }
+        tapVisible(app.buttons["newDepartment.preset"], in: app)
+        let saudi = app.buttons["Saudi Arabia (SCFHS)"].firstMatch
+        XCTAssertTrue(saudi.waitForExistence(timeout: 5), "the real Saudi Preset option")
+        saudi.tap()
+        tapVisible(app.buttons["newDepartment.create"], in: app)
+        XCTAssertTrue(app.staticTexts["setup.departmentName"].waitForExistence(timeout: 15))
+        tapVisible(app.buttons["setup.step.residents"], in: app)
+        tapVisible(app.buttons["setup.resident.add"], in: app)
+        XCTAssertTrue(app.otherElements["doctor.form"].waitForExistence(timeout: 10))
+        focusAndType(app.textFields["doctor.name"], "Doctor A", in: app)
+        if app.keyboards.buttons["Return"].exists { app.keyboards.buttons["Return"].tap() }
+        tapVisible(app.buttons["doctor.save"], in: app)
+        XCTAssertTrue(app.staticTexts["Doctor A"].waitForExistence(timeout: 15), "the invented resident is saved")
+        app.tabBars.buttons["Monthly Inputs"].tap()
+        XCTAssertTrue(app.staticTexts["inputs.monthTitle"].waitForExistence(timeout: 10))
+    }
+
+    @MainActor private func goToTab(_ app: XCUIApplication, _ id: String) {
+        let menu = app.buttons["inputs.tabs.menu"]
+        if menu.exists {
+            // Menus expose the same live tab actions at accessibility sizes.
+            for _ in 0..<8 where !menu.isHittable { app.swipeDown() }
+            tapVisible(menu, in: app)
+        }
+        let button = app.buttons["inputs.tab.\(id)"]
+        XCTAssertTrue(button.waitForExistence(timeout: 5), "the \(id) tab")
+        if !menu.exists {
+            for _ in 0..<8 where !button.isHittable && button.frame.minY < 100 { app.swipeDown() }
+        }
+        tapVisible(button, in: app)
+    }
+
+    /// iOS 26/27 compact pickers open a real calendar, not picker wheels.
+    /// Selecting the previous month's first day guarantees a past deadline
+    /// even on day one, without bypassing the app's DatePicker binding.
+    @MainActor private func choosePastDate(_ app: XCUIApplication, identifier: String) {
+        let picker = app.datePickers[identifier].firstMatch
+        XCTAssertTrue(picker.waitForExistence(timeout: 5), "the date picker")
+        tapVisible(picker, in: app)
+        let previous = app.buttons["DatePicker.PreviousMonth"].firstMatch
+        XCTAssertTrue(previous.waitForExistence(timeout: 5), "the platform calendar")
+        previous.tap()
+        let day = app.collectionViews.buttons.matching(NSPredicate(
+            format: "label MATCHES %@", ".*, 1 [A-Za-z]+( [0-9]{4})?"
+        )).firstMatch
+        XCTAssertTrue(day.waitForExistence(timeout: 5), "the first day in the previous month")
+        day.tap()
+        // Dismiss the compact calendar by clicking the selected section
+        // outside its popover, before navigating to another Inputs tab.
+        if previous.exists { app.tabBars.buttons["Monthly Inputs"].tap() }
+        pause(app)
+    }
+
+    /// Audit the real Estimated label clear of system glass, including at
+    /// AX5. Stacking a row must not merely move its clipping out of view.
+    @MainActor private func auditEstimatedHoliday(_ app: XCUIApplication, screenshot: String) throws {
+        let estimated = app.staticTexts["Estimated"].firstMatch
+        XCTAssertTrue(estimated.waitForExistence(timeout: 5), "the stored estimated Holiday label")
+        let top = app.navigationBars.firstMatch.frame.maxY + 24
+        let bottom = app.tabBars.firstMatch.frame.minY - 40
+        for _ in 0..<12 {
+            let frame = estimated.frame
+            if frame.minY >= top && frame.maxY <= bottom { break }
+            if frame.minY < top { app.swipeDown() } else { app.swipeUp() }
+        }
+        pause(app)
+        XCTAssertGreaterThanOrEqual(estimated.frame.minY, top, "Estimated is clear of navigation glass")
+        XCTAssertLessThanOrEqual(estimated.frame.maxY, bottom, "Estimated is clear of tab glass")
+        attachScreen(app, screenshot)
+        try auditScreen(app)
+    }
+
+    @MainActor func testWalkTheFiveTabs() throws {
+        let app = XCUIApplication()
+        app.launchArguments += ["-EvenrotaResetStore", "YES"]
+        app.launch()
+        openSaudiInputs(app)
+        settle(app)
+        attachScreen(app, "inputs-leave")
+
+        // Leave: the add form opens on the month's own span, so a one-tap
+        // save covers the whole month — over any resident's balance.
+        tapVisible(app.buttons["inputs.leave.add"], in: app)
+        XCTAssertTrue(app.otherElements["inputs.leave.form"].waitForExistence(timeout: 5), "the add form")
+        // The live preview appears for a resident with entitlements (the
+        // Saudi Preset's resident); an over-entitlement only warns.
+        _ = app.otherElements["inputs.leave.preview"].waitForExistence(timeout: 5)
+        tapVisible(app.buttons["inputs.leave.save"], in: app)
+        XCTAssertTrue(app.buttons["inputs.leave.add"].waitForExistence(timeout: 5), "the form closes after the save")
+        settle(app)
+        try auditScreen(app)
+
+        // Balances sub-view: every resident and the entitlements editor.
+        tapVisible(app.buttons["inputs.leave.sub.balances"], in: app)
+        XCTAssertTrue(app.otherElements["inputs.balances"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.textFields["inputs.entitlement.annual"].waitForExistence(timeout: 5), "the entitlement field")
+        settle(app)
+        attachScreen(app, "inputs-balances")
+        try auditScreen(app)
+        tapVisible(app.buttons["inputs.leave.sub.leaves"], in: app)
+
+        // Requests: add one, approve it (the fixture has no Slots, so
+        // no candidate coverage can be removed), decline it, reset it.
+        goToTab(app, "requests")
+        XCTAssertTrue(app.staticTexts["inputs.requests.add"].waitForExistence(timeout: 5) || app.buttons["inputs.requests.add"].waitForExistence(timeout: 5))
+        tapVisible(app.buttons["inputs.requests.add"], in: app)
+        XCTAssertTrue(app.otherElements["inputs.requests.form"].waitForExistence(timeout: 5), "the request form")
+        tapVisible(app.buttons["inputs.requests.save"], in: app)
+        XCTAssertTrue(app.buttons["inputs.requests.add"].waitForExistence(timeout: 5), "the form closes")
+        settle(app)
+        attachScreen(app, "inputs-requests")
+        try auditScreen(app)
+
+        let approve = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'inputs.requests.approve.'")).firstMatch
+        XCTAssertTrue(approve.waitForExistence(timeout: 5), "the month's request")
+        tapVisible(approve, in: app)
+        let reset = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'inputs.requests.reset.'")).firstMatch
+        let anyway = app.buttons["inputs.requests.approveAnyway"]
+        let resolved = NSPredicate { _, _ in reset.exists || anyway.exists }
+        XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: resolved, object: nil)], timeout: 10), .completed,
+                       "the approval check finishes")
+        if anyway.exists { tapVisible(anyway, in: app) }
+        XCTAssertTrue(reset.waitForExistence(timeout: 10), "the approved request can be reset")
+        // Bring the approved row clear of system glass and audit the status
+        // token itself, rather than only the earlier pending row.
+        for _ in 0..<6 where reset.frame.maxY > app.tabBars.firstMatch.frame.minY - 40 { app.swipeUp() }
+        pause(app)
+        attachScreen(app, "inputs-requests-approved")
+        for id in ["leave", "requests", "preferences", "holidays", "deadlines"] {
+            let navigation = app.buttons["inputs.tab.\(id)"]
+            XCTAssertTrue(navigation.exists, "the \(id) navigation action stays in the tree while scrolled")
+            XCTAssertFalse(navigation.label.isEmpty, "the \(id) navigation action retains its VoiceOver name while scrolled")
+        }
+        let tree = XCTAttachment(string: app.debugDescription)
+        tree.name = "inputs-approved-audit-tree"
+        tree.lifetime = .keepAlways
+        add(tree)
+        try auditScreen(app)
+        // Approved rows offer Reset, not Decline. Return to pending first,
+        // then exercise Decline and Reset through their real row actions.
+        tapVisible(reset, in: app)
+        let decline = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'inputs.requests.decline.'")).firstMatch
+        XCTAssertTrue(decline.waitForExistence(timeout: 10), "reset returns to pending")
+        tapVisible(decline, in: app)
+        XCTAssertTrue(reset.waitForExistence(timeout: 10), "the declined request can be reset")
+        tapVisible(reset, in: app)
+
+        // Preferences: add one of each shape through the kind picker.
+        goToTab(app, "preferences")
+        tapVisible(app.buttons["inputs.preferences.add"], in: app)
+        XCTAssertTrue(app.otherElements["inputs.preferences.form"].waitForExistence(timeout: 5))
+        choosePastDate(app, identifier: "inputs.preferences.form.date")
+        tapVisible(app.buttons["inputs.preferences.save"], in: app)
+        XCTAssertTrue(app.buttons["inputs.preferences.add"].waitForExistence(timeout: 5))
+        settle(app)
+        attachScreen(app, "inputs-preferences")
+        try auditScreen(app)
+
+        // Holidays: the Saudi buttons fill the year (idempotent), and an
+        // estimated Holiday edits by index.
+        goToTab(app, "holidays")
+        let saudi = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'inputs.holidays.saudi.'")).firstMatch
+        XCTAssertTrue(saudi.waitForExistence(timeout: 5), "the Saudi Preset button")
+        tapVisible(saudi, in: app)
+        // Saudi rows are stored Founding Day, National Day, then the
+        // estimated Eids. Edit the first Eid by its real stored index.
+        let edit = app.buttons["inputs.holidays.edit.2"]
+        XCTAssertTrue(edit.waitForExistence(timeout: 10), "the year's holidays")
+        tapVisible(edit, in: app)
+        XCTAssertTrue(app.otherElements["inputs.holidays.form"].waitForExistence(timeout: 5))
+        tapVisible(app.buttons["inputs.holidays.save"], in: app)
+        XCTAssertTrue(app.buttons["inputs.holidays.add"].waitForExistence(timeout: 5), "the edit saved")
+        settle(app)
+        attachScreen(app, "inputs-holidays")
+        try auditScreen(app)
+        try auditEstimatedHoliday(app, screenshot: "inputs-holidays-estimated")
+        let dates = app.staticTexts["inputs.holidays.dates.2"]
+        XCTAssertTrue(dates.waitForExistence(timeout: 5), "the complete Eid date range")
+        let dateRangeLabel = dates.label
+        let normalDateHeight = dates.frame.height
+        XCTAssertGreaterThan(normalDateHeight, 0)
+
+        // Deadlines: set both, clear both, save the cap 0.
+        goToTab(app, "deadlines")
+        // SwiftUI may flatten the card into the enclosing inputs.card
+        // accessibility container. Require the actual complete editor.
+        XCTAssertTrue(app.datePickers["inputs.deadline.requestDeadline"].waitForExistence(timeout: 5), "the request deadline editor")
+        XCTAssertTrue(app.datePickers["inputs.deadline.dueDate"].exists, "the due date editor")
+        XCTAssertTrue(app.textFields["inputs.deadlines.cap"].exists, "the request cap editor")
+        for field in ["requestDeadline", "dueDate"] {
+            choosePastDate(app, identifier: "inputs.deadline.\(field)")
+            let clear = app.buttons["inputs.deadline.\(field).clear"]
+            XCTAssertTrue(clear.isEnabled, "the selected deadline is stored")
+            tapVisible(clear, in: app)
+            let cleared = NSPredicate(format: "enabled == false")
+            XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: cleared, object: clear)], timeout: 5), .completed,
+                           "clearing removes the deadline")
+        }
+        let cap = app.textFields["inputs.deadlines.cap"]
+        XCTAssertTrue(cap.waitForExistence(timeout: 5))
+        tapVisible(cap, in: app)
+        cap.tap(withNumberOfTaps: 3, numberOfTouches: 1)
+        let previousCap = cap.value as? String ?? ""
+        let delete = app.keyboards.keys.matching(NSPredicate(format: "label ==[c] %@", "delete")).firstMatch
+        XCTAssertTrue(delete.waitForExistence(timeout: 5), "the real keyboard delete key")
+        for _ in previousCap { delete.tap() }
+        cap.typeText("0")
+        XCTAssertEqual(cap.value as? String, "0", "the field contains zero, not an appended digit")
+        app.buttons["setup.keyboard.done"].firstMatch.tap()
+        settle(app)
+        attachScreen(app, "inputs-deadlines")
+        try auditScreen(app)
+
+        // Reuse the persisted Saudi fixture, so the largest-size Holiday
+        // audit contains real Estimated rows, not the empty Generic sample.
+        app.terminate()
+        XCUIDevice.shared.appearance = .dark
+        defer { XCUIDevice.shared.appearance = .light }
+        let dark = XCUIApplication()
+        dark.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL", "-EvenrotaAppearance", "dark"]
+        dark.launch()
+        dark.tabBars.buttons["Monthly Inputs"].tap()
+        XCTAssertTrue(dark.staticTexts["inputs.monthTitle"].waitForExistence(timeout: 10))
+        goToTab(dark, "holidays")
+        try auditEstimatedHoliday(dark, screenshot: "inputs-holidays-estimated-dark-ax5")
+        let largeDates = dark.staticTexts["inputs.holidays.dates.2"]
+        XCTAssertTrue(largeDates.waitForExistence(timeout: 5), "the same saved range at AX5")
+        XCTAssertEqual(largeDates.label, dateRangeLabel, "both dates and the separator survive AX5")
+        XCTAssertEqual(dark.staticTexts.matching(identifier: "inputs.holidays.dates.2").count, 1,
+                       "one date range is exposed, with no alternate layout copy")
+        XCTAssertGreaterThan(largeDates.frame.height, normalDateHeight * 1.5,
+                             "the date range grows with Dynamic Type, rather than merely passing an audit")
+        XCTAssertLessThanOrEqual(largeDates.frame.width, dark.windows.firstMatch.frame.width - 64,
+                                "AX5 wraps inside the existing card gutters")
+        let visibleTop = dark.navigationBars.firstMatch.frame.maxY + 24
+        let visibleBottom = dark.tabBars.firstMatch.frame.minY - 40
+        XCTAssertLessThanOrEqual(largeDates.frame.height, visibleBottom - visibleTop,
+                                "the complete AX5 range fits the clear band on both phones")
+        print("INPUTS-DATE-PLACEMENT before \(largeDates.frame), band \(visibleTop)...\(visibleBottom)")
+        for _ in 0..<24 {
+            let frame = largeDates.frame
+            if frame.minY >= visibleTop && frame.maxY <= visibleBottom { break }
+            // Whole-screen swipes overshoot the SE's clear band. Drag from
+            // the list's side gutter, inside the band, never from sheet chrome.
+            // Re-measure after each slow, held drag and bound it by the
+            // remaining distance to centre the range, with no inertial fling.
+            // A step may cover most of the band: the range can start ~1900 pt
+            // below it at AX5 (planner, round 5: 12 × 96 pt fell short).
+            let middle = (visibleTop + visibleBottom) / 2
+            let remaining = middle - frame.midY
+            let distance = min(abs(remaining), (visibleBottom - visibleTop) * 0.8)
+            let direction: CGFloat = remaining > 0 ? 1 : -1
+            let start = dark.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(
+                dx: dark.windows.firstMatch.frame.minX + 24,
+                dy: direction > 0 ? visibleTop + 8 : visibleBottom - 8
+            ))
+            let end = start.withOffset(CGVector(dx: 0, dy: direction * distance))
+            start.press(forDuration: 0.1, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.2)
+            pause(dark)
+        }
+        XCTAssertGreaterThanOrEqual(largeDates.frame.minY, visibleTop, "the complete AX5 range is clear of navigation glass")
+        XCTAssertLessThanOrEqual(largeDates.frame.maxY, visibleBottom, "the complete AX5 range is clear of tab glass")
+        attachScreen(dark, "inputs-holidays-dates-dark-ax5")
+        print("INPUTS-DATE-SCALING normal \(normalDateHeight), AX5 \(largeDates.frame), label \(largeDates.label)")
+        try auditScreen(dark)
+    }
+
+    /// The late-add gate: after the Request Deadline, the passed message and
+    /// the confirmation tick that enables Save.
+    @MainActor func testLateAddPastTheRequestDeadline() throws {
+        let app = XCUIApplication()
+        app.launchArguments += ["-EvenrotaResetStore", "YES"]
+        app.launch()
+        openInputs(app)
+        goToTab(app, "deadlines")
+        choosePastDate(app, identifier: "inputs.deadline.requestDeadline")
+        goToTab(app, "requests")
+        tapVisible(app.buttons["inputs.requests.add"], in: app)
+        XCTAssertTrue(app.staticTexts["inputs.requests.form"].waitForExistence(timeout: 5) || app.otherElements["inputs.requests.form"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'has passed'")).firstMatch.waitForExistence(timeout: 5), "the passed message")
+        let save = app.buttons["inputs.requests.save"]
+        XCTAssertFalse(save.isEnabled, "Save is disabled until the tick")
+        let confirmation = app.switches["inputs.requests.form.late"]
+        XCTAssertTrue(confirmation.waitForExistence(timeout: 5), "the native late-add confirmation")
+        XCTAssertEqual(confirmation.value as? String, "0", "confirmation starts off")
+        // The identifier belongs to the whole labelled row. Its centre is
+        // not the switch on iOS 26/27; tap the native switch itself.
+        for _ in 0..<8 where !confirmation.isHittable { app.swipeUp() }
+        let toggle = confirmation.switches.firstMatch
+        XCTAssertTrue(toggle.waitForExistence(timeout: 5), "the switch inside the labelled row")
+        toggle.tap()
+        pause(app)
+        XCTAssertEqual(confirmation.value as? String, "1", "the actual confirmation switch is on")
+        XCTAssertTrue(save.isEnabled, "the tick enables Save")
+        tapVisible(save, in: app)
+        XCTAssertTrue(app.buttons["inputs.requests.add"].waitForExistence(timeout: 5), "the late request saved")
+    }
+
+    /// A check cancelled mid-flight: Approve tapped, the tab left before the
+    /// check returns, back again — nothing crashes and the row is consistent.
+    @MainActor func testApproveCheckCancelledByNavigation() throws {
+        let app = XCUIApplication()
+        app.launchArguments += ["-EvenrotaResetStore", "YES", "-EvenrotaInputsHoldApproval", "YES"]
+        app.launch()
+        openInputs(app)
+        goToTab(app, "requests")
+        tapVisible(app.buttons["inputs.requests.add"], in: app)
+        tapVisible(app.buttons["inputs.requests.save"], in: app)
+        let approve = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'inputs.requests.approve.'")).firstMatch
+        XCTAssertTrue(approve.waitForExistence(timeout: 5))
+        tapVisible(approve, in: app)
+        let checking = app.staticTexts["inputs.requests.checking"]
+        XCTAssertTrue(checking.waitForExistence(timeout: 5), "the real approval check is held in flight")
+        let decline = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'inputs.requests.decline.'")).firstMatch
+        XCTAssertFalse(decline.isEnabled, "the checked row is disabled until the check finishes or is cancelled")
+        goToTab(app, "leave")
+        goToTab(app, "requests")
+        // The walk ends on a consistent screen: the row is still there and
+        // its actions still work.
+        XCTAssertTrue(decline.waitForExistence(timeout: 10), "the cancelled check keeps the request pending")
+        XCTAssertTrue(decline.isEnabled, "navigation releases the checked row")
+        XCTAssertFalse(checking.exists, "no abandoned check remains")
+        tapVisible(decline, in: app)
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'inputs.requests.reset.'")).firstMatch.waitForExistence(timeout: 10),
+                      "a real action still saves after cancellation")
+        settle(app)
+        try auditScreen(app)
+    }
+
+    /// Dark mode at the largest accessibility text size, every tab audited.
+    @MainActor func testDarkModeAX5EveryTab() throws {
+        let app = XCUIApplication()
+        app.launchArguments += ["-EvenrotaResetStore", "YES", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL", "-EvenrotaAppearance", "dark"]
+        app.launch()
+        XCUIDevice.shared.appearance = .dark
+        defer { XCUIDevice.shared.appearance = .light }
+        openInputs(app)
+        for tab in ["leave", "requests", "preferences", "holidays", "deadlines"] {
+            goToTab(app, tab)
+            settle(app)
+            if tab == "leave" {
+                // Both custom subview controls keep one named, locatable
+                // accessibility node after the native tab menu closes.
+                for (id, label) in [("leaves", "Leaves"), ("balances", "Balances")] {
+                    let buttons = app.buttons.matching(identifier: "inputs.leave.sub.\(id)")
+                    XCTAssertEqual(buttons.count, 1, "one accessible \(label) control")
+                    let button = buttons.firstMatch
+                    XCTAssertEqual(button.label, label, "the complete subview name")
+                    let frame = button.frame
+                    XCTAssertTrue(frame.origin.x.isFinite && frame.origin.y.isFinite
+                                  && frame.width.isFinite && frame.height.isFinite
+                                  && !frame.isEmpty, "\(label) has a finite, nonempty accessibility frame: \(frame)")
+                }
+            }
+            attachScreen(app, "inputs-\(tab)-dark-ax5")
+            try auditScreen(app)
+        }
+    }
+
+    /// Right to left: the month arrows mirror.
+    @MainActor func testRightToLeftMirroring() throws {
+        let app = XCUIApplication()
+        app.launchArguments += ["-EvenrotaResetStore", "YES", "-AppleTextDirection", "YES", "-NSForceRightToLeftWritingDirection", "YES"]
+        app.launch()
+        openInputs(app)
+        let prev = app.buttons["inputs.month.prev"]
+        let next = app.buttons["inputs.month.next"]
+        XCTAssertTrue(prev.waitForExistence(timeout: 5) && next.exists, "the month arrows")
+        XCTAssertGreaterThan(prev.frame.midX, next.frame.midX, "previous sits trailing in RTL")
+        goToTab(app, "deadlines")
+        settle(app)
+        attachScreen(app, "inputs-rtl")
+        try auditScreen(app)
+    }
+}
+
+/// Taps only when the element is on screen, scrolling it into view first.
+@MainActor private func tapVisible(_ element: XCUIElement, in app: XCUIApplication) {
+    for _ in 0..<8 where !element.isHittable { app.swipeUp() }
+    XCTAssertTrue(element.waitForExistence(timeout: 5), "\(element) exists")
+    element.tap()
+}
