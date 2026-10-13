@@ -817,6 +817,13 @@ final class SetupUITests: XCTestCase {
         app.launch()
         openSetup(app)
         focusAndType(app.textFields["newDepartment.name"], "Test Empty", in: app)
+        // Follow the same Return-before-Create path as the shift-preset
+        // walk. A whole-app swipe with this keyboard up stays on the name
+        // field on SE rather than revealing the creation controls.
+        app.keyboards.buttons["Return"].tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 5), "name entry ends before creating the department")
+        pause(app)
+        attachScreen(app, "218b-checks-before-create")
         tapVisible(app.buttons["newDepartment.create"], in: app)
         XCTAssertTrue(app.staticTexts["setup.departmentName"].waitForExistence(timeout: 15))
         goToStep(app, "slots")

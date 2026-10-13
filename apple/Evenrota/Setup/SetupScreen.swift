@@ -4,6 +4,7 @@
 // row above it when the window is narrow); on iPhone they are a list that
 // pushes each step. The set-up checks sit below Back and Next on every step.
 import SwiftUI
+import UIKit
 
 enum SetupStep: Int, CaseIterable, Identifiable, Hashable {
     case department, people, residents, slots, rules, opening
@@ -343,6 +344,9 @@ struct NewDepartmentCard: View {
                 nameError = true
                 return
             }
+            // End name entry before starting the shared-core operation. On
+            // compact screens the keyboard covers the creation controls.
+            UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
             working = true
             let core = model.core
             let preset = presetId
