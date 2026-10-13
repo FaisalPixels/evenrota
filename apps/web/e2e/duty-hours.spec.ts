@@ -22,7 +22,7 @@ for (const timezoneId of ['Asia/Riyadh','America/New_York']) {
       await page.emulateMedia({reducedMotion:'reduce'});
       await seedSample(page);
       await page.goto('/setup?step=department&dir=rtl');
-      const fields = ['OR day hours','OPD morning hours','OPD afternoon hours','Academic Day hours'];
+      const fields = ['OR Day hours','OPD morning hours','OPD afternoon hours','Academic Day hours'];
       for (const [i,label] of fields.entries()) await page.getByLabel(label,{exact:true}).fill(['٨','۴٫۵','3.5','6'][i]!);
       await page.getByLabel('Academic Day hours',{exact:true}).blur();
       await waitForSaved(page);

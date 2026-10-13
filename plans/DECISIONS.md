@@ -854,3 +854,10 @@ Scripts, IDs, existing imports, derived values and non-schema state fields are u
 ### §81 additional F2 proof: migrated backup golden (round 3)
 
 The full `make-reference.mts --check` reached optimal reference stages but found `golden-migrated.json` stale. It holds **one** migrated state; recursive parsed comparison proves its exact difference set is **one root `schemaVersion` 4→5**, with no other difference. The existing generator logic was executed in an ignored copy with only import/root/output paths redirected; all nine generated candidates were checked. The other **eight** files are byte-identical, including every engine reference/input and `golden-backup.json`. Only the generated `golden-migrated.json` candidate was installed, so engine references were never rewritten. Proof: `apple/.build-out/218b-r3/reference-schema-only-proof.json`. This is the same schema step authorized by F2, not a frozen engine refresh.
+
+
+### §81 round-3 builder handoff
+
+F2 follow-up commits: `17c262c` (13 import + 76 inputs states) and `2fa96f1` (one migrated-backup state), all exact schemaVersion 4→5 changes only. Full host gates pass: typecheck, engine 357/357 in each TZ, web 1063/1063, browser 134 passed + 4 unchanged skips, all five make checks, all nine frozen variants at load ≤5.21 on attempt 1, exact lock-free Apple build EXIT 0 with no new warning category. Step-5 self-review corrected the exact OR Day label pin under C2 and the Apple session refusal's stale error on correction; added native assertions compile but remain unrun. Report round 3 records every gate, failed/interrupted attempt and per-file parsed proof.
+
+The ignored `218b-r1/queue.sh` is syntax-valid and **unstarted**; it includes the required InputsCoreTests/InputsParityTests plus all duty/setup/backup/reference classes, SE@26.0 before Pro Max@27.0, and completion markers. Native runtime and protected owner-file/privacy acceptance remain planner-local under the builder's explicit no-simulator/no-protected-read instruction. No push or merge.

@@ -195,7 +195,8 @@ private struct SessionHoursDraftField: View {
         .onAppear { if !seeded { draft = value; seeded = true } }
         .onChange(of: value) { old, next in if draft == old { draft = next } }
         .task(id: draft) {
-            guard seeded, draft != value else { return }
+            guard seeded else { return }
+            if draft == value { error = nil; return }
             let raw = draft
             do {
                 let problem = try await model.core.sessionHoursInputProblem(raw)
