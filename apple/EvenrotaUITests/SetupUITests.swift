@@ -79,32 +79,13 @@ final class SetupUITests: XCTestCase {
             goToStep(app, "opening")
             let field = app.textFields["setup.opening.total.s1.holiday"]
             XCTAssertTrue(field.waitForExistence(timeout: 10))
-            scrollClearForTap(field, in: app)
             let row = app.otherElements["setup.opening.total.s1"]
             let caption = row.staticTexts["Holiday Calls"].firstMatch
             XCTAssertTrue(caption.waitForExistence(timeout: 10), "the same S1 totals caption")
-            var top: CGFloat = 0
-            var bottom: CGFloat = 0
-            for _ in 0..<12 {
-                let window = app.windows.firstMatch.frame
-                let navs = app.navigationBars.allElementsBoundByIndex.map(\.frame)
-                let bars = app.tabBars.allElementsBoundByIndex.map(\.frame)
-                top = (navs.map(\.maxY).max() ?? window.minY) + 24 + 8
-                bottom = (bars.map(\.minY).min() ?? window.maxY - 25) - 40 - 8
-                let frame = caption.frame
-                if frame.minY >= top && frame.maxY <= bottom && caption.isHittable { break }
-                XCTAssertGreaterThan(bottom - top, frame.height, "the caption fits in normal content")
-                let correction = frame.midY - (top + bottom) / 2
-                let distance = min(abs(correction), (bottom - top) / 2)
-                let startY = correction > 0 ? bottom - 16 : top + 16
-                let endY = startY + (correction > 0 ? -distance : distance)
-                let origin = app.coordinate(withNormalizedOffset: .zero)
-                let start = origin.withOffset(CGVector(dx: window.width - 12, dy: startY - window.minY))
-                let end = origin.withOffset(CGVector(dx: window.width - 12, dy: endY - window.minY))
-                start.press(forDuration: 0.1, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.1)
-            }
-            pause(app)
-            let frame = caption.frame
+            let band = positionCaptionForAudit(caption, in: app)
+            let top = band.minY
+            let bottom = band.maxY
+            let frame = stableCaptionFrame(caption, in: app)
             XCTAssertTrue(app.windows.firstMatch.frame.contains(frame), "the entire caption is in-window")
             XCTAssertGreaterThanOrEqual(frame.minY, top, "below the navigation sampling band")
             XCTAssertLessThanOrEqual(frame.maxY, bottom, "above the tab sampling band")
@@ -116,6 +97,77 @@ final class SetupUITests: XCTestCase {
             try auditScreen(app)
             app.terminate()
         }
+    }
+
+    /// Probe actual frame stability, rather than assuming a fixed pause
+    /// stopped a scroll or a Dynamic Type relayout. An unstable frame fails.
+    @MainActor private func stableCaptionFrame(_ caption: XCUIElement, in app: XCUIApplication) -> CGRect {
+        var previous = caption.frame
+        var matches = 0
+        let deadline = Date().addingTimeInterval(3)
+        while Date() < deadline {
+            Thread.sleep(forTimeInterval: 0.1)
+            let current = caption.frame
+            if abs(current.minX - previous.minX) <= 0.5,
+               abs(current.minY - previous.minY) <= 0.5,
+               abs(current.width - previous.width) <= 0.5,
+               abs(current.height - previous.height) <= 0.5 {
+                matches += 1
+                if matches == 3 { return current }
+            } else {
+                matches = 0
+            }
+            previous = current
+        }
+        attachScreen(app, "holiday-calls-frame-unstable")
+        XCTFail("the caption frame must stop moving before placement or audit")
+        return previous
+    }
+
+    /// Page the measured distance to S1, then center its caption in content.
+    /// AX5 on SE starts more than 9,000 pt down: twelve half-page drags
+    /// cannot reach it. The page budget comes from that actual distance;
+    /// every drag must make progress, and all original bounds stay strict.
+    @MainActor private func positionCaptionForAudit(_ caption: XCUIElement, in app: XCUIApplication) -> CGRect {
+        func contentBand() -> CGRect {
+            let window = app.windows.firstMatch.frame
+            let navs = app.navigationBars.allElementsBoundByIndex.map(\.frame)
+            let bars = app.tabBars.allElementsBoundByIndex.map(\.frame)
+            let top = (navs.map(\.maxY).max() ?? window.minY) + 24 + 8
+            let bottom = (bars.map(\.minY).min() ?? window.maxY - 25) - 40 - 8
+            return CGRect(x: window.minX, y: top, width: window.width, height: bottom - top)
+        }
+        var band = contentBand()
+        var frame = stableCaptionFrame(caption, in: app)
+        XCTAssertGreaterThan(band.height, frame.height, "the caption fits in normal content")
+        let page = band.height - 32
+        guard page > 10, frame.minY.isFinite, frame.height.isFinite else {
+            XCTFail("finite caption and positive content band required")
+            return band
+        }
+        // The measured drag loses about 10 pt before scrolling begins.
+        let pages = Int(ceil(abs(frame.midY - band.midY) / (page - 10))) + 2
+        for _ in 0..<pages {
+            band = contentBand()
+            let correction = frame.midY - band.midY
+            if abs(correction) <= 16, frame.minY >= band.minY,
+               frame.maxY <= band.maxY, caption.isHittable { return band }
+            let distance = min(abs(correction) + 10, band.height - 32)
+            let startY = correction > 0 ? band.maxY - 16 : band.minY + 16
+            let endY = startY + (correction > 0 ? -distance : distance)
+            let window = app.windows.firstMatch.frame
+            let origin = app.coordinate(withNormalizedOffset: .zero)
+            let start = origin.withOffset(CGVector(dx: window.width - 12, dy: startY - window.minY))
+            let end = origin.withOffset(CGVector(dx: window.width - 12, dy: endY - window.minY))
+            print("HOLIDAY-POSITION S1: \(frame); band \(band); correction \(correction)")
+            start.press(forDuration: 0.1, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.1)
+            let next = stableCaptionFrame(caption, in: app)
+            XCTAssertLessThan(abs(next.midY - band.midY), abs(correction), "each caption drag approaches the content center")
+            frame = next
+        }
+        attachScreen(app, "holiday-calls-placement-failed")
+        XCTFail("the measured page budget must center the entire S1 caption")
+        return band
     }
 
     // MARK: Walking steps 1–3
