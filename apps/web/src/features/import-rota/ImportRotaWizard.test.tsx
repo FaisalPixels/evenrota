@@ -561,7 +561,8 @@ it('requires explicit single/list review, recomputes identities, and refuses tea
   sheet.addRows([['Date', 'Day', 'Junior Ward'], ['1-Apr-26', 'Wednesday', 'Test Alpha / Test Beta']]);
   const bytes = await workbook.xlsx.writeBuffer();
   chooseFiles([new File([bytes as ArrayBuffer], 'team.xlsx')]);
-  await screen.findByText('team.xlsx');
+  // The files stage names the file in its row and in the months table.
+  await screen.findAllByText('team.xlsx');
   fireEvent.click(dialogButton('Continue'));
   const mode = await screen.findByLabelText('Names in Junior Ward');
   expect(dialogButton('Continue').disabled).toBe(true);
@@ -583,4 +584,76 @@ it('requires explicit single/list review, recomputes identities, and refuses tea
   const record = useAppStore.getState().state.departments.find(r => r.department.id === useAppStore.getState().state.activeDepartmentId)!;
   expect(record.months['2026-04']!.draft).toHaveLength(2);
   expect(record.department.slots.find(s => s.name === 'Junior Ward')!.count).toEqual({ weekday: 2 });
+});
+
+/** A person × date codes grid: no Date/Day header, a Name column, ISO date columns (217b). */
+async function codesGridFile(name = 'codes.xlsx'): Promise<File> {
+  return workbookFile(name, {
+    APRIL: [
+      ['Name', '2026-04-01', '2026-04-02', '2026-04-03'],
+      ['Dr Test', 'D', '', 'OFF'],
+      ['Dr Other', 'N', 'SL', 'D'],
+    ],
+  });
+}
+
+describe('ImportRotaWizard codes mode (217b)', () => {
+  it('offers the codes mode, never infers it, and switching back shows the name-grid refusal', async () => {
+    await openWizard();
+    chooseFiles([await codesGridFile()]);
+    const mode = await screen.findByLabelText('Read codes.xlsx as');
+    expect((mode as HTMLSelectElement).value).toBe('codes');
+    expect(screen.getByText(/codes mode is offered/)).not.toBeNull();
+    fireEvent.change(mode, { target: { value: 'names' } });
+    expect((screen.getByLabelText('Read codes.xlsx as') as HTMLSelectElement).value).toBe('names');
+    // The name-grid refusal is shown in its own mode, with no months table.
+    expect(screen.queryByText(/2026-04: 2 people/)).toBeNull();
+    expect(dialogButton('Continue').disabled).toBe(true);
+  });
+
+  it('reviews every code, asks the blank convention, and gates Continue until all are decided', async () => {
+    await openWizard();
+    chooseFiles([await codesGridFile()]);
+    await screen.findByLabelText('Read codes.xlsx as');
+    fireEvent.click(dialogButton('Continue'));
+    expect(await screen.findByText('2026-04: 2 people, 4 codes')).not.toBeNull();
+    // Unknown tokens (including the blank) gate: nothing is guessed.
+    expect(screen.getByText(/still have no meaning/)).not.toBeNull();
+    expect(dialogButton('Continue').disabled).toBe(true);
+    // The blank convention is asked once, beside the token table.
+    fireEvent.change(screen.getByLabelText('An empty cell means'), { target: { value: 'off' } });
+    // An ambiguous token becomes a leave only through the question.
+    fireEvent.change(screen.getByLabelText('Meaning of "SL"'), { target: { value: 'leave-other' } });
+    fireEvent.change(screen.getByLabelText('Leave type for "SL"'), { target: { value: 'Study' } });
+    fireEvent.change(screen.getByLabelText('Meaning of "OFF"'), { target: { value: 'off' } });
+    // D and N create Slots carrying their codes, each needing a Grade.
+    fireEvent.change(screen.getByLabelText('Meaning of "D"'), { target: { value: 'new' } });
+    fireEvent.change(screen.getByLabelText('Meaning of "N"'), { target: { value: 'new' } });
+    fireEvent.change(screen.getByLabelText('Grade for D'), { target: { value: 'consultant' } });
+    fireEvent.change(screen.getByLabelText('Grade for N'), { target: { value: 'consultant' } });
+    // People need Grades too (F7): the gate holds until both have one.
+    expect(dialogButton('Continue').disabled).toBe(true);
+    fireEvent.change(screen.getByLabelText('Grade for Test'), { target: { value: 'consultant' } });
+    fireEvent.change(screen.getByLabelText('Grade for Other'), { target: { value: 'consultant' } });
+    expect(screen.queryByText(/still have no meaning/)).toBeNull();
+    expect(dialogButton('Continue').disabled).toBe(false);
+    fireEvent.click(dialogButton('Continue'));
+    // Codes-only import goes straight to the summary; apply is Step 2's writer.
+    expect(await screen.findByText('Start scheduling in')).not.toBeNull();
+    expect(screen.getByText(/applied once every code/)).not.toBeNull();
+    expect(dialogButton('Confirm import').disabled).toBe(true);
+  });
+
+  it('leaves the document byte-identical when Cancelled before Confirm', async () => {
+    await openWizard();
+    const before = JSON.stringify(useAppStore.getState().state);
+    chooseFiles([await codesGridFile()]);
+    await screen.findByLabelText('Read codes.xlsx as');
+    fireEvent.click(dialogButton('Continue'));
+    await screen.findByText('2026-04: 2 people, 4 codes');
+    fireEvent.change(screen.getByLabelText('An empty cell means'), { target: { value: 'off' } });
+    fireEvent.click(dialogButton('Back'));
+    fireEvent.click(dialogButton('Cancel'));
+    expect(JSON.stringify(useAppStore.getState().state)).toBe(before);
+  });
 });

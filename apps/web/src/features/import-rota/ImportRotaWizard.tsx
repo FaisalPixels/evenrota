@@ -582,7 +582,11 @@ export function ImportRotaWizard({ onClose }: { onClose(): void }) {
                     </thead>
                     <tbody>
                       {tokens.map(({ token, count }) => {
-                        const meaning = resolveCodeMeaning(token, file.conventions);
+                        // The stored choice, not the resolver: a leave whose
+                        // type is still being typed stays on its own select
+                        // value instead of snapping back to unknown.
+                        const meaning = file.conventions.tokens.find((entry) => codeTokenKey(entry.token) === codeTokenKey(token))?.meaning
+                          ?? resolveCodeMeaning(token, file.conventions);
                         const value = meaning.kind === 'unknown' ? 'unknown' : meaning.kind === 'off' ? 'off' : meaning.kind === 'leave' ? (meaning.type.trim() ? `leave:${meaning.type}` : 'leave-other') : 'slotId' in meaning ? `slot:${meaning.slotId}` : 'new';
                         return (
                           <Fragment key={token}>

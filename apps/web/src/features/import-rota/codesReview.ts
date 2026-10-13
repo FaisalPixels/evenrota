@@ -22,6 +22,7 @@ import {
 } from '../../import/rota/codes';
 import { slotNameKey } from '../../import/rota/apply';
 import { personKey } from '../../import/rota/identity';
+import { nameKey } from '../../import/names';
 import type { GradeHint } from '../../import/rota/parse';
 import { DEFAULT_HOURS, gradeForHint, nextMonth, type FileError } from './review';
 import type { DepartmentRecord } from '../../state/types';
@@ -323,13 +324,18 @@ export function proposedCodesCalls(
   people: CodesPersonChoice[],
 ): { date: ISODate; slotId: string; doctorId: string }[] {
   const parsed = parseCodesFile(file);
+  // The same identity the name-grid apply links by: cleanName strips the
+  // "Dr" prefix the parser already stripped from the grid's spelling.
   const doctorIdOf = (person: { name: string; gradeId?: string }): string => {
-    const doctor = record.department.doctors.find((doc) => doc.gradeId === person.gradeId && doc.name.trim().replace(/\s+/g, ' ').toLowerCase() === person.name.trim().replace(/\s+/g, ' ').toLowerCase());
+    const doctor = record.department.doctors.find((doc) => doc.gradeId === person.gradeId && nameKey(doc.name) === nameKey(person.name));
     return doctor?.id ?? `person:${personKey(person.name, 'unknown')}`;
   };
   const slotIdOf = (meaning: Extract<CodeMeaning, { kind: 'slot' }>): string => {
     if ('slotId' in meaning) return meaning.slotId;
-    const existing = record.department.slots.find((slot) => slotNameKey(slot.name) === slotNameKey(meaning.newSlot.name));
+    // A new Slot must not duplicate a code the department already holds
+    // (check.ts refuses it): the name match wins, then the code match.
+    const existing = record.department.slots.find((slot) => slotNameKey(slot.name) === slotNameKey(meaning.newSlot.name))
+      ?? record.department.slots.find((slot) => slot.code !== undefined && codeTokenKey(slot.code) === codeTokenKey(meaning.newSlot.code ?? meaning.newSlot.name));
     return existing?.id ?? `newslot:${codeTokenKey(meaning.newSlot.code ?? meaning.newSlot.name)}`;
   };
   const calls: { date: ISODate; slotId: string; doctorId: string }[] = [];

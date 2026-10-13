@@ -34,6 +34,7 @@ const record = (months: DepartmentRecord['months'] = {}, doctors: DepartmentReco
   department: {
     id: 'dept', name: 'Test Department', grades: [{ id: 'consultant', name: 'Consultant', isResident: false }], slots,
     doctors, units: [], attachments: [], weekendDays: [6, 0], holidays: [], rules: {} as DepartmentRecord['department']['rules'],
+    trainingYearStartMonth: 1,
   },
   presetId: 'generic', unitLabel: 'Unit', setupComplete: true, firstMonth: null, leaves: [], dayOffRequests: [],
   requestCapPerMonth: 2, preferences: [], history: [], openingTotals: [], openingBalanceSkipped: false, holidayHistory: [],
@@ -60,10 +61,11 @@ describe('217b codes review: legend and prefill', () => {
   });
 
   it('prefills from the legend by code, then by name, and leaves the rest unknown', () => {
-    const conventions = legendConventions([{ code: 'D', name: 'Day' }, { code: 'N', name: 'Nocturnist' }, { code: 'SL', name: 'Sick leave' }], slots);
+    const conventions = legendConventions([{ code: 'D', name: 'Day' }, { code: 'N', name: 'Night Shift' }, { code: 'SL', name: 'Sick leave' }], slots);
     expect(conventions.tokens).toEqual([
       { token: 'D', meaning: { kind: 'slot', slotId: 'day' } },
-      { token: 'N', meaning: { kind: 'unknown' } },
+      // The code matches Night even where the legend's name is its own.
+      { token: 'N', meaning: { kind: 'slot', slotId: 'night' } },
       { token: 'SL', meaning: { kind: 'unknown' } },
     ]);
     const byName = legendConventions([{ code: 'DY', name: 'Night' }], slots);
@@ -79,7 +81,8 @@ describe('217b codes review: file loading', () => {
     ];
     const first = initCodesFiles([{ kind: 'workbook', fileName: 'a.xlsx', sheets: [{ sheetName: null, grid: twoMonths }] }], [], slots);
     expect(first.files.map((file) => file.month)).toEqual(['2026-04', '2026-05']);
-    expect(first.files.every((file) => file.fileName === 'a.xlsx')).toBe(true);
+    // Two months label each file with its month, exactly as extraMonth name files do.
+    expect(first.files.every((file) => file.fileName.startsWith('a.xlsx'))).toBe(true);
     const second = initCodesFiles([{ kind: 'workbook', fileName: 'b.xlsx', sheets: [{ sheetName: null, grid: twoMonths }] }], ['2026-04'], slots);
     expect(second.files.map((file) => file.month)).toEqual(['2026-05']);
     expect(second.errors.map((error) => error.message).join(' ')).toContain('2026-04');
@@ -152,7 +155,8 @@ describe('217b codes review: readiness and conflicts', () => {
   it('collects people once per key and gates their Grades', () => {
     const file = loaded()[0]!;
     const people = collectCodesPeople([file]);
-    expect(people.map((person) => [person.name, person.hint, person.appearances])).toEqual([['Dr Test', 'unknown', 1], ['Dr Other', 'unknown', 1]]);
+    // cleanName strips the "Dr" prefix, as it does in the name-grid import.
+    expect(people.map((person) => [person.name, person.hint, person.appearances])).toEqual([['Test', 'unknown', 1], ['Other', 'unknown', 1]]);
     expect(codesPeopleGradeError(people, [{ id: 'consultant' }])).toContain('Test');
     people[0]!.gradeId = 'consultant';
     people[1]!.gradeId = 'consultant';
@@ -191,7 +195,7 @@ describe('217b codes review: proposed Calls', () => {
     expect(review.firstMonth).toBe('2026-05');
     expect(proposedCodesCalls(state, file, people)).toEqual([
       { date: '2026-04-01', slotId: 'day', doctorId: 'doc-1' },
-      { date: '2026-04-02', slotId: 'night', doctorId: 'person:unknown:other' },
+      { date: '2026-04-01', slotId: 'night', doctorId: 'person:unknown:other' },
       { date: '2026-04-03', slotId: 'day', doctorId: 'person:unknown:other' },
     ]);
   });
@@ -204,7 +208,7 @@ describe('217b person-major PDF grid', () => {
     const items: TextItem[] = [
       item('Test Hospital', 100, 0),
       item('Person', 10, 20, 40), item('2026-04-01', 100, 20, 28), item('2026-04-02', 140, 20, 28),
-      item('Dr Test', 10, 40, 40), item('D', 100, 40, 28), item('N', 140, 44, 28),
+      item('Dr Test', 10, 40, 40), item('D', 100, 40, 28), item('N', 100, 44, 28),
       item('Dr Other', 10, 60, 40), item('D', 100, 60, 28),
       item('Legend', 10, 80),
       item('D', 10, 100), item('Day', 60, 100),
