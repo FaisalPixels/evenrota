@@ -31,16 +31,9 @@ actor ScanRecognizer {
     /// accuracy-first request (there is no fast/accurate option on this API).
     func recognize(_ data: Data) async throws -> ScanRecognition {
         try Task.checkCancellation()
-        guard let source = CGImageSourceCreateWithData(data as CFData, nil),
-              let image = CGImageSourceCreateImageAtIndex(source, 0, nil) else {
-            throw Failure.unreadableImage
-        }
-        let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any]
-        let rawOrientation = (properties?[kCGImagePropertyOrientation] as? UInt32) ?? 1
-        let orientation = CGImagePropertyOrientation(rawValue: rawOrientation) ?? .up
-        let swapsAxes = [5, 6, 7, 8].contains(rawOrientation)
-        let width = Double(swapsAxes ? image.height : image.width)
-        let height = Double(swapsAxes ? image.width : image.height)
+        let image = try Self.downscaledImage(data)
+        let width = Double(image.width)
+        let height = Double(image.height)
 
         var request = RecognizeDocumentsRequest()
         request.textRecognitionOptions.minimumTextHeightFraction = 0
@@ -48,12 +41,39 @@ actor ScanRecognizer {
         request.textRecognitionOptions.useLanguageCorrection = true
         request.barcodeDetectionOptions.enabled = false
         let languages = request.supportedRecognitionLanguages.map(\.minimalIdentifier)
-        let observations = try await request.perform(on: image, orientation: orientation)
+        let observations = try await request.perform(on: image, orientation: .up)
         try Task.checkCancellation()
         let (items, counts) = Self.textItems(observations, width: width, height: height)
         guard !items.isEmpty else { throw Failure.noLineBoxes }
         return ScanRecognition(page: ScanPdfPage(items: items, width: width, height: height), languages: languages,
                                boxCounts: counts)
+    }
+
+    /// V2: ImageIO decodes a bounded, orientation-normalized thumbnail in
+    /// memory. Never upscale, and never retain the original in sheet state.
+    nonisolated static func downscaledImage(_ data: Data) throws -> CGImage {
+        guard let source = CGImageSourceCreateWithData(data as CFData, [kCGImageSourceShouldCache: false] as CFDictionary),
+              let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
+              let width = properties[kCGImagePropertyPixelWidth] as? Int,
+              let height = properties[kCGImagePropertyPixelHeight] as? Int,
+              width > 0, height > 0,
+              let image = CGImageSourceCreateThumbnailAtIndex(source, 0, [
+                kCGImageSourceCreateThumbnailFromImageAlways: true,
+                kCGImageSourceCreateThumbnailWithTransform: true,
+                kCGImageSourceThumbnailMaxPixelSize: min(2048, max(width, height)),
+                kCGImageSourceShouldCacheImmediately: true,
+              ] as CFDictionary) else { throw Failure.unreadableImage }
+        return image
+    }
+
+    nonisolated static func png(_ image: CGImage) throws -> Data {
+        let bytes = NSMutableData()
+        guard let target = CGImageDestinationCreateWithData(bytes, "public.png" as CFString, 1, nil) else {
+            throw Failure.unreadableImage
+        }
+        CGImageDestinationAddImage(target, image, nil)
+        guard CGImageDestinationFinalize(target) else { throw Failure.unreadableImage }
+        return bytes as Data
     }
 
     /// A document line can span several table cells. Ask Vision for each

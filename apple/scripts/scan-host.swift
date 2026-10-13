@@ -13,9 +13,12 @@ import Vision
         CGImageDestinationAddImage(target, image, nil)
         guard CGImageDestinationFinalize(target) else { throw CocoaError(.fileWriteUnknown) }
         let started = ContinuousClock.now
-        let result = try await ScanRecognizer().recognize(bytes as Data)
+        let input = CommandLine.arguments.count > 2
+            ? try Data(contentsOf: URL(fileURLWithPath: CommandLine.arguments[2])) : bytes as Data
+        let bounded = try ScanRecognizer.downscaledImage(input)
+        let result = try await ScanRecognizer().recognize(input)
         try JSONEncoder().encode([result.page]).write(to: URL(fileURLWithPath: CommandLine.arguments[1]))
-        print("host Vision: \(image.width)x\(image.height), \(result.boxCounts), elapsed \(started.duration(to: .now))")
+        print("host Vision: normalized \(bounded.width)x\(bounded.height), \(result.boxCounts), elapsed \(started.duration(to: .now))")
         print("supportedRecognitionLanguages: \(result.languages)")
     }
 }

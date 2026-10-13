@@ -7,6 +7,8 @@
 // the whole import in one store update (spec §2).
 import SwiftUI
 import UniformTypeIdentifiers
+import PhotosUI
+import VisionKit
 
 struct ImportRotaSheet: View {
     let departmentId: String
@@ -18,6 +20,11 @@ struct ImportRotaSheet: View {
     @State private var reviewing = false
     @State private var working = false
     @State private var picking = false
+    @State private var photos: [PhotosPickerItem] = []
+    @State private var camera = false
+    @State private var scannedPDFs: [String: URL] = [:]
+    @State private var sourceTask: Task<Void, Never>?
+    @State private var pageProgress: (current: Int, total: Int)?
     /// Bumped by every new source: a file read that finishes after the Scheduler
     /// moved on (another file) is dropped.
     @State private var sourceGeneration = 0
@@ -44,7 +51,15 @@ struct ImportRotaSheet: View {
         .fileImporter(isPresented: $picking, allowedContentTypes: Self.fileTypes) { result in
             if case .success(let url) = result { read([url]) }
         }
-        .interactiveDismissDisabled(working)
+        .sheet(isPresented: $camera) {
+            ScanCamera(captured: { pages in
+                recognize(pages, label: String(localized: .importScanLabel(pages.count)))
+            }, failed: {
+                fileErrors.append(RotaFileError(fileName: "", message: String(localized: .importRotaFileError(String(localized: .importScanCamera)))))
+            })
+        }
+        .onChange(of: photos) { _, selected in if !selected.isEmpty { readPhotos(selected) } }
+        .onDisappear { cancelSource() }
     }
 
     /// One file per pick (the system's picker confirms a single choice on
@@ -72,6 +87,43 @@ struct ImportRotaSheet: View {
             }
             .buttonStyle(SetupButtonStyle())
             .accessibilityIdentifier("import.file")
+            .disabled(working)
+            PhotosPicker(selection: $photos, selectionBehavior: .ordered, matching: .images) {
+                Label { Text(.importScanPhotos) } icon: { Image(systemName: "photo.on.rectangle") }
+            }
+            .buttonStyle(SetupButtonStyle())
+            .accessibilityIdentifier("import.photos")
+            .disabled(working)
+            if VNDocumentCameraViewController.isSupported {
+                Button { camera = true } label: {
+                    Label { Text(.importScanCamera) } icon: { Image(systemName: "viewfinder") }
+                }
+                .buttonStyle(SetupButtonStyle())
+                .accessibilityIdentifier("import.camera")
+                .disabled(working)
+            }
+            if working {
+                if let progress = pageProgress {
+                    ProgressView(value: Double(progress.current), total: Double(progress.total)) {
+                        Text(.importScanProgress(progress.current, progress.total))
+                    }
+                    .accessibilityIdentifier("import.scanProgress")
+                } else {
+                    ProgressView { Text(.importScanReading) }
+                        .accessibilityIdentifier("import.scanProgress")
+                }
+                Button { cancelSource() } label: { Text(.importScanStop) }
+                    .buttonStyle(SetupButtonStyle())
+                    .accessibilityIdentifier("import.stopReading")
+            }
+            ForEach(scannedPDFs.keys.sorted(), id: \.self) { name in
+                Button {
+                    if let url = scannedPDFs[name] { readScannedPDF(url) }
+                } label: { Text(.importScanPDF(name)) }
+                .buttonStyle(SetupButtonStyle())
+                .accessibilityIdentifier("import.scanPDF.\(name)")
+                .disabled(working)
+            }
             if !files.isEmpty {
                 ForEach(files, id: \.fileName) { file in
                     VStack(alignment: .leading) {
@@ -96,7 +148,7 @@ struct ImportRotaSheet: View {
             errorCard
         }
         HStack {
-            Button { dismiss() } label: { Text(.importRotaCancel) }
+            Button { cancelSource(); dismiss() } label: { Text(.importRotaCancel) }
                 .buttonStyle(SetupButtonStyle())
                 .accessibilityIdentifier("import.cancel")
             Spacer()
@@ -117,10 +169,8 @@ struct ImportRotaSheet: View {
         guard let dept = model.snapshot(of: state), dept.id == departmentId else { return }
         let grades = dept.grades.map { (name: $0.name, isResident: $0.isResident) }
         let core = ImportCore(core: model.core)
-        sourceGeneration += 1
-        let generation = sourceGeneration
-        working = true
-        Task {
+        let generation = beginSource()
+        sourceTask = Task {
             defer { if generation == sourceGeneration { working = false } }
             var sources: [JSONInput] = []
             var errors: [RotaFileError] = []
@@ -144,9 +194,12 @@ struct ImportRotaSheet: View {
                         let rotas = try await core.readRotaPdf(name: name, bytes: bytes, grades: grades)
                         sources.append(.object([("kind", .string("pdf")), ("fileName", .string(name)), ("rotas", .raw(rotas))]))
                     } catch let error as EngineError {
-                        // A textless PDF is refused with the core's message —
-                        // the web's own scan refusal (plan 208 owns scans).
+                        // Preserve the web refusal and offer the native scan
+                        // route only for that exact textless-PDF error.
                         guard generation == sourceGeneration else { return }
+                        if case .engine(let message) = error, message == String(localized: .importScanRefusal) {
+                            scannedPDFs[name] = url
+                        }
                         errors.append(RotaFileError(fileName: name, message: Self.readError(name: name, error: error)))
                     } catch {
                         guard generation == sourceGeneration else { return }
@@ -192,6 +245,104 @@ struct ImportRotaSheet: View {
                 fileErrors.append(contentsOf: combined)
             }
         }
+    }
+
+    private func beginSource() -> Int {
+        cancelSource()
+        working = true
+        return sourceGeneration
+    }
+
+    private func cancelSource() {
+        sourceGeneration += 1
+        sourceTask?.cancel()
+        sourceTask = nil
+        pageProgress = nil
+        working = false
+        photos = []
+    }
+
+    private func readPhotos(_ selected: [PhotosPickerItem]) {
+        let generation = beginSource()
+        sourceTask = Task {
+            defer { if generation == sourceGeneration { working = false; pageProgress = nil } }
+            for (index, item) in selected.enumerated() {
+                let label = String(localized: .importScanPhotoLabel(String(format: "IMG_%04d", index + 1)))
+                do {
+                    guard let bytes = try await item.loadTransferable(type: Data.self) else { throw ScanRecognizer.Failure.unreadableImage }
+                    let page = try await ScanSource().photo(bytes)
+                    try Task.checkCancellation()
+                    guard generation == sourceGeneration else { return }
+                    try await parseScan([page], label: label, generation: generation)
+                } catch is CancellationError { return }
+                catch {
+                    guard generation == sourceGeneration else { return }
+                    fileErrors.append(RotaFileError(fileName: label, message: String(localized: .importRotaFileError(label))))
+                }
+            }
+        }
+    }
+
+    private func recognize(_ pages: [ScanPage], label: String) {
+        let generation = beginSource()
+        sourceTask = Task {
+            defer { if generation == sourceGeneration { working = false; pageProgress = nil } }
+            do { try await parseScan(pages, label: label, generation: generation) }
+            catch is CancellationError { return }
+            catch {
+                guard generation == sourceGeneration else { return }
+                fileErrors.append(RotaFileError(fileName: label, message: String(localized: .importRotaFileError(label))))
+            }
+        }
+    }
+
+    private func readScannedPDF(_ url: URL) {
+        let label = String(localized: .importScanPDFLabel(url.lastPathComponent))
+        let generation = beginSource()
+        sourceTask = Task {
+            defer { if generation == sourceGeneration { working = false; pageProgress = nil } }
+            let scoped = url.startAccessingSecurityScopedResource()
+            defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+            do {
+                let bytes = try await Task.detached(priority: .userInitiated) { try Data(contentsOf: url) }.value
+                let pages = try await ScanSource().pdf(bytes)
+                try Task.checkCancellation()
+                guard generation == sourceGeneration else { return }
+                try await parseScan(pages, label: label, generation: generation)
+                guard generation == sourceGeneration else { return }
+                scannedPDFs.removeValue(forKey: url.lastPathComponent)
+                fileErrors.removeAll { $0.fileName == url.lastPathComponent }
+            } catch is CancellationError { return }
+            catch {
+                guard generation == sourceGeneration else { return }
+                fileErrors.append(RotaFileError(fileName: label, message: String(localized: .importRotaFileError(label))))
+            }
+        }
+    }
+
+    /// One core call per source, all pages in capture order. Only boxes
+    /// cross the bridge, then 207 owns every review decision unchanged.
+    private func parseScan(_ pages: [ScanPage], label: String, generation: Int) async throws {
+        guard let state = model.session?.state, let dept = model.snapshot(of: state), dept.id == departmentId else { return }
+        let recognizer = ScanRecognizer()
+        var boxes: [ScanPdfPage] = []
+        for (index, page) in pages.enumerated() {
+            try Task.checkCancellation()
+            guard generation == sourceGeneration else { return }
+            pageProgress = (index + 1, pages.count)
+            boxes.append(try await recognizer.recognize(page.data).page)
+        }
+        try Task.checkCancellation()
+        guard generation == sourceGeneration else { return }
+        let core = ImportCore(core: model.core)
+        let rotas = try await core.readRotaBoxes(pages: boxes, grades: dept.grades.map { (name: $0.name, isResident: $0.isResident) })
+        guard generation == sourceGeneration else { return }
+        let decided = try await core.rotaFilesInit(sources: JSONInput.array([.object([
+            ("kind", .string("pdf")), ("fileName", .string(label)), ("rotas", .raw(rotas)),
+        ])]).data, department: try ImportCore.departmentJSON(of: state, dept: departmentId), existingMonths: files.compactMap(\.rota.month))
+        guard generation == sourceGeneration else { return }
+        files.append(contentsOf: decided.files)
+        fileErrors.append(contentsOf: decided.errors)
     }
 
     /// The per-file read error, in the web's words: the scan refusal when
