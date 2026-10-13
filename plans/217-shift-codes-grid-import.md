@@ -237,3 +237,7 @@ The planner (Opus) reviewed this draft against phase-2 `9ea8548`.
 8. **If 216b slips**, 217b can still run only if the planner explicitly renumbers the bump (4→5 becomes 3→5 with both migrations in one plan) — recorded as a decision, never done silently.
 
 **Design-law re-check for this draft:** the plan adds functional import/export/preferences controls using the existing accessible primitives (tables, selects, Field rows); no landing-page work, palette/type/mark change, icon tiles, pills, glow or decorative elements; all new strings through `t()`; RTL safety inherited from logical CSS and walked in gates; the legend is data, not a designed artifact; the builder performs the point-by-point rendered review in 217b.
+
+## Planner rulings, 217b round 4 (2026-10-13)
+
+- **B1 (gate d, bundle budget).** Round 4 measured the main chunk at 450.45 kB raw / 125.37 kB gzip against base `1b3e619` 418.25 / 117.28: **+8.09 kB gzip**, over §48's +5 kB STOP line. **Accepted** on the §45 precedent: the growth is the structural cost of four planned features that the main path needs (codes mode in the import wizard, staged apply with re-import diff, Slot-form code and month-wide preferences, and the codes layout in the three exports), and this plan forbids a new lazy import to evade the budget. No new chunk was added. The accepted figure becomes the baseline for the next plan's gate d; Step 5 (schema) must not add more than +1 kB gzip on top of it without a new STOP. Record this in your DECISIONS entry (§83).
