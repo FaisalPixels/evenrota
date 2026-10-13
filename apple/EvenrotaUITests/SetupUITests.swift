@@ -145,9 +145,16 @@ final class SetupUITests: XCTestCase {
         let visible = CGRect(x: window.minX, y: top + 12, width: window.width,
                              height: window.maxY - top - 36)
         for _ in 0..<12 {
+            // A drag that starts on a field focuses it, and its keyboard then
+            // covers the switch (216b round 13, SE): close it, and drag from
+            // the sheet's left margin, where no control sits.
+            if app.keyboards.firstMatch.exists, app.buttons["Done"].firstMatch.exists {
+                app.buttons["Done"].firstMatch.tap()
+                pause(app)
+            }
             if control.isHittable && visible.contains(control.frame) { break }
             // Short drags avoid moving a lower row straight behind the nav bar.
-            let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.55))
+            let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0.55)).withOffset(CGVector(dx: 12, dy: 0))
             let distance = min(180, visible.height / 3)
             let direction: CGFloat = control.frame.minY < visible.minY ? 1 : -1
             start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: direction * distance)))
