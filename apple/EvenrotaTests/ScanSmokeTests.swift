@@ -20,7 +20,7 @@ final class ScanSmokeTests: XCTestCase {
         add(attachment)
         TestResults.record("scan-diagnostic-version", [
             "version": ScanVisionDiagnostics.version,
-            "converterSourceSHA256": "ea9475bf8c2d317e2b2721e62ea15c1b8b8de8c16b120198dcaccdfe793d5156",
+            "converterSourceSHA256": "c19d35abbeb39c4b7a00c63daf7a6562638ec8204c102588af27917c1dc624e0",
             "pngSHA256": SHA256.hash(data: png).map { String(format: "%02x", $0) }.joined(),
             "os": ProcessInfo.processInfo.operatingSystemVersionString,
         ])

@@ -5,7 +5,7 @@ import Foundation
 import Vision
 
 nonisolated enum ScanVisionDiagnostics {
-    static let version = "208-round5-photo-scale-v1"
+    static let version = "208-round7-raw-original-v1"
 
     static func measure(_ observations: [DocumentObservation], width: Double, height: Double) -> [String: Any] {
         // Known drawn layout, expressed in page-top pixels. There are no drawn

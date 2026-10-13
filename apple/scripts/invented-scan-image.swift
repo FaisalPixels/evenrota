@@ -4,11 +4,12 @@ import CoreText
 import Foundation
 
 nonisolated enum InventedScanImage {
-    static func make() -> CGImage {
+    static func make(scale: CGFloat = 1) -> CGImage {
         let size = CGSize(width: 1800, height: 2050)
-        let context = CGContext(data: nil, width: 1800, height: 2050, bitsPerComponent: 8,
+        let context = CGContext(data: nil, width: Int(1800 * scale), height: Int(2050 * scale), bitsPerComponent: 8,
                                 bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(),
                                 bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)!
+        context.scaleBy(x: scale, y: scale)
         context.setFillColor(CGColor(gray: 1, alpha: 1))
         context.fill(CGRect(origin: .zero, size: size))
         func text(_ value: String, _ center: CGFloat, _ top: CGFloat, _ fontSize: CGFloat = 24) {

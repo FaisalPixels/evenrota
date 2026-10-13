@@ -50,6 +50,36 @@ final class ScanParityTests: XCTestCase {
         TestResults.record("scan-parity", ["cases": script.cases.count, "byteIdenticalRotas": script.cases.count])
     }
 
+    @MainActor func testArabicScanApplyUsesTheInjectedClockInBothTimeZones() async throws {
+        let script = try JSONDecoder().decode(ScanScript.self, from: Fixture.data("scan-script.json"))
+        let pages = try XCTUnwrap(script.cases.first(where: { $0.name == "two-month-arabic" })).pages
+        var appliedStates: [Data] = []
+        for zone in ["Asia/Riyadh", "America/New_York"] {
+            let setup = SetupCore(engine: { await SharedEngine.get() }, ids: SequenceIds())
+            setup.clock = SetupClock(instant: Date(timeIntervalSince1970: 1_779_269_400), timeZone: try XCTUnwrap(TimeZone(identifier: zone)))
+            let core = ImportCore(core: setup)
+            let state = try await setup.createDepartment(DocumentSession.emptyState, name: "Scan Arabic", presetId: "generic")
+            let dept = try XCTUnwrap(DepartmentSnapshot.active(in: state))
+            let department = try ImportCore.departmentJSON(of: state, dept: dept.id)
+            let rotas = try await core.readRotaBoxes(pages: pages, grades: [])
+            let decided = try await core.rotaFilesInit(sources: JSONInput.array([.object([
+                ("kind", .string("pdf")), ("fileName", .string("Arabic scan")), ("rotas", .raw(rotas)),
+            ])]).data, department: department, existingMonths: [])
+            XCTAssertEqual(decided.files.map(\.rota.month), ["2026-06", "2026-07"])
+            var review = try await core.reviewInit(files: decided.files, department: department, presetId: "generic")
+            XCTAssertEqual(review.people.map(\.name), ["ليلى"])
+            let grade = try XCTUnwrap(dept.grades.first(where: { !$0.isResident })?.id)
+            for i in review.people.indices { review.people[i].gradeId = grade }
+            for i in review.slotChoices.indices { review.slotChoices[i].gradeId = grade }
+            let plan = try await core.buildPlan(state, dept.id, review: review)
+            let applied = try await core.applyRotaImport(state, dept.id, plan: plan, warnings: [])
+            XCTAssertEqual(DepartmentSnapshot.active(in: applied.state)?.doctors.map(\.name), ["ليلى"])
+            XCTAssertEqual(ImportCoreTests.draftCounts(in: applied.state, dept: dept.id).sorted(), [8, 9])
+            appliedStates.append(applied.state)
+        }
+        XCTAssertEqual(appliedStates[0], appliedStates[1], "injected clock produces byte-identical scan imports in both time zones")
+    }
+
     @MainActor func testMarkerScanCreatesNoPeopleSlotsUnitsOrCallsBeforeOrAfterConfirm() async throws {
         let script = try JSONDecoder().decode(ScanScript.self, from: Fixture.data("scan-script.json"))
         let pages = try XCTUnwrap(script.cases.first(where: { $0.name == "markers" })).pages

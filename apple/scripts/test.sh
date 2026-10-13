@@ -78,7 +78,11 @@ echo "$devices" | while IFS= read -r spec; do
   echo "== $name, iOS $os ($udid)"
   python3 "$here/sim.py" boot "$udid"
   xcrun simctl ui "$udid" appearance light
-  TEST_RUNNER_EVENROTA_RESULTS_DIR="$run/json" TEST_RUNNER_EVENROTA_PROBE=$probe \
+  # Plan 208's opt-in invented image, provided by the isolated scan queue.
+  if [ -n "${EVENROTA_SCAN_MEDIA:-}" ]; then
+    xcrun simctl addmedia "$udid" "$EVENROTA_SCAN_MEDIA"
+  fi
+  TEST_RUNNER_EVENROTA_RESULTS_DIR="$run/json" TEST_RUNNER_EVENROTA_PROBE=$probe TEST_RUNNER_EVENROTA_SCAN_MEDIA="${EVENROTA_SCAN_MEDIA:-}" \
     xcodebuild test-without-building -project "$apple/Evenrota.xcodeproj" -scheme Evenrota \
     -destination "platform=iOS Simulator,id=$udid" -derivedDataPath "$dd" $only \
     -collect-test-diagnostics never -resultBundlePath "$run/$label.xcresult" > "$run/$label.log" 2>&1 || true

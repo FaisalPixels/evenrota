@@ -171,7 +171,7 @@ struct ImportRotaSheet: View {
         let core = ImportCore(core: model.core)
         let generation = beginSource()
         sourceTask = Task {
-            defer { if generation == sourceGeneration { working = false } }
+            defer { if generation == sourceGeneration { working = false; sourceTask = nil } }
             var sources: [JSONInput] = []
             var errors: [RotaFileError] = []
             for url in urls {
@@ -265,12 +265,11 @@ struct ImportRotaSheet: View {
     private func readPhotos(_ selected: [PhotosPickerItem]) {
         let generation = beginSource()
         sourceTask = Task {
-            defer { if generation == sourceGeneration { working = false; pageProgress = nil } }
+            defer { if generation == sourceGeneration { working = false; pageProgress = nil; sourceTask = nil } }
             for (index, item) in selected.enumerated() {
                 let label = String(localized: .importScanPhotoLabel(String(format: "IMG_%04d", index + 1)))
                 do {
-                    guard let bytes = try await item.loadTransferable(type: Data.self) else { throw ScanRecognizer.Failure.unreadableImage }
-                    let page = try await ScanSource().photo(bytes)
+                    let page = try await Self.photoPage(item)
                     try Task.checkCancellation()
                     guard generation == sourceGeneration else { return }
                     try await parseScan([page], label: label, generation: generation)
@@ -283,10 +282,16 @@ struct ImportRotaSheet: View {
         }
     }
 
+    /// Original picker bytes leave scope before recognition starts.
+    private static func photoPage(_ item: PhotosPickerItem) async throws -> ScanPage {
+        guard let bytes = try await item.loadTransferable(type: Data.self) else { throw ScanRecognizer.Failure.unreadableImage }
+        return try await ScanSource().photo(bytes)
+    }
+
     private func recognize(_ pages: [ScanPage], label: String) {
         let generation = beginSource()
         sourceTask = Task {
-            defer { if generation == sourceGeneration { working = false; pageProgress = nil } }
+            defer { if generation == sourceGeneration { working = false; pageProgress = nil; sourceTask = nil } }
             do { try await parseScan(pages, label: label, generation: generation) }
             catch is CancellationError { return }
             catch {
@@ -300,7 +305,7 @@ struct ImportRotaSheet: View {
         let label = String(localized: .importScanPDFLabel(url.lastPathComponent))
         let generation = beginSource()
         sourceTask = Task {
-            defer { if generation == sourceGeneration { working = false; pageProgress = nil } }
+            defer { if generation == sourceGeneration { working = false; pageProgress = nil; sourceTask = nil } }
             let scoped = url.startAccessingSecurityScopedResource()
             defer { if scoped { url.stopAccessingSecurityScopedResource() } }
             do {

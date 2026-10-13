@@ -36,7 +36,7 @@ actor ScanSource {
             // render itself, then send it through the same V2 normalizer.
             let bounds = page.bounds(for: .mediaBox)
             guard bounds.width > 0, bounds.height > 0 else { throw ScanRecognizer.Failure.unreadableImage }
-            let factor = min(1, 2048 / max(bounds.width, bounds.height))
+            let factor = 2048 / max(bounds.width, bounds.height)
             let image = page.thumbnail(of: CGSize(width: bounds.width * factor, height: bounds.height * factor), for: .mediaBox)
             guard let bytes = image.pngData() else { throw ScanRecognizer.Failure.unreadableImage }
             pages.append(try ScanPage(data: bytes))
