@@ -138,3 +138,5 @@ Supervised by the planner, one builder at a time. Each builder works on `plan/NN
 
 
 **Staffing dependency for Apple 207 and 209–214:** inherit 215b's schema-3 readers, raw reviewed list codec, count-aware approval and per-Call editor operations. `207-apple-rota-import.md` and `209-apple-monthly-inputs.md` carry exact text updates; `210-apple-rota-editor.md` is a future consumer contract only, with the real-iPhone gate still required. Publish (211), exports (212), fairness/Compare (213) and acceptance (214) must preserve every holder, individual Pins, transition-specific pending kinds and historical scalar Revision entries. Their missing screens are not implemented by 215b.
+
+216b builder checkpoint: `plan/216b-shift-duty-app`, BASE `09720ef`; assigned schema 4 (230a owns 5). Slot overrides, Emergency/Medicine starting Presets and Apple's eight rows are implemented; builder STOP (Riyadh Preset test timeout after the permitted isolated rerun); native runs unexecuted; evidence and exact continuation commands are in `reports/216b.md`. Planner verifies and merges.

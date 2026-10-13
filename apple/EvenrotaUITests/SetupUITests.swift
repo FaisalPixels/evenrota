@@ -27,6 +27,189 @@ final class SetupUITests: XCTestCase {
         }
     }
 
+    @MainActor func testShiftRulesRowsAndParametersAreLive() throws {
+        let app = XCUIApplication()
+        app.launchArguments += ["-EvenrotaResetStore", "YES"]
+        app.launch(); openSetup(app)
+        tapVisible(app.buttons["newDepartment.sample"], in: app)
+        XCTAssertTrue(app.staticTexts["setup.departmentName"].waitForExistence(timeout: 15))
+        goToStep(app, "rules"); settle(app)
+        let shiftRules = ["noQuickReturn", "postCallOff", "maxConsecutiveNights", "maxConsecutiveLongShifts", "maxConsecutiveDays", "rollingHours", "dayOffPer7", "maxShiftLength"]
+        // Two passes (DECISIONS §77): every row to Strict, then every row
+        // back to Off. Reopening the same menu seconds after choosing from
+        // it intermittently drops the second choice on the iPhone 17 Pro
+        // Max (iOS 27); each row still proves both values and its caption.
+        for id in shiftRules {
+            try chooseMenuOption(pickerId: "setup.rule.\(id).strength", option: "Strict", in: app)
+            assertRuleStrength(id, "Strict", in: app)
+            let row = app.descendants(matching: .any)["setup.rule.\(id)"].firstMatch
+            XCTAssertTrue(row.staticTexts["Broken only if the Slot would otherwise be empty."].waitForExistence(timeout: 10))
+        }
+        for id in shiftRules {
+            try chooseMenuOption(pickerId: "setup.rule.\(id).strength", option: "Off", in: app)
+            assertRuleStrength(id, "Off", in: app)
+        }
+        clearAndType(app.textFields["setup.rule.maxConsecutiveNights.max"], "3", in: app)
+        XCTAssertEqual(app.textFields["setup.rule.maxConsecutiveNights.max"].value as? String, "3")
+        try chooseMenuOption(pickerId: "setup.rule.dayOffPer7.mode", option: "Four free days in each 28", in: app)
+        // Arbitrarily small positive hours are valid; negative weights
+        // must never create a document the schema refuses to reopen.
+        clearAndType(app.textFields["setup.rule.noQuickReturn.hours"], "0.0000001", in: app)
+        clearAndType(app.textFields["setup.rule.noQuickReturn.weight"], "-1", in: app)
+        goToStep(app, "slots"); goToStep(app, "rules"); settle(app)
+        XCTAssertEqual(app.textFields["setup.rule.noQuickReturn.weight"].value as? String, "300")
+        XCTAssertEqual(Double(app.textFields["setup.rule.noQuickReturn.hours"].value as? String ?? ""), 0.0000001)
+        clearAndType(app.textFields["setup.rule.noQuickReturn.weight"], "0", in: app)
+        goToStep(app, "slots"); goToStep(app, "rules"); settle(app)
+        XCTAssertEqual(app.textFields["setup.rule.noQuickReturn.weight"].value as? String, "0")
+        attachScreen(app, "216b-shift-rule-rows")
+        try auditScreen(app)
+    }
+
+    @MainActor private func assertRuleStrength(_ id: String, _ strength: String, in app: XCUIApplication) {
+        let picker = app.buttons["setup.rule.\(id).strength"]
+        let expected = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label == %@", "Strength, \(strength)"), object: picker)
+        let changed = XCTWaiter.wait(for: [expected], timeout: 10) == .completed
+        let detail = XCTAttachment(string: app.descendants(matching: .any)["setup.rule.\(id)"].firstMatch.debugDescription)
+        detail.name = "216b-\(id)-after-\(strength)-hierarchy"
+        detail.lifetime = .keepAlways
+        add(detail)
+        attachScreen(app, "216b-\(id)-after-\(strength)")
+        XCTAssertTrue(changed, "\(id)'s own picker changes to \(strength)")
+    }
+
+    @MainActor func testStartingPresetsAndSlotOverridesAreLive() throws {
+        for (preset, nightId) in [
+            ("Emergency: three 8-hour shifts (editable starting point, not a compliance standard)", "er-night"),
+            ("Medicine: two 12-hour shifts (editable starting point, not a compliance standard)", "medicine-night"),
+        ] {
+            let app = XCUIApplication()
+            app.launchArguments += ["-EvenrotaResetStore", "YES"]
+            app.launch(); openSetup(app)
+            focusAndType(app.textFields["newDepartment.name"], "Shift department", in: app)
+            if app.keyboards.buttons["Return"].exists { app.keyboards.buttons["Return"].tap() }
+            try chooseMenuOption(pickerId: "newDepartment.preset", option: preset, in: app)
+            tapVisible(app.buttons["newDepartment.create"], in: app)
+            XCTAssertTrue(app.staticTexts["setup.departmentName"].waitForExistence(timeout: 15))
+            goToStep(app, "slots"); settle(app)
+            let edit = app.buttons["setup.slot.\(nightId).edit"]
+            tapVisible(edit, in: app)
+            XCTAssertTrue(app.otherElements["setup.slot.form"].waitForExistence(timeout: 10))
+            tapOverride("setup.slot.gapOverride", in: app)
+            tapSettled(app.buttons["setup.slot.save"], in: app)
+            XCTAssertTrue(app.staticTexts["Enter a positive whole number, or turn off the override to inherit."].waitForExistence(timeout: 10))
+            clearAndType(app.textFields["setup.slot.gap"], "٣", in: app)
+            revealAndDismiss(app, "setup.slot.save")
+            tapOverride("setup.slot.nightOverride", in: app)
+            clearAndType(app.textFields["setup.slot.nightCap"], "۲", in: app)
+            revealAndDismiss(app, "setup.slot.save")
+            assertLabelsClear(app, [
+                ("setup.slot.gap", "textField", "Call Gap for this Slot"),
+                ("setup.slot.nightCap", "textField", "Maximum consecutive nights in this Slot"),
+            ])
+            attachScreen(app, "216b-\(nightId)-overrides")
+            try auditScreen(app)
+            tapSettled(app.buttons["setup.slot.save"], in: app)
+            XCTAssertTrue(app.otherElements["setup.slot.form"].waitForNonExistence(timeout: 15))
+            try assertStoredSlot(nightId, phase: "overrides-saved", gap: 3, nightCap: 2)
+            // Reopen the stored department, then clear both overrides back to inheritance.
+            app.terminate(); app.launchArguments = []; app.launch(); openSetup(app)
+            XCTAssertTrue(app.staticTexts["setup.departmentName"].waitForExistence(timeout: 15))
+            goToStep(app, "slots"); settle(app)
+            tapVisible(app.buttons["setup.slot.\(nightId).edit"], in: app)
+            XCTAssertEqual(app.textFields["setup.slot.gap"].value as? String, "3")
+            XCTAssertEqual(app.textFields["setup.slot.nightCap"].value as? String, "2")
+            tapOverride("setup.slot.gapOverride", in: app)
+            tapOverride("setup.slot.nightOverride", in: app)
+            tapSettled(app.buttons["setup.slot.save"], in: app)
+            XCTAssertTrue(app.otherElements["setup.slot.form"].waitForNonExistence(timeout: 15))
+            try assertStoredSlot(nightId, phase: "overrides-cleared", gap: nil, nightCap: nil)
+            tapVisible(app.buttons["setup.slot.\(nightId).edit"], in: app)
+            XCTAssertFalse(app.textFields["setup.slot.gap"].exists)
+            XCTAssertFalse(app.textFields["setup.slot.nightCap"].exists)
+            attachScreen(app, "216b-\(nightId)-inherited")
+            tapVisible(app.buttons["setup.slot.cancel"], in: app)
+            app.terminate()
+        }
+    }
+
+    @MainActor private func tapOverride(_ identifier: String, in app: XCUIApplication) {
+        let row = app.switches[identifier].firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 10))
+        // SwiftUI exposes the labelled row and the smaller native switch.
+        // A hittable row can still place its coordinate tap beneath sheet chrome.
+        let nativeSwitch = row.descendants(matching: .switch).firstMatch
+        let control = nativeSwitch.exists ? nativeSwitch : row
+        let window = app.windows.firstMatch.frame
+        let top = app.navigationBars.allElementsBoundByIndex.map { $0.frame.maxY }.max() ?? window.minY
+        let visible = CGRect(x: window.minX, y: top + 12, width: window.width,
+                             height: window.maxY - top - 36)
+        for _ in 0..<12 {
+            // A drag that starts on a field focuses it, and its keyboard then
+            // covers the switch (216b round 13, SE): close it, and drag from
+            // the sheet's left margin, where no control sits.
+            if app.keyboards.firstMatch.exists, app.buttons["Done"].firstMatch.exists {
+                app.buttons["Done"].firstMatch.tap()
+                pause(app)
+            }
+            if control.isHittable && visible.contains(control.frame) { break }
+            // Short drags avoid moving a lower row straight behind the nav bar.
+            let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0.55)).withOffset(CGVector(dx: 12, dy: 0))
+            let distance = min(180, visible.height / 3)
+            let direction: CGFloat = control.frame.minY < visible.minY ? 1 : -1
+            start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: direction * distance)))
+        }
+        pause(app)
+        attachOverride(row, phase: "before-tap", in: app)
+        XCTAssertTrue(control.isHittable, "the native switch is hittable")
+        XCTAssertTrue(visible.contains(control.frame), "the switch is fully clear of sheet chrome: \(control.frame)")
+        let before = row.value as? String
+        XCTAssertTrue(before == "0" || before == "1", "the switch exposes a Boolean value")
+        let expected = before == "1" ? "0" : "1"
+        control.tap()
+        let changed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", expected), object: row)
+        let result = XCTWaiter.wait(for: [changed], timeout: 10)
+        attachOverride(row, phase: "after-tap", in: app)
+        XCTAssertEqual(result, .completed,
+                       "\(identifier) changes from \(before ?? "nil") to \(expected) after one switch tap")
+    }
+
+    @MainActor private func attachOverride(_ control: XCUIElement, phase: String, in app: XCUIApplication) {
+        let detail = XCTAttachment(string: control.debugDescription + "\nNavigation bars:\n" + app.navigationBars.debugDescription)
+        detail.name = "\(control.identifier)-\(phase)-hierarchy"
+        detail.lifetime = .keepAlways
+        add(detail)
+        attachScreen(app, "\(control.identifier)-\(phase)")
+    }
+
+    @MainActor private func assertStoredSlot(_ slotId: String, phase: String, gap: Int?, nightCap: Int?) throws {
+        // This walk resets the store and creates invented departments only.
+        // Read the actual saved document, retaining only the tested Slot.
+        let storeURL = try XCTUnwrap(try? AppStoreFile.url(), "the invented test document's app container must be found")
+        let data = try Data(contentsOf: storeURL)
+        let state = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        let departments = try XCTUnwrap(state["departments"] as? [[String: Any]])
+        let active = try XCTUnwrap(state["activeDepartmentId"] as? String)
+        let record = try XCTUnwrap(departments.first { ($0["department"] as? [String: Any])?["id"] as? String == active })
+        let department = try XCTUnwrap(record["department"] as? [String: Any])
+        let slots = try XCTUnwrap(department["slots"] as? [[String: Any]])
+        let slot = try XCTUnwrap(slots.first { $0["id"] as? String == slotId })
+        let detail = XCTAttachment(data: try JSONSerialization.data(withJSONObject: slot, options: [.prettyPrinted, .sortedKeys]), uniformTypeIdentifier: "public.json")
+        detail.name = "216b-\(slotId)-\(phase)-stored-slot"
+        detail.lifetime = .keepAlways
+        add(detail)
+        if let gap {
+            XCTAssertEqual(slot["callGapMinDays"] as? Int, gap, "the gap override is saved in the document")
+        } else {
+            XCTAssertNil(slot["callGapMinDays"], "clearing the gap removes its stored key")
+        }
+        if let nightCap {
+            XCTAssertEqual(slot["maxConsecutiveNights"] as? Int, nightCap, "the night cap is saved in the document")
+        } else {
+            XCTAssertNil(slot["maxConsecutiveNights"], "clearing the night cap removes its stored key")
+        }
+    }
+
     // MARK: Walking steps 1–3
 
     @MainActor func testCreateDepartmentAndWalkSteps123() throws {
@@ -342,18 +525,71 @@ final class SetupUITests: XCTestCase {
     @MainActor func chooseMenuOption(pickerId: String, option label: String, in app: XCUIApplication) throws {
         let picker = app.buttons[pickerId]
         XCTAssertTrue(picker.waitForExistence(timeout: 5), "the \(pickerId) picker")
-        var option = app.buttons[label].firstMatch
+        // Identifier subscripting also matches a picker's descendant value
+        // text. A taller phone can expose several background pickers with
+        // the same value while the menu is open. Match the menu action's
+        // exact label, excluding our identified picker controls.
+        let menuAction = NSPredicate(format: "label == %@ AND NOT (identifier BEGINSWITH 'setup.') AND NOT (identifier BEGINSWITH 'newDepartment.') AND NOT (identifier BEGINSWITH 'doctor.')", label)
+        raiseMenuPicker(picker, in: app)
+        var option = app.buttons.matching(menuAction).firstMatch
         for _ in 0..<2 {
             picker.tap()
             if option.waitForExistence(timeout: 5) { break }
             print("MENU-RETRY \(pickerId) for \(label): the menu did not open")
-            option = app.buttons[label].firstMatch
+            option = app.buttons.matching(menuAction).firstMatch
         }
         if !option.exists {
             print("MENU-TREE \(app.debugDescription.prefix(3000))")
         }
         XCTAssertTrue(option.exists, "the \(label) option")
+        waitForStableFrame(option)
+        let detail = XCTAttachment(string: option.debugDescription)
+        detail.name = "216b-\(pickerId)-menu-\(label)"
+        detail.lifetime = .keepAlways
+        add(detail)
         option.tap()
+    }
+
+    /// Waits until the element's frame stops moving (a menu animating open).
+    @MainActor func waitForStableFrame(_ element: XCUIElement) {
+        var last = element.frame
+        for _ in 0..<12 {
+            Thread.sleep(forTimeInterval: 0.15)
+            let now = element.frame
+            if now == last { return }
+            last = now
+        }
+    }
+
+    /// Low on a tall phone a menu opens upwards and its last action overlaps
+    /// the picker that opened it; a synthesized tap there does not select the
+    /// action (216b round 7, iPhone 17 Pro Max: Strict at y 617–659 selects,
+    /// Off at 701–743 over the picker at 731–753 does not; DECISIONS §77).
+    /// Lifting the picker into the upper part of the screen first makes the
+    /// menu open below it. Slow drags start in the list's left margin,
+    /// outside every card, so they only scroll; there is no swipe down from
+    /// the top (settle), which would undo the lift and can dismiss a sheet.
+    @MainActor func raiseMenuPicker(_ picker: XCUIElement, in app: XCUIApplication) {
+        let window = app.windows.firstMatch.frame
+        guard !window.isEmpty, picker.waitForExistence(timeout: 5) else { return }
+        let navBottom = app.navigationBars.allElementsBoundByIndex.map(\.frame.maxY).max() ?? window.minY
+        let top = max(navBottom, window.minY) + 24
+        let upper = window.minY + window.height * 0.45
+        let target = (top + upper) / 2
+        let origin = app.coordinate(withNormalizedOffset: .zero)
+        for _ in 0..<14 {
+            let mid = picker.frame.midY
+            if mid >= top && mid <= upper { return }
+            let step = window.height * 0.45
+            let delta = max(-step, min(step, mid - target))
+            // Content moves up for a positive delta: start low and drag up.
+            let y = delta > 0 ? window.minY + window.height * 0.8 : window.minY + window.height * 0.5
+            let start = origin.withOffset(CGVector(dx: window.minX + 12, dy: y))
+            start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -delta)),
+                        withVelocity: .slow, thenHoldForDuration: 0.1)
+            pause(app)
+        }
+        print("MENU-LIFT \(picker.identifier) left at y \(picker.frame.midY)")
     }
 
     // MARK: Walking steps 4–6 (plan 206b)
@@ -1000,10 +1236,26 @@ extension XCTestCase {
         XCTAssertTrue(element.waitForExistence(timeout: 10), "\(element) exists", file: file, line: line)
         for _ in 0..<12 {
             let bar = app.tabBars.firstMatch
-            let covered = bar.exists && bar.frame.intersects(element.frame)
+            // A field scrolled up under the navigation bar or into the
+            // status bar still reports hittable, but a tap there never
+            // focuses it (DECISIONS §77, round 11). Controls inside a bar
+            // are fine.
+            let navs = app.navigationBars.allElementsBoundByIndex.map(\.frame)
+                .filter { !$0.isEmpty && !$0.contains(element.frame) }
+            let topNav = navs.map(\.minY).min() ?? 0
+            let underNav = navs.contains { $0.intersects(element.frame) } || element.frame.minY < topNav
+            let covered = (bar.exists && bar.frame.intersects(element.frame)) || underNav
             if element.isHittable && !covered { break }
             let window = app.windows.firstMatch.frame
             if element.frame.minY < window.midY / 2 { app.swipeDown() } else { app.swipeUp() }
+            // A swipe keeps gliding after the finger lifts; checking, tapping
+            // or auditing mid-glide reads stale frames (§77, round 12).
+            var last = element.frame
+            for _ in 0..<12 {
+                Thread.sleep(forTimeInterval: 0.15)
+                if element.frame == last { break }
+                last = element.frame
+            }
         }
         element.tap()
     }

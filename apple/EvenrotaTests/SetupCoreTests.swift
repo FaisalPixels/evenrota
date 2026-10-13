@@ -13,6 +13,29 @@ final class SetupCoreTests: XCTestCase {
         SetupCore(engine: { await SharedEngine.get() }, ids: ids)
     }
 
+    @MainActor func testFiniteRuleNumbersOutsideIntRangeRoundTripWithoutTrapping() throws {
+        // The schema permits finite positive hours/weights beyond Swift Int.
+        // Converting those with Int(value) used to trap before core validation.
+        for value in [0.0, 300, -1, 1.5, 0.0000001, 1e100, Double(Int.max)] {
+            XCTAssertEqual(Double(SetupNumber.text(value)), value)
+            let decoded = try JSONSerialization.jsonObject(with: SetupNumber.json(value).data, options: [.fragmentsAllowed])
+            XCTAssertEqual((decoded as? NSNumber)?.doubleValue, value)
+        }
+        XCTAssertEqual(SetupNumber.text(300), "300")
+        XCTAssertEqual(SetupNumber.json(300), .int(300))
+    }
+
+    @MainActor func testRuleNumberInputPreservesSignsAndInvalidCharacters() {
+        for raw in ["-1", "-١", "-۱"] {
+            XCTAssertEqual(NumberText.number(raw), "-1")
+            XCTAssertEqual(Double(NumberText.number(raw)), -1)
+        }
+        XCTAssertEqual(Double(NumberText.number("٠.۰۰۰۰۰۰۱")), 0.0000001)
+        for raw in ["1x", "١..۲", "--1"] {
+            XCTAssertNil(Double(NumberText.number(raw)), "malformed input is not made valid by stripping characters")
+        }
+    }
+
     /// The smoke test: ExcelJS reads an .xlsx inside the core's worker; papaparse reads CSV and pasted text.
     @MainActor func testExcelCSVAndPastedTextAreReadInsideTheCore() async throws {
         let core = core()
@@ -105,11 +128,11 @@ final class SetupCoreTests: XCTestCase {
         let midnight = try await core.createsPostCallDay(start: "00:00", hours: 24)
         XCTAssertFalse(midnight)
 
-        // Seventeen configurable rules: every RULES entry that is not
+        // Twenty-eight configurable rules: every RULES entry that is not
         // structural; fairness and maxContinuousHours keep their words in
         // the String Catalog.
         let catalogue = try await core.rulesCatalog()
-        XCTAssertEqual(catalogue.count, 17)
+        XCTAssertEqual(catalogue.count, 28)
         XCTAssertTrue(catalogue.allSatisfy { !$0.structural })
         XCTAssertTrue(catalogue.map(\.id).contains("orDay"))
         XCTAssertFalse(catalogue.map(\.id).contains("fairness"))

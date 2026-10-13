@@ -14,6 +14,60 @@ private enum ParityScriptError: Error { case message(String) }
 
 final class SetupParityTests: XCTestCase {
 
+    @MainActor func testEveryConfigurableRuleHasAnAppleRow() async throws {
+        let core = SetupCore(engine: { await SharedEngine.get() })
+        let expected = Set(try await core.rulesCatalog().filter { !$0.structural }.map(\.id))
+        let rows = RulesStepView.groups.flatMap { $0.rows }
+        XCTAssertTrue(expected.isSubset(of: Set(rows)), "Missing Apple rows: \(expected.subtracting(Set(rows)))")
+        XCTAssertEqual(rows.filter { expected.contains($0) }.count, expected.count)
+    }
+
+    @MainActor func testShiftPresetAndOverridesUseSharedCoreAndPreserveOnReedit() async throws {
+        let ids = SequenceIds(prefix: "shift-")
+        let core = SetupCore(engine: { await SharedEngine.get() }, ids: ids)
+        for preset in ["emergency-3x8h", "medicine-2x12h"] {
+            var state = try await core.createDepartment(DocumentSession.emptyState, name: "Shift department", presetId: preset)
+            let dept = try XCTUnwrap(DepartmentSnapshot.active(in: state))
+            XCTAssertEqual(dept.slots.count, preset == "emergency-3x8h" ? 3 : 2)
+            XCTAssertTrue(dept.slots.allSatisfy { $0.weekdayHours.hours == (preset == "emergency-3x8h" ? 8 : 12) })
+            let slot = try XCTUnwrap(dept.slots.last)
+            var form = SlotFormFields()
+            form.name = "ليل ٣ ۴"; form.gradeIds = slot.gradeIds
+            form.weekdayHours = .init(start: slot.weekdayHours.start, hours: SetupNumber.text(slot.weekdayHours.hours))
+            form.runsOn = [0,1,2,3,4,5,6]; form.restDaysBefore = "0"; form.restDaysAfter = "2"
+            form.callGapOverride = true; form.callGapMinDays = "٣"
+            form.nightCapOverride = true; form.maxConsecutiveNights = "۲"
+            form.inheritedCallGap = 1; form.inheritedNightCap = 4
+            switch try await core.saveSlot(state, dept.id, slotId: slot.id, form: form) {
+            case .success(let next): state = next
+            case .failure(let error): XCTFail("\(error)"); return
+            }
+            let edited = try XCTUnwrap(DepartmentSnapshot.active(in: state)?.slots.last)
+            XCTAssertEqual(edited.callGapMinDays, 3); XCTAssertEqual(edited.maxConsecutiveNights, 2)
+            let original = state
+            form.name = edited.name
+            switch try await core.saveSlot(state, dept.id, slotId: slot.id, form: form) {
+            case .success(let next): XCTAssertEqual(next, original)
+            case .failure(let error): XCTFail("\(error)")
+            }
+            let used = ids.used
+            form.name = "New Night"; form.callGapMinDays = ""
+            switch try await core.saveSlot(state, dept.id, slotId: nil, form: form) {
+            case .success: XCTFail("Blank enabled override must refuse")
+            case .failure(let error): XCTAssertEqual(error, .rulesOverride)
+            }
+            XCTAssertEqual(ids.used, used)
+            form.name = edited.name
+            form.callGapOverride = false; form.nightCapOverride = false
+            switch try await core.saveSlot(state, dept.id, slotId: slot.id, form: form) {
+            case .success(let next):
+                let cleared = try XCTUnwrap(DepartmentSnapshot.active(in: next)?.slots.last)
+                XCTAssertNil(cleared.callGapMinDays); XCTAssertNil(cleared.maxConsecutiveNights)
+            case .failure(let error): XCTFail("\(error)")
+            }
+        }
+    }
+
     @MainActor func testTheSetupScriptIsByteIdenticalToTheWebsOperations() async throws {
         let script = try XCTUnwrap(JSONSerialization.jsonObject(with: try Fixture.data("setup-script.json")) as? [String: Any])
         let goldens = try XCTUnwrap(JSONSerialization.jsonObject(with: try Fixture.data("setup-goldens.json")) as? [String: Any])
@@ -302,6 +356,12 @@ final class SetupParityTests: XCTestCase {
         f.restDaysAfter = form["restDaysAfter"] as? String ?? ""
         f.releasedFromDayWork = form["releasedFromDayWork"] as? Bool ?? true
         f.countsAsCall = form["countsAsCall"] as? Bool ?? true
+        f.callGapOverride = form["callGapOverride"] as? Bool
+        f.callGapMinDays = form["callGapMinDays"] as? String
+        f.nightCapOverride = form["nightCapOverride"] as? Bool
+        f.maxConsecutiveNights = form["maxConsecutiveNights"] as? String
+        f.inheritedCallGap = form["inheritedCallGap"] as? Double
+        f.inheritedNightCap = form["inheritedNightCap"] as? Double
         f.weekdayCount = form["weekdayCount"] as? String
         f.weekendCountDifferent = form["weekendCountDifferent"] as? Bool
         f.weekendCount = form["weekendCount"] as? String

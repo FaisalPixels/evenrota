@@ -98,6 +98,10 @@ export const en = {
   'header.goToSettings': 'Go to Settings',
 
   'preset.saudiScfhs': 'Saudi Arabia (SCFHS)',
+  'preset.emergency': 'Emergency: three 8-hour shifts',
+  'preset.medicine': 'Medicine: two 12-hour shifts',
+  'preset.emergencyStarting': 'Emergency: three 8-hour shifts (editable starting point, not a compliance standard)',
+  'preset.medicineStarting': 'Medicine: two 12-hour shifts (editable starting point, not a compliance standard)',
   'preset.generic': 'Generic',
 
   'home.trySample': 'Try a sample department',
@@ -435,6 +439,16 @@ export const en = {
   'setup.slots.remove.title': 'Remove {name}?',
   'setup.slots.remove.prompt': 'Removing this Slot also removes it from every doctor\'s Exceptions ("Slots never filled").',
 
+  'setup.slot.overrides': 'Rest overrides',
+  'setup.slot.gapOverride': 'Override Call Gap',
+  'setup.slot.gap': 'Call Gap for this Slot',
+  'setup.slot.gapHint': 'Inherited gap: {inherited} days. The looser of the two Slots’ gaps governs a pair. The Call Gap rule must be on.',
+  'setup.slot.nightOverride': 'Override maximum consecutive nights',
+  'setup.slot.nightCap': 'Maximum consecutive nights in this Slot',
+  'setup.slot.nightHint': 'Inherited cap: {inherited}. Narrows runs confined to this Slot; cross-Slot runs use the global cap. No Slot override for long shifts or working days. The night-cap rule must be on.',
+  'setup.slot.overrideInvalid': 'Enter a positive whole number, or turn off the override to inherit.',
+  'setup.slot.gapSummary': '· gap {value}',
+  'setup.slot.nightSummary': '· at most {value} nights',
   'setup.slot.name': 'Name',
   'setup.slot.nameRequired': 'Name is required',
   'setup.slot.nameTaken': 'A Slot with this name already exists',

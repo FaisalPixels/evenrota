@@ -7,9 +7,7 @@ import { generate } from '../src/generate';
 import { validateRota } from '../src/validate';
 import type { Call } from '../src/types';
 import { dmcGeneralSurgery, realCalls } from './fixtures/dmc-gs';
-import { department, doctor, juniors, slot } from './helpers';
-
-const T = 60_000;
+import { T, department, doctor, juniors, slot } from './helpers';
 
 describe('fairness groups', () => {
   it('leaves out doctors who can fill no Slot, so they do not drag everyone’s fair share down', async () => {

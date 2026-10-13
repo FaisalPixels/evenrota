@@ -1,3 +1,5 @@
+import type { PresetId } from '@rota/engine';
+import { presetName } from '../features/setup/DepartmentStep';
 import { useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
 import { useNavigate } from 'react-router';
@@ -16,11 +18,13 @@ import { OnCallToday } from '../components/OnCallToday';
 const PRESET_OPTIONS = [
   { value: 'saudi-scfhs', label: t('preset.saudiScfhs') },
   { value: 'generic', label: t('preset.generic') },
+  { value: 'emergency-3x8h', label: t('preset.emergencyStarting') },
+  { value: 'medicine-2x12h', label: t('preset.medicineStarting') },
 ];
 
 function presetLabel(presetId: string): string {
   if (presetId === 'saudi-scfhs') return t('preset.saudiScfhs');
-  if (presetId === 'generic') return t('preset.generic');
+  if (['generic', 'emergency-3x8h', 'medicine-2x12h'].includes(presetId)) return presetName(presetId);
   return presetId;
 }
 
@@ -33,7 +37,7 @@ export function HomePage() {
   const createDepartment = useAppStore((s) => s.createDepartment);
 
   const [newName, setNewName] = useState('');
-  const [newPreset, setNewPreset] = useState<'saudi-scfhs' | 'generic'>('generic');
+  const [newPreset, setNewPreset] = useState<PresetId>('generic');
   const [deleteTarget, setDeleteTarget] = useState<DepartmentRecord | null>(null);
   const [confirmName, setConfirmName] = useState('');
   const activeRecord = state.departments.find((r) => r.department.id === state.activeDepartmentId);
@@ -128,7 +132,7 @@ export function HomePage() {
               <p className="text-sm text-muted">{t('design.home.newHint')}</p>
             </div>
           </div>
-          <form onSubmit={createNew} className="flex flex-wrap items-end gap-3">
+          <form onSubmit={createNew} className="flex flex-wrap items-end gap-3 [&>label]:min-w-0 [&>label]:max-w-full">
             <Field
               label={t('home.newDepartment.name')}
               value={newName}
@@ -137,10 +141,11 @@ export function HomePage() {
               className="min-w-56"
             />
             <Select
+              className="w-full min-w-0"
               label={t('home.newDepartment.preset')}
               options={PRESET_OPTIONS}
               value={newPreset}
-              onChange={(e) => setNewPreset(e.target.value as 'saudi-scfhs' | 'generic')}
+              onChange={(e) => setNewPreset(e.target.value as PresetId)}
             />
             <Button type="submit" icon={<ArrowRight className="rtl:-scale-x-100" />}>
               {t('home.newDepartment.create')}
