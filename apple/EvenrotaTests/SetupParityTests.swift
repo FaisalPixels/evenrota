@@ -22,6 +22,23 @@ final class SetupParityTests: XCTestCase {
         XCTAssertEqual(rows.filter { expected.contains($0) }.count, expected.count)
     }
 
+    /// Plan 222b: every rule a pack diff can set has an Apple row, so the
+    /// preview never names a rule the Rules step cannot show.
+    @MainActor func testEveryPackRuleHasAnAppleRow() async throws {
+        let core = SetupCore(engine: { await SharedEngine.get() })
+        let state = try await core.createDepartment(DocumentSession.emptyState, name: "Pack coverage", presetId: "generic")
+        let dept = try XCTUnwrap(DepartmentSnapshot.active(in: state))
+        let rows = Set(RulesStepView.groups.flatMap { $0.rows })
+        for packId in ["eu-wtd", "eng-tcs", "acgme-general", "acgme-em"] {
+            let diff = try await core.rulePackDiff(state, dept.id, packId: packId)
+            XCTAssertFalse(diff.isEmpty, "\(packId) previews no rows")
+            for row in diff where row.rowKind == "setting" {
+                let rule = try XCTUnwrap(row.rule, "\(packId)/\(row.provisionId) sets no rule")
+                XCTAssertTrue(rows.contains(rule), "Apple row missing pack rule \(rule)")
+            }
+        }
+    }
+
     @MainActor func testShiftPresetAndOverridesUseSharedCoreAndPreserveOnReedit() async throws {
         let ids = SequenceIds(prefix: "shift-")
         let core = SetupCore(engine: { await SharedEngine.get() }, ids: ids)

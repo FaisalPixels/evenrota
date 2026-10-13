@@ -240,4 +240,40 @@ final class SetupCoreTests: XCTestCase {
         XCTAssertEqual(view.holidaysWorked.map(\.holidayName), ["Test Holiday"])
         XCTAssertEqual(view.holidaysWorked.map(\.year), [2025], "last year relative to the first month")
     }
+
+    /// Plan 222b: applying a pack through the shared core writes the pack's
+    /// settings with provenance; a later rule edit marks it modified; reset
+    /// clears it. Invented data only.
+    @MainActor func testApplyRulePackWritesSettingsAndProvenance() async throws {
+        let core = core()
+        var state = try await core.createDepartment(DocumentSession.emptyState, name: "Pack department", presetId: "generic")
+        var dept = try XCTUnwrap(DepartmentSnapshot.active(in: state))
+        XCTAssertNil(dept.rulePack, "a new department carries no pack")
+
+        let cards = try await core.rulePacks()
+        XCTAssertEqual(cards.map(\.id), ["eu-wtd", "eng-tcs", "acgme-general", "acgme-em"])
+        XCTAssertTrue(cards.allSatisfy { !$0.sourceTitle.isEmpty && !$0.sourceUrl.isEmpty })
+
+        state = try await core.applyRulePack(state, dept.id, packId: "eng-tcs")
+        dept = try XCTUnwrap(DepartmentSnapshot.active(in: state))
+        let pack = try XCTUnwrap(dept.rulePack)
+        XCTAssertEqual(pack.id, "eng-tcs")
+        XCTAssertEqual(pack.version, 1)
+        XCTAssertFalse(pack.appliedAt.isEmpty)
+        XCTAssertNil(pack.modifiedAt)
+        XCTAssertEqual(pack.pending, ["eng-weekly-48", "eng-exception-long-5", "eng-exception-days-8"])
+        XCTAssertEqual(dept.rules["rollingHours"]?.max ?? -1, 72)
+
+        let rows = try await core.rulePackDiff(state, dept.id, packId: "eng-tcs")
+        XCTAssertTrue(rows.contains { $0.provisionId == "eng-rolling-72" && $0.rowKind == "setting" })
+        XCTAssertTrue(rows.contains { $0.provisionId == "eng-weekly-48" && $0.rowKind == "unconfirmed" })
+
+        state = try await core.patchRule(state, dept.id, id: "minRest", change: .object([("hours", .int(12))]))
+        dept = try XCTUnwrap(DepartmentSnapshot.active(in: state))
+        XCTAssertNotNil(try XCTUnwrap(dept.rulePack).modifiedAt, "a later rules write marks the pack modified")
+
+        state = try await core.resetRulesToPreset(state, dept.id)
+        dept = try XCTUnwrap(DepartmentSnapshot.active(in: state))
+        XCTAssertNil(dept.rulePack, "reset clears the provenance")
+    }
 }

@@ -7279,6 +7279,342 @@
           }
         }
       }
+    },
+    "setupRulesPackHeading": {
+      "comment": "setup.rules.pack.heading.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rule packs"
+          }
+        }
+      }
+    },
+    "setupRulesPackDescription": {
+      "comment": "setup.rules.pack.description.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Named, dated sets of rule values from a published source. Preview what changes before anything is written; nothing applies itself."
+          }
+        }
+      }
+    },
+    "setupRulesPackNameEuWtd": {
+      "comment": "setup.rules.pack.name.eu-wtd.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "EU Working Time Directive"
+          }
+        }
+      }
+    },
+    "setupRulesPackNameEngTcs": {
+      "comment": "setup.rules.pack.name.eng-tcs.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "England TCS"
+          }
+        }
+      }
+    },
+    "setupRulesPackNameAcgmeGeneral": {
+      "comment": "setup.rules.pack.name.acgme-general.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ACGME Common Program Requirements"
+          }
+        }
+      }
+    },
+    "setupRulesPackNameAcgmeEm": {
+      "comment": "setup.rules.pack.name.acgme-em.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ACGME Emergency Medicine"
+          }
+        }
+      }
+    },
+    "setupRulesPackKindLaw": {
+      "comment": "setup.rules.pack.kind.law.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "legislation"
+          }
+        }
+      }
+    },
+    "setupRulesPackKindContract": {
+      "comment": "setup.rules.pack.kind.contract.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "mandatory contract/accreditation rule"
+          }
+        }
+      }
+    },
+    "setupRulesPackKindRecommendation": {
+      "comment": "setup.rules.pack.kind.recommendation.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "recommendation or aim"
+          }
+        }
+      }
+    },
+    "setupRulesPackVersion": {
+      "comment": "setup.rules.pack.version; the arguments are the pack version and the source edition.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pack version %@ (%@)"
+          }
+        }
+      }
+    },
+    "setupRulesPackEffectiveFrom": {
+      "comment": "setup.rules.pack.effectiveFrom; the argument is the start date.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Effective %@"
+          }
+        }
+      }
+    },
+    "setupRulesPackEffectiveRange": {
+      "comment": "setup.rules.pack.effectiveRange; the arguments are the start and end dates.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Effective %@ to %@"
+          }
+        }
+      }
+    },
+    "setupRulesPackBase": {
+      "comment": "setup.rules.pack.base; the argument is the base pack name.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Layers on %@: applying it applies both in one confirmation."
+          }
+        }
+      }
+    },
+    "setupRulesPackSource": {
+      "comment": "setup.rules.pack.source; the argument is the source title.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Source: %@"
+          }
+        }
+      }
+    },
+    "setupRulesPackPreview": {
+      "comment": "setup.rules.pack.preview.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Preview"
+          }
+        }
+      }
+    },
+    "setupRulesPackPreviewTitle": {
+      "comment": "setup.rules.pack.preview.title; the argument is the pack name.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Preview: %@"
+          }
+        }
+      }
+    },
+    "setupRulesPackChanges": {
+      "comment": "setup.rules.pack.preview.changes.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Settings that change"
+          }
+        }
+      }
+    },
+    "setupRulesPackAlreadySet": {
+      "comment": "setup.rules.pack.preview.alreadySet.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Already set"
+          }
+        }
+      }
+    },
+    "setupRulesPackChanged": {
+      "comment": "setup.rules.pack.preview.changed.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Changes"
+          }
+        }
+      }
+    },
+    "setupRulesPackNotApplied": {
+      "comment": "setup.rules.pack.preview.notApplied.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not applied by the pack"
+          }
+        }
+      }
+    },
+    "setupRulesPackNotAppliedHint": {
+      "comment": "setup.rules.pack.preview.notAppliedHint.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not applied — confirm with your contract"
+          }
+        }
+      }
+    },
+    "setupRulesPackCaution": {
+      "comment": "setup.rules.pack.preview.caution.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check this pack covers the month you are scheduling."
+          }
+        }
+      }
+    },
+    "setupRulesPackApply": {
+      "comment": "setup.rules.pack.preview.apply.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apply pack"
+          }
+        }
+      }
+    },
+    "setupRulesPackCurrent": {
+      "comment": "setup.rules.pack.preview.current.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Current"
+          }
+        }
+      }
+    },
+    "setupRulesPackPackValue": {
+      "comment": "setup.rules.pack.preview.packValue.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pack"
+          }
+        }
+      }
+    },
+    "setupRulesPackDisclaimer": {
+      "comment": "setup.rules.pack.disclaimer; the arguments are the pack name, its version and the source edition.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Settings based on %@ %@ (%@). Not legal advice or certification — check your contract."
+          }
+        }
+      }
+    },
+    "setupRulesPackModified": {
+      "comment": "setup.rules.pack.modified.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Modified after the pack was applied."
+          }
+        }
+      }
+    },
+    "setupRulesPackPending": {
+      "comment": "setup.rules.pack.pending.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Left out of the write:"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

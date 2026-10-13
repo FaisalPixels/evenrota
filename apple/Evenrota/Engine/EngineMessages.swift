@@ -35,6 +35,9 @@ nonisolated enum EngineKind: String, Codable, Sendable, CaseIterable {
     case addTemplateSlots, moveSlot, upsertSlot, removeSlot
     case setAcademicDayEnabled, patchAcademicDay, setAcademicGradeReleased, addAcademicDoctor, removeAcademicDoctor
     case patchRule, setRuleGradeLimit, setTrainingLevelLimit, setClinicPostCallPart, resetRulesToPreset
+    // Plan 222b (apple/core/setup.ts): the shared rule-pack operation and the
+    // pack list/diff payloads. No pack logic lives in Swift.
+    case applyRulePack
     case ensureFirstMonth, setFirstMonth, setOpeningCell, setOpeningTotal, setHolidayWorked
     case skipOpeningBalance, completeSetup
     // The state-level and read-only setup helpers, and table reading.
@@ -43,7 +46,7 @@ nonisolated enum EngineKind: String, Codable, Sendable, CaseIterable {
     case thisMonthRange, thisQuarterRange, inheritedSummary, readable
     case readTableFile, readPastedText, detectColumns, buildRows, importSummary
     case slotFromForm, gradeSelection, templateSlots, callHoursEnd, createsPostCallDay
-    case rulesCatalog, openingBalanceView
+    case rulesCatalog, rulePacks, rulePackDiff, openingBalanceView
     // Plan 209 (apple/core/inputs.ts): the shared monthly-inputs operations.
     // Record operations (Leave, Day-off Requests, Preferences, Holidays,
     // deadlines and the cap), read-only helpers, the aggregate inputsView,

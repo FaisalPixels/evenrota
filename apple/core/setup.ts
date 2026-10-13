@@ -21,8 +21,8 @@
  * apple/scripts/make-setup-goldens.mts calls these same functions in Node,
  * which is how the parity goldens prove Apple and the web write the same bytes.
  */
-import { RULES, checkDepartment, monthOf } from '@rota/engine';
-import type { AcademicDay, Department, Grade, Id, ISODate, RuleSettings, Slot } from '@rota/engine';
+import { PACKS, RULES, checkDepartment, monthOf, rulePack, rulePackDiff } from '@rota/engine';
+import type { AcademicDay, Department, Grade, Id, ISODate, RulePack, RuleSettings, Slot } from '@rota/engine';
 import { inheritedSummary } from '../../apps/web/src/features/setup/DoctorForm';
 import { createsPostCallDay, endTime } from '../../apps/web/src/features/setup/callHours';
 import { dateRange, thisMonthRange, thisQuarterRange } from '../../apps/web/src/features/setup/dates';
@@ -139,6 +139,8 @@ const RECORD_OPS = {
     ops.setTrainingLevelLimit(record, { ...input, value: input.value ?? undefined }, deps),
   setClinicPostCallPart: ops.setClinicPostCallPart,
   resetRulesToPreset: ops.resetRulesToPreset,
+  applyRulePack: (record: DepartmentRecord, input: { packId: RulePack['id'] }, deps: OpDeps) =>
+    ops.applyRulePack(record, input, deps),
   ensureFirstMonth: ops.ensureFirstMonth,
   setFirstMonth: (record: DepartmentRecord, input: { month: string | null }, deps: OpDeps) =>
     ops.setFirstMonth(record, { month: input.month ?? null }, deps),
@@ -148,6 +150,17 @@ const RECORD_OPS = {
   skipOpeningBalance: ops.skipOpeningBalance,
   completeSetup: ops.completeSetup,
 } as const satisfies Record<string, (record: DepartmentRecord, input: never, deps: OpDeps) => DepartmentRecord>;
+
+/**
+ * One rule's parameter changes as display text ("max: 72, windowHours: 168"),
+ * so Swift renders the diff without interpreting rule shapes (§44).
+ */
+function formatParams(value: object | undefined): string {
+  if (!value) return '—';
+  const entries = Object.entries(value);
+  if (entries.length === 0) return '—';
+  return entries.map(([key, v]) => `${key}: ${JSON.stringify(v)}`).join(', ');
+}
 
 /**
  * JSON has no undefined: Swift sends null for an omitted patch member, and
@@ -189,6 +202,8 @@ export const SETUP_HELPER_KINDS = [
   'callHoursEnd',
   'createsPostCallDay',
   'rulesCatalog',
+  'rulePacks',
+  'rulePackDiff',
   'openingBalanceView',
 ] as const;
 
@@ -340,6 +355,45 @@ async function run(kind: SetupKind, p: Record<string, unknown>, deps: Deps): Pro
       return Object.values(RULES)
         .filter((rule) => !rule.structural)
         .map(({ id, title, description, structural }) => ({ id, title, description, structural }));
+    case 'rulePacks':
+      // The pack cards (plan 222b): display fields only; provision text and
+      // the diff travel through rulePackDiff. No pack applies itself.
+      return PACKS.map((pack) => ({
+        id: pack.id,
+        version: pack.version,
+        published: pack.published,
+        jurisdiction: pack.jurisdiction,
+        scope: pack.scope,
+        effectiveFrom: pack.effective.from,
+        effectiveTo: pack.effective.to ?? null,
+        base: pack.base ?? null,
+        sourceTitle: pack.source.title,
+        sourceUrl: pack.source.url,
+        sourceLocator: (pack.source as { locator?: string }).locator ?? null,
+      }));
+    case 'rulePackDiff': {
+      // The preview rows for one pack against the department's stored rules,
+      // flattened so Swift stays presentational (no logic in Swift, §44).
+      const { state, departmentId, packId } = p as unknown as StateInput & { packId: RulePack['id'] };
+      const pack = rulePack(packId);
+      return rulePackDiff(recordOf(state, departmentId).department.rules, pack).map((row) => ({
+        packId: row.packId,
+        version: row.version,
+        provisionId: row.provisionId,
+        label: row.label,
+        kind: row.kind,
+        rowKind: row.rowKind,
+        rule: row.rule ?? null,
+        status: row.status ?? null,
+        currentText: formatParams(row.currentValue),
+        packText: formatParams(row.packValue),
+        note: row.note ?? null,
+        reason: row.reason ?? null,
+        citationTitle: row.citation.title,
+        citationUrl: row.citation.url,
+        citationLocator: row.citation.locator ?? null,
+      }));
+    }
     case 'openingBalanceView':
       return openingBalanceView(p as unknown as StateInput);
   }

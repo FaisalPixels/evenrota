@@ -71,6 +71,15 @@ nonisolated struct DepartmentSnapshot: Equatable, Sendable {
         let holiday: Double?
     }
     struct Attachment: Equatable, Sendable { let residentId: String; let consultantId: String; let from: String; let to: String }
+    /// An explicitly applied rule pack (plan 222b): the exact version, when
+    /// it was applied, any later manual change, and the provisions left out.
+    struct PackProvenance: Equatable, Sendable {
+        let id: String
+        let version: Int
+        let appliedAt: String
+        let modifiedAt: String?
+        let pending: [String]
+    }
     struct Clinic: Equatable, Sendable { let weekday: Int; let part: String }
     struct ClinicDate: Equatable, Sendable { let date: String; let part: String }
 
@@ -98,6 +107,7 @@ nonisolated struct DepartmentSnapshot: Equatable, Sendable {
     let id: String
     let name: String
     let presetId: String
+    let rulePack: PackProvenance?
     let unitLabel: String
     let weekendDays: [Int]
     let trainingYearStartMonth: Int
@@ -128,6 +138,20 @@ nonisolated struct DepartmentSnapshot: Equatable, Sendable {
         id = dept["id"] as? String ?? ""
         name = dept["name"] as? String ?? ""
         presetId = record["presetId"] as? String ?? ""
+        if let pack = record["rulePack"] as? [String: Any],
+           let packId = pack["id"] as? String,
+           let version = (pack["version"] as? NSNumber)?.intValue,
+           let appliedAt = pack["appliedAt"] as? String {
+            rulePack = PackProvenance(
+                id: packId,
+                version: version,
+                appliedAt: appliedAt,
+                modifiedAt: pack["modifiedAt"] as? String,
+                pending: pack["pending"] as? [String] ?? []
+            )
+        } else {
+            rulePack = nil
+        }
         unitLabel = record["unitLabel"] as? String ?? "Unit"
         weekendDays = Self.ints(dept["weekendDays"])
         trainingYearStartMonth = (dept["trainingYearStartMonth"] as? NSNumber)?.intValue ?? 1
