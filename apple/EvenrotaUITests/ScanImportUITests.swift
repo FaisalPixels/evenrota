@@ -1,6 +1,7 @@
 // Real native pickers and real Vision. The ignored raster is invented and
 // seeded by test.sh under its simulator lock, never a mocked parser reply.
 import UIKit
+import VisionKit
 import XCTest
 
 final class ScanImportUITests: XCTestCase {
@@ -18,7 +19,10 @@ final class ScanImportUITests: XCTestCase {
         openSettings(app)
         tapVisible(app.buttons["settings.importRota"], in: app)
         XCTAssertTrue(app.buttons["import.photos"].waitForExistence(timeout: 10))
-        XCTAssertFalse(app.buttons["import.camera"].exists, "camera capture is unsupported on simulators")
+        // The camera button follows VisionKit's own support flag (the iOS 26
+        // simulator reports document scanning as supported); planner ruling V3.
+        XCTAssertEqual(app.buttons["import.camera"].exists, VNDocumentCameraViewController.isSupported,
+                       "the camera button shows exactly when document scanning is supported")
     }
     /// A measured drag inside the scroll gutter, never a swipe from a sheet's top.
     @MainActor private func tap(_ element: XCUIElement, in app: XCUIApplication) {
