@@ -1404,3 +1404,115 @@ extension SetupUITests {
         XCUIDevice.shared.appearance = .light
     }
 }
+
+extension SetupUITests {
+    /// Plan 219b: the actual sheet controls, reopened from the saved invented document.
+    @MainActor func testCycleSlotControlsSaveReopenAndRemove() throws {
+        for dark in [false, true] {
+            let app = XCUIApplication()
+            app.launchArguments = ["-EvenrotaResetStore", "YES"]
+            if dark {
+                app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL", "-EvenrotaAppearance", "dark", "-EvenrotaForceRTL", "YES"]
+            }
+            XCUIDevice.shared.appearance = dark ? .dark : .light
+            app.launch(); openSetup(app)
+            tapVisible(app.buttons["newDepartment.sample"], in: app)
+            XCTAssertTrue(app.staticTexts["setup.departmentName"].waitForExistence(timeout: 15))
+            goToStep(app, "slots")
+            tapVisible(app.buttons["setup.slot.cons.edit"], in: app)
+            XCTAssertTrue(app.otherElements["setup.slot.form"].waitForExistence(timeout: 10))
+            cycleTapSwitch(app, "setup.slot.cycle")
+            for (id, value) in [("anchor", "2026-03-29"), ("on", "7"), ("off", "7")] {
+                let field = app.textFields["setup.slot.cycle.\(id)"]
+                cycleReveal(field, in: app); field.tap()
+                XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5))
+                field.typeText(value)
+                XCTAssertEqual(field.value as? String, value)
+                let done = app.buttons["setup.keyboard.done"].firstMatch
+                if done.exists { done.tap() }
+                XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 5))
+                cycleStable(field)
+            }
+            let fairness = app.buttons["setup.slot.cycle.fairness"]
+            cycleReveal(fairness, in: app)
+            try chooseMenuOption(pickerId: "setup.slot.cycle.fairness", option: "Blocks (total only)", in: app)
+            let add = app.buttons["setup.slot.cycle.addPhase"]
+            cycleReveal(add, in: app); add.tap()
+            let doctor = app.buttons["setup.slot.cycle.phase.0.doctor"]
+            cycleReveal(doctor, in: app)
+            try chooseMenuOption(pickerId: "setup.slot.cycle.phase.0.doctor", option: "C1", in: app)
+            let line = app.textFields["setup.slot.cycle.phase.0.line"]
+            cycleReveal(line, in: app); line.tap(); line.typeText("1")
+            XCTAssertEqual(line.value as? String, "1")
+            if app.buttons["setup.keyboard.done"].exists { app.buttons["setup.keyboard.done"].tap() }
+            XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 5))
+            cycleReveal(line, in: app)
+            attachScreen(app, "219b-cycle-\(dark ? "dark-AX5-rtl" : "light")")
+            try auditScreen(app)
+            let save = app.buttons["setup.slot.save"]
+            cycleReveal(save, in: app); save.tap()
+            XCTAssertTrue(app.otherElements["setup.slot.form"].waitForNonExistence(timeout: 15))
+            app.terminate(); app.launchArguments.removeFirst(2); app.launch(); openSetup(app)
+            XCTAssertTrue(app.staticTexts["setup.departmentName"].waitForExistence(timeout: 15))
+            goToStep(app, "slots"); tapVisible(app.buttons["setup.slot.cons.edit"], in: app)
+            XCTAssertEqual(app.textFields["setup.slot.cycle.anchor"].value as? String, "2026-03-29")
+            XCTAssertEqual(app.textFields["setup.slot.cycle.on"].value as? String, "7")
+            XCTAssertEqual(app.textFields["setup.slot.cycle.phase.0.line"].value as? String, "1")
+            let remove = app.buttons["setup.slot.cycle.phase.0.remove"]
+            cycleReveal(remove, in: app); remove.tap()
+            XCTAssertTrue(remove.waitForNonExistence(timeout: 5))
+            cycleTapSwitch(app, "setup.slot.cycle")
+            XCTAssertFalse(app.textFields["setup.slot.cycle.anchor"].exists)
+            cycleReveal(save, in: app); save.tap()
+            XCTAssertTrue(app.otherElements["setup.slot.form"].waitForNonExistence(timeout: 15))
+            tapVisible(app.buttons["setup.slot.cons.edit"], in: app)
+            XCTAssertFalse(app.textFields["setup.slot.cycle.on"].exists)
+            let cancel = app.buttons["setup.slot.cancel"]
+            cycleReveal(cancel, in: app); cancel.tap()
+            app.terminate()
+        }
+    }
+
+    /// Sample the actual target frame after every drag; never reset a sheet by swiping down.
+    @MainActor private func cycleStable(_ element: XCUIElement) {
+        var previous = element.frame
+        var same = 0
+        for _ in 0..<30 {
+            Thread.sleep(forTimeInterval: 0.15)
+            let current = element.frame
+            same = current == previous ? same + 1 : 0
+            if same >= 3 { return }
+            previous = current
+        }
+        XCTFail("cycle control frame never stopped moving: \(element.identifier)")
+    }
+
+    @MainActor private func cycleReveal(_ element: XCUIElement, in app: XCUIApplication) {
+        XCTAssertTrue(element.waitForExistence(timeout: 10))
+        for _ in 0..<30 {
+            cycleStable(element)
+            let window = app.windows.firstMatch.frame
+            let top = app.navigationBars.allElementsBoundByIndex.map { $0.frame.maxY }.max() ?? window.minY
+            let visible = CGRect(x: window.minX + 8, y: top + 12, width: window.width - 16, height: window.maxY - top - 44)
+            if element.isHittable && visible.contains(element.frame) { return }
+            let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0.58)).withOffset(CGVector(dx: 12, dy: 0))
+            let direction: CGFloat = element.frame.minY < visible.minY ? 1 : -1
+            start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: direction * min(150, visible.height / 3))))
+            cycleStable(element)
+        }
+        XCTFail("cycle control is not wholly clear of sheet chrome: \(element.identifier), \(element.frame)")
+    }
+
+    @MainActor private func cycleTapSwitch(_ app: XCUIApplication, _ id: String) {
+        let row = app.switches[id].firstMatch
+        let child = row.descendants(matching: .switch).firstMatch
+        let control = child.exists ? child : row
+        cycleReveal(control, in: app)
+        let before = row.value as? String
+        XCTAssertTrue(before == "0" || before == "1")
+        control.tap()
+        let expected = before == "1" ? "0" : "1"
+        let changed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", expected), object: row)
+        XCTAssertEqual(XCTWaiter.wait(for: [changed], timeout: 10), .completed)
+    }
+}

@@ -955,3 +955,19 @@ describe('219b anchored cycle drafts', () => {
     expect(deps.issued).toEqual([]);
   });
 });
+
+it('219b Apple bridge validates department-owned phases and returns the shared calendar preview without ids', async () => {
+  const { runSetup } = await import('../../../../../apple/core/setup');
+  const record = generic();
+  record.department.doctors = [{ id: 'a', name: 'Doctor A', gradeId: 'junior' }];
+  const state = { schemaVersion: 4, departments: [record], activeDepartmentId: record.department.id, lastBackupAt: null };
+  const fields = slotForm({ cycleEnabled: true, cycleAnchorDate: '2026-03-29', cycleOnDays: '٧', cycleOffDays: '۷', cyclePhases: [{ doctorId: 'a', line: '١' }] });
+  const payload = { ...fields, state, departmentId: record.department.id, slotId: null, deps: { ids: ['new-cycle'], today: '2026-04-01' } };
+  const result = await runSetup('slotFromForm', payload);
+  expect(result).toEqual({ value: { ok: true, slot: { id: 'new-cycle', name: 'Ward', gradeIds: ['junior'], hours: { weekday: { start: '16:00', hours: 15 } }, cycle: { anchorDate: '2026-03-29', onDays: 7, offDays: 7, phases: [{ doctorId: 'a', line: 0 }] } } }, idsUsed: 1 });
+  const preview = await runSetup('cyclePreview' as never, payload);
+  expect(preview.idsUsed).toBe(0);
+  expect(preview.value).toHaveLength(5);
+  expect((preview.value as unknown[])[0]).toMatchObject({ line: 0, start: '2026-03-01', end: '2026-03-07' });
+  expect((preview.value as unknown[])[4]).toMatchObject({ line: 0, start: '2026-03-29', end: '2026-04-04' });
+});

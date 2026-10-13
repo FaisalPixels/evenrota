@@ -431,10 +431,10 @@ export function SlotForm({ initial, grades, doctors = [], slots, maxContinuousHo
             <Field label={t('setup.slot.cycle.off')} inputMode="numeric" value={cycleOffDays} onChange={e => setCycleOffDays(e.target.value)} />
           </div>
           <p className="text-xs text-muted">{t('setup.slot.cycle.tileHint')}</p>
-          <Select label={t('setup.slot.cycle.fairness')} value={cycleFairnessUnit} onChange={e => setCycleFairnessUnit(e.target.value as 'calls' | 'blocks')} options={[{ value: 'calls', label: t('setup.slot.cycle.calls') }, { value: 'blocks', label: t('setup.slot.cycle.blocks') }]} />
+          <Select aria-label={t('setup.slot.cycle.fairness')} label={t('setup.slot.cycle.fairness')} value={cycleFairnessUnit} onChange={e => setCycleFairnessUnit(e.target.value as 'calls' | 'blocks')} options={[{ value: 'calls', label: t('setup.slot.cycle.calls') }, { value: 'blocks', label: t('setup.slot.cycle.blocks') }]} />
           <p className="text-xs text-muted">{t('setup.slot.cycle.phaseHint')}</p>
           {cyclePhases.map((phase, i) => <div key={i} className="flex flex-col gap-2">
-            <Select label={t('setup.slot.cycle.doctor', { n: i + 1 })} value={phase.doctorId} onChange={e => setCyclePhases(ps => ps.map((p, j) => j === i ? { ...p, doctorId: e.target.value } : p))} options={[{ value: '', label: t('setup.slot.cycle.pickDoctor') }, ...doctors.map(d => ({ value: d.id, label: d.name }))]} />
+            <Select aria-label={t('setup.slot.cycle.doctor', { n: i + 1 })} label={t('setup.slot.cycle.doctor', { n: i + 1 })} value={phase.doctorId} onChange={e => setCyclePhases(ps => ps.map((p, j) => j === i ? { ...p, doctorId: e.target.value } : p))} options={[{ value: '', label: t('setup.slot.cycle.pickDoctor') }, ...doctors.map(d => ({ value: d.id, label: d.name }))]} />
             <Field label={t('setup.slot.cycle.line', { n: i + 1 })} inputMode="numeric" value={phase.line} onChange={e => setCyclePhases(ps => ps.map((p, j) => j === i ? { ...p, line: e.target.value } : p))} />
             <Button variant="ghost" aria-label={t('setup.slot.cycle.removePhase', { n: i + 1 })} onClick={() => setCyclePhases(ps => ps.filter((_, j) => j !== i))}>{t('setup.slot.cycle.remove')}</Button>
           </div>)}

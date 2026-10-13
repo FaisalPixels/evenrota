@@ -179,6 +179,14 @@ struct SlotRow: View {
             if let hoursText { line(String(localized: .setupSlotCallHours), hoursText) }
             line(String(localized: .setupSlotStaffing), staffingText)
             line(String(localized: .setupSlotRunsOn), runsOn)
+            if let cycle = slot.cycle {
+                line(String(localized: .setupSlotCycle), String(localized: .setupSlotCycleSummary(String(cycle.onDays), String(cycle.offDays), cycle.anchorDate)))
+                if !cycle.phases.isEmpty {
+                    Text(.setupSlotCycleLinesSummary(cycle.phases.map { "\(dept.doctor($0.doctorId)?.name ?? $0.doctorId) \($0.line + 1)" }.joined(separator: ", ")))
+                        .font(.system(Tokens.TextStyle.sm)).foregroundStyle(Color("Muted"))
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
             if let gap = slot.callGapMinDays { line(String(localized: .setupSlotGap), String(gap)) }
             if let cap = slot.maxConsecutiveNights { line(String(localized: .setupSlotNightCap), String(cap)) }
             ViewThatFits(in: .horizontal) {
@@ -278,6 +286,8 @@ struct SlotFormSheet: View {
     @State private var hoursError = (weekday: false, weekend: false, holiday: false)
     @State private var countsError = (weekday: false, weekend: false, holiday: false)
     @State private var timesError = (weekday: false, weekend: false, holiday: false)
+    @State private var cycleError: String?
+    @State private var preview: [SetupCore.CyclePreviewSegment] = []
     @State private var overrideError: String?
     @State private var saving = false
     @State private var seeded = false
@@ -311,6 +321,7 @@ struct SlotFormSheet: View {
                     SetupCard { runsSection }
                     SetupCard { balanceSection }
                     SetupCard { nightFloatSection }
+                    SetupCard { cycleSection }
                     HStack {
                         Spacer()
                         Button { dismiss() } label: { Text(.setupDoctorCancel) }
@@ -332,6 +343,13 @@ struct SlotFormSheet: View {
             .modifier(KeyboardDoneBar())
         }
         .onAppear(perform: seed)
+        .onChange(of: fields) { cycleError = nil }
+        .task(id: fields) {
+            guard let state = model.session?.state else { return }
+            let draft = fields
+            let rows = (try? await model.core.cyclePreview(state, dept.id, slotId: target.slotId, form: draft)) ?? []
+            if !Task.isCancelled && fields == draft { preview = rows }
+        }
         .interactiveDismissDisabled(saving)
     }
 
@@ -372,6 +390,7 @@ struct SlotFormSheet: View {
         f.maxConsecutiveNights = editing?.maxConsecutiveNights.map(String.init) ?? ""
         f.inheritedCallGap = dept.rules["callGap"]?.minDays ?? 3
         f.inheritedNightCap = dept.rules["maxConsecutiveNights"]?.max ?? 4
+        f.seedCycle(editing?.cycle)
         f.seedStaffing(editing?.count)
         fields = f
     }
@@ -573,6 +592,48 @@ struct SlotFormSheet: View {
         SetupHint(Text(.setupSlotCountsAsCallHint))
     }
 
+    @ViewBuilder private var cycleSection: some View {
+        SetupToggle(on: countToggle(\.cycleEnabled), identifier: "setup.slot.cycle") { Text(.setupSlotCycle) }
+        if fields.cycleEnabled == true {
+            SetupHint(Text(.setupSlotCycleHint))
+            SetupFormField(label: String(localized: .setupSlotCycleAnchor), text: countText(\.cycleAnchorDate), identifier: "setup.slot.cycle.anchor", hint: String(localized: .setupSlotCycleAnchorHint))
+            SetupFormField(label: String(localized: .setupSlotCycleOn), text: countText(\.cycleOnDays), identifier: "setup.slot.cycle.on", keyboard: .numberPad)
+            SetupFormField(label: String(localized: .setupSlotCycleOff), text: countText(\.cycleOffDays), identifier: "setup.slot.cycle.off", keyboard: .numberPad)
+            SetupHint(Text(.setupSlotCycleTileHint))
+            SetupPicker(label: String(localized: .setupSlotCycleFairness), selection: Binding(get: { fields.cycleFairnessUnit ?? "calls" }, set: { fields.cycleFairnessUnit = $0 }),
+                        options: [("calls", String(localized: .setupSlotCycleCalls)), ("blocks", String(localized: .setupSlotCycleBlocks))], identifier: "setup.slot.cycle.fairness")
+            SetupHint(Text(.setupSlotCyclePhaseHint))
+            ForEach(Array((fields.cyclePhases ?? []).indices), id: \.self) { index in
+                VStack(alignment: .leading, spacing: Tokens.Spacing.base * 2) {
+                    SetupPicker(label: String(localized: .setupSlotCycleDoctor), selection: phaseText(index, \.doctorId),
+                                options: [("", String(localized: .setupSlotCyclePickDoctor))] + dept.doctors.map { ($0.id, $0.name) }, identifier: "setup.slot.cycle.phase.\(index).doctor")
+                    SetupFormField(label: String(localized: .setupSlotCycleLine), text: phaseText(index, \.line), identifier: "setup.slot.cycle.phase.\(index).line", keyboard: .numberPad)
+                    Button { fields.cyclePhases?.remove(at: index) } label: { Text(.setupSlotCycleRemovePhase) }
+                        .buttonStyle(SetupButtonStyle(kind: .danger))
+                        .accessibilityIdentifier("setup.slot.cycle.phase.\(index).remove")
+                }
+            }
+            Button { fields.cyclePhases = (fields.cyclePhases ?? []) + [.init()] } label: { Text(.setupSlotCycleAddPhase) }
+                .buttonStyle(SetupButtonStyle())
+                .accessibilityIdentifier("setup.slot.cycle.addPhase")
+            if !preview.isEmpty {
+                SetupHeading(Text(.setupSlotCyclePreview))
+                ForEach(preview, id: \.start) { segment in
+                    VStack(alignment: .leading, spacing: Tokens.Spacing.base) {
+                        Text(verbatim: String(localized: .setupSlotCycleLine) + " \(segment.line + 1)").font(.system(Tokens.TextStyle.sm))
+                        Text(verbatim: "\(segment.start) – \(segment.end)").font(.system(Tokens.TextStyle.sm))
+                    }.foregroundStyle(Color("Text")).fixedSize(horizontal: false, vertical: true)
+                }
+            }
+        }
+        if let cycleError { SetupError(text: Text(verbatim: cycleError)).accessibilityIdentifier("setup.slot.cycle.error") }
+    }
+
+    private func phaseText(_ index: Int, _ keyPath: WritableKeyPath<SlotFormFields.CyclePhaseDraft, String>) -> Binding<String> {
+        Binding(get: { fields.cyclePhases?.indices.contains(index) == true ? fields.cyclePhases![index][keyPath: keyPath] : "" },
+                set: { if fields.cyclePhases?.indices.contains(index) == true { fields.cyclePhases![index][keyPath: keyPath] = $0; cycleError = nil } })
+    }
+
     private func toggleNightFloat(_ on: Bool) {
         fields.nightFloat = on
         fields.countsAsCall = !on
@@ -601,6 +662,15 @@ struct SlotFormSheet: View {
             case .nameTaken: nameError = String(localized: .setupSlotNameTaken)
             case .gradesRequired: gradeError = true
             case .hours(let bad): hoursError = (bad.weekday, bad.weekend, bad.holiday)
+            case .cycle(let reason):
+                switch reason {
+                case "anchor": cycleError = String(localized: .setupSlotCycleErrorAnchor)
+                case "days": cycleError = String(localized: .setupSlotCycleErrorDays)
+                case "tile": cycleError = String(localized: .setupSlotCycleErrorTile)
+                case "unit": cycleError = String(localized: .setupSlotCycleErrorUnit)
+                case "conflict": cycleError = String(localized: .setupSlotCycleErrorConflict)
+                default: cycleError = String(localized: .setupSlotCycleErrorPhases)
+                }
             case .rulesOverride: overrideError = String(localized: .setupSlotOverrideInvalid)
             case .counts(let bad): countsError = (bad.weekday, bad.weekend, bad.holiday)
             case .times(let bad): timesError = (bad.weekday, bad.weekend, bad.holiday)

@@ -269,6 +269,26 @@ nonisolated struct SlotFormFields: Equatable, Sendable {
     var weekendCount: String?
     var holidayCountDifferent: Bool?
     var holidayCount: String?
+    struct CyclePhaseDraft: Equatable, Sendable {
+        var doctorId = ""
+        var line = ""
+        var json: JSONInput { .object([("doctorId", .string(doctorId)), ("line", .string(line))]) }
+    }
+    var cycleEnabled: Bool?
+    var cycleAnchorDate: String?
+    var cycleOnDays: String?
+    var cycleOffDays: String?
+    var cyclePhases: [CyclePhaseDraft]?
+    var cycleFairnessUnit: String?
+
+    mutating func seedCycle(_ cycle: DepartmentSnapshot.Cycle?) {
+        cycleEnabled = cycle != nil
+        cycleAnchorDate = cycle?.anchorDate ?? ""
+        cycleOnDays = cycle.map { String($0.onDays) } ?? ""
+        cycleOffDays = cycle.map { String($0.offDays) } ?? ""
+        cyclePhases = cycle?.phases.map { .init(doctorId: $0.doctorId, line: String($0.line + 1)) } ?? []
+        cycleFairnessUnit = cycle?.fairnessUnit ?? "calls"
+    }
 
     /// Form seeding only. Inheritance and validation stay in the shared core.
     mutating func seedStaffing(_ count: DepartmentSnapshot.StaffingCount?) {
@@ -309,6 +329,12 @@ nonisolated struct SlotFormFields: Equatable, Sendable {
         if let weekendCount { out.append(("weekendCount", .string(weekendCount))) }
         if let holidayCountDifferent { out.append(("holidayCountDifferent", .bool(holidayCountDifferent))) }
         if let holidayCount { out.append(("holidayCount", .string(holidayCount))) }
+        if let cycleEnabled { out.append(("cycleEnabled", .bool(cycleEnabled))) }
+        if let cycleAnchorDate { out.append(("cycleAnchorDate", .string(cycleAnchorDate))) }
+        if let cycleOnDays { out.append(("cycleOnDays", .string(cycleOnDays))) }
+        if let cycleOffDays { out.append(("cycleOffDays", .string(cycleOffDays))) }
+        if let cyclePhases { out.append(("cyclePhases", .array(cyclePhases.map(\.json)))) }
+        if let cycleFairnessUnit { out.append(("cycleFairnessUnit", .string(cycleFairnessUnit))) }
         return out
     }
 
@@ -405,6 +431,7 @@ nonisolated enum SlotFormError: Error, Equatable, Sendable {
     case times(SlotFormGroups)
     case counts(SlotFormGroups)
     case rulesOverride
+    case cycle(String)
 }
 
 /// The setup operations, through the core.
@@ -548,6 +575,19 @@ final class SetupCore {
         try await recordOp(.removeSlot, state, dept, .object([("slotId", .string(slotId))]))
     }
 
+    /// Read-only calendar rows computed by the shared TypeScript cycle grid.
+    nonisolated struct CyclePreviewSegment: Decodable, Equatable, Sendable {
+        let line: Int
+        let start: String
+        let end: String
+    }
+
+    func cyclePreview(_ state: Data, _ dept: String, slotId: String?, form: SlotFormFields) async throws -> [CyclePreviewSegment] {
+        let result = try await call(.cyclePreview, [("state", .raw(state)), ("departmentId", .string(dept)),
+            ("slotId", slotId.map { .string($0) } ?? .null)] + form.members)
+        return try JSONDecoder().decode([CyclePreviewSegment].self, from: result)
+    }
+
     /// The Slot form's save, as SlotsStep and SlotForm do it: slotFromForm,
     /// then the upsert with the Slot it returned, byte for byte. A new Slot
     /// peeks one id; a re-edit peeks none. A refusal carries which groups it
@@ -566,6 +606,9 @@ final class SetupCore {
             case "hours":
                 let bad = try JSONText.member("badHours", of: result).flatMap { try? JSONDecoder().decode(SlotFormGroups.self, from: $0) }
                 return .failure(.hours(bad ?? SlotFormGroups()))
+            case "cycle":
+                let reason = try JSONText.member("reason", of: result).flatMap { try? JSONDecoder().decode(String.self, from: $0) } ?? "phases"
+                return .failure(.cycle(reason))
             case "rules-override": return .failure(.rulesOverride)
             case "counts":
                 let bad = try JSONText.member("badCounts", of: result).flatMap { try? JSONDecoder().decode(SlotFormGroups.self, from: $0) }
