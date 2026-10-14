@@ -34,15 +34,21 @@ final class ScanImportUITests: XCTestCase {
                 let top = max(band.minY, bar.frame.maxY)
                 band = CGRect(x: band.minX, y: top, width: band.width, height: max(0, band.maxY - top))
             }
-            band = band.insetBy(dx: 0, dy: 44)
+            // Fully visible means the whole frame inside the sheet's real
+            // viewport (scroll bounds less the navigation bar); the 44-point
+            // inset below is only where the finger may drag, never the
+            // visibility rule — the files stage's bottom padding is 16 points,
+            // so its last row can never clear a 44-point margin (SE run
+            // 20261013-152346: Cancel settled at 494-651 of 667, scroll max).
             if element.isHittable && band.contains(element.frame) { element.tap(); return }
-            let delta = band.midY - element.frame.midY
-            let distance = min(abs(delta), band.height * 0.8)
-            guard band.height > 20, distance > 0 else { break }
+            let gutter = band.insetBy(dx: 0, dy: 44)
+            let delta = gutter.midY - element.frame.midY
+            let distance = min(abs(delta), gutter.height * 0.8)
+            guard gutter.height > 20, distance > 0 else { break }
             let origin = app.coordinate(withNormalizedOffset: .zero)
-            let startY = delta > 0 ? band.minY + 8 : band.maxY - 8
-            let start = origin.withOffset(CGVector(dx: band.minX + 24, dy: startY))
-            let end = origin.withOffset(CGVector(dx: band.minX + 24, dy: startY + (delta > 0 ? distance : -distance)))
+            let startY = delta > 0 ? gutter.minY + 8 : gutter.maxY - 8
+            let start = origin.withOffset(CGVector(dx: gutter.minX + 24, dy: startY))
+            let end = origin.withOffset(CGVector(dx: gutter.minX + 24, dy: startY + (delta > 0 ? distance : -distance)))
             start.press(forDuration: 0.1, thenDragTo: end, withVelocity: XCUIGestureVelocity(rawValue: 100), thenHoldForDuration: 0.2)
         }
         XCTFail("scan control is fully visible and hittable: \(element.identifier), \(element.frame)")
@@ -68,7 +74,11 @@ final class ScanImportUITests: XCTestCase {
             settled = cell.frame
         }
         cell.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
-        let add = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Add'")).firstMatch
+        // iOS 26's confirm button carries identifier 'Add' with label 'Done'
+        // once a photo is selected (run 20261013-152346: '1 Photo, Location
+        // Included' shown, identifier 'Add', label 'Done'); the label prefix
+        // stays for the 'Add N Photos' shape other revisions present.
+        let add = app.buttons.matching(NSPredicate(format: "identifier == 'Add' OR label BEGINSWITH 'Add'")).firstMatch
         XCTAssertTrue(add.waitForExistence(timeout: 5)); add.tap()
     }
     @MainActor private func scannedPDF() throws -> URL {
