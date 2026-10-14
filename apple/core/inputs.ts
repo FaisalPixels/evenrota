@@ -143,8 +143,12 @@ export async function runInputs(kind: InputsKind, payload: unknown): Promise<Inp
   return { value, idsUsed: deps.used };
 }
 
+function isRecordOpKind(kind: InputsKind): kind is InputsRecordOpKind {
+  return (INPUTS_RECORD_OP_KINDS as readonly string[]).includes(kind);
+}
+
 async function run(kind: InputsKind, p: Record<string, unknown>, deps: Deps): Promise<unknown> {
-  if ((INPUTS_RECORD_OP_KINDS as readonly string[]).includes(kind)) {
+  if (isRecordOpKind(kind)) {
     return recordOp(kind, p as unknown as StateInput & { input: unknown }, deps);
   }
   switch (kind as InputsHelperKind) {
