@@ -556,7 +556,17 @@ final class SetupUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Enter hours from 0 to 24, or clear to remove the default."].waitForNonExistence(timeout: 10), "correcting to the stored value clears the refusal")
         XCTAssertEqual(field.value as? String, "8")
         XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 5), "the session pad is down for the audit")
+        // The phone shell exposes its save status in Settings, not in a
+        // pushed Setup step. The iPad sidebar keeps the same status visible.
+        let phone = usesTabBar(app)
+        if phone { openSettings(app) }
         XCTAssertTrue(waitForLabel(app.staticTexts["save.status"].firstMatch, "All changes saved"), "session edits have autosaved before the audit")
+        if phone {
+            attachScreen(app, "218b-session-autosaved")
+            app.tabBars.buttons["Setup"].tap()
+            XCTAssertTrue(field.waitForExistence(timeout: 5), "return to the saved session field")
+            XCTAssertEqual(field.value as? String, "8")
+        }
         pause(app)
         let auditFrame = field.frame
         pause(app)
@@ -1749,12 +1759,23 @@ extension XCTestCase {
 
     /// iPhone: pushes the step from the stepper. iPad: selects it in the step list.
     @MainActor func goToStep(_ app: XCUIApplication, _ id: String) {
-        if usesTabBar(app), app.navigationBars.buttons.firstMatch.exists, !app.buttons["setup.step.\(id)"].exists {
-            app.navigationBars.buttons.firstMatch.tap()
+        if usesTabBar(app), !app.buttons["setup.step.\(id)"].exists {
+            let back = app.navigationBars.buttons["BackButton"].firstMatch
+            let stepper = app.staticTexts["screen.setup"]
+            // The r2 AX5 recording stays on Rules after the raw Back tap.
+            // Target the actual navigation control and settle before each
+            // tap; repeat only while the pushed step still owns that button.
+            for _ in 0..<3 where back.exists && !stepper.exists {
+                tapSettled(back, in: app)
+                if stepper.waitForExistence(timeout: 5) { break }
+            }
+            XCTAssertTrue(stepper.waitForExistence(timeout: 5), "Back returns to the Setup stepper")
         }
         let button = app.buttons["setup.step.\(id)"]
-        for _ in 0..<4 where !button.isHittable { app.swipeDown() }
         XCTAssertTrue(button.waitForExistence(timeout: 5), "the step \(id) in the stepper")
+        scrollClearForTap(button, in: app)
+        waitForStableFrame(button)
+        XCTAssertTrue(button.isHittable, "the step \(id) is clear of chrome before tapping")
         button.tap()
         XCTAssertTrue(app.staticTexts["setup.stepTitle"].waitForExistence(timeout: 5))
     }
