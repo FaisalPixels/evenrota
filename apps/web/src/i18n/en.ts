@@ -10,6 +10,17 @@
 import { PRODUCT_NAME } from '../brand';
 
 export const en = {
+  'setup.doctor.fte': 'Contracted fraction (FTE)',
+  'setup.doctor.fte.hint': 'Part-time fraction of full-time, e.g. 0.6. Use 1 for full-time.',
+  'setup.doctor.fte.error': 'Enter a fraction greater than 0 and no more than 1.',
+  'setup.department.sessionHours': 'Session hours',
+  'setup.department.sessionHours.hint': 'Unconfigured sessions contribute 0 hours. Sessions do not accrue on Leave, approved Day-off Requests or Holidays.',
+  'setup.department.sessionHours.orDay': 'OR Day hours',
+  'setup.department.sessionHours.opdAm': 'OPD morning hours',
+  'setup.department.sessionHours.opdPm': 'OPD afternoon hours',
+  'setup.department.sessionHours.academicDay': 'Academic Day hours',
+  'setup.department.sessionHours.error': 'Enter hours from 0 to 24, or leave blank for 0.',
+
   'app.title': PRODUCT_NAME,
   'app.tagline': 'Fair on-call, made simple',
   'nav.main': 'Main',
@@ -296,6 +307,9 @@ export const en = {
   'importDoctors.column.level': 'Training Level',
   'importDoctors.column.phone': 'Phone',
   'importDoctors.column.unit': 'Unit',
+  'importDoctors.column.fte': 'FTE (optional)',
+  'importDoctors.fteReview': 'Correct the FTE of each included row, or untick it. Use a fraction greater than 0 and no more than 1.',
+  'importDoctors.fteOf': 'FTE of {name}',
   'importDoctors.headerRow': 'First row is a header',
   'importDoctors.col.include': 'Add',
   'importDoctors.col.unit': 'Unit',
@@ -926,6 +940,10 @@ export const en = {
   'fairness.year.empty.description': 'Fairness appears here once a month in the Training Year has Calls.',
   'fairness.col.doctor': 'Doctor',
   'fairness.col.calls': 'Calls',
+  'fairness.col.hours': 'Hours',
+  'fairness.col.ytdHours': 'YTD hours',
+  'fairness.aria.hours': '{doctor}: {hours} hours, target {target} hours.',
+  'fairness.explain.hours': 'Hours include Call and configured sessions. The target is shown in parentheses. YTD sums the returned monthly hours; Opening Balance call counts add no hours.',
   'fairness.col.weekends': 'Weekends worked',
   'fairness.col.holidays': 'Holiday Calls',
   'fairness.col.availableDays': 'Available days',

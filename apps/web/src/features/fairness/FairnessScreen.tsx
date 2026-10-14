@@ -214,6 +214,7 @@ function MonthTab({
     );
   }
 
+  const showHours = rows.some(r => r.hours !== undefined);
   const dept = record.department;
   const slotsOfGrade = (gradeId: string) => dept.slots.filter((s) => s.gradeIds.includes(gradeId));
   const yearCurrent = !!year && year.record === record && year.base === month;
@@ -232,6 +233,7 @@ function MonthTab({
         if (gradeRows.length === 0) return null;
         const slots = slotsOfGrade(grade.id);
         const scale = Math.max(1, ...gradeRows.map((r) => Math.max(r.total, band(r.targetTotal).hi)));
+        const hoursScale = Math.max(1, ...gradeRows.map(r => Math.max(r.hours ?? 0, band(r.targetHours ?? 0).hi)));
         return (
           <Card key={grade.id} data-testid={`fairness-grade-${grade.id}`}>
             <h3 className="text-base font-semibold">{grade.name}</h3>
@@ -240,6 +242,7 @@ function MonthTab({
                 <tr>
                   <th scope="col" className="pb-2 text-start text-xs font-medium text-muted">{t('fairness.col.doctor')}</th>
                   <th scope="col" className="pb-2 text-start text-xs font-medium text-muted">{t('fairness.col.calls')}</th>
+                  {showHours && <th scope="col" className="pb-2 text-start text-xs font-medium text-muted">{t('fairness.col.hours')}</th>}
                   <th scope="col" className="pb-2 text-start text-xs font-medium text-muted">{t('fairness.col.weekends')}</th>
                   <th scope="col" className="pb-2 text-start text-xs font-medium text-muted">{t('fairness.col.holidays')}</th>
                   {slots.map((s) => (
@@ -251,6 +254,7 @@ function MonthTab({
                   {carryOver && (
                     <>
                       <th scope="col" className="pb-2 text-start text-xs font-medium text-muted">{t('fairness.col.ytdCalls')}</th>
+            {showHours && <th scope="col" className="pb-2 text-start text-xs font-medium text-muted">{t('fairness.col.ytdHours')}</th>}
                       <th scope="col" className="pb-2 text-start text-xs font-medium text-muted">{t('fairness.col.ytdWeekends')}</th>
                       <th scope="col" className="pb-2 text-start text-xs font-medium text-muted">{t('fairness.col.ytdHolidays')}</th>
                     </>
@@ -288,6 +292,13 @@ function MonthTab({
                         </span>
                         <CallsBar value={row.total} target={row.targetTotal} scale={scale} />
                       </td>
+                      {showHours && <td data-testid={`fairness-hours-${row.doctorId}`} className="w-40 py-1 pe-3 tabular-nums whitespace-nowrap"
+                        aria-label={row.hours !== undefined && row.targetHours !== undefined ? t('fairness.aria.hours', {doctor: row.doctorName, hours: row.hours.toFixed(1), target: row.targetHours.toFixed(1)}) : undefined}>
+                        {row.hours === undefined ? '—' : row.targetHours === undefined ? row.hours.toFixed(1) : <>
+                          {row.hours.toFixed(1)} ({row.targetHours.toFixed(1)})
+                          <CallsBar value={row.hours} target={row.targetHours} scale={hoursScale} />
+                        </>}
+                      </td>}
                       <td data-testid={`fairness-weekends-${row.doctorId}`} className="py-1 pe-3 tabular-nums">
                         {row.weekend}
                       </td>
@@ -324,6 +335,7 @@ function MonthTab({
                           <td data-testid={`fairness-ytd-calls-${row.doctorId}`} className="py-1 pe-3 tabular-nums">
                             {ytd.total}
                           </td>
+                          {showHours && <td data-testid={`fairness-ytd-hours-${row.doctorId}`} className="py-1 pe-3 tabular-nums">{ytd.hours?.toFixed(1) ?? '—'}</td>}
                           <td data-testid={`fairness-ytd-weekends-${row.doctorId}`} className="py-1 pe-3 tabular-nums">
                             {ytd.weekend}
                           </td>
@@ -334,7 +346,7 @@ function MonthTab({
                       )}
                       {carryOver && !ytd && (
                         <>
-                          <td colSpan={3} className="py-1 pe-3 text-muted">
+                          <td colSpan={showHours ? 4 : 3} className="py-1 pe-3 text-muted">
                             …
                           </td>
                         </>
@@ -351,6 +363,7 @@ function MonthTab({
       <div className="flex flex-col gap-1 text-sm text-muted" data-testid="fairness-notes">
         <p>{t('fairness.explain.availableDays')}</p>
         <p>{t('fairness.explain.band')}</p>
+        {showHours && <p>{t('fairness.explain.hours')}</p>}
         <p>{t('fairness.explain.weekend')}</p>
         <p>{carryOver ? t('fairness.explain.carryOver') : t('fairness.explain.noCarryOver')}</p>
       </div>
@@ -407,6 +420,7 @@ function YearTab({
 
   const rowsOf = (doctorId: string): (FairnessRow | undefined)[] =>
     year.months.map((m) => year.rows[m]?.find((r) => r.doctorId === doctorId));
+  const showHours = year.months.some(m => year.rows[m]?.some(r => r.hours !== undefined));
   const ready = year.complete && !year.failed;
   const ytdOf = (doctorId: string): Ytd | null => {
     if (!ready) return null; // the latest row may still be missing: no early YTD figures
@@ -431,6 +445,7 @@ function YearTab({
               </th>
             ))}
             <th scope="col" className="pb-2 text-start text-xs font-medium text-muted">{t('fairness.col.ytdCalls')}</th>
+            {showHours && <th scope="col" className="pb-2 text-start text-xs font-medium text-muted">{t('fairness.col.ytdHours')}</th>}
             <th scope="col" className="pb-2 text-start text-xs font-medium text-muted">{t('fairness.col.ytdWeekends')}</th>
             <th scope="col" className="pb-2 text-start text-xs font-medium text-muted">{t('fairness.col.ytdHolidays')}</th>
           </tr>
@@ -455,6 +470,7 @@ function YearTab({
                     <td data-testid={`fairness-year-ytd-calls-${id}`} className="py-1 pe-3 tabular-nums">
                       {ytd.total}
                     </td>
+                    {showHours && <td data-testid={`fairness-year-ytd-hours-${id}`} className="py-1 pe-3 tabular-nums">{ytd.hours?.toFixed(1) ?? '—'}</td>}
                     <td data-testid={`fairness-year-ytd-weekends-${id}`} className="py-1 pe-3 tabular-nums">
                       {ytd.weekend}
                     </td>
@@ -463,7 +479,7 @@ function YearTab({
                     </td>
                   </>
                 ) : (
-                  <td colSpan={3} className="py-1 pe-3 text-muted">
+                  <td colSpan={showHours ? 4 : 3} className="py-1 pe-3 text-muted">
                     …
                   </td>
                 )}
@@ -472,6 +488,7 @@ function YearTab({
           })}
         </tbody>
       </Table>
+      {showHours && <p className="text-sm text-muted">{t('fairness.explain.hours')}</p>}
       <p className="text-sm text-muted">{carryOver ? t('fairness.explain.carryOver') : t('fairness.explain.noCarryOver')}</p>
     </div>
   );

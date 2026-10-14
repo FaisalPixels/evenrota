@@ -1,3 +1,4 @@
+import { newDepartmentRecord } from '../../state/factory';
 import { describe, expect, it } from 'vitest';
 import type { Department, Grade } from '@rota/engine';
 import { buildRows, detectColumns, matchGrade, matchLevel } from './model';
@@ -164,5 +165,28 @@ describe('buildRows', () => {
       unitName: 'Unit 1',
       unitId: 'u1',
     });
+  });
+});
+
+
+describe('optional FTE column (218b)', () => {
+  const dept = newDepartmentRecord('FTE', 'generic').department;
+  it('detects both headers, omits blank/full-time fields and accepts both Arabic digit families', () => {
+    for (const header of ['FTE', 'contractedFraction']) {
+      const grid = [['Name', 'Grade', header], ['سارة أحمد', 'Junior Resident', '٠٫٦'], ['محمد علي', 'Junior Resident', '۰.۵'], ['Blank', 'Junior Resident', ''], ['Full', 'Junior Resident', '1']];
+      const columns = detectColumns(grid[0]!);
+      expect(columns.fte).toBe(2);
+      const rows = buildRows(grid, columns, dept);
+      expect(rows.map(r => r.contractedFraction)).toEqual([0.6, 0.5, undefined, undefined]);
+      expect(rows.every(r => r.problems.length === 0)).toBe(true);
+    }
+  });
+  it('keeps unsafe drafts visible with a per-row refusal', () => {
+    for (const raw of ['0', '-0.1', '1.1', 'NaN', 'Infinity', 'no', '0x1']) {
+      const grid = [['Name', 'Grade', 'fte'], ['Test', 'Junior Resident', raw]];
+      const row = buildRows(grid, detectColumns(grid[0]!), dept)[0]!;
+      expect(row.fte).toBe(raw);
+      expect(row.problems).toContain('Enter a fraction greater than 0 and no more than 1.');
+    }
   });
 });

@@ -83,6 +83,7 @@ nonisolated struct DepartmentSnapshot: Equatable, Sendable {
         let activeFrom: String?
         let activeTo: String?
         let trainingLevel: Int?
+        let contractedFraction: Double?
         let orWeekdays: [Int]
         let orDates: [String]
         let orCancelled: [String]
@@ -108,6 +109,7 @@ nonisolated struct DepartmentSnapshot: Equatable, Sendable {
     let slots: [Slot]
     let academicDay: AcademicDay?
     let rules: [String: Rule]
+    let sessionHours: [String: Double]
 
     /// The active department of an AppState, or nil when there is none.
     static func active(in state: Data) -> DepartmentSnapshot? {
@@ -142,6 +144,7 @@ nonisolated struct DepartmentSnapshot: Equatable, Sendable {
             if let obj = value as? [String: Any] { parsedRules[id] = Self.rule(id: id, obj) }
         }
         rules = parsedRules
+        sessionHours = Self.numberMap(dept["sessionHours"]) ?? [:]
         attachments = Self.objects(dept["attachments"]).map {
             Attachment(residentId: $0["residentId"] as? String ?? "", consultantId: $0["consultantId"] as? String ?? "",
                        from: $0["from"] as? String ?? "", to: $0["to"] as? String ?? "")
@@ -158,6 +161,7 @@ nonisolated struct DepartmentSnapshot: Equatable, Sendable {
                 activeFrom: doc["activeFrom"] as? String,
                 activeTo: doc["activeTo"] as? String,
                 trainingLevel: (doc["trainingLevel"] as? NSNumber)?.intValue,
+                contractedFraction: Self.num(doc["contractedFraction"]),
                 orWeekdays: Self.ints(sessions["orWeekdays"]),
                 orDates: sessions["orDates"] as? [String] ?? [],
                 orCancelled: sessions["orCancelled"] as? [String] ?? [],

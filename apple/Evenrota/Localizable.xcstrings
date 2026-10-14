@@ -7279,6 +7279,150 @@
           }
         }
       }
+    },
+    "setupDoctorFte": {
+      "comment": "setup.doctor.fte",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Contracted fraction (FTE)"
+          }
+        }
+      }
+    },
+    "setupDoctorFteShort": {
+      "comment": "setup.doctor.fte.short",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FTE"
+          }
+        }
+      }
+    },
+    "setupDoctorFteHint": {
+      "comment": "setup.doctor.fte.hint",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Part-time fraction of full-time, e.g. 0.6. Use 1 for full-time."
+          }
+        }
+      }
+    },
+    "setupDoctorFteError": {
+      "comment": "setup.doctor.fte.error",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enter a fraction greater than 0 and no more than 1."
+          }
+        }
+      }
+    },
+    "setupDepartmentSessionHours": {
+      "comment": "setup.department.sessionHours",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Session-hour defaults"
+          }
+        }
+      }
+    },
+    "setupDepartmentSessionHoursHint": {
+      "comment": "setup.department.sessionHours.hint",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unconfigured sessions contribute 0 h. Sessions do not accrue on Leave, approved Days off or department Holidays."
+          }
+        }
+      }
+    },
+    "setupDepartmentSessionHoursOrDay": {
+      "comment": "setup.department.sessionHours.orDay",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "OR day hours"
+          }
+        }
+      }
+    },
+    "setupDepartmentSessionHoursOpdAm": {
+      "comment": "setup.department.sessionHours.opdAm",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "OPD morning hours"
+          }
+        }
+      }
+    },
+    "setupDepartmentSessionHoursOpdPm": {
+      "comment": "setup.department.sessionHours.opdPm",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "OPD afternoon hours"
+          }
+        }
+      }
+    },
+    "setupDepartmentSessionHoursAcademicDay": {
+      "comment": "setup.department.sessionHours.academicDay",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Academic Day hours"
+          }
+        }
+      }
+    },
+    "setupDepartmentSessionHoursShort": {
+      "comment": "setup.department.sessionHours.short",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hours"
+          }
+        }
+      }
+    },
+    "setupDepartmentSessionHoursError": {
+      "comment": "setup.department.sessionHours.error",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enter hours from 0 to 24, or clear to remove the default."
+          }
+        }
+      }
     }
   },
   "version": "1.0"
