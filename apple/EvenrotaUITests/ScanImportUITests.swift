@@ -74,13 +74,36 @@ final class ScanImportUITests: XCTestCase {
             if cell.frame == settled { break }
             settled = cell.frame
         }
-        cell.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         // iOS 26's confirm button carries identifier 'Add' with label 'Done'
         // once a photo is selected (run 20261013-152346: '1 Photo, Location
         // Included' shown, identifier 'Add', label 'Done'); the label prefix
         // stays for the 'Add N Photos' shape other revisions present.
-        let add = app.buttons.matching(NSPredicate(format: "identifier == 'Add' OR label BEGINSWITH 'Add'")).firstMatch
-        XCTAssertTrue(add.waitForExistence(timeout: 5)); add.tap()
+        // iOS 27 keeps a bare 'Done' confirm with no identifier, disabled
+        // until a selection exists (run 20261014-154041), and swallowed the
+        // first synthesized cell tap whole — the grid stayed pristine to the
+        // last recording frame. So a tap only counts once the picker itself
+        // shows the consequence: the confirm enabling, or a single selection
+        // auto-confirming and dismissing straight to the app's file row.
+        let confirm = app.buttons.matching(NSPredicate(format: "identifier == 'Add' OR label == 'Done' OR label BEGINSWITH 'Add'")).firstMatch
+        let enabled = NSPredicate(format: "isEnabled == true")
+        let row = app.staticTexts["import.file.Photo - IMG_0001"]
+        var picked = false
+        for attempt in 0..<3 {
+            if !cell.exists { picked = true; break }
+            cell.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+            if row.waitForExistence(timeout: 2) { picked = true; break }
+            if XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: enabled, object: confirm)], timeout: 3) == .completed { picked = true; break }
+            attachScreen(app, "scan-photo-unselected-\(attempt)")
+        }
+        XCTAssertTrue(picked, "a photo tap must select: the picker's confirm enables, or the picker auto-confirms to the file row")
+        if !row.exists, cell.exists {
+            XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: enabled, object: confirm)], timeout: 5), .completed, "the confirm control is enabled for the selected photo")
+            confirm.tap()
+        }
+        // The picker must actually close — its grid cell disappears — for
+        // either shape; the read itself stays proven downstream by the
+        // import.file.Photo - IMG_0001 assertion.
+        XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: cell)], timeout: 10), .completed, "the picker closes after its selection is confirmed")
     }
     @MainActor private func scannedPDF() throws -> URL {
         let path = try XCTUnwrap(ProcessInfo.processInfo.environment["EVENROTA_SCAN_MEDIA"])
