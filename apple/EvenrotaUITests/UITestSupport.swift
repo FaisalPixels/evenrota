@@ -44,8 +44,20 @@ extension XCTestCase {
         // iPhone: Recents / Shared / Browse tabs. iPad: a sidebar of locations, no Browse tab.
         let browse = app.buttons["Browse"].firstMatch
         let sidebarLocation = app.cells.matching(NSPredicate(format: "label BEGINSWITH 'On My'")).firstMatch
-        let picker = NSPredicate { _, _ in browse.exists || sidebarLocation.exists }
-        XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: picker, object: nil)], timeout: 15), .completed, "the file picker")
+        // iOS 27 also reopens straight inside the location the previous pick
+        // left (round 14, 20261014-210529: no Browse tab and no location cell,
+        // the file rows already listed), and its remote picker host took
+        // 16.5 s of that run's first open to show anything. So on iOS 27 the
+        // item view itself proves the picker is open, with twice the budget.
+        // iOS 26 keeps the exact predicate and budget the SE runs pass with.
+        var picker = NSPredicate { _, _ in browse.exists || sidebarLocation.exists }
+        var openBudget = 15.0
+        if #available(iOS 27, *) {
+            let fileView = app.collectionViews["File View"].firstMatch
+            picker = NSPredicate { _, _ in browse.exists || sidebarLocation.exists || fileView.exists }
+            openBudget = 30
+        }
+        XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: picker, object: nil)], timeout: openBudget), .completed, "the file picker")
         if browse.exists, !browse.isSelected { browse.tap() }
         let title = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'On My'")).firstMatch
         let inFolder = app.otherElements.matching(NSPredicate(format: "identifier CONTAINS 'Source: com.apple.FileProvider.LocalStorage'")).firstMatch
@@ -53,27 +65,62 @@ extension XCTestCase {
             let location = app.cells.matching(NSPredicate(format: "label BEGINSWITH 'On My'")).firstMatch
             if location.waitForExistence(timeout: 5) { location.tap() } else if title.exists { title.tap() }
         }
-        // List rows are cells, tapped directly (never the name: a tap on the
-        // name can start renaming it). Icon thumbnails are images above their
-        // names (the name wraps without its extension there).
-        let cell = app.descendants(matching: .cell).matching(NSPredicate(format: "label CONTAINS %@", name)).firstMatch
-        if cell.waitForExistence(timeout: 5) {
-            cell.tap()
-        } else {
-            let stem = ((name as NSString).deletingPathExtension as NSString).lastPathComponent
-            let label = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", stem)).firstMatch
-            if !label.waitForExistence(timeout: 5) {
-                print("PICKER-TREE \(app.debugDescription)")
-                attachScreen(app, "picker-missing")
+        if #available(iOS 27, *) {
+            // iOS 27's icon Cell is actionable, but its Image is not. In
+            // icon mode the cell center can hit the wrapped, editable name,
+            // and in the list mode another plan's runs leave behind the row
+            // label drops the extension entirely ("april, Office Open XML
+            // spreadsheet, 9:10 PM - 4 KB", round 14, 20261014-210529). So
+            // drive Files to its own list layout and open the actual row,
+            // matched by full name or stem. This mirrors 218b's 2dd35a1 so
+            // the helpers converge when phase-2 merges its helper.
+            let fileView = app.collectionViews["File View"].firstMatch
+            XCTAssertTrue(fileView.waitForExistence(timeout: 5), "the Files item view")
+            if (fileView.value as? String) != "List Mode" {
+                let more = app.buttons["OverflowBarButtonItem"].firstMatch
+                XCTAssertTrue(more.waitForExistence(timeout: 5), "Files view options")
+                more.tap()
+                let list = app.buttons["List"].firstMatch
+                XCTAssertTrue(list.waitForExistence(timeout: 5), "Files list view option")
+                list.tap()
             }
-            XCTAssertTrue(label.exists, "\(name) is listed in the picker")
-            // The thumbnail sits above its name; tapping the name itself can
-            // start renaming it.
-            label.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.0)).withOffset(CGVector(dx: 0, dy: -60)).tap()
+            let listed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", "List Mode"), object: fileView)
+            XCTAssertEqual(XCTWaiter.wait(for: [listed], timeout: 5), .completed, "Files changes to list view")
+            let stem = (name as NSString).deletingPathExtension
+            let file = fileView.cells.matching(NSPredicate(format: "label CONTAINS %@ OR identifier CONTAINS %@", name, stem)).firstMatch
+            XCTAssertTrue(file.waitForExistence(timeout: 5), "\(name) is listed in the picker")
+            waitForStableFrame(file)
+            XCTAssertTrue(file.isEnabled, "the file row is enabled")
+            XCTAssertTrue(file.isHittable, "the file opening target is hittable")
+            let detail = XCTAttachment(string: file.debugDescription)
+            detail.name = "picker-file-row"
+            detail.lifetime = .keepAlways
+            add(detail)
+            file.tap()
+        } else {
+            // List rows are cells, tapped directly (never the name: a tap on
+            // the name can start renaming it). Icon thumbnails are images above their
+            // names (the name wraps without its extension there).
+            let cell = app.descendants(matching: .cell).matching(NSPredicate(format: "label CONTAINS %@", name)).firstMatch
+            if cell.waitForExistence(timeout: 5) {
+                cell.tap()
+            } else {
+                let stem = ((name as NSString).deletingPathExtension as NSString).lastPathComponent
+                let label = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", stem)).firstMatch
+                if !label.waitForExistence(timeout: 5) {
+                    print("PICKER-TREE \(app.debugDescription)")
+                    attachScreen(app, "picker-missing")
+                }
+                XCTAssertTrue(label.exists, "\(name) is listed in the picker")
+                // The thumbnail sits above its name; tapping the name itself can
+                // start renaming it.
+                label.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.0)).withOffset(CGVector(dx: 0, dy: -60)).tap()
+            }
         }
         // Some layouts select first and open with a button.
         let open = app.buttons["Open"].firstMatch
         if open.waitForExistence(timeout: 2), open.isEnabled { open.tap() }
+        XCTAssertTrue(inFolder.waitForNonExistence(timeout: 5), "choosing the file dismisses the document picker")
     }
 
     /// Saves the exported file wherever the exporter opens ("On My iPhone/iPad" on a simulator).
