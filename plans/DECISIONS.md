@@ -877,6 +877,26 @@ The iOS 26 SE audit can flag high-contrast AX5 dark-mode StaticText inconsistent
 
 A ratio below 4.5, a non-StaticText element, another issue type, invalid/partly out-of-window geometry, or an unmeasurable image receives no H2 exemption. H1, all existing chrome/off-viewport rules, label-specific expected failures, audit retries and strict stopping remain unchanged. `apple/scripts/test-audit-contrast.sh` runs the same image measurer on the macOS host with synthetic images, without a simulator. It covers 15:1 passing; 4.4:1 and 3:1 failing; a single-colour image, missing/transparent images, percentile outliers, the exact unrounded threshold, issue/type eligibility and frame boundaries.
 
+### §81: H3, planner ruling 2026-10-14 (amends H2's percentiles)
+
+Round 9 showed H2's fixed percentiles misreading thin light-mode text. The Weekend Block hint is solid Muted `#5c6360` on Surface `#ffffff`, which is 6.1607:1 from the tokens and from the screenshot's own solid pixels. But its glyphs cover only 7.615% of the element screenshot, so the 10th percentile landed on an antialiased edge pixel (RGB 125,131,128) and H2 computed 3.8672:1. The same happens in dark mode whenever bright text covers less than 2% of the crop. H3 replaces only how the two ends are chosen:
+
+- **Low end:** the luminance of the darkest **exact sRGB colour** that covers **at least 1%** of the element screenshot's pixels.
+- **High end:** the luminance of the brightest exact sRGB colour that covers at least 1%.
+- Ratio: `(high + 0.05) / (low + 0.05)`, unrounded, against **4.5**.
+- If fewer than two distinct colours each reach 1%, the image is **unmeasurable** and receives no exemption.
+
+The rest of H2 stands: StaticText only, contrast issues only, finite in-window frames, the log line (now `AUDIT-ISSUE measured <ratio>:1 (H2/H3)`), the attached element screenshot, H1, the chrome rules, retries and strict stopping.
+
+The host suite must add:
+1. A synthetic replica of the round 9 element: about 7.6% solid `#5c6360` glyph pixels with an antialiased ramp, on `#ffffff`. It qualifies at about 6.16:1.
+2. The same geometry with a solid 3:1 foreground. It stays strict.
+3. The dark-mode mirror: about 1.5% solid `#e6eeec` on `#121a1c`. It qualifies.
+4. An antialias-only or gradient image with no second colour reaching 1%. It is unmeasurable.
+5. The exact 4.5 boundary.
+
+All existing H2 host cases stay. Expected results may change only where H3 deliberately changes the outcome, and each such change must be named in the report.
+
 Round 5 merged phase-2 `e458d7c` separately as `62b4f5f` without conflicts and passed the complete requested host gates and lock-free build. The two retained r2 SE failures are repaired in `2a22c17`: save.status is targeted in Settings on iPhone, and step navigation targets/stabilizes BackButton, waits for the stepper and clears the next step button of chrome. Every original assertion and audit remains. Runtime acceptance is reserved for the planner's unstarted `218b-r3` SE then Pro Max queue; no builder simulator run is authorized.
 
 
