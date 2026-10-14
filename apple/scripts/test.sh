@@ -59,6 +59,7 @@ echo "results: ${run#$apple/}"
 (cd "$root" && npx tsx apple/scripts/make-inputs-goldens.mts --check)
 (cd "$root" && npx tsx apple/scripts/make-import-goldens.mts --check)
 (cd "$root" && npx tsx apple/scripts/make-scan-goldens.mts --check)
+"$here/test-scan-host.sh" --check
 
 echo "building for testing"
 dd="$out/dd-test"

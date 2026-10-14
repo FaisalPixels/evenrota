@@ -35,6 +35,27 @@ actor ScanRecognizer {
         let width = Double(image.width)
         let height = Double(image.height)
 
+        let observations: [DocumentObservation]
+        let languages: [String]
+#if DEBUG
+        if let recorded = try Self.recordedObservations() {
+            observations = recorded.observations
+            languages = recorded.languages
+        } else {
+            (observations, languages) = try await Self.liveObservations(on: image)
+        }
+#else
+        (observations, languages) = try await Self.liveObservations(on: image)
+#endif
+        try Task.checkCancellation()
+        let (items, counts) = Self.textItems(observations, width: width, height: height)
+        guard !items.isEmpty else { throw Failure.noLineBoxes }
+        return ScanRecognition(page: ScanPdfPage(items: items, width: width, height: height), languages: languages,
+                               boxCounts: counts)
+    }
+
+    /// The host recorder and production recognition use the same live request.
+    nonisolated static func liveObservations(on image: CGImage) async throws -> ([DocumentObservation], [String]) {
         var request = RecognizeDocumentsRequest()
         request.textRecognitionOptions.minimumTextHeightFraction = 0
         request.textRecognitionOptions.automaticallyDetectLanguage = true
@@ -42,12 +63,34 @@ actor ScanRecognizer {
         request.barcodeDetectionOptions.enabled = false
         let languages = request.supportedRecognitionLanguages.map(\.minimalIdentifier)
         let observations = try await request.perform(on: image, orientation: .up)
-        try Task.checkCancellation()
-        let (items, counts) = Self.textItems(observations, width: width, height: height)
-        guard !items.isEmpty else { throw Failure.noLineBoxes }
-        return ScanRecognition(page: ScanPdfPage(items: items, width: width, height: height), languages: languages,
-                               boxCounts: counts)
+        return (observations, languages)
     }
+
+#if DEBUG
+    /// V4 replaces only Vision's output. The same normalized observations
+    /// still pass through textItems, the core parser and the unchanged review.
+    private nonisolated static func recordedObservations() throws -> RecordedObservations? {
+        let args = ProcessInfo.processInfo.arguments
+        guard let index = args.firstIndex(of: "-EvenrotaScanRecordedObservations") else { return nil }
+        guard index + 1 < args.count, args[index + 1] == "invented-april-ui",
+              let url = Bundle.main.url(forResource: args[index + 1], withExtension: "json",
+                                        subdirectory: "scan-observations") else {
+            throw CocoaError(.fileReadNoSuchFile)
+        }
+        let recorded = try JSONDecoder().decode(RecordedObservations.self, from: Data(contentsOf: url))
+        guard recorded.width > 0, recorded.height > 0, max(recorded.width, recorded.height) <= 2048 else {
+            throw CocoaError(.coderInvalidValue)
+        }
+        return recorded
+    }
+
+    private nonisolated struct RecordedObservations: Decodable {
+        var width: Int
+        var height: Int
+        var languages: [String]
+        var observations: [DocumentObservation]
+    }
+#endif
 
     /// V2: ImageIO decodes a bounded, orientation-normalized thumbnail in
     /// memory. Never upscale, and never retain the original in sheet state.

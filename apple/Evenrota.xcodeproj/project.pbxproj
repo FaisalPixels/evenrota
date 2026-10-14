@@ -161,6 +161,7 @@
 				D8D2479207B17192FD45CF0B,
 				AA5E10A662B766015031E6D9,
 				EF87FF2B45A9736F292D3FBA,
+				208000000000000000000011,
 			);
 			buildRules = (
 			);
@@ -267,6 +268,21 @@
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXShellScriptBuildPhase section */
+		208000000000000000000011 = {
+			isa = PBXShellScriptBuildPhase;
+			buildActionMask = 2147483647;
+			files = ();
+			inputPaths = ("$(PROJECT_DIR)/Fixtures/ScanObservations/invented-april-ui.json");
+			name = "Copy DEBUG scan observations";
+			outputPaths = (
+				"$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/scan-observations",
+				"$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/scan-observations/invented-april-ui.json",
+				"$(DERIVED_FILE_DIR)/scan-observations-$(CONFIGURATION).stamp",
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "# V4: invented host Vision observations are a DEBUG-only test resource.\nset -eu\ndest=\"${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}/scan-observations\"\nif [ \"${CONFIGURATION}\" = Debug ]; then\n  mkdir -p \"$dest\"\n  cp \"${PROJECT_DIR}/Fixtures/ScanObservations/invented-april-ui.json\" \"$dest/invented-april-ui.json\"\nelse\n  rm -rf \"$dest\"\nfi\ntouch \"${DERIVED_FILE_DIR}/scan-observations-${CONFIGURATION}.stamp\"\n";
+		};
 		EF87FF2B45A9736F292D3FBA = {
 			isa = PBXShellScriptBuildPhase;
 			buildActionMask = 2147483647;

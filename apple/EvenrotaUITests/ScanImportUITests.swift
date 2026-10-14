@@ -1,5 +1,6 @@
-// Real native pickers and real Vision. The ignored raster is invented and
-// seeded by test.sh under its simulator lock, never a mocked parser reply.
+// Real native pickers. V4's review walk uses recorded host Vision observations;
+// live simulator Vision stays in ScanSmokeTests and the cancellation walk.
+// The ignored raster is invented and seeded by test.sh under its simulator lock.
 import UIKit
 import VisionKit
 import XCTest
@@ -114,7 +115,7 @@ final class ScanImportUITests: XCTestCase {
     @MainActor func testPhotoAndScannedPDFReachTheUnchangedReviewInBothTimeZones() throws {
         let pdf = try scannedPDF(); defer { try? FileManager.default.removeItem(at: pdf) }
         for zone in ["Asia/Riyadh", "America/New_York"] {
-            let app = launch(zone: zone)
+            let app = launch(["-EvenrotaScanRecordedObservations", "invented-april-ui"], zone: zone)
             open(app); pickPhoto(app)
             XCTAssertTrue(app.staticTexts["import.file.Photo - IMG_0001"].waitForExistence(timeout: 30))
             attachScreen(app, "scan-photo-read-\(zone.replacingOccurrences(of: "/", with: "-"))")

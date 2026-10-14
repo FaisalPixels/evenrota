@@ -22,7 +22,17 @@ assert.ok(reply?.ok, reply?.error ?? 'no core reply');
 const rotas = JSON.parse(reply.result!).value;
 assert.equal(rotas.length, 1);
 const rota = rotas[0];
-assert.equal(rota.month, '2026-06');
-assert.ok(rota.rows.length >= 28, `expected >=28 dated rows, got ${rota.rows.length}`);
+if (process.argv.includes('--ui')) {
+  console.log(`V4 host app-core UI parse: ${JSON.stringify(rota)}`);
+  assert.equal(rota.month, '2026-04');
+  assert.equal(rota.rows.length, 4);
+  assert.equal(rota.slotColumns.length, 3);
+  for (const name of ['Dahban', 'Hatal', 'Fawwaz', 'Zumar', 'Fawaz', 'Talal']) {
+    assert.ok(JSON.stringify(rota).includes(name), `recorded UI page must retain ${name}`);
+  }
+} else {
+  assert.equal(rota.month, '2026-06');
+  assert.ok(rota.rows.length >= 28, `expected >=28 dated rows, got ${rota.rows.length}`);
+}
 assert.ok(rota.slotColumns.length >= 1);
 console.log(`host app-core parse: month=${rota.month}, datedRows=${rota.rows.length}, slots=${rota.slotColumns.length}`);
