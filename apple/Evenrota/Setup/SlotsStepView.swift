@@ -12,9 +12,42 @@ struct SlotFormTarget: Identifiable, Hashable {
     var id: String { "slot.\(slotId ?? "new")" }
 }
 
+/// The template menu's label text as a UIKit label: through a Menu's UIKit
+/// bridge, UIKit-exact frames keep scaling with Dynamic Type (a SwiftUI Text
+/// there does not, and the iOS 27 audit's Dynamic Type check fails it) and
+/// the words wrap at the largest sizes. Hidden from VoiceOver; the Menu
+/// carries the label itself.
+private struct MenuLabelText: UIViewRepresentable {
+    var text: String
+
+    func makeUIView(context: Context) -> UILabel {
+        let label = UILabel()
+        label.numberOfLines = 0
+        label.lineBreakMode = .byWordWrapping
+        label.textAlignment = .natural
+        label.backgroundColor = .clear
+        label.adjustsFontForContentSizeCategory = true
+        label.font = UIFontMetrics(forTextStyle: .body)
+            .scaledFont(for: .systemFont(ofSize: UIFont.labelFontSize, weight: .semibold))
+        label.textColor = UIColor(named: "AccentStrong")
+        return label
+    }
+
+    func updateUIView(_ view: UILabel, context: Context) {
+        view.text = text
+    }
+
+    func sizeThatFits(_ proposal: ProposedViewSize, uiView: UILabel, context: Context) -> CGSize? {
+        guard let width = proposal.width else { return nil }
+        let height = uiView.sizeThatFits(CGSize(width: width, height: .greatestFiniteMagnitude)).height
+        return CGSize(width: width, height: height)
+    }
+}
+
 struct SlotsStepView: View {
     let dept: DepartmentSnapshot
     let model: SetupModel
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var templates: [SlotTemplate] = []
     @State private var formTarget: SlotFormTarget?
     @State private var removing: DepartmentSnapshot.Slot?
@@ -26,12 +59,14 @@ struct SlotsStepView: View {
             SetupCard(identifier: "setup.slots") {
                 VStack(alignment: .leading, spacing: Tokens.Spacing.base * 3) {
                     SetupHeading(Text(.setupSlotsHeading))
-                    // Side by side where they fit on one line each, stacked
-                    // otherwise: squeezing them into one row turns the
-                    // capsules into circles on a narrow screen.
-                    ViewThatFits(in: .horizontal) {
-                        HStack(spacing: Tokens.Spacing.base * 2) { templateMenu; addButton }
-                        VStack(alignment: .leading, spacing: Tokens.Spacing.base * 2) { templateMenu; addButton }
+                    // Keep the same accessibility nodes when a text-size
+                    // change stacks the actions, including during the audit.
+                    let actions = dynamicTypeSize.isAccessibilitySize
+                        ? AnyLayout(VStackLayout(alignment: .leading, spacing: Tokens.Spacing.base * 2))
+                        : AnyLayout(HStackLayout(spacing: Tokens.Spacing.base * 2))
+                    actions {
+                        templateMenu
+                        addButton
                     }
                 }
                 if dept.slots.isEmpty {
@@ -84,18 +119,30 @@ struct SlotsStepView: View {
             }
         } label: {
             HStack(spacing: Tokens.Spacing.base * 1.5) {
-                Text(.setupSlotsTemplate)
-                    .fixedSize(horizontal: true, vertical: false)
+                // A UIKit label like the picker's value text: a SwiftUI Text
+                // in a Menu's label is bridged to UIKit without Dynamic Type
+                // scaling, which the iOS 27 audit's Dynamic Type check fails.
+                // This one scales and wraps to its full height; the Menu
+                // announces the label itself, below.
+                MenuLabelText(text: String(localized: .setupSlotsTemplate))
+                    .accessibilityHidden(true)
                 Image(systemName: "chevron.up.chevron.down")
+                    .font(.system(Tokens.TextStyle.base, weight: .semibold))
                     .accessibilityHidden(true)
             }
-            .font(.system(Tokens.TextStyle.base, weight: .semibold))
             .foregroundStyle(Color("AccentStrong"))
             .padding(.vertical, Tokens.Spacing.base * 2.5)
             .padding(.horizontal, Tokens.Spacing.base * 4)
             .frame(minHeight: 44)
-            .overlay(Capsule().strokeBorder(Color("Line")))
+            .overlay {
+                if dynamicTypeSize.isAccessibilitySize {
+                    RoundedRectangle(cornerRadius: Tokens.Radius.lg).strokeBorder(Color("Line"))
+                } else {
+                    Capsule().strokeBorder(Color("Line"))
+                }
+            }
         }
+        .accessibilityLabel(Text(.setupSlotsTemplate))
         .accessibilityIdentifier("setup.slots.template")
     }
 
@@ -103,8 +150,10 @@ struct SlotsStepView: View {
         Button {
             formTarget = SlotFormTarget(slotId: nil)
         } label: {
+            // Bare, like the people step's Add doctor button: any fixedSize
+            // on a button's label trips the audit's Dynamic Type check on
+            // iOS 27, which then reports the button itself.
             Text(.setupSlotsAdd)
-                .fixedSize(horizontal: true, vertical: false)
         }
         .buttonStyle(SetupButtonStyle(kind: .primary))
         .accessibilityIdentifier("setup.slots.add")
@@ -179,6 +228,8 @@ struct SlotRow: View {
             if let hoursText { line(String(localized: .setupSlotCallHours), hoursText) }
             line(String(localized: .setupSlotStaffing), staffingText)
             line(String(localized: .setupSlotRunsOn), runsOn)
+            if let gap = slot.callGapMinDays { line(String(localized: .setupSlotGap), String(gap)) }
+            if let cap = slot.maxConsecutiveNights { line(String(localized: .setupSlotNightCap), String(cap)) }
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: Tokens.Spacing.base * 3) { buttons }
                 VStack(alignment: .leading, spacing: Tokens.Spacing.base * 2) { buttons }
@@ -276,6 +327,7 @@ struct SlotFormSheet: View {
     @State private var hoursError = (weekday: false, weekend: false, holiday: false)
     @State private var countsError = (weekday: false, weekend: false, holiday: false)
     @State private var timesError = (weekday: false, weekend: false, holiday: false)
+    @State private var overrideError: String?
     @State private var saving = false
     @State private var seeded = false
 
@@ -304,6 +356,7 @@ struct SlotFormSheet: View {
                     }
                     SetupCard { staffingSection }
                     SetupCard { hoursSection }
+                    SetupCard { overridesSection }
                     SetupCard { runsSection }
                     SetupCard { balanceSection }
                     SetupCard { nightFloatSection }
@@ -362,11 +415,32 @@ struct SlotFormSheet: View {
             f.restDaysBefore = "0"
             f.restDaysAfter = "2"
         }
+        f.callGapOverride = editing?.callGapMinDays != nil
+        f.callGapMinDays = editing?.callGapMinDays.map(String.init) ?? ""
+        f.nightCapOverride = editing?.maxConsecutiveNights != nil
+        f.maxConsecutiveNights = editing?.maxConsecutiveNights.map(String.init) ?? ""
+        f.inheritedCallGap = dept.rules["callGap"]?.minDays ?? 3
+        f.inheritedNightCap = dept.rules["maxConsecutiveNights"]?.max ?? 4
         f.seedStaffing(editing?.count)
         fields = f
     }
 
     // MARK: Sections
+
+    @ViewBuilder private var overridesSection: some View {
+        SetupLabel(Text(.setupSlotOverrides))
+        SetupToggle(on: Binding(get: { fields.callGapOverride ?? false }, set: { fields.callGapOverride = $0 }), identifier: "setup.slot.gapOverride") { Text(.setupSlotGapOverride) }
+        if fields.callGapOverride == true {
+            SetupFormField(label: String(localized: .setupSlotGap), text: Binding(get: { fields.callGapMinDays ?? "" }, set: { fields.callGapMinDays = $0; overrideError = nil }), identifier: "setup.slot.gap", keyboard: .numberPad, shortTitle: SetupNumber.text(fields.inheritedCallGap ?? 3))
+        }
+        SetupHint(Text(.setupSlotGapHint))
+        SetupToggle(on: Binding(get: { fields.nightCapOverride ?? false }, set: { fields.nightCapOverride = $0 }), identifier: "setup.slot.nightOverride") { Text(.setupSlotNightOverride) }
+        if fields.nightCapOverride == true {
+            SetupFormField(label: String(localized: .setupSlotNightCap), text: Binding(get: { fields.maxConsecutiveNights ?? "" }, set: { fields.maxConsecutiveNights = $0; overrideError = nil }), identifier: "setup.slot.nightCap", keyboard: .numberPad, shortTitle: SetupNumber.text(fields.inheritedNightCap ?? 4))
+        }
+        SetupHint(Text(.setupSlotNightHint))
+        if let overrideError { SetupError(text: Text(verbatim: overrideError)) }
+    }
 
     @ViewBuilder private var gradesSection: some View {
         SetupLabel(Text(.setupSlotGrades))
@@ -576,6 +650,7 @@ struct SlotFormSheet: View {
             case .nameTaken: nameError = String(localized: .setupSlotNameTaken)
             case .gradesRequired: gradeError = true
             case .hours(let bad): hoursError = (bad.weekday, bad.weekend, bad.holiday)
+            case .rulesOverride: overrideError = String(localized: .setupSlotOverrideInvalid)
             case .counts(let bad): countsError = (bad.weekday, bad.weekend, bad.holiday)
             case .times(let bad): timesError = (bad.weekday, bad.weekend, bad.holiday)
             case nil: if applied { dismiss() }
@@ -682,9 +757,10 @@ struct AcademicDayCard: View {
         let core = model.core
         let id = dept.id
         SetupCard(identifier: "setup.academic") {
-            HStack {
+            // Each label owns the card width, including during the audit's
+            // Dynamic Type probe. Keep one heading and one live switch.
+            VStack(alignment: .leading, spacing: Tokens.Spacing.base * 2) {
                 SetupHeading(Text(.setupAcademicHeading))
-                Spacer(minLength: Tokens.Spacing.base * 2)
                 SetupToggle(on: Binding(
                     get: { academic != nil },
                     set: { on in model.send { state in try await core.setAcademicDayEnabled(state, id, on: on) } }

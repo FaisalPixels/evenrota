@@ -2,7 +2,7 @@ export * from './types';
 export * from './dates';
 export { RULES, defaultRuleSettings, ruleSetting, type RuleInfo } from './rules';
 export { PACKS, rulePack, rulePackDiff, applyRulePackSettings, type RulePack, type RulePackProvision, type PackDiffRow, type PackCitation, type PackCitationRef } from './packs';
-export { saudiScfhsPreset, genericPreset, type Preset } from './presets';
+export { saudiScfhsPreset, genericPreset, emergencyThreeByEightPreset, medicineTwelveHourPreset, presetById, type PresetId, type Preset } from './presets';
 export { generate, whatWouldItTake } from './generate';
 export { validateRota, slotCandidates } from './validate';
 export { checkDepartment } from './check';

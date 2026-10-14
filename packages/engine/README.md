@@ -52,7 +52,7 @@ Runs span Slots and count consecutive start dates. Overnight means `shift.postCa
 
 Counting Call pairs use the minimum of each Slot's override or inherited global gap. Q-call gap 3 with global 1 keeps two Q-calls three days apart while daily day shifts remain possible. Removing overrides restores inheritance. Hard caps can leave Slots empty; Strict caps give way only to coverage and are fixed before Soft preferences. The fifth-night tests exercise Hard with one doctor and Strict with an alternative doctor, so Soft Weekend Block weights cannot buy a fifth Strict night.
 
-The Rules screen exposes these eight controls, including free-day mode. Per-Slot form controls, new starting Presets and the schema rollout remain 216b work. Old v1/v2 web backups and sparse stored departments generate without adding default keys; enabling a rule uses shared `patchRule` to write only that rule's settings. Candidate explanations include run/window overflow and run-ending recovery; `whatWouldItTake` reports resulting Strict costs or displaced Slots.
+The Rules screen exposes these eight controls, including free-day mode. 216b exposes per-Slot form controls and starting Presets in web and Apple and coordinates schema 4. Old v1/v2 web backups and sparse stored departments generate without adding default keys; enabling a rule uses shared `patchRule` to write only that rule's settings. Candidate explanations include run/window overflow and run-ending recovery; `whatWouldItTake` reports resulting Strict costs or displaced Slots.
 
 ## Rule packs and reached-max recovery (222a)
 
@@ -133,6 +133,10 @@ Requests through the web client (`apps/web/src/engine/client.ts`) time out inste
 The existing `Preference` union also accepts `{doctorId, kind: 'want-slot' | 'avoid-slot', slotId, weight?}` (two discriminated members). Requests are month-wide. Avoid prices every matching Call; want prices one unmet-month shortage indicator, not each date and not an extra reward per Call. History never satisfies a want. Both inherit the Preferences rule's strength and weight and are inert when Off or absent. Strict and Soft model objectives agree with validator costs, including fixed Calls and doctors without available assignments. Candidate explanations name the department's Slot and optional code; a positive wish does not label a free candidate as breaking a rule.
 
 The pure web/core sibling modules `import/rota/personGrid.ts`, `import/rota/codes.ts`, and `features/export/codesModel.ts` retain reviewed code conventions, a per-cell Call-set diff, and person-major export data. They use no DOM, store, clock or generated ids. No built-in token-to-duty mapping, solver setting, staffing count, date-major parser or name-grid renderer changes here. App controls and the coordinated schema bump are 217b.
+
+## Shift starting Presets (216b)
+
+`emergencyThreeByEightPreset()` seeds Morning 07:00/8 h, Evening 15:00/8 h and Night 23:00/8 h. `medicineTwelveHourPreset()` seeds Day 08:00/12 h and Night 20:00/12 h. Both copy Generic's weekend and Grades, use Call Gap 1, minimum rest 10 h, monthly limits 20/16 and weekend limit 8. All eight shift rules remain Off. These are editable starting points, not compliance standards or certification; the department sets every value. `Preset.slots` seeds new departments only. Slot override forms preserve absent fields and normalize inherited values to absence.
 
 ## Repeating cycles (219a)
 

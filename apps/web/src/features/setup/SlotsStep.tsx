@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react';
+import { ruleSetting } from '@rota/engine';
 import type { Slot } from '@rota/engine';
 import { t } from '../../i18n';
 import { Badge, Button, Card, Dialog, Table } from '../../ui';
@@ -112,6 +113,8 @@ export function SlotsStep() {
                     <td className="p-2">
                       <div className="flex flex-wrap items-center gap-1">
                         <span className="font-medium">{slot.name}</span>
+                        {slot.callGapMinDays !== undefined && <span className="text-xs text-muted">{t('setup.slot.gapSummary', { value: slot.callGapMinDays })}</span>}
+                        {slot.maxConsecutiveNights !== undefined && <span className="text-xs text-muted">{t('setup.slot.nightSummary', { value: slot.maxConsecutiveNights })}</span>}
                         {slot.weekendBlock && <Badge variant="soft">{t('setup.slot.weekendBlock')}</Badge>}
                         {slot.nightFloat && <Badge variant="strict">{t('setup.slot.nightFloat')}</Badge>}
                         {slot.balanceGroup && (
@@ -167,7 +170,7 @@ export function SlotsStep() {
       <AcademicDayForm />
 
       <Dialog open={formOpen} onClose={() => setFormOpen(false)}>
-        <div className="flex max-h-[80vh] w-[36rem] flex-col gap-3 overflow-y-auto">
+        <div className="flex max-h-[80vh] w-[36rem] max-w-[calc(92vw-3rem)] flex-col gap-3 overflow-y-auto">
           <h3 className="text-lg font-medium">{editing ? t('setup.slots.editTitle') : t('setup.slots.addTitle')}</h3>
           {/* Mounted only while open, so the form seeds its state from `editing` fresh each time. */}
           {formOpen && (
@@ -176,6 +179,8 @@ export function SlotsStep() {
               grades={dept.grades}
               slots={dept.slots.filter((s) => s.id !== editing?.id)}
               maxContinuousHours={dept.rules.maxContinuousHours.hours}
+              callGapMinDays={dept.rules.callGap.minDays}
+              maxConsecutiveNights={ruleSetting(dept.rules, 'maxConsecutiveNights').max}
               onSave={saveSlot}
               onCancel={() => {
                 setFormOpen(false);

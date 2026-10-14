@@ -36,6 +36,8 @@ enum SetupWords {
     static func preset(_ presetId: String) -> String {
         switch presetId {
         case "saudi-scfhs": String(localized: .presetSaudiScfhs)
+        case "emergency-3x8h": String(localized: .presetEmergency)
+        case "medicine-2x12h": String(localized: .presetMedicine)
         case "generic": String(localized: .presetGeneric)
         default: presetId
         }
@@ -203,6 +205,7 @@ struct SetupTextField: View {
         VStack(alignment: .leading, spacing: Tokens.Spacing.base) {
             SetupLabel(Text(verbatim: label))
             TextField(shortTitle ?? label, text: $draft, prompt: nil)
+                .accessibilityLabel(Text(verbatim: label))
                 .keyboardType(keyboard)
                 .autocorrectionDisabled()
                 .focused($focused)
@@ -223,6 +226,9 @@ struct SetupTextField: View {
         }
         .onChange(of: value) { _, newValue in
             if !focused { draft = newValue }
+        }
+        .onChange(of: focused) { _, isFocused in
+            if !isFocused { draft = value }
         }
         .onChange(of: draft) { _, newValue in
             if seeded, newValue != value { commit(newValue) }
@@ -306,6 +312,19 @@ enum NumberText {
         })
     }
 
+    /// Normalise both Arabic digit families without deleting invalid input.
+    /// Rule validation must see the sign and punctuation: "-1" must never
+    /// become the valid positive value "1" before its minimum is checked.
+    static func number(_ text: String) -> String {
+        String(text.unicodeScalars.map { scalar -> Character in
+            switch scalar.value {
+            case 0x660...0x669: Character(String(scalar.value - 0x660))
+            case 0x6F0...0x6F9: Character(String(scalar.value - 0x6F0))
+            default: Character(scalar)
+            }
+        })
+    }
+
     /// digits, plus one decimal point: Call Hours, rule numbers and totals
     /// are numbers, not digit strings (the web's type=number keeps "7.5").
     static func decimal(_ text: String) -> String {
@@ -340,6 +359,9 @@ struct SetupPicker: View {
     @Binding var selection: String
     let options: [(value: String, label: String)]
     var identifier: String?
+    /// UIKit-exact wrapping frames for the import review's long caption,
+    /// whose SwiftUI frame is mis-sampled by the iOS 27 contrast audit.
+    var usesUIKitLabel = false
 
     private var selectedLabel: String {
         options.first { $0.value == selection }?.label ?? selection
@@ -347,8 +369,15 @@ struct SetupPicker: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Tokens.Spacing.base) {
-            SetupLabel(Text(verbatim: label))
-                .accessibilityHidden(true)
+            if usesUIKitLabel {
+                PickerValueText(text: label, textStyle: .footnote, colorName: "Text", weight: .medium)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .accessibilityHidden(true)
+            } else {
+                SetupLabel(Text(verbatim: label))
+                    .accessibilityHidden(true)
+            }
             Menu {
                 ForEach(options, id: \.value) { option in
                     Button {
@@ -391,6 +420,9 @@ struct SetupPicker: View {
 /// like SetupLabel: the Menu announces "label, value" (plan 206 round 3).
 private struct PickerValueText: UIViewRepresentable {
     var text: String
+    var textStyle: UIFont.TextStyle = .body
+    var colorName = "AccentStrong"
+    var weight: UIFont.Weight?
 
     func makeUIView(context: Context) -> UILabel {
         let label = UILabel()
@@ -398,14 +430,28 @@ private struct PickerValueText: UIViewRepresentable {
         label.lineBreakMode = .byWordWrapping
         label.textAlignment = .natural
         label.backgroundColor = .clear
-        label.font = .preferredFont(forTextStyle: .body)
+        let font = UIFont.preferredFont(forTextStyle: textStyle)
+        label.font = weight.map {
+            UIFont(descriptor: font.fontDescriptor.addingAttributes([
+                .traits: [UIFontDescriptor.TraitKey.weight: $0]
+            ]), size: 0)
+        } ?? font
         label.adjustsFontForContentSizeCategory = true
-        label.textColor = UIColor(named: "AccentStrong")
+        label.textColor = UIColor(named: colorName)
         return label
     }
 
     func updateUIView(_ view: UILabel, context: Context) {
         view.text = text
+    }
+
+    func sizeThatFits(_ proposal: ProposedViewSize, uiView: UILabel, context: Context) -> CGSize? {
+        // A caption must accept the sheet's width before measuring its
+        // wrapping height. Its unconstrained intrinsic width would otherwise
+        // widen the entire review card beyond the phone's viewport.
+        guard textStyle == .footnote, let width = proposal.width else { return nil }
+        let height = uiView.sizeThatFits(CGSize(width: width, height: .greatestFiniteMagnitude)).height
+        return CGSize(width: width, height: height)
     }
 }
 
@@ -424,10 +470,9 @@ struct SetupToggle<Label: View>: View {
                 .font(.system(Tokens.TextStyle.base))
                 .foregroundStyle(Color("Text"))
                 .fixedSize(horizontal: false, vertical: true)
-                // Wrapping handles phrases; a lone long word (Afternoon, a
-                // Grade name) cannot wrap, so it shrinks slightly instead of
-                // clipping at the largest text sizes.
-                .lineLimit(2)
+                // Long override labels may need more than two lines on SE
+                // at AX5. Let the row grow to the label's full height.
+                .lineLimit(nil)
                 .minimumScaleFactor(0.85)
         }
         .tint(Color("Accent"))
@@ -623,13 +668,15 @@ struct DateListEditor: View {
 
 /// Numbers as the web writes them: whole numbers without a decimal point
 /// (JSONEncoder writes Double 24 as "24", matching `${24}`), others shortest.
-enum SetupNumber {
+nonisolated enum SetupNumber {
     static func text(_ value: Double) -> String {
-        value == Double(Int(value)) ? String(Int(value)) : String(value)
+        if let integer = Int(exactly: value) { return String(integer) }
+        return String(value)
     }
 
     static func json(_ value: Double) -> JSONInput {
-        value == Double(Int(value)) ? .int(Int(value)) : .raw(Data(String(value).utf8))
+        if let integer = Int(exactly: value) { return .int(integer) }
+        return .raw(Data(String(value).utf8))
     }
 }
 

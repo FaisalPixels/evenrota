@@ -243,6 +243,12 @@ Standard commands as in P23 (`npm run typecheck`, `npm test`, both TZ engine run
 
 ## Planner decisions (2026-10-12, binding on both runs)
 
+### Round 2: T1, L and A1 (binding, 2026-10-12)
+
+- **T1:** the new 216b Preset generation proofs call the real solver and therefore use the repository's existing real-solver timeout constant `T` (60,000 ms), shared with the generate tests. This corrects new tests that silently inherited Vitest's 5 s default; it does not loosen an existing test. Planner evidence: at 09:06, load 114, `TZ=Asia/Riyadh npx vitest run packages/engine/test/presets.test.ts` passed both tests on the commit `82186a3`.
+- **L:** read `uptime` before every frozen replay. If 1-minute load exceeds 20, poll every 60 s for at most 20 min until it is at most 20. Record the load beside every result. At load at most 20, a non-optimal/time-limit failure may be rerun once; a second such failure is STOP. Never regenerate frozen artifacts.
+- **A1:** only targeted Apple classes touched by 216b (Rules rows and B coverage, Slots/form, schema-4 backup/migration/DocumentStore, and other changed behavior) on `iPhone SE (3rd generation)@26.0` and `iPhone 17 Pro Max@27.0`, using `lockf -k "/Users/faisal/Rota app/.claude/worktrees/.simulator.lock" ./apple/scripts/test.sh --device "<Name@OS>" --only <Target/Class>` with repeated `--only`. The planner runs the full four-device matrix on phase-2 after merging. Do not cancel a queued run. Finish the report while waiting and poll until completion. If nearing the budget, leave it queued under `nohup` with a done-marker, commit WIP with exact log/marker paths and remaining commands, then end. No unrecorded run may remain in flight.
+
 I spot-checked this draft against phase-2 `6e469df`, and its citations hold:
 - `addWeeklyHours` (`model.ts:315`) and `addPairRules` (`model.ts:146`);
 - `pairCosts` (`evaluate.ts:142`) and `pairWindowDays` (`evaluate.ts:195`);
@@ -280,6 +286,22 @@ I spot-checked this draft against phase-2 `6e469df`, and its citations hold:
 **D. Merging with 215.** 215a is being built now, on `plan/215a-slot-staffing-engine`. 216a starts from phase-2 only after 215a is merged, so the two engine runs never conflict.
 
 **Schema (planner, 2026-10-12):** plan 217's ruling S supersedes the fixed "4" in Contract 9. 216b takes the next free number on phase-2 when its builder starts.
+
+### Round 3: A2, B1 and P1 (binding, 2026-10-12)
+
+- **A2:** `make-reference.mts --check` failed only because four generated *inputs* embed the department and schema number. The planner regenerated them (commit after `4c933ac`): `fixture-july`, `fixture-july-arabic` and `fixture-staffing` gain only the eight off-default rule objects, and `golden-migrated` changes only `schemaVersion` 3 → 4, proved by parsed equality. The five solver `reference-*.json` files are byte-unchanged; `--check` now reports all nine current. Rule for any further run: these four inputs may be regenerated under the same parsed proof; a change to any `reference-*.json` is still a STOP.
+- **B1:** authorised as proposed. The `department.rules` container check is new in 216b (phase-2 has none). Permit an absent container; when present it must be a record and every present key is validated as now; malformed present containers and malformed keys are still refused; never insert defaults on load. The committed red test must turn green, and add one test that an absent container round-trips without gaining keys. Mutation: restore the required-container check and show the new test fails.
+- **P1:** the privacy gate for this plan is `npm run check:privacy -- --ref plan/216b-shift-duty-app` (0 hits). Hits elsewhere in global history belong to other unmerged branches (the import goldens are plan 207's, fixed before 207 merges) and are not 216b's to fix.
+- **M1:** first merge local `phase-2` (`150ebd0`: 217a, 218a, 222a) into this branch with `--no-ff`, keeping both sides of every conflict. Take the next free DECISIONS section after phase-2's §66 and renumber your own sections to follow it; reference the new numbers from your report. If a conflict is not a both-sides union, STOP and describe it.
+
+### Round 4: C1 and C2 (binding, 2026-10-12)
+
+- **C1:** the planner applied the proposed fix (`52266d5`): `SetupNumber` is now `nonisolated enum`, because its two functions are pure and `SlotFormFields` was already nonisolated. Its formatting behaviour is unchanged.
+- **C2 (standing authority for the rest of 216b):** a compile error, warning or type error in code this plan added may be fixed directly, without a STOP, when the fix does not change runtime behaviour, any byte output or a test's assertion. Examples: an isolation annotation, a missing import, a type annotation. Record each one in the report under "Mechanical fixes". STOP only for a behaviour or contract contradiction, or a frozen-output change.
+
+### Round 5: S1 (binding, 2026-10-12)
+
+- **S1:** the counterexample at `33b5b74` is a validator bug, not a contract question. `String(r.strength)` let `["off"]` pass as `"off"`. The planner made the check `typeof r.strength === 'string'` before the membership test. This refuses only malformed data that was never valid, and every well-formed document behaves as before. Sol's 16 committed regression cases fail without the fix and pass with it (23/23 in `shift-migration.test.ts`).
 
 ### E. Night-run recovery (binding planner ruling, 2026-10-12)
 

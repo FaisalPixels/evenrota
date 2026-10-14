@@ -9,10 +9,9 @@ import type { Solver } from '../src/solver';
 import type { Call, Department, GenerateInput, GenerateResult } from '../src/types';
 import { dmcGeneralSurgery } from './fixtures/dmc-gs';
 import { datesBetween, weekdayOf } from '../src/dates';
-import { department, doctor, juniors, seniors, slot } from './helpers';
+import { T, department, doctor, juniors, seniors, slot } from './helpers';
 
 const month = '2026-04';
-const T = 60_000;
 
 async function run(input: Omit<GenerateInput, 'month'> & { month?: string }): Promise<GenerateResult> {
   const full: GenerateInput = { month, ...input };

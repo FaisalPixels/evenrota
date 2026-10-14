@@ -211,6 +211,8 @@ _Avoid_: Template, profile, ruleset
 
 **Codes export model:** phone-free person rows and date columns, with department-defined code legend, Call Hours, weekly pattern, month title and caller-supplied generated-at. It is a pure data artifact in 217a; wizard controls, apply and renderers are 217b. Remembered conventions belong on DepartmentRecord, outside the engine, and the schema number is allocated when 217b begins (ruling S).
 
+216b exposes the engine's per-Slot Call Gap/night overrides in both apps, adds Emergency 3×8 h and Medicine 2×12 h editable starting Presets (no compliance claim), and coordinates schema 4 with a validation-only 3→4 migration. Apple's Rules editor now covers all eight shift rules, including Free-day window mode. Enforcement and edits remain in TypeScript.
+
 **Cycle**: One Slot's anchored repeating on/off template. It does not restart on the first of a month. Night Float remains a separate option.
 
 **On-segment**: The whole calendar interval during which one line holds the Slot; non-running weekdays contribute no Calls and never move its boundary.

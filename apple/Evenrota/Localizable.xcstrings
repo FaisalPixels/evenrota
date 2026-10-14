@@ -7091,6 +7091,314 @@
           }
         }
       }
+    },
+    "setupSlotOverrides": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rest overrides"
+          }
+        }
+      }
+    },
+    "setupSlotGapOverride": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Override Call Gap"
+          }
+        }
+      }
+    },
+    "setupSlotGap": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Call Gap for this Slot"
+          }
+        }
+      }
+    },
+    "setupSlotNightOverride": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Override maximum consecutive nights"
+          }
+        }
+      }
+    },
+    "setupSlotNightCap": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Maximum consecutive nights in this Slot"
+          }
+        }
+      }
+    },
+    "setupSlotOverrideInvalid": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enter a positive whole number, or turn off the override to inherit."
+          }
+        }
+      }
+    },
+    "setupRulesGroupRuns": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Shift runs and hours"
+          }
+        }
+      }
+    },
+    "setupRulesNightsMax": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Maximum nights in a row"
+          }
+        }
+      }
+    },
+    "setupRulesNightsRest": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recovery hours after a night run"
+          }
+        }
+      }
+    },
+    "setupRulesNightsRestHint": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "After the last night, including a single night. Clear to remove recovery hours."
+          }
+        }
+      }
+    },
+    "setupRulesLongMax": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Maximum long shifts in a row"
+          }
+        }
+      }
+    },
+    "setupRulesLongThreshold": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Longer than (hours)"
+          }
+        }
+      }
+    },
+    "setupRulesLongHint": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Only Calls strictly longer than this number count. Runs span all Slots."
+          }
+        }
+      }
+    },
+    "setupRulesDaysMax": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Maximum working days in a row"
+          }
+        }
+      }
+    },
+    "setupRulesQuickHours": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rest hours after overnight Call"
+          }
+        }
+      }
+    },
+    "setupRulesRollingMax": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Maximum hours in the window"
+          }
+        }
+      }
+    },
+    "setupRulesRollingWindow": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Window (hours)"
+          }
+        }
+      }
+    },
+    "setupRulesRollingHint": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "At least 24 hours, in whole days."
+          }
+        }
+      }
+    },
+    "presetEmergency": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Emergency: three 8-hour shifts"
+          }
+        }
+      }
+    },
+    "presetMedicine": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Medicine: two 12-hour shifts"
+          }
+        }
+      }
+    },
+    "presetEmergencyStarting": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Emergency: three 8-hour shifts (editable starting point, not a compliance standard)"
+          }
+        }
+      }
+    },
+    "presetMedicineStarting": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Medicine: two 12-hour shifts (editable starting point, not a compliance standard)"
+          }
+        }
+      }
+    },
+    "setupSlotGapHint": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The looser of the two Slots’ gaps governs a pair. The Call Gap rule must be on. Turn off this override to inherit."
+          }
+        }
+      }
+    },
+    "setupSlotNightHint": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Narrows runs confined to this Slot. Cross-Slot runs use the global cap; long-shift and working-day caps have no Slot override. The night-cap rule must be on. Turn off this override to inherit."
+          }
+        }
+      }
+    },
+    "setupRulesDayOffMode": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Free-day window"
+          }
+        }
+      }
+    },
+    "setupRulesDayOffEach": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "One free day in each 7"
+          }
+        }
+      }
+    },
+    "setupRulesDayOffAverage": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Four free days in each 28"
+          }
+        }
+      }
+    },
+    "setupRulesDayOffHint": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A free date has no Call and is not the day after a night. Each-7 checks every seven dates; average-28 requires four free dates in every 28."
+          }
+        }
+      }
     }
   },
   "version": "1.0"
