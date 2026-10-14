@@ -47,11 +47,77 @@ final class AuditContrastTests: XCTestCase {
     }
 
     func testPercentilesDoNotUseExtremeOutliers() throws {
-        // Only 1% white: the 98th percentile remains the uniform background.
-        XCTAssertNil(AuditContrast.ratio(in: try image(background: [0, 0, 0, 255], foreground: [255, 255, 255, 255], brightPixels: 10)))
+        // H3 deliberately includes exactly 1% white; sub-1% outliers stay out.
+        let boundary = try XCTUnwrap(AuditContrast.ratio(in: image(background: [0, 0, 0, 255], foreground: [255, 255, 255, 255], brightPixels: 10)))
+        XCTAssertEqual(boundary, 21)
+        XCTAssertTrue(AuditContrast.qualifies(boundary))
+        XCTAssertNil(AuditContrast.ratio(in: try image(background: [0, 0, 0, 255], foreground: [255, 255, 255, 255], brightPixels: 9)))
         let ratio = try XCTUnwrap(AuditContrast.ratio(in: image(background: [18, 26, 28, 255], foreground: [230, 238, 236, 255])))
         XCTAssertEqual(ratio, 14.96, accuracy: 0.02)
         XCTAssertTrue(AuditContrast.qualifies(ratio))
+    }
+
+    private func rampImage(background: [UInt8], foreground: [UInt8], solidPixels: Int) throws -> CGImage {
+        var pixels = [UInt8]()
+        for index in 0..<10000 {
+            if index < solidPixels {
+                pixels += foreground
+            } else if index < solidPixels + 900 {
+                // Nine intermediate exact colours, each covering 1%.
+                let fraction = Double((index - solidPixels) / 100 + 1) / 10
+                pixels += (0..<3).map {
+                    UInt8((Double(foreground[$0]) + fraction * Double(Int(background[$0]) - Int(foreground[$0]))).rounded())
+                } + [255]
+            } else {
+                pixels += background
+            }
+        }
+        return try pixelImage(pixels)
+    }
+
+    private func pixelImage(_ pixels: [UInt8]) throws -> CGImage {
+        let provider = try XCTUnwrap(CGDataProvider(data: Data(pixels) as CFData))
+        return try XCTUnwrap(CGImage(width: 100, height: pixels.count / 400, bitsPerComponent: 8, bitsPerPixel: 32,
+                                    bytesPerRow: 400, space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                                    bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.last.rawValue | CGBitmapInfo.byteOrder32Big.rawValue),
+                                    provider: provider, decode: nil, shouldInterpolate: false, intent: .defaultIntent))
+    }
+
+    func testH3ThinLightTextWithAntialiasRampQualifies() throws {
+        let ratio = try XCTUnwrap(AuditContrast.ratio(in: rampImage(background: [255, 255, 255, 255], foreground: [92, 99, 96, 255], solidPixels: 760)))
+        XCTAssertEqual(ratio, 6.160699276909439, accuracy: 1e-12)
+        XCTAssertTrue(AuditContrast.qualifies(ratio))
+    }
+
+    func testH3ThinThreeToOneTextWithSameRampGeometryStaysStrict() throws {
+        let ratio = try XCTUnwrap(AuditContrast.ratio(in: rampImage(background: [255, 255, 255, 255], foreground: [149, 149, 149, 255], solidPixels: 760)))
+        XCTAssertEqual(ratio, 3, accuracy: 0.01)
+        XCTAssertFalse(AuditContrast.qualifies(ratio))
+    }
+
+    func testH3ThinDarkModeMirrorQualifies() throws {
+        let ratio = try XCTUnwrap(AuditContrast.ratio(in: rampImage(background: [18, 26, 28, 255], foreground: [230, 238, 236, 255], solidPixels: 150)))
+        XCTAssertEqual(ratio, 14.96, accuracy: 0.02)
+        XCTAssertTrue(AuditContrast.qualifies(ratio))
+    }
+
+    func testH3AntialiasOnlyWithoutSecondOnePercentColourIsUnmeasurable() throws {
+        // White covers 82%; each of the 200 different ramp colours covers 0.09%.
+        var pixels = [UInt8]()
+        for index in 0..<10000 {
+            let value = UInt8(index % 200)
+            pixels += index < 1800 ? [value, value, value, 255] : [255, 255, 255, 255]
+        }
+        XCTAssertNil(AuditContrast.ratio(in: try pixelImage(pixels)))
+        XCTAssertFalse(AuditContrast.qualifies(AuditContrast.ratio(in: try pixelImage(pixels))))
+    }
+
+    func testH3ExactFourPointFiveBoundary() {
+        // The RGBA8 renderer cannot represent every real-valued WCAG ratio.
+        // Exercise the exact unrounded decision boundary directly.
+        XCTAssertFalse(AuditContrast.qualifies(4.5.nextDown))
+        XCTAssertTrue(AuditContrast.qualifies(4.5))
+        XCTAssertTrue(AuditContrast.qualifies(4.5.nextUp))
     }
 
     func testNonTextAndOtherIssueTypesStayStrict() {

@@ -279,7 +279,7 @@ extension XCTestCase {
                         attachment.name = "H2 contrast: \(element.label)"
                         attachment.lifetime = .keepAlways
                         self.add(attachment)
-                        print("AUDIT-ISSUE measured \(String(format: "%.4f", ratio)):1 (H2): \(issue.compactDescription); "
+                        print("AUDIT-ISSUE measured \(String(format: "%.4f", ratio)):1 (H2/H3): \(issue.compactDescription); "
                             + "element \(element.label) frame \(frame); \(issue.detailedDescription)")
                         return true
                     }

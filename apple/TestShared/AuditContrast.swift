@@ -45,22 +45,26 @@ nonisolated enum AuditContrast {
             let channel = Double(value) / 255
             return channel <= 0.04045 ? channel / 12.92 : pow((channel + 0.055) / 1.055, 2.4)
         }
-        var luminances: [Double] = []
-        luminances.reserveCapacity(image.width * image.height)
+        var colours: [UInt32: Int] = [:]
         for offset in stride(from: 0, to: pixels.count, by: 4) {
             guard pixels[offset + 3] == 255 else { return nil }
-            luminances.append(0.2126 * linear[Int(pixels[offset])]
-                              + 0.7152 * linear[Int(pixels[offset + 1])]
-                              + 0.0722 * linear[Int(pixels[offset + 2])])
+            let colour = UInt32(pixels[offset]) << 16
+                | UInt32(pixels[offset + 1]) << 8
+                | UInt32(pixels[offset + 2])
+            colours[colour, default: 0] += 1
         }
-        luminances.sort()
-        // Nearest-rank percentiles, retaining every pixel, including antialiasing.
-        func percentile(_ fraction: Double) -> Double {
-            luminances[max(0, Int(ceil(Double(luminances.count) * fraction)) - 1)]
+        // H3: count exact sRGB colours, then take the luminance extremes among
+        // colours covering at least 1%. Integer ceiling keeps the cutoff exact.
+        let pixelCount = image.width * image.height
+        let minimumCount = pixelCount / 100 + (pixelCount % 100 == 0 ? 0 : 1)
+        var luminances: [Double] = []
+        for (colour, count) in colours where count >= minimumCount {
+            luminances.append(0.2126 * linear[Int((colour >> 16) & 255)]
+                              + 0.7152 * linear[Int((colour >> 8) & 255)]
+                              + 0.0722 * linear[Int(colour & 255)])
         }
-        let background = percentile(0.10)
-        let foreground = percentile(0.98)
-        guard foreground > background else { return nil }
-        return (foreground + 0.05) / (background + 0.05)
+        guard luminances.count >= 2,
+              let low = luminances.min(), let high = luminances.max() else { return nil }
+        return (high + 0.05) / (low + 0.05)
     }
 }
