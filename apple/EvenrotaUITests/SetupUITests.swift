@@ -1078,13 +1078,31 @@ final class SetupUITests: XCTestCase {
         XCTAssertTrue(toggle.waitForExistence(timeout: 10), "the Academic Day toggle")
         for _ in 0..<8 where !toggle.isHittable { app.swipeUp() }
         pause(app)
-        toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
+        // The r4 Pro Max tap on the wide accessibility row left the native
+        // switch off near the bottom of the viewport. Settle it well inside
+        // content, then tap the real UISwitch rather than guessing its x.
+        scrollClearForTap(toggle, in: app, clearance: 80)
+        waitForStableFrame(toggle)
+        let nativeSwitch = toggle.switches.firstMatch
+        XCTAssertTrue(nativeSwitch.waitForExistence(timeout: 5), "the native Academic Day switch")
+        waitForStableFrame(nativeSwitch)
+        XCTAssertTrue(nativeSwitch.isHittable, "the settled Academic Day switch is hittable")
+        XCTAssertEqual(toggle.value as? String, "0", "Academic Day starts off")
+        attachScreen(app, "setup-academic-before-toggle")
+        nativeSwitch.tap()
+        XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == '1'"), object: toggle)], timeout: 10),
+                       .completed, "the Academic Day switch turns on")
         XCTAssertTrue(app.buttons["setup.academic.weekday"].waitForExistence(timeout: 10), "the Academic Day opens")
         try chooseMenuOption(pickerId: "setup.academic.weekday", option: "Monday", in: app)
         for _ in 0..<2 {
             let grade = app.switches["setup.academic.grade.senior"].firstMatch
             XCTAssertTrue(grade.waitForExistence(timeout: 10), "the senior Grade toggle")
-            grade.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
+            scrollClearForTap(grade, in: app, clearance: 80)
+            let nativeGrade = grade.switches.firstMatch
+            XCTAssertTrue(nativeGrade.waitForExistence(timeout: 5), "the native senior Grade switch")
+            waitForStableFrame(nativeGrade)
+            XCTAssertTrue(nativeGrade.isHittable, "the settled senior Grade switch is hittable")
+            nativeGrade.tap()
             pause(app)
         }
         settle(app)
@@ -1724,7 +1742,7 @@ extension XCTestCase {
         element.tap()
     }
 
-    @MainActor func scrollClearForTap(_ element: XCUIElement, in app: XCUIApplication) {
+    @MainActor func scrollClearForTap(_ element: XCUIElement, in app: XCUIApplication, clearance: CGFloat = 8) {
         let scrollView = app.scrollViews.containing(.any, identifier: element.identifier).allElementsBoundByIndex.last
         for _ in 0..<12 {
             let window = app.windows.firstMatch.frame
@@ -1742,27 +1760,28 @@ extension XCTestCase {
             if isBarControl && element.isHittable { return }
             let top = max(viewport.minY, navigationFrames
                 .filter { $0.maxX > frame.minX && $0.minX < frame.maxX }
-                .map(\.maxY).max() ?? viewport.minY) + 8
-            var bottom = viewport.maxY - 8
+                .map(\.maxY).max() ?? viewport.minY) + clearance
+            var bottom = viewport.maxY - clearance
             let bar = app.tabBars.firstMatch
-            if bar.exists { bottom = min(bottom, bar.frame.minY - 8) }
+            if bar.exists { bottom = min(bottom, bar.frame.minY - clearance) }
             let keyboard = app.keyboards.firstMatch
-            if keyboard.exists { bottom = min(bottom, keyboard.frame.minY - 8) }
+            if keyboard.exists { bottom = min(bottom, keyboard.frame.minY - clearance) }
             if frame.minY >= top && frame.maxY <= bottom && element.isHittable { break }
             guard bottom > top + 32 else { break }
 
-            // Start in the scroll-view gutter, clear of buttons. A measured
-            // short drag avoids jumping a tall AX5 row between the two bars.
+            // A 10 pt correction in r4 became a tap and opened Residents.
+            // Cross the pan threshold even for a small correction, starting
+            // in the outer gutter beyond the row's expanded touch target.
             let correction: CGFloat
             if frame.minY < top { correction = frame.minY - top }
             else if frame.maxY > bottom { correction = frame.maxY - bottom }
             else { correction = frame.midY > (top + bottom) / 2 ? 80 : -80 }
-            let distance = min(abs(correction), (bottom - top) / 2)
+            let distance = min(max(abs(correction), 44), (bottom - top) / 2)
             let startY = correction > 0 ? bottom - 16 : top + 16
             let endY = startY + (correction > 0 ? -distance : distance)
             let origin = app.coordinate(withNormalizedOffset: .zero)
-            let start = origin.withOffset(CGVector(dx: viewport.maxX - window.minX - 12, dy: startY - window.minY))
-            let end = origin.withOffset(CGVector(dx: viewport.maxX - window.minX - 12, dy: endY - window.minY))
+            let start = origin.withOffset(CGVector(dx: viewport.minX - window.minX + 8, dy: startY - window.minY))
+            let end = origin.withOffset(CGVector(dx: viewport.minX - window.minX + 8, dy: endY - window.minY))
             print("SCROLL-CLEAR \(element.identifier): \(frame), viewport \(top)...\(bottom), correction \(correction)")
             start.press(forDuration: 0.1, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.1)
             waitForStableFrame(element)

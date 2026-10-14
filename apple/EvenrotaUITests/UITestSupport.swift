@@ -58,7 +58,14 @@ extension XCTestCase {
         // names (the name wraps without its extension there).
         let cell = app.descendants(matching: .cell).matching(NSPredicate(format: "label CONTAINS %@", name)).firstMatch
         if cell.waitForExistence(timeout: 5) {
-            cell.tap()
+            // iOS 27 exposes icon tiles as cells too. With a wrapped name,
+            // the cell's center is in the filename, not the opening target.
+            // Use the actual thumbnail in either layout when it is exposed.
+            let thumbnail = cell.images.firstMatch
+            let target = thumbnail.exists ? thumbnail : cell
+            waitForStableFrame(target)
+            XCTAssertTrue(target.isHittable, "the file opening target is hittable")
+            target.tap()
         } else {
             let stem = ((name as NSString).deletingPathExtension as NSString).lastPathComponent
             let label = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", stem)).firstMatch
@@ -74,6 +81,7 @@ extension XCTestCase {
         // Some layouts select first and open with a button.
         let open = app.buttons["Open"].firstMatch
         if open.waitForExistence(timeout: 2), open.isEnabled { open.tap() }
+        XCTAssertTrue(inFolder.waitForNonExistence(timeout: 5), "choosing the file dismisses the document picker")
     }
 
     /// Saves the exported file wherever the exporter opens ("On My iPhone/iPad" on a simulator).
