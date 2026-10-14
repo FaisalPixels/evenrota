@@ -106,7 +106,15 @@ final class ScanImportUITests: XCTestCase {
         tap(app.buttons["import.continue"], in: app)
         XCTAssertEqual(app.textFields["import.firstMonth"].value as? String, "2026-05")
         XCTAssertTrue(app.staticTexts["import.month.2026-04"].exists)
-        if replacing { tap(app.switches["import.replace.2026-04"], in: app) }
+        if replacing {
+            // The identifier is on the whole labelled row; its centre is the
+            // label text, and only the native switch toggles (run
+            // 20261014-115739: the row-centre tap left value 0 with Confirm
+            // disabled behind 'Every month already exists…').
+            let row = app.switches["import.replace.2026-04"]
+            tap(row.switches.firstMatch, in: app)
+            XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == '1'"), object: row)], timeout: 10), .completed, "the replace tick is on")
+        }
         tap(app.buttons["import.confirm"], in: app)
         XCTAssertTrue(app.staticTexts["import.doneText"].waitForExistence(timeout: 30))
         tap(app.buttons["import.close"], in: app)
