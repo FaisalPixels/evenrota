@@ -155,8 +155,9 @@ extension XCTestCase {
         try runAudit(app)
     }
 
-    /// The audit itself: three attempts, excusing only measured system chrome,
-    /// fully off-viewport elements, and issues that vanish between runs.
+    /// The audit itself: three attempts, excusing measured system chrome,
+    /// fully off-viewport elements, issues that vanish between runs, and H2's
+    /// fully in-window StaticText whose own pixels measure at least 4.5:1.
     /// One more case is not excused but expected: a contrast issue on the
     /// element labelled exactly "Grade" is the planner-verified sampling
     /// false positive (plan 206 round 3: near-white pixels on dark, far above
@@ -227,6 +228,28 @@ extension XCTestCase {
                         + "element \(label) frame \(frame); \(issue.detailedDescription)")
                     gradeContrast = "\(label) frame \(frame): \(issue.detailedDescription)"
                     return true
+                }
+                // H2 is a pixel measurement, never a label/device whitelist.
+                // Existing chrome, H1 and expected-failure rules above remain
+                // unchanged. Every new excuse requires the reported text's
+                // own finite, non-empty, fully in-window screenshot.
+                if let element = issue.element,
+                   AuditContrast.canMeasure(contrast: issue.auditType == .contrast,
+                                            staticText: element.elementType == .staticText,
+                                            frame: frame, window: windowFrame) {
+                    let screenshot = element.screenshot()
+                    let ratio = AuditContrast.ratio(in: screenshot.image.cgImage)
+                    if AuditContrast.qualifies(ratio), let ratio {
+                        let attachment = XCTAttachment(screenshot: screenshot)
+                        attachment.name = "H2 contrast: \(element.label)"
+                        attachment.lifetime = .keepAlways
+                        self.add(attachment)
+                        print("AUDIT-ISSUE measured \(String(format: "%.4f", ratio)):1 (H2): \(issue.compactDescription); "
+                            + "element \(element.label) frame \(frame); \(issue.detailedDescription)")
+                        return true
+                    }
+                    print("AUDIT-H2 stays strict: \(ratio.map { String(format: "%.4f", $0) } ?? "unmeasurable"); "
+                        + "\(issue.compactDescription); element \(element.label) frame \(frame)")
                 }
                 let lost = (frame.isNull || frame.isInfinite) && attempt < 3
                 if lost { unlocatable += 1 }

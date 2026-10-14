@@ -1766,7 +1766,10 @@ extension XCTestCase {
             // Target the actual navigation control and settle before each
             // tap; repeat only while the pushed step still owns that button.
             for _ in 0..<3 where back.exists && !stepper.exists {
-                tapSettled(back, in: app)
+                pause(app)
+                waitForStableFrame(back)
+                XCTAssertTrue(back.isHittable, "the settled navigation Back button is hittable")
+                back.tap()
                 if stepper.waitForExistence(timeout: 5) { break }
             }
             XCTAssertTrue(stepper.waitForExistence(timeout: 5), "Back returns to the Setup stepper")
