@@ -22,12 +22,14 @@ final class AuditContrastTests: XCTestCase {
         let ratio = try XCTUnwrap(AuditContrast.ratio(in: image(background: [120, 120, 120, 255], foreground: [255, 255, 255, 255])))
         XCTAssertEqual(ratio, 4.4, accuracy: 0.05)
         XCTAssertFalse(AuditContrast.qualifies(ratio))
+        XCTAssertFalse(AuditContrast.qualifies(4.4))
     }
 
     func testThreeToOneFails() throws {
         let ratio = try XCTUnwrap(AuditContrast.ratio(in: image(background: [0, 0, 0, 255], foreground: [89, 89, 89, 255])))
         XCTAssertEqual(ratio, 3, accuracy: 0.01)
         XCTAssertFalse(AuditContrast.qualifies(ratio))
+        XCTAssertFalse(AuditContrast.qualifies(3.0))
     }
 
     func testOneColourAndMissingOrTransparentImagesStayStrict() throws {
