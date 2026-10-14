@@ -128,7 +128,7 @@ final class SetupCoreTests: XCTestCase {
         let midnight = try await core.createsPostCallDay(start: "00:00", hours: 24)
         XCTAssertFalse(midnight)
 
-        // Twenty-eight configurable rules: every RULES entry that is not
+        // The merged web catalogue has 28 configurable rules: every RULES entry that is not
         // structural; fairness and maxContinuousHours keep their words in
         // the String Catalog.
         let catalogue = try await core.rulesCatalog()
