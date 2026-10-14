@@ -74,6 +74,17 @@ struct ImportRotaSheet: View {
         }
     }
 
+    /// The real picker, presented by the Photos button whenever V6's
+    /// Debug-only injected-pick argument is absent.
+    private var photosPicker: some View {
+        PhotosPicker(selection: $photos, selectionBehavior: .ordered, matching: .images) {
+            Label { Text(.importScanPhotos) } icon: { Image(systemName: "photo.on.rectangle") }
+        }
+        .buttonStyle(SetupButtonStyle())
+        .accessibilityIdentifier("import.photos")
+        .disabled(working)
+    }
+
     // MARK: 1. Files
 
     @ViewBuilder private var filesStage: some View {
@@ -88,12 +99,26 @@ struct ImportRotaSheet: View {
             .buttonStyle(SetupButtonStyle())
             .accessibilityIdentifier("import.file")
             .disabled(working)
-            PhotosPicker(selection: $photos, selectionBehavior: .ordered, matching: .images) {
-                Label { Text(.importScanPhotos) } icon: { Image(systemName: "photo.on.rectangle") }
+#if DEBUG
+            // V6: iOS 27's remote PHPicker host swallows every synthetic
+            // tap, so with the injected-pick argument the Photos button
+            // itself hands the queue's invented image to the read the
+            // picker's result would have run — no picker is presented.
+            if let injected = Self.injectedPickedPhotoName() {
+                Button {
+                    readInjectedPhoto(injected)
+                } label: {
+                    Label { Text(.importScanPhotos) } icon: { Image(systemName: "photo.on.rectangle") }
+                }
+                .buttonStyle(SetupButtonStyle())
+                .accessibilityIdentifier("import.photos")
+                .disabled(working)
+            } else {
+                photosPicker
             }
-            .buttonStyle(SetupButtonStyle())
-            .accessibilityIdentifier("import.photos")
-            .disabled(working)
+#else
+            photosPicker
+#endif
             if VNDocumentCameraViewController.isSupported {
                 Button { camera = true } label: {
                     Label { Text(.importScanCamera) } icon: { Image(systemName: "viewfinder") }
@@ -269,10 +294,8 @@ struct ImportRotaSheet: View {
             for (index, item) in selected.enumerated() {
                 let label = String(localized: .importScanPhotoLabel(String(format: "IMG_%04d", index + 1)))
                 do {
-                    let page = try await Self.photoPage(item)
-                    try Task.checkCancellation()
-                    guard generation == sourceGeneration else { return }
-                    try await parseScan([page], label: label, generation: generation)
+                    guard let bytes = try await item.loadTransferable(type: Data.self) else { throw ScanRecognizer.Failure.unreadableImage }
+                    try await readPhoto(bytes, label: label, generation: generation)
                 } catch is CancellationError { return }
                 catch {
                     guard generation == sourceGeneration else { return }
@@ -282,10 +305,44 @@ struct ImportRotaSheet: View {
         }
     }
 
-    /// Original picker bytes leave scope before recognition starts.
-    private static func photoPage(_ item: PhotosPickerItem) async throws -> ScanPage {
-        guard let bytes = try await item.loadTransferable(type: Data.self) else { throw ScanRecognizer.Failure.unreadableImage }
-        return try await ScanSource().photo(bytes)
+#if DEBUG
+    /// V6: `-EvenrotaScanPickedPhoto <file name>` names the invented image
+    /// (Debug builds only, never in Release — check-scan-release.sh proves
+    /// it) the UI tests stage into this container's tmp directory.
+    private static func injectedPickedPhotoName() -> String? {
+        let args = ProcessInfo.processInfo.arguments
+        guard let index = args.firstIndex(of: "-EvenrotaScanPickedPhoto"), index + 1 < args.count else { return nil }
+        let name = args[index + 1]
+        return name.isEmpty || name.contains("/") ? nil : name
+    }
+
+    /// One injected pick, one IMG_0001 label — then the same read, parse,
+    /// review and Confirm a confirmed picker selection runs.
+    private func readInjectedPhoto(_ name: String) {
+        let label = String(localized: .importScanPhotoLabel("IMG_0001"))
+        let generation = beginSource()
+        sourceTask = Task {
+            defer { if generation == sourceGeneration { working = false; pageProgress = nil; sourceTask = nil } }
+            do {
+                let bytes = try Data(contentsOf: FileManager.default.temporaryDirectory.appending(path: name))
+                try await readPhoto(bytes, label: label, generation: generation)
+            } catch is CancellationError { return }
+            catch {
+                guard generation == sourceGeneration else { return }
+                fileErrors.append(RotaFileError(fileName: label, message: String(localized: .importRotaFileError(label))))
+            }
+        }
+    }
+#endif
+
+    /// The one photo read every source shares — the real picker's result and
+    /// V6's injected pick alike: the V2-normalized page, then a single parse.
+    /// Original bytes leave scope before recognition starts.
+    private func readPhoto(_ bytes: Data, label: String, generation: Int) async throws {
+        let page = try await ScanSource().photo(bytes)
+        try Task.checkCancellation()
+        guard generation == sourceGeneration else { return }
+        try await parseScan([page], label: label, generation: generation)
     }
 
     private func recognize(_ pages: [ScanPage], label: String) {

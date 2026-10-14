@@ -302,9 +302,10 @@ enum LocalFiles {
     }
 }
 
-/// The app's own store on the simulator (Application Support/Evenrota/state.json), on this Mac's disk.
+/// The app's own container and store on the simulator, on this Mac's disk.
 enum AppStoreFile {
-    static func url() throws -> URL {
+    /// The app's data container, by its install metadata.
+    static func container() throws -> URL {
         let data = URL(fileURLWithPath: NSHomeDirectory()).deletingLastPathComponent().deletingLastPathComponent()
             .deletingLastPathComponent().deletingLastPathComponent()
         let apps = data.appending(path: "Containers/Data/Application")
@@ -312,8 +313,13 @@ enum AppStoreFile {
             let metadata = app.appending(path: ".com.apple.mobile_container_manager.metadata.plist")
             guard let plist = NSDictionary(contentsOf: metadata),
                   plist["MCMMetadataIdentifier"] as? String == "com.faisalpixels.evenrota" else { continue }
-            return app.appending(path: "Library/Application Support/Evenrota/state.json")
+            return app
         }
         throw XCTSkip("the app's container was not found under \(apps.path)")
+    }
+
+    /// Application Support/Evenrota/state.json.
+    static func url() throws -> URL {
+        try container().appending(path: "Library/Application Support/Evenrota/state.json")
     }
 }

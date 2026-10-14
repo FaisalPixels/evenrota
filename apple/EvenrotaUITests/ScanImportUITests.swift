@@ -1,5 +1,7 @@
-// Real native pickers. V4's review walk uses recorded host Vision observations;
-// live simulator Vision stays in ScanSmokeTests and the cancellation walk.
+// Real native pickers — except V6: on iOS 27 the review walk injects the
+// pick, because that OS's remote picker host swallows every synthetic tap.
+// V4's review walk uses recorded host Vision observations; live simulator
+// Vision stays in ScanSmokeTests and the cancellation walk.
 // The ignored raster is invented and seeded by test.sh under its simulator lock.
 import UIKit
 import VisionKit
@@ -143,11 +145,37 @@ final class ScanImportUITests: XCTestCase {
         tap(app.buttons["import.close"], in: app)
     }
 
+    /// V6: the injected pick's PNG lives in the app's own tmp, so the app
+    /// never reads a host path. The queue's EVENROTA_SCAN_MEDIA is the source.
+    @MainActor private func stageInjectedPhoto(as name: String) throws {
+        let path = try XCTUnwrap(ProcessInfo.processInfo.environment["EVENROTA_SCAN_MEDIA"])
+        let tmp = try AppStoreFile.container().appending(path: "tmp")
+        try FileManager.default.createDirectory(at: tmp, withIntermediateDirectories: true)
+        try Data(contentsOf: URL(fileURLWithPath: path)).write(to: tmp.appending(path: name))
+    }
+
     @MainActor func testPhotoAndScannedPDFReachTheUnchangedReviewInBothTimeZones() throws {
         let pdf = try scannedPDF(); defer { try? FileManager.default.removeItem(at: pdf) }
+        // V6: below iOS 27 the real picker stays the proof (round 13's retry
+        // logic intact); iOS 27's remote picker host swallows every synthetic
+        // tap, so there the Photos button itself injects the invented PNG
+        // through the same read a confirmed pick runs. Which path ran is
+        // printed for every zone.
+        let injected = ProcessInfo.processInfo.operatingSystemVersion.majorVersion >= 27
+        let injectedName: String? = injected
+            ? (try XCTUnwrap(ProcessInfo.processInfo.environment["EVENROTA_SCAN_MEDIA"]) as NSString).lastPathComponent
+            : nil
         for zone in ["Asia/Riyadh", "America/New_York"] {
-            let app = launch(["-EvenrotaScanRecordedObservations", "invented-april-ui"], zone: zone)
-            open(app); pickPhoto(app)
+            let app = launch(["-EvenrotaScanRecordedObservations", "invented-april-ui"]
+                             + (injectedName.map { ["-EvenrotaScanPickedPhoto", $0] } ?? []), zone: zone)
+            print("SCAN-PHOTO-PATH \(injected ? "injected pick (V6)" : "real picker"), iOS \(ProcessInfo.processInfo.operatingSystemVersion.majorVersion), \(zone)")
+            if let name = injectedName { try stageInjectedPhoto(as: name) }
+            open(app)
+            if injected {
+                tap(app.buttons["import.photos"], in: app)
+            } else {
+                pickPhoto(app)
+            }
             XCTAssertTrue(app.staticTexts["import.file.Photo - IMG_0001"].waitForExistence(timeout: 30))
             attachScreen(app, "scan-photo-read-\(zone.replacingOccurrences(of: "/", with: "-"))")
             try auditScreen(app)

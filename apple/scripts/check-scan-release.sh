@@ -1,9 +1,10 @@
 #!/bin/sh
-# Lock-free V4 proof: build the actual Release app without booting a simulator.
+# Lock-free V4+V6 proof: build the actual Release app without booting a
+# simulator, and prove both DEBUG-only launch arguments are absent from it.
 set -eu
 root=$(cd "$(dirname "$0")/../.." && pwd)
 cd "$root"
-out=apple/.build-out/208-r11
+out=apple/.build-out/208-r14
 dd=apple/.build-out/dd-208-release
 mkdir -p "$out"
 xcodebuild build -project apple/Evenrota.xcodeproj -scheme Evenrota -configuration Release \
@@ -19,8 +20,10 @@ app = Path(sys.argv[1])
 info = plistlib.loads((app / "Info.plist").read_bytes())
 binary = app / info["CFBundleExecutable"]
 assert binary.is_file(), "actual Release executable must exist"
-for path in [binary, *app.rglob("*.dylib")]:
-    assert b"EvenrotaScanRecordedObservations" not in path.read_bytes(), path
+for marker in [b"EvenrotaScanRecordedObservations", b"EvenrotaScanPickedPhoto"]:
+    for path in [binary, *app.rglob("*.dylib")]:
+        assert marker not in path.read_bytes(), (marker, path)
 assert not (app / "scan-observations").exists(), "DEBUG fixture must be absent from Release"
-print(f"V4 Release exclusion PASS: argument absent from {binary} and all app dylibs; fixture absent")
+print("V4+V6 Release exclusion PASS: both arguments absent from "
+      f"{binary} and all app dylibs; fixture absent")
 PY
