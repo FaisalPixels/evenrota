@@ -419,7 +419,19 @@ final class SetupUITests: XCTestCase {
         let before = row.value as? String
         XCTAssertTrue(before == "0" || before == "1", "the switch exposes a Boolean value")
         let expected = before == "1" ? "0" : "1"
-        control.tap()
+        if #available(iOS 27, *) {
+            // The Medicine clear trace has an enabled native switch whose
+            // center-track tap (378.5, 663) leaves it on. Target the current
+            // thumb, not the center of the entire track. Keep iOS 26's
+            // proven native tap and placement path unchanged.
+            waitForStableFrame(control)
+            XCTAssertTrue(control.isEnabled, "the native switch is enabled")
+            XCTAssertEqual(row.value as? String, before, "placement preserves the override value")
+            let thumbX: CGFloat = before == "1" ? 0.75 : 0.25
+            control.coordinate(withNormalizedOffset: CGVector(dx: thumbX, dy: 0.5)).tap()
+        } else {
+            control.tap()
+        }
         let changed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", expected), object: row)
         let result = XCTWaiter.wait(for: [changed], timeout: 10)
         attachOverride(row, phase: "after-tap", in: app)
