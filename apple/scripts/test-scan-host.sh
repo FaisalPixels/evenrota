@@ -33,4 +33,7 @@ else
 fi
 python3 apple/scripts/check-scan-observations.py "$mode" "$out/invented-april-ui.json" \
   "$fixture"
-npx tsx apple/scripts/scan-host-parse.mts "$out/ui-pages.json" --ui
+"$out/scan-host" --convert-recorded "$fixture" "$out/recorded-ui-pages.json"
+for zone in Asia/Riyadh America/New_York; do
+  TZ="$zone" npx tsx apple/scripts/scan-host-parse.mts "$out/recorded-ui-pages.json" --ui
+done

@@ -5,6 +5,19 @@ import Vision
 
 @main struct ScanHost {
     static func main() async throws {
+        if CommandLine.arguments.dropFirst().first == "--convert-recorded" {
+            let fixture = try JSONDecoder().decode(RecordedObservations.self,
+                from: Data(contentsOf: URL(fileURLWithPath: CommandLine.arguments[2])))
+            guard fixture.width > 0, fixture.height > 0, max(fixture.width, fixture.height) <= 2048 else {
+                throw CocoaError(.coderInvalidValue)
+            }
+            let (items, _) = ScanRecognizer.textItems(fixture.observations,
+                width: Double(fixture.width), height: Double(fixture.height))
+            let page = ScanPdfPage(items: items, width: Double(fixture.width), height: Double(fixture.height))
+            try JSONEncoder().encode([page]).write(to: URL(fileURLWithPath: CommandLine.arguments[3]))
+            print("V5 committed observations converted through production textItems: \(items.count) items")
+            return
+        }
         if CommandLine.arguments.dropFirst().first == "--record-ui" {
             try await recordUI()
             return

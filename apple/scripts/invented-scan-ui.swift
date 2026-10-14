@@ -1,4 +1,5 @@
-// Invented 4-row April scan for the native source UI tests, not acceptance OCR.
+// V5: invented April page with the same NAME-anchored side-table geometry
+// as the shared PDF gridifier. Reproducible UI-test pixels, never real data.
 import CoreGraphics
 import CoreText
 import Foundation
@@ -20,17 +21,22 @@ import ImageIO
         }
         text("Invented Scan Department", 900, 80, size: 42)
         text("April 2026", 900, 150, size: 36)
-        let columns: [Double] = [180, 440, 760, 1100, 1460]
+        let columns: [Double] = [100, 250, 450, 680, 900]
         for (i, name) in ["Date", "Day", "Consultant", "Senior", "Jonior ward"].enumerated() { text(name, columns[i], 260) }
         let rows = [["1-Apr-26", "Wed", "Dahban", "Hatal", "Fawwaz"],
                     ["2-Apr-26", "Thu", "Dahban", "Hatal", "Zumar"],
                     ["3-Apr-26", "Fri", "Dahban", "Hatal", "Fawaz"],
                     ["4-Apr-26", "Sat", "Dahban", "Hatal", "Fawwaz"]]
         for (i, row) in rows.enumerated() { for (j, word) in row.enumerated() { text(word, columns[j], Double(360 + i * 80)) } }
-        text("Units distribution", 900, 820)
-        text("Units", 180, 900); text("Consultant", 760, 900); text("Junior", 1460, 900)
-        text("Unit 1", 180, 980); text("Dahban", 760, 980); text("Fawwaz", 1460, 980)
-        text("Talal", 1460, 1060)
+        // NAME in the Date/Day header band anchors the side region. Contacts
+        // and Units share column centres, separated from the main Slots.
+        text("NAME", 1190, 260); text("MOBILE", 1430, 260)
+        text("Dahban", 1190, 360); text("0500000001", 1430, 360)
+        text("Fawwaz", 1190, 440); text("0500000002", 1430, 440)
+        text("Units distribution", 1430, 660)
+        text("Units", 1190, 740); text("Consultant", 1430, 740); text("Junior", 1680, 740)
+        text("Unit 1", 1190, 820); text("Dahban", 1430, 820); text("Fawwaz", 1680, 820)
+        text("Talal", 1680, 900)
         let image = context.makeImage()!
         let data = NSMutableData(); let output = CGImageDestinationCreateWithData(data, "public.png" as CFString, 1, nil)!
         CGImageDestinationAddImage(output, image, nil)
