@@ -313,5 +313,5 @@ The planner (Opus) reviewed this draft against phase-2 `9ea8548`.
 
 - **Hospital entity:** "no need, leave it for the end user." Planner decision 1 stands without further owner review. Hospitals are created, named and attached to departments by the end user, and are always optional. No built-in hospital list, no required hospital, and no app-side choice on the user's behalf.
 - **Arabic import synonyms:** "skip it." The native-speaker review of the synonym list is no longer a gate for 230b. The builder ships the planner-settled list from decision 3 as it is, and users can still map any header by hand in the import review.
-- **X3b:** still parked. The owner asked what it is; the planner explained it, and no server work is authorised.
+- **X3b: declined (owner, 2026-10-14).** The directory stays inside the app on each user's device. Users keep whatever extensions they want and can share a directory as a file if they choose. No server, accounts, moderation or cross-hospital sync is planned.
 - **Schema order:** 230a phase 2 takes the next free number after 218b, 219b, 222b and 217b, one at a time.
