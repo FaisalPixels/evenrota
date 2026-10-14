@@ -527,18 +527,66 @@ final class SetupUITests: XCTestCase {
         XCUIDevice.shared.appearance = .light
     }
 
+    /// Audit the four real session fields together, away from both chrome
+    /// sampling bands. Gutter drags never focus a field or change its value.
+    @MainActor private func positionSessionFieldsForAudit(in app: XCUIApplication) {
+        let fields = ["orDay", "opdAm", "opdPm", "academicDay"].map {
+            app.textFields["setup.department.sessionHours.\($0)"]
+        }
+        let labels = ["OR day hours", "OPD morning hours", "OPD afternoon hours", "Academic Day hours"].map { app.staticTexts[$0] }
+        let elements = fields + labels
+        for element in elements { XCTAssertTrue(element.waitForExistence(timeout: 5)) }
+        for _ in 0..<6 {
+            let window = app.windows.firstMatch.frame
+            let viewport = app.scrollViews.containing(.any, identifier: fields[0].identifier)
+                .allElementsBoundByIndex.last?.frame ?? window
+            let top = max(viewport.minY, navigationBottom(in: app) + 24) + 8
+            let bottom = min(viewport.maxY, (app.tabBars.allElementsBoundByIndex.map(\.frame.minY).min() ?? window.maxY - 25) - 40) - 8
+            let band = CGRect(x: viewport.minX + 16, y: top, width: viewport.width - 32, height: bottom - top)
+            let frames = elements.map { stableCaptionFrame($0, in: app) }
+            let group = frames.reduce(CGRect.null) { $0.union($1) }
+            XCTAssertGreaterThan(band.height, group.height, "all session labels and controls fit in the audit viewport")
+            if frames.allSatisfy({ band.contains($0) }) {
+                XCTAssertTrue(fields.allSatisfy(\.isHittable), "every session field is exposed for the audit")
+                print("SESSION-AUDIT frames \(frames); band \(band)")
+                return
+            }
+            let correction = group.midY - band.midY
+            let distance = min(abs(correction) + 10, band.height - 32)
+            let startY = correction > 0 ? band.maxY - 16 : band.minY + 16
+            let endY = startY + (correction > 0 ? -distance : distance)
+            let origin = app.coordinate(withNormalizedOffset: .zero)
+            let gutterX = viewport.minX - window.minX + 12
+            origin.withOffset(CGVector(dx: gutterX, dy: startY - window.minY))
+                .press(forDuration: 0.25,
+                       thenDragTo: origin.withOffset(CGVector(dx: gutterX, dy: endY - window.minY)),
+                       withVelocity: .slow, thenHoldForDuration: 0.1)
+        }
+        attachScreen(app, "218b-session-audit-placement-failed")
+        XCTFail("all four session fields and labels must settle clear of chrome before auditing")
+    }
+
     @MainActor func testSessionHourDraftsRefuseAndRemoveThroughSharedCore() throws {
         let app = XCUIApplication()
         app.launchArguments += ["-EvenrotaResetStore", "YES"]
         app.launch(); openSetup(app)
-        // This draft-only journey needs no sample Doctors or Slots. Keep
-        // the retained People screen small when returning here for audit.
+        // This draft-only journey needs no sample Doctors, Slots or Grades.
         focusAndType(app.textFields["newDepartment.name"], "Hours", in: app)
         app.keyboards.buttons["Return"].tap()
         XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 5))
         tapVisible(app.buttons["newDepartment.create"], in: app)
         XCTAssertTrue(app.staticTexts["setup.departmentName"].waitForExistence(timeout: 15))
         goToStep(app, "department")
+        // Generic still supplies three Grades. Their editable rows made the
+        // SE's captured Department tree five pages / 2,300 pt, even without
+        // Doctors. Remove only this test's unused data through real core edits.
+        let unusedGrades = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'setup.grade.' AND identifier ENDSWITH '.remove'"))
+        let gradeIds = unusedGrades.allElementsBoundByIndex.map(\.identifier)
+        for id in gradeIds {
+            tapVisible(app.buttons[id], in: app)
+            XCTAssertTrue(app.buttons[id].waitForNonExistence(timeout: 5), "the unused Grade is removed")
+        }
+        XCTAssertEqual(unusedGrades.count, 0, "the session audit fixture has no unused Grade editors")
         let field = app.textFields["setup.department.sessionHours.orDay"]
         clearAndType(field, "25", in: app)
         tapVisible(app.buttons["setup.keyboard.done"], in: app)
@@ -564,14 +612,18 @@ final class SetupUITests: XCTestCase {
         if phone {
             attachScreen(app, "218b-session-autosaved")
             app.tabBars.buttons["Setup"].tap()
+            goToStep(app, "department")
             XCTAssertTrue(field.waitForExistence(timeout: 5), "return to the saved session field")
             XCTAssertEqual(field.value as? String, "8")
         }
+        positionSessionFieldsForAudit(in: app)
         pause(app)
         let auditFrame = field.frame
         pause(app)
         XCTAssertEqual(field.frame, auditFrame, "the saved session field has a settled frame")
         attachScreen(app, "218b-session-saved")
+        XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 5), "the settled audit view has no keyboard")
+        print("SESSION-AUDIT tree: \(app.debugDescription)")
         try auditScreen(app)
         clearField(field, in: app)
         tapVisible(app.buttons["setup.keyboard.done"], in: app)
@@ -607,12 +659,14 @@ final class SetupUITests: XCTestCase {
         try chooseMenuOption(pickerId: "doctor.grade", option: "Consultant", in: app)
         pause(app)
         clearAndType(app.textFields["doctor.fte"], "0", in: app)
+        XCTAssertEqual(app.buttons.matching(identifier: "setup.keyboard.done").count, 1, "the focused doctor field has exactly one keyboard Done")
         tapVisible(app.buttons["setup.keyboard.done"], in: app)
         XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 5), "the FTE pad puts down before Save")
         tapVisible(app.buttons["doctor.save"], in: app)
         XCTAssertTrue(app.staticTexts["Enter a fraction greater than 0 and no more than 1."].waitForExistence(timeout: 10))
         attachScreen(app, "218b-fte-refused")
         clearAndType(app.textFields["doctor.fte"], "0.6", in: app)
+        XCTAssertEqual(app.buttons.matching(identifier: "setup.keyboard.done").count, 1, "the corrected doctor field still has exactly one keyboard Done")
         tapVisible(app.buttons["setup.keyboard.done"], in: app)
         XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 5), "the corrected FTE pad puts down before Save")
         tapVisible(app.buttons["doctor.save"], in: app)
