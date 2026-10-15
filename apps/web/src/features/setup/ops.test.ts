@@ -51,6 +51,7 @@ import {
   removeGrade,
   renameGrade,
   setDepartmentName,
+  setBurdenWeight,
   setLateFinishAfter,
   setSessionHours,
   setGradeResident,
@@ -127,6 +128,25 @@ describe('Department step operations', () => {
     expect(JSON.stringify(cleared.department)).not.toContain('lateFinishAfter');
     // Clearing an unset department changes nothing.
     expect(setLateFinishAfter(cleared, { value: undefined }, deps).department).toBe(cleared.department);
+  });
+
+  it('setBurdenWeight prices a class, refuses bad drafts, preserves stored order and removes the key when emptied (221b)', () => {
+    const deps = fakeDeps();
+    let r = frozen(generic());
+    r = setBurdenWeight(r, { name: ' hot ', value: 5 }, deps);
+    r = setBurdenWeight(r, { name: 'take', value: 2 }, deps);
+    expect(JSON.stringify(r.department.rules.fairness.burdenWeights)).toBe('{"hot":5,"take":2}');
+    // A blank name and a negative price write nothing.
+    expect(setBurdenWeight(r, { name: '  ', value: 1 }, deps).department.rules.fairness.burdenWeights).toEqual({ hot: 5, take: 2 });
+    expect(setBurdenWeight(r, { name: 'hot', value: -1 }, deps).department.rules.fairness.burdenWeights).toEqual({ hot: 5, take: 2 });
+    // Repricing keeps the stored order; removing an unknown name writes nothing.
+    r = setBurdenWeight(r, { name: 'hot', value: 0 }, deps);
+    expect(JSON.stringify(r.department.rules.fairness.burdenWeights)).toBe('{"hot":0,"take":2}');
+    expect(setBurdenWeight(r, { name: 'ghost', value: undefined }, deps)).toBe(r);
+    // Removing the last class removes the burdenWeights key entirely.
+    r = setBurdenWeight(r, { name: 'hot', value: undefined }, deps);
+    r = setBurdenWeight(r, { name: 'take', value: undefined }, deps);
+    expect(JSON.stringify(r.department.rules.fairness)).not.toContain('burdenWeights');
   });
 
   it('newGradeId slugs the name, or asks for a new id on a clash or an empty slug', () => {

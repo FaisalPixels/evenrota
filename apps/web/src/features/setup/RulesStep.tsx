@@ -5,7 +5,7 @@ import { t } from '../../i18n';
 import { Badge, Button, Card, Dialog, Field, Select, Table } from '../../ui';
 import { useDepartmentEditor } from './useDepartment';
 import { Checkbox } from './WeekdayPicker';
-import { gradeSelection, patchRule, presetFor, resetRulesToPreset, setClinicPostCallPart, setLateFinishAfter, setRuleGradeLimit, setTrainingLevelLimit } from './ops';
+import { gradeSelection, patchRule, presetFor, resetRulesToPreset, setBurdenWeight, setClinicPostCallPart, setLateFinishAfter, setRuleGradeLimit, setTrainingLevelLimit } from './ops';
 import { webOpDeps } from './opDeps';
 import { RulePacksPanel } from './RulePacksPanel';
 
@@ -439,7 +439,7 @@ export function RulesStep() {
             <BurdenWeightList
               weights={rules.fairness.burdenWeights}
               classes={[...new Set(dept!.slots.map((s) => s.burdenClass?.trim()).filter((c): c is string => !!c))]}
-              onPatch={(change) => patch('fairness', { burdenWeights: change })}
+              onSet={(name, value) => updateRecord((r) => setBurdenWeight(r, { name, value }, webOpDeps))}
             />
           </div>
         );
@@ -588,17 +588,17 @@ export function RulesStep() {
 function BurdenWeightList({
   weights,
   classes,
-  onPatch,
+  onSet,
 }: {
   weights: Record<string, number> | undefined;
   /** The department's tagged burden classes, for the add row's suggestions. */
   classes: string[];
-  onPatch(change: Record<string, number> | undefined): void;
+  /** One class's price, through the shared operation (undefined removes the class). */
+  onSet(name: string, value: number | undefined): void;
 }) {
   const [name, setName] = useState('');
   const [error, setError] = useState(false);
   const entries = Object.entries(weights ?? {});
-  const write = (next: Record<string, number>) => onPatch(Object.keys(next).length ? next : undefined);
 
   function add() {
     const trimmed = name.trim();
@@ -608,7 +608,7 @@ function BurdenWeightList({
     }
     setError(false);
     setName('');
-    write({ ...(weights ?? {}), [trimmed]: 0 });
+    onSet(trimmed, 0);
   }
 
   return (
@@ -624,9 +624,9 @@ function BurdenWeightList({
             label={t('setup.rules.fairness.burden.weight')}
             value={weight}
             min={0}
-            onChange={(n) => write({ ...(weights ?? {}), [className]: n ?? 0 })}
+            onChange={(n) => onSet(className, n ?? 0)}
           />
-          <Button variant="secondary" onClick={() => write(Object.fromEntries(entries.filter(([k]) => k !== className)))}>
+          <Button variant="secondary" onClick={() => onSet(className, undefined)}>
             {t('setup.rules.fairness.burden.remove')}
           </Button>
         </div>

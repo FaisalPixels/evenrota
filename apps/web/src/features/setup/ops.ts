@@ -76,6 +76,34 @@ export function setLateFinishAfter(record: DepartmentRecord, input: { value: str
   return withDepartment(record, (d) => ({ ...d, lateFinishAfter: value }));
 }
 
+/**
+ * One burden-class weight (plan 221, Q3): the class's Soft-stage price. A
+ * blank name is refused; `value: undefined` removes the class, and an emptied
+ * map removes the key, so a default department's JSON stays byte-identical.
+ * Both platforms edit through this one operation, so the stored key order is
+ * the same everywhere: stored order first, a new class appended.
+ */
+export function setBurdenWeight(record: DepartmentRecord, input: { name: string; value: number | undefined }, _deps: OpDeps): DepartmentRecord {
+  const name = input.name.trim();
+  if (!name) return record;
+  const weights = record.department.rules.fairness.burdenWeights;
+  if (input.value === undefined) {
+    if (weights === undefined || !(name in weights)) return record;
+    const rest = Object.fromEntries(Object.entries(weights).filter(([key]) => key !== name));
+    return setRule(record, { id: 'fairness', value: fairnessWithBurden(record, rest) }, _deps);
+  }
+  if (!Number.isFinite(input.value) || input.value < 0) return record;
+  return setRule(record, { id: 'fairness', value: fairnessWithBurden(record, { ...(weights ?? {}), [name]: input.value }) }, _deps);
+}
+
+/** The fairness settings with `burdenWeights` replaced; an empty map omits the key. */
+function fairnessWithBurden(record: DepartmentRecord, weights: Record<string, number>): RuleSettings['fairness'] {
+  const fairness = ruleSetting(record.department.rules, 'fairness');
+  const next: RuleSettings['fairness'] = { ...fairness, burdenWeights: Object.keys(weights).length ? weights : undefined };
+  if (next.burdenWeights === undefined) delete next.burdenWeights;
+  return next;
+}
+
 /** Accepts either Arabic digit family and decimal separator. */
 export function dutyNumber(raw: string): number {
   const decimal = asciiDigits(raw.trim()).replace(/\u066b/g, '.');
