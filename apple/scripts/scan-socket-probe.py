@@ -12,7 +12,10 @@ readable = {key: 0 for key in groups}
 seen = {key: set() for key in groups}
 samples = 0
 started = time.monotonic()
-while not stop.exists() and time.monotonic() - started < 7200:
+# The cap only guards against an orphaned probe. Combined suites (setup,
+# backup and 208's scan/import classes) run past two hours on one device,
+# so the cap is 8 hours; the verdict still requires the queue's sentinel.
+while not stop.exists() and time.monotonic() - started < 28800:
     for key, needle in groups.items():
         for pid in children(udid, needle):
             seen[key].add(pid)
