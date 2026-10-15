@@ -3,7 +3,7 @@ import { applyRulePackSettings, rulePack } from '@rota/engine';
 import { backupFileName, parseBackup, serialiseBackup } from './backup';
 import { newDepartmentRecord } from './factory';
 import { SCHEMA_VERSION } from './types';
-import type { AppState } from './types';
+import type { AppState, RulePackProvenance } from './types';
 
 describe('backups', () => {
   it('round-trips the whole document', () => {
@@ -225,7 +225,7 @@ it('222b schema 7 round-trips pack provenance, preserves unknowns, refuses malfo
   const record = newDepartmentRecord('Pack backup', 'generic');
   const pack = rulePack('eng-tcs');
   record.department.rules = applyRulePackSettings(record.department.rules, pack);
-  const good = { id: 'eng-tcs', version: 1, appliedAt: '2026-05-04', modifiedAt: '2026-05-09', pending: ['eng-weekly-48', 'eng-exception-long-5', 'eng-exception-days-8'] } as const;
+  const good: RulePackProvenance = { id: 'eng-tcs', version: 1, appliedAt: '2026-05-04', modifiedAt: '2026-05-09', pending: ['eng-weekly-48', 'eng-exception-long-5', 'eng-exception-days-8'] };
   record.rulePack = good;
   const state = {schemaVersion:SCHEMA_VERSION,departments:[record],activeDepartmentId:record.department.id,lastBackupAt:null};
   expect(parseBackup(serialiseBackup(state))).toEqual(state);
