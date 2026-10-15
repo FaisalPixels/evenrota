@@ -238,7 +238,7 @@ describe('migrate', () => {
 
 describe('218b schema 5 duty fields', () => {
   it('coordinates schema 5 and validates 4→5 without inserting fields', () => {
-    expect(SCHEMA_VERSION).toBe(5);
+    expect(SCHEMA_VERSION).toBe(6);
     const state = stateWith('Duty');
     const original = JSON.stringify(state.departments.map(r => r.department));
     for (const version of [1,2,3,4,5]) {
@@ -261,5 +261,58 @@ describe('218b schema 5 duty fields', () => {
       await expect(loadDocument()).rejects.toThrow(/session/i);
       expect(await get('rota:state')).toEqual(state);
     }
+  });
+});
+
+
+describe('219b schema 6 cycle fields', () => {
+  it('coordinates schema 6 and validates 5→6 without inserting fields', () => {
+    const state = stateWith('Cycles');
+    const original = JSON.stringify(state.departments.map(r => r.department));
+    for (const version of [1,2,3,4,5,6]) {
+      expect(JSON.stringify(migrate({...state, schemaVersion: version}).departments.map(r => r.department))).toBe(original);
+    }
+  });
+  const cycleRecord = () => {
+    const state = stateWith('Cycles');
+    state.departments[0]!.department.doctors = [{id:'a',name:'Doctor A',gradeId:'senior'},{id:'b',name:'Doctor B',gradeId:'senior'}];
+    state.departments[0]!.department.slots = [{id:'s',name:'Day Ward',gradeIds:['senior'],hours:{weekday:{start:'08:00',hours:12}}}];
+    return state;
+  };
+  it('keeps a valid cycle through migration and the department JSON unchanged', () => {
+    const state = cycleRecord();
+    state.departments[0]!.department.slots[0]!.cycle = {anchorDate:'2026-03-29',onDays:7,offDays:7,phases:[{doctorId:'a',line:0},{doctorId:'b',line:1}],fairnessUnit:'blocks'};
+    const original = JSON.stringify(state.departments[0]!.department);
+    for (const version of [5,6]) {
+      expect(JSON.stringify(migrate({...state, schemaVersion: version}).departments[0]!.department)).toBe(original);
+    }
+  });
+  it('refuses malformed cycles without overwriting the stored document', async () => {
+    const good = {anchorDate:'2026-03-29',onDays:7,offDays:7,phases:[{doctorId:'a',line:0}]};
+    const bad = [
+      'cycle', [], null,
+      {...good, anchorDate:'2026-02-30'}, {...good, onDays:0}, {...good, offDays:-1},
+      {...good, onDays:4, offDays:3}, {...good, fairnessUnit:'other'},
+      {...good, phases:[{doctorId:'a',line:2}]}, {...good, phases:[{doctorId:'unknown',line:0}]},
+      {...good, phases:[{doctorId:'a',line:0},{doctorId:'a',line:1}]}, {...good, phases:'a'},
+    ];
+    for (const version of [5,6]) for (const cycle of bad) {
+      const state = cycleRecord();
+      state.schemaVersion = version;
+      state.departments[0]!.department.slots[0]!.cycle = cycle as never;
+      await set('rota:state', state);
+      await expect(loadDocument()).rejects.toThrow(/cycle/i);
+      expect(await get('rota:state')).toEqual(state);
+    }
+  });
+  it('refuses a cycle alongside Night Float without overwriting the stored document', async () => {
+    const state = cycleRecord();
+    state.schemaVersion = 6;
+    const slot = state.departments[0]!.department.slots[0]!;
+    slot.nightFloat = {blockLength:7,countsAsCall:false};
+    slot.cycle = {anchorDate:'2026-03-29',onDays:7,offDays:7};
+    await set('rota:state', state);
+    await expect(loadDocument()).rejects.toThrow(/cycle/i);
+    expect(await get('rota:state')).toEqual(state);
   });
 });

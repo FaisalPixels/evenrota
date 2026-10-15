@@ -10,6 +10,7 @@
  */
 import { get, update } from 'idb-keyval';
 import { contractedFractionProblem, sessionHoursProblem, staffingCountProblem, type Department } from '@rota/engine';
+import { cycleProblem } from '../../../../packages/engine/src/cycles';
 import { validDated, validHolidays, validLeaves, validPreferences } from '../lib/validDates';
 import { defaultDepartmentRecordFields, presetLeaveEntitlements } from './factory';
 import { SCHEMA_VERSION } from './types';
@@ -245,6 +246,29 @@ function validateDutyFields(raw: Record<string, unknown>): void {
   }
 }
 
+/** Schema 5→6 validates optional cycle fields and never repairs or inserts them. */
+function migrate5To6(raw: Record<string, unknown>): Record<string, unknown> {
+  validateCycleFields(raw);
+  return { ...raw, schemaVersion: 6 };
+}
+
+function validateCycleFields(raw: Record<string, unknown>): void {
+  for (const record of raw.departments as unknown[]) {
+    if (!isRecord(record) || !isRecord(record.department)) throw new Error('Missing department.');
+    const dept = record.department;
+    if (!Array.isArray(dept.doctors)) throw new Error('Invalid Doctors.');
+    const doctorIds = new Set(dept.doctors.filter(isRecord).map(doctor => doctor.id).filter((id): id is string => typeof id === 'string'));
+    if (!Array.isArray(dept.slots)) throw new Error('Invalid Slots.');
+    for (const slot of dept.slots) {
+      if (!isRecord(slot)) throw new Error('Invalid Slot.');
+      if (!('cycle' in slot)) continue;
+      const problem = cycleProblem(slot.cycle, doctorIds);
+      if (problem) throw new Error(`Invalid cycle: ${problem}.`);
+      if (slot.cycle !== undefined && slot.nightFloat !== undefined) throw new Error('Invalid cycle: choose either a repeating cycle or Night Float, never both.');
+    }
+  }
+}
+
 /**
  * Validates that `raw` is at least the outline of an AppState document
  * (an object with a `schemaVersion` and a `departments` array), then fills
@@ -264,6 +288,8 @@ export function migrate(raw: unknown): AppState {
   else validateShiftFields(versioned);
   if (versioned.schemaVersion === 4) versioned = migrate4To5(versioned);
   else validateDutyFields(versioned);
+  if (versioned.schemaVersion === 5) versioned = migrate5To6(versioned);
+  else validateCycleFields(versioned);
   return {
     schemaVersion: SCHEMA_VERSION,
     departments: (versioned.departments as unknown[]).map(migrateDepartmentRecord),

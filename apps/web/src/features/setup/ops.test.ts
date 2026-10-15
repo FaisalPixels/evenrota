@@ -961,7 +961,7 @@ it('219b Apple bridge validates department-owned phases and returns the shared c
   const { runSetup } = await import('../../../../../apple/core/setup');
   const record = generic();
   record.department.doctors = [{ id: 'a', name: 'Doctor A', gradeId: 'junior' }];
-  const state = { schemaVersion: 4, departments: [record], activeDepartmentId: record.department.id, lastBackupAt: null };
+  const state = { schemaVersion: 6, departments: [record], activeDepartmentId: record.department.id, lastBackupAt: null };
   const fields = slotForm({ cycleEnabled: true, cycleAnchorDate: '2026-03-29', cycleOnDays: '٧', cycleOffDays: '۷', cyclePhases: [{ doctorId: 'a', line: '١' }] });
   const payload = { ...fields, state, departmentId: record.department.id, slotId: null, deps: { ids: ['new-cycle'], today: '2026-04-01' } };
   const result = await runSetup('slotFromForm', payload);

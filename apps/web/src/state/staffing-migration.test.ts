@@ -16,7 +16,7 @@ function state(version = SCHEMA_VERSION) {
 }
 describe('staffing schema', () => {
   it('coordinates schema 5 and preserves all Calls, count overrides and unknown fields', () => {
-    expect(SCHEMA_VERSION).toBe(5);
+    expect(SCHEMA_VERSION).toBe(6);
     const s = state();
     const d = s.departments[0]!.department as typeof s.departments[number]['department'] & { unknown: string };
     d.unknown = 'kept';

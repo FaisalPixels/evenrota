@@ -15,7 +15,7 @@ function state(version = SCHEMA_VERSION) {
 
 describe('216b schema 4', () => {
   it('coordinates web/Apple and incrementally validates 3→4 without inserting defaults', () => {
-    expect(SCHEMA_VERSION).toBe(5);
+    expect(SCHEMA_VERSION).toBe(6);
     expect(readFileSync('../../apple/Evenrota/Store/DocumentStore.swift', 'utf8')).toContain('static let schemaVersion = 5');
     const s = state();
     expect(parseBackup(serialiseBackup(s))).toEqual(s);
