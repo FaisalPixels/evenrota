@@ -6259,6 +6259,126 @@
         }
       }
     },
+    "importScanCamera": {
+      "comment": "Plan 208: native transient scan source.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scan with the camera"
+          }
+        }
+      }
+    },
+    "importScanPhotos": {
+      "comment": "Plan 208: native transient scan source.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose photos"
+          }
+        }
+      }
+    },
+    "importScanLabel": {
+      "comment": "Plan 208: native transient scan source.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scan - %lld pages"
+          }
+        }
+      }
+    },
+    "importScanPhotoLabel": {
+      "comment": "Plan 208: native transient scan source.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Photo - %@"
+          }
+        }
+      }
+    },
+    "importScanPDFLabel": {
+      "comment": "Plan 208: native transient scan source.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ (scan)"
+          }
+        }
+      }
+    },
+    "importScanPDF": {
+      "comment": "Plan 208: native transient scan source.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Read %@ as a scan"
+          }
+        }
+      }
+    },
+    "importScanReading": {
+      "comment": "Plan 208: native transient scan source.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reading on this device"
+          }
+        }
+      }
+    },
+    "importScanProgress": {
+      "comment": "Plan 208: native transient scan source.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reading page %lld of %lld"
+          }
+        }
+      }
+    },
+    "importScanStop": {
+      "comment": "Plan 208: native transient scan source.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stop reading"
+          }
+        }
+      }
+    },
+    "importScanRefusal": {
+      "comment": "Plan 208: native transient scan source.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This PDF has no readable text — it looks like a scan or photo. The app reads text PDFs only and refuses scans rather than guessing."
+          }
+        }
+      }
+    },
     "inputsMonthPrev": {
       "comment": "The previous-month arrow (plan 209).",
       "extractionState": "manual",

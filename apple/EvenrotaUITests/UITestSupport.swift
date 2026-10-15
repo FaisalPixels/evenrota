@@ -44,8 +44,20 @@ extension XCTestCase {
         // iPhone: Recents / Shared / Browse tabs. iPad: a sidebar of locations, no Browse tab.
         let browse = app.buttons["Browse"].firstMatch
         let sidebarLocation = app.cells.matching(NSPredicate(format: "label BEGINSWITH 'On My'")).firstMatch
-        let picker = NSPredicate { _, _ in browse.exists || sidebarLocation.exists }
-        XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: picker, object: nil)], timeout: 15), .completed, "the file picker")
+        // iOS 27 also reopens straight inside the location the previous pick
+        // left (round 14, 20261014-210529: no Browse tab and no location cell,
+        // the file rows already listed), and its remote picker host took
+        // 16.5 s of that run's first open to show anything. So on iOS 27 the
+        // item view itself proves the picker is open, with twice the budget.
+        // iOS 26 keeps the exact predicate and budget the SE runs pass with.
+        var picker = NSPredicate { _, _ in browse.exists || sidebarLocation.exists }
+        var openBudget = 15.0
+        if #available(iOS 27, *) {
+            let fileView = app.collectionViews["File View"].firstMatch
+            picker = NSPredicate { _, _ in browse.exists || sidebarLocation.exists || fileView.exists }
+            openBudget = 30
+        }
+        XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: picker, object: nil)], timeout: openBudget), .completed, "the file picker")
         if browse.exists, !browse.isSelected { browse.tap() }
         let title = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'On My'")).firstMatch
         let inFolder = app.otherElements.matching(NSPredicate(format: "identifier CONTAINS 'Source: com.apple.FileProvider.LocalStorage'")).firstMatch
@@ -55,8 +67,13 @@ extension XCTestCase {
         }
         if #available(iOS 27, *) {
             // iOS 27's icon Cell is actionable, but its Image is not. In
-            // icon mode the cell center can hit the wrapped, editable name.
-            // Use Files' own list layout, then open the actual file row.
+            // icon mode the cell center can hit the wrapped, editable name,
+            // and in the list mode another plan's runs leave behind the row
+            // label drops the extension entirely ("april, Office Open XML
+            // spreadsheet, 9:10 PM - 4 KB", round 14, 20261014-210529). So
+            // drive Files to its own list layout and open the actual row,
+            // matched by full name or stem. This mirrors 218b's 2dd35a1 so
+            // the helpers converge when phase-2 merges its helper.
             let fileView = app.collectionViews["File View"].firstMatch
             XCTAssertTrue(fileView.waitForExistence(timeout: 5), "the Files item view")
             if (fileView.value as? String) != "List Mode" {
@@ -360,9 +377,10 @@ enum LocalFiles {
     }
 }
 
-/// The app's own store on the simulator (Application Support/Evenrota/state.json), on this Mac's disk.
+/// The app's own container and store on the simulator, on this Mac's disk.
 enum AppStoreFile {
-    static func url() throws -> URL {
+    /// The app's data container, by its install metadata.
+    static func container() throws -> URL {
         let data = URL(fileURLWithPath: NSHomeDirectory()).deletingLastPathComponent().deletingLastPathComponent()
             .deletingLastPathComponent().deletingLastPathComponent()
         let apps = data.appending(path: "Containers/Data/Application")
@@ -370,8 +388,13 @@ enum AppStoreFile {
             let metadata = app.appending(path: ".com.apple.mobile_container_manager.metadata.plist")
             guard let plist = NSDictionary(contentsOf: metadata),
                   plist["MCMMetadataIdentifier"] as? String == "com.faisalpixels.evenrota" else { continue }
-            return app.appending(path: "Library/Application Support/Evenrota/state.json")
+            return app
         }
         throw XCTSkip("the app's container was not found under \(apps.path)")
+    }
+
+    /// Application Support/Evenrota/state.json.
+    static func url() throws -> URL {
+        try container().appending(path: "Library/Application Support/Evenrota/state.json")
     }
 }

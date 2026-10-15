@@ -19,6 +19,7 @@ nonisolated enum EngineKind: String, Codable, Sendable, CaseIterable {
     // Plan 207 (apple/core/import.ts): the rota-import readers. They take
     // file bytes plus review input as JSON and return the web functions' own
     // results, through the same `{ value, idsUsed }` shape as the setup kinds.
+    case readRotaBoxes
     case readRotaPdf
     case rotaFilesInit, reviewInit, reviewHelpers, buildPlan, applyRotaImport
 

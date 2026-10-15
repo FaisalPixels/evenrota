@@ -1,0 +1,17 @@
+{
+  "sourceLanguage": "en",
+  "strings": {
+    "NSCameraUsageDescription": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Evenrota uses the camera to scan a rota. Images are read on this device and are not saved."
+          }
+        }
+      }
+    }
+  },
+  "version": "1.0"
+}
