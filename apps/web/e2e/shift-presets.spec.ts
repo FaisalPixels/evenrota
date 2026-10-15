@@ -68,7 +68,7 @@ for (const [preset, slots] of [['emergency-3x8h', ['Morning', 'Evening', 'Night'
     await page.getByTestId('publish-confirm').click();
     const payload = JSON.parse(await readFile((await (await download).path())!, 'utf8'));
     const record = payload.state.departments.find((r: { presetId: string }) => r.presetId === preset);
-    expect(payload.schemaVersion).toBe(5);
+    expect(payload.schemaVersion).toBe(6);
     expect(record.months['2026-04'].revisions[0].calls).toHaveLength(slots.length * 30);
     expect(record.department.slots.every((s: object) => !('callGapMinDays' in s) && !('maxConsecutiveNights' in s))).toBe(true);
     await waitForSaved(page); await page.reload();

@@ -1,0 +1,718 @@
+{
+  "app": "rota",
+  "schemaVersion": 6,
+  "exportedAt": "2026-10-02T21:05:00.007Z",
+  "state": {
+    "schemaVersion": 6,
+    "departments": [
+      {
+        "department": {
+          "id": "b1f0c2d4-0000-4000-8000-000000000205",
+          "name": "Sample department",
+          "weekendDays": [
+            5,
+            6
+          ],
+          "trainingYearStartMonth": 10,
+          "grades": [
+            {
+              "id": "consultant",
+              "name": "Consultant",
+              "isResident": false
+            },
+            {
+              "id": "senior",
+              "name": "Senior Resident",
+              "isResident": true
+            },
+            {
+              "id": "junior",
+              "name": "Junior Resident",
+              "isResident": true
+            }
+          ],
+          "units": [],
+          "doctors": [
+            {
+              "id": "c1",
+              "name": "C1",
+              "gradeId": "consultant"
+            },
+            {
+              "id": "c2",
+              "name": "C2",
+              "gradeId": "consultant"
+            },
+            {
+              "id": "c3",
+              "name": "C3",
+              "gradeId": "consultant"
+            },
+            {
+              "id": "c4",
+              "name": "C4",
+              "gradeId": "consultant"
+            },
+            {
+              "id": "s1",
+              "name": "S1",
+              "gradeId": "senior"
+            },
+            {
+              "id": "s2",
+              "name": "S2",
+              "gradeId": "senior"
+            },
+            {
+              "id": "s3",
+              "name": "S3",
+              "gradeId": "senior"
+            },
+            {
+              "id": "s4",
+              "name": "S4",
+              "gradeId": "senior"
+            },
+            {
+              "id": "j1",
+              "name": "J1",
+              "gradeId": "junior"
+            },
+            {
+              "id": "j2",
+              "name": "J2",
+              "gradeId": "junior"
+            },
+            {
+              "id": "j3",
+              "name": "J3",
+              "gradeId": "junior"
+            },
+            {
+              "id": "j4",
+              "name": "J4",
+              "gradeId": "junior"
+            },
+            {
+              "id": "j5",
+              "name": "J5",
+              "gradeId": "junior"
+            },
+            {
+              "id": "j6",
+              "name": "J6",
+              "gradeId": "junior"
+            },
+            {
+              "id": "j7",
+              "name": "J7",
+              "gradeId": "junior"
+            },
+            {
+              "id": "j8",
+              "name": "J8",
+              "gradeId": "junior"
+            }
+          ],
+          "attachments": [],
+          "slots": [
+            {
+              "id": "cons",
+              "name": "Consultant",
+              "gradeIds": [
+                "consultant"
+              ],
+              "hours": {
+                "weekday": {
+                  "start": "07:00",
+                  "hours": 24
+                }
+              },
+              "weekendBlock": true,
+              "cycle": {
+                "anchorDate": "2026-03-29",
+                "onDays": 7,
+                "offDays": 7,
+                "phases": [
+                  {
+                    "doctorId": "c1",
+                    "line": 0
+                  },
+                  {
+                    "doctorId": "c2",
+                    "line": 1
+                  }
+                ],
+                "fairnessUnit": "blocks"
+              }
+            },
+            {
+              "id": "senior",
+              "name": "Senior",
+              "gradeIds": [
+                "senior"
+              ],
+              "hours": {
+                "weekday": {
+                  "start": "07:00",
+                  "hours": 24
+                }
+              }
+            },
+            {
+              "id": "ward",
+              "name": "Junior Ward",
+              "gradeIds": [
+                "junior"
+              ],
+              "hours": {
+                "weekday": {
+                  "start": "07:00",
+                  "hours": 24
+                }
+              },
+              "balanceGroup": "junior"
+            },
+            {
+              "id": "er",
+              "name": "Junior ER",
+              "gradeIds": [
+                "junior"
+              ],
+              "hours": {
+                "weekday": {
+                  "start": "07:00",
+                  "hours": 24
+                }
+              },
+              "balanceGroup": "junior"
+            }
+          ],
+          "holidays": [],
+          "rules": {
+            "maxConsecutiveNights": {
+              "strength": "off",
+              "weight": 300,
+              "max": 4,
+              "restHoursAfter": 46
+            },
+            "maxConsecutiveLongShifts": {
+              "strength": "off",
+              "weight": 300,
+              "max": 4,
+              "longShiftHours": 10
+            },
+            "maxConsecutiveDays": {
+              "strength": "off",
+              "weight": 300,
+              "max": 7
+            },
+            "noQuickReturn": {
+              "strength": "off",
+              "weight": 300,
+              "hours": 16
+            },
+            "postCallOff": {
+              "strength": "off",
+              "weight": 300
+            },
+            "rollingHours": {
+              "strength": "off",
+              "weight": 300,
+              "max": 72,
+              "windowHours": 168
+            },
+            "dayOffPer7": {
+              "strength": "off",
+              "weight": 300,
+              "mode": "each-7"
+            },
+            "maxShiftLength": {
+              "strength": "off",
+              "weight": 300
+            },
+            "orDay": {
+              "strength": "strict",
+              "weight": 1000
+            },
+            "academicDay": {
+              "strength": "strict",
+              "weight": 400
+            },
+            "academicPostCall": {
+              "strength": "strict",
+              "weight": 400
+            },
+            "nightFloatBlock": {
+              "strength": "strict",
+              "weight": 300
+            },
+            "cycleBlock": {
+              "strength": "strict",
+              "weight": 300
+            },
+            "cycleRest": {
+              "strength": "strict",
+              "weight": 300
+            },
+            "cycleRhythm": {
+              "strength": "soft",
+              "weight": 60
+            },
+            "nightFloatRest": {
+              "strength": "strict",
+              "weight": 300
+            },
+            "minRest": {
+              "strength": "strict",
+              "weight": 300,
+              "hours": 8
+            },
+            "callGap": {
+              "strength": "strict",
+              "weight": 200,
+              "minDays": 3
+            },
+            "maxCallsPerMonth": {
+              "strength": "strict",
+              "weight": 150
+            },
+            "maxWeekendsPerMonth": {
+              "strength": "strict",
+              "weight": 150
+            },
+            "clinicPostCall": {
+              "strength": "strict",
+              "weight": 10,
+              "parts": [
+                "pm"
+              ]
+            },
+            "maxContinuousHours": {
+              "hours": 30
+            },
+            "fairness": {
+              "strength": "soft",
+              "carryOver": false,
+              "total": 10,
+              "weekend": 15,
+              "holiday": 15
+            },
+            "balance": {
+              "strength": "soft",
+              "weight": 5
+            },
+            "preferences": {
+              "strength": "soft",
+              "weight": 8
+            },
+            "weekendBlock": {
+              "strength": "soft",
+              "weight": 6
+            },
+            "fallbackGrade": {
+              "strength": "soft",
+              "weight": 20
+            },
+            "holidayEquity": {
+              "strength": "soft",
+              "weight": 10
+            },
+            "weeklyHours": {
+              "strength": "off",
+              "weight": 1,
+              "maxAverage": 80,
+              "windowDays": 28
+            },
+            "spacing": {
+              "strength": "off",
+              "weight": 2,
+              "preferredGapDays": 4
+            }
+          },
+          "futureDepartmentSetting": {
+            "strength": "soft",
+            "weight": 3
+          }
+        },
+        "presetId": "generic",
+        "unitLabel": "Unit",
+        "setupComplete": true,
+        "firstMonth": "2026-04",
+        "leaves": [],
+        "dayOffRequests": [],
+        "requestCapPerMonth": 2,
+        "preferences": [],
+        "history": [],
+        "openingTotals": [],
+        "openingBalanceSkipped": false,
+        "holidayHistory": [],
+        "estimatedHolidays": {},
+        "months": {
+          "2026-05": {
+            "month": "2026-05",
+            "draft": [
+              {
+                "date": "2026-05-01",
+                "slotId": "ward",
+                "doctorId": "j2"
+              }
+            ],
+            "pinned": [],
+            "revisions": [],
+            "futureMonthField": "kept"
+          }
+        },
+        "exportLayout": {
+          "organisation": "",
+          "title": "SAMPLE DEPARTMENT ROTA",
+          "signatures": [],
+          "includePhonesInHtml": false
+        },
+        "futureField": {
+          "addedBy": "a newer web build",
+          "values": [
+            1,
+            2.5,
+            null,
+            true,
+            "نص ٧ ۷"
+          ]
+        }
+      },
+      {
+        "department": {
+          "id": "b2f0c2d4-0000-4000-8000-000000000205",
+          "name": "Second sample",
+          "weekendDays": [
+            5,
+            6
+          ],
+          "trainingYearStartMonth": 10,
+          "grades": [
+            {
+              "id": "consultant",
+              "name": "Consultant",
+              "isResident": false
+            },
+            {
+              "id": "senior",
+              "name": "Senior Resident",
+              "isResident": true
+            },
+            {
+              "id": "junior",
+              "name": "Junior Resident",
+              "isResident": true
+            }
+          ],
+          "units": [],
+          "doctors": [
+            {
+              "id": "c1",
+              "name": "C1",
+              "gradeId": "consultant"
+            },
+            {
+              "id": "c2",
+              "name": "C2",
+              "gradeId": "consultant"
+            },
+            {
+              "id": "c3",
+              "name": "C3",
+              "gradeId": "consultant"
+            },
+            {
+              "id": "c4",
+              "name": "C4",
+              "gradeId": "consultant"
+            },
+            {
+              "id": "s1",
+              "name": "S1",
+              "gradeId": "senior"
+            },
+            {
+              "id": "s2",
+              "name": "S2",
+              "gradeId": "senior"
+            },
+            {
+              "id": "s3",
+              "name": "S3",
+              "gradeId": "senior"
+            },
+            {
+              "id": "s4",
+              "name": "S4",
+              "gradeId": "senior"
+            },
+            {
+              "id": "j1",
+              "name": "J1",
+              "gradeId": "junior"
+            },
+            {
+              "id": "j2",
+              "name": "J2",
+              "gradeId": "junior"
+            },
+            {
+              "id": "j3",
+              "name": "J3",
+              "gradeId": "junior"
+            },
+            {
+              "id": "j4",
+              "name": "J4",
+              "gradeId": "junior"
+            },
+            {
+              "id": "j5",
+              "name": "J5",
+              "gradeId": "junior"
+            },
+            {
+              "id": "j6",
+              "name": "J6",
+              "gradeId": "junior"
+            },
+            {
+              "id": "j7",
+              "name": "J7",
+              "gradeId": "junior"
+            },
+            {
+              "id": "j8",
+              "name": "J8",
+              "gradeId": "junior"
+            }
+          ],
+          "attachments": [],
+          "slots": [
+            {
+              "id": "cons",
+              "name": "Consultant",
+              "gradeIds": [
+                "consultant"
+              ],
+              "hours": {
+                "weekday": {
+                  "start": "07:00",
+                  "hours": 24
+                }
+              },
+              "weekendBlock": true
+            },
+            {
+              "id": "senior",
+              "name": "Senior",
+              "gradeIds": [
+                "senior"
+              ],
+              "hours": {
+                "weekday": {
+                  "start": "07:00",
+                  "hours": 24
+                }
+              }
+            },
+            {
+              "id": "ward",
+              "name": "Junior Ward",
+              "gradeIds": [
+                "junior"
+              ],
+              "hours": {
+                "weekday": {
+                  "start": "07:00",
+                  "hours": 24
+                }
+              },
+              "balanceGroup": "junior"
+            },
+            {
+              "id": "er",
+              "name": "Junior ER",
+              "gradeIds": [
+                "junior"
+              ],
+              "hours": {
+                "weekday": {
+                  "start": "07:00",
+                  "hours": 24
+                }
+              },
+              "balanceGroup": "junior"
+            }
+          ],
+          "holidays": [],
+          "rules": {
+            "maxConsecutiveNights": {
+              "strength": "off",
+              "weight": 300,
+              "max": 4,
+              "restHoursAfter": 46
+            },
+            "maxConsecutiveLongShifts": {
+              "strength": "off",
+              "weight": 300,
+              "max": 4,
+              "longShiftHours": 10
+            },
+            "maxConsecutiveDays": {
+              "strength": "off",
+              "weight": 300,
+              "max": 7
+            },
+            "noQuickReturn": {
+              "strength": "off",
+              "weight": 300,
+              "hours": 16
+            },
+            "postCallOff": {
+              "strength": "off",
+              "weight": 300
+            },
+            "rollingHours": {
+              "strength": "off",
+              "weight": 300,
+              "max": 72,
+              "windowHours": 168
+            },
+            "dayOffPer7": {
+              "strength": "off",
+              "weight": 300,
+              "mode": "each-7"
+            },
+            "maxShiftLength": {
+              "strength": "off",
+              "weight": 300
+            },
+            "orDay": {
+              "strength": "strict",
+              "weight": 1000
+            },
+            "academicDay": {
+              "strength": "strict",
+              "weight": 400
+            },
+            "academicPostCall": {
+              "strength": "strict",
+              "weight": 400
+            },
+            "nightFloatBlock": {
+              "strength": "strict",
+              "weight": 300
+            },
+            "cycleBlock": {
+              "strength": "strict",
+              "weight": 300
+            },
+            "cycleRest": {
+              "strength": "strict",
+              "weight": 300
+            },
+            "cycleRhythm": {
+              "strength": "soft",
+              "weight": 60
+            },
+            "nightFloatRest": {
+              "strength": "strict",
+              "weight": 300
+            },
+            "minRest": {
+              "strength": "strict",
+              "weight": 300,
+              "hours": 8
+            },
+            "callGap": {
+              "strength": "strict",
+              "weight": 200,
+              "minDays": 3
+            },
+            "maxCallsPerMonth": {
+              "strength": "strict",
+              "weight": 150
+            },
+            "maxWeekendsPerMonth": {
+              "strength": "strict",
+              "weight": 150
+            },
+            "clinicPostCall": {
+              "strength": "strict",
+              "weight": 10,
+              "parts": [
+                "pm"
+              ]
+            },
+            "maxContinuousHours": {
+              "hours": 30
+            },
+            "fairness": {
+              "strength": "soft",
+              "carryOver": false,
+              "total": 10,
+              "weekend": 15,
+              "holiday": 15
+            },
+            "balance": {
+              "strength": "soft",
+              "weight": 5
+            },
+            "preferences": {
+              "strength": "soft",
+              "weight": 8
+            },
+            "weekendBlock": {
+              "strength": "soft",
+              "weight": 6
+            },
+            "fallbackGrade": {
+              "strength": "soft",
+              "weight": 20
+            },
+            "holidayEquity": {
+              "strength": "soft",
+              "weight": 10
+            },
+            "weeklyHours": {
+              "strength": "off",
+              "weight": 1,
+              "maxAverage": 80,
+              "windowDays": 28
+            },
+            "spacing": {
+              "strength": "off",
+              "weight": 2,
+              "preferredGapDays": 4
+            }
+          }
+        },
+        "presetId": "generic",
+        "unitLabel": "Unit",
+        "setupComplete": true,
+        "firstMonth": "2026-04",
+        "leaves": [],
+        "dayOffRequests": [],
+        "requestCapPerMonth": 2,
+        "preferences": [],
+        "history": [],
+        "openingTotals": [],
+        "openingBalanceSkipped": false,
+        "holidayHistory": [],
+        "estimatedHolidays": {},
+        "months": {},
+        "exportLayout": {
+          "organisation": "",
+          "title": "SAMPLE DEPARTMENT ROTA",
+          "signatures": [],
+          "includePhonesInHtml": false
+        }
+      }
+    ],
+    "activeDepartmentId": "b2f0c2d4-0000-4000-8000-000000000205",
+    "lastBackupAt": null
+  }
+}

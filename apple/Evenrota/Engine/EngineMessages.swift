@@ -43,7 +43,7 @@ nonisolated enum EngineKind: String, Codable, Sendable, CaseIterable {
     case setupView, gradeUsers, presetFor, currentAttachment, dateRange
     case thisMonthRange, thisQuarterRange, inheritedSummary, readable
     case readTableFile, readPastedText, detectColumns, buildRows, importSummary
-    case slotFromForm, gradeSelection, templateSlots, callHoursEnd, createsPostCallDay
+    case slotFromForm, cyclePreview, gradeSelection, templateSlots, callHoursEnd, createsPostCallDay
     case rulesCatalog, openingBalanceView
     // Plan 209 (apple/core/inputs.ts): the shared monthly-inputs operations.
     // Record operations (Leave, Day-off Requests, Preferences, Holidays,

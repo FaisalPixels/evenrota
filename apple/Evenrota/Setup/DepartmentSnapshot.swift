@@ -14,6 +14,14 @@ nonisolated struct DepartmentSnapshot: Equatable, Sendable {
         let restDaysAfter: Int?
         let releasedFromDayWork: Bool?
     }
+    struct Cycle: Equatable, Sendable {
+        struct Phase: Equatable, Sendable { let doctorId: String; let line: Int }
+        let anchorDate: String
+        let onDays: Int
+        let offDays: Int
+        let phases: [Phase]
+        let fairnessUnit: String?
+    }
     struct StaffingCount: Equatable, Sendable { let weekday: Int; let weekend: Int?; let holiday: Int? }
     struct Slot: Equatable, Sendable, Identifiable {
         let id: String
@@ -26,6 +34,7 @@ nonisolated struct DepartmentSnapshot: Equatable, Sendable {
         let weekdays: [Int]?
         let balanceGroup: String?
         let weekendBlock: Bool
+        let cycle: Cycle?
         let nightFloat: NightFloat?
         /// Nil means the default (true, except Night Float Slots, which default to false).
         let countsAsCall: Bool?
@@ -221,6 +230,12 @@ nonisolated struct DepartmentSnapshot: Equatable, Sendable {
             weekdays: obj["weekdays"] as? [Int],
             balanceGroup: obj["balanceGroup"] as? String,
             weekendBlock: (obj["weekendBlock"] as? Bool) ?? false,
+            cycle: (obj["cycle"] as? [String: Any]).map { raw in
+                Cycle(anchorDate: raw["anchorDate"] as? String ?? "", onDays: int(raw["onDays"]) ?? 0,
+                      offDays: int(raw["offDays"]) ?? 0,
+                      phases: (raw["phases"] as? [[String: Any]] ?? []).map { .init(doctorId: $0["doctorId"] as? String ?? "", line: int($0["line"]) ?? 0) },
+                      fairnessUnit: raw["fairnessUnit"] as? String)
+            },
             nightFloat: night,
             countsAsCall: obj["countsAsCall"] as? Bool,
             callGapMinDays: int(obj["callGapMinDays"]),
