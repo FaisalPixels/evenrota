@@ -561,7 +561,8 @@ it('requires explicit single/list review, recomputes identities, and refuses tea
   sheet.addRows([['Date', 'Day', 'Junior Ward'], ['1-Apr-26', 'Wednesday', 'Test Alpha / Test Beta']]);
   const bytes = await workbook.xlsx.writeBuffer();
   chooseFiles([new File([bytes as ArrayBuffer], 'team.xlsx')]);
-  await screen.findByText('team.xlsx');
+  // The files stage names the file in its row and in the months table.
+  await screen.findAllByText('team.xlsx');
   fireEvent.click(dialogButton('Continue'));
   const mode = await screen.findByLabelText('Names in Junior Ward');
   expect(dialogButton('Continue').disabled).toBe(true);
@@ -583,4 +584,153 @@ it('requires explicit single/list review, recomputes identities, and refuses tea
   const record = useAppStore.getState().state.departments.find(r => r.department.id === useAppStore.getState().state.activeDepartmentId)!;
   expect(record.months['2026-04']!.draft).toHaveLength(2);
   expect(record.department.slots.find(s => s.name === 'Junior Ward')!.count).toEqual({ weekday: 2 });
+});
+
+/** A person × date codes grid: no Date/Day header, a Name column, ISO date columns (217b). */
+async function codesGridFile(name = 'codes.xlsx'): Promise<File> {
+  return workbookFile(name, {
+    APRIL: [
+      ['Name', '2026-04-01', '2026-04-02', '2026-04-03'],
+      ['Dr Test', 'D', '', 'OFF'],
+      ['Dr Other', 'N', 'SL', 'D'],
+    ],
+  });
+}
+
+describe('ImportRotaWizard codes mode (217b)', () => {
+  it('offers the codes mode, never infers it, and switching back shows the name-grid refusal', async () => {
+    await openWizard();
+    chooseFiles([await codesGridFile()]);
+    const mode = await screen.findByLabelText('Read codes.xlsx as');
+    expect((mode as HTMLSelectElement).value).toBe('names');
+    expect(dialogButton('Continue').disabled).toBe(true);
+    fireEvent.change(mode, { target: { value: 'codes' } });
+    expect(dialogButton('Continue').disabled).toBe(false);
+    expect(screen.getByText(/codes mode is offered/)).not.toBeNull();
+    fireEvent.change(mode, { target: { value: 'names' } });
+    expect((screen.getByLabelText('Read codes.xlsx as') as HTMLSelectElement).value).toBe('names');
+    // The name-grid refusal is shown in its own mode, with no months table.
+    expect(screen.queryByText(/2026-04: 2 people/)).toBeNull();
+    expect(dialogButton('Continue').disabled).toBe(true);
+  });
+
+  it('reviews every code, asks the blank convention, and gates Continue until all are decided', async () => {
+    await openWizard();
+    chooseFiles([await codesGridFile()]);
+    fireEvent.change(await screen.findByLabelText('Read codes.xlsx as'), { target: { value: 'codes' } });
+    fireEvent.click(dialogButton('Continue'));
+    expect(await screen.findByText('2026-04: 2 people, 4 codes')).not.toBeNull();
+    // Unknown tokens (including the blank) gate: nothing is guessed.
+    expect(screen.getByText(/still have no meaning/)).not.toBeNull();
+    expect(dialogButton('Continue').disabled).toBe(true);
+    // The blank convention is asked once, beside the token table.
+    fireEvent.change(screen.getByLabelText('An empty cell means'), { target: { value: 'off' } });
+    // An ambiguous token becomes a leave only through the question.
+    fireEvent.change(screen.getByLabelText('Meaning of "SL"'), { target: { value: 'leave-other' } });
+    fireEvent.change(screen.getByLabelText('Leave type for "SL"'), { target: { value: 'S' } });
+    fireEvent.change(screen.getByLabelText('Leave type for "SL"'), { target: { value: 'Study' } });
+    expect((screen.getByLabelText('Leave type for "SL"') as HTMLInputElement).value).toBe('Study');
+    fireEvent.change(screen.getByLabelText('Meaning of "OFF"'), { target: { value: 'off' } });
+    // D and N create Slots carrying their codes, each needing a Grade.
+    fireEvent.change(screen.getByLabelText('Meaning of "D"'), { target: { value: 'new' } });
+    fireEvent.change(screen.getByLabelText('Meaning of "N"'), { target: { value: 'new' } });
+    fireEvent.change(screen.getByLabelText('Grade for D'), { target: { value: 'consultant' } });
+    fireEvent.change(screen.getByLabelText('Grade for N'), { target: { value: 'consultant' } });
+    // People need Grades too (F7): the gate holds until both have one.
+    expect(dialogButton('Continue').disabled).toBe(true);
+    fireEvent.change(screen.getByLabelText('Grade for Test'), { target: { value: 'consultant' } });
+    fireEvent.change(screen.getByLabelText('Grade for Other'), { target: { value: 'consultant' } });
+    expect(screen.queryByText(/still have no meaning/)).toBeNull();
+    expect(dialogButton('Continue').disabled).toBe(false);
+    fireEvent.click(dialogButton('Continue'));
+    // Codes-only import goes straight to the summary and applies on Confirm.
+    expect(await screen.findByText('Start scheduling in')).not.toBeNull();
+    expect(screen.queryByText(/applied once every code/)).toBeNull();
+    expect(dialogButton('Confirm import').disabled).toBe(false);
+    fireEvent.click(dialogButton('Confirm import'));
+    await screen.findByText('The import was applied.');
+    const record = useAppStore.getState().state.departments.find(r => r.department.id === useAppStore.getState().state.activeDepartmentId)!;
+    const april = record.months['2026-04']!;
+    expect(april.draft.map((call) => [call.date, call.slotId, call.doctorId])).toHaveLength(3);
+    expect(april.revisions[0]!.importedFrom).toBe('codes.xlsx');
+    // The two reviewed Slots carry their codes; the department's doctors exist.
+    expect(record.department.slots.filter((slot) => slot.code).map((slot) => [slot.name, slot.code])).toEqual([['D', 'D'], ['N', 'N']]);
+    expect(record.department.doctors.map((doctor) => doctor.name)).toEqual(['Test', 'Other']);
+  });
+
+  it('shows the re-import diff before apply and replaces an existing month only with its tick', async () => {
+    await openWizard();
+    chooseFiles([await codesGridFile()]);
+    fireEvent.change(await screen.findByLabelText('Read codes.xlsx as'), { target: { value: 'codes' } });
+    fireEvent.click(dialogButton('Continue'));
+    await screen.findByText('2026-04: 2 people, 4 codes');
+    fireEvent.change(screen.getByLabelText('An empty cell means'), { target: { value: 'off' } });
+    fireEvent.change(screen.getByLabelText('Meaning of "SL"'), { target: { value: 'leave-other' } });
+    fireEvent.change(screen.getByLabelText('Leave type for "SL"'), { target: { value: 'S' } });
+    fireEvent.change(screen.getByLabelText('Leave type for "SL"'), { target: { value: 'Study' } });
+    expect((screen.getByLabelText('Leave type for "SL"') as HTMLInputElement).value).toBe('Study');
+    fireEvent.change(screen.getByLabelText('Meaning of "OFF"'), { target: { value: 'off' } });
+    fireEvent.change(screen.getByLabelText('Meaning of "D"'), { target: { value: 'new' } });
+    fireEvent.change(screen.getByLabelText('Meaning of "N"'), { target: { value: 'new' } });
+    fireEvent.change(screen.getByLabelText('Grade for D'), { target: { value: 'consultant' } });
+    fireEvent.change(screen.getByLabelText('Grade for N'), { target: { value: 'consultant' } });
+    fireEvent.change(screen.getByLabelText('Grade for Test'), { target: { value: 'consultant' } });
+    fireEvent.change(screen.getByLabelText('Grade for Other'), { target: { value: 'consultant' } });
+    fireEvent.click(dialogButton('Continue'));
+    await screen.findByText('Start scheduling in');
+    fireEvent.click(dialogButton('Confirm import'));
+    await screen.findByText('The import was applied.');
+    const before = useAppStore.getState().state.departments.find(r => r.department.id === useAppStore.getState().state.activeDepartmentId)!;
+    const beforeDraft = JSON.stringify(before.months['2026-04']!.draft);
+
+    // Re-import the same month: the codes now map to the Slots they created.
+    fireEvent.click(screen.getByRole('button', { name: 'Check the Slots' }));
+    fireEvent.click(screen.getByRole('link', { name: 'Setup' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Start from an existing rota' }));
+    chooseFiles([await codesGridFile('again.xlsx')]);
+    fireEvent.change(await screen.findByLabelText('Read again.xlsx as'), { target: { value: 'codes' } });
+    fireEvent.click(dialogButton('Continue'));
+    await screen.findByText('2026-04: 2 people, 4 codes');
+    fireEvent.change(screen.getByLabelText('An empty cell means'), { target: { value: 'off' } });
+    fireEvent.change(screen.getByLabelText('Meaning of "SL"'), { target: { value: 'leave-other' } });
+    fireEvent.change(screen.getByLabelText('Leave type for "SL"'), { target: { value: 'S' } });
+    fireEvent.change(screen.getByLabelText('Leave type for "SL"'), { target: { value: 'Study' } });
+    expect((screen.getByLabelText('Leave type for "SL"') as HTMLInputElement).value).toBe('Study');
+    fireEvent.change(screen.getByLabelText('Meaning of "OFF"'), { target: { value: 'off' } });
+    // The created Slots join by their reviewed labels; their ids are generated.
+    const meaningOf = (token: string) => screen.getByLabelText(`Meaning of "${token}"`) as HTMLSelectElement;
+    const optionValue = (select: HTMLSelectElement, label: string) => [...select.options].find((option) => option.textContent === label)!.value;
+    fireEvent.change(meaningOf('D'), { target: { value: optionValue(meaningOf('D'), 'D (D)') } });
+    fireEvent.change(meaningOf('N'), { target: { value: optionValue(meaningOf('N'), 'N (N)') } });
+    fireEvent.change(screen.getByLabelText('Grade for Test'), { target: { value: 'consultant' } });
+    fireEvent.change(screen.getByLabelText('Grade for Other'), { target: { value: 'consultant' } });
+    fireEvent.click(dialogButton('Continue'));
+    await screen.findByText('Start scheduling in');
+    // The diff shows before apply: nothing changes, everything is unchanged.
+    expect(screen.getByText('What re-importing 2026-04 would change')).not.toBeNull();
+    expect(screen.getByText('0 Call(s) added, 0 removed, 3 unchanged')).not.toBeNull();
+    // The month exists: Confirm stays locked until its explicit tick.
+    expect(dialogButton('Confirm import').disabled).toBe(true);
+    fireEvent.click(screen.getByRole('checkbox', { name: /Replace 2026-04/ }));
+    expect(dialogButton('Confirm import').disabled).toBe(false);
+    fireEvent.click(dialogButton('Confirm import'));
+    await screen.findByText('The import was applied.');
+    const after = useAppStore.getState().state.departments.find(r => r.department.id === useAppStore.getState().state.activeDepartmentId)!;
+    expect(JSON.stringify(after.months['2026-04']!.draft)).toBe(beforeDraft);
+    expect(after.months['2026-04']!.revisions).toHaveLength(1);
+    expect(after.months['2026-04']!.revisions[0]!.importedFrom).toBe('again.xlsx');
+  });
+
+  it('leaves the document byte-identical when Cancelled before Confirm', async () => {
+    await openWizard();
+    const before = JSON.stringify(useAppStore.getState().state);
+    chooseFiles([await codesGridFile()]);
+    fireEvent.change(await screen.findByLabelText('Read codes.xlsx as'), { target: { value: 'codes' } });
+    fireEvent.click(dialogButton('Continue'));
+    await screen.findByText('2026-04: 2 people, 4 codes');
+    fireEvent.change(screen.getByLabelText('An empty cell means'), { target: { value: 'off' } });
+    fireEvent.click(dialogButton('Back'));
+    fireEvent.click(dialogButton('Cancel'));
+    expect(JSON.stringify(useAppStore.getState().state)).toBe(before);
+  });
 });

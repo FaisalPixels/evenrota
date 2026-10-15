@@ -84,6 +84,9 @@ export function SlotForm({ initial, grades, doctors = [], slots, maxContinuousHo
   const [nightCapOverride, setNightCapOverride] = useState(initial?.maxConsecutiveNights !== undefined);
   const [nightDraft, setNightDraft] = useState(String(initial?.maxConsecutiveNights ?? ''));
   const [badOverrides, setBadOverrides] = useState({ callGapMinDays: false, maxConsecutiveNights: false });
+  const [codeEnabled, setCodeEnabled] = useState(initial?.code !== undefined);
+  const [code, setCode] = useState(initial?.code ?? '');
+  const [codeError, setCodeError] = useState(false);
   const [name, setName] = useState(initial?.name ?? '');
   const [nameError, setNameError] = useState<string | null>(null);
   const [gradeIds, setGradeIds] = useState<string[]>(initial?.gradeIds ?? []);
@@ -167,7 +170,7 @@ export function SlotForm({ initial, grades, doctors = [], slots, maxContinuousHo
         callGapOverride, callGapMinDays: gapDraft, nightCapOverride, maxConsecutiveNights: nightDraft,
         inheritedCallGap: callGapMinDays, inheritedNightCap: maxConsecutiveNights,
         otherSlots: slots,
-        name,
+        name, codeEnabled, code,
         gradeIds,
         weekdayHours,
         weekendDifferent,
@@ -194,6 +197,8 @@ export function SlotForm({ initial, grades, doctors = [], slots, maxContinuousHo
       setNameError(t('setup.slot.nameRequired'));
     } else if (result.error === 'nameTaken') {
       setNameError(t('setup.slot.nameTaken'));
+    } else if (result.error === 'code') {
+      setCodeError(true);
     } else if (result.error === 'hours') {
       setHoursError(result.badHours);
     } else if (result.error === 'rules-override') {
@@ -231,6 +236,12 @@ export function SlotForm({ initial, grades, doctors = [], slots, maxContinuousHo
         }}
         error={nameError ?? undefined}
       />
+
+      <div className="flex flex-col gap-2">
+        <Checkbox label={t('setup.slot.code.enabled')} checked={codeEnabled} onChange={value => {setCodeEnabled(value);setCodeError(false);}} />
+        {codeEnabled && <Field label={t('setup.slot.code')} value={code} onChange={e => {setCode(e.target.value);setCodeError(false);}} error={codeError ? t('setup.slot.code.error') : undefined} />}
+        <p className="text-xs text-muted">{t('setup.slot.code.hint')}</p>
+      </div>
 
       <div className="flex flex-col gap-1">
         <span className="text-sm font-medium text-text">{t('setup.slot.grades')}</span>

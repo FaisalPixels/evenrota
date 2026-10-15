@@ -464,6 +464,9 @@ export interface SlotFormInput {
   /** The department's other Slots, for the unique-name check. */
   otherSlots: Slot[];
   name: string;
+  /** Omitted preserves the stored code; false removes it. */
+  codeEnabled?: boolean;
+  code?: string;
   gradeIds: string[];
   weekdayHours: HoursDraft;
   weekendDifferent: boolean;
@@ -504,7 +507,7 @@ export interface SlotFormInput {
 
 export type SlotFormResult =
   | { ok: true; slot: Slot }
-  | { ok: false; error: 'nameRequired' | 'nameTaken' | 'gradesRequired' }
+  | { ok: false; error: 'nameRequired' | 'nameTaken' | 'gradesRequired' | 'code' }
   | { ok: false; error: 'hours'; badHours: Record<'weekday' | 'weekend' | 'holiday', boolean> }
   | { ok: false; error: 'counts'; badCounts: Record<'weekday' | 'weekend' | 'holiday', boolean> }
   | { ok: false; error: 'rules-override'; badOverrides: { callGapMinDays: boolean; maxConsecutiveNights: boolean } }
@@ -580,6 +583,10 @@ export function slotFromForm(input: SlotFormInput, deps: OpDeps): SlotFormResult
   if (input.otherSlots.some((s) => s.id !== initial?.id && s.name.toLowerCase() === trimmed.toLowerCase())) {
     return { ok: false, error: 'nameTaken' };
   }
+  const code = input.codeEnabled === undefined && input.code === undefined ? initial?.code : input.codeEnabled === false ? undefined : input.code?.trim();
+  const foldCode = (text: string) => asciiDigits(text).toLowerCase();
+  if (code !== undefined && (!/^[\p{L}\p{Nd}]{1,4}$/u.test(code) || input.otherSlots.some(slot => slot.id !== initial?.id && slot.code !== undefined && foldCode(slot.code) === foldCode(code)))) return {ok:false,error:'code'};
+  if (input.codeEnabled === true && code === undefined) return {ok:false,error:'code'};
   if (input.gradeIds.length === 0) return { ok: false, error: 'gradesRequired' };
 
   // An empty start still falls back to 07:00 below; anything else must be a
@@ -648,7 +655,7 @@ export function slotFromForm(input: SlotFormInput, deps: OpDeps): SlotFormResult
     };
   }
   if (input.countsAsCall !== !input.nightFloat) slot.countsAsCall = input.countsAsCall;
-  if (initial?.code !== undefined) slot.code = initial.code;
+  if (code !== undefined) slot.code = code;
   Object.assign(slot, overrides);
   return { ok: true, slot };
 }

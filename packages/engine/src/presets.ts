@@ -102,7 +102,7 @@ export function genericPreset(): Preset {
 }
 
 /** Editable shift starting points; no rule pack or compliance claim. */
-function shiftPreset(id: string, name: string, shifts: [string, string, string][], hours: number, limit: number): Preset {
+function shiftPreset(id: string, name: string, shifts: [string, string, string, string][], hours: number, limit: number): Preset {
   const base = genericPreset();
   const rules = base.rules;
   rules.callGap = { ...rules.callGap, minDays: 1 };
@@ -111,17 +111,17 @@ function shiftPreset(id: string, name: string, shifts: [string, string, string][
   rules.maxWeekendsPerMonth = { ...rules.maxWeekendsPerMonth, default: 8 };
   return {
     ...base, id, name, rules,
-    slots: shifts.map(([slotId, slotName, start]) => ({ id: slotId, name: slotName, gradeIds: base.grades.map(g => g.id), hours: { weekday: { start, hours } } })),
+    slots: shifts.map(([slotId, slotName, start, code]) => ({ id: slotId, name: slotName, code, gradeIds: base.grades.map(g => g.id), hours: { weekday: { start, hours } } })),
     notes: ['An editable starting point, not a compliance standard or certification. Every rule value is the department’s to set.'],
   };
 }
 
 export function emergencyThreeByEightPreset(): Preset {
-  return shiftPreset('emergency-3x8h', 'Emergency: three 8-hour shifts', [['er-morning', 'Morning', '07:00'], ['er-evening', 'Evening', '15:00'], ['er-night', 'Night', '23:00']], 8, 20);
+  return shiftPreset('emergency-3x8h', 'Emergency: three 8-hour shifts', [['er-morning', 'Morning', '07:00', 'D'], ['er-evening', 'Evening', '15:00', 'E'], ['er-night', 'Night', '23:00', 'N']], 8, 20);
 }
 
 export function medicineTwelveHourPreset(): Preset {
-  return shiftPreset('medicine-2x12h', 'Medicine: two 12-hour shifts', [['medicine-day', 'Day', '08:00'], ['medicine-night', 'Night', '20:00']], 12, 16);
+  return shiftPreset('medicine-2x12h', 'Medicine: two 12-hour shifts', [['medicine-day', 'Day', '08:00', 'D'], ['medicine-night', 'Night', '20:00', 'N']], 12, 16);
 }
 
 export type PresetId = 'saudi-scfhs' | 'generic' | 'emergency-3x8h' | 'medicine-2x12h';

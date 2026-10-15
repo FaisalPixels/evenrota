@@ -244,14 +244,14 @@ function fileName(leader: string, month: MonthKey, draft: boolean, revisionLabel
  * name the renderers derive from the model (`modelFileName`), so a file
  * always carries its month and revision whatever way it was exported.
  */
-export function exportFileName(record: DepartmentRecord, month: MonthKey, ext: 'pdf' | 'xlsx' | 'html'): string {
+export function exportFileName(record: DepartmentRecord, month: MonthKey, ext: 'pdf' | 'xlsx' | 'html', layout: 'names' | 'codes' = 'names'): string {
   const monthRecord = record.months[month];
   const last = monthRecord?.revisions[monthRecord.revisions.length - 1];
   const published = monthRecord !== undefined && isPublished(monthRecord);
-  return fileName(record.exportLayout.organisation || record.exportLayout.title, month, !published, published ? revisionLabel(last!.number) : undefined, ext);
+  return fileName(record.exportLayout.organisation || record.exportLayout.title, month, !published, published ? revisionLabel(last!.number) : undefined, ext).replace(`.${ext}`, `${layout === 'codes' ? '-codes' : ''}.${ext}`);
 }
 
 /** The renderer-side name, derived from the model alone. */
-export function modelFileName(model: ExportModel, ext: 'pdf' | 'xlsx' | 'html'): string {
-  return fileName(model.organisation || model.title, monthKeyOfTitle(model.monthTitle), model.draft, model.revisionLabel, ext);
+export function modelFileName(model: Pick<ExportModel, 'organisation' | 'title' | 'monthTitle' | 'draft' | 'revisionLabel'>, ext: 'pdf' | 'xlsx' | 'html', layout: 'names' | 'codes' = 'names'): string {
+  return fileName(model.organisation || model.title, monthKeyOfTitle(model.monthTitle), model.draft, model.revisionLabel, ext).replace(`.${ext}`, `${layout === 'codes' ? '-codes' : ''}.${ext}`);
 }

@@ -4,8 +4,9 @@
  * plans/002-app-state-persistence-backups.md for the rationale.
  */
 import type { Call, Department, HolidayWorked, ISODate, Leave, MonthKey, OpeningTotals, Preference, RulePack, StageReport, Weekday } from '@rota/engine';
+import type { RememberedCodeMeaning } from '../import/rota/codes';
 
-export const SCHEMA_VERSION = 7;
+export const SCHEMA_VERSION = 8;
 
 /** Everything the app stores. One document, saved as a whole. */
 export interface AppState {
@@ -119,6 +120,13 @@ export interface DepartmentRecord {
    * field is optional-additive and old documents simply omit it.
    */
   rulePack?: RulePackProvenance;
+  /**
+   * The department's remembered code-token meanings, confirmed by the last
+   * reviewed codes import (plan 217b). Only resolved meanings are kept; the
+   * blank rule is reviewed afresh per file and never remembered. Absent
+   * means no codes import has confirmed a mapping yet.
+   */
+  codeConventions?: { tokens: { token: string; meaning: RememberedCodeMeaning }[] };
 }
 
 /** The record of an explicitly applied rule pack (plan 222, Contract item 4). */

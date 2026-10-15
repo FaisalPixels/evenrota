@@ -925,6 +925,26 @@ describe('216b Slot overrides', () => {
   });
 });
 
+describe('217b Slot code form', () => {
+  it('keeps omitted drafts byte-identical, trims a reviewed code and removes it explicitly', () => {
+    const original = slotFromForm(slotForm(), fakeDeps());
+    if (!original.ok) throw new Error('fixture');
+    const initial = {...original.slot, code:'و۲'};
+    const saved = slotFromForm(slotForm({initial, codeEnabled:true, code:' و۲ '}), fakeDeps());
+    expect(saved).toMatchObject({ok:true,slot:{code:'و۲'}});
+    expect(slotFromForm(slotForm({initial}), fakeDeps())).toEqual({ok:true,slot:initial});
+    const removed = slotFromForm(slotForm({initial, codeEnabled:false}), fakeDeps());
+    expect(removed).toEqual(original);
+  });
+  it('refuses empty, invalid, long and folded duplicate codes', () => {
+    for (const code of ['', '  ', 'ABCDE', 'D/N', 'N1']) {
+      const other = {...slotFromForm(slotForm(), fakeDeps())};
+      if (!other.ok) throw new Error('fixture');
+      expect(slotFromForm(slotForm({codeEnabled:true,code,otherSlots:[{...other.slot,id:'other',name:'Other',code:'n١'}]}), fakeDeps())).toMatchObject({ok:false,error:'code'});
+    }
+  });
+});
+
 describe('222b rule packs: apply, provenance lifecycle', () => {
   it('a new department carries no pack key at all', () => {
     for (const preset of ['generic', 'saudi-scfhs'] as const) {

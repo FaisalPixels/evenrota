@@ -5,7 +5,7 @@ import { newDepartmentRecord } from './factory';
 import { parseBackup } from './backup';
 import { loadDocument, loadState, migrate, readSaveVersion, SaveConflictError, saveState, StateVersionError } from './persistence';
 import { SCHEMA_VERSION } from './types';
-import type { AppState } from './types';
+import type { AppState, DepartmentRecord } from './types';
 
 function stateWith(...names: string[]): AppState {
   const departments = names.map((n) => newDepartmentRecord(n, 'saudi-scfhs'));
@@ -239,7 +239,7 @@ describe('migrate', () => {
 
 describe('218b schema 5 duty fields', () => {
   it('coordinates schema 5 and validates 4→5 without inserting fields', () => {
-    expect(SCHEMA_VERSION).toBe(7);
+    expect(SCHEMA_VERSION).toBe(8);
     const state = stateWith('Duty');
     const original = JSON.stringify(state.departments.map(r => r.department));
     for (const version of [1,2,3,4,5]) {
@@ -371,5 +371,98 @@ describe('222b schema 7 rule-pack provenance', () => {
     await set('rota:state', packRecord());
     const loaded = await loadState();
     expect(loaded!.departments[0]!.rulePack).toEqual(good);
+  });
+});
+
+describe('217b schema 8 Slot codes and remembered conventions', () => {
+  it('coordinates schema 8 and validates 7→8 without inserting fields', () => {
+    const state = stateWith('Codes');
+    const original = JSON.stringify(state.departments.map(r => r.department));
+    for (const version of [1,2,3,4,5,6,7,8]) {
+      expect(JSON.stringify(migrate({...state, schemaVersion: version}).departments.map(r => r.department))).toBe(original);
+    }
+    for (const record of state.departments) expect('codeConventions' in record).toBe(false);
+  });
+  const codesRecord = () => {
+    const state = stateWith('Codes');
+    state.departments[0]!.department.slots = [
+      {id:'day',name:'Day Ward',gradeIds:[],hours:{weekday:{start:'08:00',hours:12}},code:'D'},
+      {id:'night',name:'Night',gradeIds:[],hours:{weekday:{start:'20:00',hours:12}},code:'و۲'},
+    ];
+    state.departments[0]!.codeConventions = { tokens: [
+      { token: 'D', meaning: { kind: 'slot', slotId: 'day' } },
+      { token: 'و۲', meaning: { kind: 'slot', slotId: 'night' } },
+      { token: 'A', meaning: { kind: 'leave', type: 'annual' } },
+      { token: 'X', meaning: { kind: 'off' } },
+    ] };
+    return state;
+  };
+  it('keeps valid codes and conventions through migration with the department JSON unchanged', () => {
+    const state = codesRecord();
+    const original = JSON.stringify(state.departments[0]!.department);
+    for (const version of [7, 8]) {
+      const migrated = migrate({...state, schemaVersion: version});
+      expect(JSON.stringify(migrated.departments[0]!.department)).toBe(original);
+      expect(migrated.departments[0]!.codeConventions).toEqual(state.departments[0]!.codeConventions);
+    }
+  });
+  it('refuses malformed Slot codes without overwriting the stored document', async () => {
+    for (const version of [7, 8]) for (const bad of ['', ' D', 'D ', 'ABCDE', 'D/N', 'D,N', 7, null, {}]) {
+      const state = codesRecord();
+      state.schemaVersion = version;
+      state.departments[0]!.department.slots[0]!.code = bad as never;
+      await set('rota:state', state);
+      await expect(loadDocument()).rejects.toThrow(/code/i);
+      expect(await get('rota:state')).toEqual(state);
+    }
+    // Arabic-Indic digits fold onto ASCII digits: n١ collides with N1.
+    for (const version of [7, 8]) {
+      const state = codesRecord();
+      state.schemaVersion = version;
+      state.departments[0]!.department.slots = [
+        {id:'a',name:'A',gradeIds:[],hours:{weekday:{start:'08:00',hours:12}},code:'N1'},
+        {id:'b',name:'B',gradeIds:[],hours:{weekday:{start:'08:00',hours:12}},code:'n١'},
+      ];
+      await set('rota:state', state);
+      await expect(loadDocument()).rejects.toThrow(/another Slot/i);
+      expect(await get('rota:state')).toEqual(state);
+    }
+    await set('rota:state', codesRecord());
+    const loaded = await loadState();
+    expect(loaded!.departments[0]!.department.slots.map(slot => slot.code)).toEqual(['D', 'و۲']);
+  });
+  it('refuses malformed conventions without overwriting the stored document', async () => {
+    const good: DepartmentRecord['codeConventions'] = { tokens: [{ token: 'D', meaning: { kind: 'slot', slotId: 'day' } }] };
+    const bad = [
+      'D', [], null, 8, {}, { tokens: 'D' }, { tokens: {} },
+      { tokens: [null, 'D', 7] },
+      { tokens: [{ meaning: { kind: 'off' } }] },
+      { tokens: [{ token: '', meaning: { kind: 'off' } }] },
+      { tokens: [{ token: ' D', meaning: { kind: 'off' } }] },
+      { tokens: [{ token: 'D' }] },
+      { tokens: [{ token: 'D', meaning: { kind: 'unknown' } }] },
+      { tokens: [{ token: 'D', meaning: { kind: 'slot' } }] },
+      { tokens: [{ token: 'D', meaning: { kind: 'slot', slotId: '' } }] },
+      { tokens: [{ token: 'D', meaning: { kind: 'slot', slotId: 7 } }] },
+      { tokens: [{ token: 'D', meaning: { kind: 'newSlot', newSlot: { name: 'N' } } }] },
+      { tokens: [{ token: 'D', meaning: { kind: 'leave' } }] },
+      { tokens: [{ token: 'D', meaning: { kind: 'leave', type: '' } }] },
+      { tokens: [{ token: 'D', meaning: 'off' }] },
+    ];
+    for (const version of [7, 8]) for (const conventions of bad) {
+      const state = codesRecord();
+      state.schemaVersion = version;
+      (state.departments[0] as unknown as Record<string, unknown>).codeConventions = conventions;
+      await set('rota:state', state);
+      await expect(loadDocument()).rejects.toThrow(/conventions/i);
+      expect(await get('rota:state')).toEqual(state);
+    }
+    // The good shape still loads, and a stale Slot reference is tolerated
+    // (the next import prunes it), never repaired here.
+    const state = codesRecord();
+    state.departments[0]!.codeConventions = { tokens: [{ token: 'OLD', meaning: { kind: 'slot', slotId: 'deleted' } }, ...good.tokens] };
+    await set('rota:state', state);
+    const loaded = await loadState();
+    expect(loaded!.departments[0]!.codeConventions).toEqual(state.departments[0]!.codeConventions);
   });
 });

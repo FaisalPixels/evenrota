@@ -15,6 +15,8 @@ export interface CodeConventions {
   /** Must be reviewed afresh for each file, even when token mappings are remembered. */
   blank: BlankMeaning;
 }
+/** What a confirmed review remembers for a token: a Slot by its id, a Leave type, or off. */
+export type RememberedCodeMeaning = Extract<CodeMeaning, { kind: 'leave' | 'off' }> | { kind: 'slot'; slotId: string };
 export interface TokenSplitConvention { plus?: boolean; comma?: boolean }
 
 export function codeTokenKey(token: string): string {

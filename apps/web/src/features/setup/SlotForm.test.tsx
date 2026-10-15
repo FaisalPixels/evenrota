@@ -110,6 +110,20 @@ it('edits, refuses and clears Slot overrides with inherited placeholders', () =>
   expect(onSave.mock.calls[1]![0]).not.toHaveProperty('maxConsecutiveNights');
 });
 
+it('requires an enabled code, saves Arabic text and removes the code when disabled', () => {
+  const {onSave} = renderForm();
+  fillAndAddGrade();
+  fireEvent.click(screen.getByLabelText('Use a shift code'));
+  fireEvent.click(screen.getByRole('button', {name:'Save'}));
+  expect(onSave).not.toHaveBeenCalled();
+  fireEvent.change(screen.getByLabelText('Shift code'), {target:{value:' و۲ '}});
+  fireEvent.click(screen.getByRole('button', {name:'Save'}));
+  expect(onSave.mock.calls[0]![0].code).toBe('و۲');
+  fireEvent.click(screen.getByLabelText('Use a shift code'));
+  fireEvent.click(screen.getByRole('button', {name:'Save'}));
+  expect(onSave.mock.calls[1]![0]).not.toHaveProperty('code');
+});
+
 it('edits an anchored cycle, previews its lines and removes it without changing Night Float', () => {
   const { onSave } = renderForm({ id: 'day', name: 'Day', gradeIds: ['junior'], hours: { weekday: { start: '08:00', hours: 12 } }, cycle: { anchorDate: '2026-03-29', onDays: 7, offDays: 7 } });
   expect((screen.getByLabelText('Anchor date') as HTMLInputElement).value).toBe('2026-03-29');
