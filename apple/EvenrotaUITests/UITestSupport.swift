@@ -3,6 +3,23 @@
 // the simulator's local Files storage and the app's own store file.
 import XCTest
 
+/// Plan 206b H1: the visible sliver is wholly in measured top system chrome.
+enum TopEdgeAuditBand {
+    static func contains(_ frame: CGRect, contrast: Bool, window: CGRect, navigationBars: [CGRect]) -> Bool {
+        func finitePositive(_ rect: CGRect) -> Bool {
+            [rect.origin.x, rect.origin.y, rect.size.width, rect.size.height, rect.maxX, rect.maxY].allSatisfy(\.isFinite)
+                && rect.size.width > 0 && rect.size.height > 0
+        }
+        guard contrast, finitePositive(frame), finitePositive(window),
+              frame.minY < window.minY, frame.maxY > window.minY,
+              frame.minX >= window.minX, frame.maxX <= window.maxX else { return false }
+        return navigationBars.contains { nav in
+            finitePositive(nav) && nav.maxX > frame.minX && nav.minX < frame.maxX
+                && nav.minY > window.minY && frame.maxY <= nav.minY
+        }
+    }
+}
+
 extension XCTestCase {
 
     @MainActor func openSettings(_ app: XCUIApplication) {
@@ -36,27 +53,62 @@ extension XCTestCase {
             let location = app.cells.matching(NSPredicate(format: "label BEGINSWITH 'On My'")).firstMatch
             if location.waitForExistence(timeout: 5) { location.tap() } else if title.exists { title.tap() }
         }
-        // List rows are cells, tapped directly (never the name: a tap on the
-        // name can start renaming it). Icon thumbnails are images above their
-        // names (the name wraps without its extension there).
-        let cell = app.descendants(matching: .cell).matching(NSPredicate(format: "label CONTAINS %@", name)).firstMatch
-        if cell.waitForExistence(timeout: 5) {
-            cell.tap()
-        } else {
-            let stem = ((name as NSString).deletingPathExtension as NSString).lastPathComponent
-            let label = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", stem)).firstMatch
-            if !label.waitForExistence(timeout: 5) {
-                print("PICKER-TREE \(app.debugDescription)")
-                attachScreen(app, "picker-missing")
+        if #available(iOS 27, *) {
+            // iOS 27's icon Cell is actionable, but its Image is not. In
+            // icon mode the cell center can hit the wrapped, editable name.
+            // Use Files' own list layout, then open the actual file row.
+            let fileView = app.collectionViews["File View"].firstMatch
+            XCTAssertTrue(fileView.waitForExistence(timeout: 5), "the Files item view")
+            if (fileView.value as? String) != "List Mode" {
+                let more = app.buttons["OverflowBarButtonItem"].firstMatch
+                XCTAssertTrue(more.waitForExistence(timeout: 5), "Files view options")
+                more.tap()
+                let list = app.buttons["List"].firstMatch
+                XCTAssertTrue(list.waitForExistence(timeout: 5), "Files list view option")
+                list.tap()
             }
-            XCTAssertTrue(label.exists, "\(name) is listed in the picker")
-            // The thumbnail sits above its name; tapping the name itself can
-            // start renaming it.
-            label.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.0)).withOffset(CGVector(dx: 0, dy: -60)).tap()
+            let listed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", "List Mode"), object: fileView)
+            XCTAssertEqual(XCTWaiter.wait(for: [listed], timeout: 5), .completed, "Files changes to list view")
+            let stem = (name as NSString).deletingPathExtension
+            let file = fileView.cells.matching(NSPredicate(format: "label CONTAINS %@ OR identifier CONTAINS %@", name, stem)).firstMatch
+            XCTAssertTrue(file.waitForExistence(timeout: 5), "\(name) is listed in the picker")
+            waitForStableFrame(file)
+            XCTAssertTrue(file.isEnabled, "the file row is enabled")
+            XCTAssertTrue(file.isHittable, "the file opening target is hittable")
+            let detail = XCTAttachment(string: file.debugDescription)
+            detail.name = "picker-file-row"
+            detail.lifetime = .keepAlways
+            add(detail)
+            file.tap()
+        } else {
+            // List rows are cells, tapped directly (never the name: a tap on the
+            // name can start renaming it). Icon thumbnails are images above their
+            // names (the name wraps without its extension there).
+            let cell = app.descendants(matching: .cell).matching(NSPredicate(format: "label CONTAINS %@", name)).firstMatch
+            if cell.waitForExistence(timeout: 5) {
+                // Preserve the iOS 26 opening target used by the SE runs.
+                let thumbnail = cell.images.firstMatch
+                let target = thumbnail.exists ? thumbnail : cell
+                waitForStableFrame(target)
+                XCTAssertTrue(target.isHittable, "the file opening target is hittable")
+                target.tap()
+            } else {
+                let stem = ((name as NSString).deletingPathExtension as NSString).lastPathComponent
+                let label = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", stem)).firstMatch
+                if !label.waitForExistence(timeout: 5) {
+                    print("PICKER-TREE \(app.debugDescription)")
+                    attachScreen(app, "picker-missing")
+                }
+                XCTAssertTrue(label.exists, "\(name) is listed in the picker")
+                // The thumbnail sits above its name; tapping the name itself can
+                // start renaming it.
+                label.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.0)).withOffset(CGVector(dx: 0, dy: -60)).tap()
+            }
         }
         // Some layouts select first and open with a button.
         let open = app.buttons["Open"].firstMatch
         if open.waitForExistence(timeout: 2), open.isEnabled { open.tap() }
+        XCTAssertTrue(inFolder.waitForNonExistence(timeout: 5), "choosing the file dismisses the document picker")
     }
 
     /// Saves the exported file wherever the exporter opens ("On My iPhone/iPad" on a simulator).
@@ -121,6 +173,11 @@ extension XCTestCase {
     @MainActor func auditScreen(_ app: XCUIApplication) throws {
         #if targetEnvironment(simulator)
         if UIDevice.current.userInterfaceIdiom == .pad {
+            // Expected audit findings must not abort the rest of the walk.
+            // Restore strict stopping before any subsequent flow assertion.
+            let previous = continueAfterFailure
+            continueAfterFailure = true
+            defer { continueAfterFailure = previous }
             try XCTExpectFailure(
                 "iPad simulator audit sampling — DECISIONS §52; recheck on a real iPad",
                 options: .nonStrict()
@@ -133,8 +190,9 @@ extension XCTestCase {
         try runAudit(app)
     }
 
-    /// The audit itself: three attempts, excusing only measured system chrome,
-    /// fully off-viewport elements, and issues that vanish between runs.
+    /// The audit itself: three attempts, excusing measured system chrome,
+    /// fully off-viewport elements, issues that vanish between runs, and H2's
+    /// fully in-window StaticText whose own pixels measure at least 4.5:1.
     /// One more case is not excused but expected: a contrast issue on the
     /// element labelled exactly "Grade" is the planner-verified sampling
     /// false positive (plan 206 round 3: near-white pixels on dark, far above
@@ -188,18 +246,45 @@ extension XCTestCase {
                 let underChrome = issue.auditType == .contrast && chrome.contains { $0.intersects(frame) }
                 let inTabGlass = issue.auditType == .contrast && !underChrome && glass.contains { $0.intersects(frame) }
                 let inNavGlass = issue.auditType == .contrast && !underChrome && !inTabGlass && navGlass.contains { $0.intersects(frame) }
+                // H1: only the visible sliver wholly above a measured nav bar.
+                // Reaching below its top, invalid frames and other issue types
+                // do not qualify. No label-specific excuse is added.
+                let inTopEdge = TopEdgeAuditBand.contains(frame, contrast: issue.auditType == .contrast,
+                                                         window: windowFrame, navigationBars: navs)
                 // The planner-verified Grade false positive (round 3): matched
                 // by element label AND issue type only, and only where the
                 // measured-chrome excuses above do not already cover it (a
                 // Grade label in the tab-bar glass is glass wash, excused as
                 // such). Recorded, not failed; re-raised as expected below.
-                if !offscreen && !underChrome && !inTabGlass && !inNavGlass
+                if !offscreen && !underChrome && !inTabGlass && !inNavGlass && !inTopEdge
                     && issue.auditType == .contrast, let label = issue.element?.label,
                     Self.isVerifiedContrastFalsePositive(label) {
                     print("AUDIT-ISSUE expected (planner-verified false positive): \(issue.compactDescription); "
                         + "element \(label) frame \(frame); \(issue.detailedDescription)")
                     gradeContrast = "\(label) frame \(frame): \(issue.detailedDescription)"
                     return true
+                }
+                // H2 is a pixel measurement, never a label/device whitelist.
+                // Existing chrome, H1 and expected-failure rules above remain
+                // unchanged. Every new excuse requires the reported text's
+                // own finite, non-empty, fully in-window screenshot.
+                if let element = issue.element,
+                   AuditContrast.canMeasure(contrast: issue.auditType == .contrast,
+                                            staticText: element.elementType == .staticText,
+                                            frame: frame, window: windowFrame) {
+                    let screenshot = element.screenshot()
+                    let ratio = AuditContrast.ratio(in: screenshot.image.cgImage)
+                    if AuditContrast.qualifies(ratio), let ratio {
+                        let attachment = XCTAttachment(screenshot: screenshot)
+                        attachment.name = "H2 contrast: \(element.label)"
+                        attachment.lifetime = .keepAlways
+                        self.add(attachment)
+                        print("AUDIT-ISSUE measured \(String(format: "%.4f", ratio)):1 (H2/H3): \(issue.compactDescription); "
+                            + "element \(element.label) frame \(frame); \(issue.detailedDescription)")
+                        return true
+                    }
+                    print("AUDIT-H2 stays strict: \(ratio.map { String(format: "%.4f", $0) } ?? "unmeasurable"); "
+                        + "\(issue.compactDescription); element \(element.label) frame \(frame)")
                 }
                 let lost = (frame.isNull || frame.isInfinite) && attempt < 3
                 if lost { unlocatable += 1 }
@@ -209,16 +294,21 @@ extension XCTestCase {
                     // pixels can be found by difference.
                     print("AUDIT-PHANTOM tree: \(app.debugDescription.prefix(3000))")
                 }
-                let verdict = offscreen ? "ignored (off viewport)" : underChrome ? "ignored (under the tab bar)" : inTabGlass ? "ignored (in the tab bar glass)" : inNavGlass ? "ignored (in the nav bar glass)" : lost ? "unlocatable (audit run again)" : "FAILED"
+                let verdict = offscreen ? "ignored (off viewport)" : inTopEdge ? "ignored (top edge)" : underChrome ? "ignored (under the tab bar)" : inTabGlass ? "ignored (in the tab bar glass)" : inNavGlass ? "ignored (in the nav bar glass)" : lost ? "unlocatable (audit run again)" : "FAILED"
                 print("AUDIT-ISSUE \(verdict): \(issue.compactDescription); "
                     + "element \(issue.element?.label ?? "?") frame \(frame); \(issue.detailedDescription)"
                     + (issue.element == nil ? "" : "; \(issue.element!.debugDescription.prefix(300))"))
-                return offscreen || underChrome || inTabGlass || inNavGlass || lost
+                return offscreen || inTopEdge || underChrome || inTabGlass || inNavGlass || lost
             }
             if unlocatable == 0 { break }
             print("AUDIT-RETRY attempt \(attempt + 1) after \(unlocatable) unlocatable issue(s)")
         }
         if let detail = gradeContrast {
+            // With continueAfterFailure=false, even this already-expected
+            // XCTFail terminates the test before the next screen is audited.
+            let previous = continueAfterFailure
+            continueAfterFailure = true
+            defer { continueAfterFailure = previous }
             XCTExpectFailure(
                 "Audit false positive, pixel-verified by the planner — DECISIONS §52 and §77",
                 options: .nonStrict()

@@ -25,7 +25,7 @@ nonisolated enum EngineKind: String, Codable, Sendable, CaseIterable {
     // Plan 206 (apple/core/setup.ts): the shared setup operations, one kind
     // each. They take the AppState and a department id and return the new
     // AppState, through SetupCore.
-    case setDepartmentName, setWeekendDays, setTrainingYearStartMonth, setUnitLabel
+    case setDepartmentName, setWeekendDays, setSessionHours, sessionHoursInputProblem, setTrainingYearStartMonth, setUnitLabel
     case addGrade, renameGrade, setGradeResident, removeGrade, reapplyPreset
     case addUnit, renameUnit, removeUnit, upsertDoctor, upsertResident, deleteDoctor
     case applyDoctorImport

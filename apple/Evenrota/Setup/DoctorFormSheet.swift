@@ -12,9 +12,11 @@ struct DoctorFormSheet: View {
     let dept: DepartmentSnapshot
     let model: SetupModel
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var fields = DoctorFormFields()
     @State private var nameError = false
     @State private var gradeError = false
+    @State private var fteError = false
     @State private var saving = false
     @State private var seeded = false
 
@@ -40,21 +42,33 @@ struct DoctorFormSheet: View {
                     }
                     SetupDisclosure(title: String(localized: .setupDoctorOneOff), identifier: "doctor.oneOff") { oneOff }
                     SetupDisclosure(title: String(localized: .setupDoctorException), identifier: "doctor.exception") { exception }
-                    HStack {
-                        Spacer()
+                    actionLayout {
+                        if !dynamicTypeSize.isAccessibilitySize { Spacer() }
                         cancelButton.buttonStyle(SetupButtonStyle())
                         saveButton.buttonStyle(SetupButtonStyle(kind: .primary))
                     }
                 }
-                .padding(Tokens.Spacing.base * 4)
+                // Leave a real scroll gutter outside control hit targets.
+                // Narrow edge drags must scroll, never save or open a section.
+                .padding(.vertical, Tokens.Spacing.base * 4)
+                .padding(.horizontal, Tokens.Spacing.base * 10)
+                .contentShape(Rectangle())
             }
-            .scrollDismissesKeyboard(.interactively)
+            .scrollDismissesKeyboard(.immediately)
+            .modifier(KeyboardDoneBar())
             .background(Color("Canvas"))
             .navigationTitle(Text(title))
             .navigationBarTitleDisplayMode(.inline)
         }
         .onAppear(perform: seed)
         .interactiveDismissDisabled(saving)
+    }
+
+    // Resize the same controls during Dynamic Type changes.
+    private var actionLayout: AnyLayout {
+        dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .trailing, spacing: Tokens.Spacing.base * 2))
+            : AnyLayout(HStackLayout(spacing: Tokens.Spacing.base * 2))
     }
 
     private var title: LocalizedStringResource {
@@ -91,6 +105,7 @@ struct DoctorFormSheet: View {
         seeded = true
         var f = DoctorFormFields()
         f.resident = target.resident
+        f.contractedFraction = "1"
         let initial = target.doctorId.flatMap(dept.doctor)
         let known = Set(grades.map(\.id))
         if let doc = initial {
@@ -99,6 +114,7 @@ struct DoctorFormSheet: View {
             f.gradeId = known.contains(doc.gradeId) ? doc.gradeId : ""
             f.unitId = doc.unitId ?? ""
             f.phone = doc.phone ?? ""
+            f.contractedFraction = doc.contractedFraction.map(SetupNumber.text) ?? "1"
             f.activeFrom = doc.activeFrom ?? ""
             f.activeTo = doc.activeTo ?? ""
             f.trainingLevel = doc.trainingLevel.map(String.init) ?? ""
@@ -143,6 +159,12 @@ struct DoctorFormSheet: View {
         }
         SetupFormField(label: String(localized: .setupDoctorPhone), text: $fields.phone, identifier: "doctor.phone",
                        keyboard: .phonePad, hint: String(localized: .setupDoctorPhoneHint))
+        SetupFormField(label: String(localized: .setupDoctorFte), text: Binding(
+            get: { fields.contractedFraction ?? "1" },
+            set: { fields.contractedFraction = $0; fteError = false }
+        ), identifier: "doctor.fte", keyboard: .decimalPad, shortTitle: String(localized: .setupDoctorFteShort),
+           hint: String(localized: .setupDoctorFteHint), error: fteError ? String(localized: .setupDoctorFteError) : nil,
+           accessibilityLabel: String(localized: .setupDoctorFte))
         OptionalDateRow(label: String(localized: .setupDoctorActiveFrom), iso: $fields.activeFrom, identifier: "doctor.activeFrom")
         OptionalDateRow(label: String(localized: .setupDoctorActiveTo), iso: $fields.activeTo, identifier: "doctor.activeTo")
         SetupHint(Text(.setupDoctorActiveHint))
@@ -281,6 +303,7 @@ struct DoctorFormSheet: View {
             switch failure.error {
             case .nameRequired: nameError = true
             case .gradeRequired: gradeError = true
+            case .fte: fteError = true
             case nil: if applied { dismiss() }
             }
         }

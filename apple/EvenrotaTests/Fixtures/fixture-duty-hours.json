@@ -1,0 +1,1182 @@
+{
+  "input": {
+    "department": {
+      "id": "id-33",
+      "name": "Duty parity ١ ۲",
+      "weekendDays": [
+        6,
+        0
+      ],
+      "trainingYearStartMonth": 7,
+      "grades": [
+        {
+          "id": "attending",
+          "name": "Attending",
+          "isResident": false
+        },
+        {
+          "id": "senior",
+          "name": "Senior Resident",
+          "isResident": true
+        },
+        {
+          "id": "junior",
+          "name": "Junior Resident",
+          "isResident": true
+        }
+      ],
+      "units": [],
+      "doctors": [
+        {
+          "id": "id-34",
+          "name": "سارة الاختبار ١ ۲",
+          "gradeId": "junior",
+          "sessions": {
+            "orWeekdays": [
+              1
+            ],
+            "clinics": [
+              {
+                "weekday": 1,
+                "part": "am"
+              }
+            ]
+          },
+          "contractedFraction": 0.6
+        }
+      ],
+      "attachments": [],
+      "slots": [
+        {
+          "id": "duty-slot",
+          "name": "Duty",
+          "gradeIds": [
+            "junior"
+          ],
+          "hours": {
+            "weekday": {
+              "start": "07:00",
+              "hours": 8
+            }
+          }
+        }
+      ],
+      "holidays": [],
+      "rules": {
+        "maxConsecutiveNights": {
+          "strength": "off",
+          "weight": 300,
+          "max": 4,
+          "restHoursAfter": 46
+        },
+        "maxConsecutiveLongShifts": {
+          "strength": "off",
+          "weight": 300,
+          "max": 4,
+          "longShiftHours": 10
+        },
+        "maxConsecutiveDays": {
+          "strength": "off",
+          "weight": 300,
+          "max": 7
+        },
+        "noQuickReturn": {
+          "strength": "off",
+          "weight": 300,
+          "hours": 16
+        },
+        "postCallOff": {
+          "strength": "off",
+          "weight": 300
+        },
+        "rollingHours": {
+          "strength": "strict",
+          "weight": 300,
+          "max": 8,
+          "windowHours": 168
+        },
+        "dayOffPer7": {
+          "strength": "off",
+          "weight": 300,
+          "mode": "each-7"
+        },
+        "maxShiftLength": {
+          "strength": "off",
+          "weight": 300
+        },
+        "orDay": {
+          "strength": "strict",
+          "weight": 1000
+        },
+        "academicDay": {
+          "strength": "strict",
+          "weight": 400
+        },
+        "academicPostCall": {
+          "strength": "strict",
+          "weight": 400
+        },
+        "nightFloatBlock": {
+          "strength": "strict",
+          "weight": 300
+        },
+        "cycleBlock": {
+          "strength": "strict",
+          "weight": 300
+        },
+        "cycleRest": {
+          "strength": "strict",
+          "weight": 300
+        },
+        "cycleRhythm": {
+          "strength": "soft",
+          "weight": 60
+        },
+        "nightFloatRest": {
+          "strength": "strict",
+          "weight": 300
+        },
+        "minRest": {
+          "strength": "strict",
+          "weight": 300,
+          "hours": 8
+        },
+        "callGap": {
+          "strength": "strict",
+          "weight": 200,
+          "minDays": 3
+        },
+        "maxCallsPerMonth": {
+          "strength": "strict",
+          "weight": 150
+        },
+        "maxWeekendsPerMonth": {
+          "strength": "strict",
+          "weight": 150
+        },
+        "clinicPostCall": {
+          "strength": "strict",
+          "weight": 10,
+          "parts": [
+            "pm"
+          ]
+        },
+        "maxContinuousHours": {
+          "hours": 30
+        },
+        "fairness": {
+          "strength": "soft",
+          "carryOver": false,
+          "total": 10,
+          "weekend": 15,
+          "holiday": 15
+        },
+        "balance": {
+          "strength": "soft",
+          "weight": 5
+        },
+        "preferences": {
+          "strength": "soft",
+          "weight": 8
+        },
+        "weekendBlock": {
+          "strength": "soft",
+          "weight": 6
+        },
+        "fallbackGrade": {
+          "strength": "soft",
+          "weight": 20
+        },
+        "holidayEquity": {
+          "strength": "soft",
+          "weight": 10
+        },
+        "weeklyHours": {
+          "strength": "strict",
+          "weight": 1,
+          "maxAverage": 1,
+          "windowDays": 28
+        },
+        "spacing": {
+          "strength": "soft",
+          "weight": 2,
+          "preferredGapDays": 4
+        }
+      },
+      "sessionHours": {
+        "orDay": 8,
+        "opdAm": 4.5,
+        "opdPm": 3.5,
+        "academicDay": 6
+      }
+    },
+    "month": "2026-04",
+    "leaves": [],
+    "dayOffRequests": [],
+    "preferences": [],
+    "history": [],
+    "calls": [
+      {
+        "date": "2026-04-06",
+        "doctorId": "id-34",
+        "slotId": "duty-slot"
+      }
+    ]
+  },
+  "result": {
+    "breaks": [
+      {
+        "ruleId": "orDay",
+        "strength": "strict",
+        "cost": 1000,
+        "doctorId": "id-34",
+        "dates": [
+          "2026-04-06"
+        ],
+        "slotIds": [
+          "duty-slot"
+        ],
+        "message": "سارة الاختبار ١ ۲ is on call on their own OR Day (Mon 6 Apr)",
+        "candidates": []
+      },
+      {
+        "ruleId": "weeklyHours",
+        "strength": "strict",
+        "cost": 1580,
+        "doctorId": "id-34",
+        "dates": [
+          "2026-04-06"
+        ],
+        "slotIds": [
+          "duty-slot"
+        ],
+        "message": "سارة الاختبار ١ ۲ averages 14.5 h a week over the 28 days to Mon 6 Apr (limit 1)",
+        "candidates": []
+      },
+      {
+        "ruleId": "rollingHours",
+        "strength": "strict",
+        "cost": 1350,
+        "doctorId": "id-34",
+        "dates": [],
+        "slotIds": [],
+        "message": "سارة الاختبار ١ ۲ has 12.5 h of duty (Call plus sessions) from Thu 26 Mar to Wed 1 Apr (maximum 8 h)"
+      },
+      {
+        "ruleId": "rollingHours",
+        "strength": "strict",
+        "cost": 1350,
+        "doctorId": "id-34",
+        "dates": [],
+        "slotIds": [],
+        "message": "سارة الاختبار ١ ۲ has 12.5 h of duty (Call plus sessions) from Fri 27 Mar to Thu 2 Apr (maximum 8 h)"
+      },
+      {
+        "ruleId": "rollingHours",
+        "strength": "strict",
+        "cost": 1350,
+        "doctorId": "id-34",
+        "dates": [],
+        "slotIds": [],
+        "message": "سارة الاختبار ١ ۲ has 12.5 h of duty (Call plus sessions) from Sat 28 Mar to Fri 3 Apr (maximum 8 h)"
+      },
+      {
+        "ruleId": "rollingHours",
+        "strength": "strict",
+        "cost": 1350,
+        "doctorId": "id-34",
+        "dates": [],
+        "slotIds": [],
+        "message": "سارة الاختبار ١ ۲ has 12.5 h of duty (Call plus sessions) from Sun 29 Mar to Sat 4 Apr (maximum 8 h)"
+      },
+      {
+        "ruleId": "rollingHours",
+        "strength": "strict",
+        "cost": 1350,
+        "doctorId": "id-34",
+        "dates": [],
+        "slotIds": [],
+        "message": "سارة الاختبار ١ ۲ has 12.5 h of duty (Call plus sessions) from Mon 30 Mar to Sun 5 Apr (maximum 8 h)"
+      },
+      {
+        "ruleId": "rollingHours",
+        "strength": "strict",
+        "cost": 3750,
+        "doctorId": "id-34",
+        "dates": [
+          "2026-04-06"
+        ],
+        "slotIds": [
+          "duty-slot"
+        ],
+        "message": "سارة الاختبار ١ ۲ has 20.5 h of duty (Call plus sessions) from Tue 31 Mar to Mon 6 Apr (maximum 8 h)",
+        "candidates": []
+      },
+      {
+        "ruleId": "rollingHours",
+        "strength": "strict",
+        "cost": 3750,
+        "doctorId": "id-34",
+        "dates": [
+          "2026-04-06"
+        ],
+        "slotIds": [
+          "duty-slot"
+        ],
+        "message": "سارة الاختبار ١ ۲ has 20.5 h of duty (Call plus sessions) from Wed 1 Apr to Tue 7 Apr (maximum 8 h)",
+        "candidates": []
+      },
+      {
+        "ruleId": "rollingHours",
+        "strength": "strict",
+        "cost": 3750,
+        "doctorId": "id-34",
+        "dates": [
+          "2026-04-06"
+        ],
+        "slotIds": [
+          "duty-slot"
+        ],
+        "message": "سارة الاختبار ١ ۲ has 20.5 h of duty (Call plus sessions) from Thu 2 Apr to Wed 8 Apr (maximum 8 h)",
+        "candidates": []
+      },
+      {
+        "ruleId": "rollingHours",
+        "strength": "strict",
+        "cost": 3750,
+        "doctorId": "id-34",
+        "dates": [
+          "2026-04-06"
+        ],
+        "slotIds": [
+          "duty-slot"
+        ],
+        "message": "سارة الاختبار ١ ۲ has 20.5 h of duty (Call plus sessions) from Fri 3 Apr to Thu 9 Apr (maximum 8 h)",
+        "candidates": []
+      },
+      {
+        "ruleId": "rollingHours",
+        "strength": "strict",
+        "cost": 3750,
+        "doctorId": "id-34",
+        "dates": [
+          "2026-04-06"
+        ],
+        "slotIds": [
+          "duty-slot"
+        ],
+        "message": "سارة الاختبار ١ ۲ has 20.5 h of duty (Call plus sessions) from Sat 4 Apr to Fri 10 Apr (maximum 8 h)",
+        "candidates": []
+      },
+      {
+        "ruleId": "rollingHours",
+        "strength": "strict",
+        "cost": 3750,
+        "doctorId": "id-34",
+        "dates": [
+          "2026-04-06"
+        ],
+        "slotIds": [
+          "duty-slot"
+        ],
+        "message": "سارة الاختبار ١ ۲ has 20.5 h of duty (Call plus sessions) from Sun 5 Apr to Sat 11 Apr (maximum 8 h)",
+        "candidates": []
+      },
+      {
+        "ruleId": "rollingHours",
+        "strength": "strict",
+        "cost": 3750,
+        "doctorId": "id-34",
+        "dates": [
+          "2026-04-06"
+        ],
+        "slotIds": [
+          "duty-slot"
+        ],
+        "message": "سارة الاختبار ١ ۲ has 20.5 h of duty (Call plus sessions) from Mon 6 Apr to Sun 12 Apr (maximum 8 h)",
+        "candidates": []
+      },
+      {
+        "ruleId": "rollingHours",
+        "strength": "strict",
+        "cost": 1350,
+        "doctorId": "id-34",
+        "dates": [],
+        "slotIds": [],
+        "message": "سارة الاختبار ١ ۲ has 12.5 h of duty (Call plus sessions) from Tue 7 Apr to Mon 13 Apr (maximum 8 h)"
+      },
+      {
+        "ruleId": "rollingHours",
+        "strength": "strict",
+        "cost": 1350,
+        "doctorId": "id-34",
+        "dates": [],
+        "slotIds": [],
+        "message": "سارة الاختبار ١ ۲ has 12.5 h of duty (Call plus sessions) from Wed 8 Apr to Tue 14 Apr (maximum 8 h)"
+      },
+      {
+        "ruleId": "rollingHours",
+        "strength": "strict",
+        "cost": 1350,
+        "doctorId": "id-34",
+        "dates": [],
+        "slotIds": [],
+        "message": "سارة الاختبار ١ ۲ has 12.5 h of duty (Call plus sessions) from Thu 9 Apr to Wed 15 Apr (maximum 8 h)"
+      },
+      {
+        "ruleId": "rollingHours",
+        "strength": "strict",
+        "cost": 1350,
+        "doctorId": "id-34",
+        "dates": [],
+        "slotIds": [],
+        "message": "سارة الاختبار ١ ۲ has 12.5 h of duty (Call plus sessions) from Fri 10 Apr to Thu 16 Apr (maximum 8 h)"
+      },
+      {
+        "ruleId": "rollingHours",
+        "strength": "strict",
+        "cost": 1350,
+        "doctorId": "id-34",
+        "dates": [],
+        "slotIds": [],
+        "message": "سارة الاختبار ١ ۲ has 12.5 h of duty (Call plus sessions) from Sat 11 Apr to Fri 17 Apr (maximum 8 h)"
+      },
+      {
+        "ruleId": "rollingHours",
+        "strength": "strict",
+        "cost": 1350,
+        "doctorId": "id-34",
+        "dates": [],
+        "slotIds": [],
+        "message": "سارة الاختبار ١ ۲ has 12.5 h of duty (Call plus sessions) from Sun 12 Apr to Sat 18 Apr (maximum 8 h)"
+      },
+      {
+        "ruleId": "rollingHours",
+        "strength": "strict",
+        "cost": 1350,
+        "doctorId": "id-34",
+        "dates": [],
+        "slotIds": [],
+        "message": "سارة الاختبار ١ ۲ has 12.5 h of duty (Call plus sessions) from Mon 13 Apr to Sun 19 Apr (maximum 8 h)"
+      },
+      {
+        "ruleId": "rollingHours",
+        "strength": "strict",
+        "cost": 1350,
+        "doctorId": "id-34",
+        "dates": [],
+        "slotIds": [],
+        "message": "سارة الاختبار ١ ۲ has 12.5 h of duty (Call plus sessions) from Tue 14 Apr to Mon 20 Apr (maximum 8 h)"
+      },
+      {
+        "ruleId": "rollingHours",
+        "strength": "strict",
+        "cost": 1350,
+        "doctorId": "id-34",
+        "dates": [],
+        "slotIds": [],
+        "message": "سارة الاختبار ١ ۲ has 12.5 h of duty (Call plus sessions) from Wed 15 Apr to Tue 21 Apr (maximum 8 h)"
+      },
+      {
+        "ruleId": "rollingHours",
+        "strength": "strict",
+        "cost": 1350,
+        "doctorId": "id-34",
+        "dates": [],
+        "slotIds": [],
+        "message": "سارة الاختبار ١ ۲ has 12.5 h of duty (Call plus sessions) from Thu 16 Apr to Wed 22 Apr (maximum 8 h)"
+      },
+      {
+        "ruleId": "rollingHours",
+        "strength": "strict",
+        "cost": 1350,
+        "doctorId": "id-34",
+        "dates": [],
+        "slotIds": [],
+        "message": "سارة الاختبار ١ ۲ has 12.5 h of duty (Call plus sessions) from Fri 17 Apr to Thu 23 Apr (maximum 8 h)"
+      },
+      {
+        "ruleId": "rollingHours",
+        "strength": "strict",
+        "cost": 1350,
+        "doctorId": "id-34",
+        "dates": [],
+        "slotIds": [],
+        "message": "سارة الاختبار ١ ۲ has 12.5 h of duty (Call plus sessions) from Sat 18 Apr to Fri 24 Apr (maximum 8 h)"
+      },
+      {
+        "ruleId": "rollingHours",
+        "strength": "strict",
+        "cost": 1350,
+        "doctorId": "id-34",
+        "dates": [],
+        "slotIds": [],
+        "message": "سارة الاختبار ١ ۲ has 12.5 h of duty (Call plus sessions) from Sun 19 Apr to Sat 25 Apr (maximum 8 h)"
+      },
+      {
+        "ruleId": "rollingHours",
+        "strength": "strict",
+        "cost": 1350,
+        "doctorId": "id-34",
+        "dates": [],
+        "slotIds": [],
+        "message": "سارة الاختبار ١ ۲ has 12.5 h of duty (Call plus sessions) from Mon 20 Apr to Sun 26 Apr (maximum 8 h)"
+      },
+      {
+        "ruleId": "rollingHours",
+        "strength": "strict",
+        "cost": 1350,
+        "doctorId": "id-34",
+        "dates": [],
+        "slotIds": [],
+        "message": "سارة الاختبار ١ ۲ has 12.5 h of duty (Call plus sessions) from Tue 21 Apr to Mon 27 Apr (maximum 8 h)"
+      },
+      {
+        "ruleId": "rollingHours",
+        "strength": "strict",
+        "cost": 1350,
+        "doctorId": "id-34",
+        "dates": [],
+        "slotIds": [],
+        "message": "سارة الاختبار ١ ۲ has 12.5 h of duty (Call plus sessions) from Wed 22 Apr to Tue 28 Apr (maximum 8 h)"
+      },
+      {
+        "ruleId": "rollingHours",
+        "strength": "strict",
+        "cost": 1350,
+        "doctorId": "id-34",
+        "dates": [],
+        "slotIds": [],
+        "message": "سارة الاختبار ١ ۲ has 12.5 h of duty (Call plus sessions) from Thu 23 Apr to Wed 29 Apr (maximum 8 h)"
+      },
+      {
+        "ruleId": "rollingHours",
+        "strength": "strict",
+        "cost": 1350,
+        "doctorId": "id-34",
+        "dates": [],
+        "slotIds": [],
+        "message": "سارة الاختبار ١ ۲ has 12.5 h of duty (Call plus sessions) from Fri 24 Apr to Thu 30 Apr (maximum 8 h)"
+      }
+    ],
+    "empty": [
+      {
+        "date": "2026-04-01",
+        "slotId": "duty-slot",
+        "candidates": [
+          {
+            "doctorId": "id-34",
+            "doctorName": "سارة الاختبار ١ ۲",
+            "status": "would-break",
+            "reasons": [
+              "has 20.5 h of duty (Call plus sessions) from Thu 26 Mar to Wed 1 Apr (maximum 8 h)",
+              "has 20.5 h of duty (Call plus sessions) from Fri 27 Mar to Thu 2 Apr (maximum 8 h)",
+              "has 20.5 h of duty (Call plus sessions) from Sat 28 Mar to Fri 3 Apr (maximum 8 h)",
+              "has 20.5 h of duty (Call plus sessions) from Sun 29 Mar to Sat 4 Apr (maximum 8 h)",
+              "has 20.5 h of duty (Call plus sessions) from Mon 30 Mar to Sun 5 Apr (maximum 8 h)",
+              "has 28.5 h of duty (Call plus sessions) from Tue 31 Mar to Mon 6 Apr (maximum 8 h)",
+              "has 28.5 h of duty (Call plus sessions) from Wed 1 Apr to Tue 7 Apr (maximum 8 h)"
+            ]
+          }
+        ],
+        "message": "Duty on Wed 1 Apr is empty. سارة الاختبار ١ ۲ — has 20.5 h of duty (Call plus sessions) from Thu 26 Mar to Wed 1 Apr (maximum 8 h); has 20.5 h of duty (Call plus sessions) from Fri 27 Mar to Thu 2 Apr (maximum 8 h); has 20.5 h of duty (Call plus sessions) from Sat 28 Mar to Fri 3 Apr (maximum 8 h); has 20.5 h of duty (Call plus sessions) from Sun 29 Mar to Sat 4 Apr (maximum 8 h); has 20.5 h of duty (Call plus sessions) from Mon 30 Mar to Sun 5 Apr (maximum 8 h); has 28.5 h of duty (Call plus sessions) from Tue 31 Mar to Mon 6 Apr (maximum 8 h); has 28.5 h of duty (Call plus sessions) from Wed 1 Apr to Tue 7 Apr (maximum 8 h)."
+      },
+      {
+        "date": "2026-04-02",
+        "slotId": "duty-slot",
+        "candidates": [
+          {
+            "doctorId": "id-34",
+            "doctorName": "سارة الاختبار ١ ۲",
+            "status": "would-break",
+            "reasons": [
+              "has 20.5 h of duty (Call plus sessions) from Fri 27 Mar to Thu 2 Apr (maximum 8 h)",
+              "has 20.5 h of duty (Call plus sessions) from Sat 28 Mar to Fri 3 Apr (maximum 8 h)",
+              "has 20.5 h of duty (Call plus sessions) from Sun 29 Mar to Sat 4 Apr (maximum 8 h)",
+              "has 20.5 h of duty (Call plus sessions) from Mon 30 Mar to Sun 5 Apr (maximum 8 h)",
+              "has 28.5 h of duty (Call plus sessions) from Tue 31 Mar to Mon 6 Apr (maximum 8 h)",
+              "has 28.5 h of duty (Call plus sessions) from Wed 1 Apr to Tue 7 Apr (maximum 8 h)",
+              "has 28.5 h of duty (Call plus sessions) from Thu 2 Apr to Wed 8 Apr (maximum 8 h)"
+            ]
+          }
+        ],
+        "message": "Duty on Thu 2 Apr is empty. سارة الاختبار ١ ۲ — has 20.5 h of duty (Call plus sessions) from Fri 27 Mar to Thu 2 Apr (maximum 8 h); has 20.5 h of duty (Call plus sessions) from Sat 28 Mar to Fri 3 Apr (maximum 8 h); has 20.5 h of duty (Call plus sessions) from Sun 29 Mar to Sat 4 Apr (maximum 8 h); has 20.5 h of duty (Call plus sessions) from Mon 30 Mar to Sun 5 Apr (maximum 8 h); has 28.5 h of duty (Call plus sessions) from Tue 31 Mar to Mon 6 Apr (maximum 8 h); has 28.5 h of duty (Call plus sessions) from Wed 1 Apr to Tue 7 Apr (maximum 8 h); has 28.5 h of duty (Call plus sessions) from Thu 2 Apr to Wed 8 Apr (maximum 8 h)."
+      },
+      {
+        "date": "2026-04-03",
+        "slotId": "duty-slot",
+        "candidates": [
+          {
+            "doctorId": "id-34",
+            "doctorName": "سارة الاختبار ١ ۲",
+            "status": "would-break",
+            "reasons": [
+              "has 20.5 h of duty (Call plus sessions) from Sat 28 Mar to Fri 3 Apr (maximum 8 h)",
+              "has 20.5 h of duty (Call plus sessions) from Sun 29 Mar to Sat 4 Apr (maximum 8 h)",
+              "has 20.5 h of duty (Call plus sessions) from Mon 30 Mar to Sun 5 Apr (maximum 8 h)",
+              "has 28.5 h of duty (Call plus sessions) from Tue 31 Mar to Mon 6 Apr (maximum 8 h)",
+              "has 28.5 h of duty (Call plus sessions) from Wed 1 Apr to Tue 7 Apr (maximum 8 h)",
+              "has 28.5 h of duty (Call plus sessions) from Thu 2 Apr to Wed 8 Apr (maximum 8 h)",
+              "has 28.5 h of duty (Call plus sessions) from Fri 3 Apr to Thu 9 Apr (maximum 8 h)"
+            ]
+          }
+        ],
+        "message": "Duty on Fri 3 Apr is empty. سارة الاختبار ١ ۲ — has 20.5 h of duty (Call plus sessions) from Sat 28 Mar to Fri 3 Apr (maximum 8 h); has 20.5 h of duty (Call plus sessions) from Sun 29 Mar to Sat 4 Apr (maximum 8 h); has 20.5 h of duty (Call plus sessions) from Mon 30 Mar to Sun 5 Apr (maximum 8 h); has 28.5 h of duty (Call plus sessions) from Tue 31 Mar to Mon 6 Apr (maximum 8 h); has 28.5 h of duty (Call plus sessions) from Wed 1 Apr to Tue 7 Apr (maximum 8 h); has 28.5 h of duty (Call plus sessions) from Thu 2 Apr to Wed 8 Apr (maximum 8 h); has 28.5 h of duty (Call plus sessions) from Fri 3 Apr to Thu 9 Apr (maximum 8 h)."
+      },
+      {
+        "date": "2026-04-04",
+        "slotId": "duty-slot",
+        "candidates": [
+          {
+            "doctorId": "id-34",
+            "doctorName": "سارة الاختبار ١ ۲",
+            "status": "would-break",
+            "reasons": [
+              "has Calls on Sat 4 Apr and Mon 6 Apr, 2 days apart (minimum 3)",
+              "has 20.5 h of duty (Call plus sessions) from Sun 29 Mar to Sat 4 Apr (maximum 8 h)",
+              "has 20.5 h of duty (Call plus sessions) from Mon 30 Mar to Sun 5 Apr (maximum 8 h)",
+              "has 28.5 h of duty (Call plus sessions) from Tue 31 Mar to Mon 6 Apr (maximum 8 h)",
+              "has 28.5 h of duty (Call plus sessions) from Wed 1 Apr to Tue 7 Apr (maximum 8 h)",
+              "has 28.5 h of duty (Call plus sessions) from Thu 2 Apr to Wed 8 Apr (maximum 8 h)",
+              "has 28.5 h of duty (Call plus sessions) from Fri 3 Apr to Thu 9 Apr (maximum 8 h)",
+              "has 28.5 h of duty (Call plus sessions) from Sat 4 Apr to Fri 10 Apr (maximum 8 h)"
+            ]
+          }
+        ],
+        "message": "Duty on Sat 4 Apr is empty. سارة الاختبار ١ ۲ — has Calls on Sat 4 Apr and Mon 6 Apr, 2 days apart (minimum 3); has 20.5 h of duty (Call plus sessions) from Sun 29 Mar to Sat 4 Apr (maximum 8 h); has 20.5 h of duty (Call plus sessions) from Mon 30 Mar to Sun 5 Apr (maximum 8 h); has 28.5 h of duty (Call plus sessions) from Tue 31 Mar to Mon 6 Apr (maximum 8 h); has 28.5 h of duty (Call plus sessions) from Wed 1 Apr to Tue 7 Apr (maximum 8 h); has 28.5 h of duty (Call plus sessions) from Thu 2 Apr to Wed 8 Apr (maximum 8 h); has 28.5 h of duty (Call plus sessions) from Fri 3 Apr to Thu 9 Apr (maximum 8 h); has 28.5 h of duty (Call plus sessions) from Sat 4 Apr to Fri 10 Apr (maximum 8 h)."
+      },
+      {
+        "date": "2026-04-05",
+        "slotId": "duty-slot",
+        "candidates": [
+          {
+            "doctorId": "id-34",
+            "doctorName": "سارة الاختبار ١ ۲",
+            "status": "would-break",
+            "reasons": [
+              "has Calls on Sun 5 Apr and Mon 6 Apr, 1 day apart (minimum 3)",
+              "has 20.5 h of duty (Call plus sessions) from Mon 30 Mar to Sun 5 Apr (maximum 8 h)",
+              "has 28.5 h of duty (Call plus sessions) from Tue 31 Mar to Mon 6 Apr (maximum 8 h)",
+              "has 28.5 h of duty (Call plus sessions) from Wed 1 Apr to Tue 7 Apr (maximum 8 h)",
+              "has 28.5 h of duty (Call plus sessions) from Thu 2 Apr to Wed 8 Apr (maximum 8 h)",
+              "has 28.5 h of duty (Call plus sessions) from Fri 3 Apr to Thu 9 Apr (maximum 8 h)",
+              "has 28.5 h of duty (Call plus sessions) from Sat 4 Apr to Fri 10 Apr (maximum 8 h)",
+              "has 28.5 h of duty (Call plus sessions) from Sun 5 Apr to Sat 11 Apr (maximum 8 h)"
+            ]
+          }
+        ],
+        "message": "Duty on Sun 5 Apr is empty. سارة الاختبار ١ ۲ — has Calls on Sun 5 Apr and Mon 6 Apr, 1 day apart (minimum 3); has 20.5 h of duty (Call plus sessions) from Mon 30 Mar to Sun 5 Apr (maximum 8 h); has 28.5 h of duty (Call plus sessions) from Tue 31 Mar to Mon 6 Apr (maximum 8 h); has 28.5 h of duty (Call plus sessions) from Wed 1 Apr to Tue 7 Apr (maximum 8 h); has 28.5 h of duty (Call plus sessions) from Thu 2 Apr to Wed 8 Apr (maximum 8 h); has 28.5 h of duty (Call plus sessions) from Fri 3 Apr to Thu 9 Apr (maximum 8 h); has 28.5 h of duty (Call plus sessions) from Sat 4 Apr to Fri 10 Apr (maximum 8 h); has 28.5 h of duty (Call plus sessions) from Sun 5 Apr to Sat 11 Apr (maximum 8 h)."
+      },
+      {
+        "date": "2026-04-07",
+        "slotId": "duty-slot",
+        "candidates": [
+          {
+            "doctorId": "id-34",
+            "doctorName": "سارة الاختبار ١ ۲",
+            "status": "would-break",
+            "reasons": [
+              "has Calls on Mon 6 Apr and Tue 7 Apr, 1 day apart (minimum 3)",
+              "has 28.5 h of duty (Call plus sessions) from Wed 1 Apr to Tue 7 Apr (maximum 8 h)",
+              "has 28.5 h of duty (Call plus sessions) from Thu 2 Apr to Wed 8 Apr (maximum 8 h)",
+              "has 28.5 h of duty (Call plus sessions) from Fri 3 Apr to Thu 9 Apr (maximum 8 h)",
+              "has 28.5 h of duty (Call plus sessions) from Sat 4 Apr to Fri 10 Apr (maximum 8 h)",
+              "has 28.5 h of duty (Call plus sessions) from Sun 5 Apr to Sat 11 Apr (maximum 8 h)",
+              "has 28.5 h of duty (Call plus sessions) from Mon 6 Apr to Sun 12 Apr (maximum 8 h)",
+              "has 20.5 h of duty (Call plus sessions) from Tue 7 Apr to Mon 13 Apr (maximum 8 h)"
+            ]
+          }
+        ],
+        "message": "Duty on Tue 7 Apr is empty. سارة الاختبار ١ ۲ — has Calls on Mon 6 Apr and Tue 7 Apr, 1 day apart (minimum 3); has 28.5 h of duty (Call plus sessions) from Wed 1 Apr to Tue 7 Apr (maximum 8 h); has 28.5 h of duty (Call plus sessions) from Thu 2 Apr to Wed 8 Apr (maximum 8 h); has 28.5 h of duty (Call plus sessions) from Fri 3 Apr to Thu 9 Apr (maximum 8 h); has 28.5 h of duty (Call plus sessions) from Sat 4 Apr to Fri 10 Apr (maximum 8 h); has 28.5 h of duty (Call plus sessions) from Sun 5 Apr to Sat 11 Apr (maximum 8 h); has 28.5 h of duty (Call plus sessions) from Mon 6 Apr to Sun 12 Apr (maximum 8 h); has 20.5 h of duty (Call plus sessions) from Tue 7 Apr to Mon 13 Apr (maximum 8 h)."
+      },
+      {
+        "date": "2026-04-08",
+        "slotId": "duty-slot",
+        "candidates": [
+          {
+            "doctorId": "id-34",
+            "doctorName": "سارة الاختبار ١ ۲",
+            "status": "would-break",
+            "reasons": [
+              "has Calls on Mon 6 Apr and Wed 8 Apr, 2 days apart (minimum 3)",
+              "has 28.5 h of duty (Call plus sessions) from Thu 2 Apr to Wed 8 Apr (maximum 8 h)",
+              "has 28.5 h of duty (Call plus sessions) from Fri 3 Apr to Thu 9 Apr (maximum 8 h)",
+              "has 28.5 h of duty (Call plus sessions) from Sat 4 Apr to Fri 10 Apr (maximum 8 h)",
+              "has 28.5 h of duty (Call plus sessions) from Sun 5 Apr to Sat 11 Apr (maximum 8 h)",
+              "has 28.5 h of duty (Call plus sessions) from Mon 6 Apr to Sun 12 Apr (maximum 8 h)",
+              "has 20.5 h of duty (Call plus sessions) from Tue 7 Apr to Mon 13 Apr (maximum 8 h)",
+              "has 20.5 h of duty (Call plus sessions) from Wed 8 Apr to Tue 14 Apr (maximum 8 h)"
+            ]
+          }
+        ],
+        "message": "Duty on Wed 8 Apr is empty. سارة الاختبار ١ ۲ — has Calls on Mon 6 Apr and Wed 8 Apr, 2 days apart (minimum 3); has 28.5 h of duty (Call plus sessions) from Thu 2 Apr to Wed 8 Apr (maximum 8 h); has 28.5 h of duty (Call plus sessions) from Fri 3 Apr to Thu 9 Apr (maximum 8 h); has 28.5 h of duty (Call plus sessions) from Sat 4 Apr to Fri 10 Apr (maximum 8 h); has 28.5 h of duty (Call plus sessions) from Sun 5 Apr to Sat 11 Apr (maximum 8 h); has 28.5 h of duty (Call plus sessions) from Mon 6 Apr to Sun 12 Apr (maximum 8 h); has 20.5 h of duty (Call plus sessions) from Tue 7 Apr to Mon 13 Apr (maximum 8 h); has 20.5 h of duty (Call plus sessions) from Wed 8 Apr to Tue 14 Apr (maximum 8 h)."
+      },
+      {
+        "date": "2026-04-09",
+        "slotId": "duty-slot",
+        "candidates": [
+          {
+            "doctorId": "id-34",
+            "doctorName": "سارة الاختبار ١ ۲",
+            "status": "would-break",
+            "reasons": [
+              "has 28.5 h of duty (Call plus sessions) from Fri 3 Apr to Thu 9 Apr (maximum 8 h)",
+              "has 28.5 h of duty (Call plus sessions) from Sat 4 Apr to Fri 10 Apr (maximum 8 h)",
+              "has 28.5 h of duty (Call plus sessions) from Sun 5 Apr to Sat 11 Apr (maximum 8 h)",
+              "has 28.5 h of duty (Call plus sessions) from Mon 6 Apr to Sun 12 Apr (maximum 8 h)",
+              "has 20.5 h of duty (Call plus sessions) from Tue 7 Apr to Mon 13 Apr (maximum 8 h)",
+              "has 20.5 h of duty (Call plus sessions) from Wed 8 Apr to Tue 14 Apr (maximum 8 h)",
+              "has 20.5 h of duty (Call plus sessions) from Thu 9 Apr to Wed 15 Apr (maximum 8 h)"
+            ]
+          }
+        ],
+        "message": "Duty on Thu 9 Apr is empty. سارة الاختبار ١ ۲ — has 28.5 h of duty (Call plus sessions) from Fri 3 Apr to Thu 9 Apr (maximum 8 h); has 28.5 h of duty (Call plus sessions) from Sat 4 Apr to Fri 10 Apr (maximum 8 h); has 28.5 h of duty (Call plus sessions) from Sun 5 Apr to Sat 11 Apr (maximum 8 h); has 28.5 h of duty (Call plus sessions) from Mon 6 Apr to Sun 12 Apr (maximum 8 h); has 20.5 h of duty (Call plus sessions) from Tue 7 Apr to Mon 13 Apr (maximum 8 h); has 20.5 h of duty (Call plus sessions) from Wed 8 Apr to Tue 14 Apr (maximum 8 h); has 20.5 h of duty (Call plus sessions) from Thu 9 Apr to Wed 15 Apr (maximum 8 h)."
+      },
+      {
+        "date": "2026-04-10",
+        "slotId": "duty-slot",
+        "candidates": [
+          {
+            "doctorId": "id-34",
+            "doctorName": "سارة الاختبار ١ ۲",
+            "status": "would-break",
+            "reasons": [
+              "has 28.5 h of duty (Call plus sessions) from Sat 4 Apr to Fri 10 Apr (maximum 8 h)",
+              "has 28.5 h of duty (Call plus sessions) from Sun 5 Apr to Sat 11 Apr (maximum 8 h)",
+              "has 28.5 h of duty (Call plus sessions) from Mon 6 Apr to Sun 12 Apr (maximum 8 h)",
+              "has 20.5 h of duty (Call plus sessions) from Tue 7 Apr to Mon 13 Apr (maximum 8 h)",
+              "has 20.5 h of duty (Call plus sessions) from Wed 8 Apr to Tue 14 Apr (maximum 8 h)",
+              "has 20.5 h of duty (Call plus sessions) from Thu 9 Apr to Wed 15 Apr (maximum 8 h)",
+              "has 20.5 h of duty (Call plus sessions) from Fri 10 Apr to Thu 16 Apr (maximum 8 h)"
+            ]
+          }
+        ],
+        "message": "Duty on Fri 10 Apr is empty. سارة الاختبار ١ ۲ — has 28.5 h of duty (Call plus sessions) from Sat 4 Apr to Fri 10 Apr (maximum 8 h); has 28.5 h of duty (Call plus sessions) from Sun 5 Apr to Sat 11 Apr (maximum 8 h); has 28.5 h of duty (Call plus sessions) from Mon 6 Apr to Sun 12 Apr (maximum 8 h); has 20.5 h of duty (Call plus sessions) from Tue 7 Apr to Mon 13 Apr (maximum 8 h); has 20.5 h of duty (Call plus sessions) from Wed 8 Apr to Tue 14 Apr (maximum 8 h); has 20.5 h of duty (Call plus sessions) from Thu 9 Apr to Wed 15 Apr (maximum 8 h); has 20.5 h of duty (Call plus sessions) from Fri 10 Apr to Thu 16 Apr (maximum 8 h)."
+      },
+      {
+        "date": "2026-04-11",
+        "slotId": "duty-slot",
+        "candidates": [
+          {
+            "doctorId": "id-34",
+            "doctorName": "سارة الاختبار ١ ۲",
+            "status": "would-break",
+            "reasons": [
+              "has 28.5 h of duty (Call plus sessions) from Sun 5 Apr to Sat 11 Apr (maximum 8 h)",
+              "has 28.5 h of duty (Call plus sessions) from Mon 6 Apr to Sun 12 Apr (maximum 8 h)",
+              "has 20.5 h of duty (Call plus sessions) from Tue 7 Apr to Mon 13 Apr (maximum 8 h)",
+              "has 20.5 h of duty (Call plus sessions) from Wed 8 Apr to Tue 14 Apr (maximum 8 h)",
+              "has 20.5 h of duty (Call plus sessions) from Thu 9 Apr to Wed 15 Apr (maximum 8 h)",
+              "has 20.5 h of duty (Call plus sessions) from Fri 10 Apr to Thu 16 Apr (maximum 8 h)",
+              "has 20.5 h of duty (Call plus sessions) from Sat 11 Apr to Fri 17 Apr (maximum 8 h)"
+            ]
+          }
+        ],
+        "message": "Duty on Sat 11 Apr is empty. سارة الاختبار ١ ۲ — has 28.5 h of duty (Call plus sessions) from Sun 5 Apr to Sat 11 Apr (maximum 8 h); has 28.5 h of duty (Call plus sessions) from Mon 6 Apr to Sun 12 Apr (maximum 8 h); has 20.5 h of duty (Call plus sessions) from Tue 7 Apr to Mon 13 Apr (maximum 8 h); has 20.5 h of duty (Call plus sessions) from Wed 8 Apr to Tue 14 Apr (maximum 8 h); has 20.5 h of duty (Call plus sessions) from Thu 9 Apr to Wed 15 Apr (maximum 8 h); has 20.5 h of duty (Call plus sessions) from Fri 10 Apr to Thu 16 Apr (maximum 8 h); has 20.5 h of duty (Call plus sessions) from Sat 11 Apr to Fri 17 Apr (maximum 8 h)."
+      },
+      {
+        "date": "2026-04-12",
+        "slotId": "duty-slot",
+        "candidates": [
+          {
+            "doctorId": "id-34",
+            "doctorName": "سارة الاختبار ١ ۲",
+            "status": "would-break",
+            "reasons": [
+              "has 28.5 h of duty (Call plus sessions) from Mon 6 Apr to Sun 12 Apr (maximum 8 h)",
+              "has 20.5 h of duty (Call plus sessions) from Tue 7 Apr to Mon 13 Apr (maximum 8 h)",
+              "has 20.5 h of duty (Call plus sessions) from Wed 8 Apr to Tue 14 Apr (maximum 8 h)",
+              "has 20.5 h of duty (Call plus sessions) from Thu 9 Apr to Wed 15 Apr (maximum 8 h)",
+              "has 20.5 h of duty (Call plus sessions) from Fri 10 Apr to Thu 16 Apr (maximum 8 h)",
+              "has 20.5 h of duty (Call plus sessions) from Sat 11 Apr to Fri 17 Apr (maximum 8 h)",
+              "has 20.5 h of duty (Call plus sessions) from Sun 12 Apr to Sat 18 Apr (maximum 8 h)"
+            ]
+          }
+        ],
+        "message": "Duty on Sun 12 Apr is empty. سارة الاختبار ١ ۲ — has 28.5 h of duty (Call plus sessions) from Mon 6 Apr to Sun 12 Apr (maximum 8 h); has 20.5 h of duty (Call plus sessions) from Tue 7 Apr to Mon 13 Apr (maximum 8 h); has 20.5 h of duty (Call plus sessions) from Wed 8 Apr to Tue 14 Apr (maximum 8 h); has 20.5 h of duty (Call plus sessions) from Thu 9 Apr to Wed 15 Apr (maximum 8 h); has 20.5 h of duty (Call plus sessions) from Fri 10 Apr to Thu 16 Apr (maximum 8 h); has 20.5 h of duty (Call plus sessions) from Sat 11 Apr to Fri 17 Apr (maximum 8 h); has 20.5 h of duty (Call plus sessions) from Sun 12 Apr to Sat 18 Apr (maximum 8 h)."
+      },
+      {
+        "date": "2026-04-13",
+        "slotId": "duty-slot",
+        "candidates": [
+          {
+            "doctorId": "id-34",
+            "doctorName": "سارة الاختبار ١ ۲",
+            "status": "would-break",
+            "reasons": [
+              "is on call on their own OR Day (Mon 13 Apr)",
+              "has 20.5 h of duty (Call plus sessions) from Tue 7 Apr to Mon 13 Apr (maximum 8 h)",
+              "has 20.5 h of duty (Call plus sessions) from Wed 8 Apr to Tue 14 Apr (maximum 8 h)",
+              "has 20.5 h of duty (Call plus sessions) from Thu 9 Apr to Wed 15 Apr (maximum 8 h)",
+              "has 20.5 h of duty (Call plus sessions) from Fri 10 Apr to Thu 16 Apr (maximum 8 h)",
+              "has 20.5 h of duty (Call plus sessions) from Sat 11 Apr to Fri 17 Apr (maximum 8 h)",
+              "has 20.5 h of duty (Call plus sessions) from Sun 12 Apr to Sat 18 Apr (maximum 8 h)",
+              "has 20.5 h of duty (Call plus sessions) from Mon 13 Apr to Sun 19 Apr (maximum 8 h)"
+            ]
+          }
+        ],
+        "message": "Duty on Mon 13 Apr is empty. سارة الاختبار ١ ۲ — is on call on their own OR Day (Mon 13 Apr); has 20.5 h of duty (Call plus sessions) from Tue 7 Apr to Mon 13 Apr (maximum 8 h); has 20.5 h of duty (Call plus sessions) from Wed 8 Apr to Tue 14 Apr (maximum 8 h); has 20.5 h of duty (Call plus sessions) from Thu 9 Apr to Wed 15 Apr (maximum 8 h); has 20.5 h of duty (Call plus sessions) from Fri 10 Apr to Thu 16 Apr (maximum 8 h); has 20.5 h of duty (Call plus sessions) from Sat 11 Apr to Fri 17 Apr (maximum 8 h); has 20.5 h of duty (Call plus sessions) from Sun 12 Apr to Sat 18 Apr (maximum 8 h); has 20.5 h of duty (Call plus sessions) from Mon 13 Apr to Sun 19 Apr (maximum 8 h)."
+      },
+      {
+        "date": "2026-04-14",
+        "slotId": "duty-slot",
+        "candidates": [
+          {
+            "doctorId": "id-34",
+            "doctorName": "سارة الاختبار ١ ۲",
+            "status": "would-break",
+            "reasons": [
+              "has 20.5 h of duty (Call plus sessions) from Wed 8 Apr to Tue 14 Apr (maximum 8 h)",
+              "has 20.5 h of duty (Call plus sessions) from Thu 9 Apr to Wed 15 Apr (maximum 8 h)",
+              "has 20.5 h of duty (Call plus sessions) from Fri 10 Apr to Thu 16 Apr (maximum 8 h)",
+              "has 20.5 h of duty (Call plus sessions) from Sat 11 Apr to Fri 17 Apr (maximum 8 h)",
+              "has 20.5 h of duty (Call plus sessions) from Sun 12 Apr to Sat 18 Apr (maximum 8 h)",
+              "has 20.5 h of duty (Call plus sessions) from Mon 13 Apr to Sun 19 Apr (maximum 8 h)",
+              "has 20.5 h of duty (Call plus sessions) from Tue 14 Apr to Mon 20 Apr (maximum 8 h)"
+            ]
+          }
+        ],
+        "message": "Duty on Tue 14 Apr is empty. سارة الاختبار ١ ۲ — has 20.5 h of duty (Call plus sessions) from Wed 8 Apr to Tue 14 Apr (maximum 8 h); has 20.5 h of duty (Call plus sessions) from Thu 9 Apr to Wed 15 Apr (maximum 8 h); has 20.5 h of duty (Call plus sessions) from Fri 10 Apr to Thu 16 Apr (maximum 8 h); has 20.5 h of duty (Call plus sessions) from Sat 11 Apr to Fri 17 Apr (maximum 8 h); has 20.5 h of duty (Call plus sessions) from Sun 12 Apr to Sat 18 Apr (maximum 8 h); has 20.5 h of duty (Call plus sessions) from Mon 13 Apr to Sun 19 Apr (maximum 8 h); has 20.5 h of duty (Call plus sessions) from Tue 14 Apr to Mon 20 Apr (maximum 8 h)."
+      },
+      {
+        "date": "2026-04-15",
+        "slotId": "duty-slot",
+        "candidates": [
+          {
+            "doctorId": "id-34",
+            "doctorName": "سارة الاختبار ١ ۲",
+            "status": "would-break",
+            "reasons": [
+              "has 20.5 h of duty (Call plus sessions) from Thu 9 Apr to Wed 15 Apr (maximum 8 h)",
+              "has 20.5 h of duty (Call plus sessions) from Fri 10 Apr to Thu 16 Apr (maximum 8 h)",
+              "has 20.5 h of duty (Call plus sessions) from Sat 11 Apr to Fri 17 Apr (maximum 8 h)",
+              "has 20.5 h of duty (Call plus sessions) from Sun 12 Apr to Sat 18 Apr (maximum 8 h)",
+              "has 20.5 h of duty (Call plus sessions) from Mon 13 Apr to Sun 19 Apr (maximum 8 h)",
+              "has 20.5 h of duty (Call plus sessions) from Tue 14 Apr to Mon 20 Apr (maximum 8 h)",
+              "has 20.5 h of duty (Call plus sessions) from Wed 15 Apr to Tue 21 Apr (maximum 8 h)"
+            ]
+          }
+        ],
+        "message": "Duty on Wed 15 Apr is empty. سارة الاختبار ١ ۲ — has 20.5 h of duty (Call plus sessions) from Thu 9 Apr to Wed 15 Apr (maximum 8 h); has 20.5 h of duty (Call plus sessions) from Fri 10 Apr to Thu 16 Apr (maximum 8 h); has 20.5 h of duty (Call plus sessions) from Sat 11 Apr to Fri 17 Apr (maximum 8 h); has 20.5 h of duty (Call plus sessions) from Sun 12 Apr to Sat 18 Apr (maximum 8 h); has 20.5 h of duty (Call plus sessions) from Mon 13 Apr to Sun 19 Apr (maximum 8 h); has 20.5 h of duty (Call plus sessions) from Tue 14 Apr to Mon 20 Apr (maximum 8 h); has 20.5 h of duty (Call plus sessions) from Wed 15 Apr to Tue 21 Apr (maximum 8 h)."
+      },
+      {
+        "date": "2026-04-16",
+        "slotId": "duty-slot",
+        "candidates": [
+          {
+            "doctorId": "id-34",
+            "doctorName": "سارة الاختبار ١ ۲",
+            "status": "would-break",
+            "reasons": [
+              "has 20.5 h of duty (Call plus sessions) from Fri 10 Apr to Thu 16 Apr (maximum 8 h)",
+              "has 20.5 h of duty (Call plus sessions) from Sat 11 Apr to Fri 17 Apr (maximum 8 h)",
+              "has 20.5 h of duty (Call plus sessions) from Sun 12 Apr to Sat 18 Apr (maximum 8 h)",
+              "has 20.5 h of duty (Call plus sessions) from Mon 13 Apr to Sun 19 Apr (maximum 8 h)",
+              "has 20.5 h of duty (Call plus sessions) from Tue 14 Apr to Mon 20 Apr (maximum 8 h)",
+              "has 20.5 h of duty (Call plus sessions) from Wed 15 Apr to Tue 21 Apr (maximum 8 h)",
+              "has 20.5 h of duty (Call plus sessions) from Thu 16 Apr to Wed 22 Apr (maximum 8 h)"
+            ]
+          }
+        ],
+        "message": "Duty on Thu 16 Apr is empty. سارة الاختبار ١ ۲ — has 20.5 h of duty (Call plus sessions) from Fri 10 Apr to Thu 16 Apr (maximum 8 h); has 20.5 h of duty (Call plus sessions) from Sat 11 Apr to Fri 17 Apr (maximum 8 h); has 20.5 h of duty (Call plus sessions) from Sun 12 Apr to Sat 18 Apr (maximum 8 h); has 20.5 h of duty (Call plus sessions) from Mon 13 Apr to Sun 19 Apr (maximum 8 h); has 20.5 h of duty (Call plus sessions) from Tue 14 Apr to Mon 20 Apr (maximum 8 h); has 20.5 h of duty (Call plus sessions) from Wed 15 Apr to Tue 21 Apr (maximum 8 h); has 20.5 h of duty (Call plus sessions) from Thu 16 Apr to Wed 22 Apr (maximum 8 h)."
+      },
+      {
+        "date": "2026-04-17",
+        "slotId": "duty-slot",
+        "candidates": [
+          {
+            "doctorId": "id-34",
+            "doctorName": "سارة الاختبار ١ ۲",
+            "status": "would-break",
+            "reasons": [
+              "has 20.5 h of duty (Call plus sessions) from Sat 11 Apr to Fri 17 Apr (maximum 8 h)",
+              "has 20.5 h of duty (Call plus sessions) from Sun 12 Apr to Sat 18 Apr (maximum 8 h)",
+              "has 20.5 h of duty (Call plus sessions) from Mon 13 Apr to Sun 19 Apr (maximum 8 h)",
+              "has 20.5 h of duty (Call plus sessions) from Tue 14 Apr to Mon 20 Apr (maximum 8 h)",
+              "has 20.5 h of duty (Call plus sessions) from Wed 15 Apr to Tue 21 Apr (maximum 8 h)",
+              "has 20.5 h of duty (Call plus sessions) from Thu 16 Apr to Wed 22 Apr (maximum 8 h)",
+              "has 20.5 h of duty (Call plus sessions) from Fri 17 Apr to Thu 23 Apr (maximum 8 h)"
+            ]
+          }
+        ],
+        "message": "Duty on Fri 17 Apr is empty. سارة الاختبار ١ ۲ — has 20.5 h of duty (Call plus sessions) from Sat 11 Apr to Fri 17 Apr (maximum 8 h); has 20.5 h of duty (Call plus sessions) from Sun 12 Apr to Sat 18 Apr (maximum 8 h); has 20.5 h of duty (Call plus sessions) from Mon 13 Apr to Sun 19 Apr (maximum 8 h); has 20.5 h of duty (Call plus sessions) from Tue 14 Apr to Mon 20 Apr (maximum 8 h); has 20.5 h of duty (Call plus sessions) from Wed 15 Apr to Tue 21 Apr (maximum 8 h); has 20.5 h of duty (Call plus sessions) from Thu 16 Apr to Wed 22 Apr (maximum 8 h); has 20.5 h of duty (Call plus sessions) from Fri 17 Apr to Thu 23 Apr (maximum 8 h)."
+      },
+      {
+        "date": "2026-04-18",
+        "slotId": "duty-slot",
+        "candidates": [
+          {
+            "doctorId": "id-34",
+            "doctorName": "سارة الاختبار ١ ۲",
+            "status": "would-break",
+            "reasons": [
+              "has 20.5 h of duty (Call plus sessions) from Sun 12 Apr to Sat 18 Apr (maximum 8 h)",
+              "has 20.5 h of duty (Call plus sessions) from Mon 13 Apr to Sun 19 Apr (maximum 8 h)",
+              "has 20.5 h of duty (Call plus sessions) from Tue 14 Apr to Mon 20 Apr (maximum 8 h)",
+              "has 20.5 h of duty (Call plus sessions) from Wed 15 Apr to Tue 21 Apr (maximum 8 h)",
+              "has 20.5 h of duty (Call plus sessions) from Thu 16 Apr to Wed 22 Apr (maximum 8 h)",
+              "has 20.5 h of duty (Call plus sessions) from Fri 17 Apr to Thu 23 Apr (maximum 8 h)",
+              "has 20.5 h of duty (Call plus sessions) from Sat 18 Apr to Fri 24 Apr (maximum 8 h)"
+            ]
+          }
+        ],
+        "message": "Duty on Sat 18 Apr is empty. سارة الاختبار ١ ۲ — has 20.5 h of duty (Call plus sessions) from Sun 12 Apr to Sat 18 Apr (maximum 8 h); has 20.5 h of duty (Call plus sessions) from Mon 13 Apr to Sun 19 Apr (maximum 8 h); has 20.5 h of duty (Call plus sessions) from Tue 14 Apr to Mon 20 Apr (maximum 8 h); has 20.5 h of duty (Call plus sessions) from Wed 15 Apr to Tue 21 Apr (maximum 8 h); has 20.5 h of duty (Call plus sessions) from Thu 16 Apr to Wed 22 Apr (maximum 8 h); has 20.5 h of duty (Call plus sessions) from Fri 17 Apr to Thu 23 Apr (maximum 8 h); has 20.5 h of duty (Call plus sessions) from Sat 18 Apr to Fri 24 Apr (maximum 8 h)."
+      },
+      {
+        "date": "2026-04-19",
+        "slotId": "duty-slot",
+        "candidates": [
+          {
+            "doctorId": "id-34",
+            "doctorName": "سارة الاختبار ١ ۲",
+            "status": "would-break",
+            "reasons": [
+              "has 20.5 h of duty (Call plus sessions) from Mon 13 Apr to Sun 19 Apr (maximum 8 h)",
+              "has 20.5 h of duty (Call plus sessions) from Tue 14 Apr to Mon 20 Apr (maximum 8 h)",
+              "has 20.5 h of duty (Call plus sessions) from Wed 15 Apr to Tue 21 Apr (maximum 8 h)",
+              "has 20.5 h of duty (Call plus sessions) from Thu 16 Apr to Wed 22 Apr (maximum 8 h)",
+              "has 20.5 h of duty (Call plus sessions) from Fri 17 Apr to Thu 23 Apr (maximum 8 h)",
+              "has 20.5 h of duty (Call plus sessions) from Sat 18 Apr to Fri 24 Apr (maximum 8 h)",
+              "has 20.5 h of duty (Call plus sessions) from Sun 19 Apr to Sat 25 Apr (maximum 8 h)"
+            ]
+          }
+        ],
+        "message": "Duty on Sun 19 Apr is empty. سارة الاختبار ١ ۲ — has 20.5 h of duty (Call plus sessions) from Mon 13 Apr to Sun 19 Apr (maximum 8 h); has 20.5 h of duty (Call plus sessions) from Tue 14 Apr to Mon 20 Apr (maximum 8 h); has 20.5 h of duty (Call plus sessions) from Wed 15 Apr to Tue 21 Apr (maximum 8 h); has 20.5 h of duty (Call plus sessions) from Thu 16 Apr to Wed 22 Apr (maximum 8 h); has 20.5 h of duty (Call plus sessions) from Fri 17 Apr to Thu 23 Apr (maximum 8 h); has 20.5 h of duty (Call plus sessions) from Sat 18 Apr to Fri 24 Apr (maximum 8 h); has 20.5 h of duty (Call plus sessions) from Sun 19 Apr to Sat 25 Apr (maximum 8 h)."
+      },
+      {
+        "date": "2026-04-20",
+        "slotId": "duty-slot",
+        "candidates": [
+          {
+            "doctorId": "id-34",
+            "doctorName": "سارة الاختبار ١ ۲",
+            "status": "would-break",
+            "reasons": [
+              "is on call on their own OR Day (Mon 20 Apr)",
+              "has 20.5 h of duty (Call plus sessions) from Tue 14 Apr to Mon 20 Apr (maximum 8 h)",
+              "has 20.5 h of duty (Call plus sessions) from Wed 15 Apr to Tue 21 Apr (maximum 8 h)",
+              "has 20.5 h of duty (Call plus sessions) from Thu 16 Apr to Wed 22 Apr (maximum 8 h)",
+              "has 20.5 h of duty (Call plus sessions) from Fri 17 Apr to Thu 23 Apr (maximum 8 h)",
+              "has 20.5 h of duty (Call plus sessions) from Sat 18 Apr to Fri 24 Apr (maximum 8 h)",
+              "has 20.5 h of duty (Call plus sessions) from Sun 19 Apr to Sat 25 Apr (maximum 8 h)",
+              "has 20.5 h of duty (Call plus sessions) from Mon 20 Apr to Sun 26 Apr (maximum 8 h)"
+            ]
+          }
+        ],
+        "message": "Duty on Mon 20 Apr is empty. سارة الاختبار ١ ۲ — is on call on their own OR Day (Mon 20 Apr); has 20.5 h of duty (Call plus sessions) from Tue 14 Apr to Mon 20 Apr (maximum 8 h); has 20.5 h of duty (Call plus sessions) from Wed 15 Apr to Tue 21 Apr (maximum 8 h); has 20.5 h of duty (Call plus sessions) from Thu 16 Apr to Wed 22 Apr (maximum 8 h); has 20.5 h of duty (Call plus sessions) from Fri 17 Apr to Thu 23 Apr (maximum 8 h); has 20.5 h of duty (Call plus sessions) from Sat 18 Apr to Fri 24 Apr (maximum 8 h); has 20.5 h of duty (Call plus sessions) from Sun 19 Apr to Sat 25 Apr (maximum 8 h); has 20.5 h of duty (Call plus sessions) from Mon 20 Apr to Sun 26 Apr (maximum 8 h)."
+      },
+      {
+        "date": "2026-04-21",
+        "slotId": "duty-slot",
+        "candidates": [
+          {
+            "doctorId": "id-34",
+            "doctorName": "سارة الاختبار ١ ۲",
+            "status": "would-break",
+            "reasons": [
+              "has 20.5 h of duty (Call plus sessions) from Wed 15 Apr to Tue 21 Apr (maximum 8 h)",
+              "has 20.5 h of duty (Call plus sessions) from Thu 16 Apr to Wed 22 Apr (maximum 8 h)",
+              "has 20.5 h of duty (Call plus sessions) from Fri 17 Apr to Thu 23 Apr (maximum 8 h)",
+              "has 20.5 h of duty (Call plus sessions) from Sat 18 Apr to Fri 24 Apr (maximum 8 h)",
+              "has 20.5 h of duty (Call plus sessions) from Sun 19 Apr to Sat 25 Apr (maximum 8 h)",
+              "has 20.5 h of duty (Call plus sessions) from Mon 20 Apr to Sun 26 Apr (maximum 8 h)",
+              "has 20.5 h of duty (Call plus sessions) from Tue 21 Apr to Mon 27 Apr (maximum 8 h)"
+            ]
+          }
+        ],
+        "message": "Duty on Tue 21 Apr is empty. سارة الاختبار ١ ۲ — has 20.5 h of duty (Call plus sessions) from Wed 15 Apr to Tue 21 Apr (maximum 8 h); has 20.5 h of duty (Call plus sessions) from Thu 16 Apr to Wed 22 Apr (maximum 8 h); has 20.5 h of duty (Call plus sessions) from Fri 17 Apr to Thu 23 Apr (maximum 8 h); has 20.5 h of duty (Call plus sessions) from Sat 18 Apr to Fri 24 Apr (maximum 8 h); has 20.5 h of duty (Call plus sessions) from Sun 19 Apr to Sat 25 Apr (maximum 8 h); has 20.5 h of duty (Call plus sessions) from Mon 20 Apr to Sun 26 Apr (maximum 8 h); has 20.5 h of duty (Call plus sessions) from Tue 21 Apr to Mon 27 Apr (maximum 8 h)."
+      },
+      {
+        "date": "2026-04-22",
+        "slotId": "duty-slot",
+        "candidates": [
+          {
+            "doctorId": "id-34",
+            "doctorName": "سارة الاختبار ١ ۲",
+            "status": "would-break",
+            "reasons": [
+              "has 20.5 h of duty (Call plus sessions) from Thu 16 Apr to Wed 22 Apr (maximum 8 h)",
+              "has 20.5 h of duty (Call plus sessions) from Fri 17 Apr to Thu 23 Apr (maximum 8 h)",
+              "has 20.5 h of duty (Call plus sessions) from Sat 18 Apr to Fri 24 Apr (maximum 8 h)",
+              "has 20.5 h of duty (Call plus sessions) from Sun 19 Apr to Sat 25 Apr (maximum 8 h)",
+              "has 20.5 h of duty (Call plus sessions) from Mon 20 Apr to Sun 26 Apr (maximum 8 h)",
+              "has 20.5 h of duty (Call plus sessions) from Tue 21 Apr to Mon 27 Apr (maximum 8 h)",
+              "has 20.5 h of duty (Call plus sessions) from Wed 22 Apr to Tue 28 Apr (maximum 8 h)"
+            ]
+          }
+        ],
+        "message": "Duty on Wed 22 Apr is empty. سارة الاختبار ١ ۲ — has 20.5 h of duty (Call plus sessions) from Thu 16 Apr to Wed 22 Apr (maximum 8 h); has 20.5 h of duty (Call plus sessions) from Fri 17 Apr to Thu 23 Apr (maximum 8 h); has 20.5 h of duty (Call plus sessions) from Sat 18 Apr to Fri 24 Apr (maximum 8 h); has 20.5 h of duty (Call plus sessions) from Sun 19 Apr to Sat 25 Apr (maximum 8 h); has 20.5 h of duty (Call plus sessions) from Mon 20 Apr to Sun 26 Apr (maximum 8 h); has 20.5 h of duty (Call plus sessions) from Tue 21 Apr to Mon 27 Apr (maximum 8 h); has 20.5 h of duty (Call plus sessions) from Wed 22 Apr to Tue 28 Apr (maximum 8 h)."
+      },
+      {
+        "date": "2026-04-23",
+        "slotId": "duty-slot",
+        "candidates": [
+          {
+            "doctorId": "id-34",
+            "doctorName": "سارة الاختبار ١ ۲",
+            "status": "would-break",
+            "reasons": [
+              "has 20.5 h of duty (Call plus sessions) from Fri 17 Apr to Thu 23 Apr (maximum 8 h)",
+              "has 20.5 h of duty (Call plus sessions) from Sat 18 Apr to Fri 24 Apr (maximum 8 h)",
+              "has 20.5 h of duty (Call plus sessions) from Sun 19 Apr to Sat 25 Apr (maximum 8 h)",
+              "has 20.5 h of duty (Call plus sessions) from Mon 20 Apr to Sun 26 Apr (maximum 8 h)",
+              "has 20.5 h of duty (Call plus sessions) from Tue 21 Apr to Mon 27 Apr (maximum 8 h)",
+              "has 20.5 h of duty (Call plus sessions) from Wed 22 Apr to Tue 28 Apr (maximum 8 h)",
+              "has 20.5 h of duty (Call plus sessions) from Thu 23 Apr to Wed 29 Apr (maximum 8 h)"
+            ]
+          }
+        ],
+        "message": "Duty on Thu 23 Apr is empty. سارة الاختبار ١ ۲ — has 20.5 h of duty (Call plus sessions) from Fri 17 Apr to Thu 23 Apr (maximum 8 h); has 20.5 h of duty (Call plus sessions) from Sat 18 Apr to Fri 24 Apr (maximum 8 h); has 20.5 h of duty (Call plus sessions) from Sun 19 Apr to Sat 25 Apr (maximum 8 h); has 20.5 h of duty (Call plus sessions) from Mon 20 Apr to Sun 26 Apr (maximum 8 h); has 20.5 h of duty (Call plus sessions) from Tue 21 Apr to Mon 27 Apr (maximum 8 h); has 20.5 h of duty (Call plus sessions) from Wed 22 Apr to Tue 28 Apr (maximum 8 h); has 20.5 h of duty (Call plus sessions) from Thu 23 Apr to Wed 29 Apr (maximum 8 h)."
+      },
+      {
+        "date": "2026-04-24",
+        "slotId": "duty-slot",
+        "candidates": [
+          {
+            "doctorId": "id-34",
+            "doctorName": "سارة الاختبار ١ ۲",
+            "status": "would-break",
+            "reasons": [
+              "has 20.5 h of duty (Call plus sessions) from Sat 18 Apr to Fri 24 Apr (maximum 8 h)",
+              "has 20.5 h of duty (Call plus sessions) from Sun 19 Apr to Sat 25 Apr (maximum 8 h)",
+              "has 20.5 h of duty (Call plus sessions) from Mon 20 Apr to Sun 26 Apr (maximum 8 h)",
+              "has 20.5 h of duty (Call plus sessions) from Tue 21 Apr to Mon 27 Apr (maximum 8 h)",
+              "has 20.5 h of duty (Call plus sessions) from Wed 22 Apr to Tue 28 Apr (maximum 8 h)",
+              "has 20.5 h of duty (Call plus sessions) from Thu 23 Apr to Wed 29 Apr (maximum 8 h)",
+              "has 20.5 h of duty (Call plus sessions) from Fri 24 Apr to Thu 30 Apr (maximum 8 h)"
+            ]
+          }
+        ],
+        "message": "Duty on Fri 24 Apr is empty. سارة الاختبار ١ ۲ — has 20.5 h of duty (Call plus sessions) from Sat 18 Apr to Fri 24 Apr (maximum 8 h); has 20.5 h of duty (Call plus sessions) from Sun 19 Apr to Sat 25 Apr (maximum 8 h); has 20.5 h of duty (Call plus sessions) from Mon 20 Apr to Sun 26 Apr (maximum 8 h); has 20.5 h of duty (Call plus sessions) from Tue 21 Apr to Mon 27 Apr (maximum 8 h); has 20.5 h of duty (Call plus sessions) from Wed 22 Apr to Tue 28 Apr (maximum 8 h); has 20.5 h of duty (Call plus sessions) from Thu 23 Apr to Wed 29 Apr (maximum 8 h); has 20.5 h of duty (Call plus sessions) from Fri 24 Apr to Thu 30 Apr (maximum 8 h)."
+      },
+      {
+        "date": "2026-04-25",
+        "slotId": "duty-slot",
+        "candidates": [
+          {
+            "doctorId": "id-34",
+            "doctorName": "سارة الاختبار ١ ۲",
+            "status": "would-break",
+            "reasons": [
+              "has 20.5 h of duty (Call plus sessions) from Sun 19 Apr to Sat 25 Apr (maximum 8 h)",
+              "has 20.5 h of duty (Call plus sessions) from Mon 20 Apr to Sun 26 Apr (maximum 8 h)",
+              "has 20.5 h of duty (Call plus sessions) from Tue 21 Apr to Mon 27 Apr (maximum 8 h)",
+              "has 20.5 h of duty (Call plus sessions) from Wed 22 Apr to Tue 28 Apr (maximum 8 h)",
+              "has 20.5 h of duty (Call plus sessions) from Thu 23 Apr to Wed 29 Apr (maximum 8 h)",
+              "has 20.5 h of duty (Call plus sessions) from Fri 24 Apr to Thu 30 Apr (maximum 8 h)"
+            ]
+          }
+        ],
+        "message": "Duty on Sat 25 Apr is empty. سارة الاختبار ١ ۲ — has 20.5 h of duty (Call plus sessions) from Sun 19 Apr to Sat 25 Apr (maximum 8 h); has 20.5 h of duty (Call plus sessions) from Mon 20 Apr to Sun 26 Apr (maximum 8 h); has 20.5 h of duty (Call plus sessions) from Tue 21 Apr to Mon 27 Apr (maximum 8 h); has 20.5 h of duty (Call plus sessions) from Wed 22 Apr to Tue 28 Apr (maximum 8 h); has 20.5 h of duty (Call plus sessions) from Thu 23 Apr to Wed 29 Apr (maximum 8 h); has 20.5 h of duty (Call plus sessions) from Fri 24 Apr to Thu 30 Apr (maximum 8 h)."
+      },
+      {
+        "date": "2026-04-26",
+        "slotId": "duty-slot",
+        "candidates": [
+          {
+            "doctorId": "id-34",
+            "doctorName": "سارة الاختبار ١ ۲",
+            "status": "would-break",
+            "reasons": [
+              "has 20.5 h of duty (Call plus sessions) from Mon 20 Apr to Sun 26 Apr (maximum 8 h)",
+              "has 20.5 h of duty (Call plus sessions) from Tue 21 Apr to Mon 27 Apr (maximum 8 h)",
+              "has 20.5 h of duty (Call plus sessions) from Wed 22 Apr to Tue 28 Apr (maximum 8 h)",
+              "has 20.5 h of duty (Call plus sessions) from Thu 23 Apr to Wed 29 Apr (maximum 8 h)",
+              "has 20.5 h of duty (Call plus sessions) from Fri 24 Apr to Thu 30 Apr (maximum 8 h)"
+            ]
+          }
+        ],
+        "message": "Duty on Sun 26 Apr is empty. سارة الاختبار ١ ۲ — has 20.5 h of duty (Call plus sessions) from Mon 20 Apr to Sun 26 Apr (maximum 8 h); has 20.5 h of duty (Call plus sessions) from Tue 21 Apr to Mon 27 Apr (maximum 8 h); has 20.5 h of duty (Call plus sessions) from Wed 22 Apr to Tue 28 Apr (maximum 8 h); has 20.5 h of duty (Call plus sessions) from Thu 23 Apr to Wed 29 Apr (maximum 8 h); has 20.5 h of duty (Call plus sessions) from Fri 24 Apr to Thu 30 Apr (maximum 8 h)."
+      },
+      {
+        "date": "2026-04-27",
+        "slotId": "duty-slot",
+        "candidates": [
+          {
+            "doctorId": "id-34",
+            "doctorName": "سارة الاختبار ١ ۲",
+            "status": "would-break",
+            "reasons": [
+              "is on call on their own OR Day (Mon 27 Apr)",
+              "has 20.5 h of duty (Call plus sessions) from Tue 21 Apr to Mon 27 Apr (maximum 8 h)",
+              "has 20.5 h of duty (Call plus sessions) from Wed 22 Apr to Tue 28 Apr (maximum 8 h)",
+              "has 20.5 h of duty (Call plus sessions) from Thu 23 Apr to Wed 29 Apr (maximum 8 h)",
+              "has 20.5 h of duty (Call plus sessions) from Fri 24 Apr to Thu 30 Apr (maximum 8 h)"
+            ]
+          }
+        ],
+        "message": "Duty on Mon 27 Apr is empty. سارة الاختبار ١ ۲ — is on call on their own OR Day (Mon 27 Apr); has 20.5 h of duty (Call plus sessions) from Tue 21 Apr to Mon 27 Apr (maximum 8 h); has 20.5 h of duty (Call plus sessions) from Wed 22 Apr to Tue 28 Apr (maximum 8 h); has 20.5 h of duty (Call plus sessions) from Thu 23 Apr to Wed 29 Apr (maximum 8 h); has 20.5 h of duty (Call plus sessions) from Fri 24 Apr to Thu 30 Apr (maximum 8 h)."
+      },
+      {
+        "date": "2026-04-28",
+        "slotId": "duty-slot",
+        "candidates": [
+          {
+            "doctorId": "id-34",
+            "doctorName": "سارة الاختبار ١ ۲",
+            "status": "would-break",
+            "reasons": [
+              "has 20.5 h of duty (Call plus sessions) from Wed 22 Apr to Tue 28 Apr (maximum 8 h)",
+              "has 20.5 h of duty (Call plus sessions) from Thu 23 Apr to Wed 29 Apr (maximum 8 h)",
+              "has 20.5 h of duty (Call plus sessions) from Fri 24 Apr to Thu 30 Apr (maximum 8 h)"
+            ]
+          }
+        ],
+        "message": "Duty on Tue 28 Apr is empty. سارة الاختبار ١ ۲ — has 20.5 h of duty (Call plus sessions) from Wed 22 Apr to Tue 28 Apr (maximum 8 h); has 20.5 h of duty (Call plus sessions) from Thu 23 Apr to Wed 29 Apr (maximum 8 h); has 20.5 h of duty (Call plus sessions) from Fri 24 Apr to Thu 30 Apr (maximum 8 h)."
+      },
+      {
+        "date": "2026-04-29",
+        "slotId": "duty-slot",
+        "candidates": [
+          {
+            "doctorId": "id-34",
+            "doctorName": "سارة الاختبار ١ ۲",
+            "status": "would-break",
+            "reasons": [
+              "has 20.5 h of duty (Call plus sessions) from Thu 23 Apr to Wed 29 Apr (maximum 8 h)",
+              "has 20.5 h of duty (Call plus sessions) from Fri 24 Apr to Thu 30 Apr (maximum 8 h)"
+            ]
+          }
+        ],
+        "message": "Duty on Wed 29 Apr is empty. سارة الاختبار ١ ۲ — has 20.5 h of duty (Call plus sessions) from Thu 23 Apr to Wed 29 Apr (maximum 8 h); has 20.5 h of duty (Call plus sessions) from Fri 24 Apr to Thu 30 Apr (maximum 8 h)."
+      },
+      {
+        "date": "2026-04-30",
+        "slotId": "duty-slot",
+        "candidates": [
+          {
+            "doctorId": "id-34",
+            "doctorName": "سارة الاختبار ١ ۲",
+            "status": "would-break",
+            "reasons": [
+              "has 20.5 h of duty (Call plus sessions) from Fri 24 Apr to Thu 30 Apr (maximum 8 h)"
+            ]
+          }
+        ],
+        "message": "Duty on Thu 30 Apr is empty. سارة الاختبار ١ ۲ — has 20.5 h of duty (Call plus sessions) from Fri 24 Apr to Thu 30 Apr (maximum 8 h)."
+      }
+    ],
+    "fairness": [
+      {
+        "doctorId": "id-34",
+        "doctorName": "سارة الاختبار ١ ۲",
+        "gradeId": "junior",
+        "total": 1,
+        "weekend": 0,
+        "holiday": 0,
+        "priorTotal": 0,
+        "priorWeekend": 0,
+        "priorHoliday": 0,
+        "targetTotal": 1,
+        "bySlot": {
+          "duty-slot": 1
+        },
+        "availableDays": 30,
+        "hours": 58,
+        "targetHours": 58
+      }
+    ],
+    "strictCost": 59880,
+    "softCost": 0
+  }
+}

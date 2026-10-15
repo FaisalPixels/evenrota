@@ -25,7 +25,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import ExcelJS from 'exceljs';
-import { checkDepartment } from '@rota/engine';
+import { checkDepartment, validateRota } from '@rota/engine';
 import type { Call, Doctor, MonthKey, Slot } from '@rota/engine';
 import { t } from '../../apps/web/src/i18n';
 import * as ops from '../../apps/web/src/features/setup/ops';
@@ -56,6 +56,7 @@ type Step =
   | { op: 'createDepartment'; name: string; presetId: 'saudi-scfhs' | 'generic' }
   | { op: 'setDepartmentName'; name: string }
   | { op: 'setWeekendDays'; weekendDays: number[] }
+  | { op: 'setSessionHours'; key: ops.SessionHoursKey; raw: string }
   | { op: 'setTrainingYearStartMonth'; month: number }
   | { op: 'setUnitLabel'; unitLabel: string }
   | { op: 'addGrade'; name: string }
@@ -329,6 +330,18 @@ const SCRIPT: Step[] = [
   { op: 'setOpeningCell', date: '2026-03-31', slotId: 'id-32', doctorId: '', replaceDoctorId: 'id-8' },
 ];
 
+// Plan 218b adds a separate tail. The existing script and all its states remain byte-identical apart from schema.
+SCRIPT.push(
+  {op: 'createDepartment', name: 'Duty parity ١ ۲', presetId: 'generic'},
+  {op: 'setSessionHours', key: 'orDay', raw: '٨'},
+  {op: 'setSessionHours', key: 'opdAm', raw: '۴٫۵'},
+  {op: 'setSessionHours', key: 'opdPm', raw: '3.5'},
+  {op: 'setSessionHours', key: 'academicDay', raw: '6'},
+  {op: 'setSessionHours', key: 'orDay', raw: '25'},
+  {op: 'upsertSlot', slot: {id: 'duty-slot', name: 'Duty', gradeIds: ['junior'], hours: {weekday: {start: '07:00', hours: 8}}}},
+  {op: 'saveDoctor', doctorId: null, form: form({name: 'سارة الاختبار ١ ۲', gradeId: 'junior', contractedFraction: '٠٫٦', sessions: sessions({orWeekdays: [1], clinics: [{weekday:1,part:'am'}]})})},
+);
+
 // ── Running the script through the web's operations ─────────────────────
 
 let counter = 0;
@@ -389,6 +402,7 @@ async function apply(state: AppState, step: Step): Promise<AppState> {
       }
     }
     case 'setDepartmentName': return updateRecord(state, (r) => ops.setDepartmentName(r, { name: step.name }, deps));
+    case 'setSessionHours': return updateRecord(state, r => ops.setSessionHours(r, {key: step.key, raw: step.raw}, deps));
     case 'setWeekendDays': return updateRecord(state, (r) => ops.setWeekendDays(r, { weekendDays: step.weekendDays as never }, deps));
     case 'setTrainingYearStartMonth': return updateRecord(state, (r) => ops.setTrainingYearStartMonth(r, { month: step.month }, deps));
     case 'setUnitLabel': return updateRecord(state, (r) => ops.setUnitLabel(r, { unitLabel: step.unitLabel as never }, deps));
@@ -503,7 +517,16 @@ async function goldens(): Promise<Map<string, string>> {
     state = JSON.parse(JSON.stringify(state)) as AppState;
     steps.push({ op: step.op, idsUsed: counter, state: JSON.stringify(state), checks: checks(state) });
   }
+  const record = active(state);
+  const doctorId = record.department.doctors[0]!.id;
+  const department = JSON.parse(JSON.stringify(record.department)) as typeof record.department;
+  department.rules.weeklyHours = {...department.rules.weeklyHours, strength: 'strict', maxAverage: 1};
+  department.rules.rollingHours = {...department.rules.rollingHours, strength: 'strict', max: 8};
+  const input = {department, month: '2026-04' as MonthKey, leaves: [], dayOffRequests: [], preferences: [], history: [], calls: [{date: '2026-04-06' as const, doctorId, slotId: 'duty-slot'}]};
+  // Combined Call/session rows prove complete validation parity without a solver run.
+  const result = validateRota(input);
   return new Map([
+    ['fixture-duty-hours.json', JSON.stringify({input, result}, null, 2) + '\n'],
     ['setup-script.json', JSON.stringify({ today: TODAY, steps: SCRIPT }, null, 2) + '\n'],
     ['setup-goldens.json', JSON.stringify({ today: TODAY, steps }, null, 1) + '\n'],
   ]);

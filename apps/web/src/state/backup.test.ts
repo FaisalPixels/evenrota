@@ -123,3 +123,49 @@ describe('backups from a newer schema (plan 205w)', () => {
     expect(parseBackup(text)).toEqual({ schemaVersion: SCHEMA_VERSION, departments: [], activeDepartmentId: null, lastBackupAt: null });
   });
 });
+
+
+it('218b schema 5 round-trips session defaults and fractional FTE, preserves unknowns, refuses future 6', () => {
+  const record = newDepartmentRecord('Duty backup', 'generic');
+  record.department.sessionHours = {orDay:8,opdAm:4,opdPm:3.5,academicDay:6};
+  record.department.doctors = [{id:'d',name:'سارة أحمد ١ ۲',gradeId:'junior',contractedFraction:0.6}];
+  const state = {schemaVersion:5,departments:[record],activeDepartmentId:record.department.id,lastBackupAt:null};
+  expect(parseBackup(serialiseBackup(state))).toEqual(state);
+  const malformed = JSON.parse(serialiseBackup(state));
+  malformed.state.departments[0].department.doctors[0].contractedFraction = '0.6';
+  expect(() => parseBackup(JSON.stringify(malformed))).toThrow(/fraction/);
+  for (const [outer,inner] of [[6,5],[5,6],[6,6]]) expect(() => parseBackup(JSON.stringify({app:'rota',schemaVersion:outer,state:{...state,schemaVersion:inner}}))).toThrow(/newer/);
+});
+
+
+// Frozen schema-4 web guard from 26b5145 apps/web/src/state/backup.ts.
+// Only its translation and migrate dependencies are spies; the guard is unchanged.
+it('218b BASE schema-4 readers refuse new duty backups before migration or writes', () => {
+  let reached = false;
+  const SCHEMA_VERSION = 4;
+  const t = (key: string, _args?: unknown) => key;
+  const migrate = (_raw: unknown) => {reached = true; return {};};
+  function oldParse(text: string) {
+    const parsed = JSON.parse(text) as { app?: unknown; schemaVersion?: unknown; state?: unknown };
+    if (parsed.app !== 'rota') throw new Error(t('backup.invalid'));
+    const inner = typeof parsed.state === 'object' && parsed.state !== null ? (parsed.state as { schemaVersion?: unknown }) : {};
+    const versions = [parsed, inner].filter((v) => 'schemaVersion' in v).map((v) => v.schemaVersion);
+    if (versions.some((v) => !Number.isSafeInteger(v) || (v as number) < 1)) throw new Error(t('backup.invalid'));
+    const stored = Math.max(...(versions as number[]));
+    if (stored > SCHEMA_VERSION) throw new Error(t('backup.versionTooNew', { stored, current: SCHEMA_VERSION }));
+    return migrate(parsed.state);
+  }
+  const record = newDepartmentRecord('Old reader duty', 'generic');
+  record.department.sessionHours = {orDay:8};
+  record.department.doctors = [{id:'d',name:'Test',gradeId:'junior',contractedFraction:0.6}];
+  for (const [outer,inner] of [[5,5],[5,4],[4,5]]) {
+    const stored = {schemaVersion:inner,departments:[record]};
+    const original = JSON.stringify(stored);
+    expect(() => oldParse(JSON.stringify({app:'rota',schemaVersion:outer,state:stored}))).toThrow('backup.versionTooNew');
+    // Frozen DocumentStore.load guard: before engine.migrate(raw).
+    const appleLoadGuard = () => {if (stored.schemaVersion > 4) throw new Error('versionTooNew'); reached = true;};
+    if (inner === 5) expect(appleLoadGuard).toThrow('versionTooNew');
+    expect(JSON.stringify(stored)).toBe(original);
+  }
+  expect(reached).toBe(false);
+});

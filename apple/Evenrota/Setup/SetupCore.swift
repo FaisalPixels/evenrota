@@ -141,6 +141,8 @@ nonisolated struct DoctorFormFields: Equatable, Sendable {
     var activeFrom = ""
     var activeTo = ""
     var trainingLevel = ""
+    /// Nil preserves old callers; the visible form always supplies its draft.
+    var contractedFraction: String?
     var orWeekdays: [Int] = []
     var orDates: [String] = []
     var orCancelled: [String] = []
@@ -178,7 +180,7 @@ nonisolated struct DoctorFormFields: Equatable, Sendable {
             ("attachments", .array(attachments.map {
                 .object([("consultantId", .string($0.consultantId)), ("from", .string($0.from)), ("to", .string($0.to))])
             })),
-        ])
+        ] + (contractedFraction.map { [("contractedFraction", JSONInput.string($0))] } ?? []))
     }
 }
 
@@ -189,6 +191,7 @@ nonisolated struct ImportColumns: Codable, Equatable, Sendable {
     var level: Int?
     var phone: Int?
     var unit: Int?
+    var fte: Int?
     var headerRow: Bool
 }
 
@@ -203,6 +206,8 @@ nonisolated struct ImportRow: Codable, Equatable, Sendable {
     var unitName: String?
     var unitId: String?
     var duplicateOf: String?
+    var fte: String?
+    var contractedFraction: Double?
     var problems: [String]
 }
 
@@ -415,7 +420,7 @@ nonisolated struct OpeningBalanceView: Decodable, Equatable, Sendable {
 }
 
 nonisolated enum DoctorFormError: String, Error, Equatable, Sendable {
-    case nameRequired, gradeRequired
+    case nameRequired, gradeRequired, fte
 }
 
 /// Which Call Hours groups a refused Slot form misfilled.
@@ -493,6 +498,14 @@ final class SetupCore {
 
     func setWeekendDays(_ state: Data, _ dept: String, weekendDays: [Int]) async throws -> Data {
         try await recordOp(.setWeekendDays, state, dept, .object([("weekendDays", .ints(weekendDays))]))
+    }
+
+    func sessionHoursInputProblem(_ raw: String) async throws -> String? {
+        try decode(String?.self, try await call(.sessionHoursInputProblem, [("raw", .string(raw))]))
+    }
+
+    func setSessionHours(_ state: Data, _ dept: String, key: String, raw: String) async throws -> Data {
+        try await recordOp(.setSessionHours, state, dept, .object([("key", .string(key)), ("raw", .string(raw))]))
     }
 
     func setTrainingYearStartMonth(_ state: Data, _ dept: String, month: Int) async throws -> Data {

@@ -49,6 +49,7 @@ import {
   removeGrade,
   renameGrade,
   setDepartmentName,
+  setSessionHours,
   setGradeResident,
   setTrainingYearStartMonth,
   setUnitLabel,
@@ -970,4 +971,40 @@ it('219b Apple bridge validates department-owned phases and returns the shared c
   expect(preview.value).toHaveLength(5);
   expect((preview.value as unknown[])[0]).toMatchObject({ line: 0, start: '2026-03-01', end: '2026-03-07' });
   expect((preview.value as unknown[])[4]).toMatchObject({ line: 0, start: '2026-03-29', end: '2026-04-04' });
+});
+
+describe('218b duty-hours form boundaries', () => {
+  it('refuses invalid FTE before issuing an id, accepts both digit families and drops full-time', () => {
+    const deps = fakeDeps();
+    for (const contractedFraction of ['', '0', '-0.1', '1.1', 'NaN', 'Infinity', 'wrong', '0x1']) {
+      expect(doctorFromForm(form({ contractedFraction }), deps)).toEqual({ ok: false, error: 'fte' });
+    }
+    expect(deps.issued).toEqual([]);
+    for (const contractedFraction of ['0.6', '٠.٦', '۰.۶', '٠٫٦']) {
+      const result = doctorFromForm(form({ contractedFraction }), deps);
+      expect(result.ok && result.doctor.contractedFraction).toBe(0.6);
+    }
+    const initial = { id: 'd', name: 'Doctor A', gradeId: 'attending', contractedFraction: 0.6 };
+    const unchanged = doctorFromForm(form({ initial }), deps);
+    expect(unchanged.ok && unchanged.doctor.contractedFraction).toBe(0.6);
+    const fullTime = doctorFromForm(form({ initial, contractedFraction: '1.0' }), deps);
+    expect(fullTime.ok && JSON.stringify(fullTime.doctor)).not.toContain('contractedFraction');
+  });
+
+  it('session edits refuse without writes, preserve unrelated data and omit zero defaults', () => {
+    const deps = fakeDeps();
+    const before = frozen(saudi());
+    for (const raw of ['-1', '25', 'NaN', 'Infinity', 'wrong', '0x1']) {
+      expect(setSessionHours(before, { key: 'orDay', raw }, deps)).toBe(before);
+    }
+    let next = setSessionHours(before, { key: 'orDay', raw: '٨' }, deps);
+    next = setSessionHours(next, { key: 'opdAm', raw: '۴.۵' }, deps);
+    expect(next.department.sessionHours).toEqual({ orDay: 8, opdAm: 4.5 });
+    expect(next.history).toBe(before.history);
+    expect(next.months).toBe(before.months);
+    next = setSessionHours(next, { key: 'orDay', raw: '' }, deps);
+    next = setSessionHours(next, { key: 'opdAm', raw: '0' }, deps);
+    expect(JSON.stringify(next)).toBe(JSON.stringify(before));
+    expect(deps.issued).toEqual([]);
+  });
 });

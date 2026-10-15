@@ -162,6 +162,11 @@ What I was unsure about, with the file each doubt comes from.
 8. **The g–l and a–c evidence is written as 204 and 205 wrote it**, with the same four pairs (`iPhone SE (3rd generation)@26.0`, `iPhone 17 Pro Max@27.0`, `iPad Air 11-inch (M3)@26.0`, `iPad Air 11-inch (M4)@27.0`), because `test.sh`'s default matrix is that and the iPad-on-iOS-26 substitution is DECISIONS §42/§43. Nothing new is claimed about it.
 9. **One thing I could not check:** whether plan 206's builder lands `SetupScreen.swift`'s placeholder for steps 4–6 exactly as `case .slots, .rules, .opening:`. The drift check asserts that string; if 206 merged a different shape, adjust the check, not the plan.
 
+## Planner rulings, follow-up round 4 (2026-10-12)
+
+- **H1 (approves the round-3 proposal):** the strict audit helper may excuse a **Contrast** issue whose finite, positive-size frame crosses the top window edge, when all four hold: the frame starts above the window top and ends below it; its horizontal bounds lie within the window; a measured navigation bar overlaps that horizontal range and starts below the window top; and the frame ends at or above that navigation bar's top, so its whole visible part lies in the status-bar band. It is printed as `ignored (top edge)`. Everything else stays strict: any frame reaching into content below the navigation bar's top, any non-contrast issue, any non-finite frame. Add a regression that proves those three stay strict, and audit the same totals caption once it is scrolled fully into content. The planner checked the evidence (Pro Max 27.0, `Holiday Calls` at y −8.5…9.1, navigation bar from y 62): the visible sliver is status-bar background.
+- **`.c2`:** first run the unchanged test on the merged source (it includes round 2's direct DocumentSession observation, a plausible cure for the stale Opening Balance render). Diagnose only if it still fails there.
+
 ### 216b built-contract addendum
 
 206b's screens are built (ruling B). 216b adds all eight shift-rule rows and matching parameters, including the free-day-mode picker, plus both optional Slot overrides through `slotFromForm`. Row coverage compares the real Swift groups with the core catalogue. The two starting Presets appear at department creation with explicit non-compliance wording; notes come from the core. No rule enforcement or migration lives in Swift.

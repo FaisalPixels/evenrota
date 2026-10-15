@@ -820,6 +820,133 @@ At the approximately 30-minute native queue budget, keep STATUS IN PROGRESS: SE 
 - Gates: typecheck passed; engine 354/354; full web 978/978 with one worker; browser suite 122 passed / 4 existing skips across Chromium and WebKit; RTL, tokens and icons passed; all four `make-*.mts --check` passed. The first concurrent web unit run had four failures and the affected-file rerun differed; the full serial run passed without editing assertions, snapshots or timeouts.
 - **Renumbered at the planner's second phase-2 merge (2026-10-13):** this record was §74 on the plan branch; phase-2 took §74–75 for plan 207 and plan 216b holds §76–77, so it is §78. The merge of phase-2 `88db156` (207 + 221a) needed only unions: the core kind lists, the golden checks in `test.sh`, and 62 added rota-import strings.
 
+## 81. Plan 218b round 1: shared doctor-import source scope STOP (2026-10-13)
+
+- Builder base: `plan/218b-duty-hours-app`, `1b3e619` (final 216b app code, schema 4). Schema 5 remains assigned to 218b by the planner's serial-schema ruling.
+- Step 1 has a web implementation checkpoint: department session lengths and Doctor FTE drafts validate through shared setup ops, preserve omitted defaults, and consume no id on refusal. G1 controls the hint: no session accrual on Leave, approved Day-off Requests or Holidays.
+- Step 2's exact source table names only `ImportDoctorsDialog.tsx` for the optional FTE import column. Inspection finds the shared row type, header detection and `buildRows` in `apps/web/src/features/import-doctors/model.ts`, and the sole Confirm writer in `apps/web/src/features/import-doctors/apply.ts`. Neither file is in the table. The Apple core already calls those same functions. A dialog-only field would be discarded by Confirm; duplicating the writer in the dialog would defeat the shared web/Apple implementation required by §44.
+- Question sent during independent Step 1 work; unanswered at this checkpoint. No import source edits, schema bump, Apple edits, generated refreshes or native test runs have been made.
+- **Planner question:** may 218b add `model.ts`, `apply.ts`, `model.test.ts` and `apply.test.ts` to the Step 2 source/test scope, implement optional `fte`/`contractedFraction` detection and row refusal there, and carry the valid fraction through the shared Confirm writer?
+
+
+### §81 continuation: 218b round 2 schema-dependent golden STOP (2026-10-13)
+
+F1 authorizes the shared optional-FTE importer and requires unchanged no-column bytes; a changed core import golden may differ only by the new optional field. Steps 2–4 are implemented in commits `6d57568`, `1eb494c`, `d18b519`. Both readers are schema 5. Required `make-import-goldens.mts --check` and `make-inputs-goldens.mts --check` now refuse their schema-4 embedded states. Isolated candidate generation outside tracked fixtures proves exactly 13 import state schemaVersion changes and 76 monthly-input state schemaVersion changes, each 4→5, with no other parsed difference. No optional FTE column appears in the existing import script. Those tracked goldens remain unchanged; neither byte comparisons nor migration were weakened to conceal the mismatch.
+
+**Planner question:** does Step 3's coordinated schema signal authorize these 89 schemaVersion-only golden changes as an explicit exception to F1, with the parsed proof retained and every non-schema field unchanged? The inputs golden also needs its 76 schema signals refreshed for the required check. No source or script change is needed to generate these candidates.
+
+The full gates and planner-started native queue must follow the ruling. `apple/.build-out/218b-r1/queue.sh` is written, syntax-valid and unstarted; its make-* preflight currently refuses the two stale goldens. No simulator was started. Catalogue/schema pins were mechanically migrated under C2 in the staffing/shift migration tests, future-backup tests, `persistence.spec.ts`, and `shift-presets.spec.ts`; historical migration guards remain frozen.
+
+
+### §81 continuation: 218b round 3 F2 proof (2026-10-13)
+
+Planner ruling F2, committed `a49941b` in `plans/218-duty-hours-fte.md`, resolves the round-2 schema-only golden STOP. The original generator scripts refreshed only `apple/EvenrotaTests/Fixtures/import-goldens.json` and `inputs-goldens.json`. Recursive parsed comparison against `a49941b`, including each embedded state JSON string, proves:
+
+| File | States before/after | Exact parsed difference set |
+|---|---:|---|
+| `import-goldens.json` | 13 / 13 | 13 `steps[i].state.schemaVersion` changes, each 4→5; optional FTE differences: none; all other differences: none. |
+| `inputs-goldens.json` | 76 / 76 | 76 `steps[i].state.schemaVersion` changes, each 4→5; all other differences: none. |
+
+Scripts, IDs, existing imports, derived values and non-schema state fields are unchanged. Full path/value proof is retained in ignored `apple/.build-out/218b-r3/f2-parsed-proof.json`; every index 0–12 and 0–75 has exactly the stated change. No engine/frozen/reference golden was refreshed. Full gates and the unstarted simulator queue are reported in the round-3 report.
+
+
+### §81 additional F2 proof: migrated backup golden (round 3)
+
+The full `make-reference.mts --check` reached optimal reference stages but found `golden-migrated.json` stale. It holds **one** migrated state; recursive parsed comparison proves its exact difference set is **one root `schemaVersion` 4→5**, with no other difference. The existing generator logic was executed in an ignored copy with only import/root/output paths redirected; all nine generated candidates were checked. The other **eight** files are byte-identical, including every engine reference/input and `golden-backup.json`. Only the generated `golden-migrated.json` candidate was installed, so engine references were never rewritten. Proof: `apple/.build-out/218b-r3/reference-schema-only-proof.json`. This is the same schema step authorized by F2, not a frozen engine refresh.
+
+
+### §81 round-3 builder handoff
+
+F2 follow-up commits: `17c262c` (13 import + 76 inputs states) and `2fa96f1` (one migrated-backup state), all exact schemaVersion 4→5 changes only. Full host gates pass: typecheck, engine 357/357 in each TZ, web 1063/1063, browser 134 passed + 4 unchanged skips, all five make checks, all nine frozen variants at load ≤5.21 on attempt 1, exact lock-free Apple build EXIT 0 with no new warning category. Step-5 self-review corrected the exact OR Day label pin under C2 and the Apple session refusal's stale error on correction; added native assertions compile but remain unrun. Report round 3 records every gate, failed/interrupted attempt and per-file parsed proof.
+
+The ignored `218b-r1/queue.sh` is syntax-valid and **unstarted**; it includes the required InputsCoreTests/InputsParityTests plus all duty/setup/backup/reference classes, SE@26.0 before Pro Max@27.0, and completion markers. Native runtime and protected owner-file/privacy acceptance remain planner-local under the builder's explicit no-simulator/no-protected-read instruction. No push or merge.
+
+
+### §81 continuation: 218b round 4 native failure repair (2026-10-13)
+
+Planner-started r1 SE finished 50 passed / 4 failed / 2 skipped; its nonzero result correctly prevented Pro Max. Four separate builder fixes against `204a301`: `7201e0c` attaches the existing native KeyboardDoneBar once to the Doctor sheet (captured focused FTE decimal pad had no Done); `61ff53b` mechanically changes only the Files export envelope's expected schema 4→5 under C2; `b14055c` resigns name focus before department creation and adds the proven Return-before-Create path/keyboard assertion to the checks test (failure was before its checks assertions, with keyboard open and creation busy); `cd8a124` retains the strict session audit while shrinking its invented fixture and waiting for keyboard dismissal/autosave/stable geometry. The cold-creation cause and audit mitigation require planner runtime confirmation; no post-fix device pass is claimed.
+
+Every original assertion and audit call remains; Setup assertion lines 154→161, Backup 20→20, audit calls 29/3; UITestSupport/audit rules are byte-identical. Schema remains 5, engine/core/web/generator/frozen/generated/design files unchanged. No F2 refresh occurred. Fresh host gates all EXIT 0: typecheck, full web 1063/1063 (116 files), every five make check, exact lock-free build-for-testing. Ruling L reference launcher load 14.49 after one 60-second wait from 27.75, all stages optimal, no retry or regeneration. Build has only the same three AppIntents metadata warnings.
+
+Round-4 report records exact source evidence, diagnosis limits, per-fix commits, design-law inventory and gate logs in ignored `apple/.build-out/218b-r2/`. `218b-r2/queue.sh` is syntax-valid and **unstarted**, identical to r1 except its round comment/output directory: shared-lock SE@26.0 → Pro Max@27.0, same eleven classes and markers. Builder scope DONE; native acceptance WIP, planner starts queue. No private reads, simulator execution, push or merge.
+
+### §81: H2, planner ruling 2026-10-14
+
+The iOS 26 SE audit can flag high-contrast AX5 dark-mode StaticText inconsistently; the planner measured Calls and Weekends worked at 14.96:1 (foreground 230,238,236; background 18,26,28). The shared audit helper may excuse a **contrast** issue only when the reported element is **StaticText**, its frame is finite, non-empty and fully inside the measured window, and **that element's own screenshot** measures at least **4.5:1**. WCAG 2.x relative luminance is computed from sRGB pixels; background is the 10th-percentile luminance, foreground the 98th percentile, and the ratio is `(foreground + 0.05) / (background + 0.05)`. The unrounded ratio determines the outcome. Each H2 excuse prints `AUDIT-ISSUE measured <ratio>:1 (H2): <issue>` and attaches that element screenshot.
+
+A ratio below 4.5, a non-StaticText element, another issue type, invalid/partly out-of-window geometry, or an unmeasurable image receives no H2 exemption. H1, all existing chrome/off-viewport rules, label-specific expected failures, audit retries and strict stopping remain unchanged. `apple/scripts/test-audit-contrast.sh` runs the same image measurer on the macOS host with synthetic images, without a simulator. It covers 15:1 passing; 4.4:1 and 3:1 failing; a single-colour image, missing/transparent images, percentile outliers, the exact unrounded threshold, issue/type eligibility and frame boundaries.
+
+### §81: H3, planner ruling 2026-10-14 (amends H2's percentiles)
+
+Round 9 showed H2's fixed percentiles misreading thin light-mode text. The Weekend Block hint is solid Muted `#5c6360` on Surface `#ffffff`, which is 6.1607:1 from the tokens and from the screenshot's own solid pixels. But its glyphs cover only 7.615% of the element screenshot, so the 10th percentile landed on an antialiased edge pixel (RGB 125,131,128) and H2 computed 3.8672:1. The same happens in dark mode whenever bright text covers less than 2% of the crop. H3 replaces only how the two ends are chosen:
+
+- **Low end:** the luminance of the darkest **exact sRGB colour** that covers **at least 1%** of the element screenshot's pixels.
+- **High end:** the luminance of the brightest exact sRGB colour that covers at least 1%.
+- Ratio: `(high + 0.05) / (low + 0.05)`, unrounded, against **4.5**.
+- If fewer than two distinct colours each reach 1%, the image is **unmeasurable** and receives no exemption.
+
+The rest of H2 stands: StaticText only, contrast issues only, finite in-window frames, the log line (now `AUDIT-ISSUE measured <ratio>:1 (H2/H3)`), the attached element screenshot, H1, the chrome rules, retries and strict stopping.
+
+The host suite must add:
+1. A synthetic replica of the round 9 element: about 7.6% solid `#5c6360` glyph pixels with an antialiased ramp, on `#ffffff`. It qualifies at about 6.16:1.
+2. The same geometry with a solid 3:1 foreground. It stays strict.
+3. The dark-mode mirror: about 1.5% solid `#e6eeec` on `#121a1c`. It qualifies.
+4. An antialias-only or gradient image with no second colour reaching 1%. It is unmeasurable.
+5. The exact 4.5 boundary.
+
+All existing H2 host cases stay. Expected results may change only where H3 deliberately changes the outcome, and each such change must be named in the report.
+
+Round 5 merged phase-2 `e458d7c` separately as `62b4f5f` without conflicts and passed the complete requested host gates and lock-free build. The two retained r2 SE failures are repaired in `2a22c17`: save.status is targeted in Settings on iPhone, and step navigation targets/stabilizes BackButton, waits for the stepper and clears the next step button of chrome. Every original assertion and audit remains. Runtime acceptance is reserved for the planner's unstarted `218b-r3` SE then Pro Max queue; no builder simulator run is authorized.
+
+
+### §81 continuation: 218b Round 6 SE repairs (2026-10-14)
+
+Clean local phase-2 merge `25270e1` brings planner `7516dae`; Apple-core tsc passes. The r3 SE result is 63 passed / 2 failed / 2 skipped. DoctorFormSheet had two KeyboardDoneBar modifiers and the captured keyboard Toolbar had two Done Buttons; the duplicate modifier is removed, and both focused-FTE stages now assert exactly one Done. All original assertions remain.
+
+Session audit -56 occurs after keyboard-down, saved-status and stable-frame assertions, before any issue callback: H2 screenshot measurement was never entered. The captured Generic Department remains five pages / 2,300 pt with three unused Grade editors; the saved Academic Day field enters tab-bar glass. The session test removes only its invented unused Grades through the existing product/core controls, returns through a fresh Department entry, and requires all four fields/labels to settle in a measured clear content band before the unchanged strict audit. Original refusal/correction/default-removal assertions remain. This is a screen-cardinality/placement repair whose timeout effect needs the planner's r4 native result. No -56 retry, catch/ignore or audit-policy change is introduced; existing retries only apply after reported unlocatable issues.
+
+Fresh serial proof: all 22 records EXIT 0, including workspace/Apple-core typechecks, web 1063, engines 357 each TZ, web build, H2 host 8/8, all five make checks, nine frozen variants on attempt 1 at load ≤20, and the exact lock-free build. No generator/frozen refresh occurred. Assertion/audit preservation is 221→229 and 30→30, no originals missing; H1/H2/shared helper are byte-identical. Complete report and all 149 design-law dispositions are recorded. The clean final HEAD is pinned in ignored `218b-r4/expected-head.txt`; guarded r4 queue is written/syntax-valid and unstarted, SE@26.0 then Pro Max@27.0. Builder scope DONE; native acceptance WIP. No protected file read, simulator test, push or merge into main/phase-1/phase-2.
+
+### §81 continuation: 218b Round 7 Pro Max repairs (2026-10-14)
+
+Planner r4 evidence at `f19d106`: SE 65/65 passed, Pro Max 62 passed / 3 failed. Compared Apple sources against `fd4f289` and inspected the three failing tests' screenshots, recordings, synthesized events and accessibility trees in `results/20261014-141323`. Backup refusal never reaches parsing: iOS 27 exposes an icon tile as a Cell, whose center falls on its wrapped filename. The picker now targets the real thumbnail and asserts dismissal. Round-5 `goToStep` placement regressed the AX5 Residents walk: a final 10 pt right-gutter drag activates Residents before the helper's intended tap. Placement now uses the outer left gutter and at least 44 pt pan travel. The settled BackButton path is retained.
+
+Academic Day remains off after a parent-row coordinate tap near the viewport bottom. Its product view/toggle/operation are unchanged against `fd4f289`; no duty-hours/FTE/Done product regression is demonstrated. The test now places and settles the actual native Switch with 80 pt chrome clearance and requires the 0→1 value change, while preserving the original weekday-opening assertion and complete subsequent audit/journey. The precise iOS reason for the ignored coordinate tap remains a native verification limit. No product or TypeScript change, schema bump or golden refresh is made; F1/F2 remain binding.
+
+No original assertion is removed; Setup/Backup audits remain 30/3, and the complete shared audit implementation, H1/H2, thresholds, retries, measurer/tests and DoctorFormSheet are byte-identical to `f19d106`. All nine fresh host gates pass: workspace/Apple-core typechecks, H2 host 8/8, all five make checks (reference all-optimal at load 7.54), and the exact lock-free build-for-testing EXIT 0. Full report, gate logs, preservation proof and all 149 design-law dispositions are under the round-7 report / ignored `218b-r5` evidence.
+
+The guarded `218b-r5/queue.sh` is written, syntax-valid and unstarted, with final clean HEAD pinned. Same shared lock and twelve classes; **Pro Max@27.0 → SE@26.0**, both test legs run even when the first fails. A synthetic host-only aggregate-tail check covers all four result combinations without invoking the queue or simulator. Builder scope DONE; repaired native acceptance WIP for the planner. No protected read, question tool, simulator test, push or merge into main/phase-1/phase-2.
+
+### §81 continuation: 218b Round 8 Pro Max target repairs (2026-10-14)
+
+Comparison of the actual named Pro Max@27.0 tests: both Backup tests last pass in the requested set at 216b planner r11 `21a7eac`; r12–r14 do not run them. Presets passes r11, fails Contrast in r12, passes r13/r14, and last passes in 206b-r8 `fd4f289`. Full hashes/results/durations are in `218b-r6/comparison.json` and report Round 8. BackupSettings is unchanged from r11; 218b's round-7 thumbnail selector causes the current pre-open failure. The presets test/helper and SlotsStepView/SetupControls at `e1d1bd6` are unchanged from the latest green `fd4f289`.
+
+At `e1d1bd6`, planner r5 Pro Max has 62 passed / 3 failed. Both Backup failures select a non-hittable thumbnail Image. Using the retained original Files failure tree's real File View/More/Cell selectors, iOS 27 now switches through Files' own More > List action, asserts List Mode, and opens the enabled, stable, hittable file Cell. Current Backup artifacts have recordings/events but no new textual tree; the report names that evidence limit. Exact opening/dismissal/refusal/restore/export assertions remain.
+
+The full presets failure is the Medicine gap **Switch** staying 1 after a one-tap 1→0 request, not a stepper/minimum or identifier mismatch. Before/after trees show native frame `(347,649,63,28)` and value 1; its snapshot says enabled=true, and the event records a center-track touch `(378.5,663)` with no state change. iOS 27 now stabilizes the native frame, checks enabled/unchanged value, and taps within the current thumb (x=.75 on / .25 off). The precise UIKit reason for the ignored center tap remains unproved, and fresh pointer confirmation belongs to the planner queue. There is one tap and the original ten-second value assertion remains.
+
+Both edits are guarded by iOS-27 availability: SE@26.0 retains the original picker body, native tap and all placement/keyboard/value waits. Setup outside tapOverride and shared support outside pick are byte-identical; all round-5–7 SE work and H1/H2 remain. Original assertion preservation: Setup 242→244, Backup 20→20, shared support 9→16, none missing; audits 30/3 unchanged. No product/core/web/schema/generated/frozen/design refresh. F1/F2/H2 stay binding.
+
+All nine fresh host/build records exit 0, including Apple-core tsc, H2 host 8/8, all five make checks and the exact lock-free core/build-for-testing command. Reference stages are optimal at launcher load 18.83 after one wait, no retry; build has only the same three AppIntents notices. All 149 design-law dispositions are rechecked. The clean committed HEAD is pinned in ignored `218b-r6/expected-head.txt`; guarded syntax-valid queue is written and **unstarted**, Pro Max first then SE, both legs retained after first-leg failure. All four aggregate outcomes pass a host-only mock check. Builder scope DONE; native acceptance WIP. No r5 write, protected read, question tool, simulator test, stash, push or merge into main/phase-1/phase-2.
+
+### §81 continuation: 218b Round 9 contrast-measurement STOP (2026-10-14)
+
+Planner r6 Pro Max@27.0 has 64 passed / 1 failed / 2 skipped. The Weekend Block hint fails Contrast with `AUDIT-H2 stays strict: 3.8672`. Exported all 222 attachments for the failing presets test from `results/20261014-194233/iPhone_17_Pro_Max-27.0.xcresult` into ignored `218b-r7/evidence/attachments`, inside this worktree. The actual Element Screenshot `A708C7DF-E5AE-4AB8-811A-9C52768C7B60.png` proves solid Muted RGB (92,99,96) on white Surface, **6.160699276909439:1**. Source-token dark Muted/Surface is **6.7703726664:1**; the generated Apple catalogue passes both appearances too. No disabled/dimmed parent, opacity/foreground override or different hint-card background exists.
+
+The 1086×113 PNG has 9,345 solid Muted pixels out of 122,718, only **7.615%**. H2's mandated 10th percentile selects antialiased RGB (125,131,128), luminance 0.22151086019922722, instead of the solid text. Its 98th percentile is white. The unchanged exact shared Swift measurer and independent pixel calculation both reproduce **3.8672486221344475**, so H2 correctly rejects according to its existing rule, but its percentile estimate is false-low for this light-mode image. No timing fix or app darkening is justified by the captured solid pair. Apple's independent selection of this hint is not explained beyond this evidence.
+
+**STATUS STOP, not a new ruling:** What measurement correction, if any, is authorized for fixed-percentile handling of this captured high-contrast light-mode StaticText with less than 10% solid foreground occupancy? H1, H2, all thresholds, percentiles, eligibility, expected-issue lists, retries and assertions are unchanged. No product/test change is made pending planner resolution. Full reproduction commands, exact image checksum, source/asset ratios and evidence limits are in report Round 9.
+
+The requested lock-free core + build-for-testing exits 0 with TEST BUILD SUCCEEDED and the same three AppIntents notices; unchanged H2 host tests pass 8/8. All 149 design-law points are rechecked. The r7 queue is copied/prepared, syntax-valid, clean-HEAD-pinned and **unstarted**, Pro Max first then SE, both legs always retained and host-mock checked. Its paths resolve. The planner must resolve the measurement STOP before starting it. All r6 artifacts and the planner's already-built SE run remain untouched. No simulator test, private input read, question tool, stash, push or merge.
+
+### §81 continuation: 218b Round 10 H3 implementation (2026-10-14)
+
+Implemented planner ruling H3 from base `69f084a`. The shared measurer counts exact converted sRGB RGB triplets, requires an integer-ceiling minimum of 1% of all pixels per colour, and chooses the darkest/brightest qualifying colours by WCAG luminance. Fewer than two qualifying colours is unmeasurable. The unrounded ratio and 4.5 threshold are unchanged. Shared audit support differs only in its required `AUDIT-ISSUE measured <ratio>:1 (H2/H3)` marker; the screenshot attachment, eligibility/frames, H1, chrome/offscreen rules, existing expected failures, retries and strict stopping remain byte-identical.
+
+All eight H2 host methods remain; the deliberate expectation change is named in report Round 10: `testPercentilesDoNotUseExtremeOutliers` now measures the existing exactly-1%-white-on-black image at 21:1 instead of nil. Sub-1% stays unmeasurable. Added all five required H3 cases: 7.6% solid light text plus ramp at 6.1607:1, matching approximately 3:1 strict text, 1.5% bright dark-mode text, no-second-1%-colour unmeasurable image, and the exact unrounded 4.5 boundary. Host suite **13/13, EXIT 0**. The round-9 exact exported element PNG and shared Swift reproduction now yield **6.160699276909439:1**, qualifies, EXIT 0; image checksum unchanged.
+
+The exact lock-free core + build-for-testing command exits **0**, TEST BUILD SUCCEEDED, with deterministic core/WASM/font checks and the same three inherited AppIntents notices. Evidence, preservation proof and all 149 design-law dispositions are under ignored `218b-r7/round10/`. The syntax-valid r7 queue is pinned to the clean committed round-10 HEAD and remains **unstarted**: Pro Max first, then SE, both always executed, same twelve classes and shared lock. All four aggregate outcomes pass a host-only mock. No r6 artifact write, simulator test, protected-owner read, question tool, stash, push or merge. Builder scope **STATUS DONE**; native acceptance remains WIP for the planner.
+
 ## 82. Plan 219b round-1 schema checkpoint (builder, 2026-10-13)
 
 - User-assigned branch `plan/219b-cycles-app`, BASE `1b3e619`, inherited final 216b app/schema 4. Step 1 is `19d1305`; schema-independent Apple Step 3 is `9b0bd4a`.
