@@ -48,8 +48,8 @@ function directoryState(version = SCHEMA_VERSION) {
 
 describe('230a schema 9 hospital directory', () => {
   it('coordinates web and Apple schema constants', () => {
-    expect(SCHEMA_VERSION).toBe(9);
-    expect(readFileSync('../../apple/Evenrota/Store/DocumentStore.swift', 'utf8')).toContain('static let schemaVersion = 9');
+    expect(SCHEMA_VERSION).toBe(10);
+    expect(readFileSync('../../apple/Evenrota/Store/DocumentStore.swift', 'utf8')).toContain('static let schemaVersion = 10');
   });
 
   it('appends one validating step: absent hospitals load as [] on every older version', () => {
@@ -57,7 +57,7 @@ describe('230a schema 9 hospital directory', () => {
     for (const version of [1, 2, 3, 4, 5, 6, 7, 8]) {
       const raw = { schemaVersion: version, departments: [JSON.parse(JSON.stringify(record))], activeDepartmentId: record.department.id, lastBackupAt: null };
       const migrated = migrate(raw);
-      expect(migrated.schemaVersion).toBe(9);
+      expect(migrated.schemaVersion).toBe(10);
       expect(migrated.hospitals).toEqual([]);
       expect('hospitals' in raw).toBe(false);
       expect(JSON.stringify(migrated.departments[0]!.department)).toBe(JSON.stringify(record.department));
@@ -143,11 +143,11 @@ describe('230a schema 9 hospital directory', () => {
     await del('rota:state');
   });
 
-  it('rejects future schema 10 in either envelope or state', () => {
-    for (const [outer, inner] of [[10, 9], [9, 10], [10, 10]]) {
+  it('rejects future schema 11 in either envelope or state', () => {
+    for (const [outer, inner] of [[11, 10], [10, 11], [11, 11]]) {
       expect(() => parseBackup(JSON.stringify({ app: 'rota', schemaVersion: outer, state: directoryState(inner) }))).toThrow(/version/);
     }
-    expect(() => migrate(directoryState(10))).toThrow(/version/);
+    expect(() => migrate(directoryState(11))).toThrow(/version/);
   });
 });
 

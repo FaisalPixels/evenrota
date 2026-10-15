@@ -289,6 +289,73 @@ function validateDirectoryFields(raw: Record<string, unknown>): void {
   }
 }
 
+/**
+ * Schema 9→10 (plan 220b) validates the call-type fields and never inserts
+ * or repairs anything: a Slot's `presence`/`tier`/`primarySlotId`, the
+ * `homeFactor` on the rest and hours rules, and `callBackHours` on Calls.
+ * Malformed values refuse the load with nothing written. A dangling
+ * `primarySlotId` is tolerated here exactly as the engine's setup checks
+ * report it (deleting a primary Slot leaves links behind); self-links and
+ * links on primary-tier Slots are contradictions and refuse.
+ */
+function migrate9To10(raw: Record<string, unknown>): Record<string, unknown> {
+  validateCallTypeFields(raw);
+  return { ...raw, schemaVersion: 10 };
+}
+
+const CALL_TYPE_RULES = ['minRest', 'noQuickReturn', 'maxConsecutiveNights', 'maxConsecutiveLongShifts', 'maxConsecutiveDays', 'rollingHours', 'weeklyHours'] as const;
+
+function validateCallTypeFields(raw: Record<string, unknown>): void {
+  for (const record of raw.departments as unknown[]) {
+    if (!isRecord(record) || !isRecord(record.department)) throw new Error('Missing department.');
+    const dept = record.department;
+    if (!Array.isArray(dept.slots)) throw new Error('Invalid Slots.');
+    const slots = new Map<string, unknown>();
+    for (const slot of dept.slots) {
+      if (!isRecord(slot)) throw new Error('Invalid Slot.');
+      if (typeof slot.id === 'string') slots.set(slot.id, slot);
+      if (slot.presence !== undefined && slot.presence !== 'inHouse' && slot.presence !== 'home') throw new Error('Invalid Slot presence.');
+      if (slot.tier !== undefined && !['primary', 'backup', 'escalation'].includes(slot.tier as string)) throw new Error('Invalid Slot tier.');
+      if (slot.primarySlotId !== undefined) {
+        if (typeof slot.primarySlotId !== 'string' || slot.primarySlotId === '') throw new Error('Invalid Slot primary link.');
+        if (slot.primarySlotId === slot.id) throw new Error('Invalid Slot primary link: a Slot cannot name itself.');
+        if (slot.tier === undefined || slot.tier === 'primary') throw new Error('Invalid Slot primary link on a primary-tier Slot.');
+      }
+    }
+    for (const slot of dept.slots) {
+      if (!isRecord(slot) || slot.primarySlotId === undefined) continue;
+      const primary = slots.get(slot.primarySlotId as string);
+      if (primary !== undefined && isRecord(primary) && primary.tier !== undefined && primary.tier !== 'primary') {
+        throw new Error('Invalid Slot primary link: the named Slot is not primary tier.');
+      }
+    }
+    if (isRecord(dept.rules)) {
+      for (const key of CALL_TYPE_RULES) {
+        const rule = dept.rules[key];
+        if (!isRecord(rule) || rule.homeFactor === undefined) continue;
+        const factor = rule.homeFactor;
+        if (typeof factor !== 'number' || !Number.isFinite(factor) || factor < 0 || factor > 1) throw new Error(`Invalid home factor: ${key}.`);
+      }
+    }
+    const months = isRecord(record.months) ? Object.values(record.months) : [];
+    const callLists = [
+      ...(Array.isArray(record.history) ? [record.history as unknown[]] : []),
+      ...months.flatMap(m => isRecord(m) ? [
+        ...(Array.isArray(m.draft) ? [m.draft as unknown[]] : []),
+        ...(Array.isArray(m.pinned) ? [m.pinned as unknown[]] : []),
+        ...(Array.isArray(m.revisions) ? (m.revisions as unknown[]).flatMap(r => isRecord(r) && Array.isArray(r.calls) ? [r.calls as unknown[]] : []) : []),
+      ] : []),
+    ];
+    for (const calls of callLists) {
+      for (const call of calls) {
+        if (!isRecord(call) || call.callBackHours === undefined) continue;
+        const hours = call.callBackHours;
+        if (typeof hours !== 'number' || !Number.isFinite(hours) || hours < 0) throw new Error('Invalid call-back hours.');
+      }
+    }
+  }
+}
+
 function validateRulePackFields(raw: Record<string, unknown>): void {
   for (const record of raw.departments as unknown[]) {
     if (!isRecord(record) || !isRecord(record.department)) throw new Error('Missing department.');
@@ -400,6 +467,8 @@ export function migrate(raw: unknown): AppState {
   else validateCodeFields(versioned);
   if (versioned.schemaVersion === 8) versioned = migrate8To9(versioned);
   else validateDirectoryFields(versioned);
+  if (versioned.schemaVersion === 9) versioned = migrate9To10(versioned);
+  else validateCallTypeFields(versioned);
   return {
     schemaVersion: SCHEMA_VERSION,
     departments: (versioned.departments as unknown[]).map(migrateDepartmentRecord),
