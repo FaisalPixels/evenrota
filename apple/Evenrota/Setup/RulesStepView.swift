@@ -330,6 +330,28 @@ struct RuleRow: View {
                             identifier: "setup.rule.fairness.weekend") { n in patch(.object([("weekend", SetupNumber.json(n ?? 0))])) }
             RuleNumberField(label: String(localized: .setupRulesFairnessHoliday), value: rule?.holiday,
                             identifier: "setup.rule.fairness.holiday") { n in patch(.object([("holiday", SetupNumber.json(n ?? 0))])) }
+            // The 221 measure weights (plan 221): optional, so an empty field
+            // removes the key and a typed zero keeps it as presence.
+            ForEach([("night", LocalizedStringResource.setupRulesFairnessNight),
+                     ("lateFinish", LocalizedStringResource.setupRulesFairnessLateFinish),
+                     ("home", LocalizedStringResource.setupRulesFairnessHome),
+                     ("backup", LocalizedStringResource.setupRulesFairnessBackup)], id: \.0) { key, label in
+                RuleNumberField(label: String(localized: label), value: rule?.value(forMeasure: key), optional: true,
+                                identifier: "setup.rule.fairness.\(key)") { n in
+                    patch(.object([(key, n.map(SetupNumber.json) ?? .null)]))
+                }
+            }
+            FairnessLateFinishSection(dept: dept, model: model)
+            SetupPicker(label: String(localized: .setupRulesFairnessWeekendUnit), selection: Binding(
+                get: { rule?.weekendUnit ?? "episodes" },
+                set: { unit in patch(.object([("weekendUnit", unit == "episodes" ? .null : .string(unit))])) }
+            ), options: [
+                ("episodes", String(localized: .setupRulesFairnessWeekendUnitEpisodes)),
+                ("days", String(localized: .setupRulesFairnessWeekendUnitDays)),
+                ("hours", String(localized: .setupRulesFairnessWeekendUnitHours)),
+            ], identifier: "setup.rule.fairness.weekendUnit")
+            SetupHint(Text(.setupRulesFairnessWeekendUnitHint))
+            FairnessBurdenWeightsSection(dept: dept, model: model)
         case "maxContinuousHours":
             RuleNumberField(label: String(localized: .setupRulesMaxContinuousHours), value: rule?.hours,
                             identifier: "setup.rule.maxContinuousHours.hours") { n in patch(.object([("hours", SetupNumber.json(n ?? 24))])) }
@@ -729,6 +751,113 @@ struct RuleGradeList: View {
             model.send { state in
                 try await core.patchRule(state, deptId, id: ruleId, change: .object([("gradeIds", gradeIds)]))
             }
+        }
+    }
+}
+
+/// The department's late-finish threshold (plan 221): a toggle plus a time
+/// picker. Every write is the shared operation, so Swift holds no arithmetic
+/// (§44); Q2 keeps one department-level clock, never per-Slot thresholds.
+private struct FairnessLateFinishSection: View {
+    let dept: DepartmentSnapshot
+    let model: SetupModel
+
+    private func commit(_ value: String?) {
+        let id = dept.id
+        model.send("rule.fairness.lateFinishAfter") { state in
+            try await model.core.setLateFinishAfter(state, id, value: value)
+        }
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Tokens.Spacing.base * 2) {
+            SetupToggle(on: Binding(
+                get: { dept.lateFinishAfter != nil },
+                set: { commit($0 ? "18:00" : nil) }
+            ), identifier: "setup.rule.fairness.lateFinishAfter") {
+                Text(.setupRulesFairnessLateFinishAfter)
+            }
+            if dept.lateFinishAfter != nil {
+                DatePicker(selection: Binding(
+                    get: { SetupTime.date(dept.lateFinishAfter ?? "18:00") },
+                    set: { commit(SetupTime.hhmm($0)) }
+                ), displayedComponents: .hourAndMinute) {
+                    Text(.setupRulesFairnessLateFinishAfter)
+                }
+                .labelsHidden()
+                .accessibilityLabel(Text(.setupRulesFairnessLateFinishAfter))
+                .accessibilityIdentifier("setup.rule.fairness.lateFinishAfter.time")
+            }
+            SetupHint(Text(.setupRulesFairnessLateFinishAfterHint))
+        }
+    }
+}
+
+/// The fairness group's burden-class weight list (plan 221, Q3): one price
+/// per class, every write through the shared setBurdenWeight operation, so
+/// the stored key order matches the web's exactly. A blank or duplicate name
+/// is refused and writes nothing.
+private struct FairnessBurdenWeightsSection: View {
+    let dept: DepartmentSnapshot
+    let model: SetupModel
+    @State private var name = ""
+    @State private var refused = false
+
+    /// Display order is alphabetical; the stored order is decided by the
+    /// shared operation alone, never by this list.
+    private var weights: [(name: String, weight: Double)] {
+        (dept.rules["fairness"]?.burdenWeights ?? [:])
+            .map { (name: $0.key, weight: $0.value) }
+            .sorted { $0.name < $1.name }
+    }
+
+    private func commit(_ name: String, _ value: Double?) {
+        let id = dept.id
+        model.send("rule.fairness.burden.\(name)") { state in
+            try await model.core.setBurdenWeight(state, id, name: name, value: value)
+        }
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Tokens.Spacing.base * 2) {
+            SetupHeading(Text(.setupRulesFairnessBurdenHeading))
+            SetupHint(Text(.setupRulesFairnessBurdenHint))
+            ForEach(weights, id: \.name) { entry in
+                HStack(alignment: .firstTextBaseline, spacing: Tokens.Spacing.base * 3) {
+                    Text(verbatim: entry.name)
+                        .font(.system(Tokens.TextStyle.base))
+                        .accessibilityIdentifier("setup.rule.fairness.burden.\(entry.name)")
+                    RuleNumberField(label: String(localized: .setupRulesFairnessBurdenWeight), value: entry.weight,
+                                    identifier: "setup.rule.fairness.burden.\(entry.name).weight") { n in
+                        commit(entry.name, n ?? 0)
+                    }
+                    Button(role: .destructive) { commit(entry.name, nil) } label: {
+                        Text(.setupRulesFairnessBurdenRemove)
+                    }
+                    .buttonStyle(.plain)
+                    .foregroundStyle(Color("Hard"))
+                    .accessibilityIdentifier("setup.rule.fairness.burden.\(entry.name).remove")
+                }
+            }
+            HStack(alignment: .firstTextBaseline, spacing: Tokens.Spacing.base * 3) {
+                SetupFormField(label: String(localized: .setupRulesFairnessBurdenClass), text: $name,
+                               identifier: "setup.rule.fairness.burden.name",
+                               error: refused ? String(localized: .setupRulesFairnessBurdenRefused) : nil)
+                Button {
+                    let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+                    guard !trimmed.isEmpty, !weights.contains(where: { $0.name == trimmed }) else {
+                        refused = true
+                        return
+                    }
+                    refused = false
+                    name = ""
+                    commit(trimmed, 0)
+                } label: {
+                    Text(.setupRulesFairnessBurdenAdd)
+                }
+                .accessibilityIdentifier("setup.rule.fairness.burden.add")
+            }
+            .onChange(of: name) { if refused { refused = false } }
         }
     }
 }

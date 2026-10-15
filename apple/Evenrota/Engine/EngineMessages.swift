@@ -27,6 +27,7 @@ nonisolated enum EngineKind: String, Codable, Sendable, CaseIterable {
     // each. They take the AppState and a department id and return the new
     // AppState, through SetupCore.
     case setDepartmentName, setWeekendDays, setSessionHours, sessionHoursInputProblem, setTrainingYearStartMonth, setUnitLabel
+    case setLateFinishAfter, setBurdenWeight
     case addGrade, renameGrade, setGradeResident, removeGrade, reapplyPreset
     case addUnit, renameUnit, removeUnit, upsertDoctor, upsertResident, deleteDoctor
     case applyDoctorImport

@@ -369,6 +369,7 @@ struct SlotFormSheet: View {
                     SetupCard { overridesSection }
                     SetupCard { runsSection }
                     SetupCard { balanceSection }
+                    SetupCard { burdenSection }
                     SetupCard { nightFloatSection }
                     SetupCard { cycleSection }
                     HStack {
@@ -418,6 +419,7 @@ struct SlotFormSheet: View {
             f.holidayHours = .init(start: slot.holidayHours?.start ?? "07:00", hours: slot.holidayHours.map { SetupNumber.text($0.hours) } ?? "24")
             f.runsOn = slot.weekdays ?? [0, 1, 2, 3, 4, 5, 6]
             f.balanceGroup = slot.balanceGroup ?? ""
+            f.burdenClass = slot.burdenClass ?? ""
             f.weekendBlock = slot.weekendBlock
             f.nightFloat = slot.nightFloat != nil
             f.blockLength = slot.nightFloat?.blockLength.map(String.init) ?? ""
@@ -587,6 +589,29 @@ struct SlotFormSheet: View {
             fields.runsOn = $0
         }
         SetupHint(Text(.setupSlotRunsOnHint))
+    }
+
+    @ViewBuilder private var burdenSection: some View {
+        SetupFormField(label: String(localized: .setupSlotBurdenClass), text: $fields.burdenClass,
+                       identifier: "setup.slot.burdenClass", hint: String(localized: .setupSlotBurdenClassHint))
+        if !dept.burdenClasses.isEmpty {
+            VStack(alignment: .leading, spacing: Tokens.Spacing.base * 2) {
+                ForEach(dept.burdenClasses, id: \.self) { suggestion in
+                    Button {
+                        fields.burdenClass = suggestion
+                    } label: {
+                        Text(verbatim: suggestion)
+                            .font(.system(Tokens.TextStyle.sm, weight: .medium))
+                            .foregroundStyle(Color("AccentStrong"))
+                            .padding(.vertical, Tokens.Spacing.base * 1.5)
+                            .padding(.horizontal, Tokens.Spacing.base * 3)
+                            .overlay(Capsule().strokeBorder(Color("Line")))
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("setup.slot.burdenClass.suggestion")
+                }
+            }
+        }
     }
 
     @ViewBuilder private var balanceSection: some View {

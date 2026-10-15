@@ -33,6 +33,8 @@ nonisolated struct DepartmentSnapshot: Equatable, Sendable {
         /// Nil means every day.
         let weekdays: [Int]?
         let balanceGroup: String?
+        /// The 221 burden class tag: accounting identity only.
+        let burdenClass: String?
         let weekendBlock: Bool
         let cycle: Cycle?
         let nightFloat: NightFloat?
@@ -78,6 +80,23 @@ nonisolated struct DepartmentSnapshot: Equatable, Sendable {
         let total: Double?
         let weekend: Double?
         let holiday: Double?
+        /// The 221 measure weights and unit; nil means the key is absent.
+        let night: Double?
+        let lateFinish: Double?
+        let home: Double?
+        let backup: Double?
+        let burdenWeights: [String: Double]?
+        let weekendUnit: String?
+    }
+    /// One 221 static measure weight by its rules key, for the fairness row's fields.
+    func value(forMeasure key: String) -> Double? {
+        switch key {
+        case "night": return night
+        case "lateFinish": return lateFinish
+        case "home": return home
+        case "backup": return backup
+        default: return nil
+        }
     }
     struct Attachment: Equatable, Sendable { let residentId: String; let consultantId: String; let from: String; let to: String }
     /// An explicitly applied rule pack (plan 222b): the exact version, when
@@ -120,6 +139,8 @@ nonisolated struct DepartmentSnapshot: Equatable, Sendable {
     let rulePack: PackProvenance?
     let unitLabel: String
     let weekendDays: [Int]
+    /// The 221 late-finish clock threshold; nil means the key is absent.
+    let lateFinishAfter: String?
     let trainingYearStartMonth: Int
     let grades: [Grade]
     let units: [Unit]
@@ -165,6 +186,7 @@ nonisolated struct DepartmentSnapshot: Equatable, Sendable {
         }
         unitLabel = record["unitLabel"] as? String ?? "Unit"
         weekendDays = Self.ints(dept["weekendDays"])
+        lateFinishAfter = dept["lateFinishAfter"] as? String
         trainingYearStartMonth = (dept["trainingYearStartMonth"] as? NSNumber)?.intValue ?? 1
         grades = Self.objects(dept["grades"]).map {
             Grade(id: $0["id"] as? String ?? "", name: $0["name"] as? String ?? "", isResident: ($0["isResident"] as? NSNumber)?.boolValue ?? false)
@@ -253,6 +275,7 @@ nonisolated struct DepartmentSnapshot: Equatable, Sendable {
             holidayHours: callHours(hours["holiday"]),
             weekdays: obj["weekdays"] as? [Int],
             balanceGroup: obj["balanceGroup"] as? String,
+            burdenClass: obj["burdenClass"] as? String,
             weekendBlock: (obj["weekendBlock"] as? Bool) ?? false,
             cycle: (obj["cycle"] as? [String: Any]).map { raw in
                 Cycle(anchorDate: raw["anchorDate"] as? String ?? "", onDays: int(raw["onDays"]) ?? 0,
@@ -304,7 +327,13 @@ nonisolated struct DepartmentSnapshot: Equatable, Sendable {
             carryOver: obj["carryOver"] as? Bool,
             total: num(obj["total"]),
             weekend: num(obj["weekend"]),
-            holiday: num(obj["holiday"])
+            holiday: num(obj["holiday"]),
+            night: num(obj["night"]),
+            lateFinish: num(obj["lateFinish"]),
+            home: num(obj["home"]),
+            backup: num(obj["backup"]),
+            burdenWeights: numberMap(obj["burdenWeights"]),
+            weekendUnit: obj["weekendUnit"] as? String
         )
     }
 
@@ -323,4 +352,14 @@ nonisolated struct DepartmentSnapshot: Equatable, Sendable {
     func doctor(_ id: String) -> Doctor? { doctors.first { $0.id == id } }
     func grade(_ id: String) -> Grade? { grades.first { $0.id == id } }
     func unit(_ id: String?) -> Unit? { units.first { $0.id == id } }
+
+    /// The Slots' burden classes in department order (plan 221), for the Slot
+    /// form's and the Rules step's suggestions.
+    var burdenClasses: [String] {
+        var seen: [String] = []
+        for slot in slots {
+            if let tag = slot.burdenClass?.trimmingCharacters(in: .whitespacesAndNewlines), !tag.isEmpty, !seen.contains(tag) { seen.append(tag) }
+        }
+        return seen
+    }
 }
