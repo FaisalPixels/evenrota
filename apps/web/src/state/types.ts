@@ -5,7 +5,7 @@
  */
 import type { Call, Department, HolidayWorked, ISODate, Leave, MonthKey, OpeningTotals, Preference, RulePack, StageReport, Weekday } from '@rota/engine';
 
-export const SCHEMA_VERSION = 6;
+export const SCHEMA_VERSION = 7;
 
 /** Everything the app stores. One document, saved as a whole. */
 export interface AppState {

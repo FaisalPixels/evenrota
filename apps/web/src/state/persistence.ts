@@ -9,7 +9,7 @@
  * silently overwrite another tab's newer save.
  */
 import { get, update } from 'idb-keyval';
-import { contractedFractionProblem, sessionHoursProblem, staffingCountProblem, type Department } from '@rota/engine';
+import { contractedFractionProblem, isISODate, rulePack, sessionHoursProblem, staffingCountProblem, type Department, type RulePack } from '@rota/engine';
 import { cycleProblem } from '../../../../packages/engine/src/cycles';
 import { validDated, validHolidays, validLeaves, validPreferences } from '../lib/validDates';
 import { defaultDepartmentRecordFields, presetLeaveEntitlements } from './factory';
@@ -252,6 +252,38 @@ function migrate5To6(raw: Record<string, unknown>): Record<string, unknown> {
   return { ...raw, schemaVersion: 6 };
 }
 
+/** Schema 6→7 validates optional rule-pack provenance and never repairs or inserts it. */
+function migrate6To7(raw: Record<string, unknown>): Record<string, unknown> {
+  validateRulePackFields(raw);
+  return { ...raw, schemaVersion: 7 };
+}
+
+function validateRulePackFields(raw: Record<string, unknown>): void {
+  for (const record of raw.departments as unknown[]) {
+    if (!isRecord(record) || !isRecord(record.department)) throw new Error('Missing department.');
+    if (!('rulePack' in record)) continue;
+    const pack = record.rulePack;
+    const isoDate = (value: unknown) => typeof value === 'string' && isISODate(value);
+    const shape = isRecord(pack)
+      && typeof pack.id === 'string'
+      && Number.isSafeInteger(pack.version) && (pack.version as number) >= 1
+      && isoDate(pack.appliedAt)
+      && (pack.modifiedAt === undefined || isoDate(pack.modifiedAt));
+    if (!shape) throw new Error('Invalid rule pack provenance.');
+    let layers: RulePack[];
+    try {
+      const top = rulePack(pack.id as RulePack['id'], pack.version as number);
+      layers = top.base ? [rulePack(top.base, top.version), top] : [top];
+    } catch {
+      throw new Error('Invalid rule pack provenance.');
+    }
+    const known = new Set(layers.flatMap(layer => layer.provisions.map(provision => provision.id)));
+    if (!Array.isArray(pack.pending) || pack.pending.some(id => typeof id !== 'string' || id === '' || !known.has(id))) {
+      throw new Error('Invalid rule pack provenance.');
+    }
+  }
+}
+
 function validateCycleFields(raw: Record<string, unknown>): void {
   for (const record of raw.departments as unknown[]) {
     if (!isRecord(record) || !isRecord(record.department)) throw new Error('Missing department.');
@@ -290,6 +322,8 @@ export function migrate(raw: unknown): AppState {
   else validateDutyFields(versioned);
   if (versioned.schemaVersion === 5) versioned = migrate5To6(versioned);
   else validateCycleFields(versioned);
+  if (versioned.schemaVersion === 6) versioned = migrate6To7(versioned);
+  else validateRulePackFields(versioned);
   return {
     schemaVersion: SCHEMA_VERSION,
     departments: (versioned.departments as unknown[]).map(migrateDepartmentRecord),

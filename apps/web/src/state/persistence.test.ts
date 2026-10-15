@@ -1,5 +1,6 @@
 import { get, set } from 'idb-keyval';
 import { describe, expect, it } from 'vitest';
+import { applyRulePackSettings, rulePack } from '@rota/engine';
 import { newDepartmentRecord } from './factory';
 import { parseBackup } from './backup';
 import { loadDocument, loadState, migrate, readSaveVersion, SaveConflictError, saveState, StateVersionError } from './persistence';
@@ -238,7 +239,7 @@ describe('migrate', () => {
 
 describe('218b schema 5 duty fields', () => {
   it('coordinates schema 5 and validates 4→5 without inserting fields', () => {
-    expect(SCHEMA_VERSION).toBe(6);
+    expect(SCHEMA_VERSION).toBe(7);
     const state = stateWith('Duty');
     const original = JSON.stringify(state.departments.map(r => r.department));
     for (const version of [1,2,3,4,5]) {
@@ -314,5 +315,61 @@ describe('219b schema 6 cycle fields', () => {
     await set('rota:state', state);
     await expect(loadDocument()).rejects.toThrow(/cycle/i);
     expect(await get('rota:state')).toEqual(state);
+  });
+});
+
+describe('222b schema 7 rule-pack provenance', () => {
+  it('coordinates schema 7 and validates 6→7 without inserting fields', () => {
+    const state = stateWith('Packs');
+    const original = JSON.stringify(state.departments.map(r => r.department));
+    for (const version of [1,2,3,4,5,6,7]) {
+      expect(JSON.stringify(migrate({...state, schemaVersion: version}).departments.map(r => r.department))).toBe(original);
+    }
+    for (const record of state.departments) expect('rulePack' in record).toBe(false);
+  });
+  const packRecord = () => {
+    const state = stateWith('Packs');
+    state.departments[0]!.department.rules = applyRulePackSettings(state.departments[0]!.department.rules, rulePack('eng-tcs'));
+    state.departments[0]!.rulePack = { id: 'eng-tcs', version: 1, appliedAt: '2026-05-04', pending: ['eng-weekly-48', 'eng-exception-long-5', 'eng-exception-days-8'] };
+    return state;
+  };
+  it('keeps valid provenance through migration and the department JSON unchanged', () => {
+    const state = packRecord();
+    const original = JSON.stringify(state.departments[0]!.department);
+    for (const version of [6, 7]) {
+      const migrated = migrate({...state, schemaVersion: version});
+      expect(JSON.stringify(migrated.departments[0]!.department)).toBe(original);
+      expect(migrated.departments[0]!.rulePack).toEqual(state.departments[0]!.rulePack);
+    }
+    const overlay = stateWith('Overlay');
+    overlay.departments[0]!.department.rules = applyRulePackSettings(overlay.departments[0]!.department.rules, rulePack('acgme-em'));
+    overlay.departments[0]!.rulePack = { id: 'acgme-em', version: 1, appliedAt: '2026-05-04', modifiedAt: '2026-05-09', pending: ['em-equivalent-rest'] };
+    expect(migrate({...overlay, schemaVersion: 6}).departments[0]!.rulePack).toEqual(overlay.departments[0]!.rulePack);
+  });
+  it('refuses malformed provenance without overwriting the stored document', async () => {
+    const good = { id: 'eng-tcs', version: 1, appliedAt: '2026-05-04', pending: ['eng-weekly-48', 'eng-exception-long-5', 'eng-exception-days-8'] };
+    const bad = [
+      'eng-tcs', [], null, 7,
+      {...good, id: 'no-such-pack'},
+      {...good, version: 2},
+      {...good, version: 1.5},
+      {...good, appliedAt: '2026-02-30'},
+      {...good, appliedAt: 20260504},
+      {...good, modifiedAt: 'yesterday'},
+      {...good, pending: 'eng-weekly-48'},
+      {...good, pending: ['eng-weekly-48', 'acgme-weekly-80']},
+      {...good, pending: ['']},
+    ];
+    for (const version of [6, 7]) for (const rulePackValue of bad) {
+      const state = packRecord();
+      state.schemaVersion = version;
+      state.departments[0]!.rulePack = rulePackValue as never;
+      await set('rota:state', state);
+      await expect(loadDocument()).rejects.toThrow(/rule pack/i);
+      expect(await get('rota:state')).toEqual(state);
+    }
+    await set('rota:state', packRecord());
+    const loaded = await loadState();
+    expect(loaded!.departments[0]!.rulePack).toEqual(good);
   });
 });

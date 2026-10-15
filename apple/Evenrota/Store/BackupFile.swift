@@ -1,7 +1,7 @@
 // Backup files (plan 205), compatible both ways with the web app
 // (apps/web/src/state/backup.ts; brief §3.1):
 //
-//   - a backup is { app: 'rota', schemaVersion: 6, exportedAt, state }, laid
+//   - a backup is { app: 'rota', schemaVersion: 7, exportedAt, state }, laid
 //     out with two-space indentation, byte-identical to the web's
 //     serialiseBackup() for the same state and exportedAt;
 //   - its file name is rota-backup-YYYY-MM-DD-HHmm.json in local time;
