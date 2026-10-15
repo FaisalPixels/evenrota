@@ -91,10 +91,12 @@ for (const timezoneId of ['Asia/Riyadh', 'America/New_York']) {
         await restoreInventedDepartment(page);
         await configureMeasures(page);
 
-        // Generate and publish April through the plan 011 UI.
+        // Generate and publish April through the plan 011 UI. This department
+        // solves in well under a second, so the indicator can be gone before
+        // the wait attaches; the status and counts below are the real gate.
         await page.goto('/rota/2026-04');
         await page.getByTestId('generate').click();
-        await expect(page.getByTestId('generating-indicator')).toBeVisible({ timeout: 15_000 });
+        await expect(page.getByTestId('generating-indicator')).toBeVisible({ timeout: 15_000 }).catch(() => {});
         await expect(page.getByTestId('generating-indicator')).toHaveCount(0, { timeout: 120_000 });
         await expect(page.getByTestId('rota-status')).toContainText(/Best possible|Good, not proven best/, { timeout: 15_000 });
         await expect(page.getByTestId('status-counts')).toContainText('0 empty Slots · 0 Strict breaks', { timeout: 15_000 });
