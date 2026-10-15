@@ -137,3 +137,8 @@ The Slot review carries the same optional weekday/weekend/Holiday count drafts t
 ### 216b compatibility contract
 
 Use the schema-4 shared core migration and preserve optional Slot Call Gap/night caps plus all eight rule settings. Both starting Presets seed existing Slot structures; import never infers or enables shift rules. Preserve imported/published/history Calls when a preset Slot is removed. No native copy of rule enforcement or migration.
+
+
+## Plan 218b contract note (2026-10-13)
+
+Schema 5 carries optional department session-hour defaults and Doctor contractedFraction (FTE). Monthly inputs and import review use the shared engine/setup validation through the core. FTE is in (0,1], absent means 1; session defaults are finite numbers in [0,24], absent means 0. Refuse malformed drafts without a write or id allocation. Sessions contribute no hours on Leave, approved Day-off or Holiday (G1). Do not compute hours or fair shares in Swift; returned fairness hours and targetHours remain display data. Doctor import accepts the optional fte/contractedFraction header through the shared model/apply; a missing column preserves existing bytes. This note does not implement another plan's screens or schema migration.

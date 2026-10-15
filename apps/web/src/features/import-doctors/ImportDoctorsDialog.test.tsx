@@ -78,3 +78,24 @@ describe('ImportDoctorsDialog', () => {
     for (const header of headers) expect(header.getAttribute('scope')).toBe('col');
   });
 });
+
+
+it('218b refuses unsafe FTE until corrected in review and writes Arabic fractional digits', async () => {
+  await useAppStore.getState().load();
+  useAppStore.getState().createDepartment('FTE import', 'generic');
+  renderSetup();
+  fireEvent.click(screen.getByRole('button', {name: 'Import doctors'}));
+  fireEvent.change(screen.getByLabelText('Paste from a spreadsheet'), {target: {value: 'Name\tGrade\tFTE\nسارة أحمد\tJunior Resident\t0'}});
+  fireEvent.click(screen.getByRole('button', {name: 'Continue'}));
+  await screen.findByText('First row is a header');
+  fireEvent.click(screen.getByRole('button', {name: 'Continue'}));
+  const input = screen.getByLabelText('FTE of سارة أحمد');
+  expect(input.getAttribute('aria-invalid')).toBe('true');
+  expect((screen.getByRole('button', {name: 'Import'}) as HTMLButtonElement).disabled).toBe(true);
+  fireEvent.change(input, {target: {value: '٠٫٦'}});
+  expect(input.getAttribute('aria-invalid')).toBeNull();
+  fireEvent.click(screen.getByRole('button', {name: 'Import'}));
+  const state = useAppStore.getState().state;
+  const dept = state.departments.find(r => r.department.id === state.activeDepartmentId)!.department;
+  expect(dept.doctors.at(-1)).toMatchObject({name: 'سارة أحمد', contractedFraction: 0.6});
+});

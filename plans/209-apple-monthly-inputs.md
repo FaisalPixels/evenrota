@@ -153,3 +153,8 @@ What I was unsure about, with the file each doubt comes from.
 ## Binding staffing contract from 215b (2026-10-12)
 
 This text update coordinates with the separate plan-209 builder; no 209 source is implemented by 215b. Inherit the shared `dayOffUnfillable` / `newlyUnfillableSlots` count-aware comparison: each Slot's effective weekday/weekend/Holiday demand versus remaining distinct non-Hard-blocked eligible candidates. Warn if approving increases its lower bound of missing places, including count 2 with one candidate still available. Preserve count-one status policy and §51's injected validator, stale-request refusal and final cap recheck. This is a Slot-local capacity warning, not proof of joint feasibility, and runs no extra solve. Swift renders the returned names/reasons, never recomputes capacity. Add an inputs parity-golden step for count 2 / one remaining candidate; count-one goldens remain frozen.
+
+
+## Plan 218b contract note (2026-10-13)
+
+Schema 5 carries optional department session-hour defaults and Doctor contractedFraction (FTE). Monthly inputs and import review use the shared engine/setup validation through the core. FTE is in (0,1], absent means 1; session defaults are finite numbers in [0,24], absent means 0. Refuse malformed drafts without a write or id allocation. Sessions contribute no hours on Leave, approved Day-off or Holiday (G1). Do not compute hours or fair shares in Swift; returned fairness hours and targetHours remain display data. Doctor import accepts the optional fte/contractedFraction header through the shared model/apply; a missing column preserves existing bytes. This note does not implement another plan's screens or schema migration.

@@ -9,7 +9,7 @@
  * silently overwrite another tab's newer save.
  */
 import { get, update } from 'idb-keyval';
-import { staffingCountProblem, type Department } from '@rota/engine';
+import { contractedFractionProblem, sessionHoursProblem, staffingCountProblem, type Department } from '@rota/engine';
 import { validDated, validHolidays, validLeaves, validPreferences } from '../lib/validDates';
 import { defaultDepartmentRecordFields, presetLeaveEntitlements } from './factory';
 import { SCHEMA_VERSION } from './types';
@@ -217,6 +217,34 @@ function validateShiftFields(raw: Record<string, unknown>): void {
   }
 }
 
+/** Schema 4→5 validates optional duty fields and never repairs or inserts them. */
+function migrate4To5(raw: Record<string, unknown>): Record<string, unknown> {
+  validateDutyFields(raw);
+  return { ...raw, schemaVersion: 5 };
+}
+
+function validateDutyFields(raw: Record<string, unknown>): void {
+  for (const record of raw.departments as unknown[]) {
+    if (!isRecord(record) || !isRecord(record.department)) throw new Error('Missing department.');
+    const dept = record.department;
+    if ('sessionHours' in dept) {
+      if (!isRecord(dept.sessionHours)) throw new Error('Invalid session hours.');
+      for (const key of ['orDay', 'opdAm', 'opdPm', 'academicDay']) {
+        if (!(key in dept.sessionHours)) continue;
+        const problem = sessionHoursProblem(dept.sessionHours[key] as number);
+        if (problem) throw new Error(`Invalid session hours (${key}): ${problem}.`);
+      }
+    }
+    if (!Array.isArray(dept.doctors)) throw new Error('Invalid Doctors.');
+    for (const doctor of dept.doctors) {
+      if (!isRecord(doctor)) throw new Error('Invalid Doctor.');
+      if (!('contractedFraction' in doctor)) continue;
+      const problem = contractedFractionProblem(doctor.contractedFraction as number);
+      if (problem) throw new Error(`Invalid contracted fraction: ${problem}.`);
+    }
+  }
+}
+
 /**
  * Validates that `raw` is at least the outline of an AppState document
  * (an object with a `schemaVersion` and a `departments` array), then fills
@@ -234,6 +262,8 @@ export function migrate(raw: unknown): AppState {
   if ((versioned.schemaVersion as number) < 3) versioned = { ...versioned, schemaVersion: 3 };
   if (versioned.schemaVersion === 3) versioned = migrate3To4(versioned);
   else validateShiftFields(versioned);
+  if (versioned.schemaVersion === 4) versioned = migrate4To5(versioned);
+  else validateDutyFields(versioned);
   return {
     schemaVersion: SCHEMA_VERSION,
     departments: (versioned.departments as unknown[]).map(migrateDepartmentRecord),

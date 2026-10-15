@@ -99,12 +99,13 @@ export interface Ytd {
   total: number;
   weekend: number;
   holiday: number;
+  hours?: number;
 }
 
 /** One month's current counts from that month's row, or null when the doctor has no row that month. */
 export function currentCounts(row: FairnessRow | undefined): Ytd | null {
   if (!row) return null;
-  return { total: row.total, weekend: row.weekend, holiday: row.holiday };
+  return { total: row.total, weekend: row.weekend, holiday: row.holiday, ...(row.hours === undefined ? {} : {hours: row.hours}) };
 }
 
 /**
@@ -125,6 +126,7 @@ export function ytdWithCarryOver(rows: readonly (FairnessRow | undefined)[]): Yt
     total: latest.priorTotal + latest.total,
     weekend: latest.priorWeekend + latest.weekend,
     holiday: latest.priorHoliday + latest.holiday,
+    ...(rows.some(r => r?.hours !== undefined) ? {hours: rows.reduce((sum, r) => sum + (r?.hours ?? 0), 0)} : {}),
   };
 }
 
@@ -140,6 +142,7 @@ export function ytdWithoutCarryOver(months: readonly (Ytd | null)[]): Ytd {
     sum.total += month.total;
     sum.weekend += month.weekend;
     sum.holiday += month.holiday;
+    if (month.hours !== undefined) sum.hours = (sum.hours ?? 0) + month.hours;
   }
   return sum;
 }

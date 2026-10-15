@@ -132,3 +132,12 @@ describe('applyDoctorImport', () => {
     ]);
   });
 });
+
+
+it('218b writes only valid optional FTE and refuses invalid rows before allocating ids', () => {
+  const before = record();
+  const rows = [row({gradeId: 'junior', contractedFraction: 0.6}), row({gradeId: 'junior', contractedFraction: 0}), row({gradeId: 'junior', contractedFraction: 1.1}), row({gradeId: 'junior', fte: 'invalid'})];
+  const result = applyDoctorImport(before, rows, fakeDeps());
+  expect(result.department.doctors).toEqual([{id: 'id-1', name: 'Test', gradeId: 'junior', unitId: undefined, phone: undefined, contractedFraction: 0.6}]);
+  expect(before.department.doctors).toEqual([]);
+});
