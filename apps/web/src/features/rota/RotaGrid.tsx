@@ -4,6 +4,7 @@ import { t } from '../../i18n';
 import { Pin } from 'lucide-react';
 import { Badge } from '../../ui';
 import { doctorColor } from '../../components/doctorColor';
+import { slotDisplayName, slotLegend } from '../../state/selectors';
 import type { DepartmentRecord } from '../../state/types';
 
 export interface SelectedCell {
@@ -71,7 +72,7 @@ export function RotaGrid({ record, month, calls, pinned, validation, selected, o
                 scope="col"
                 className="sticky top-0 z-10 min-w-36 border-b border-line bg-surface px-2 py-2.5 text-start text-[11px] font-semibold tracking-wide text-muted uppercase"
               >
-                {s.name}
+                {slotDisplayName(s, dept.slots)}
               </th>
             ))}
           </tr>
@@ -121,7 +122,7 @@ export function RotaGrid({ record, month, calls, pinned, validation, selected, o
                         key={slot.id}
                         data-testid={`cell-${date}-${slot.id}`}
                         className="border-b border-line/70 bg-[repeating-linear-gradient(135deg,transparent_0_6px,var(--color-surface-2)_6px_7px)] p-1 text-center text-xs text-muted"
-                        aria-label={t('rota.grid.notRunning', { slot: slot.name, date: formatDate(date) })}
+                        aria-label={t('rota.grid.notRunning', { slot: slotDisplayName(slot, dept.slots), date: formatDate(date) })}
                       >
                         –
                       </td>
@@ -135,7 +136,7 @@ export function RotaGrid({ record, month, calls, pinned, validation, selected, o
                   const worst = cellBreaks.length > 0 ? worstStrength(cellBreaks) : null;
                   const isSelected = selected?.date === date && selected.slotId === slot.id;
                   const label = [
-                    ...(holders.length ? holders.map(c => [t('rota.cell.aria.held', { slot: slot.name, date: formatDate(date), doctor: dept.doctors.find(d => d.id === c.doctorId)?.name ?? c.doctorId }), ...(pinned.some(p => p.date === date && p.slotId === slot.id && p.doctorId === c.doctorId) ? [t('rota.cell.pinned')] : []), ...breakLabelParts(cellBreaks.filter(b => b.doctorId === c.doctorId))].join(', ')) : [t('rota.cell.aria.empty', { slot: slot.name, date: formatDate(date) })]),
+                    ...(holders.length ? holders.map(c => [t('rota.cell.aria.held', { slot: slotDisplayName(slot, dept.slots), date: formatDate(date), doctor: dept.doctors.find(d => d.id === c.doctorId)?.name ?? c.doctorId }), ...(pinned.some(p => p.date === date && p.slotId === slot.id && p.doctorId === c.doctorId) ? [t('rota.cell.pinned')] : []), ...breakLabelParts(cellBreaks.filter(b => b.doctorId === c.doctorId))].join(', ')) : [t('rota.cell.aria.empty', { slot: slotDisplayName(slot, dept.slots), date: formatDate(date) })]),
                     ...(required > 1 && missing > 0 ? [t('staffing.partial', { assigned: holders.length, required, missing })] : []),
                     ...breakLabelParts(cellBreaks.filter(b => !b.doctorId)),
                     ...(isSelected ? [t('rota.grid.selected')] : []),
@@ -184,6 +185,11 @@ export function RotaGrid({ record, month, calls, pinned, validation, selected, o
           })}
         </tbody>
       </table>
+      {slotLegend(dept.slots).length > 0 && (
+        <p data-testid="rota-grid-legend" className="border-t border-line px-3 py-2 text-xs text-muted">
+          {slotLegend(dept.slots).join(' · ')}
+        </p>
+      )}
     </div>
   );
 }

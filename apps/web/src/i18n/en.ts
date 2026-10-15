@@ -978,6 +978,9 @@ export const en = {
   'rota.cell.aria.breaks': '{n} {strength} break(s)',
 
   'rota.panel.holder': 'Holder',
+  'rota.panel.callBack': 'Call-back hours',
+  'rota.panel.callBack.hint': 'Actual work during this home call. Rest and hours rules never read it.',
+  'rota.panel.callBack.error': 'Enter a number from 0 to {max}, or leave it empty to clear.',
   'rota.panel.noSlot': 'This Slot is not part of the department any more.',
   'rota.panel.close': 'Close',
   'rota.panel.whatWouldItTakeTitle': 'Fill this cell',

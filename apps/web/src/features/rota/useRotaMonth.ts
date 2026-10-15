@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Call, GenerateResult, ISODate, MonthKey, MonthInput, ValidationResult } from '@rota/engine';
-import { callsForSlotDate, slotStaffingCount } from '@rota/engine';
-import { editCall, toggleCallPin, applyDraftCalls, callKey, sourceCall, transitionKey, type CellIdentity } from './ops';
+import { callsForSlotDate, slotStaffingCount, weekdayOf } from '@rota/engine';
+import { editCall, toggleCallPin, setCallBackHours, applyDraftCalls, callKey, sourceCall, transitionKey, type CellIdentity } from './ops';
 import { getEngine } from '../../engine/client';
 import { t } from '../../i18n';
 import { cancelGenerate, generationKey, inputFingerprint, isGenerating, noticeText, runGenerate, showMonth, useGenerationJobs } from './generationJobs';
@@ -46,6 +46,8 @@ export interface RotaMonthState {
   /** Sets the cell's Call and pins it; `null` clears the Call and its Pin. */
   assign(date: ISODate, slotId: string, doctorId: string | null, replaceDoctorId?: string, mode?: 'add'): void;
   togglePin(date: ISODate, slotId: string, doctorId?: string): void;
+  /** Records (null clears) actual work during one home Call; invalid values are refused with nothing written (plan 220b). */
+  recordCallBack(date: ISODate, slotId: string, hours: number | null, doctorId?: string): void;
   /** Replaces the whole Draft, keeping only Pins still present (the "Apply this" action). */
   applyCalls(calls: Call[]): void;
   undo(): void;
@@ -306,6 +308,17 @@ export function useRotaMonth(month: MonthKey): RotaMonthState {
     persistMonth(() => next);
   }
 
+  function recordCallBack(date: ISODate, slotId: string, hours: number | null, doctorId?: string): void {
+    assertMutable();
+    const current = useAppStore.getState().state.departments.find(r => r.department.id === recordId)?.months[month] ?? monthRecord;
+    const slot = record.department.slots.find(s => s.id === slotId);
+    const holiday = record.department.holidays.some(h => h.from <= date && date <= h.to);
+    const hoursGroup = holiday ? slot?.hours.holiday : record.department.weekendDays.includes(weekdayOf(date)) ? slot?.hours.weekend : undefined;
+    const next = setCallBackHours(current, { date, slotId, doctorId }, hours, hoursGroup?.hours ?? slot?.hours.weekday.hours);
+    pushUndo();
+    persistMonth(() => next);
+  }
+
   function applyCalls(calls: Call[]): void {
     assertMutable();
     pushUndo();
@@ -440,6 +453,7 @@ export function useRotaMonth(month: MonthKey): RotaMonthState {
     cancel,
     assign,
     togglePin,
+    recordCallBack,
     applyCalls,
     undo,
     canUndo: undoDepth > 0,
