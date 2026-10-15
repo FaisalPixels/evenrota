@@ -218,3 +218,82 @@ describe('217b codesApply: re-import diff and replaceExisting', () => {
     expect(applyCodesImport(base, planOf(file, gradedPeople(file), {n:'consultant'}))).toBe(base);
   });
 });
+
+describe('217b remembered code conventions', () => {
+  it('a confirmed review remembers resolved meanings, new Slots by their created id, and never the blank rule', () => {
+    const file = decidedFile();
+    let id = 0;
+    const applied = applyCodesImport(record(), planOf(file, gradedPeople(file), { n: 'consultant' }), [], {
+      newId: () => `id-${id++}`,
+      now: () => '2026-04-30T12:00:00.000Z',
+    });
+    const nightId = applied.department.slots.find((slot) => slot.code === 'N')!.id;
+    expect(applied.codeConventions).toEqual({ tokens: [
+      { token: 'D', meaning: { kind: 'slot', slotId: 'day' } },
+      { token: 'OFF', meaning: { kind: 'off' } },
+      { token: 'N', meaning: { kind: 'slot', slotId: nightId } },
+      { token: 'SL', meaning: { kind: 'leave', type: 'Sick leave' } },
+    ] });
+    // The per-file blank rule is reviewed afresh and never remembered.
+    expect(JSON.stringify(applied.codeConventions)).not.toContain('blank');
+  });
+
+  it('the latest review wins per token fold and merges what earlier reviews taught', () => {
+    const file = decidedFile();
+    const base = { ...record(), codeConventions: { tokens: [
+      { token: 'D', meaning: { kind: 'slot', slotId: 'day' } },
+      { token: 'E', meaning: { kind: 'leave', type: 'Education' } },
+      { token: 'OLD', meaning: { kind: 'off' } },
+    ] } };
+    const applied = applyCodesImport(base, planOf(file, gradedPeople(file), { n: 'consultant' }), [], { newId: () => 'night-id', now: () => '2026-04-30T12:00:00.000Z' });
+    const tokens = Object.fromEntries(applied.codeConventions!.tokens.map(({ token, meaning }) => [token, meaning]));
+    expect(tokens['E']).toEqual({ kind: 'leave', type: 'Education' });
+    expect(tokens['OLD']).toEqual({ kind: 'off' });
+    // D was re-confirmed; N joined with the id the apply created.
+    expect(tokens['D']).toEqual({ kind: 'slot', slotId: 'day' });
+    expect(tokens['N']).toEqual({ kind: 'slot', slotId: 'night-id' });
+  });
+
+  it('drops remembered meanings whose Slot no longer exists and omits the key when nothing is left', () => {
+    const grid = [
+      ['Name', '2026-04-01', '2026-04-02', '2026-04-03'],
+      ['Dr Test', 'D', '', 'OFF'],
+      ['Dr Other', '', 'SL', 'D'],
+    ];
+    const file = decidedFile(grid);
+    file.conventions.tokens = file.conventions.tokens.filter((entry) => entry.token !== 'N');
+    const base = { ...record(), codeConventions: { tokens: [
+      { token: 'GONE', meaning: { kind: 'slot', slotId: 'deleted-slot' } },
+    ] } };
+    const applied = applyCodesImport(base, planOf(file, gradedPeople(file), {}), [], { newId: () => 'x', now: () => '2026-04-30T12:00:00.000Z' });
+    expect(applied.codeConventions!.tokens.map(({ token }) => token)).toEqual(['D', 'OFF', 'SL']);
+    // A file with no tokens to map teaches nothing: a base whose only memory
+    // is stale ends with no key at all, exactly like a department that never
+    // confirmed one.
+    const blankPeople = [{ key: 'unknown:test', name: 'Test', hint: 'unknown' as const, gradeId: 'consultant', appearances: 1 }];
+    const blank = decidedFile([['Name', '2026-04-01'], ['Dr Test', '']]);
+    blank.conventions.tokens = [];
+    const stale = { ...record(), codeConventions: { tokens: [{ token: 'GONE', meaning: { kind: 'slot', slotId: 'deleted-slot' } }] } };
+    const appliedEmpty = applyCodesImport(stale, planOf(blank, blankPeople, {}), [], { newId: () => 'y', now: () => '2026-04-30T12:00:00.000Z' });
+    expect('codeConventions' in appliedEmpty).toBe(false);
+    const fresh = applyCodesImport(record(), planOf(blank, blankPeople, {}), [], { newId: () => 'z', now: () => '2026-04-30T12:00:00.000Z' });
+    expect('codeConventions' in fresh).toBe(false);
+  });
+
+  it('initCodesFiles prefills remembered meanings and never offers one whose Slot is gone', () => {
+    const grid = aprilGrid();
+    const saved = { tokens: [
+      { token: 'D', meaning: { kind: 'slot', slotId: 'day' } },
+      { token: 'N', meaning: { kind: 'slot', slotId: 'deleted-slot' } },
+      { token: 'SL', meaning: { kind: 'leave', type: 'Sick leave' } },
+    ] };
+    const { files } = initCodesFiles([{ kind: 'workbook', fileName: 'a.xlsx', sheets: [{ sheetName: null, grid }] }], [], slots, saved);
+    const meaningOf = (token: string) => files[0]!.conventions.tokens.find((entry) => entry.token === token)?.meaning;
+    expect(meaningOf('D')).toEqual({ kind: 'slot', slotId: 'day' });
+    expect(meaningOf('SL')).toEqual({ kind: 'leave', type: 'Sick leave' });
+    // The stale mapping teaches nothing: the token returns to unknown for review.
+    expect(meaningOf('N')).toEqual({ kind: 'unknown' });
+    // The blank rule is always reviewed afresh, never prefilled.
+    expect(files[0]!.conventions.blank).toEqual({ kind: 'unknown' });
+  });
+});

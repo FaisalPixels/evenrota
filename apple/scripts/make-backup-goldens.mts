@@ -16,7 +16,10 @@
  *   backup-v7-packs.json         serialiseBackup() of a document whose department
  *                                 applied the England pack (provenance, pending,
  *                                 modified marker, the pack's rule values)
- *   backup-v8.json                a backup from a future schema (outer and inner 8)
+ *   backup-v8-codes.json         serialiseBackup() of a document with Slot codes
+ *                                 (one Arabic) and the code-token meanings a
+ *                                 confirmed codes import remembers
+ *   backup-v9.json                a backup from a future schema (outer and inner 9)
  *   backup-parsed-<name>.json     JSON.stringify(parseBackup(file)): the web's import,
  *                                 for every golden above except v8, and for plan 203's
  *                                 golden-backup.json (a real browser publish backup)
@@ -188,9 +191,9 @@ function v1Backup(): unknown {
   return { app: 'rota', schemaVersion: 1, exportedAt: '2025-12-31T23:59:59.999Z', state };
 }
 
-function v8Backup(): unknown {
-  const state = { ...sampleState(), schemaVersion: 8, newInV4: { anything: true } };
-  return { app: 'rota', schemaVersion: 8, exportedAt: '2027-06-01T12:00:00.000Z', state };
+function v9Backup(): unknown {
+  const state = { ...sampleState(), schemaVersion: 9, newInV4: { anything: true } };
+  return { app: 'rota', schemaVersion: 9, exportedAt: '2027-06-01T12:00:00.000Z', state };
 }
 
 const files = new Map<string, string>();
@@ -202,7 +205,7 @@ const originals = new Map<string, string>([
   ['unknown-fields', pretty({ app: 'rota', schemaVersion: 2, exportedAt: '2026-05-02T07:15:30.500Z', state: unknownFieldsState() })],
 ]);
 for (const [name, text] of originals) files.set(`backup-${name}.json`, text);
-files.set('backup-v8.json', pretty(v8Backup()));
+files.set('backup-v9.json', pretty(v9Backup()));
 const staffing = unknownFieldsState();
 staffing.schemaVersion = SCHEMA_VERSION;
 const team = staffing.departments[0]!;
@@ -251,6 +254,25 @@ packRecord.rulePack = {
 };
 originals.set('v7-packs', atFixedClock(EXPORTED_AT, () => serialiseBackup(packs)));
 files.set('backup-v7-packs.json', originals.get('v7-packs')!);
+
+const codes = unknownFieldsState();
+codes.schemaVersion = SCHEMA_VERSION;
+const codesRecord = codes.departments[0]!;
+// Slot codes, one Arabic (gate b): و is a letter, ۲ an Extended Arabic-Indic digit.
+const coded = codesRecord.department.slots.filter(slot => !slot.nightFloat).slice(0, 2);
+coded[0]!.code = 'D';
+coded[1]!.code = 'و۲';
+// What a confirmed codes import remembers: Slots by id (created ones resolve
+// to their id before anything is written), a Leave type, and off.
+codesRecord.codeConventions = { tokens: [
+  { token: 'D', meaning: { kind: 'slot', slotId: coded[0]!.id } },
+  { token: 'd', meaning: { kind: 'slot', slotId: coded[0]!.id } },
+  { token: 'و۲', meaning: { kind: 'slot', slotId: coded[1]!.id } },
+  { token: 'A', meaning: { kind: 'leave', type: 'annual' } },
+  { token: 'X', meaning: { kind: 'off' } },
+] };
+originals.set('v8-codes', atFixedClock(EXPORTED_AT, () => serialiseBackup(codes)));
+files.set('backup-v8-codes.json', originals.get('v8-codes')!);
 
 // Plan 203's golden: a real publish backup from the browser (already copied by make-reference.mts).
 const goldens = new Map(originals);
