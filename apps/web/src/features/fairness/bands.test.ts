@@ -179,3 +179,30 @@ describe('currentCounts', () => {
     expect(currentCounts(undefined)).toBeNull();
   });
 });
+
+describe('221 measure counts in YTD', () => {
+  const extended = (partial: Partial<FairnessRow> & { doctorId: string }): FairnessRow =>
+    row({
+      night: 2, lateFinish: 1, home: 0, backup: 3, byBurden: { hot: 2 },
+      priorNight: 5, priorLateFinish: 2, priorHome: 1, priorBackup: 4, priorByBurden: { hot: 3 },
+      ...partial,
+    });
+
+  it('currentCounts carries an extended row\'s measures and byBurden, and adds nothing to a legacy row', () => {
+    expect(currentCounts(extended({ doctorId: 'd1', total: 4 }))).toEqual({
+      total: 4, weekend: 0, holiday: 0, night: 2, lateFinish: 1, home: 0, backup: 3, byBurden: { hot: 2 },
+    });
+    expect(currentCounts(row({ doctorId: 'd2', total: 4 }))).toEqual({ total: 4, weekend: 0, holiday: 0 });
+  });
+
+  it('carry-over YTD is the latest row\'s prior* + current per measure and per class', () => {
+    expect(ytdWithCarryOver([extended({ doctorId: 'd1', total: 4 })])).toEqual({
+      total: 4, weekend: 0, holiday: 0, night: 7, lateFinish: 3, home: 1, backup: 7, byBurden: { hot: 5 },
+    });
+  });
+
+  it('carry-over-off YTD sums the months; legacy months contribute no measure counts', () => {
+    const sum = ytdWithoutCarryOver([currentCounts(extended({ doctorId: 'd1' })), currentCounts(row({ doctorId: 'd2', total: 6 }))]);
+    expect(sum).toEqual({ total: 6, weekend: 0, holiday: 0, night: 2, lateFinish: 1, home: 0, backup: 3, byBurden: { hot: 2 } });
+  });
+});

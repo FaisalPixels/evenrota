@@ -274,3 +274,112 @@ describe('218b hours returned by the engine', () => {
     expect(screen.queryByTestId('fairness-hours-j1')).toBeNull();
   });
 });
+
+describe('FairnessPage — 221 measure columns', () => {
+  /** Extended rows: measures counted, classes recorded, exposure per measure, night and hot priced. */
+  function extendedRows(month: MonthKey): FairnessRow[] {
+    if (month === APRIL) {
+      return [
+        row({
+          doctorId: 'c1', gradeId: 'consultant', total: 9, targetTotal: 5.5,
+          night: 6, lateFinish: 3, home: 1, backup: 2, byBurden: { hot: 2, take: 1 },
+          priorNight: 4, priorLateFinish: 1, priorHome: 0, priorBackup: 1, priorByBurden: { hot: 3 },
+          targetNight: 5, eligibleExposure: { night: 20, lateFinish: 26, home: 30, backup: 30, 'burden:hot': 10, 'burden:take': 8 },
+        }),
+        row({
+          doctorId: 'j1', total: 8, targetTotal: 7.5,
+          night: 4, lateFinish: 0, home: 0, backup: 0, byBurden: { hot: 4, take: 2 },
+          priorNight: 2, priorLateFinish: 0, priorHome: 0, priorBackup: 0, priorByBurden: { hot: 1 },
+          targetNight: 2.5, eligibleExposure: { night: 10, lateFinish: 26, home: 30, backup: 30, 'burden:hot': 12, 'burden:take': 8 },
+        }),
+      ];
+    }
+    return [];
+  }
+
+  function measureEngine(): EngineClient {
+    return {
+      generate: vi.fn(),
+      validate: vi.fn(async (input: ValidateInput): Promise<ValidationResult> => ({ breaks: [], empty: [], fairness: extendedRows(input.month), strictCost: 0, softCost: 0 })),
+      whatWouldItTake: vi.fn(),
+      candidates: vi.fn(async () => []),
+      warmup: vi.fn(),
+      cancel: vi.fn(),
+    };
+  }
+
+  async function setupMeasures(carryOver: boolean): Promise<void> {
+    setEngineForTests(measureEngine());
+    await clear();
+    await useAppStore.getState().load();
+    useAppStore.getState().createDepartment('Measure Test Department', 'generic');
+    const id = useAppStore.getState().state.activeDepartmentId!;
+    useAppStore.getState().updateRecord(id, (r) => ({
+      ...r,
+      department: {
+        ...r.department,
+        grades: GRADES,
+        doctors: DOCTORS.slice(0, 2),
+        slots: [
+          ...SLOTS.slice(0, 1),
+          { id: 'hot', name: 'Interventional', gradeIds: ['junior'], hours: { weekday: { start: '08:00', hours: 10 } }, burdenClass: 'hot' },
+          { id: 'take', name: 'Take', gradeIds: ['junior'], hours: { weekday: { start: '08:00', hours: 10 } }, burdenClass: 'take' },
+        ],
+        rules: {
+          ...r.department.rules,
+          fairness: { ...r.department.rules.fairness, carryOver, night: 10, burdenWeights: { hot: 5 } },
+        },
+      },
+      months: { [APRIL]: { month: APRIL, draft: [call('j1', '2026-04-03', 'hot')], pinned: [], revisions: [] } },
+    }));
+  }
+
+  afterEach(() => {
+    setEngineForTests(null);
+  });
+
+  it('shows plain-text measure and burden-class columns with bands only where a weight prices them', async () => {
+    await setupMeasures(false);
+    renderFairness();
+    const night = await screen.findByTestId('fairness-night-j1');
+    expect(night.textContent).toContain('4 (2–3)');
+    expect(night.dataset.status).toBe('above');
+    // An unpriced measure still counts, with no band.
+    expect(screen.getByTestId('fairness-latefinish-j1').textContent).not.toContain('(');
+    expect(screen.getByTestId('fairness-home-j1').textContent).not.toContain('(');
+    expect(screen.getByTestId('fairness-backup-j1').textContent).not.toContain('(');
+    // The priced burden class bands; the unpriced one is a plain count.
+    expect(screen.getByTestId('fairness-burden-j1-hot').textContent).toContain('4 (2–3)');
+    expect(screen.getByTestId('fairness-burden-j1-take').textContent).not.toContain('(');
+    // Class headers are the class names as typed.
+    expect(screen.getByRole('columnheader', { name: 'hot' })).toBeTruthy();
+    expect(screen.getByRole('columnheader', { name: 'take' })).toBeTruthy();
+    // Per-measure eligible exposure rides beside each measure count as a plain second number.
+    expect(screen.getByTestId('fairness-exposure-night-j1').textContent).toBe('10');
+    expect(screen.getByTestId('fairness-exposure-burden-hot-j1').textContent).toBe('12');
+  });
+
+  it('adds YTD measure columns when carry-over is on, from the latest row\u2019s prior* + current', async () => {
+    await setupMeasures(true);
+    renderFairness();
+    expect((await screen.findByTestId('fairness-ytd-night-j1')).textContent).toBe('6');
+    expect(screen.getByTestId('fairness-ytd-burden-j1-hot').textContent).toBe('5');
+  });
+
+  it('shows no measure columns at all for legacy rows: the table stays byte-for-byte today\u2019s shape', async () => {
+    setEngineForTests(fakeEngine());
+    await clear();
+    await useAppStore.getState().load();
+    useAppStore.getState().createDepartment('Legacy Fairness Department', 'generic');
+    const id = useAppStore.getState().state.activeDepartmentId!;
+    useAppStore.getState().updateRecord(id, (r) => ({
+      ...r,
+      department: { ...r.department, grades: GRADES, doctors: DOCTORS.slice(0, 2), slots: SLOTS },
+      months: { [APRIL]: { month: APRIL, draft: [call('j1', '2026-04-03', 'ward')], pinned: [], revisions: [] } },
+    }));
+    renderFairness();
+    await screen.findByTestId('fairness-calls-j1');
+    expect(screen.queryByTestId('fairness-night-j1')).toBeNull();
+    expect(screen.queryByRole('columnheader', { name: 'Nights' })).toBeNull();
+  });
+});
