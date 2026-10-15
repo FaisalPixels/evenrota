@@ -44,7 +44,7 @@ describe('staffing product consumers', () => {
   it('preserves peers/Pins through replace, remove, Undo and whole-Draft replacement', async () => {
     const { record, slot, calls } = fixture();
     setEngineForTests(engine());
-    useAppStore.getState().replaceState({ schemaVersion: SCHEMA_VERSION, departments: [record], activeDepartmentId: record.department.id, lastBackupAt: null });
+    useAppStore.getState().replaceState({ schemaVersion: SCHEMA_VERSION, departments: [record], hospitals: [], activeDepartmentId: record.department.id, lastBackupAt: null });
     let current: RotaMonthState;
     function Harness() { current = useRotaMonth('2026-04'); return null; }
     render(<Harness />);
@@ -69,7 +69,7 @@ describe('staffing product consumers', () => {
     const official = [...calls, ...later];
     record.months['2026-04'] = { ...emptyMonth('2026-04'), draft: official, pinned: official, revisions: [{ number: 0, publishedAt: '2026-03-30T12:00:00Z', calls: official, changes: [] }] };
     setEngineForTests(engine());
-    useAppStore.getState().replaceState({ schemaVersion: SCHEMA_VERSION, departments: [record], activeDepartmentId: record.department.id, lastBackupAt: null });
+    useAppStore.getState().replaceState({ schemaVersion: SCHEMA_VERSION, departments: [record], hospitals: [], activeDepartmentId: record.department.id, lastBackupAt: null });
     let current: RotaMonthState;
     function Harness() { current = useRotaMonth('2026-04'); return null; }
     render(<Harness />);

@@ -93,7 +93,7 @@ export async function runPublishTzScenarios(): Promise<void> {
   const badge = screen.getByTestId('published-badge');
   expect(badge.textContent).toBe(`Published · ${publishedDateLabel('2026-04-01T00:00:00Z')}`);
   setEngineForTests(null);
-  useAppStore.getState().replaceState({ schemaVersion: 1, departments: [], activeDepartmentId: null, lastBackupAt: null });
+  useAppStore.getState().replaceState({ schemaVersion: 1, departments: [], hospitals: [], activeDepartmentId: null, lastBackupAt: null });
 }
 
 function fake_empty_rota(): RotaMonthState {

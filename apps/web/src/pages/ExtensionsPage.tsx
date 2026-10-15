@@ -1,10 +1,8 @@
 /**
  * The hospital phone directory screen (plan 230a, X1): a searchable,
- * bilingual list of service contacts with add/edit/retire dialogs.
- *
- * Phase-1 note: all state lives in the in-memory `useDirectoryStore` — the
- * screen is fully usable end to end in the browser, but nothing is written
- * to IndexedDB or backups until the phase-2 schema step lands.
+ * bilingual list of service contacts with add/edit/retire dialogs. The
+ * directory lives in `AppState.hospitals` (schema 9), so every change
+ * autosaves with the rest of the document and rides every backup.
  */
 import { useMemo, useState } from 'react';
 import { t } from '../i18n';
@@ -17,10 +15,13 @@ import { Select } from '../ui/Select';
 import { Table } from '../ui/Table';
 import { CONTACT_TYPES } from '../features/directory/types';
 import type { ContactType, DirectoryEntry, EntryStatus, HospitalRecord } from '../features/directory/types';
-import { isReviewOverdue, normaliseEntryNumber } from '../features/directory/ops';
-import type { EntryDraft } from '../features/directory/ops';
-import { activeHospital, useDirectoryStore } from '../features/directory/directoryStore';
+import { addEntry, createHospital, deleteEntry, isReviewOverdue, markChecked, normaliseEntryNumber, renameHospital, reopenEntry, retireEntry, updateEntry } from '../features/directory/ops';
+import type { DirectoryOpDeps, EntryDraft, EntryPatch } from '../features/directory/ops';
 import { displayName, searchEntries } from '../features/directory/search';
+import { useAppStore } from '../state/store';
+
+/** The directory's injectable ids/today, like the setup ops' OpDeps. */
+const deps: DirectoryOpDeps = { newId: () => crypto.randomUUID(), today: () => localDate() };
 
 function typeLabel(type: ContactType): string {
   return t(`dir.type.${type}`);
@@ -90,18 +91,18 @@ function formFromEntry(entry: DirectoryEntry | null, contactType: ContactType): 
 }
 
 function EntryDialog({
-  hospital,
   entry,
   presetType,
+  onAdd,
+  onUpdate,
   onClose,
 }: {
-  hospital: HospitalRecord;
   entry: DirectoryEntry | null;
   presetType: ContactType;
+  onAdd: (draft: EntryDraft) => void;
+  onUpdate: (entryId: string, patch: EntryPatch) => void;
   onClose: () => void;
 }) {
-  const updateEntry = useDirectoryStore((s) => s.updateEntry);
-  const addEntryToStore = useDirectoryStore((s) => s.addEntry);
   const [form, setForm] = useState<EntryFormState>(() => formFromEntry(entry, presetType));
   const [error, setError] = useState<string | null>(null);
   const set = (patch: Partial<EntryFormState>) => {
@@ -127,13 +128,13 @@ function EntryDialog({
         provenance: entry?.provenance ?? 'manual',
       };
       if (entry) {
-        updateEntry(hospital.id, entry.id, {
+        onUpdate(entry.id, {
           ...draft,
           status: form.status,
           ...(form.reviewDue !== '' ? { reviewDue: form.reviewDue } : {}),
         });
       } else {
-        addEntryToStore(hospital.id, draft);
+        onAdd(draft);
       }
       onClose();
     } catch (err) {
@@ -189,9 +190,7 @@ function EntryDialog({
   );
 }
 
-function HospitalDialog({ hospital, continueToEntry, onClose }: { hospital: HospitalRecord | null; continueToEntry: boolean; onClose: (saved: boolean) => void }) {
-  const addHospital = useDirectoryStore((s) => s.addHospital);
-  const rename = useDirectoryStore((s) => s.renameHospital);
+function HospitalDialog({ hospital, continueToEntry, onSave, onClose }: { hospital: HospitalRecord | null; continueToEntry: boolean; onSave: (name: string, nameAr?: string) => void; onClose: (saved: boolean) => void }) {
   const [name, setName] = useState(hospital?.name ?? '');
   const [nameAr, setNameAr] = useState(hospital?.nameAr ?? '');
   const [error, setError] = useState(false);
@@ -201,8 +200,7 @@ function HospitalDialog({ hospital, continueToEntry, onClose }: { hospital: Hosp
       setError(true);
       return;
     }
-    if (hospital) rename(hospital.id, name.trim(), nameAr.trim() === '' ? undefined : nameAr.trim());
-    else addHospital(name.trim(), nameAr.trim() === '' ? undefined : nameAr.trim());
+    onSave(name.trim(), nameAr.trim() === '' ? undefined : nameAr.trim());
     onClose(true);
   };
 
@@ -251,23 +249,45 @@ type DialogState =
   | { kind: 'deleteHospital'; hospital: HospitalRecord };
 
 export function ExtensionsPage() {
-  const hospitals = useDirectoryStore((s) => s.hospitals);
-  const activeHospitalId = useDirectoryStore((s) => s.activeHospitalId);
-  const setActiveHospital = useDirectoryStore((s) => s.setActiveHospital);
-  const removeHospital = useDirectoryStore((s) => s.removeHospital);
-  const removeEntry = useDirectoryStore((s) => s.removeEntry);
-  const retire = useDirectoryStore((s) => s.retireEntry);
-  const reopen = useDirectoryStore((s) => s.reopenEntry);
-  const check = useDirectoryStore((s) => s.markChecked);
+  const hospitals = useAppStore((s) => s.state.hospitals);
+  const addHospitalToStore = useAppStore((s) => s.addHospital);
+  const updateHospital = useAppStore((s) => s.updateHospital);
+  const removeHospital = useAppStore((s) => s.deleteHospital);
+  // The selected hospital is a view choice, not document data: it defaults
+  // to the first hospital and survives reloads only while it still exists.
+  const [selectedHospitalId, setSelectedHospitalId] = useState<string | null>(null);
   const [query, setQuery] = useState('');
   const [showRetired, setShowRetired] = useState(false);
   const [dialog, setDialog] = useState<DialogState>({ kind: 'none' });
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const today = localDate();
 
-  const hospital = activeHospital(hospitals, activeHospitalId);
+  const hospital = hospitals.find((h) => h.id === selectedHospitalId) ?? hospitals[0] ?? null;
   const results = useMemo(() => (hospital ? searchEntries(hospital.entries, query, showRetired) : []), [hospital, query, showRetired]);
   const hasConfirmedSwitchboard = hospital?.entries.some((e) => e.contactType === 'switchboard' && e.status === 'confirmed') ?? false;
+
+  const saveHospital = (name: string, nameAr?: string) => {
+    const editing = dialog.kind === 'hospital' ? dialog.hospital : null;
+    if (editing) {
+      updateHospital(editing.id, (h) => renameHospital([h], editing.id, { name, nameAr })[0]!);
+    } else {
+      const created = createHospital(hospitals, { name, nameAr }, deps);
+      const record = created[created.length - 1]!;
+      addHospitalToStore(record);
+      setSelectedHospitalId(record.id);
+    }
+  };
+
+  const addEntryToHospital = (draft: EntryDraft) => {
+    if (!hospital) return;
+    const id = deps.newId();
+    updateHospital(hospital.id, (h) => addEntry(h, draft, { ...deps, newId: () => id }));
+  };
+
+  const updateEntryInHospital = (entryId: string, patch: EntryPatch) => {
+    if (!hospital) return;
+    updateHospital(hospital.id, (h) => updateEntry(h, entryId, patch));
+  };
 
   const copy = async (entry: DirectoryEntry) => {
     try {
@@ -284,7 +304,6 @@ export function ExtensionsPage() {
       <main className="mx-auto flex w-full max-w-3xl flex-col gap-4 px-4 py-6" data-testid="extensions-empty">
         <div className="flex min-w-0 flex-col gap-1">
           <h2 className="text-xl font-semibold text-text">{t('page.extensions.title')}</h2>
-          <p className="text-xs text-muted">{t('dir.sessionNote')}</p>
         </div>
         <EmptyState
           title={t('dir.empty.title')}
@@ -304,6 +323,7 @@ export function ExtensionsPage() {
           <HospitalDialog
             hospital={null}
             continueToEntry={dialog.continueToEntry}
+            onSave={saveHospital}
             onClose={(saved) => setDialog(saved && dialog.continueToEntry ? { kind: 'entry', entry: null, presetType: 'extension' } : { kind: 'none' })}
           />
         )}
@@ -316,13 +336,12 @@ export function ExtensionsPage() {
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="flex min-w-0 flex-col gap-1">
           <h2 className="text-xl font-semibold text-text">{t('page.extensions.title')}</h2>
-          <p className="text-xs text-muted">{t('dir.sessionNote')}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <Select
             label={t('dir.hospital.switcher')}
             value={hospital.id}
-            onChange={(e) => setActiveHospital(e.target.value)}
+            onChange={(e) => setSelectedHospitalId(e.target.value)}
             options={hospitals.map((h) => ({ value: h.id, label: h.name }))}
           />
           <Button variant="secondary" size="sm" onClick={() => setDialog({ kind: 'hospital', hospital: null, continueToEntry: false })}>
@@ -405,16 +424,16 @@ export function ExtensionsPage() {
                       {t('dir.entry.edit')}
                     </Button>
                     {entry.status !== 'retired' && (
-                      <Button variant="secondary" size="sm" onClick={() => check(hospital.id, entry.id)}>
+                      <Button variant="secondary" size="sm" onClick={() => updateHospital(hospital.id, (h) => markChecked(h, entry.id, deps))}>
                         {t('dir.entry.markChecked')}
                       </Button>
                     )}
                     {entry.status === 'retired' ? (
-                      <Button variant="secondary" size="sm" onClick={() => reopen(hospital.id, entry.id)}>
+                      <Button variant="secondary" size="sm" onClick={() => updateHospital(hospital.id, (h) => reopenEntry(h, entry.id))}>
                         {t('dir.entry.reopen')}
                       </Button>
                     ) : (
-                      <Button variant="secondary" size="sm" onClick={() => retire(hospital.id, entry.id)}>
+                      <Button variant="secondary" size="sm" onClick={() => updateHospital(hospital.id, (h) => retireEntry(h, entry.id))}>
                         {t('dir.entry.retire')}
                       </Button>
                     )}
@@ -433,18 +452,25 @@ export function ExtensionsPage() {
         <HospitalDialog
           hospital={dialog.hospital}
           continueToEntry={dialog.continueToEntry}
+          onSave={saveHospital}
           onClose={(saved) => setDialog(saved && dialog.continueToEntry ? { kind: 'entry', entry: null, presetType: 'extension' } : { kind: 'none' })}
         />
       )}
       {dialog.kind === 'entry' && (
-        <EntryDialog hospital={hospital} entry={dialog.entry} presetType={dialog.presetType} onClose={() => setDialog({ kind: 'none' })} />
+        <EntryDialog
+          entry={dialog.entry}
+          presetType={dialog.presetType}
+          onAdd={addEntryToHospital}
+          onUpdate={updateEntryInHospital}
+          onClose={() => setDialog({ kind: 'none' })}
+        />
       )}
       {dialog.kind === 'deleteEntry' && (
         <ConfirmDialog
           title={t('dir.entry.deleteTitle')}
           body={t('dir.entry.deleteBody', { service: dialog.entry.service, number: dialog.entry.number })}
           confirm={t('dir.entry.deleteConfirm')}
-          onConfirm={() => removeEntry(hospital.id, dialog.entry.id)}
+          onConfirm={() => updateHospital(hospital.id, (h) => deleteEntry(h, dialog.entry.id))}
           onClose={() => setDialog({ kind: 'none' })}
         />
       )}

@@ -12,9 +12,10 @@ import { get, update } from 'idb-keyval';
 import { contractedFractionProblem, isISODate, rulePack, sessionHoursProblem, staffingCountProblem, type Department, type RulePack } from '@rota/engine';
 import { cycleProblem } from '../../../../packages/engine/src/cycles';
 import { validDated, validHolidays, validLeaves, validPreferences } from '../lib/validDates';
+import { validateHospitalRecord } from '../features/directory/ops';
 import { defaultDepartmentRecordFields, presetLeaveEntitlements } from './factory';
 import { SCHEMA_VERSION } from './types';
-import type { AppState, DepartmentRecord, ExportLayout, LeaveEntitlement, MonthRecord } from './types';
+import type { AppState, DepartmentRecord, ExportLayout, HospitalRecord, LeaveEntitlement, MonthRecord } from './types';
 
 const STORAGE_KEY = 'rota:state';
 
@@ -264,6 +265,30 @@ function migrate7To8(raw: Record<string, unknown>): Record<string, unknown> {
   return { ...raw, schemaVersion: 8 };
 }
 
+/**
+ * Schema 8→9 (plan 230a) validates the hospital directory: absent
+ * `hospitals` stays absent here and loads as `[]` in the rebuild; a present
+ * one must be an array of strict hospital records. Malformed directories
+ * refuse the load with nothing written — a dropped number is data loss.
+ */
+function migrate8To9(raw: Record<string, unknown>): Record<string, unknown> {
+  validateDirectoryFields(raw);
+  return { ...raw, schemaVersion: 9 };
+}
+
+function validateDirectoryFields(raw: Record<string, unknown>): void {
+  if ('hospitals' in raw) {
+    if (!Array.isArray(raw.hospitals)) throw new Error('Invalid hospitals.');
+    for (const hospital of raw.hospitals) validateHospitalRecord(hospital);
+  }
+  for (const record of raw.departments as unknown[]) {
+    if (!isRecord(record) || !isRecord(record.department)) throw new Error('Missing department.');
+    if (record.hospitalId !== undefined && (typeof record.hospitalId !== 'string' || record.hospitalId === '')) {
+      throw new Error('Invalid department hospital link.');
+    }
+  }
+}
+
 function validateRulePackFields(raw: Record<string, unknown>): void {
   for (const record of raw.departments as unknown[]) {
     if (!isRecord(record) || !isRecord(record.department)) throw new Error('Missing department.');
@@ -373,9 +398,12 @@ export function migrate(raw: unknown): AppState {
   else validateRulePackFields(versioned);
   if (versioned.schemaVersion === 7) versioned = migrate7To8(versioned);
   else validateCodeFields(versioned);
+  if (versioned.schemaVersion === 8) versioned = migrate8To9(versioned);
+  else validateDirectoryFields(versioned);
   return {
     schemaVersion: SCHEMA_VERSION,
     departments: (versioned.departments as unknown[]).map(migrateDepartmentRecord),
+    hospitals: Array.isArray(versioned.hospitals) ? (versioned.hospitals as HospitalRecord[]) : [],
     activeDepartmentId: typeof raw.activeDepartmentId === 'string' ? raw.activeDepartmentId : null,
     lastBackupAt: typeof raw.lastBackupAt === 'string' ? raw.lastBackupAt : null,
   };

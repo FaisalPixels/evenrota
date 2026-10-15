@@ -22,15 +22,15 @@ describe('downloadBackup guard', () => {
 
   afterEach(() => {
     clicks = [];
-    useAppStore.setState({ status: 'ready', state: { schemaVersion: SCHEMA_VERSION, departments: [], activeDepartmentId: null, lastBackupAt: null } });
+    useAppStore.setState({ status: 'ready', state: { schemaVersion: SCHEMA_VERSION, departments: [], hospitals: [], activeDepartmentId: null, lastBackupAt: null } });
   });
 
   function readyState(departments: AppState['departments'] = []): void {
-    useAppStore.setState({ status: 'ready', state: { schemaVersion: SCHEMA_VERSION, departments, activeDepartmentId: departments[0]?.department.id ?? null, lastBackupAt: null } });
+    useAppStore.setState({ status: 'ready', state: { schemaVersion: SCHEMA_VERSION, departments, hospitals: [], activeDepartmentId: departments[0]?.department.id ?? null, lastBackupAt: null } });
   }
 
   it('refuses to download a publish backup while the store has not hydrated', () => {
-    useAppStore.setState({ status: 'loading', state: { schemaVersion: SCHEMA_VERSION, departments: [], activeDepartmentId: null, lastBackupAt: null } });
+    useAppStore.setState({ status: 'loading', state: { schemaVersion: SCHEMA_VERSION, departments: [], hospitals: [], activeDepartmentId: null, lastBackupAt: null } });
     expect(downloadBackup('publish')).toBe(false);
     expect(clicks).toHaveLength(0);
     expect(useAppStore.getState().state.lastBackupAt).toBeNull();

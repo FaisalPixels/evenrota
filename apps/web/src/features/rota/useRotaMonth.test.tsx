@@ -82,7 +82,7 @@ describe('useRotaMonth', () => {
 
   afterEach(() => {
     setEngineForTests(null);
-    useAppStore.getState().replaceState({ schemaVersion: 1, departments: [], activeDepartmentId: null, lastBackupAt: null });
+    useAppStore.getState().replaceState({ schemaVersion: 1, departments: [], hospitals: [], activeDepartmentId: null, lastBackupAt: null });
     useGenerationJobs.setState({ months: {}, viewers: {} });
   });
 

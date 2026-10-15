@@ -1,7 +1,7 @@
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { ExtensionsPage } from './ExtensionsPage';
-import { useDirectoryStore } from '../features/directory/directoryStore';
+import { useAppStore } from '../state/store';
 
 // jsdom has the <dialog> element but no showModal(), which Dialog needs.
 beforeAll(() => {
@@ -35,7 +35,7 @@ function addEntry(service: string, number: string, type = 'extension') {
 }
 
 beforeEach(() => {
-  useDirectoryStore.getState().reset();
+  useAppStore.setState((s) => ({ state: { ...s.state, hospitals: [] } }));
 });
 
 describe('ExtensionsPage empty state', () => {
@@ -47,11 +47,13 @@ describe('ExtensionsPage empty state', () => {
     expect(screen.getByRole('button', { name: 'Add entry by hand' }));
   });
 
-  it('adding a hospital leaves an honest empty directory with a session note', () => {
+  it('adding a hospital leaves an honest empty directory, persisted in app state', () => {
     renderPage();
     addHospital();
     expect(screen.getByText('No entries yet. Add the first one by hand.'));
-    expect(screen.getByText(/not included in backups yet/));
+    const hospitals = useAppStore.getState().state.hospitals;
+    expect(hospitals).toHaveLength(1);
+    expect(hospitals[0]!.name).toBe('Ward A Hospital');
   });
 
   it('"Add entry by hand" with no hospital asks for the hospital first, then the entry', () => {

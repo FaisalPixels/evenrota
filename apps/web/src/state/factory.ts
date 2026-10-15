@@ -100,5 +100,5 @@ export function emptyMonth(month: MonthKey): MonthRecord {
 
 /** The state before anything has been loaded from, or saved to, IndexedDB. */
 export function emptyState(): AppState {
-  return { schemaVersion: SCHEMA_VERSION, departments: [], activeDepartmentId: null, lastBackupAt: null };
+  return { schemaVersion: SCHEMA_VERSION, departments: [], hospitals: [], activeDepartmentId: null, lastBackupAt: null };
 }

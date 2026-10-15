@@ -1177,7 +1177,6 @@ export const en = {
   'settings.export.phones': 'Include phone numbers in the page file',
   'settings.export.phonesWarning': 'The page file can be forwarded anywhere: anyone who has it sees every phone number in it. The PDF and the Excel file never contain phone numbers.',
 
-  'dir.sessionNote': 'Entries stay on this device for now and are not included in backups yet.',
   'dir.empty.title': 'No hospital directory yet',
   'dir.empty.body': 'Keep one private list of hospital extensions, direct lines, the switchboard and pagers. Personal mobiles never belong here.',
   'dir.empty.addHospital': 'Add hospital',

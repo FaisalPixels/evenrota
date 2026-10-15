@@ -93,13 +93,13 @@ test('a backup from a newer version is refused and the stored data is unchanged'
   await seedSample(page);
   await page.goto('/settings');
   const state = {
-    schemaVersion: 9,
+    schemaVersion: 10,
     departments: [{ department: { id: 'a7e0c2d4-0000-4000-8000-000000000205', name: 'قسم التجربة ٢٠٢٦ ۲۰۲۶' }, presetId: 'saudi-scfhs' }],
     activeDepartmentId: 'a7e0c2d4-0000-4000-8000-000000000205',
     lastBackupAt: null,
     newInV4: { anything: true },
   };
-  const json = JSON.stringify({ app: 'rota', schemaVersion: 9, exportedAt: '2027-06-01T12:00:00.000Z', state });
+  const json = JSON.stringify({ app: 'rota', schemaVersion: 10, exportedAt: '2027-06-01T12:00:00.000Z', state });
   await page.getByLabel('Backup file').setInputFiles({ name: 'rota-backup-2027-06-01-1200.json', mimeType: 'application/json', buffer: Buffer.from(json) });
 
   await expect(

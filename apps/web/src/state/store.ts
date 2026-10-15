@@ -3,6 +3,7 @@
 import type { PresetId } from '@rota/engine';
 import { create } from 'zustand';
 import { t } from '../i18n';
+import type { HospitalRecord } from '../features/directory/types';
 import { emptyState, newDepartmentRecord } from './factory';
 import { loadDocument, readSaveVersion, requestPersistentStorage, SaveConflictError, saveState, StateVersionError } from './persistence';
 import { SCHEMA_VERSION } from './types';
@@ -33,6 +34,15 @@ interface Store {
   deleteDepartment(id: string): void;
   /** Functional update of one department record; the only way features change data. */
   updateRecord(id: string, update: (r: DepartmentRecord) => DepartmentRecord): void;
+  /** Adds a ready-made hospital record (plan 230) and returns its id. */
+  addHospital(record: HospitalRecord): string;
+  /** Functional update of one hospital's directory; the directory's updateRecord. */
+  updateHospital(id: string, update: (h: HospitalRecord) => HospitalRecord): void;
+  /**
+   * Deletes the hospital's directory and unlinks every department that used
+   * it — a department is never deleted with its hospital.
+   */
+  deleteHospital(id: string): void;
   /** Replaces the whole document, e.g. after a backup import. */
   replaceState(next: AppState): void;
   markBackup(at: string): void;
@@ -218,6 +228,41 @@ export const useAppStore = create<Store>((set) => ({
       state: {
         ...s.state,
         departments: s.state.departments.map((r) => (r.department.id === id ? update(r) : r)),
+      },
+    }));
+  },
+
+  addHospital(record) {
+    set((s) => ({
+      state: {
+        ...s.state,
+        hospitals: [...s.state.hospitals, record],
+      },
+    }));
+    return record.id;
+  },
+
+  updateHospital(id, update) {
+    set((s) => ({
+      state: {
+        ...s.state,
+        hospitals: s.state.hospitals.map((h) => (h.id === id ? update(h) : h)),
+      },
+    }));
+  },
+
+  deleteHospital(id) {
+    set((s) => ({
+      state: {
+        ...s.state,
+        hospitals: s.state.hospitals.filter((h) => h.id !== id),
+        // Unlink, never delete: the key is removed so the saved document
+        // stays exactly what a department without a hospital looks like.
+        departments: s.state.departments.map((r) => {
+          if (r.hospitalId !== id) return r;
+          const { hospitalId: _unlinked, ...rest } = r;
+          return rest;
+        }),
       },
     }));
   },
