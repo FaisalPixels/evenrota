@@ -6,6 +6,7 @@ import { createHighsSolver, generate, RULES } from '@rota/engine';
 import backupV1 from '../../../../../apple/EvenrotaTests/Fixtures/backup-v1.json?raw';
 import backupV2 from '../../../../../apple/EvenrotaTests/Fixtures/backup-v2-sample.json?raw';
 import { parseBackup } from '../../state/backup';
+import { en } from '../../i18n/en';
 import { routes } from '../../routes';
 import { useAppStore } from '../../state/store';
 
@@ -249,5 +250,58 @@ describe('220a home-factor inputs', () => {
     fireEvent.change(field, { target: { value: '0.25' } });
     fireEvent.change(field, { target: { value: '' } });
     expect(JSON.stringify(activeRules()[id])).not.toContain('homeFactor');
+  });
+});
+
+describe('RulesStep rule packs (222b)', () => {
+  /** The Preview button on the England TCS card (PACKS order: EU, England, ACGME general, EM overlay). */
+  function englandPreview() {
+    return screen.getAllByRole('button', { name: 'Preview' })[1];
+  }
+
+  it('lists the four packs with sources and shows no provenance on a fresh department', () => {
+    renderSetup();
+    expect(screen.getByText('Rule packs')).not.toBeNull();
+    for (const name of ['EU Working Time Directive', 'England TCS', 'ACGME Common Program Requirements', 'ACGME Emergency Medicine']) {
+      expect(screen.getByText(name)).not.toBeNull();
+    }
+    expect(screen.queryByText(/Not legal advice or certification/)).toBeNull();
+    expect(activeDepartment().rulePack).toBeUndefined();
+  });
+
+  it('preview shows the diff and cancelling writes nothing', () => {
+    renderSetup();
+    const before = JSON.stringify(activeDepartment());
+    fireEvent.click(englandPreview());
+    expect(screen.getByText('72 h in any rolling 168 h')).not.toBeNull();
+    expect(screen.getByText('Not applied by the pack')).not.toBeNull();
+    expect(screen.getByText(/Not legal advice or certification/)).not.toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(JSON.stringify(activeDepartment())).toBe(before);
+    expect(activeDepartment().rulePack).toBeUndefined();
+  });
+
+  it('apply writes settings and provenance, and a later edit marks the pack modified', () => {
+    renderSetup();
+    fireEvent.click(englandPreview());
+    fireEvent.click(screen.getByRole('button', { name: 'Apply pack' }));
+    expect(activeRules().rollingHours.max).toBe(72);
+    expect(activeDepartment().rulePack).toMatchObject({ id: 'eng-tcs', version: 1 });
+    // The pending provisions render as not-applied entries.
+    expect(screen.getAllByText(/Not applied — confirm with your contract/).length).toBeGreaterThan(0);
+    expect(screen.queryByText('Modified after the pack was applied.')).toBeNull();
+    fireEvent.change(screen.getByLabelText('Minimum rest (hours)'), { target: { value: '12' } });
+    expect(activeRules().minRest.hours).toBe(12);
+    expect(screen.getByText('Modified after the pack was applied.')).not.toBeNull();
+  });
+
+  it('no pack string claims compliance (the disclaimer negation is allow-listed)', () => {
+    const packEntries = Object.entries(en).filter(([key]) => key.startsWith('setup.rules.pack.'));
+    expect(packEntries.length).toBeGreaterThan(0);
+    for (const [key, value] of packEntries) {
+      expect(value, key).not.toMatch(/compli/i);
+      if (key === 'setup.rules.pack.disclaimer') continue;
+      expect(value, key).not.toMatch(/certif/i);
+    }
   });
 });

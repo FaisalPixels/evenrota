@@ -1,0 +1,3189 @@
+{
+ "results": [
+  {
+   "name": "june-geometry",
+   "rotas": "[{\"month\":\"2026-06\",\"slotColumns\":[{\"col\":2,\"header\":\"Consultant\",\"gradeHint\":\"consultant\",\"empty\":false},{\"col\":3,\"header\":\"Assitant Consultant\",\"gradeHint\":\"assistant\",\"empty\":false},{\"col\":4,\"header\":\"Senior\",\"gradeHint\":\"senior\",\"empty\":false},{\"col\":5,\"header\":\"Jonior ward\",\"gradeHint\":\"junior\",\"empty\":false},{\"col\":6,\"header\":\"Jonior ER\",\"gradeHint\":\"junior\",\"empty\":false},{\"col\":7,\"header\":\"PHC\",\"gradeHint\":\"unknown\",\"empty\":true},{\"col\":8,\"header\":\"PHC Resident\",\"gradeHint\":\"unknown\",\"empty\":true}],\"rows\":[{\"date\":\"2026-06-01\",\"names\":[\"Bilal\",\"Huda\",\"Nadera\",\"Waleed\",\"Fahed\",null,null]},{\"date\":\"2026-06-02\",\"names\":[\"Caron\",\"Iqbal\",\"Qusai\",\"Yasir\",\"Haifa\",null,null]},{\"date\":\"2026-06-03\",\"names\":[\"Dalia\",\"Jaleela\",\"Pedar\",\"Zahra\",\"Musab\",null,null]},{\"date\":\"2026-06-04\",\"names\":[\"Ehsan\",\"Kamla\",\"Rakan\",\"Basel\",\"Nabil\",null,null]},{\"date\":\"2026-06-05\",\"names\":[\"Fajer\",\"Luwai\",\"Saham\",\"Dania\",\"Riyad\",null,null]},{\"date\":\"2026-06-06\",\"names\":[\"Adnan\",\"Ghalib\",\"Marwan\",\"Tariq\",\"Amani\",null,null]},{\"date\":\"2026-06-07\",\"names\":[\"Bilal\",\"Huda\",\"Nadera\",\"Waleed\",\"Fahed\",null,null]},{\"date\":\"2026-06-08\",\"names\":[\"Caron\",\"Iqbal\",\"Qusai\",\"Yasir\",\"Haifa\",null,null]},{\"date\":\"2026-06-09\",\"names\":[\"Dalia\",\"Jaleela\",\"Pedar\",\"Zahra\",\"Musab\",null,null]},{\"date\":\"2026-06-10\",\"names\":[\"Ehsan\",\"Kamla\",\"Rakan\",\"Basel\",\"Nabil\",null,null]},{\"date\":\"2026-06-11\",\"names\":[\"Fajer\",\"Luwai\",\"Saham\",\"Dania\",\"Riyad\",null,null]},{\"date\":\"2026-06-12\",\"names\":[\"Adnan\",\"Ghalib\",\"Marwan\",\"Tariq\",\"Amani\",null,null]},{\"date\":\"2026-06-13\",\"names\":[\"Bilal\",\"Huda\",\"Nadera\",\"Waleed\",\"Fahed\",null,null]},{\"date\":\"2026-06-14\",\"names\":[\"Caron\",\"Iqbal\",\"Qusai\",\"Yasir\",\"Haifa\",null,null]},{\"date\":\"2026-06-15\",\"names\":[\"Dalia\",\"Jaleela\",\"Pedar\",\"Zahra\",\"Musab\",null,null]},{\"date\":\"2026-06-16\",\"names\":[\"Ehsan\",\"Kamla\",\"Rakan\",\"Basel\",\"Nabil\",null,null]},{\"date\":\"2026-06-17\",\"names\":[\"Fajer\",\"Luwai\",\"Saham\",\"Dania\",\"Riyad\",null,null]},{\"date\":\"2026-06-18\",\"names\":[\"Adnan\",\"Ghalib\",\"Marwan\",\"Tariq\",\"Amani\",null,null]},{\"date\":\"2026-06-19\",\"names\":[\"Bilal\",\"Huda\",\"Nadera\",\"Waleed\",\"Fahed\",null,null]},{\"date\":\"2026-06-20\",\"names\":[\"Caron\",\"Iqbal\",\"Qusai\",\"Yasir\",\"Haifa\",null,null]},{\"date\":\"2026-06-21\",\"names\":[\"Dalia\",\"Jaleela\",\"Pedar\",\"Zahra\",\"Musab\",null,null]},{\"date\":\"2026-06-22\",\"names\":[\"Ehsan\",\"Kamla\",\"Rakan\",\"Basel\",\"Nabil\",null,null]},{\"date\":\"2026-06-23\",\"names\":[\"Fajer\",\"Luwai\",\"Saham\",\"Dania\",\"Riyad\",null,null]},{\"date\":\"2026-06-24\",\"names\":[\"Adnan\",\"Ghalib\",\"Marwan\",\"Tariq\",\"Amani\",null,null]},{\"date\":\"2026-06-25\",\"names\":[\"Bilal\",\"Huda\",\"Nadera\",\"Waleed\",\"Fahed\",null,null]},{\"date\":\"2026-06-26\",\"names\":[\"Caron\",\"Iqbal\",\"Qusai\",\"Yasir\",\"Haifa\",null,null]},{\"date\":\"2026-06-27\",\"names\":[\"Dalia\",\"Jaleela\",\"Pedar\",\"Zahra\",\"Musab\",null,null]},{\"date\":\"2026-06-28\",\"names\":[\"Ehsan\",\"Kamla\",\"Rakan\",\"Basel\",\"Nabil\",null,null]},{\"date\":\"2026-06-29\",\"names\":[\"Fajer\",\"Luwai\",\"Saham\",\"Dania\",\"Riyad\",null,null]},{\"date\":\"2026-06-30\",\"names\":[\"Adnan\",\"Ghalib\",\"Marwan\",\"Tariq\",\"Amani\",null,null]}],\"contacts\":[{\"name\":\"Testar\",\"phone\":\"0500000001\",\"section\":\"consultant\"},{\"name\":\"Testee\",\"phone\":\"0500000002\",\"section\":\"assistant\"},{\"name\":\"Testar\",\"phone\":\"0500000001\",\"section\":\"consultant\"},{\"name\":\"Testee\",\"phone\":\"0500000002\",\"section\":\"assistant\"},{\"name\":\"Testar\",\"phone\":\"0500000001\",\"section\":\"consultant\"},{\"name\":\"Testee\",\"phone\":\"0500000002\",\"section\":\"assistant\"},{\"name\":\"Testar\",\"phone\":\"0500000001\",\"section\":\"consultant\"},{\"name\":\"Testee\",\"phone\":\"0500000002\",\"section\":\"assistant\"},{\"name\":\"Testar\",\"phone\":\"0500000001\",\"section\":\"consultant\"},{\"name\":\"Testee\",\"phone\":\"0500000002\",\"section\":\"assistant\"},{\"name\":\"Team\",\"section\":\"assistant\"}],\"units\":[{\"unit\":\"Ward A\",\"consultant\":\"Rakan\",\"assistant\":[\"Saham\"],\"seniors\":[\"Basel\"],\"juniors\":[\"Dania\",\"Fajer\"],\"notes\":[],\"rows\":[{\"consultant\":\"Rakan\",\"assistant\":[\"Saham\"],\"seniors\":[\"Basel\"],\"juniors\":[\"Dania\",\"Fajer\"]}]},{\"unit\":\"Ward B\",\"consultant\":\"Nadera\",\"assistant\":[\"Marwan\"],\"seniors\":[\"Qusai\"],\"juniors\":[\"F. Test\",\"Jawad\"],\"notes\":[],\"rows\":[{\"consultant\":\"Nadera\",\"assistant\":[\"Marwan\"],\"seniors\":[\"Qusai\"],\"juniors\":[\"F. Test\",\"Jawad\"]}]},{\"unit\":\"PHC W\",\"consultant\":\"Pedar\",\"assistant\":[\"Huda\"],\"seniors\":[\"Ehsan\"],\"juniors\":[\"Jaleela\"],\"notes\":[],\"rows\":[{\"consultant\":\"Pedar\",\"assistant\":[\"Huda\"],\"seniors\":[\"Ehsan\"],\"juniors\":[\"Jaleela\"]}]}],\"header\":{\"revisionLabel\":\"1st revise\",\"organisation\":\"DAMMAM TEST NETWORK\",\"revisionDate\":\"2026-06-04\",\"title\":\"GENERAL SURGERY ROTA\"},\"signatures\":[{\"name\":\"Alpha Beta\",\"title\":\"Head of Surgery\"},{\"name\":\"Gamma\",\"title\":\"Executive Director\"}],\"warnings\":[],\"pages\":[1]}]",
+   "files": {
+    "files": [
+     {
+      "fileName": "june-geometry",
+      "rota": {
+       "month": "2026-06",
+       "slotColumns": [
+        {
+         "col": 2,
+         "header": "Consultant",
+         "gradeHint": "consultant",
+         "empty": false
+        },
+        {
+         "col": 3,
+         "header": "Assitant Consultant",
+         "gradeHint": "assistant",
+         "empty": false
+        },
+        {
+         "col": 4,
+         "header": "Senior",
+         "gradeHint": "senior",
+         "empty": false
+        },
+        {
+         "col": 5,
+         "header": "Jonior ward",
+         "gradeHint": "junior",
+         "empty": false
+        },
+        {
+         "col": 6,
+         "header": "Jonior ER",
+         "gradeHint": "junior",
+         "empty": false
+        },
+        {
+         "col": 7,
+         "header": "PHC",
+         "gradeHint": "unknown",
+         "empty": true
+        },
+        {
+         "col": 8,
+         "header": "PHC Resident",
+         "gradeHint": "unknown",
+         "empty": true
+        }
+       ],
+       "rows": [
+        {
+         "date": "2026-06-01",
+         "names": [
+          "Bilal",
+          "Huda",
+          "Nadera",
+          "Waleed",
+          "Fahed",
+          null,
+          null
+         ]
+        },
+        {
+         "date": "2026-06-02",
+         "names": [
+          "Caron",
+          "Iqbal",
+          "Qusai",
+          "Yasir",
+          "Haifa",
+          null,
+          null
+         ]
+        },
+        {
+         "date": "2026-06-03",
+         "names": [
+          "Dalia",
+          "Jaleela",
+          "Pedar",
+          "Zahra",
+          "Musab",
+          null,
+          null
+         ]
+        },
+        {
+         "date": "2026-06-04",
+         "names": [
+          "Ehsan",
+          "Kamla",
+          "Rakan",
+          "Basel",
+          "Nabil",
+          null,
+          null
+         ]
+        },
+        {
+         "date": "2026-06-05",
+         "names": [
+          "Fajer",
+          "Luwai",
+          "Saham",
+          "Dania",
+          "Riyad",
+          null,
+          null
+         ]
+        },
+        {
+         "date": "2026-06-06",
+         "names": [
+          "Adnan",
+          "Ghalib",
+          "Marwan",
+          "Tariq",
+          "Amani",
+          null,
+          null
+         ]
+        },
+        {
+         "date": "2026-06-07",
+         "names": [
+          "Bilal",
+          "Huda",
+          "Nadera",
+          "Waleed",
+          "Fahed",
+          null,
+          null
+         ]
+        },
+        {
+         "date": "2026-06-08",
+         "names": [
+          "Caron",
+          "Iqbal",
+          "Qusai",
+          "Yasir",
+          "Haifa",
+          null,
+          null
+         ]
+        },
+        {
+         "date": "2026-06-09",
+         "names": [
+          "Dalia",
+          "Jaleela",
+          "Pedar",
+          "Zahra",
+          "Musab",
+          null,
+          null
+         ]
+        },
+        {
+         "date": "2026-06-10",
+         "names": [
+          "Ehsan",
+          "Kamla",
+          "Rakan",
+          "Basel",
+          "Nabil",
+          null,
+          null
+         ]
+        },
+        {
+         "date": "2026-06-11",
+         "names": [
+          "Fajer",
+          "Luwai",
+          "Saham",
+          "Dania",
+          "Riyad",
+          null,
+          null
+         ]
+        },
+        {
+         "date": "2026-06-12",
+         "names": [
+          "Adnan",
+          "Ghalib",
+          "Marwan",
+          "Tariq",
+          "Amani",
+          null,
+          null
+         ]
+        },
+        {
+         "date": "2026-06-13",
+         "names": [
+          "Bilal",
+          "Huda",
+          "Nadera",
+          "Waleed",
+          "Fahed",
+          null,
+          null
+         ]
+        },
+        {
+         "date": "2026-06-14",
+         "names": [
+          "Caron",
+          "Iqbal",
+          "Qusai",
+          "Yasir",
+          "Haifa",
+          null,
+          null
+         ]
+        },
+        {
+         "date": "2026-06-15",
+         "names": [
+          "Dalia",
+          "Jaleela",
+          "Pedar",
+          "Zahra",
+          "Musab",
+          null,
+          null
+         ]
+        },
+        {
+         "date": "2026-06-16",
+         "names": [
+          "Ehsan",
+          "Kamla",
+          "Rakan",
+          "Basel",
+          "Nabil",
+          null,
+          null
+         ]
+        },
+        {
+         "date": "2026-06-17",
+         "names": [
+          "Fajer",
+          "Luwai",
+          "Saham",
+          "Dania",
+          "Riyad",
+          null,
+          null
+         ]
+        },
+        {
+         "date": "2026-06-18",
+         "names": [
+          "Adnan",
+          "Ghalib",
+          "Marwan",
+          "Tariq",
+          "Amani",
+          null,
+          null
+         ]
+        },
+        {
+         "date": "2026-06-19",
+         "names": [
+          "Bilal",
+          "Huda",
+          "Nadera",
+          "Waleed",
+          "Fahed",
+          null,
+          null
+         ]
+        },
+        {
+         "date": "2026-06-20",
+         "names": [
+          "Caron",
+          "Iqbal",
+          "Qusai",
+          "Yasir",
+          "Haifa",
+          null,
+          null
+         ]
+        },
+        {
+         "date": "2026-06-21",
+         "names": [
+          "Dalia",
+          "Jaleela",
+          "Pedar",
+          "Zahra",
+          "Musab",
+          null,
+          null
+         ]
+        },
+        {
+         "date": "2026-06-22",
+         "names": [
+          "Ehsan",
+          "Kamla",
+          "Rakan",
+          "Basel",
+          "Nabil",
+          null,
+          null
+         ]
+        },
+        {
+         "date": "2026-06-23",
+         "names": [
+          "Fajer",
+          "Luwai",
+          "Saham",
+          "Dania",
+          "Riyad",
+          null,
+          null
+         ]
+        },
+        {
+         "date": "2026-06-24",
+         "names": [
+          "Adnan",
+          "Ghalib",
+          "Marwan",
+          "Tariq",
+          "Amani",
+          null,
+          null
+         ]
+        },
+        {
+         "date": "2026-06-25",
+         "names": [
+          "Bilal",
+          "Huda",
+          "Nadera",
+          "Waleed",
+          "Fahed",
+          null,
+          null
+         ]
+        },
+        {
+         "date": "2026-06-26",
+         "names": [
+          "Caron",
+          "Iqbal",
+          "Qusai",
+          "Yasir",
+          "Haifa",
+          null,
+          null
+         ]
+        },
+        {
+         "date": "2026-06-27",
+         "names": [
+          "Dalia",
+          "Jaleela",
+          "Pedar",
+          "Zahra",
+          "Musab",
+          null,
+          null
+         ]
+        },
+        {
+         "date": "2026-06-28",
+         "names": [
+          "Ehsan",
+          "Kamla",
+          "Rakan",
+          "Basel",
+          "Nabil",
+          null,
+          null
+         ]
+        },
+        {
+         "date": "2026-06-29",
+         "names": [
+          "Fajer",
+          "Luwai",
+          "Saham",
+          "Dania",
+          "Riyad",
+          null,
+          null
+         ]
+        },
+        {
+         "date": "2026-06-30",
+         "names": [
+          "Adnan",
+          "Ghalib",
+          "Marwan",
+          "Tariq",
+          "Amani",
+          null,
+          null
+         ]
+        }
+       ],
+       "contacts": [
+        {
+         "name": "Testar",
+         "phone": "0500000001",
+         "section": "consultant"
+        },
+        {
+         "name": "Testee",
+         "phone": "0500000002",
+         "section": "assistant"
+        },
+        {
+         "name": "Testar",
+         "phone": "0500000001",
+         "section": "consultant"
+        },
+        {
+         "name": "Testee",
+         "phone": "0500000002",
+         "section": "assistant"
+        },
+        {
+         "name": "Testar",
+         "phone": "0500000001",
+         "section": "consultant"
+        },
+        {
+         "name": "Testee",
+         "phone": "0500000002",
+         "section": "assistant"
+        },
+        {
+         "name": "Testar",
+         "phone": "0500000001",
+         "section": "consultant"
+        },
+        {
+         "name": "Testee",
+         "phone": "0500000002",
+         "section": "assistant"
+        },
+        {
+         "name": "Testar",
+         "phone": "0500000001",
+         "section": "consultant"
+        },
+        {
+         "name": "Testee",
+         "phone": "0500000002",
+         "section": "assistant"
+        },
+        {
+         "name": "Team",
+         "section": "assistant"
+        }
+       ],
+       "units": [
+        {
+         "unit": "Ward A",
+         "consultant": "Rakan",
+         "assistant": [
+          "Saham"
+         ],
+         "seniors": [
+          "Basel"
+         ],
+         "juniors": [
+          "Dania",
+          "Fajer"
+         ],
+         "notes": [],
+         "rows": [
+          {
+           "consultant": "Rakan",
+           "assistant": [
+            "Saham"
+           ],
+           "seniors": [
+            "Basel"
+           ],
+           "juniors": [
+            "Dania",
+            "Fajer"
+           ]
+          }
+         ]
+        },
+        {
+         "unit": "Ward B",
+         "consultant": "Nadera",
+         "assistant": [
+          "Marwan"
+         ],
+         "seniors": [
+          "Qusai"
+         ],
+         "juniors": [
+          "F. Test",
+          "Jawad"
+         ],
+         "notes": [],
+         "rows": [
+          {
+           "consultant": "Nadera",
+           "assistant": [
+            "Marwan"
+           ],
+           "seniors": [
+            "Qusai"
+           ],
+           "juniors": [
+            "F. Test",
+            "Jawad"
+           ]
+          }
+         ]
+        },
+        {
+         "unit": "PHC W",
+         "consultant": "Pedar",
+         "assistant": [
+          "Huda"
+         ],
+         "seniors": [
+          "Ehsan"
+         ],
+         "juniors": [
+          "Jaleela"
+         ],
+         "notes": [],
+         "rows": [
+          {
+           "consultant": "Pedar",
+           "assistant": [
+            "Huda"
+           ],
+           "seniors": [
+            "Ehsan"
+           ],
+           "juniors": [
+            "Jaleela"
+           ]
+          }
+         ]
+        }
+       ],
+       "header": {
+        "revisionLabel": "1st revise",
+        "organisation": "DAMMAM TEST NETWORK",
+        "revisionDate": "2026-06-04",
+        "title": "GENERAL SURGERY ROTA"
+       },
+       "signatures": [
+        {
+         "name": "Alpha Beta",
+         "title": "Head of Surgery"
+        },
+        {
+         "name": "Gamma",
+         "title": "Executive Director"
+        }
+       ],
+       "warnings": [],
+       "pages": [
+        1
+       ]
+      }
+     }
+    ],
+    "errors": []
+   },
+   "review": {
+    "files": [
+     {
+      "fileName": "june-geometry",
+      "rota": {
+       "month": "2026-06",
+       "slotColumns": [
+        {
+         "col": 2,
+         "header": "Consultant",
+         "gradeHint": "consultant",
+         "empty": false
+        },
+        {
+         "col": 3,
+         "header": "Assitant Consultant",
+         "gradeHint": "assistant",
+         "empty": false
+        },
+        {
+         "col": 4,
+         "header": "Senior",
+         "gradeHint": "senior",
+         "empty": false
+        },
+        {
+         "col": 5,
+         "header": "Jonior ward",
+         "gradeHint": "junior",
+         "empty": false
+        },
+        {
+         "col": 6,
+         "header": "Jonior ER",
+         "gradeHint": "junior",
+         "empty": false
+        },
+        {
+         "col": 7,
+         "header": "PHC",
+         "gradeHint": "unknown",
+         "empty": true
+        },
+        {
+         "col": 8,
+         "header": "PHC Resident",
+         "gradeHint": "unknown",
+         "empty": true
+        }
+       ],
+       "rows": [
+        {
+         "date": "2026-06-01",
+         "names": [
+          "Bilal",
+          "Huda",
+          "Nadera",
+          "Waleed",
+          "Fahed",
+          null,
+          null
+         ]
+        },
+        {
+         "date": "2026-06-02",
+         "names": [
+          "Caron",
+          "Iqbal",
+          "Qusai",
+          "Yasir",
+          "Haifa",
+          null,
+          null
+         ]
+        },
+        {
+         "date": "2026-06-03",
+         "names": [
+          "Dalia",
+          "Jaleela",
+          "Pedar",
+          "Zahra",
+          "Musab",
+          null,
+          null
+         ]
+        },
+        {
+         "date": "2026-06-04",
+         "names": [
+          "Ehsan",
+          "Kamla",
+          "Rakan",
+          "Basel",
+          "Nabil",
+          null,
+          null
+         ]
+        },
+        {
+         "date": "2026-06-05",
+         "names": [
+          "Fajer",
+          "Luwai",
+          "Saham",
+          "Dania",
+          "Riyad",
+          null,
+          null
+         ]
+        },
+        {
+         "date": "2026-06-06",
+         "names": [
+          "Adnan",
+          "Ghalib",
+          "Marwan",
+          "Tariq",
+          "Amani",
+          null,
+          null
+         ]
+        },
+        {
+         "date": "2026-06-07",
+         "names": [
+          "Bilal",
+          "Huda",
+          "Nadera",
+          "Waleed",
+          "Fahed",
+          null,
+          null
+         ]
+        },
+        {
+         "date": "2026-06-08",
+         "names": [
+          "Caron",
+          "Iqbal",
+          "Qusai",
+          "Yasir",
+          "Haifa",
+          null,
+          null
+         ]
+        },
+        {
+         "date": "2026-06-09",
+         "names": [
+          "Dalia",
+          "Jaleela",
+          "Pedar",
+          "Zahra",
+          "Musab",
+          null,
+          null
+         ]
+        },
+        {
+         "date": "2026-06-10",
+         "names": [
+          "Ehsan",
+          "Kamla",
+          "Rakan",
+          "Basel",
+          "Nabil",
+          null,
+          null
+         ]
+        },
+        {
+         "date": "2026-06-11",
+         "names": [
+          "Fajer",
+          "Luwai",
+          "Saham",
+          "Dania",
+          "Riyad",
+          null,
+          null
+         ]
+        },
+        {
+         "date": "2026-06-12",
+         "names": [
+          "Adnan",
+          "Ghalib",
+          "Marwan",
+          "Tariq",
+          "Amani",
+          null,
+          null
+         ]
+        },
+        {
+         "date": "2026-06-13",
+         "names": [
+          "Bilal",
+          "Huda",
+          "Nadera",
+          "Waleed",
+          "Fahed",
+          null,
+          null
+         ]
+        },
+        {
+         "date": "2026-06-14",
+         "names": [
+          "Caron",
+          "Iqbal",
+          "Qusai",
+          "Yasir",
+          "Haifa",
+          null,
+          null
+         ]
+        },
+        {
+         "date": "2026-06-15",
+         "names": [
+          "Dalia",
+          "Jaleela",
+          "Pedar",
+          "Zahra",
+          "Musab",
+          null,
+          null
+         ]
+        },
+        {
+         "date": "2026-06-16",
+         "names": [
+          "Ehsan",
+          "Kamla",
+          "Rakan",
+          "Basel",
+          "Nabil",
+          null,
+          null
+         ]
+        },
+        {
+         "date": "2026-06-17",
+         "names": [
+          "Fajer",
+          "Luwai",
+          "Saham",
+          "Dania",
+          "Riyad",
+          null,
+          null
+         ]
+        },
+        {
+         "date": "2026-06-18",
+         "names": [
+          "Adnan",
+          "Ghalib",
+          "Marwan",
+          "Tariq",
+          "Amani",
+          null,
+          null
+         ]
+        },
+        {
+         "date": "2026-06-19",
+         "names": [
+          "Bilal",
+          "Huda",
+          "Nadera",
+          "Waleed",
+          "Fahed",
+          null,
+          null
+         ]
+        },
+        {
+         "date": "2026-06-20",
+         "names": [
+          "Caron",
+          "Iqbal",
+          "Qusai",
+          "Yasir",
+          "Haifa",
+          null,
+          null
+         ]
+        },
+        {
+         "date": "2026-06-21",
+         "names": [
+          "Dalia",
+          "Jaleela",
+          "Pedar",
+          "Zahra",
+          "Musab",
+          null,
+          null
+         ]
+        },
+        {
+         "date": "2026-06-22",
+         "names": [
+          "Ehsan",
+          "Kamla",
+          "Rakan",
+          "Basel",
+          "Nabil",
+          null,
+          null
+         ]
+        },
+        {
+         "date": "2026-06-23",
+         "names": [
+          "Fajer",
+          "Luwai",
+          "Saham",
+          "Dania",
+          "Riyad",
+          null,
+          null
+         ]
+        },
+        {
+         "date": "2026-06-24",
+         "names": [
+          "Adnan",
+          "Ghalib",
+          "Marwan",
+          "Tariq",
+          "Amani",
+          null,
+          null
+         ]
+        },
+        {
+         "date": "2026-06-25",
+         "names": [
+          "Bilal",
+          "Huda",
+          "Nadera",
+          "Waleed",
+          "Fahed",
+          null,
+          null
+         ]
+        },
+        {
+         "date": "2026-06-26",
+         "names": [
+          "Caron",
+          "Iqbal",
+          "Qusai",
+          "Yasir",
+          "Haifa",
+          null,
+          null
+         ]
+        },
+        {
+         "date": "2026-06-27",
+         "names": [
+          "Dalia",
+          "Jaleela",
+          "Pedar",
+          "Zahra",
+          "Musab",
+          null,
+          null
+         ]
+        },
+        {
+         "date": "2026-06-28",
+         "names": [
+          "Ehsan",
+          "Kamla",
+          "Rakan",
+          "Basel",
+          "Nabil",
+          null,
+          null
+         ]
+        },
+        {
+         "date": "2026-06-29",
+         "names": [
+          "Fajer",
+          "Luwai",
+          "Saham",
+          "Dania",
+          "Riyad",
+          null,
+          null
+         ]
+        },
+        {
+         "date": "2026-06-30",
+         "names": [
+          "Adnan",
+          "Ghalib",
+          "Marwan",
+          "Tariq",
+          "Amani",
+          null,
+          null
+         ]
+        }
+       ],
+       "contacts": [
+        {
+         "name": "Testar",
+         "phone": "0500000001",
+         "section": "consultant"
+        },
+        {
+         "name": "Testee",
+         "phone": "0500000002",
+         "section": "assistant"
+        },
+        {
+         "name": "Testar",
+         "phone": "0500000001",
+         "section": "consultant"
+        },
+        {
+         "name": "Testee",
+         "phone": "0500000002",
+         "section": "assistant"
+        },
+        {
+         "name": "Testar",
+         "phone": "0500000001",
+         "section": "consultant"
+        },
+        {
+         "name": "Testee",
+         "phone": "0500000002",
+         "section": "assistant"
+        },
+        {
+         "name": "Testar",
+         "phone": "0500000001",
+         "section": "consultant"
+        },
+        {
+         "name": "Testee",
+         "phone": "0500000002",
+         "section": "assistant"
+        },
+        {
+         "name": "Testar",
+         "phone": "0500000001",
+         "section": "consultant"
+        },
+        {
+         "name": "Testee",
+         "phone": "0500000002",
+         "section": "assistant"
+        },
+        {
+         "name": "Team",
+         "section": "assistant"
+        }
+       ],
+       "units": [
+        {
+         "unit": "Ward A",
+         "consultant": "Rakan",
+         "assistant": [
+          "Saham"
+         ],
+         "seniors": [
+          "Basel"
+         ],
+         "juniors": [
+          "Dania",
+          "Fajer"
+         ],
+         "notes": [],
+         "rows": [
+          {
+           "consultant": "Rakan",
+           "assistant": [
+            "Saham"
+           ],
+           "seniors": [
+            "Basel"
+           ],
+           "juniors": [
+            "Dania",
+            "Fajer"
+           ]
+          }
+         ]
+        },
+        {
+         "unit": "Ward B",
+         "consultant": "Nadera",
+         "assistant": [
+          "Marwan"
+         ],
+         "seniors": [
+          "Qusai"
+         ],
+         "juniors": [
+          "F. Test",
+          "Jawad"
+         ],
+         "notes": [],
+         "rows": [
+          {
+           "consultant": "Nadera",
+           "assistant": [
+            "Marwan"
+           ],
+           "seniors": [
+            "Qusai"
+           ],
+           "juniors": [
+            "F. Test",
+            "Jawad"
+           ]
+          }
+         ]
+        },
+        {
+         "unit": "PHC W",
+         "consultant": "Pedar",
+         "assistant": [
+          "Huda"
+         ],
+         "seniors": [
+          "Ehsan"
+         ],
+         "juniors": [
+          "Jaleela"
+         ],
+         "notes": [],
+         "rows": [
+          {
+           "consultant": "Pedar",
+           "assistant": [
+            "Huda"
+           ],
+           "seniors": [
+            "Ehsan"
+           ],
+           "juniors": [
+            "Jaleela"
+           ]
+          }
+         ]
+        }
+       ],
+       "header": {
+        "revisionLabel": "1st revise",
+        "organisation": "DAMMAM TEST NETWORK",
+        "revisionDate": "2026-06-04",
+        "title": "GENERAL SURGERY ROTA"
+       },
+       "signatures": [
+        {
+         "name": "Alpha Beta",
+         "title": "Head of Surgery"
+        },
+        {
+         "name": "Gamma",
+         "title": "Executive Director"
+        }
+       ],
+       "warnings": [],
+       "pages": [
+        1
+       ]
+      }
+     }
+    ],
+    "slotChoices": [
+     {
+      "header": "Consultant",
+      "needsMode": false,
+      "nameMode": "single",
+      "weekdayCount": "1",
+      "weekendCountDifferent": false,
+      "weekendCount": "1",
+      "holidayCountDifferent": false,
+      "holidayCount": "1",
+      "cols": [
+       {
+        "fileName": "june-geometry",
+        "col": 0
+       }
+      ],
+      "empty": false,
+      "include": true,
+      "name": "Consultant",
+      "gradeHint": "consultant",
+      "hours": {
+       "weekday": {
+        "start": "16:00",
+        "hours": 15
+       },
+       "weekend": {
+        "start": "07:00",
+        "hours": 24
+       },
+       "holiday": {
+        "start": "07:00",
+        "hours": 24
+       }
+      },
+      "weekendBlock": false
+     },
+     {
+      "header": "Assitant Consultant",
+      "needsMode": false,
+      "nameMode": "single",
+      "weekdayCount": "1",
+      "weekendCountDifferent": false,
+      "weekendCount": "1",
+      "holidayCountDifferent": false,
+      "holidayCount": "1",
+      "cols": [
+       {
+        "fileName": "june-geometry",
+        "col": 1
+       }
+      ],
+      "empty": false,
+      "include": true,
+      "name": "Assistant Consultant",
+      "gradeHint": "assistant",
+      "hours": {
+       "weekday": {
+        "start": "16:00",
+        "hours": 15
+       },
+       "weekend": {
+        "start": "07:00",
+        "hours": 24
+       },
+       "holiday": {
+        "start": "07:00",
+        "hours": 24
+       }
+      },
+      "weekendBlock": false
+     },
+     {
+      "header": "Senior",
+      "needsMode": false,
+      "nameMode": "single",
+      "weekdayCount": "1",
+      "weekendCountDifferent": false,
+      "weekendCount": "1",
+      "holidayCountDifferent": false,
+      "holidayCount": "1",
+      "cols": [
+       {
+        "fileName": "june-geometry",
+        "col": 2
+       }
+      ],
+      "empty": false,
+      "include": true,
+      "name": "Senior",
+      "gradeHint": "senior",
+      "gradeId": "senior",
+      "hours": {
+       "weekday": {
+        "start": "16:00",
+        "hours": 15
+       },
+       "weekend": {
+        "start": "07:00",
+        "hours": 24
+       },
+       "holiday": {
+        "start": "07:00",
+        "hours": 24
+       }
+      },
+      "weekendBlock": false
+     },
+     {
+      "header": "Jonior ward",
+      "needsMode": false,
+      "nameMode": "single",
+      "weekdayCount": "1",
+      "weekendCountDifferent": false,
+      "weekendCount": "1",
+      "holidayCountDifferent": false,
+      "holidayCount": "1",
+      "cols": [
+       {
+        "fileName": "june-geometry",
+        "col": 3
+       }
+      ],
+      "empty": false,
+      "include": true,
+      "name": "Junior Ward",
+      "gradeHint": "junior",
+      "gradeId": "junior",
+      "hours": {
+       "weekday": {
+        "start": "16:00",
+        "hours": 15
+       },
+       "weekend": {
+        "start": "07:00",
+        "hours": 24
+       },
+       "holiday": {
+        "start": "07:00",
+        "hours": 24
+       }
+      },
+      "balanceGroup": "junior",
+      "weekendBlock": false
+     },
+     {
+      "header": "Jonior ER",
+      "needsMode": false,
+      "nameMode": "single",
+      "weekdayCount": "1",
+      "weekendCountDifferent": false,
+      "weekendCount": "1",
+      "holidayCountDifferent": false,
+      "holidayCount": "1",
+      "cols": [
+       {
+        "fileName": "june-geometry",
+        "col": 4
+       }
+      ],
+      "empty": false,
+      "include": true,
+      "name": "Junior ER",
+      "gradeHint": "junior",
+      "gradeId": "junior",
+      "hours": {
+       "weekday": {
+        "start": "16:00",
+        "hours": 15
+       },
+       "weekend": {
+        "start": "07:00",
+        "hours": 24
+       },
+       "holiday": {
+        "start": "07:00",
+        "hours": 24
+       }
+      },
+      "balanceGroup": "junior",
+      "weekendBlock": false
+     },
+     {
+      "header": "PHC",
+      "needsMode": false,
+      "nameMode": "single",
+      "weekdayCount": "1",
+      "weekendCountDifferent": false,
+      "weekendCount": "1",
+      "holidayCountDifferent": false,
+      "holidayCount": "1",
+      "cols": [
+       {
+        "fileName": "june-geometry",
+        "col": 5
+       }
+      ],
+      "empty": true,
+      "include": false,
+      "name": "PHC",
+      "gradeHint": "unknown",
+      "gradeId": "junior",
+      "hours": {
+       "weekday": {
+        "start": "16:00",
+        "hours": 15
+       },
+       "weekend": {
+        "start": "07:00",
+        "hours": 24
+       },
+       "holiday": {
+        "start": "07:00",
+        "hours": 24
+       }
+      },
+      "weekendBlock": false
+     },
+     {
+      "header": "PHC Resident",
+      "needsMode": false,
+      "nameMode": "single",
+      "weekdayCount": "1",
+      "weekendCountDifferent": false,
+      "weekendCount": "1",
+      "holidayCountDifferent": false,
+      "holidayCount": "1",
+      "cols": [
+       {
+        "fileName": "june-geometry",
+        "col": 6
+       }
+      ],
+      "empty": true,
+      "include": false,
+      "name": "PHC Resident",
+      "gradeHint": "unknown",
+      "gradeId": "junior",
+      "hours": {
+       "weekday": {
+        "start": "16:00",
+        "hours": 15
+       },
+       "weekend": {
+        "start": "07:00",
+        "hours": 24
+       },
+       "holiday": {
+        "start": "07:00",
+        "hours": 24
+       }
+      },
+      "weekendBlock": false
+     }
+    ],
+    "people": [
+     {
+      "key": "consultant:bilal",
+      "name": "Bilal",
+      "hint": "consultant",
+      "appearances": 5,
+      "restore": false
+     },
+     {
+      "key": "assistant:huda",
+      "name": "Huda",
+      "hint": "assistant",
+      "appearances": 5,
+      "restore": false
+     },
+     {
+      "key": "senior:nadera",
+      "name": "Nadera",
+      "hint": "senior",
+      "appearances": 5,
+      "gradeId": "senior",
+      "restore": false
+     },
+     {
+      "key": "junior:waleed",
+      "name": "Waleed",
+      "hint": "junior",
+      "appearances": 5,
+      "gradeId": "junior",
+      "restore": false
+     },
+     {
+      "key": "junior:fahed",
+      "name": "Fahed",
+      "hint": "junior",
+      "appearances": 5,
+      "gradeId": "junior",
+      "restore": false
+     },
+     {
+      "key": "consultant:caron",
+      "name": "Caron",
+      "hint": "consultant",
+      "appearances": 5,
+      "restore": false
+     },
+     {
+      "key": "assistant:iqbal",
+      "name": "Iqbal",
+      "hint": "assistant",
+      "appearances": 5,
+      "restore": false
+     },
+     {
+      "key": "senior:qusai",
+      "name": "Qusai",
+      "hint": "senior",
+      "appearances": 5,
+      "gradeId": "senior",
+      "restore": false
+     },
+     {
+      "key": "junior:yasir",
+      "name": "Yasir",
+      "hint": "junior",
+      "appearances": 5,
+      "gradeId": "junior",
+      "restore": false
+     },
+     {
+      "key": "junior:haifa",
+      "name": "Haifa",
+      "hint": "junior",
+      "appearances": 5,
+      "gradeId": "junior",
+      "restore": false
+     },
+     {
+      "key": "consultant:dalia",
+      "name": "Dalia",
+      "hint": "consultant",
+      "appearances": 5,
+      "restore": false
+     },
+     {
+      "key": "assistant:jaleela",
+      "name": "Jaleela",
+      "hint": "assistant",
+      "appearances": 5,
+      "restore": false
+     },
+     {
+      "key": "senior:pedar",
+      "name": "Pedar",
+      "hint": "senior",
+      "appearances": 5,
+      "gradeId": "senior",
+      "restore": false
+     },
+     {
+      "key": "junior:zahra",
+      "name": "Zahra",
+      "hint": "junior",
+      "appearances": 5,
+      "gradeId": "junior",
+      "restore": false
+     },
+     {
+      "key": "junior:musab",
+      "name": "Musab",
+      "hint": "junior",
+      "appearances": 5,
+      "gradeId": "junior",
+      "restore": false
+     },
+     {
+      "key": "consultant:ehsan",
+      "name": "Ehsan",
+      "hint": "consultant",
+      "appearances": 5,
+      "restore": false
+     },
+     {
+      "key": "assistant:kamla",
+      "name": "Kamla",
+      "hint": "assistant",
+      "appearances": 5,
+      "restore": false
+     },
+     {
+      "key": "senior:rakan",
+      "name": "Rakan",
+      "hint": "senior",
+      "appearances": 5,
+      "gradeId": "senior",
+      "restore": false
+     },
+     {
+      "key": "junior:basel",
+      "name": "Basel",
+      "hint": "junior",
+      "appearances": 5,
+      "gradeId": "junior",
+      "restore": false
+     },
+     {
+      "key": "junior:nabil",
+      "name": "Nabil",
+      "hint": "junior",
+      "appearances": 5,
+      "gradeId": "junior",
+      "restore": false
+     },
+     {
+      "key": "consultant:fajer",
+      "name": "Fajer",
+      "hint": "consultant",
+      "appearances": 5,
+      "restore": false
+     },
+     {
+      "key": "assistant:luwai",
+      "name": "Luwai",
+      "hint": "assistant",
+      "appearances": 5,
+      "restore": false
+     },
+     {
+      "key": "senior:saham",
+      "name": "Saham",
+      "hint": "senior",
+      "appearances": 5,
+      "gradeId": "senior",
+      "restore": false
+     },
+     {
+      "key": "junior:dania",
+      "name": "Dania",
+      "hint": "junior",
+      "appearances": 5,
+      "gradeId": "junior",
+      "restore": false
+     },
+     {
+      "key": "junior:riyad",
+      "name": "Riyad",
+      "hint": "junior",
+      "appearances": 5,
+      "gradeId": "junior",
+      "restore": false
+     },
+     {
+      "key": "consultant:adnan",
+      "name": "Adnan",
+      "hint": "consultant",
+      "appearances": 5,
+      "restore": false
+     },
+     {
+      "key": "assistant:ghalib",
+      "name": "Ghalib",
+      "hint": "assistant",
+      "appearances": 5,
+      "restore": false
+     },
+     {
+      "key": "senior:marwan",
+      "name": "Marwan",
+      "hint": "senior",
+      "appearances": 5,
+      "gradeId": "senior",
+      "restore": false
+     },
+     {
+      "key": "junior:tariq",
+      "name": "Tariq",
+      "hint": "junior",
+      "appearances": 5,
+      "gradeId": "junior",
+      "restore": false
+     },
+     {
+      "key": "junior:amani",
+      "name": "Amani",
+      "hint": "junior",
+      "appearances": 5,
+      "gradeId": "junior",
+      "restore": false
+     },
+     {
+      "key": "consultant:testar",
+      "name": "Testar",
+      "hint": "consultant",
+      "appearances": 0,
+      "phone": "0500000001",
+      "restore": false
+     },
+     {
+      "key": "assistant:testee",
+      "name": "Testee",
+      "hint": "assistant",
+      "appearances": 0,
+      "phone": "0500000002",
+      "restore": false
+     },
+     {
+      "key": "assistant:team",
+      "name": "Team",
+      "hint": "assistant",
+      "appearances": 0,
+      "restore": false
+     }
+    ],
+    "restoreAll": false,
+    "attachmentEnds": {},
+    "firstMonth": "2026-07",
+    "useHeading": true,
+    "useSignatures": true,
+    "replaceMonths": {},
+    "unitNameMap": {
+     "consultant:rakan": "",
+     "senior:basel": "",
+     "junior:fajer": "",
+     "consultant:nadera": "",
+     "junior:ftest": "",
+     "junior:jawad": "",
+     "consultant:pedar": "",
+     "senior:ehsan": "",
+     "junior:jaleela": ""
+    }
+   },
+   "helpers": {
+    "merges": [],
+    "suggested": null,
+    "people": [
+     {
+      "key": "consultant:bilal",
+      "name": "Bilal",
+      "hint": "consultant",
+      "appearances": 5,
+      "restore": false
+     },
+     {
+      "key": "assistant:huda",
+      "name": "Huda",
+      "hint": "assistant",
+      "appearances": 5,
+      "restore": false
+     },
+     {
+      "key": "senior:nadera",
+      "name": "Nadera",
+      "hint": "senior",
+      "appearances": 5,
+      "gradeId": "senior",
+      "restore": false
+     },
+     {
+      "key": "junior:waleed",
+      "name": "Waleed",
+      "hint": "junior",
+      "appearances": 5,
+      "gradeId": "junior",
+      "restore": false
+     },
+     {
+      "key": "junior:fahed",
+      "name": "Fahed",
+      "hint": "junior",
+      "appearances": 5,
+      "gradeId": "junior",
+      "restore": false
+     },
+     {
+      "key": "consultant:caron",
+      "name": "Caron",
+      "hint": "consultant",
+      "appearances": 5,
+      "restore": false
+     },
+     {
+      "key": "assistant:iqbal",
+      "name": "Iqbal",
+      "hint": "assistant",
+      "appearances": 5,
+      "restore": false
+     },
+     {
+      "key": "senior:qusai",
+      "name": "Qusai",
+      "hint": "senior",
+      "appearances": 5,
+      "gradeId": "senior",
+      "restore": false
+     },
+     {
+      "key": "junior:yasir",
+      "name": "Yasir",
+      "hint": "junior",
+      "appearances": 5,
+      "gradeId": "junior",
+      "restore": false
+     },
+     {
+      "key": "junior:haifa",
+      "name": "Haifa",
+      "hint": "junior",
+      "appearances": 5,
+      "gradeId": "junior",
+      "restore": false
+     },
+     {
+      "key": "consultant:dalia",
+      "name": "Dalia",
+      "hint": "consultant",
+      "appearances": 5,
+      "restore": false
+     },
+     {
+      "key": "assistant:jaleela",
+      "name": "Jaleela",
+      "hint": "assistant",
+      "appearances": 5,
+      "restore": false
+     },
+     {
+      "key": "senior:pedar",
+      "name": "Pedar",
+      "hint": "senior",
+      "appearances": 5,
+      "gradeId": "senior",
+      "restore": false
+     },
+     {
+      "key": "junior:zahra",
+      "name": "Zahra",
+      "hint": "junior",
+      "appearances": 5,
+      "gradeId": "junior",
+      "restore": false
+     },
+     {
+      "key": "junior:musab",
+      "name": "Musab",
+      "hint": "junior",
+      "appearances": 5,
+      "gradeId": "junior",
+      "restore": false
+     },
+     {
+      "key": "consultant:ehsan",
+      "name": "Ehsan",
+      "hint": "consultant",
+      "appearances": 5,
+      "restore": false
+     },
+     {
+      "key": "assistant:kamla",
+      "name": "Kamla",
+      "hint": "assistant",
+      "appearances": 5,
+      "restore": false
+     },
+     {
+      "key": "senior:rakan",
+      "name": "Rakan",
+      "hint": "senior",
+      "appearances": 5,
+      "gradeId": "senior",
+      "restore": false
+     },
+     {
+      "key": "junior:basel",
+      "name": "Basel",
+      "hint": "junior",
+      "appearances": 5,
+      "gradeId": "junior",
+      "restore": false
+     },
+     {
+      "key": "junior:nabil",
+      "name": "Nabil",
+      "hint": "junior",
+      "appearances": 5,
+      "gradeId": "junior",
+      "restore": false
+     },
+     {
+      "key": "consultant:fajer",
+      "name": "Fajer",
+      "hint": "consultant",
+      "appearances": 5,
+      "restore": false
+     },
+     {
+      "key": "assistant:luwai",
+      "name": "Luwai",
+      "hint": "assistant",
+      "appearances": 5,
+      "restore": false
+     },
+     {
+      "key": "senior:saham",
+      "name": "Saham",
+      "hint": "senior",
+      "appearances": 5,
+      "gradeId": "senior",
+      "restore": false
+     },
+     {
+      "key": "junior:dania",
+      "name": "Dania",
+      "hint": "junior",
+      "appearances": 5,
+      "gradeId": "junior",
+      "restore": false
+     },
+     {
+      "key": "junior:riyad",
+      "name": "Riyad",
+      "hint": "junior",
+      "appearances": 5,
+      "gradeId": "junior",
+      "restore": false
+     },
+     {
+      "key": "consultant:adnan",
+      "name": "Adnan",
+      "hint": "consultant",
+      "appearances": 5,
+      "restore": false
+     },
+     {
+      "key": "assistant:ghalib",
+      "name": "Ghalib",
+      "hint": "assistant",
+      "appearances": 5,
+      "restore": false
+     },
+     {
+      "key": "senior:marwan",
+      "name": "Marwan",
+      "hint": "senior",
+      "appearances": 5,
+      "gradeId": "senior",
+      "restore": false
+     },
+     {
+      "key": "junior:tariq",
+      "name": "Tariq",
+      "hint": "junior",
+      "appearances": 5,
+      "gradeId": "junior",
+      "restore": false
+     },
+     {
+      "key": "junior:amani",
+      "name": "Amani",
+      "hint": "junior",
+      "appearances": 5,
+      "gradeId": "junior",
+      "restore": false
+     },
+     {
+      "key": "consultant:testar",
+      "name": "Testar",
+      "hint": "consultant",
+      "appearances": 0,
+      "phone": "0500000001",
+      "restore": false
+     },
+     {
+      "key": "assistant:testee",
+      "name": "Testee",
+      "hint": "assistant",
+      "appearances": 0,
+      "phone": "0500000002",
+      "restore": false
+     },
+     {
+      "key": "assistant:team",
+      "name": "Team",
+      "hint": "assistant",
+      "appearances": 0,
+      "restore": false
+     }
+    ],
+    "monthLabels": [
+     {
+      "fileName": "june-geometry",
+      "label": "30 days, 150 Calls"
+     }
+    ],
+    "fileCards": [
+     {
+      "fileName": "june-geometry",
+      "warnings": [],
+      "spill": null
+     }
+    ],
+    "signatureCount": 2,
+    "unmatched": [
+     {
+      "key": "consultant:rakan",
+      "name": "Rakan",
+      "hint": "consultant",
+      "units": [
+       "Ward A"
+      ]
+     },
+     {
+      "key": "senior:basel",
+      "name": "Basel",
+      "hint": "senior",
+      "units": [
+       "Ward A"
+      ]
+     },
+     {
+      "key": "junior:fajer",
+      "name": "Fajer",
+      "hint": "junior",
+      "units": [
+       "Ward A"
+      ]
+     },
+     {
+      "key": "consultant:nadera",
+      "name": "Nadera",
+      "hint": "consultant",
+      "units": [
+       "Ward B"
+      ]
+     },
+     {
+      "key": "junior:ftest",
+      "name": "F. Test",
+      "hint": "junior",
+      "units": [
+       "Ward B"
+      ]
+     },
+     {
+      "key": "junior:jawad",
+      "name": "Jawad",
+      "hint": "junior",
+      "units": [
+       "Ward B"
+      ]
+     },
+     {
+      "key": "consultant:pedar",
+      "name": "Pedar",
+      "hint": "consultant",
+      "units": [
+       "PHC W"
+      ]
+     },
+     {
+      "key": "senior:ehsan",
+      "name": "Ehsan",
+      "hint": "senior",
+      "units": [
+       "PHC W"
+      ]
+     },
+     {
+      "key": "junior:jaleela",
+      "name": "Jaleela",
+      "hint": "junior",
+      "units": [
+       "PHC W"
+      ]
+     }
+    ],
+    "units": [
+     {
+      "name": "Ward A",
+      "attachments": []
+     },
+     {
+      "name": "Ward B",
+      "attachments": []
+     },
+     {
+      "name": "PHC W",
+      "attachments": []
+     }
+    ],
+    "matchedSlots": [],
+    "staffingWarnings": [],
+    "peopleGradeError": "These imported people need a Grade before the import can be applied: Bilal, Huda, Caron, Iqbal, Dalia, Jaleela, Ehsan, Kamla, Fajer, Luwai, Adnan, Ghalib, Testar, Testee, Team.",
+    "slotsGradeError": "These included Slots need a Grade before the import can be applied: Consultant, Assistant Consultant."
+   }
+  },
+  {
+   "name": "continuation",
+   "rotas": "[{\"month\":\"2026-06\",\"slotColumns\":[{\"col\":2,\"header\":\"Consultant\",\"gradeHint\":\"consultant\",\"empty\":false}],\"rows\":[{\"date\":\"2026-06-01\",\"names\":[\"ليلى\"]},{\"date\":\"2026-06-02\",\"names\":[\"ليلى\"]},{\"date\":\"2026-06-02\",\"names\":[\"ليلى\"]},{\"date\":\"2026-06-03\",\"names\":[\"ليلى\"]}],\"contacts\":[],\"units\":[],\"header\":{},\"signatures\":[],\"warnings\":[],\"pages\":[1,2]}]",
+   "files": {
+    "files": [
+     {
+      "fileName": "continuation",
+      "rota": {
+       "month": "2026-06",
+       "slotColumns": [
+        {
+         "col": 2,
+         "header": "Consultant",
+         "gradeHint": "consultant",
+         "empty": false
+        }
+       ],
+       "rows": [
+        {
+         "date": "2026-06-01",
+         "names": [
+          "ليلى"
+         ]
+        },
+        {
+         "date": "2026-06-02",
+         "names": [
+          "ليلى"
+         ]
+        },
+        {
+         "date": "2026-06-02",
+         "names": [
+          "ليلى"
+         ]
+        },
+        {
+         "date": "2026-06-03",
+         "names": [
+          "ليلى"
+         ]
+        }
+       ],
+       "contacts": [],
+       "units": [],
+       "header": {},
+       "signatures": [],
+       "warnings": [],
+       "pages": [
+        1,
+        2
+       ]
+      }
+     }
+    ],
+    "errors": []
+   },
+   "review": {
+    "files": [
+     {
+      "fileName": "continuation",
+      "rota": {
+       "month": "2026-06",
+       "slotColumns": [
+        {
+         "col": 2,
+         "header": "Consultant",
+         "gradeHint": "consultant",
+         "empty": false
+        }
+       ],
+       "rows": [
+        {
+         "date": "2026-06-01",
+         "names": [
+          "ليلى"
+         ]
+        },
+        {
+         "date": "2026-06-02",
+         "names": [
+          "ليلى"
+         ]
+        },
+        {
+         "date": "2026-06-02",
+         "names": [
+          "ليلى"
+         ]
+        },
+        {
+         "date": "2026-06-03",
+         "names": [
+          "ليلى"
+         ]
+        }
+       ],
+       "contacts": [],
+       "units": [],
+       "header": {},
+       "signatures": [],
+       "warnings": [],
+       "pages": [
+        1,
+        2
+       ]
+      }
+     }
+    ],
+    "slotChoices": [
+     {
+      "header": "Consultant",
+      "needsMode": false,
+      "nameMode": "single",
+      "weekdayCount": "1",
+      "weekendCountDifferent": false,
+      "weekendCount": "1",
+      "holidayCountDifferent": false,
+      "holidayCount": "1",
+      "cols": [
+       {
+        "fileName": "continuation",
+        "col": 0
+       }
+      ],
+      "empty": false,
+      "include": true,
+      "name": "Consultant",
+      "gradeHint": "consultant",
+      "hours": {
+       "weekday": {
+        "start": "16:00",
+        "hours": 15
+       },
+       "weekend": {
+        "start": "07:00",
+        "hours": 24
+       },
+       "holiday": {
+        "start": "07:00",
+        "hours": 24
+       }
+      },
+      "weekendBlock": false
+     }
+    ],
+    "people": [
+     {
+      "key": "consultant:ليلى",
+      "name": "ليلى",
+      "hint": "consultant",
+      "appearances": 4,
+      "restore": false
+     }
+    ],
+    "restoreAll": false,
+    "attachmentEnds": {},
+    "firstMonth": "2026-07",
+    "useHeading": false,
+    "useSignatures": false,
+    "replaceMonths": {},
+    "unitNameMap": {}
+   },
+   "helpers": {
+    "merges": [],
+    "suggested": null,
+    "people": [
+     {
+      "key": "consultant:ليلى",
+      "name": "ليلى",
+      "hint": "consultant",
+      "appearances": 4,
+      "restore": false
+     }
+    ],
+    "monthLabels": [
+     {
+      "fileName": "continuation",
+      "label": "30 days, 4 Calls"
+     }
+    ],
+    "fileCards": [
+     {
+      "fileName": "continuation",
+      "warnings": [],
+      "spill": null
+     }
+    ],
+    "signatureCount": 0,
+    "unmatched": [],
+    "units": [],
+    "matchedSlots": [],
+    "staffingWarnings": [],
+    "peopleGradeError": "These imported people need a Grade before the import can be applied: ليلى.",
+    "slotsGradeError": "These included Slots need a Grade before the import can be applied: Consultant."
+   }
+  },
+  {
+   "name": "same-month-repeat",
+   "rotas": "[{\"month\":\"2026-06\",\"slotColumns\":[{\"col\":2,\"header\":\"Consultant\",\"gradeHint\":\"consultant\",\"empty\":false}],\"rows\":[{\"date\":\"2026-06-01\",\"names\":[\"ليلى\"]},{\"date\":\"2026-06-02\",\"names\":[\"ليلى\"]},{\"date\":\"2026-06-03\",\"names\":[\"ليلى\"]}],\"contacts\":[],\"units\":[],\"header\":{},\"signatures\":[],\"warnings\":[\"Page 2: 1 dated rows repeat dates already read and were not imported again.\"],\"pages\":[1,2]}]",
+   "files": {
+    "files": [
+     {
+      "fileName": "same-month-repeat",
+      "rota": {
+       "month": "2026-06",
+       "slotColumns": [
+        {
+         "col": 2,
+         "header": "Consultant",
+         "gradeHint": "consultant",
+         "empty": false
+        }
+       ],
+       "rows": [
+        {
+         "date": "2026-06-01",
+         "names": [
+          "ليلى"
+         ]
+        },
+        {
+         "date": "2026-06-02",
+         "names": [
+          "ليلى"
+         ]
+        },
+        {
+         "date": "2026-06-03",
+         "names": [
+          "ليلى"
+         ]
+        }
+       ],
+       "contacts": [],
+       "units": [],
+       "header": {},
+       "signatures": [],
+       "warnings": [
+        "Page 2: 1 dated rows repeat dates already read and were not imported again."
+       ],
+       "pages": [
+        1,
+        2
+       ]
+      }
+     }
+    ],
+    "errors": []
+   },
+   "review": {
+    "files": [
+     {
+      "fileName": "same-month-repeat",
+      "rota": {
+       "month": "2026-06",
+       "slotColumns": [
+        {
+         "col": 2,
+         "header": "Consultant",
+         "gradeHint": "consultant",
+         "empty": false
+        }
+       ],
+       "rows": [
+        {
+         "date": "2026-06-01",
+         "names": [
+          "ليلى"
+         ]
+        },
+        {
+         "date": "2026-06-02",
+         "names": [
+          "ليلى"
+         ]
+        },
+        {
+         "date": "2026-06-03",
+         "names": [
+          "ليلى"
+         ]
+        }
+       ],
+       "contacts": [],
+       "units": [],
+       "header": {},
+       "signatures": [],
+       "warnings": [
+        "Page 2: 1 dated rows repeat dates already read and were not imported again."
+       ],
+       "pages": [
+        1,
+        2
+       ]
+      }
+     }
+    ],
+    "slotChoices": [
+     {
+      "header": "Consultant",
+      "needsMode": false,
+      "nameMode": "single",
+      "weekdayCount": "1",
+      "weekendCountDifferent": false,
+      "weekendCount": "1",
+      "holidayCountDifferent": false,
+      "holidayCount": "1",
+      "cols": [
+       {
+        "fileName": "same-month-repeat",
+        "col": 0
+       }
+      ],
+      "empty": false,
+      "include": true,
+      "name": "Consultant",
+      "gradeHint": "consultant",
+      "hours": {
+       "weekday": {
+        "start": "16:00",
+        "hours": 15
+       },
+       "weekend": {
+        "start": "07:00",
+        "hours": 24
+       },
+       "holiday": {
+        "start": "07:00",
+        "hours": 24
+       }
+      },
+      "weekendBlock": false
+     }
+    ],
+    "people": [
+     {
+      "key": "consultant:ليلى",
+      "name": "ليلى",
+      "hint": "consultant",
+      "appearances": 3,
+      "restore": false
+     }
+    ],
+    "restoreAll": false,
+    "attachmentEnds": {},
+    "firstMonth": "2026-07",
+    "useHeading": false,
+    "useSignatures": false,
+    "replaceMonths": {},
+    "unitNameMap": {}
+   },
+   "helpers": {
+    "merges": [],
+    "suggested": null,
+    "people": [
+     {
+      "key": "consultant:ليلى",
+      "name": "ليلى",
+      "hint": "consultant",
+      "appearances": 3,
+      "restore": false
+     }
+    ],
+    "monthLabels": [
+     {
+      "fileName": "same-month-repeat",
+      "label": "30 days, 3 Calls"
+     }
+    ],
+    "fileCards": [
+     {
+      "fileName": "same-month-repeat",
+      "warnings": [
+       "Page 2: 1 dated rows repeat dates already read and were not imported again."
+      ],
+      "spill": null
+     }
+    ],
+    "signatureCount": 0,
+    "unmatched": [],
+    "units": [],
+    "matchedSlots": [],
+    "staffingWarnings": [],
+    "peopleGradeError": "These imported people need a Grade before the import can be applied: ليلى.",
+    "slotsGradeError": "These included Slots need a Grade before the import can be applied: Consultant."
+   }
+  },
+  {
+   "name": "two-month-arabic",
+   "rotas": "[{\"month\":\"2026-06\",\"extraMonth\":{\"month\":\"2026-07\",\"rows\":[{\"date\":\"2026-07-01\",\"names\":[\"ليلى\"]},{\"date\":\"2026-07-02\",\"names\":[\"ليلى\"]},{\"date\":\"2026-07-03\",\"names\":[\"ليلى\"]},{\"date\":\"2026-07-04\",\"names\":[\"ليلى\"]},{\"date\":\"2026-07-05\",\"names\":[\"ليلى\"]},{\"date\":\"2026-07-06\",\"names\":[\"ليلى\"]},{\"date\":\"2026-07-07\",\"names\":[\"ليلى\"]},{\"date\":\"2026-07-08\",\"names\":[\"ليلى\"]}]},\"slotColumns\":[{\"col\":2,\"header\":\"Consultant\",\"gradeHint\":\"consultant\",\"empty\":false}],\"rows\":[{\"date\":\"2026-06-01\",\"names\":[\"ليلى\"]},{\"date\":\"2026-06-02\",\"names\":[\"ليلى\"]},{\"date\":\"2026-06-03\",\"names\":[\"ليلى\"]},{\"date\":\"2026-06-04\",\"names\":[\"ليلى\"]},{\"date\":\"2026-06-05\",\"names\":[\"ليلى\"]},{\"date\":\"2026-06-06\",\"names\":[\"ليلى\"]},{\"date\":\"2026-06-07\",\"names\":[\"ليلى\"]},{\"date\":\"2026-06-08\",\"names\":[\"ليلى\"]},{\"date\":\"2026-06-09\",\"names\":[\"ليلى\"]}],\"contacts\":[],\"units\":[],\"header\":{},\"signatures\":[],\"warnings\":[],\"pages\":[1]}]",
+   "files": {
+    "files": [
+     {
+      "fileName": "two-month-arabic (pages 1) — 2026-06",
+      "rota": {
+       "month": "2026-06",
+       "slotColumns": [
+        {
+         "col": 2,
+         "header": "Consultant",
+         "gradeHint": "consultant",
+         "empty": false
+        }
+       ],
+       "rows": [
+        {
+         "date": "2026-06-01",
+         "names": [
+          "ليلى"
+         ]
+        },
+        {
+         "date": "2026-06-02",
+         "names": [
+          "ليلى"
+         ]
+        },
+        {
+         "date": "2026-06-03",
+         "names": [
+          "ليلى"
+         ]
+        },
+        {
+         "date": "2026-06-04",
+         "names": [
+          "ليلى"
+         ]
+        },
+        {
+         "date": "2026-06-05",
+         "names": [
+          "ليلى"
+         ]
+        },
+        {
+         "date": "2026-06-06",
+         "names": [
+          "ليلى"
+         ]
+        },
+        {
+         "date": "2026-06-07",
+         "names": [
+          "ليلى"
+         ]
+        },
+        {
+         "date": "2026-06-08",
+         "names": [
+          "ليلى"
+         ]
+        },
+        {
+         "date": "2026-06-09",
+         "names": [
+          "ليلى"
+         ]
+        }
+       ],
+       "contacts": [],
+       "units": [],
+       "header": {},
+       "signatures": [],
+       "warnings": [],
+       "pages": [
+        1
+       ]
+      }
+     },
+     {
+      "fileName": "two-month-arabic (pages 1) — 2026-07",
+      "rota": {
+       "month": "2026-07",
+       "slotColumns": [
+        {
+         "col": 2,
+         "header": "Consultant",
+         "gradeHint": "consultant",
+         "empty": false
+        }
+       ],
+       "rows": [
+        {
+         "date": "2026-07-01",
+         "names": [
+          "ليلى"
+         ]
+        },
+        {
+         "date": "2026-07-02",
+         "names": [
+          "ليلى"
+         ]
+        },
+        {
+         "date": "2026-07-03",
+         "names": [
+          "ليلى"
+         ]
+        },
+        {
+         "date": "2026-07-04",
+         "names": [
+          "ليلى"
+         ]
+        },
+        {
+         "date": "2026-07-05",
+         "names": [
+          "ليلى"
+         ]
+        },
+        {
+         "date": "2026-07-06",
+         "names": [
+          "ليلى"
+         ]
+        },
+        {
+         "date": "2026-07-07",
+         "names": [
+          "ليلى"
+         ]
+        },
+        {
+         "date": "2026-07-08",
+         "names": [
+          "ليلى"
+         ]
+        }
+       ],
+       "contacts": [],
+       "units": [],
+       "header": {},
+       "signatures": [],
+       "warnings": [],
+       "pages": [
+        1
+       ]
+      }
+     }
+    ],
+    "errors": []
+   },
+   "review": {
+    "files": [
+     {
+      "fileName": "two-month-arabic (pages 1) — 2026-06",
+      "rota": {
+       "month": "2026-06",
+       "slotColumns": [
+        {
+         "col": 2,
+         "header": "Consultant",
+         "gradeHint": "consultant",
+         "empty": false
+        }
+       ],
+       "rows": [
+        {
+         "date": "2026-06-01",
+         "names": [
+          "ليلى"
+         ]
+        },
+        {
+         "date": "2026-06-02",
+         "names": [
+          "ليلى"
+         ]
+        },
+        {
+         "date": "2026-06-03",
+         "names": [
+          "ليلى"
+         ]
+        },
+        {
+         "date": "2026-06-04",
+         "names": [
+          "ليلى"
+         ]
+        },
+        {
+         "date": "2026-06-05",
+         "names": [
+          "ليلى"
+         ]
+        },
+        {
+         "date": "2026-06-06",
+         "names": [
+          "ليلى"
+         ]
+        },
+        {
+         "date": "2026-06-07",
+         "names": [
+          "ليلى"
+         ]
+        },
+        {
+         "date": "2026-06-08",
+         "names": [
+          "ليلى"
+         ]
+        },
+        {
+         "date": "2026-06-09",
+         "names": [
+          "ليلى"
+         ]
+        }
+       ],
+       "contacts": [],
+       "units": [],
+       "header": {},
+       "signatures": [],
+       "warnings": [],
+       "pages": [
+        1
+       ]
+      }
+     },
+     {
+      "fileName": "two-month-arabic (pages 1) — 2026-07",
+      "rota": {
+       "month": "2026-07",
+       "slotColumns": [
+        {
+         "col": 2,
+         "header": "Consultant",
+         "gradeHint": "consultant",
+         "empty": false
+        }
+       ],
+       "rows": [
+        {
+         "date": "2026-07-01",
+         "names": [
+          "ليلى"
+         ]
+        },
+        {
+         "date": "2026-07-02",
+         "names": [
+          "ليلى"
+         ]
+        },
+        {
+         "date": "2026-07-03",
+         "names": [
+          "ليلى"
+         ]
+        },
+        {
+         "date": "2026-07-04",
+         "names": [
+          "ليلى"
+         ]
+        },
+        {
+         "date": "2026-07-05",
+         "names": [
+          "ليلى"
+         ]
+        },
+        {
+         "date": "2026-07-06",
+         "names": [
+          "ليلى"
+         ]
+        },
+        {
+         "date": "2026-07-07",
+         "names": [
+          "ليلى"
+         ]
+        },
+        {
+         "date": "2026-07-08",
+         "names": [
+          "ليلى"
+         ]
+        }
+       ],
+       "contacts": [],
+       "units": [],
+       "header": {},
+       "signatures": [],
+       "warnings": [],
+       "pages": [
+        1
+       ]
+      }
+     }
+    ],
+    "slotChoices": [
+     {
+      "header": "Consultant",
+      "needsMode": false,
+      "nameMode": "single",
+      "weekdayCount": "1",
+      "weekendCountDifferent": false,
+      "weekendCount": "1",
+      "holidayCountDifferent": false,
+      "holidayCount": "1",
+      "cols": [
+       {
+        "fileName": "two-month-arabic (pages 1) — 2026-06",
+        "col": 0
+       },
+       {
+        "fileName": "two-month-arabic (pages 1) — 2026-07",
+        "col": 0
+       }
+      ],
+      "empty": false,
+      "include": true,
+      "name": "Consultant",
+      "gradeHint": "consultant",
+      "hours": {
+       "weekday": {
+        "start": "16:00",
+        "hours": 15
+       },
+       "weekend": {
+        "start": "07:00",
+        "hours": 24
+       },
+       "holiday": {
+        "start": "07:00",
+        "hours": 24
+       }
+      },
+      "weekendBlock": true
+     }
+    ],
+    "people": [
+     {
+      "key": "consultant:ليلى",
+      "name": "ليلى",
+      "hint": "consultant",
+      "appearances": 17,
+      "restore": false
+     }
+    ],
+    "restoreAll": false,
+    "attachmentEnds": {},
+    "firstMonth": "2026-08",
+    "useHeading": false,
+    "useSignatures": false,
+    "replaceMonths": {},
+    "unitNameMap": {}
+   },
+   "helpers": {
+    "merges": [],
+    "suggested": null,
+    "people": [
+     {
+      "key": "consultant:ليلى",
+      "name": "ليلى",
+      "hint": "consultant",
+      "appearances": 17,
+      "restore": false
+     }
+    ],
+    "monthLabels": [
+     {
+      "fileName": "two-month-arabic (pages 1) — 2026-06",
+      "label": "30 days, 9 Calls"
+     },
+     {
+      "fileName": "two-month-arabic (pages 1) — 2026-07",
+      "label": "31 days, 8 Calls"
+     }
+    ],
+    "fileCards": [
+     {
+      "fileName": "two-month-arabic (pages 1) — 2026-06",
+      "warnings": [],
+      "spill": null
+     },
+     {
+      "fileName": "two-month-arabic (pages 1) — 2026-07",
+      "warnings": [],
+      "spill": null
+     }
+    ],
+    "signatureCount": 0,
+    "unmatched": [],
+    "units": [],
+    "matchedSlots": [],
+    "staffingWarnings": [],
+    "peopleGradeError": "These imported people need a Grade before the import can be applied: ليلى.",
+    "slotsGradeError": "These included Slots need a Grade before the import can be applied: Consultant."
+   }
+  },
+  {
+   "name": "markers",
+   "rotas": "[{\"month\":\"2026-06\",\"slotColumns\":[{\"col\":2,\"header\":\"Consultant\",\"gradeHint\":\"consultant\",\"empty\":true}],\"rows\":[{\"date\":\"2026-06-01\",\"names\":[null]},{\"date\":\"2026-06-02\",\"names\":[null]}],\"contacts\":[],\"units\":[],\"header\":{},\"signatures\":[],\"warnings\":[\"2 cells held markers such as \\\"لا يوجد\\\", \\\"-\\\" and were read as empty.\"],\"pages\":[1]}]",
+   "files": {
+    "files": [
+     {
+      "fileName": "markers",
+      "rota": {
+       "month": "2026-06",
+       "slotColumns": [
+        {
+         "col": 2,
+         "header": "Consultant",
+         "gradeHint": "consultant",
+         "empty": true
+        }
+       ],
+       "rows": [
+        {
+         "date": "2026-06-01",
+         "names": [
+          null
+         ]
+        },
+        {
+         "date": "2026-06-02",
+         "names": [
+          null
+         ]
+        }
+       ],
+       "contacts": [],
+       "units": [],
+       "header": {},
+       "signatures": [],
+       "warnings": [
+        "2 cells held markers such as \"لا يوجد\", \"-\" and were read as empty."
+       ],
+       "pages": [
+        1
+       ]
+      }
+     }
+    ],
+    "errors": []
+   },
+   "review": {
+    "files": [
+     {
+      "fileName": "markers",
+      "rota": {
+       "month": "2026-06",
+       "slotColumns": [
+        {
+         "col": 2,
+         "header": "Consultant",
+         "gradeHint": "consultant",
+         "empty": true
+        }
+       ],
+       "rows": [
+        {
+         "date": "2026-06-01",
+         "names": [
+          null
+         ]
+        },
+        {
+         "date": "2026-06-02",
+         "names": [
+          null
+         ]
+        }
+       ],
+       "contacts": [],
+       "units": [],
+       "header": {},
+       "signatures": [],
+       "warnings": [
+        "2 cells held markers such as \"لا يوجد\", \"-\" and were read as empty."
+       ],
+       "pages": [
+        1
+       ]
+      }
+     }
+    ],
+    "slotChoices": [
+     {
+      "header": "Consultant",
+      "needsMode": false,
+      "nameMode": "single",
+      "weekdayCount": "1",
+      "weekendCountDifferent": false,
+      "weekendCount": "1",
+      "holidayCountDifferent": false,
+      "holidayCount": "1",
+      "cols": [
+       {
+        "fileName": "markers",
+        "col": 0
+       }
+      ],
+      "empty": true,
+      "include": false,
+      "name": "Consultant",
+      "gradeHint": "consultant",
+      "hours": {
+       "weekday": {
+        "start": "16:00",
+        "hours": 15
+       },
+       "weekend": {
+        "start": "07:00",
+        "hours": 24
+       },
+       "holiday": {
+        "start": "07:00",
+        "hours": 24
+       }
+      },
+      "weekendBlock": false
+     }
+    ],
+    "people": [],
+    "restoreAll": false,
+    "attachmentEnds": {},
+    "firstMonth": "2026-07",
+    "useHeading": false,
+    "useSignatures": false,
+    "replaceMonths": {},
+    "unitNameMap": {}
+   },
+   "helpers": {
+    "merges": [],
+    "suggested": null,
+    "people": [],
+    "monthLabels": [
+     {
+      "fileName": "markers",
+      "label": "30 days, 0 Calls"
+     }
+    ],
+    "fileCards": [
+     {
+      "fileName": "markers",
+      "warnings": [
+       "2 cells held markers such as \"لا يوجد\", \"-\" and were read as empty."
+      ],
+      "spill": null
+     }
+    ],
+    "signatureCount": 0,
+    "unmatched": [],
+    "units": [],
+    "matchedSlots": [],
+    "staffingWarnings": [],
+    "peopleGradeError": null,
+    "slotsGradeError": null
+   }
+  },
+  {
+   "name": "orphan-and-stray",
+   "rotas": "[{\"month\":\"2026-06\",\"slotColumns\":[{\"col\":2,\"header\":\"Consultant\",\"gradeHint\":\"consultant\",\"empty\":false}],\"rows\":[{\"date\":\"2026-06-01\",\"names\":[\"ليلى\"]}],\"contacts\":[],\"units\":[],\"header\":{},\"signatures\":[],\"warnings\":[\"Page 1 has no rota table and does not continue one; its text was not imported.\",\"Page 2: 1 text item could not be placed in the table and was not imported.\"],\"pages\":[2]}]",
+   "files": {
+    "files": [
+     {
+      "fileName": "orphan-and-stray",
+      "rota": {
+       "month": "2026-06",
+       "slotColumns": [
+        {
+         "col": 2,
+         "header": "Consultant",
+         "gradeHint": "consultant",
+         "empty": false
+        }
+       ],
+       "rows": [
+        {
+         "date": "2026-06-01",
+         "names": [
+          "ليلى"
+         ]
+        }
+       ],
+       "contacts": [],
+       "units": [],
+       "header": {},
+       "signatures": [],
+       "warnings": [
+        "Page 1 has no rota table and does not continue one; its text was not imported.",
+        "Page 2: 1 text item could not be placed in the table and was not imported."
+       ],
+       "pages": [
+        2
+       ]
+      }
+     }
+    ],
+    "errors": []
+   },
+   "review": {
+    "files": [
+     {
+      "fileName": "orphan-and-stray",
+      "rota": {
+       "month": "2026-06",
+       "slotColumns": [
+        {
+         "col": 2,
+         "header": "Consultant",
+         "gradeHint": "consultant",
+         "empty": false
+        }
+       ],
+       "rows": [
+        {
+         "date": "2026-06-01",
+         "names": [
+          "ليلى"
+         ]
+        }
+       ],
+       "contacts": [],
+       "units": [],
+       "header": {},
+       "signatures": [],
+       "warnings": [
+        "Page 1 has no rota table and does not continue one; its text was not imported.",
+        "Page 2: 1 text item could not be placed in the table and was not imported."
+       ],
+       "pages": [
+        2
+       ]
+      }
+     }
+    ],
+    "slotChoices": [
+     {
+      "header": "Consultant",
+      "needsMode": false,
+      "nameMode": "single",
+      "weekdayCount": "1",
+      "weekendCountDifferent": false,
+      "weekendCount": "1",
+      "holidayCountDifferent": false,
+      "holidayCount": "1",
+      "cols": [
+       {
+        "fileName": "orphan-and-stray",
+        "col": 0
+       }
+      ],
+      "empty": false,
+      "include": true,
+      "name": "Consultant",
+      "gradeHint": "consultant",
+      "hours": {
+       "weekday": {
+        "start": "16:00",
+        "hours": 15
+       },
+       "weekend": {
+        "start": "07:00",
+        "hours": 24
+       },
+       "holiday": {
+        "start": "07:00",
+        "hours": 24
+       }
+      },
+      "weekendBlock": false
+     }
+    ],
+    "people": [
+     {
+      "key": "consultant:ليلى",
+      "name": "ليلى",
+      "hint": "consultant",
+      "appearances": 1,
+      "restore": false
+     }
+    ],
+    "restoreAll": false,
+    "attachmentEnds": {},
+    "firstMonth": "2026-07",
+    "useHeading": false,
+    "useSignatures": false,
+    "replaceMonths": {},
+    "unitNameMap": {}
+   },
+   "helpers": {
+    "merges": [],
+    "suggested": null,
+    "people": [
+     {
+      "key": "consultant:ليلى",
+      "name": "ليلى",
+      "hint": "consultant",
+      "appearances": 1,
+      "restore": false
+     }
+    ],
+    "monthLabels": [
+     {
+      "fileName": "orphan-and-stray",
+      "label": "30 days, 1 Calls"
+     }
+    ],
+    "fileCards": [
+     {
+      "fileName": "orphan-and-stray",
+      "warnings": [
+       "Page 1 has no rota table and does not continue one; its text was not imported.",
+       "Page 2: 1 text item could not be placed in the table and was not imported."
+      ],
+      "spill": null
+     }
+    ],
+    "signatureCount": 0,
+    "unmatched": [],
+    "units": [],
+    "matchedSlots": [],
+    "staffingWarnings": [],
+    "peopleGradeError": "These imported people need a Grade before the import can be applied: ليلى.",
+    "slotsGradeError": "These included Slots need a Grade before the import can be applied: Consultant."
+   }
+  }
+ ]
+}

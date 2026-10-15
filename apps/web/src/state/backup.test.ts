@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
+import { applyRulePackSettings, rulePack } from '@rota/engine';
 import { backupFileName, parseBackup, serialiseBackup } from './backup';
 import { newDepartmentRecord } from './factory';
 import { SCHEMA_VERSION } from './types';
-import type { AppState } from './types';
+import type { AppState, RulePackProvenance } from './types';
 
 describe('backups', () => {
   it('round-trips the whole document', () => {
@@ -122,4 +123,160 @@ describe('backups from a newer schema (plan 205w)', () => {
     const text = JSON.stringify({ app: 'rota', schemaVersion: 2, exportedAt: '2026-01-01T09:00:00.000Z', state: { schemaVersion: 2, departments: [], activeDepartmentId: null, lastBackupAt: null } });
     expect(parseBackup(text)).toEqual({ schemaVersion: SCHEMA_VERSION, departments: [], activeDepartmentId: null, lastBackupAt: null });
   });
+});
+
+
+it('218b duty fields round-trip at the current schema, preserve unknowns, refuse future 8', () => {
+  const record = newDepartmentRecord('Duty backup', 'generic');
+  record.department.sessionHours = {orDay:8,opdAm:4,opdPm:3.5,academicDay:6};
+  record.department.doctors = [{id:'d',name:'سارة أحمد ١ ۲',gradeId:'junior',contractedFraction:0.6}];
+  const state = {schemaVersion:SCHEMA_VERSION,departments:[record],activeDepartmentId:record.department.id,lastBackupAt:null};
+  expect(parseBackup(serialiseBackup(state))).toEqual(state);
+  const malformed = JSON.parse(serialiseBackup(state));
+  malformed.state.departments[0].department.doctors[0].contractedFraction = '0.6';
+  expect(() => parseBackup(JSON.stringify(malformed))).toThrow(/fraction/);
+  for (const [outer,inner] of [[8,7],[7,8],[8,8]]) expect(() => parseBackup(JSON.stringify({app:'rota',schemaVersion:outer,state:{...state,schemaVersion:inner}}))).toThrow(/newer/);
+});
+
+
+// Frozen schema-4 web guard from 26b5145 apps/web/src/state/backup.ts.
+// Only its translation and migrate dependencies are spies; the guard is unchanged.
+it('218b BASE schema-4 readers refuse new duty backups before migration or writes', () => {
+  let reached = false;
+  const SCHEMA_VERSION = 4;
+  const t = (key: string, _args?: unknown) => key;
+  const migrate = (_raw: unknown) => {reached = true; return {};};
+  function oldParse(text: string) {
+    const parsed = JSON.parse(text) as { app?: unknown; schemaVersion?: unknown; state?: unknown };
+    if (parsed.app !== 'rota') throw new Error(t('backup.invalid'));
+    const inner = typeof parsed.state === 'object' && parsed.state !== null ? (parsed.state as { schemaVersion?: unknown }) : {};
+    const versions = [parsed, inner].filter((v) => 'schemaVersion' in v).map((v) => v.schemaVersion);
+    if (versions.some((v) => !Number.isSafeInteger(v) || (v as number) < 1)) throw new Error(t('backup.invalid'));
+    const stored = Math.max(...(versions as number[]));
+    if (stored > SCHEMA_VERSION) throw new Error(t('backup.versionTooNew', { stored, current: SCHEMA_VERSION }));
+    return migrate(parsed.state);
+  }
+  const record = newDepartmentRecord('Old reader duty', 'generic');
+  record.department.sessionHours = {orDay:8};
+  record.department.doctors = [{id:'d',name:'Test',gradeId:'junior',contractedFraction:0.6}];
+  for (const [outer,inner] of [[5,5],[5,4],[4,5]]) {
+    const stored = {schemaVersion:inner,departments:[record]};
+    const original = JSON.stringify(stored);
+    expect(() => oldParse(JSON.stringify({app:'rota',schemaVersion:outer,state:stored}))).toThrow('backup.versionTooNew');
+    // Frozen DocumentStore.load guard: before engine.migrate(raw).
+    const appleLoadGuard = () => {if (stored.schemaVersion > 4) throw new Error('versionTooNew'); reached = true;};
+    if (inner === 5) expect(appleLoadGuard).toThrow('versionTooNew');
+    expect(JSON.stringify(stored)).toBe(original);
+  }
+  expect(reached).toBe(false);
+});
+
+
+
+it('219b schema 6 round-trips a repeating cycle, preserves unknowns, refuses malformed phases and future 8', () => {
+  const record = newDepartmentRecord('Cycle backup', 'generic');
+  record.department.doctors = [{id:'a',name:'د. أ ١',gradeId:'junior'},{id:'b',name:'Doctor B',gradeId:'junior'}];
+  record.department.slots = [{id:'s',name:'Day Ward',gradeIds:['junior'],hours:{weekday:{start:'08:00',hours:12}},cycle:{anchorDate:'2026-03-29',onDays:7,offDays:7,phases:[{doctorId:'a',line:0},{doctorId:'b',line:1}],fairnessUnit:'blocks'},futureSlotField:'kept'}] as never;
+  const state = {schemaVersion:SCHEMA_VERSION,departments:[record],activeDepartmentId:record.department.id,lastBackupAt:null};
+  expect(parseBackup(serialiseBackup(state))).toEqual(state);
+  const malformed = JSON.parse(serialiseBackup(state));
+  malformed.state.departments[0].department.slots[0].cycle.phases = [{doctorId:'a',line:2}];
+  expect(() => parseBackup(JSON.stringify(malformed))).toThrow(/cycle/i);
+  malformed.state.departments[0].department.slots[0].cycle = {anchorDate:'2026-03-29',onDays:4,offDays:3};
+  expect(() => parseBackup(JSON.stringify(malformed))).toThrow(/cycle/i);
+  for (const [outer,inner] of [[8,7],[7,8],[8,8]]) expect(() => parseBackup(JSON.stringify({app:'rota',schemaVersion:outer,state:{...state,schemaVersion:inner}}))).toThrow(/newer/);
+});
+
+
+// Frozen schema-5 web guard from 1eb494c apps/web/src/state/backup.ts at SCHEMA_VERSION = 5.
+// Only its translation and migrate dependencies are spies; the guard is unchanged.
+it('219b BASE schema-5 readers refuse new cycle backups before migration or writes', () => {
+  let reached = false;
+  const SCHEMA_VERSION = 5;
+  const t = (key: string, _args?: unknown) => key;
+  const migrate = (_raw: unknown) => {reached = true; return {};};
+  function oldParse(text: string) {
+    const parsed = JSON.parse(text) as { app?: unknown; schemaVersion?: unknown; state?: unknown };
+    if (parsed.app !== 'rota') throw new Error(t('backup.invalid'));
+    const inner = typeof parsed.state === 'object' && parsed.state !== null ? (parsed.state as { schemaVersion?: unknown }) : {};
+    const versions = [parsed, inner].filter((v) => 'schemaVersion' in v).map((v) => v.schemaVersion);
+    if (versions.some((v) => !Number.isSafeInteger(v) || (v as number) < 1)) throw new Error(t('backup.invalid'));
+    const stored = Math.max(...(versions as number[]));
+    if (stored > SCHEMA_VERSION) throw new Error(t('backup.versionTooNew', { stored, current: SCHEMA_VERSION }));
+    return migrate(parsed.state);
+  }
+  const record = newDepartmentRecord('Old reader cycles', 'generic');
+  record.department.doctors = [{id:'a',name:'Test',gradeId:'junior'}];
+  record.department.slots = [{id:'s',name:'Day Ward',gradeIds:['junior'],hours:{weekday:{start:'08:00',hours:12}},cycle:{anchorDate:'2026-03-29',onDays:7,offDays:7}}];
+  for (const [outer,inner] of [[6,6],[6,5],[5,6]]) {
+    const stored = {schemaVersion:inner,departments:[record]};
+    const original = JSON.stringify(stored);
+    expect(() => oldParse(JSON.stringify({app:'rota',schemaVersion:outer,state:stored}))).toThrow('backup.versionTooNew');
+    // Frozen DocumentStore.load guard: before engine.migrate(raw).
+    const appleLoadGuard = () => {if (stored.schemaVersion > 5) throw new Error('versionTooNew'); reached = true;};
+    if (inner === 6) expect(appleLoadGuard).toThrow('versionTooNew');
+    expect(JSON.stringify(stored)).toBe(original);
+  }
+  expect(reached).toBe(false);
+});
+
+
+it('222b schema 7 round-trips pack provenance, preserves unknowns, refuses malformed provenance and future 8', () => {
+  const record = newDepartmentRecord('Pack backup', 'generic');
+  const pack = rulePack('eng-tcs');
+  record.department.rules = applyRulePackSettings(record.department.rules, pack);
+  const good: RulePackProvenance = { id: 'eng-tcs', version: 1, appliedAt: '2026-05-04', modifiedAt: '2026-05-09', pending: ['eng-weekly-48', 'eng-exception-long-5', 'eng-exception-days-8'] };
+  record.rulePack = good;
+  const state = {schemaVersion:SCHEMA_VERSION,departments:[record],activeDepartmentId:record.department.id,lastBackupAt:null};
+  expect(parseBackup(serialiseBackup(state))).toEqual(state);
+  const malformed = JSON.parse(serialiseBackup(state));
+  for (const bad of [
+    'eng-tcs', [], null, 7,
+    {...good, id: 'no-such-pack'},
+    {...good, version: 2},
+    {...good, version: 1.5},
+    {...good, appliedAt: '2026-13-01'},
+    {...good, appliedAt: '2026-05-04T09:00:00Z'},
+    {...good, modifiedAt: 'not-a-date'},
+    {...good, pending: 'eng-weekly-48'},
+    {...good, pending: ['eng-weekly-48', 'no-such-provision']},
+    {...good, pending: ['eng-weekly-48', '']},
+  ]) {
+    malformed.state.departments[0].rulePack = bad;
+    const text = JSON.stringify(malformed);
+    expect(() => parseBackup(text), JSON.stringify(bad)).toThrow(/rule pack/i);
+  }
+  for (const [outer,inner] of [[8,7],[7,8],[8,8]]) expect(() => parseBackup(JSON.stringify({app:'rota',schemaVersion:outer,state:{...state,schemaVersion:inner}}))).toThrow(/newer/);
+});
+
+
+// Frozen schema-6 web guard from this branch's round-1 base (ba3faac apps/web/src/state/backup.ts).
+// Only its translation and migrate dependencies are spies; the guard is unchanged.
+it('222b BASE schema-6 readers refuse pack backups before migration or writes', () => {
+  let reached = false;
+  const SCHEMA_VERSION = 6;
+  const t = (key: string, _args?: unknown) => key;
+  const migrate = (_raw: unknown) => {reached = true; return {};};
+  function oldParse(text: string) {
+    const parsed = JSON.parse(text) as { app?: unknown; schemaVersion?: unknown; state?: unknown };
+    if (parsed.app !== 'rota') throw new Error(t('backup.invalid'));
+    const inner = typeof parsed.state === 'object' && parsed.state !== null ? (parsed.state as { schemaVersion?: unknown }) : {};
+    const versions = [parsed, inner].filter((v) => 'schemaVersion' in v).map((v) => v.schemaVersion);
+    if (versions.some((v) => !Number.isSafeInteger(v) || (v as number) < 1)) throw new Error(t('backup.invalid'));
+    const stored = Math.max(...(versions as number[]));
+    if (stored > SCHEMA_VERSION) throw new Error(t('backup.versionTooNew', { stored, current: SCHEMA_VERSION }));
+    return migrate(parsed.state);
+  }
+  const record = newDepartmentRecord('Old reader packs', 'generic');
+  record.rulePack = { id: 'eng-tcs', version: 1, appliedAt: '2026-05-04', pending: ['eng-weekly-48'] };
+  for (const [outer,inner] of [[7,7],[7,6],[6,7]]) {
+    const stored = {schemaVersion:inner,departments:[record]};
+    const original = JSON.stringify(stored);
+    expect(() => oldParse(JSON.stringify({app:'rota',schemaVersion:outer,state:stored}))).toThrow('backup.versionTooNew');
+    // Frozen DocumentStore.load guard: before engine.migrate(raw).
+    const appleLoadGuard = () => {if (stored.schemaVersion > 6) throw new Error('versionTooNew'); reached = true;};
+    if (inner === 7) expect(appleLoadGuard).toThrow('versionTooNew');
+    expect(JSON.stringify(stored)).toBe(original);
+  }
+  expect(reached).toBe(false);
 });

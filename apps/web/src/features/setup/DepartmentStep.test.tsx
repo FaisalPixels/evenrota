@@ -23,6 +23,22 @@ describe('DepartmentStep', () => {
     useAppStore.getState().createDepartment('Department Test', 'generic');
   });
 
+  it('edits session defaults, refuses unsafe hours and clears to absent', () => {
+    renderSetup('department');
+    const field = screen.getByLabelText('OR Day hours');
+    fireEvent.change(field, { target: { value: '8' } });
+    fireEvent.blur(field);
+    expect(activeRecord().department.sessionHours).toEqual({ orDay: 8 });
+    fireEvent.change(field, { target: { value: '25' } });
+    fireEvent.blur(field);
+    expect(activeRecord().department.sessionHours).toEqual({ orDay: 8 });
+    expect(field.getAttribute('aria-invalid')).toBe('true');
+    fireEvent.change(field, { target: { value: '' } });
+    fireEvent.blur(field);
+    expect(JSON.stringify(activeRecord().department)).not.toContain('sessionHours');
+    expect(screen.getByText(/Sessions do not accrue on Leave/)).not.toBeNull();
+  });
+
   it('removing a Grade in use is blocked and names the Doctor', async () => {
     useAppStore.getState().updateRecord(activeRecord().department.id, (r) => ({
       ...r,

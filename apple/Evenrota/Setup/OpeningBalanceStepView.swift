@@ -248,7 +248,6 @@ struct OpeningBalanceStepView: View {
                 Spacer(minLength: Tokens.Spacing.base * 2)
                 Text(view.carryOver ? .openingCarryOverOn : .openingCarryOverOff)
                     .font(.system(Tokens.TextStyle.sm, weight: .semibold))
-                    .fixedSize(horizontal: true, vertical: false)
                     .foregroundStyle(Color("AccentStrong"))
                     .padding(.vertical, Tokens.Spacing.base)
                     .padding(.horizontal, Tokens.Spacing.base * 2.5)
@@ -358,7 +357,11 @@ struct OpeningTotalField: View {
     var commit: (String) -> Void
 
     var body: some View {
-        SetupTextField(label: label, value: value.map(SetupNumber.text) ?? "", identifier: identifier, keyboard: .decimalPad) { raw in
+        // The wrapping caption already names the total. An empty numeric
+        // field need not repeat that long caption as a single-line placeholder;
+        // the field itself still announces the full label to VoiceOver.
+        SetupTextField(label: label, value: value.map(SetupNumber.text) ?? "", identifier: identifier,
+                       keyboard: .decimalPad, shortTitle: "") { raw in
             commit(NumberText.decimal(raw))
         }
     }

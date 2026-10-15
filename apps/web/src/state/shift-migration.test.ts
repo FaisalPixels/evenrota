@@ -6,7 +6,7 @@ import { loadDocument, migrate, saveState } from './persistence';
 import { parseBackup, serialiseBackup } from './backup';
 import { SCHEMA_VERSION } from './types';
 
-function state(version = 4) {
+function state(version = SCHEMA_VERSION) {
   const r = newDepartmentRecord('Shift department', 'emergency-3x8h');
   r.department.rules.maxConsecutiveNights.strength = 'strict';
   r.department.slots[2]!.maxConsecutiveNights = 2;
@@ -15,8 +15,8 @@ function state(version = 4) {
 
 describe('216b schema 4', () => {
   it('coordinates web/Apple and incrementally validates 3→4 without inserting defaults', () => {
-    expect(SCHEMA_VERSION).toBe(4);
-    expect(readFileSync('../../apple/Evenrota/Store/DocumentStore.swift', 'utf8')).toContain('static let schemaVersion = 4');
+    expect(SCHEMA_VERSION).toBe(7);
+    expect(readFileSync('../../apple/Evenrota/Store/DocumentStore.swift', 'utf8')).toContain('static let schemaVersion = 7');
     const s = state();
     expect(parseBackup(serialiseBackup(s))).toEqual(s);
     for (const version of [1, 2, 3, 4]) expect(migrate({ ...s, schemaVersion: version })).toEqual(s);
@@ -24,7 +24,7 @@ describe('216b schema 4', () => {
     delete (old.departments[0]!.department.rules as unknown as Record<string, unknown>).maxConsecutiveNights;
     delete old.departments[0]!.department.slots[2]!.maxConsecutiveNights;
     const migrated = migrate(old);
-    expect(migrated).toEqual({ ...old, schemaVersion: 4 });
+    expect(migrated).toEqual({ ...old, schemaVersion: SCHEMA_VERSION });
     expect(migrated.departments[0]!.department.rules).not.toHaveProperty('maxConsecutiveNights');
   });
   it('preserves omitted legacy rule containers through migration, reopen and backup', () => {
@@ -32,7 +32,7 @@ describe('216b schema 4', () => {
       const old = state(version);
       delete (old.departments[0]!.department as unknown as Record<string, unknown>).rules;
       const migrated = migrate(old);
-      expect(migrated).toEqual({ ...old, schemaVersion: 4 });
+      expect(migrated).toEqual({ ...old, schemaVersion: SCHEMA_VERSION });
       expect(migrated.departments[0]!.department).not.toHaveProperty('rules');
       expect(migrate(migrated)).toEqual(migrated);
       expect(parseBackup(serialiseBackup(migrated))).toEqual(migrated);
@@ -47,7 +47,7 @@ describe('216b schema 4', () => {
       expect(loaded.saveVersion).toBe(7);
       expect(loaded.state!.departments[0]!.department).not.toHaveProperty('rules');
       const restored = parseBackup(serialiseBackup(loaded.state!));
-      expect(restored).toEqual({ ...old, schemaVersion: 4 });
+      expect(restored).toEqual({ ...old, schemaVersion: SCHEMA_VERSION });
       expect(await saveState(restored, loaded.saveVersion)).toBe(8);
       const reopened = await loadDocument();
       expect(reopened).toEqual({ state: restored, saveVersion: 8 });
@@ -111,9 +111,9 @@ describe('216b schema 4', () => {
       await del('rota:state');
     }
   });
-  it('rejects future schema 5 in either envelope or state', () => {
-    for (const [outer, inner] of [[5, 4], [4, 5], [5, 5]]) expect(() => parseBackup(JSON.stringify({ app: 'rota', schemaVersion: outer, state: state(inner) }))).toThrow(/version/);
-    expect(() => migrate(state(5))).toThrow(/version/);
+  it('rejects future schema 8 in either envelope or state', () => {
+    for (const [outer, inner] of [[8, 7], [7, 8], [8, 8]]) expect(() => parseBackup(JSON.stringify({ app: 'rota', schemaVersion: outer, state: state(inner) }))).toThrow(/version/);
+    expect(() => migrate(state(8))).toThrow(/version/);
   });
 });
 

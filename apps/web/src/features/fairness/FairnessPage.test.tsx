@@ -250,3 +250,27 @@ describe('FairnessPage — carry-over on', () => {
     expect(screen.getByTestId('fairness-notes').textContent).toContain('Year-to-date includes the Opening Balance');
   });
 });
+
+
+describe('218b hours returned by the engine', () => {
+  afterEach(() => setEngineForTests(null));
+  it('shows one-decimal hours/target beside Calls and sums monthly hours in YTD without scaling prior counts', async () => {
+    await setupFairness(true);
+    const engine = fakeEngine();
+    engine.validate = vi.fn(async (input: ValidateInput) => ({...resultFor(input), fairness: rowsFor(input.month).map(r => ({...r, hours: input.month === APRIL ? 12.5 : 8.25, targetHours: 10.25}))}));
+    setEngineForTests(engine);
+    renderFairness(MAY);
+    expect((await screen.findByTestId('fairness-hours-j1')).textContent).toBe('8.3 (10.3)');
+    await waitFor(() => expect(screen.getByTestId('fairness-ytd-hours-j1').textContent).toBe('20.8'));
+    screen.getByRole('tab', {name: 'Training Year'}).click();
+    expect((await screen.findByTestId('fairness-year-ytd-hours-j1')).textContent).toBe('20.8');
+  });
+  it('preserves legacy rows and omits the hours column entirely', async () => {
+    await setupFairness(false);
+    setEngineForTests(fakeEngine());
+    renderFairness();
+    await screen.findByTestId('fairness-calls-j1');
+    expect(screen.queryByRole('columnheader', {name: 'Hours'})).toBeNull();
+    expect(screen.queryByTestId('fairness-hours-j1')).toBeNull();
+  });
+});

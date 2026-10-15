@@ -14,12 +14,98 @@ private enum ParityScriptError: Error { case message(String) }
 
 final class SetupParityTests: XCTestCase {
 
+    /// No schema migration is asserted here: this is the current-reader cycle editor round trip.
+    @MainActor func testCycleSlotUsesSharedDraftsPreviewAndRefusalBeforeIds() async throws {
+        let engine = await SharedEngine.get()
+        let ids = SequenceIds(prefix: "cycle-")
+        let core = SetupCore(engine: { engine }, ids: ids)
+        var state = try await core.addSampleDepartment(DocumentSession.emptyState)
+        let dept = try XCTUnwrap(DepartmentSnapshot.active(in: state))
+        let slot = try XCTUnwrap(dept.slots.first)
+        var form = SlotFormFields()
+        form.name = "نهار ٣ ۴"; form.gradeIds = slot.gradeIds
+        form.weekdayHours = .init(start: "08:00", hours: "12")
+        form.runsOn = [0,1,2,3,4,5,6]; form.restDaysBefore = "0"; form.restDaysAfter = "2"
+        form.cycleEnabled = true; form.cycleAnchorDate = "2026-03-29"
+        form.cycleOnDays = "٧"; form.cycleOffDays = "۷"
+        form.cyclePhases = [.init(doctorId: "c1", line: "١"), .init(doctorId: "c2", line: "۲")]
+        form.cycleFairnessUnit = "blocks"
+        let rows = try await core.cyclePreview(state, dept.id, slotId: slot.id, form: form)
+        XCTAssertEqual(rows.count, 5)
+        XCTAssertEqual(rows.last, .init(line: 0, start: "2026-03-29", end: "2026-04-04"))
+        let used = ids.used
+        switch try await core.saveSlot(state, dept.id, slotId: slot.id, form: form) {
+        case .success(let next): state = next
+        case .failure(let error): XCTFail("\(error)"); return
+        }
+        let stored = try XCTUnwrap(DepartmentSnapshot.active(in: state)?.slots.first)
+        let cycle = try XCTUnwrap(stored.cycle)
+        XCTAssertEqual(cycle.anchorDate, "2026-03-29")
+        XCTAssertEqual(cycle.onDays, 7); XCTAssertEqual(cycle.offDays, 7)
+        XCTAssertEqual(cycle.phases, [.init(doctorId: "c1", line: 0), .init(doctorId: "c2", line: 1)])
+        XCTAssertEqual(cycle.fairnessUnit, "blocks")
+        form.seedCycle(cycle)
+        XCTAssertEqual(form.cyclePhases?.map(\.line), ["1", "2"])
+        switch try await core.saveSlot(state, dept.id, slotId: slot.id, form: form) {
+        case .success(let next): XCTAssertEqual(next, state, "re-edit preserves every byte")
+        case .failure(let error): XCTFail("\(error)")
+        }
+        let window = DocumentSession(store: DocumentStore(directory: try StoreFolder.make()), engine: { engine })
+        await window.load(); await window.replaceState(state)
+        let exported = try window.makeBackup()
+        let reopened = try await BackupFile.read(exported.contents, using: engine)
+        XCTAssertEqual(reopened.state, state, "current schema read keeps cycle bytes")
+        // The refusals below save a new Slot, so its name must be free: the
+        // shared core judges the name before the cycle draft, as the web's
+        // own order test pins.
+        let slotName = form.name
+        form.name = "دورة ٧"
+        for bad in ["", "0", "-1", "4"] {
+            form.cycleOnDays = bad; form.cycleOffDays = "3"
+            switch try await core.saveSlot(state, dept.id, slotId: nil, form: form) {
+            case .success: XCTFail("invalid cycle was saved")
+            case .failure(let error):
+                guard case .cycle = error else { XCTFail("wrong refusal: \(error)"); continue }
+            }
+            XCTAssertEqual(ids.used, used, "refusal consumed no id")
+            XCTAssertEqual(DepartmentSnapshot.active(in: state)?.slots.first?.cycle, cycle)
+        }
+        form.seedCycle(cycle); form.nightFloat = true
+        switch try await core.saveSlot(state, dept.id, slotId: nil, form: form) {
+        case .success: XCTFail("Night Float conflict saved")
+        case .failure(let error): XCTAssertEqual(error, .cycle("conflict"))
+        }
+        form.nightFloat = false; form.cycleEnabled = false; form.name = slotName
+        switch try await core.saveSlot(state, dept.id, slotId: slot.id, form: form) {
+        case .success(let next): XCTAssertNil(DepartmentSnapshot.active(in: next)?.slots.first?.cycle)
+        case .failure(let error): XCTFail("\(error)")
+        }
+        XCTAssertEqual(ids.used, used)
+    }
+
     @MainActor func testEveryConfigurableRuleHasAnAppleRow() async throws {
         let core = SetupCore(engine: { await SharedEngine.get() })
         let expected = Set(try await core.rulesCatalog().filter { !$0.structural }.map(\.id))
         let rows = RulesStepView.groups.flatMap { $0.rows }
         XCTAssertTrue(expected.isSubset(of: Set(rows)), "Missing Apple rows: \(expected.subtracting(Set(rows)))")
         XCTAssertEqual(rows.filter { expected.contains($0) }.count, expected.count)
+    }
+
+    /// Plan 222b: every rule a pack diff can set has an Apple row, so the
+    /// preview never names a rule the Rules step cannot show.
+    @MainActor func testEveryPackRuleHasAnAppleRow() async throws {
+        let core = SetupCore(engine: { await SharedEngine.get() })
+        let state = try await core.createDepartment(DocumentSession.emptyState, name: "Pack coverage", presetId: "generic")
+        let dept = try XCTUnwrap(DepartmentSnapshot.active(in: state))
+        let rows = Set(RulesStepView.groups.flatMap { $0.rows })
+        for packId in ["eu-wtd", "eng-tcs", "acgme-general", "acgme-em"] {
+            let diff = try await core.rulePackDiff(state, dept.id, packId: packId)
+            XCTAssertFalse(diff.isEmpty, "\(packId) previews no rows")
+            for row in diff where row.rowKind == "setting" {
+                let rule = try XCTUnwrap(row.rule, "\(packId)/\(row.provisionId) sets no rule")
+                XCTAssertTrue(rows.contains(rule), "Apple row missing pack rule \(rule)")
+            }
+        }
     }
 
     @MainActor func testShiftPresetAndOverridesUseSharedCoreAndPreserveOnReedit() async throws {
@@ -120,6 +206,7 @@ final class SetupParityTests: XCTestCase {
         switch op {
         case "createDepartment": return try await core.createDepartment(state, name: string("name"), presetId: string("presetId"))
         case "setDepartmentName": return try await core.setDepartmentName(state, dept, name: string("name"))
+        case "setSessionHours": return try await core.setSessionHours(state, dept, key: string("key"), raw: string("raw"))
         case "setWeekendDays": return try await core.setWeekendDays(state, dept, weekendDays: try XCTUnwrap(step["weekendDays"] as? [Int]))
         case "setTrainingYearStartMonth": return try await core.setTrainingYearStartMonth(state, dept, month: try XCTUnwrap(step["month"] as? Int))
         case "setUnitLabel": return try await core.setUnitLabel(state, dept, unitLabel: string("unitLabel"))
@@ -379,6 +466,7 @@ final class SetupParityTests: XCTestCase {
         f.gradeId = form["gradeId"] as? String ?? ""
         f.unitId = form["unitId"] as? String ?? ""
         f.phone = form["phone"] as? String ?? ""
+        f.contractedFraction = form["contractedFraction"] as? String
         f.activeFrom = form["activeFrom"] as? String ?? ""
         f.activeTo = form["activeTo"] as? String ?? ""
         f.trainingLevel = form["trainingLevel"] as? String ?? ""
