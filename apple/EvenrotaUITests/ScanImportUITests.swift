@@ -217,7 +217,25 @@ final class ScanImportUITests: XCTestCase {
             // covered Cancel shares the label and can never be hittable beneath
             // the presented picker.
             let cancel = app.buttons.matching(NSPredicate(format: "identifier == 'Cancel'")).firstMatch
-            XCTAssertTrue(cancel.waitForExistence(timeout: 15)); cancel.tap()
+            // iOS 27's remote picker host took 16.5 s to show anything once
+            // (round 14's Files open, run 20261014-210529) and swallows a
+            // synthesized tap whole (the pickPhoto grid, run 20261014-154041).
+            // The r3 Pro Max run (20261015-061524) tapped import.photos in the
+            // RTL leg and no Cancel existed 15 s later. So iOS 27 gets pick()'s
+            // 30 s open budget, plus one retry when the app itself proves no
+            // sheet ever presented — import.photos still hittable means the
+            // first tap never took, because a presented picker covers it.
+            // iOS 26 keeps the exact 15 s the SE runs pass with.
+            if #available(iOS 27, *) {
+                if !cancel.waitForExistence(timeout: 15) {
+                    attachScreen(app, "scan-picker-cancel-missing")
+                    if app.buttons["import.photos"].isHittable { app.buttons["import.photos"].tap() }
+                }
+                XCTAssertTrue(cancel.waitForExistence(timeout: 30))
+            } else {
+                XCTAssertTrue(cancel.waitForExistence(timeout: 15))
+            }
+            cancel.tap()
             XCTAssertTrue(app.buttons["import.photos"].waitForExistence(timeout: 10))
             tap(app.buttons["import.cancel"], in: app); app.terminate()
         }
