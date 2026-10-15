@@ -8,7 +8,7 @@ import XCTest
 @testable import Evenrota
 
 final class BackupFileTests: XCTestCase {
-    static let goldens = ["v1", "v2-sample", "unknown-fields", "golden", "v3-staffing", "v4-rules", "v5-duty-hours", "v6-cycles", "v7-packs", "v8-codes"]
+    static let goldens = ["v1", "v2-sample", "unknown-fields", "golden", "v3-staffing", "v4-rules", "v5-duty-hours", "v6-cycles", "v7-packs", "v8-codes", "v9-directory"]
 
     /// The web's fixed export time for every backup-export-*.json golden.
     private func fixedExportedAt() throws -> String {
@@ -80,20 +80,20 @@ final class BackupFileTests: XCTestCase {
     /// A backup from a newer schema is refused, whether the outer or the inner version says so; nothing is migrated down.
     @MainActor func testImportRefusesANewerSchemaOuterOrInner() async throws {
         let engine = await SharedEngine.get()
-        let v9 = try Fixture.data("backup-v9.json")
+        let v10 = try Fixture.data("backup-v10.json")
         let v2 = try Fixture.data("backup-v2-sample.json")
-        let outerOnly = try JSONText.settingMember("schemaVersion", to: Data("9".utf8), in: v2)
-        let innerOnly = try JSONText.settingMember("state", to: try JSONText.settingMember("schemaVersion", to: Data("9".utf8), in: try XCTUnwrap(JSONText.member("state", of: v2))), in: v2)
-        for (what, data) in [("v9 golden", v9), ("outer 9", outerOnly), ("inner 9", innerOnly)] {
+        let outerOnly = try JSONText.settingMember("schemaVersion", to: Data("10".utf8), in: v2)
+        let innerOnly = try JSONText.settingMember("state", to: try JSONText.settingMember("schemaVersion", to: Data("10".utf8), in: try XCTUnwrap(JSONText.member("state", of: v2))), in: v2)
+        for (what, data) in [("v10 golden", v10), ("outer 10", outerOnly), ("inner 10", innerOnly)] {
             do {
                 _ = try await BackupFile.read(data, using: engine)
                 XCTFail("\(what): accepted")
             } catch let error as BackupFile.ImportError {
-                XCTAssertEqual(error, .versionTooNew(9), what)
+                XCTAssertEqual(error, .versionTooNew(10), what)
             }
         }
-        XCTAssertEqual(BackupSettings.message(for: BackupFile.ImportError.versionTooNew(9)),
-                       "This backup was saved by a newer version of Evenrota (version 9; this app understands up to version 8). Update the app, then restore it.")
+        XCTAssertEqual(BackupSettings.message(for: BackupFile.ImportError.versionTooNew(10)),
+                       "This backup was saved by a newer version of Evenrota (version 10; this app understands up to version 9). Update the app, then restore it.")
     }
 
     @MainActor func testInvalidVersionsAreRefusedBeforeMigration() async throws {

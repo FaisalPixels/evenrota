@@ -104,7 +104,7 @@ test('a backup from a newer version is refused and the stored data is unchanged'
 
   await expect(
     page.getByText(
-      'Could not restore this file: This backup was made by a newer version of Evenrota (version 9; this app understands up to version 8). Update the app first.',
+      'Could not restore this file: This backup was made by a newer version of Evenrota (version 10; this app understands up to version 9). Update the app first.',
     ),
   ).toBeVisible();
   await expect(page.getByRole('dialog')).toHaveCount(0);
