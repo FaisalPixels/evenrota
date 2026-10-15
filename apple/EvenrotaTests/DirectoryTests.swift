@@ -27,16 +27,17 @@ final class DirectoryTests: XCTestCase {
         try storedForm(state, saveVersion: 3).write(to: store.fileURL)
         let loaded = try await store.load(using: await SharedEngine.get())
         XCTAssertEqual(loaded.saveVersion, 3)
-        XCTAssertEqual(loaded.state, state)
+        let migrated = try XCTUnwrap(loaded.state)
+        XCTAssertEqual(migrated, state)
         // The exact digits survive, leading zeros and the plus included.
         for (what, digits) in [("extension", "0123"), ("direct line", "+96611234567"), ("retired line", "059"), ("pager", "9207")] {
-            XCTAssertNotNil(loaded.state.range(of: Data("\"number\":\"\(digits)\"".utf8)), what)
+            XCTAssertNotNil(migrated.range(of: Data("\"number\":\"\(digits)\"".utf8)), what)
         }
         // Saving writes only the new save version; the directory is untouched.
-        let next = try await store.save(loaded.state, expectedVersion: 3)
+        let next = try await store.save(migrated, expectedVersion: 3)
         XCTAssertEqual(next, 4)
         let reopened = try await DocumentStore(directory: folder).load(using: await SharedEngine.get())
-        XCTAssertEqual(reopened.state, loaded.state)
+        XCTAssertEqual(reopened.state, migrated)
     }
 
     @MainActor func testASchema8DocumentCarryingHospitalsMigratesTo9WithTheDirectoryUntouched() async throws {

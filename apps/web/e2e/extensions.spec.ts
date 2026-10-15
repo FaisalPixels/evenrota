@@ -1,10 +1,11 @@
 /**
- * Plan 230a phase-1 E2E: the Extensions directory screen runs on an
- * in-memory store (no persistence yet), so every test builds its data
- * inside one page context without reloading in between.
+ * Plan 230a E2E: the Extensions directory screen runs on persisted state
+ * (`AppState.hospitals`, schema 9), so the journey also proves the directory
+ * survives a reload — it rides the one document, its autosave and its backups.
  */
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
+import { waitForSaved } from './helpers/seed';
 
 const TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'];
 
@@ -42,7 +43,6 @@ test.describe('extensions directory journey', () => {
     await page.goto('/extensions');
     await expect(page.getByRole('main').getByRole('heading', { level: 2, name: 'Extensions' })).toBeVisible();
     await expect(page.getByText('Personal mobiles never belong here.')).toBeVisible();
-    await expect(page.getByText('Entries stay on this device for now and are not included in backups yet.')).toBeVisible();
 
     await addHospital(page, 'Ward A Hospital');
     await expect(page.getByText('No confirmed switchboard number yet.')).toBeVisible();
@@ -79,6 +79,22 @@ test.describe('extensions directory journey', () => {
     await page.getByRole('row', { name: /Kitchen/ }).getByRole('button', { name: 'Re-open for re-review' }).click();
     await page.getByLabel('Show retired entries').uncheck();
     await expect(page.getByRole('row', { name: /Kitchen/ })).toBeVisible();
+
+    // Phase 2: the directory is persisted document state — it survives a reload.
+    await waitForSaved(page);
+    const stored = await page.evaluate(async () => {
+      const db = await new Promise<IDBDatabase>((resolve, reject) => { const r = indexedDB.open('keyval-store'); r.onsuccess = () => resolve(r.result); r.onerror = () => reject(r.error); });
+      const state = await new Promise<unknown>((resolve, reject) => { const r = db.transaction('keyval').objectStore('keyval').get('rota:state'); r.onsuccess = () => resolve(r.result); r.onerror = () => reject(r.error); });
+      db.close();
+      return state as { schemaVersion: number; hospitals: { name: string; entries: { service: string; number: string }[] }[] };
+    });
+    expect(stored.schemaVersion).toBe(9);
+    expect(stored.hospitals).toHaveLength(1);
+    expect(stored.hospitals[0]!.name).toBe('Ward A Hospital');
+    expect(stored.hospitals[0]!.entries.map((e) => [e.service, e.number])).toContainEqual(['Kitchen', '0123']);
+    await page.reload();
+    await expect(page.getByRole('row', { name: /Kitchen/ })).toBeVisible();
+    await expect(page.getByRole('row', { name: /Pharmacy line/ }).getByRole('link', { name: 'Call Pharmacy line' })).toHaveAttribute('href', 'tel:+96611234567');
   });
 
   test('digits stay isolated in RTL with no horizontal overflow', async ({ page }) => {
