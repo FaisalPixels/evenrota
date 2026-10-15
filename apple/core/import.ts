@@ -28,13 +28,14 @@ import {
   type RotaFileSource,
 } from '../../apps/web/src/features/import-rota/review';
 import { suggestMerges, suggestPerson } from '../../apps/web/src/import/rota/identity';
-import { readRotaPdf } from '../../apps/web/src/import/rota/pdf';
+import { readRotaPdf, rotasFromPages, type PdfPage } from '../../apps/web/src/import/rota/pdf';
 import type { UnitsGrade } from '../../apps/web/src/import/rota/parse';
 import type { AppState, DepartmentRecord } from '../../apps/web/src/state/types';
 import { corePdfjs } from './pdfjsCore';
 
 export const IMPORT_KINDS = [
   'readRotaPdf',
+  'readRotaBoxes',
   'rotaFilesInit',
   'reviewInit',
   'reviewHelpers',
@@ -117,6 +118,10 @@ export async function runImport(kind: ImportKind, payload: unknown): Promise<Imp
 
 async function run(kind: ImportKind, p: Record<string, unknown>, deps: Deps): Promise<unknown> {
   switch (kind) {
+    case 'readRotaBoxes': {
+      const { pages, grades } = p as unknown as { pages: PdfPage[]; grades?: UnitsGrade[] };
+      return rotasFromPages(pages, grades);
+    }
     case 'readRotaPdf': {
       // A File built from the bytes, as the web's file input hands it over.
       const { name, bytes, grades } = p as unknown as { name: string; bytes: string; grades?: UnitsGrade[] };

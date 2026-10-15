@@ -147,6 +147,11 @@ function mergeRotas(a: PdfRota, b: PdfRota): PdfRota {
  */
 export async function readRotaPdf(file: File, pdfjs?: PdfjsModule, grades?: readonly UnitsGrade[]): Promise<PdfRota[]> {
   const { pages } = await readPdfText(await file.arrayBuffer(), pdfjs);
+  return rotasFromPages(pages, grades);
+}
+
+/** Pure pages-to-rotas seam shared by text PDFs and Apple Vision boxes. */
+export function rotasFromPages(pages: PdfPage[], grades?: readonly UnitsGrade[]): PdfRota[] {
   const segments: Segment[] = [];
   /** Notes about pages before the first table, given to the first rota. */
   const orphanNotes: string[] = [];
