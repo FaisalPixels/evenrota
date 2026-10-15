@@ -240,7 +240,7 @@ describe('217b remembered code conventions', () => {
 
   it('the latest review wins per token fold and merges what earlier reviews taught', () => {
     const file = decidedFile();
-    const base = { ...record(), codeConventions: { tokens: [
+    const base: DepartmentRecord = { ...record(), codeConventions: { tokens: [
       { token: 'D', meaning: { kind: 'slot', slotId: 'day' } },
       { token: 'E', meaning: { kind: 'leave', type: 'Education' } },
       { token: 'OLD', meaning: { kind: 'off' } },
@@ -262,7 +262,7 @@ describe('217b remembered code conventions', () => {
     ];
     const file = decidedFile(grid);
     file.conventions.tokens = file.conventions.tokens.filter((entry) => entry.token !== 'N');
-    const base = { ...record(), codeConventions: { tokens: [
+    const base: DepartmentRecord = { ...record(), codeConventions: { tokens: [
       { token: 'GONE', meaning: { kind: 'slot', slotId: 'deleted-slot' } },
     ] } };
     const applied = applyCodesImport(base, planOf(file, gradedPeople(file), {}), [], { newId: () => 'x', now: () => '2026-04-30T12:00:00.000Z' });
@@ -273,7 +273,7 @@ describe('217b remembered code conventions', () => {
     const blankPeople = [{ key: 'unknown:test', name: 'Test', hint: 'unknown' as const, gradeId: 'consultant', appearances: 1 }];
     const blank = decidedFile([['Name', '2026-04-01'], ['Dr Test', '']]);
     blank.conventions.tokens = [];
-    const stale = { ...record(), codeConventions: { tokens: [{ token: 'GONE', meaning: { kind: 'slot', slotId: 'deleted-slot' } }] } };
+    const stale: DepartmentRecord = { ...record(), codeConventions: { tokens: [{ token: 'GONE', meaning: { kind: 'slot', slotId: 'deleted-slot' } }] } };
     const appliedEmpty = applyCodesImport(stale, planOf(blank, blankPeople, {}), [], { newId: () => 'y', now: () => '2026-04-30T12:00:00.000Z' });
     expect('codeConventions' in appliedEmpty).toBe(false);
     const fresh = applyCodesImport(record(), planOf(blank, blankPeople, {}), [], { newId: () => 'z', now: () => '2026-04-30T12:00:00.000Z' });
@@ -282,7 +282,7 @@ describe('217b remembered code conventions', () => {
 
   it('initCodesFiles prefills remembered meanings and never offers one whose Slot is gone', () => {
     const grid = aprilGrid();
-    const saved = { tokens: [
+    const saved: DepartmentRecord['codeConventions'] = { tokens: [
       { token: 'D', meaning: { kind: 'slot', slotId: 'day' } },
       { token: 'N', meaning: { kind: 'slot', slotId: 'deleted-slot' } },
       { token: 'SL', meaning: { kind: 'leave', type: 'Sick leave' } },

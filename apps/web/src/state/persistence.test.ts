@@ -5,7 +5,7 @@ import { newDepartmentRecord } from './factory';
 import { parseBackup } from './backup';
 import { loadDocument, loadState, migrate, readSaveVersion, SaveConflictError, saveState, StateVersionError } from './persistence';
 import { SCHEMA_VERSION } from './types';
-import type { AppState } from './types';
+import type { AppState, DepartmentRecord } from './types';
 
 function stateWith(...names: string[]): AppState {
   const departments = names.map((n) => newDepartmentRecord(n, 'saudi-scfhs'));
@@ -432,7 +432,7 @@ describe('217b schema 8 Slot codes and remembered conventions', () => {
     expect(loaded!.departments[0]!.department.slots.map(slot => slot.code)).toEqual(['D', 'و۲']);
   });
   it('refuses malformed conventions without overwriting the stored document', async () => {
-    const good = { tokens: [{ token: 'D', meaning: { kind: 'slot', slotId: 'day' } }] };
+    const good: DepartmentRecord['codeConventions'] = { tokens: [{ token: 'D', meaning: { kind: 'slot', slotId: 'day' } }] };
     const bad = [
       'D', [], null, 8, {}, { tokens: 'D' }, { tokens: {} },
       { tokens: [null, 'D', 7] },
