@@ -2025,6 +2025,7 @@ extension SetupUITests {
             app.terminate(); app.launchArguments.removeFirst(2); app.launch(); openSetup(app)
             XCTAssertTrue(app.staticTexts["setup.departmentName"].waitForExistence(timeout: 15))
             goToStep(app, "slots"); tapVisible(app.buttons["setup.slot.cons.edit"], in: app)
+            cycleWaitForSheet(app)
             XCTAssertEqual(app.textFields["setup.slot.cycle.anchor"].value as? String, "2026-03-29")
             XCTAssertEqual(app.textFields["setup.slot.cycle.on"].value as? String, "7")
             XCTAssertEqual(app.textFields["setup.slot.cycle.phase.0.line"].value as? String, "1")
@@ -2036,6 +2037,7 @@ extension SetupUITests {
             cycleReveal(save, in: app); save.tap()
             XCTAssertTrue(app.otherElements["setup.slot.form"].waitForNonExistence(timeout: 15))
             tapVisible(app.buttons["setup.slot.cons.edit"], in: app)
+            cycleWaitForSheet(app)
             XCTAssertFalse(app.textFields["setup.slot.cycle.on"].exists)
             let cancel = app.buttons["setup.slot.cancel"]
             cycleReveal(cancel, in: app); cancel.tap()
@@ -2043,7 +2045,20 @@ extension SetupUITests {
         }
     }
 
-    /// Sample the actual target frame after every drag; never reset a sheet by swiping down.
+    /// The reopened sheet can present seconds behind its own accessibility
+    /// nodes, which already answer queries; a reveal started that early drags
+    /// the page beneath instead of the form. Wait for the form to exist, for
+    /// its top control to be hittable, and for it to stop moving.
+    @MainActor private func cycleWaitForSheet(_ app: XCUIApplication) {
+        let form = app.otherElements["setup.slot.form"]
+        XCTAssertTrue(form.waitForExistence(timeout: 10))
+        let name = app.textFields["setup.slot.name"]
+        let appeared = XCTNSPredicateExpectation(predicate: NSPredicate(format: "hittable == YES"), object: name)
+        XCTAssertEqual(XCTWaiter.wait(for: [appeared], timeout: 30), .completed)
+        cycleStable(name)
+    }
+
+    /// Sample the target frame after every drag; never reset a sheet by swiping down.
     @MainActor private func cycleStable(_ element: XCUIElement) {
         var previous = element.frame
         var same = 0
@@ -2068,7 +2083,14 @@ extension SetupUITests {
             let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0.58)).withOffset(CGVector(dx: 12, dy: 0))
             let direction: CGFloat = element.frame.minY < visible.minY ? 1 : -1
             let before = element.frame
-            start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: direction * min(150, visible.height / 3))))
+            // Reaching the phase rows from the top of the AX5 form takes more
+            // third-of-visible drags than the loop has iterations, so drag by
+            // nearly half the visible area. The end point is clamped to stay
+            // below the nav bar and inside the window, and the loop re-checks
+            // the frame after every drag, so nothing is tapped in the reserves.
+            let startY = window.minY + window.height * 0.58
+            let travel = max(120, min(visible.height * 0.6, startY - top - 24, window.maxY - 8 - startY))
+            start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: direction * travel)))
             cycleStable(element)
             // At the end of the scroll the form's last row cannot rise further. A sheet has no tab bar,
             // and a home-button phone has no home indicator, so the bottom reserve holds no chrome there.
