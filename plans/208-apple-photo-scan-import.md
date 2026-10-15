@@ -154,3 +154,7 @@ What I was unsure about, with the file each doubt is from.
   2. `testPhotoAndScannedPDFReachTheUnchangedReviewInBothTimeZones` uses the real picker when `ProcessInfo.operatingSystemVersion.majorVersion < 27`. On 27 and later it uses the injected pick. Log which path ran, and assert the photo row `import.file.Photo - IMG_0001` exactly as now.
   3. The capture-controls test keeps opening and cancelling the real picker on every OS. It already passes on iOS 27, which proves the picker presents and dismisses there.
   4. The owner's on-device check stays open as an owner item. Real-device PHPicker selection is not a simulator gate.
+
+## Plan 217b contract note (2026-10-15)
+
+A photo or scanned-PDF page whose layout is a person × date codes grid (a person column with date headers, no Slot name columns) feeds the *same* codes review as the file importer: the recognised table becomes a `CodesSource` (grid plus any legend rows) through `rotaFilesInit`, then the unchanged `reviewInit` mapping questions and the shared `applyCodesImport` Confirm. The per-file mode choice and the remembered `codeConventions` behave exactly as plan 207's 217b note records; recognition never proposes a token meaning — the legend proposes, a remembered convention confirms, and the review decides. Schema 8's optional Slot codes and conventions ride the document through the core untouched. This note annotates the contract only; 217b changed no Swift.
