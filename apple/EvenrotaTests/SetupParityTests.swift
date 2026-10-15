@@ -55,6 +55,11 @@ final class SetupParityTests: XCTestCase {
         let exported = try window.makeBackup()
         let reopened = try await BackupFile.read(exported.contents, using: engine)
         XCTAssertEqual(reopened.state, state, "current schema read keeps cycle bytes")
+        // The refusals below save a new Slot, so its name must be free: the
+        // shared core judges the name before the cycle draft, as the web's
+        // own order test pins.
+        let slotName = form.name
+        form.name = "دورة ٧"
         for bad in ["", "0", "-1", "4"] {
             form.cycleOnDays = bad; form.cycleOffDays = "3"
             switch try await core.saveSlot(state, dept.id, slotId: nil, form: form) {
@@ -70,7 +75,7 @@ final class SetupParityTests: XCTestCase {
         case .success: XCTFail("Night Float conflict saved")
         case .failure(let error): XCTAssertEqual(error, .cycle("conflict"))
         }
-        form.nightFloat = false; form.cycleEnabled = false
+        form.nightFloat = false; form.cycleEnabled = false; form.name = slotName
         switch try await core.saveSlot(state, dept.id, slotId: slot.id, form: form) {
         case .success(let next): XCTAssertNil(DepartmentSnapshot.active(in: next)?.slots.first?.cycle)
         case .failure(let error): XCTFail("\(error)")

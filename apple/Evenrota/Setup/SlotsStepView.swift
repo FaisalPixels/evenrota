@@ -747,13 +747,23 @@ struct SlotHoursGroup: View {
     var onEdit: () -> Void
     @State private var reading: String?
     @State private var postCall: Bool?
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     private var hoursValue: Double { Double(draft.hours) ?? 0 }
+
+    /// The start and hours controls stack at accessibility sizes, as the
+    /// other Setup rows do: side by side, the hours field is squeezed to a
+    /// width its largest Dynamic Type text clips in.
+    private var rowLayout: AnyLayout {
+        dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: Tokens.Spacing.base * 2))
+            : AnyLayout(HStackLayout(spacing: Tokens.Spacing.base * 3))
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: Tokens.Spacing.base * 2) {
             SetupLabel(Text(verbatim: label))
-            HStack(spacing: Tokens.Spacing.base * 3) {
+            rowLayout {
                 VStack(alignment: .leading, spacing: Tokens.Spacing.base) {
                     SetupLabel(Text(.setupSlotStart))
                         .accessibilityHidden(true)

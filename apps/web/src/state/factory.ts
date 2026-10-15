@@ -79,12 +79,17 @@ export function newDepartmentRecord(name: string, presetId: PresetId): Departmen
 export function sampleDepartmentRecord(deps: { newId(): string }): DepartmentRecord {
   // A fresh id every time: trying the sample twice must give two independent departments.
   const department = { ...sampleDepartment(), id: deps.newId() };
+  // Born complete and in migrate()'s canonical order (defaults first, the
+  // department's own data after), like a record that has been loaded once:
+  // a current-schema backup round trip keeps every byte, so the Preset's
+  // Leave entitlements (empty for the generic Preset) are there from the start.
   return {
+    ...defaultDepartmentRecordFields(department.name),
     department,
     presetId: 'generic',
-    ...defaultDepartmentRecordFields(department.name),
     setupComplete: true,
     firstMonth: '2026-04',
+    leaveEntitlements: presetLeaveEntitlements('generic'),
   };
 }
 
