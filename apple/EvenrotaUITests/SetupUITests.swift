@@ -2017,6 +2017,7 @@ extension SetupUITests {
             if app.buttons["setup.keyboard.done"].exists { app.buttons["setup.keyboard.done"].tap() }
             XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 5))
             cycleReveal(line, in: app)
+            cycleRefreshFrames(app, backTo: line)
             attachScreen(app, "219b-cycle-\(dark ? "dark-AX5-rtl" : "light")")
             try auditScreen(app)
             let save = app.buttons["setup.slot.save"]
@@ -2056,6 +2057,23 @@ extension SetupUITests {
         let appeared = XCTNSPredicateExpectation(predicate: NSPredicate(format: "hittable == YES"), object: name)
         XCTAssertEqual(XCTWaiter.wait(for: [appeared], timeout: 30), .completed)
         cycleStable(name)
+    }
+
+    /// The audit walks every element's accessibility frame, including the
+    /// fields scrolled offscreen, and a bridged UIKitTextField keeps the
+    /// last frame its accessibility bridge published: measured in the p3
+    /// xcresult, the weekday-hours field still carried its keyboard-era
+    /// mid-viewport frame, so the audit sampled the Remove Start line
+    /// button's label against the sheet surface (1.04:1) instead of the
+    /// field's own colours (15:1). A bridged text field's frame is
+    /// re-published only while it is on screen, so scroll the form to its
+    /// top and back down: every field above the audit point passes through
+    /// the keyboard-less viewport and its kept frame ends clipped at the
+    /// top edge, where the audit's existing chrome excuse applies, never
+    /// mid-viewport over unrelated pixels.
+    @MainActor private func cycleRefreshFrames(_ app: XCUIApplication, backTo line: XCUIElement) {
+        cycleReveal(app.textFields["setup.slot.name"], in: app)
+        cycleReveal(line, in: app)
     }
 
     /// Sample the target frame after every drag; never reset a sheet by swiping down.
