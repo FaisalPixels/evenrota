@@ -2068,7 +2068,14 @@ extension SetupUITests {
             let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0.58)).withOffset(CGVector(dx: 12, dy: 0))
             let direction: CGFloat = element.frame.minY < visible.minY ? 1 : -1
             let before = element.frame
-            start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: direction * min(150, visible.height / 3))))
+            // The reopened sheet can present seconds behind its accessibility
+            // nodes, and drags made before it animates in scroll the page
+            // beneath instead. A near-half-screen drag still reaches the phase
+            // rows from the top of the AX5 form after such a stall, where the
+            // old third-of-visible travel exhausted the 30 iterations.
+            let startY = window.minY + window.height * 0.58
+            let travel = max(120, min(visible.height * 0.6, startY - top - 24, window.maxY - 8 - startY))
+            start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: direction * travel)))
             cycleStable(element)
             // At the end of the scroll the form's last row cannot rise further. A sheet has no tab bar,
             // and a home-button phone has no home indicator, so the bottom reserve holds no chrome there.
