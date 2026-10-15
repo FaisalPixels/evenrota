@@ -182,7 +182,7 @@ export function ImportRotaWizard({ onClose }: { onClose(): void }) {
           codesErrs.push({ fileName: entry.fileName, message: t('importRota.codes.reason.unreadable', { file: entry.fileName }) });
           continue;
         }
-        const decided = initCodesFiles([source], [...names.map((f) => f.rota.month), ...codes.map((f) => f.month)], dept!.slots);
+        const decided = initCodesFiles([source], [...names.map((f) => f.rota.month), ...codes.map((f) => f.month)], dept!.slots, record!.codeConventions);
         codes.push(...decided.files);
         codesErrs.push(...decided.errors);
       }
@@ -255,7 +255,7 @@ export function ImportRotaWizard({ onClose }: { onClose(): void }) {
           : personPdf
             ? { kind: 'pdf', fileName: file.name, grid: personPdf.grid, legend: personPdf.legend }
             : null;
-        const personDecision = personSource ? initCodesFiles([personSource], [], dept!.slots) : { files: [], errors: [] };
+        const personDecision = personSource ? initCodesFiles([personSource], [], dept!.slots, record!.codeConventions) : { files: [], errors: [] };
         const personOk = personDecision.files.length > 0;
         next.push({
           fileName: file.name,

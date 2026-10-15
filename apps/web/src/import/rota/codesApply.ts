@@ -10,7 +10,7 @@ import type { Call, MonthKey, Slot } from '@rota/engine';
 import { callsForSlotDate, slotStaffingCount } from '@rota/engine';
 import { t } from '../../i18n';
 import { nameKey } from '../names';
-import { codeTokenKey, resolveCodeMeaning, type CodeConventions, type CodeMeaning, type TokenSplitConvention } from './codes';
+import { codeTokenKey, resolveCodeMeaning, type CodeConventions, type CodeMeaning, type RememberedCodeMeaning, type TokenSplitConvention } from './codes';
 import { parsePersonGrid } from './personGrid';
 import { personKey } from './identity';
 import { newSlotProblems, proposedCodesCalls, unresolvedCodesTokens, codesPeopleGradeError, codesSlotGradeError } from '../../features/import-rota/codesReview';
@@ -217,10 +217,32 @@ export function applyCodesImport(record: DepartmentRecord, plan: CodesApplyPlan,
     months[file.month] = { month: file.month, draft: calls, pinned: [], revisions: [...archived, revision] };
   }
 
-  return {
-    ...record,
+  // Remembered conventions (Step 5): the confirmed meanings of this review
+  // teach the department, latest review winning per token fold, beside what
+  // earlier imports taught it. A new-Slot draft resolves to the id it was
+  // actually given; a meaning whose Slot no longer exists after the write is
+  // dropped rather than kept stale, and a department left with nothing
+  // confirmed carries no key at all.
+  const remembered = new Map<string, { token: string; meaning: RememberedCodeMeaning }>();
+  for (const { token, meaning } of record.codeConventions?.tokens ?? []) remembered.set(codeTokenKey(token), { token, meaning });
+  for (const file of plan.files) {
+    for (const { token, meaning } of file.conventions.tokens) {
+      if (meaning.kind === 'unknown') continue;
+      if (meaning.kind === 'slot' && 'newSlot' in meaning) {
+        remembered.set(codeTokenKey(token), { token, meaning: { kind: 'slot', slotId: slotIdOfNew(meaning) } });
+        continue;
+      }
+      remembered.set(codeTokenKey(token), { token, meaning });
+    }
+  }
+  const slotIdsLive = new Set(slots.map(slot => slot.id));
+  const tokens = [...remembered.values()].filter(({ meaning }) => meaning.kind !== 'slot' || slotIdsLive.has(meaning.slotId));
+  const { codeConventions: _previous, ...rest } = record;
+  const next: DepartmentRecord = {
+    ...rest,
     department: { ...record.department, slots, doctors },
     months, leaves,
     firstMonth: plan.firstMonth,
   };
+  return tokens.length > 0 ? { ...next, codeConventions: { tokens } } : next;
 }

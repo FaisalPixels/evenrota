@@ -246,10 +246,15 @@ export function initCodesFiles(
   sources: CodesSource[],
   existingMonths: MonthKey[],
   slots: Pick<Department, 'slots'>['slots'],
-  saved?: CodeConventions,
+  saved?: DepartmentRecord['codeConventions'],
 ): { files: CodesFileReview[]; errors: FileError[] } {
   const files: CodesFileReview[] = [];
   const errors: FileError[] = [];
+  // A remembered meaning whose Slot has since been deleted teaches nothing:
+  // it is dropped here (and never written back), so the review offers the
+  // legend's suggestion instead of a mapping to a missing Slot.
+  const rememberedLive = (saved?.tokens ?? []).filter(({ meaning }) => meaning.kind !== 'slot' || slots.some(slot => slot.id === meaning.slotId));
+  const savedConventions: CodeConventions | undefined = saved ? { tokens: rememberedLive, blank: { kind: 'unknown' } } : undefined;
   for (const source of sources) {
     // A workbook reads sheet by sheet; a PDF's pages were already joined
     // into one grid by the reader, legend and all.
@@ -271,9 +276,9 @@ export function initCodesFiles(
         errors.push({ fileName: baseName, message: t('importRota.codes.reason.unreadable', { file: baseName }) });
         continue;
       }
-      const prefill = prefillCodeConventions(parsed, saved);
+      const prefill = prefillCodeConventions(parsed, savedConventions);
       const fromLegend = legendConventions(legendEntries(legend), slots);
-      const rememberedAll = saved ?? { tokens: [], blank: { kind: 'unknown' } as const };
+      const rememberedAll = savedConventions ?? { tokens: [], blank: { kind: 'unknown' } as const };
       // The legend proposes; a remembered convention confirms. Where both
       // speak, the remembered review wins; where only the legend does, it is
       // still only a suggestion until the Scheduler keeps it.

@@ -258,6 +258,12 @@ function migrate6To7(raw: Record<string, unknown>): Record<string, unknown> {
   return { ...raw, schemaVersion: 7 };
 }
 
+/** Schema 7→8 validates optional Slot codes and remembered code conventions and never repairs or inserts them. */
+function migrate7To8(raw: Record<string, unknown>): Record<string, unknown> {
+  validateCodeFields(raw);
+  return { ...raw, schemaVersion: 8 };
+}
+
 function validateRulePackFields(raw: Record<string, unknown>): void {
   for (const record of raw.departments as unknown[]) {
     if (!isRecord(record) || !isRecord(record.department)) throw new Error('Missing department.');
@@ -302,6 +308,47 @@ function validateCycleFields(raw: Record<string, unknown>): void {
 }
 
 /**
+ * Schema 8's own view of a Slot code: exactly the engine's checkDepartment
+ * rules (trimmed, 1-4 letters or digits in either script), with the same
+ * Arabic-digit-folded duplicate key, stated here because the engine's check
+ * is a display list, not a reusable validator.
+ */
+function validateCodeFields(raw: Record<string, unknown>): void {
+  const foldedKey = (code: string) => code.replace(/[\u0660-\u0669\u06F0-\u06F9]/g, d => String(d.charCodeAt(0) & 0x0f)).toLowerCase();
+  for (const record of raw.departments as unknown[]) {
+    if (!isRecord(record) || !isRecord(record.department)) throw new Error('Missing department.');
+    const dept = record.department;
+    if (!Array.isArray(dept.slots)) throw new Error('Invalid Slots.');
+    const codes = new Set<string>();
+    for (const slot of dept.slots) {
+      if (!isRecord(slot)) throw new Error('Invalid Slot.');
+      if (!('code' in slot)) continue;
+      const code = slot.code;
+      if (typeof code !== 'string' || code !== code.trim() || !/^[\p{L}\p{Nd}]{1,4}$/u.test(code)) throw new Error('Invalid Slot code.');
+      const key = foldedKey(code);
+      if (codes.has(key)) throw new Error('Invalid Slot code: used by another Slot.');
+      codes.add(key);
+    }
+    if (!('codeConventions' in record)) continue;
+    const conventions = record.codeConventions;
+    if (!isRecord(conventions) || !Array.isArray(conventions.tokens)) throw new Error('Invalid code conventions.');
+    for (const entry of conventions.tokens) {
+      if (!isRecord(entry) || typeof entry.token !== 'string' || entry.token === '' || entry.token !== entry.token.trim()) throw new Error('Invalid code conventions.');
+      const meaning = entry.meaning;
+      // Only what a reviewed import confirms is remembered: a Slot by its id,
+      // a Leave type or off. 'unknown' is never remembered, and a new-Slot
+      // draft is resolved to its id before anything is written.
+      const valid = isRecord(meaning) && (
+        (meaning.kind === 'slot' && typeof meaning.slotId === 'string' && meaning.slotId !== '')
+        || (meaning.kind === 'leave' && typeof meaning.type === 'string' && meaning.type !== '')
+        || meaning.kind === 'off'
+      );
+      if (!valid) throw new Error('Invalid code conventions.');
+    }
+  }
+}
+
+/**
  * Validates that `raw` is at least the outline of an AppState document
  * (an object with a `schemaVersion` and a `departments` array), then fills
  * any gaps left by an older schema. Used both when loading from IndexedDB
@@ -324,6 +371,8 @@ export function migrate(raw: unknown): AppState {
   else validateCycleFields(versioned);
   if (versioned.schemaVersion === 6) versioned = migrate6To7(versioned);
   else validateRulePackFields(versioned);
+  if (versioned.schemaVersion === 7) versioned = migrate7To8(versioned);
+  else validateCodeFields(versioned);
   return {
     schemaVersion: SCHEMA_VERSION,
     departments: (versioned.departments as unknown[]).map(migrateDepartmentRecord),

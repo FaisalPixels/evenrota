@@ -135,7 +135,7 @@ it('218b duty fields round-trip at the current schema, preserve unknowns, refuse
   const malformed = JSON.parse(serialiseBackup(state));
   malformed.state.departments[0].department.doctors[0].contractedFraction = '0.6';
   expect(() => parseBackup(JSON.stringify(malformed))).toThrow(/fraction/);
-  for (const [outer,inner] of [[8,7],[7,8],[8,8]]) expect(() => parseBackup(JSON.stringify({app:'rota',schemaVersion:outer,state:{...state,schemaVersion:inner}}))).toThrow(/newer/);
+  for (const [outer,inner] of [[9,8],[8,9],[9,9]]) expect(() => parseBackup(JSON.stringify({app:'rota',schemaVersion:outer,state:{...state,schemaVersion:inner}}))).toThrow(/newer/);
 });
 
 
@@ -184,7 +184,7 @@ it('219b schema 6 round-trips a repeating cycle, preserves unknowns, refuses mal
   expect(() => parseBackup(JSON.stringify(malformed))).toThrow(/cycle/i);
   malformed.state.departments[0].department.slots[0].cycle = {anchorDate:'2026-03-29',onDays:4,offDays:3};
   expect(() => parseBackup(JSON.stringify(malformed))).toThrow(/cycle/i);
-  for (const [outer,inner] of [[8,7],[7,8],[8,8]]) expect(() => parseBackup(JSON.stringify({app:'rota',schemaVersion:outer,state:{...state,schemaVersion:inner}}))).toThrow(/newer/);
+  for (const [outer,inner] of [[9,8],[8,9],[9,9]]) expect(() => parseBackup(JSON.stringify({app:'rota',schemaVersion:outer,state:{...state,schemaVersion:inner}}))).toThrow(/newer/);
 });
 
 
@@ -246,7 +246,7 @@ it('222b schema 7 round-trips pack provenance, preserves unknowns, refuses malfo
     const text = JSON.stringify(malformed);
     expect(() => parseBackup(text), JSON.stringify(bad)).toThrow(/rule pack/i);
   }
-  for (const [outer,inner] of [[8,7],[7,8],[8,8]]) expect(() => parseBackup(JSON.stringify({app:'rota',schemaVersion:outer,state:{...state,schemaVersion:inner}}))).toThrow(/newer/);
+  for (const [outer,inner] of [[9,8],[8,9],[9,9]]) expect(() => parseBackup(JSON.stringify({app:'rota',schemaVersion:outer,state:{...state,schemaVersion:inner}}))).toThrow(/newer/);
 });
 
 
