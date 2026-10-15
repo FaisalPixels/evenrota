@@ -309,7 +309,7 @@ describe('219b schema 6 cycle fields', () => {
     const state = cycleRecord();
     state.schemaVersion = 6;
     const slot = state.departments[0]!.department.slots[0]!;
-    slot.nightFloat = {blockLength:7,countsAsCall:false};
+    slot.nightFloat = {blockLength:7,restDaysAfter:2};
     slot.cycle = {anchorDate:'2026-03-29',onDays:7,offDays:7};
     await set('rota:state', state);
     await expect(loadDocument()).rejects.toThrow(/cycle/i);

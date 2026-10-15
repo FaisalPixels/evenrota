@@ -33,8 +33,8 @@ describe('staffing schema', () => {
     await del('rota:state');
   });
   it('rejects invalid and future inner/outer versions', () => {
-    for (const v of [0, -1, 2.5, NaN, Infinity, 6]) expect(() => migrate({ ...state(), schemaVersion: v })).toThrow();
-    for (const [outer, inner] of [[6, 5], [5, 6], [0, 4], [4, -1]]) {
+    for (const v of [0, -1, 2.5, NaN, Infinity, 7]) expect(() => migrate({ ...state(), schemaVersion: v })).toThrow();
+    for (const [outer, inner] of [[7, 6], [6, 7], [0, 4], [4, -1]]) {
       expect(() => parseBackup(JSON.stringify({ app: 'rota', schemaVersion: outer, state: state(inner) }))).toThrow();
     }
   });
@@ -68,5 +68,5 @@ it('BASE schema-2 readers refuse new outer/inner backup/document without migrati
   expect(reached).toBe(false);
   expect(JSON.stringify(stored)).toBe(original);
   const apple = readFileSync('../../apple/Evenrota/Store/DocumentStore.swift', 'utf8');
-  expect(apple).toContain('static let schemaVersion = 5');
+  expect(apple).toContain('static let schemaVersion = 6');
 });

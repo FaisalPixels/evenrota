@@ -175,7 +175,7 @@ it('218b BASE schema-4 readers refuse new duty backups before migration or write
 it('219b schema 6 round-trips a repeating cycle, preserves unknowns, refuses malformed phases and future 7', () => {
   const record = newDepartmentRecord('Cycle backup', 'generic');
   record.department.doctors = [{id:'a',name:'د. أ ١',gradeId:'junior'},{id:'b',name:'Doctor B',gradeId:'junior'}];
-  record.department.slots = [{id:'s',name:'Day Ward',gradeIds:['junior'],hours:{weekday:{start:'08:00',hours:12}},cycle:{anchorDate:'2026-03-29',onDays:7,offDays:7,phases:[{doctorId:'a',line:0},{doctorId:'b',line:1}],fairnessUnit:'blocks'},futureSlotField:'kept'}];
+  record.department.slots = [{id:'s',name:'Day Ward',gradeIds:['junior'],hours:{weekday:{start:'08:00',hours:12}},cycle:{anchorDate:'2026-03-29',onDays:7,offDays:7,phases:[{doctorId:'a',line:0},{doctorId:'b',line:1}],fairnessUnit:'blocks'},futureSlotField:'kept'}] as never;
   const state = {schemaVersion:SCHEMA_VERSION,departments:[record],activeDepartmentId:record.department.id,lastBackupAt:null};
   expect(parseBackup(serialiseBackup(state))).toEqual(state);
   const malformed = JSON.parse(serialiseBackup(state));
