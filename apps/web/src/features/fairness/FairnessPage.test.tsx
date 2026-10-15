@@ -284,13 +284,13 @@ describe('FairnessPage — 221 measure columns', () => {
           doctorId: 'c1', gradeId: 'consultant', total: 9, targetTotal: 5.5,
           night: 6, lateFinish: 3, home: 1, backup: 2, byBurden: { hot: 2, take: 1 },
           priorNight: 4, priorLateFinish: 1, priorHome: 0, priorBackup: 1, priorByBurden: { hot: 3 },
-          targetNight: 5, eligibleExposure: { night: 20, lateFinish: 26, home: 30, backup: 30, 'burden:hot': 10, 'burden:take': 8 },
+          targetNight: 5, targetByBurden: { hot: 3 }, eligibleExposure: { night: 20, lateFinish: 26, home: 30, backup: 30, 'burden:hot': 10, 'burden:take': 8 },
         }),
         row({
           doctorId: 'j1', total: 8, targetTotal: 7.5,
           night: 4, lateFinish: 0, home: 0, backup: 0, byBurden: { hot: 4, take: 2 },
           priorNight: 2, priorLateFinish: 0, priorHome: 0, priorBackup: 0, priorByBurden: { hot: 1 },
-          targetNight: 2.5, eligibleExposure: { night: 10, lateFinish: 26, home: 30, backup: 30, 'burden:hot': 12, 'burden:take': 8 },
+          targetNight: 2.5, targetByBurden: { hot: 2.5 }, eligibleExposure: { night: 10, lateFinish: 26, home: 30, backup: 30, 'burden:hot': 12, 'burden:take': 8 },
         }),
       ];
     }
@@ -345,18 +345,18 @@ describe('FairnessPage — 221 measure columns', () => {
     expect(night.textContent).toContain('4 (2–3)');
     expect(night.dataset.status).toBe('above');
     // An unpriced measure still counts, with no band.
-    expect(screen.getByTestId('fairness-latefinish-j1').textContent).not.toContain('(');
+    expect(screen.getByTestId('fairness-lateFinish-j1').textContent).not.toContain('(');
     expect(screen.getByTestId('fairness-home-j1').textContent).not.toContain('(');
     expect(screen.getByTestId('fairness-backup-j1').textContent).not.toContain('(');
     // The priced burden class bands; the unpriced one is a plain count.
     expect(screen.getByTestId('fairness-burden-j1-hot').textContent).toContain('4 (2–3)');
     expect(screen.getByTestId('fairness-burden-j1-take').textContent).not.toContain('(');
-    // Class headers are the class names as typed.
-    expect(screen.getByRole('columnheader', { name: 'hot' })).toBeTruthy();
-    expect(screen.getByRole('columnheader', { name: 'take' })).toBeTruthy();
+    // Class headers are the class names as typed, once per Grade card.
+    expect(screen.getAllByRole('columnheader', { name: 'hot' })).toHaveLength(2);
+    expect(screen.getAllByRole('columnheader', { name: 'take' })).toHaveLength(2);
     // Per-measure eligible exposure rides beside each measure count as a plain second number.
     expect(screen.getByTestId('fairness-exposure-night-j1').textContent).toBe('10');
-    expect(screen.getByTestId('fairness-exposure-burden-hot-j1').textContent).toBe('12');
+    expect(screen.getByTestId('fairness-exposure-burden-j1-hot').textContent).toBe('12');
   });
 
   it('adds YTD measure columns when carry-over is on, from the latest row\u2019s prior* + current', async () => {

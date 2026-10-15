@@ -184,13 +184,18 @@ function CallsBar({ value, target, scale }: { value: number; target: number; sca
  * the row, never recomputed here.
  */
 interface MeasureColumn {
-  /** The testid fragment and label: 'night' or the class name as typed. */
-  key: string;
+  /** The label: 'night' words or the class name as typed. */
   header: string;
+  /** Per-doctor cell testids, matching the slot columns' doctor-first shape. */
+  testid(doctorId: string): string;
+  exposureId(doctorId: string): string;
+  ytdId(doctorId: string): string;
   value(row: FairnessRow): number;
   /** Present exactly when a weight prices the measure or class. */
   target(row: FairnessRow): number | undefined;
   exposure(row: FairnessRow): number | undefined;
+  /** The YTD figure for this column from a doctor's Ytd, or a dash. */
+  ytd(ytd: Ytd): number | '—';
 }
 
 /** The department's burden classes: the Slots' tags in order, then any class a returned row still records. */
@@ -198,19 +203,37 @@ function burdenClasses(slots: readonly { burdenClass?: string }[], rows: readonl
   return [...new Set([...slots.map((s) => s.burdenClass?.trim()).filter((c): c is string => !!c), ...rows.flatMap((r) => Object.keys(r.byBurden ?? {}))])];
 }
 
+/** The Ytd fields the four static 221 measures read. */
+type YtdMeasureKey = 'night' | 'lateFinish' | 'home' | 'backup';
+
 function measureColumnsOf(t_: typeof t, classes: string[], show: boolean): MeasureColumn[] {
   if (!show) return [];
+  const statics: [YtdMeasureKey, string, (r: FairnessRow) => number, (r: FairnessRow) => number | undefined, (r: FairnessRow) => number | undefined][] = [
+    ['night', t_('fairness.col.night'), (r) => r.night ?? 0, (r) => r.targetNight, (r) => r.eligibleExposure?.night],
+    ['lateFinish', t_('fairness.col.lateFinish'), (r) => r.lateFinish ?? 0, (r) => r.targetLateFinish, (r) => r.eligibleExposure?.lateFinish],
+    ['home', t_('fairness.col.home'), (r) => r.home ?? 0, (r) => r.targetHome, (r) => r.eligibleExposure?.home],
+    ['backup', t_('fairness.col.backup'), (r) => r.backup ?? 0, (r) => r.targetBackup, (r) => r.eligibleExposure?.backup],
+  ];
   return [
-    { key: 'night', header: t_('fairness.col.night'), value: (r) => r.night ?? 0, target: (r) => r.targetNight, exposure: (r) => r.eligibleExposure?.night },
-    { key: 'lateFinish', header: t_('fairness.col.lateFinish'), value: (r) => r.lateFinish ?? 0, target: (r) => r.targetLateFinish, exposure: (r) => r.eligibleExposure?.lateFinish },
-    { key: 'home', header: t_('fairness.col.home'), value: (r) => r.home ?? 0, target: (r) => r.targetHome, exposure: (r) => r.eligibleExposure?.home },
-    { key: 'backup', header: t_('fairness.col.backup'), value: (r) => r.backup ?? 0, target: (r) => r.targetBackup, exposure: (r) => r.eligibleExposure?.backup },
+    ...statics.map(([key, header, value, target, exposure]): MeasureColumn => ({
+      header,
+      testid: (id) => `fairness-${key}-${id}`,
+      exposureId: (id) => `fairness-exposure-${key}-${id}`,
+      ytdId: (id) => `fairness-ytd-${key}-${id}`,
+      value,
+      target,
+      exposure,
+      ytd: (ytd) => ytd[key] ?? '—',
+    })),
     ...classes.map((name): MeasureColumn => ({
-      key: `burden-${name}`,
       header: name,
+      testid: (id) => `fairness-burden-${id}-${name}`,
+      exposureId: (id) => `fairness-exposure-burden-${id}-${name}`,
+      ytdId: (id) => `fairness-ytd-burden-${id}-${name}`,
       value: (r) => r.byBurden?.[name] ?? 0,
       target: (r) => r.targetByBurden?.[name],
       exposure: (r) => r.eligibleExposure?.[`burden:${name}`],
+      ytd: (ytd) => (ytd.night === undefined ? '—' : ytd.byBurden?.[name] ?? 0),
     })),
   ];
 }
@@ -230,7 +253,7 @@ function MeasureCell({ row, column, scale }: { row: FairnessRow; column: Measure
   const status = bandStatus(value, target ?? 0);
   return (
     <td
-      data-testid={`fairness-${column.key}-${row.doctorId}`}
+      data-testid={column.testid(row.doctorId)}
       data-status={priced ? status : undefined}
       aria-label={priced ? t('fairness.aria.measure', { doctor: row.doctorName, count: value, lo, hi, status: t(`fairness.status.${status}`) }) : undefined}
       className={`w-24 py-1 pe-3 align-top tabular-nums whitespace-nowrap ${priced ? COLOUR_CLASS[bandColour(value, target ?? 0)] : ''}`}
@@ -247,7 +270,7 @@ function MeasureCell({ row, column, scale }: { row: FairnessRow; column: Measure
       )}
       {exposure !== undefined && (
         <span
-          data-testid={`fairness-exposure-${column.key}-${row.doctorId}`}
+          data-testid={column.exposureId(row.doctorId)}
           className="mt-0.5 block text-xs text-muted tabular-nums"
           aria-label={t('fairness.aria.exposure', { doctor: row.doctorName, count: exposure })}
         >
@@ -318,7 +341,7 @@ function MonthTab({
         const scale = Math.max(1, ...gradeRows.map((r) => Math.max(r.total, band(r.targetTotal).hi)));
         const hoursScale = Math.max(1, ...gradeRows.map(r => Math.max(r.hours ?? 0, band(r.targetHours ?? 0).hi)));
         const measureScales = new Map(measureColumns.map((c) => [
-          c.key,
+          c.header,
           Math.max(1, ...gradeRows.map((r) => Math.max(c.value(r), band(c.target(r) ?? 0).hi))),
         ]));
         return (
@@ -333,7 +356,7 @@ function MonthTab({
                   <th scope="col" className="pb-2 text-start text-xs font-medium text-muted">{t('fairness.col.weekends')}</th>
                   <th scope="col" className="pb-2 text-start text-xs font-medium text-muted">{t('fairness.col.holidays')}</th>
                   {measureColumns.map((c) => (
-                    <th key={c.key} scope="col" className="pb-2 text-start text-xs font-medium text-muted">
+                    <th key={c.header} scope="col" className="pb-2 text-start text-xs font-medium text-muted">
                       {c.header}
                     </th>
                   ))}
@@ -350,7 +373,7 @@ function MonthTab({
                       <th scope="col" className="pb-2 text-start text-xs font-medium text-muted">{t('fairness.col.ytdWeekends')}</th>
                       <th scope="col" className="pb-2 text-start text-xs font-medium text-muted">{t('fairness.col.ytdHolidays')}</th>
                       {measureColumns.map((c) => (
-                        <th key={c.key} scope="col" className="pb-2 text-start text-xs font-medium text-muted">
+                        <th key={c.header} scope="col" className="pb-2 text-start text-xs font-medium text-muted">
                           {t('fairness.col.ytdMeasure', { name: c.header })}
                         </th>
                       ))}
@@ -403,7 +426,7 @@ function MonthTab({
                         {row.holiday}
                       </td>
                       {measureColumns.map((c) => (
-                        <MeasureCell key={c.key} row={row} column={c} scale={measureScales.get(c.key) ?? 1} />
+                        <MeasureCell key={c.header} row={row} column={c} scale={measureScales.get(c.header) ?? 1} />
                       ))}
                       {slots.map((s) => {
                         const gap = s.balanceGroup !== undefined ? gaps.find((g) => g.group === s.balanceGroup) : undefined;
@@ -443,12 +466,8 @@ function MonthTab({
                             {ytd.holiday}
                           </td>
                           {measureColumns.map((c) => (
-                            <td key={c.key} data-testid={`fairness-ytd-${c.key}-${row.doctorId}`} className="py-1 pe-3 tabular-nums">
-                              {c.key.startsWith('burden-')
-                                ? ytd.night === undefined
-                                  ? '—'
-                                  : ytd.byBurden?.[c.key.slice(7)] ?? 0
-                                : ytd[c.key as 'night' | 'lateFinish' | 'home' | 'backup'] ?? '—'}
+                            <td key={c.header} data-testid={c.ytdId(row.doctorId)} className="py-1 pe-3 tabular-nums">
+                              {c.ytd(ytd)}
                             </td>
                           ))}
                         </>
@@ -561,7 +580,7 @@ function YearTab({
             <th scope="col" className="pb-2 text-start text-xs font-medium text-muted">{t('fairness.col.ytdWeekends')}</th>
             <th scope="col" className="pb-2 text-start text-xs font-medium text-muted">{t('fairness.col.ytdHolidays')}</th>
             {measureColumns.map((c) => (
-              <th key={c.key} scope="col" className="pb-2 text-start text-xs font-medium text-muted">
+              <th key={c.header} scope="col" className="pb-2 text-start text-xs font-medium text-muted">
                 {t('fairness.col.ytdMeasure', { name: c.header })}
               </th>
             ))}
@@ -595,12 +614,8 @@ function YearTab({
                       {ytd.holiday}
                     </td>
                     {measureColumns.map((c) => (
-                      <td key={c.key} data-testid={`fairness-year-ytd-${c.key}-${id}`} className="py-1 pe-3 tabular-nums">
-                        {c.key.startsWith('burden-')
-                          ? ytd.night === undefined
-                            ? '—'
-                            : ytd.byBurden?.[c.key.slice(7)] ?? 0
-                          : ytd[c.key as 'night' | 'lateFinish' | 'home' | 'backup'] ?? '—'}
+                      <td key={c.header} data-testid={`fairness-year-${c.ytdId(id)}`} className="py-1 pe-3 tabular-nums">
+                        {c.ytd(ytd)}
                       </td>
                     ))}
                   </>
