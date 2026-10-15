@@ -1,5 +1,6 @@
 {
   "sourceLanguage": "en",
+  "version": "1.0",
   "strings": {
     "appName": {
       "comment": "The product name (DECISIONS §22), shown as the brand on every screen.",
