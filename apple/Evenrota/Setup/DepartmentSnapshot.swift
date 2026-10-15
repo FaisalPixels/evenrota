@@ -87,15 +87,16 @@ nonisolated struct DepartmentSnapshot: Equatable, Sendable {
         let backup: Double?
         let burdenWeights: [String: Double]?
         let weekendUnit: String?
-    }
-    /// One 221 static measure weight by its rules key, for the fairness row's fields.
-    func value(forMeasure key: String) -> Double? {
-        switch key {
-        case "night": return night
-        case "lateFinish": return lateFinish
-        case "home": return home
-        case "backup": return backup
-        default: return nil
+
+        /// One 221 static measure weight by its rules key, for the fairness row's fields.
+        func value(forMeasure key: String) -> Double? {
+            switch key {
+            case "night": return night
+            case "lateFinish": return lateFinish
+            case "home": return home
+            case "backup": return backup
+            default: return nil
+            }
         }
     }
     struct Attachment: Equatable, Sendable { let residentId: String; let consultantId: String; let from: String; let to: String }
