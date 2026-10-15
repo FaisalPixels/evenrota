@@ -199,6 +199,20 @@ struct SlotRow: View {
         slot.gradeIds.map { dept.grade($0)?.name ?? $0 }
     }
 
+    /// The web's identity suffix in full words (plan 220b): nothing for an
+    /// in-house primary, otherwise "home · backup for Night".
+    private var identityText: String? {
+        var parts: [String] = []
+        if slot.presence == "home" { parts.append(String(localized: .slotIdentityHome)) }
+        let tier = slot.tier == "backup" || slot.tier == "escalation" ? slot.tier! : "primary"
+        if tier != "primary" {
+            let primary = slot.primarySlotId.flatMap { id in dept.slots.first { $0.id == id } }
+            parts.append(primary.map { String(localized: tier == "backup" ? .slotIdentityBackupFor($0.name) : .slotIdentityEscalationFor($0.name)) }
+                         ?? String(localized: tier == "backup" ? .slotIdentityBackup : .slotIdentityEscalation))
+        }
+        return parts.isEmpty ? nil : parts.joined(separator: " · ")
+    }
+
     private var runsOn: String {
         guard let weekdays = slot.weekdays, weekdays.count != 7 else {
             return String(localized: .setupSlotRunsEveryDay)
@@ -223,6 +237,12 @@ struct SlotRow: View {
                 }
             }
             line(String(localized: .setupColGrade), gradeLine)
+            if let identity = identityText {
+                Text(verbatim: identity)
+                    .font(.system(Tokens.TextStyle.sm))
+                    .foregroundStyle(Color("Muted"))
+                    .fixedSize(horizontal: false, vertical: true)
+            }
             // The reading arrives from the core just after the row; nothing
             // is shown before it, so a half reading never stands as the value.
             if let hoursText { line(String(localized: .setupSlotCallHours), hoursText) }
@@ -338,6 +358,7 @@ struct SlotFormSheet: View {
     @State private var cycleError: String?
     @State private var preview: [SetupCore.CyclePreviewSegment] = []
     @State private var overrideError: String?
+    @State private var linkError = false
     @State private var saving = false
     @State private var seeded = false
 
@@ -364,6 +385,7 @@ struct SlotFormSheet: View {
                             .onChange(of: fields.name) { nameError = nil }
                         gradesSection
                     }
+                    SetupCard { callTypeSection }
                     SetupCard { staffingSection }
                     SetupCard { hoursSection }
                     SetupCard { overridesSection }
@@ -443,10 +465,42 @@ struct SlotFormSheet: View {
         f.inheritedNightCap = dept.rules["maxConsecutiveNights"]?.max ?? 4
         f.seedCycle(editing?.cycle)
         f.seedStaffing(editing?.count)
+        f.seedIdentity(editing)
         fields = f
     }
 
     // MARK: Sections
+
+    /// Presence and call tier (plan 220b): Swift collects the choice; the
+    /// shared core's slotFromForm validates and writes it.
+    @ViewBuilder private var callTypeSection: some View {
+        SetupHeading(Text(.setupSlotCallType))
+        HStack(spacing: Tokens.Spacing.base * 2) {
+            SetupPicker(label: String(localized: .setupSlotPresence), selection: $fields.presence,
+                        options: [("inHouse", String(localized: .setupSlotPresenceInHouse)), ("home", String(localized: .setupSlotPresenceHome))],
+                        identifier: "setup.slot.presence")
+            SetupPicker(label: String(localized: .setupSlotTier), selection: tierBinding,
+                        options: [("primary", String(localized: .setupSlotTierPrimary)), ("backup", String(localized: .setupSlotTierBackup)), ("escalation", String(localized: .setupSlotTierEscalation))],
+                        identifier: "setup.slot.tier")
+        }
+        if fields.tier != "primary" {
+            SetupPicker(label: String(localized: .setupSlotPrimaryLink), selection: $fields.primarySlotId,
+                        options: [("", String(localized: .setupSlotPrimaryLinkNone))]
+                            + dept.slots.filter { ($0.tier ?? "primary") == "primary" && $0.id != editing?.id }.map { ($0.id, $0.name) },
+                        identifier: "setup.slot.primaryLink")
+            SetupHint(Text(.setupSlotPrimaryLinkHint))
+        }
+        if linkError { SetupError(text: Text(.setupSlotPrimaryLinkError)) }
+    }
+
+    /// Choosing primary tier clears the link, exactly as the web form does.
+    private var tierBinding: Binding<String> {
+        Binding(get: { fields.tier }, set: {
+            fields.tier = $0
+            if $0 == "primary" { fields.primarySlotId = "" }
+            linkError = false
+        })
+    }
 
     @ViewBuilder private var overridesSection: some View {
         SetupLabel(Text(.setupSlotOverrides))
@@ -746,6 +800,7 @@ struct SlotFormSheet: View {
                 default: cycleError = String(localized: .setupSlotCycleErrorPhases)
                 }
             case .rulesOverride: overrideError = String(localized: .setupSlotOverrideInvalid)
+            case .link: linkError = true
             case .counts(let bad): countsError = (bad.weekday, bad.weekend, bad.holiday)
             case .times(let bad): timesError = (bad.weekday, bad.weekend, bad.holiday)
             case nil: if applied { dismiss() }

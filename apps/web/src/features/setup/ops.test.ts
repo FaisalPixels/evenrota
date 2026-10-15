@@ -639,6 +639,59 @@ describe('Slot operations', () => {
     expect(slotFromForm(slotForm({ weekendHours: { start: '99:99', hours: '24' } }), deps).ok).toBe(true);
   });
 
+  it('slotFromForm writes the call-type identity only away from defaults, after the code key (plan 220b)', () => {
+    const deps = fakeDeps();
+    const plain = slotFromForm(slotForm({ presence: 'inHouse', tier: 'primary', primarySlotId: null }), deps);
+    if (!plain.ok) throw new Error('expected ok');
+    expect(JSON.stringify(plain.slot)).toBe('{"id":"id-1","name":"Ward","gradeIds":["junior"],"hours":{"weekday":{"start":"16:00","hours":15}}}');
+    const linked = slotFromForm(slotForm({ presence: 'home', tier: 'backup', primarySlotId: 's-er', codeEnabled: true, code: 'B', otherSlots: [ER] }), deps);
+    if (!linked.ok) throw new Error('expected ok');
+    expect(JSON.stringify(linked.slot)).toBe(
+      '{"id":"id-2","name":"Ward","gradeIds":["junior"],"hours":{"weekday":{"start":"16:00","hours":15}},"code":"B","presence":"home","tier":"backup","primarySlotId":"s-er"}',
+    );
+    // An edit back to in-house primary removes every key again.
+    const cleared = slotFromForm(slotForm({ initial: linked.slot, presence: 'inHouse', tier: 'primary', primarySlotId: null }), deps);
+    if (!cleared.ok) throw new Error('expected ok');
+    expect(JSON.stringify(cleared.slot)).toBe('{"id":"id-2","name":"Ward","gradeIds":["junior"],"hours":{"weekday":{"start":"16:00","hours":15}},"code":"B"}');
+  });
+
+  it('slotFromForm preserves a stored identity when the drafts are omitted (the 215 pattern)', () => {
+    const deps = fakeDeps();
+    const initial = { ...WARD, presence: 'home' as const, tier: 'backup' as const, primarySlotId: 's-er' };
+    const kept = slotFromForm(slotForm({ initial, otherSlots: [ER], name: 'Ward' }), deps);
+    if (!kept.ok) throw new Error('expected ok');
+    expect(kept.slot.presence).toBe('home');
+    expect(kept.slot.tier).toBe('backup');
+    expect(kept.slot.primarySlotId).toBe('s-er');
+  });
+
+  it('slotFromForm refuses a malformed backup link with no id consumed and nothing written', () => {
+    const deps = fakeDeps();
+    const backupTier = { ...ER, tier: 'backup' as const };
+    const cases: { presence: 'inHouse' | 'home'; tier: 'primary' | 'backup' | 'escalation'; primarySlotId: string }[] = [
+      { presence: 'home', tier: 'backup', primarySlotId: 's-missing' },
+      { presence: 'home', tier: 'backup', primarySlotId: 's-ward-self' },
+      { presence: 'home', tier: 'primary', primarySlotId: 's-er' },
+      { presence: 'home', tier: 'backup', primarySlotId: 's-other-backup' },
+      { presence: 'home', tier: 'escalation', primarySlotId: ' ' },
+    ];
+    for (const input of cases) {
+      const result = slotFromForm(slotForm({
+        ...input,
+        initial: { ...WARD, id: 's-ward-self' },
+        otherSlots: [ER, backupTier, { id: 's-other-backup', name: 'Other', gradeIds: ['junior'], hours: WARD.hours, tier: 'backup' }],
+      }), deps);
+      expect(result).toEqual({ ok: false, error: 'link' });
+    }
+    expect(deps.issued).toEqual([]);
+    // A backup whose link names a primary-tier Slot is accepted, and a
+    // backup without any link is allowed (the engine judges links, not tiers).
+    const linked = slotFromForm(slotForm({ presence: 'home', tier: 'backup', primarySlotId: 's-er', otherSlots: [ER, backupTier] }), deps);
+    expect(linked.ok).toBe(true);
+    const unlinked = slotFromForm(slotForm({ presence: 'home', tier: 'backup', otherSlots: [ER] }), deps);
+    expect(unlinked.ok).toBe(true);
+  });
+
   it('slotFromForm writes only the keys that differ from defaults, in a fixed order', () => {
     const deps = fakeDeps();
     const plain = slotFromForm(slotForm(), deps);

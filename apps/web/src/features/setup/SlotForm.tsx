@@ -87,6 +87,10 @@ export function SlotForm({ initial, grades, doctors = [], slots, maxContinuousHo
   const [codeEnabled, setCodeEnabled] = useState(initial?.code !== undefined);
   const [code, setCode] = useState(initial?.code ?? '');
   const [codeError, setCodeError] = useState(false);
+  const [presence, setPresence] = useState<'inHouse' | 'home'>(initial?.presence === 'home' ? 'home' : 'inHouse');
+  const [tier, setTier] = useState<'primary' | 'backup' | 'escalation'>(initial?.tier === 'backup' || initial?.tier === 'escalation' ? initial.tier : 'primary');
+  const [primarySlotId, setPrimarySlotId] = useState(initial?.primarySlotId ?? '');
+  const [linkError, setLinkError] = useState(false);
   const [name, setName] = useState(initial?.name ?? '');
   const [nameError, setNameError] = useState<string | null>(null);
   const [gradeIds, setGradeIds] = useState<string[]>(initial?.gradeIds ?? []);
@@ -172,6 +176,7 @@ export function SlotForm({ initial, grades, doctors = [], slots, maxContinuousHo
         inheritedCallGap: callGapMinDays, inheritedNightCap: maxConsecutiveNights,
         otherSlots: slots,
         name, codeEnabled, code,
+        presence, tier, primarySlotId,
         gradeIds,
         weekdayHours,
         weekendDifferent,
@@ -201,6 +206,8 @@ export function SlotForm({ initial, grades, doctors = [], slots, maxContinuousHo
       setNameError(t('setup.slot.nameTaken'));
     } else if (result.error === 'code') {
       setCodeError(true);
+    } else if (result.error === 'link') {
+      setLinkError(true);
     } else if (result.error === 'hours') {
       setHoursError(result.badHours);
     } else if (result.error === 'rules-override') {
@@ -245,6 +252,45 @@ export function SlotForm({ initial, grades, doctors = [], slots, maxContinuousHo
         {codeEnabled && <Field label={t('setup.slot.code')} value={code} onChange={e => {setCode(e.target.value);setCodeError(false);}} error={codeError ? t('setup.slot.code.error') : undefined} />}
         <p className="text-xs text-muted">{t('setup.slot.code.hint')}</p>
       </div>
+
+      <fieldset className="flex flex-col gap-3">
+        <legend className="mb-2 text-sm font-medium">{t('setup.slot.callType')}</legend>
+        <div className="flex flex-wrap gap-3">
+          <Select
+            label={t('setup.slot.presence')}
+            value={presence}
+            onChange={(e) => setPresence(e.target.value as 'inHouse' | 'home')}
+            options={[
+              { value: 'inHouse', label: t('setup.slot.presence.inHouse') },
+              { value: 'home', label: t('setup.slot.presence.home') },
+            ]}
+          />
+          <Select
+            label={t('setup.slot.tier')}
+            value={tier}
+            onChange={(e) => { setTier(e.target.value as 'primary' | 'backup' | 'escalation'); if (e.target.value === 'primary') setPrimarySlotId(''); setLinkError(false); }}
+            options={[
+              { value: 'primary', label: t('setup.slot.tier.primary') },
+              { value: 'backup', label: t('setup.slot.tier.backup') },
+              { value: 'escalation', label: t('setup.slot.tier.escalation') },
+            ]}
+          />
+          {tier !== 'primary' && (
+            <Select
+              label={t('setup.slot.primaryLink')}
+              value={primarySlotId}
+              onChange={(e) => { setPrimarySlotId(e.target.value); setLinkError(false); }}
+              aria-invalid={linkError || undefined}
+              options={[
+                { value: '', label: t('setup.slot.primaryLink.none') },
+                ...slots.filter((s) => (s.tier ?? 'primary') === 'primary').map((s) => ({ value: s.id, label: s.name })),
+              ]}
+            />
+          )}
+        </div>
+        {tier !== 'primary' && <p className="text-xs text-muted">{t('setup.slot.primaryLink.hint')}</p>}
+        {linkError && <p role="alert" className="text-xs text-hard">{t('setup.slot.primaryLink.error')}</p>}
+      </fieldset>
 
       <div className="flex flex-col gap-1">
         <span className="text-sm font-medium text-text">{t('setup.slot.grades')}</span>

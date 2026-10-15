@@ -73,8 +73,16 @@ export async function buildWorkbook(model: ExportModel): Promise<Workbook> {
     sheet.getCell(row, 1).font = { bold: true };
   });
 
-  // The main table: header row 5, then one row per day.
-  const headerRowIndex = 5;
+  // Row 5, only when a Slot carries call-type identity (plan 220b): the
+  // plain-text legend, merged like the titles. Without it the sheet is
+  // byte-identical to the pre-220b export.
+  if (model.slotLegend && model.slotLegend.length > 0) {
+    sheet.getCell(5, 1).value = model.slotLegend.join(' · ');
+    sheet.mergeCells(5, 1, 5, mainColumns);
+  }
+
+  // The main table: header row 5 (6 with the legend row), then one row per day.
+  const headerRowIndex = 5 + (model.slotLegend && model.slotLegend.length > 0 ? 1 : 0);
   const headerCells: string[] = ['Date', 'Day', ...model.slotNames];
   headerCells.forEach((text, index) => {
     const cell = sheet.getCell(headerRowIndex, index + 1);

@@ -1,10 +1,11 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import type { Call, CandidateNote, FairnessRow, RuleBreak, ValidationResult, WhatWouldItTake } from '@rota/engine';
-import { formatDate, callsForSlotDate, slotStaffingCount } from '@rota/engine';
+import type { Call, CandidateNote, FairnessRow, RuleBreak, Slot, ValidationResult, WhatWouldItTake } from '@rota/engine';
+import { formatDate, callsForSlotDate, slotStaffingCount, slotPresence, weekdayOf } from '@rota/engine';
 import { t } from '../../i18n';
-import { Badge, Button, Card } from '../../ui';
+import { Badge, Button, Card, Field } from '../../ui';
 import { getEngine } from '../../engine/client';
 import { monthInput } from '../../state/selectors';
+import { slotIdentityParts } from '../../state/selectors';
 import type { DepartmentRecord } from '../../state/types';
 import { SwapDialog } from '../publish/SwapDialog';
 import type { RotaMonthState } from './useRotaMonth';
@@ -298,6 +299,12 @@ export function SlotPanel({ record, month, rota, selected, onClose }: SlotPanelP
         </Button>
       </div>
 
+      {slotIdentityParts(slot, dept.slots).length > 0 && (
+        <p data-testid="slot-identity" className="-mt-2 text-xs text-muted">
+          {slotIdentityParts(slot, dept.slots).join(' · ')}
+        </p>
+      )}
+
       <div className="flex flex-col gap-1">
         <h4 className="text-xs font-semibold text-muted">{t('rota.panel.holder')}</h4>
         {team ? <div className="flex flex-col gap-3">
@@ -326,6 +333,28 @@ export function SlotPanel({ record, month, rota, selected, onClose }: SlotPanelP
           </div>}
         </>}
       </div>
+
+      {slotPresence(slot) === 'home' && rota.editing && (
+        <div className="flex flex-col gap-1">
+          <h4 className="text-xs font-semibold text-muted">{t('rota.panel.callBack')}</h4>
+          {holders.map((call) => (
+            <CallBackField
+              key={call.doctorId}
+              doctorName={dept.doctors.find(d => d.id === call.doctorId)?.name ?? call.doctorId}
+              value={call.callBackHours}
+              max={callBackMax(slot, date, dept)}
+              onCommit={(hours) => {
+                try {
+                  rota.recordCallBack(date, slot.id, hours, team ? call.doctorId : undefined);
+                } catch {
+                  // The shared op refused the value: nothing was written, and the field shows the stored value again.
+                }
+              }}
+            />
+          ))}
+          <p className="text-xs text-muted">{t('rota.panel.callBack.hint')}</p>
+        </div>
+      )}
 
       <div className="flex flex-col gap-1">
         <h4 className="text-xs font-semibold text-muted">{t('rota.panel.breaks')}</h4>
@@ -469,5 +498,46 @@ export function SlotPanel({ record, month, rota, selected, onClose }: SlotPanelP
 
       {swapOpen && <SwapDialog record={record} month={month} rota={rota} first={{ date, slotId: selected.slotId, ...(team && holder ? { doctorId: holder.doctorId } : {}) }} onClose={() => setSwapOpen(false)} />}
     </Card>
+  );
+}
+
+/** The Slot's Call Hours on a date: holiday, then weekend, then weekday (the engine's own shift order). */
+function callBackMax(slot: Slot, date: string, dept: DepartmentRecord['department']): number {
+  const holiday = dept.holidays.some(h => h.from <= date && date <= h.to);
+  const group = holiday ? slot.hours.holiday : dept.weekendDays.includes(weekdayOf(date)) ? slot.hours.weekend : undefined;
+  return (group ?? slot.hours.weekday).hours;
+}
+
+/**
+ * Records the actual work done during one home Call (plan 220b, Contract
+ * 4): a number from 0 to the Slot's availability hours, empty to clear.
+ * Invalid drafts restore the stored value and write nothing.
+ */
+function CallBackField({ doctorName, value, max, onCommit }: { doctorName: string; value: number | undefined; max: number; onCommit(hours: number | null): void }) {
+  const [draft, setDraft] = useState<string | null>(null);
+  const [error, setError] = useState(false);
+  return (
+    <div className="flex flex-col gap-1">
+      <Field
+        label={doctorName}
+        aria-label={`${t('rota.panel.callBack')}, ${doctorName}`}
+        type="number"
+        min={0}
+        max={max}
+        step="0.5"
+        value={draft ?? (value === undefined ? '' : String(value))}
+        onChange={(e) => { setDraft(e.target.value); setError(false); }}
+        onBlur={() => {
+          if (draft === null) return;
+          const trimmed = draft.trim();
+          const n = Number(trimmed);
+          if (trimmed === '') { onCommit(null); setDraft(null); return; }
+          if (!Number.isFinite(n) || n < 0 || n > max) { setError(true); setDraft(null); return; }
+          onCommit(n);
+          setDraft(null);
+        }}
+        error={error ? t('rota.panel.callBack.error', { max }) : undefined}
+      />
+    </div>
   );
 }

@@ -286,6 +286,18 @@ nonisolated struct SlotFormFields: Equatable, Sendable {
     var cycleOffDays: String?
     var cyclePhases: [CyclePhaseDraft]?
     var cycleFairnessUnit: String?
+    /// Call-type identity (plan 220b): sent like the web form always sends them.
+    var presence = "inHouse"
+    var tier = "primary"
+    /// Empty string means no link, exactly as the web picker's "None" option.
+    var primarySlotId = ""
+
+    mutating func seedIdentity(_ slot: DepartmentSnapshot.Slot?) {
+        presence = slot?.presence ?? "inHouse"
+        tier = slot?.tier ?? "primary"
+        primarySlotId = slot?.primarySlotId ?? ""
+        if tier == "primary" { primarySlotId = "" }
+    }
 
     mutating func seedCycle(_ cycle: DepartmentSnapshot.Cycle?) {
         cycleEnabled = cycle != nil
@@ -342,6 +354,9 @@ nonisolated struct SlotFormFields: Equatable, Sendable {
         if let cycleOffDays { out.append(("cycleOffDays", .string(cycleOffDays))) }
         if let cyclePhases { out.append(("cyclePhases", .array(cyclePhases.map(\.json)))) }
         if let cycleFairnessUnit { out.append(("cycleFairnessUnit", .string(cycleFairnessUnit))) }
+        out.append(("presence", .string(presence)))
+        out.append(("tier", .string(tier)))
+        out.append(("primarySlotId", .string(primarySlotId)))
         return out
     }
 
@@ -475,6 +490,7 @@ nonisolated enum SlotFormError: Error, Equatable, Sendable {
     case counts(SlotFormGroups)
     case rulesOverride
     case cycle(String)
+    case link
 }
 
 /// The setup operations, through the core.
@@ -671,6 +687,7 @@ final class SetupCore {
                 let reason = try JSONText.member("reason", of: result).flatMap { try? JSONDecoder().decode(String.self, from: $0) } ?? "phases"
                 return .failure(.cycle(reason))
             case "rules-override": return .failure(.rulesOverride)
+            case "link": return .failure(.link)
             case "counts":
                 let bad = try JSONText.member("badCounts", of: result).flatMap { try? JSONDecoder().decode(SlotFormGroups.self, from: $0) }
                 return .failure(.counts(bad ?? SlotFormGroups()))

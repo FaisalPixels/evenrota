@@ -126,7 +126,7 @@ describe('backups from a newer schema (plan 205w)', () => {
 });
 
 
-it('218b duty fields round-trip at the current schema, preserve unknowns, refuse future 10', () => {
+it('218b duty fields round-trip at the current schema, preserve unknowns, refuse future 11', () => {
   const record = newDepartmentRecord('Duty backup', 'generic');
   record.department.sessionHours = {orDay:8,opdAm:4,opdPm:3.5,academicDay:6};
   record.department.doctors = [{id:'d',name:'سارة أحمد ١ ۲',gradeId:'junior',contractedFraction:0.6}];
@@ -135,7 +135,7 @@ it('218b duty fields round-trip at the current schema, preserve unknowns, refuse
   const malformed = JSON.parse(serialiseBackup(state));
   malformed.state.departments[0].department.doctors[0].contractedFraction = '0.6';
   expect(() => parseBackup(JSON.stringify(malformed))).toThrow(/fraction/);
-  for (const [outer,inner] of [[10,9],[9,10],[10,10]]) expect(() => parseBackup(JSON.stringify({app:'rota',schemaVersion:outer,state:{...state,schemaVersion:inner}}))).toThrow(/newer/);
+  for (const [outer,inner] of [[11,10],[10,11],[11,11]]) expect(() => parseBackup(JSON.stringify({app:'rota',schemaVersion:outer,state:{...state,schemaVersion:inner}}))).toThrow(/newer/);
 });
 
 
@@ -173,7 +173,7 @@ it('218b BASE schema-4 readers refuse new duty backups before migration or write
 
 
 
-it('219b schema 6 round-trips a repeating cycle, preserves unknowns, refuses malformed phases and future 10', () => {
+it('219b schema 6 round-trips a repeating cycle, preserves unknowns, refuses malformed phases and future 11', () => {
   const record = newDepartmentRecord('Cycle backup', 'generic');
   record.department.doctors = [{id:'a',name:'د. أ ١',gradeId:'junior'},{id:'b',name:'Doctor B',gradeId:'junior'}];
   record.department.slots = [{id:'s',name:'Day Ward',gradeIds:['junior'],hours:{weekday:{start:'08:00',hours:12}},cycle:{anchorDate:'2026-03-29',onDays:7,offDays:7,phases:[{doctorId:'a',line:0},{doctorId:'b',line:1}],fairnessUnit:'blocks'},futureSlotField:'kept'}] as never;
@@ -184,7 +184,7 @@ it('219b schema 6 round-trips a repeating cycle, preserves unknowns, refuses mal
   expect(() => parseBackup(JSON.stringify(malformed))).toThrow(/cycle/i);
   malformed.state.departments[0].department.slots[0].cycle = {anchorDate:'2026-03-29',onDays:4,offDays:3};
   expect(() => parseBackup(JSON.stringify(malformed))).toThrow(/cycle/i);
-  for (const [outer,inner] of [[10,9],[9,10],[10,10]]) expect(() => parseBackup(JSON.stringify({app:'rota',schemaVersion:outer,state:{...state,schemaVersion:inner}}))).toThrow(/newer/);
+  for (const [outer,inner] of [[11,10],[10,11],[11,11]]) expect(() => parseBackup(JSON.stringify({app:'rota',schemaVersion:outer,state:{...state,schemaVersion:inner}}))).toThrow(/newer/);
 });
 
 
@@ -221,7 +221,7 @@ it('219b BASE schema-5 readers refuse new cycle backups before migration or writ
 });
 
 
-it('222b schema 7 round-trips pack provenance, preserves unknowns, refuses malformed provenance and future 10', () => {
+it('222b schema 7 round-trips pack provenance, preserves unknowns, refuses malformed provenance and future 11', () => {
   const record = newDepartmentRecord('Pack backup', 'generic');
   const pack = rulePack('eng-tcs');
   record.department.rules = applyRulePackSettings(record.department.rules, pack);
@@ -246,7 +246,7 @@ it('222b schema 7 round-trips pack provenance, preserves unknowns, refuses malfo
     const text = JSON.stringify(malformed);
     expect(() => parseBackup(text), JSON.stringify(bad)).toThrow(/rule pack/i);
   }
-  for (const [outer,inner] of [[10,9],[9,10],[10,10]]) expect(() => parseBackup(JSON.stringify({app:'rota',schemaVersion:outer,state:{...state,schemaVersion:inner}}))).toThrow(/newer/);
+  for (const [outer,inner] of [[11,10],[10,11],[11,11]]) expect(() => parseBackup(JSON.stringify({app:'rota',schemaVersion:outer,state:{...state,schemaVersion:inner}}))).toThrow(/newer/);
 });
 
 
@@ -282,7 +282,7 @@ it('222b BASE schema-6 readers refuse pack backups before migration or writes', 
 });
 
 
-it('217b schema 8 round-trips Slot codes and remembered conventions, refuses malformed and future 10', () => {
+it('217b schema 8 round-trips Slot codes and remembered conventions, refuses malformed and future 11', () => {
   const record = newDepartmentRecord('Codes backup', 'generic');
   record.department.slots = [
     {id:'day',name:'Day Ward',gradeIds:[],hours:{weekday:{start:'08:00',hours:12}},code:'D'},
@@ -316,7 +316,7 @@ it('217b schema 8 round-trips Slot codes and remembered conventions, refuses mal
   malformed.state.departments[0].department.slots[0].code = 'N1';
   malformed.state.departments[0].department.slots[1].code = 'n١';
   expect(() => parseBackup(JSON.stringify(malformed))).toThrow(/another Slot/i);
-  for (const [outer,inner] of [[10,9],[9,10],[10,10]]) expect(() => parseBackup(JSON.stringify({app:'rota',schemaVersion:outer,state:{...state,schemaVersion:inner}}))).toThrow(/newer/);
+  for (const [outer,inner] of [[11,10],[10,11],[11,11]]) expect(() => parseBackup(JSON.stringify({app:'rota',schemaVersion:outer,state:{...state,schemaVersion:inner}}))).toThrow(/newer/);
 });
 
 

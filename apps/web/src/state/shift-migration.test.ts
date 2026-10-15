@@ -15,8 +15,8 @@ function state(version = SCHEMA_VERSION) {
 
 describe('216b schema 4', () => {
   it('coordinates web/Apple and incrementally validates 3→4 without inserting defaults', () => {
-    expect(SCHEMA_VERSION).toBe(9);
-    expect(readFileSync('../../apple/Evenrota/Store/DocumentStore.swift', 'utf8')).toContain('static let schemaVersion = 9');
+    expect(SCHEMA_VERSION).toBe(10);
+    expect(readFileSync('../../apple/Evenrota/Store/DocumentStore.swift', 'utf8')).toContain('static let schemaVersion = 10');
     const s = state();
     expect(parseBackup(serialiseBackup(s))).toEqual(s);
     for (const version of [1, 2, 3, 4]) expect(migrate({ ...s, schemaVersion: version })).toEqual(s);
@@ -111,9 +111,9 @@ describe('216b schema 4', () => {
       await del('rota:state');
     }
   });
-  it('rejects future schema 10 in either envelope or state', () => {
-    for (const [outer, inner] of [[10, 9], [9, 10], [10, 10]]) expect(() => parseBackup(JSON.stringify({ app: 'rota', schemaVersion: outer, state: state(inner) }))).toThrow(/version/);
-    expect(() => migrate(state(10))).toThrow(/version/);
+  it('rejects future schema 11 in either envelope or state', () => {
+    for (const [outer, inner] of [[11, 10], [10, 11], [11, 11]]) expect(() => parseBackup(JSON.stringify({ app: 'rota', schemaVersion: outer, state: state(inner) }))).toThrow(/version/);
+    expect(() => migrate(state(11))).toThrow(/version/);
   });
 });
 

@@ -5228,6 +5228,196 @@
         }
       }
     },
+    "setupSlotCallType": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Call type"
+          }
+        }
+      }
+    },
+    "setupSlotPresence": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Presence"
+          }
+        }
+      }
+    },
+    "setupSlotPresenceInHouse": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In-house"
+          }
+        }
+      }
+    },
+    "setupSlotPresenceHome": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Home call"
+          }
+        }
+      }
+    },
+    "setupSlotTier": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Call tier"
+          }
+        }
+      }
+    },
+    "setupSlotTierPrimary": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Primary"
+          }
+        }
+      }
+    },
+    "setupSlotTierBackup": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Backup"
+          }
+        }
+      }
+    },
+    "setupSlotTierEscalation": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escalation"
+          }
+        }
+      }
+    },
+    "setupSlotPrimaryLink": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Primary Slot"
+          }
+        }
+      }
+    },
+    "setupSlotPrimaryLinkNone": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "None"
+          }
+        }
+      }
+    },
+    "setupSlotPrimaryLinkHint": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A backup or escalation Slot runs the same dates as its primary and normally carries a different Grade chain, e.g. a junior primary with a senior backup."
+          }
+        }
+      }
+    },
+    "setupSlotPrimaryLinkError": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The link must name another Slot that is itself primary tier."
+          }
+        }
+      }
+    },
+    "slotIdentityHome": {
+      "comment": "The plain-text call-type word shown beside a Slot name.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "home"
+          }
+        }
+      }
+    },
+    "slotIdentityBackup": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "backup"
+          }
+        }
+      }
+    },
+    "slotIdentityEscalation": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "escalation"
+          }
+        }
+      }
+    },
+    "slotIdentityBackupFor": {
+      "comment": "The argument is the primary Slot name.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "backup for %@"
+          }
+        }
+      }
+    },
+    "slotIdentityEscalationFor": {
+      "comment": "The argument is the primary Slot name.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "escalation for %@"
+          }
+        }
+      }
+    },
     "setupSlotOverrideInvalid": {
       "extractionState": "manual",
       "localizations": {

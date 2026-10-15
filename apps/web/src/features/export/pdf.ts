@@ -440,6 +440,7 @@ export function buildPdfDefinition(model: ExportModel): TDocumentDefinitions {
           { text: pdfText(model.organisation), bold: true, fontSize: 9, lineHeight: 0.85 },
           { text: pdfText(model.title), bold: true, fontSize: 12, lineHeight: 0.85 },
           { text: model.monthTitle, bold: true, fontSize: 9, lineHeight: 0.85 },
+          ...(model.slotLegend ? [{ text: pdfText(model.slotLegend.join(' · ')), fontSize: 7, lineHeight: 0.85 }] : []),
         ],
         alignment: 'center',
       }, { text: ' ' }]] },

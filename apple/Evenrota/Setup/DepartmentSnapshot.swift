@@ -26,6 +26,10 @@ nonisolated struct DepartmentSnapshot: Equatable, Sendable {
     struct Slot: Equatable, Sendable, Identifiable {
         let id: String
         let name: String
+        /// Call-type identity (plan 220b); nil is the default (in-house primary, no link).
+        let presence: String?
+        let tier: String?
+        let primarySlotId: String?
         let gradeIds: [String]
         let weekdayHours: CallHours
         let weekendHours: CallHours?
@@ -270,6 +274,9 @@ nonisolated struct DepartmentSnapshot: Equatable, Sendable {
         return Slot(
             id: obj["id"] as? String ?? "",
             name: obj["name"] as? String ?? "",
+            presence: obj["presence"] as? String,
+            tier: obj["tier"] as? String,
+            primarySlotId: obj["primarySlotId"] as? String,
             gradeIds: obj["gradeIds"] as? [String] ?? [],
             weekdayHours: callHours(hours["weekday"]) ?? CallHours(start: "", hours: 0),
             weekendHours: callHours(hours["weekend"]),

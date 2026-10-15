@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Call } from '@rota/engine';
 import type { MonthRecord } from '../../state/types';
-import { applyDraftCalls, editCall, swapIndividualCalls, toggleCallPin, transitionKey } from './ops';
+import { applyDraftCalls, editCall, setCallBackHours, swapIndividualCalls, toggleCallPin, transitionKey, CallBackError, CallEditError } from './ops';
 const a: Call = { doctorId: 'a', date: '2026-04-01', slotId: 's' };
 const b: Call = { ...a, doctorId: 'b' };
 const c: Call = { ...a, doctorId: 'c', date: '2026-04-02' };
@@ -31,5 +31,29 @@ describe('individual Call operations', () => {
   });
   it('encodes transition identity without delimiter collisions', () => {
     expect(transitionKey({ ...a, from: 'a|b', to: 'c' })).not.toBe(transitionKey({ ...a, from: 'a', to: 'b|c' }));
+  });
+});
+
+describe('setCallBackHours (plan 220b: data only, never duty accounting)', () => {
+  const m = (): MonthRecord => ({ month: '2026-05', draft: [{ date: '2026-05-02', slotId: 's1', doctorId: 'd1' }], pinned: [{ date: '2026-05-02', slotId: 's1', doctorId: 'd1' }], revisions: [] });
+  const cell = { date: '2026-05-02', slotId: 's1' } as const;
+
+  it('records hours on the draft and the pin, and clearing removes the key', () => {
+    const set = setCallBackHours(m(), cell, 3.5, 24);
+    expect(set.draft[0]!.callBackHours).toBe(3.5);
+    expect(set.pinned[0]!.callBackHours).toBe(3.5);
+    expect(JSON.stringify(set.draft[0])).toBe('{"date":"2026-05-02","slotId":"s1","doctorId":"d1","callBackHours":3.5}');
+    const cleared = setCallBackHours(set, cell, null, 24);
+    expect(cleared.draft[0]!.callBackHours).toBeUndefined();
+    expect(JSON.stringify(cleared.draft[0])).toBe('{"date":"2026-05-02","slotId":"s1","doctorId":"d1"}');
+  });
+
+  it('refuses negative, non-finite and over-availability values with nothing written', () => {
+    for (const value of [-1, Number.NaN, Number.POSITIVE_INFINITY, 25]) {
+      expect(() => setCallBackHours(m(), cell, value, 24)).toThrow(CallBackError);
+    }
+    const before = m();
+    expect(setCallBackHours(before, cell, 0, 24).draft[0]!.callBackHours).toBe(0);
+    expect(() => setCallBackHours(before, { date: '2026-05-02', slotId: 's-none' }, 1, 24)).toThrow(CallEditError);
   });
 });

@@ -153,4 +153,56 @@ it('saves a burden class, suggests the department\'s classes, and clears it back
   fireEvent.change(screen.getByLabelText('Burden class'), { target: { value: '' } });
   fireEvent.click(screen.getByRole('button', { name: 'Save' }));
   expect(reEdit.mock.calls[0]![0]).not.toHaveProperty('burdenClass');
+
+it('saves presence, tier and the backup link, and clears them back to defaults (plan 220b)', () => {
+  const day: Slot = { id: 'day', name: 'Day', gradeIds: ['junior'], hours: { weekday: { start: '08:00', hours: 12 } } };
+  const onSave = vi.fn();
+  render(<SlotForm initial={null} grades={GRADES} slots={[day]} maxContinuousHours={30} onSave={onSave} onCancel={() => {}} />);
+  fillAndAddGrade();
+  fireEvent.change(screen.getByLabelText('Presence'), { target: { value: 'home' } });
+  fireEvent.change(screen.getByLabelText('Call tier'), { target: { value: 'backup' } });
+  fireEvent.change(screen.getByLabelText('Primary Slot'), { target: { value: 'day' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+  const saved = onSave.mock.calls[0]![0] as Slot;
+  expect(saved.presence).toBe('home');
+  expect(saved.tier).toBe('backup');
+  expect(saved.primarySlotId).toBe('day');
+});
+
+it('re-editing an identified Slot back to in-house primary clears every identity key', () => {
+  const day: Slot = { id: 'day', name: 'Day', gradeIds: ['junior'], hours: { weekday: { start: '08:00', hours: 12 } } };
+  const night: Slot = { id: 'night', name: 'Night', gradeIds: ['junior'], hours: { weekday: { start: '23:00', hours: 8 } }, presence: 'home', tier: 'backup', primarySlotId: 'day' };
+  const onSave = vi.fn();
+  render(<SlotForm initial={night} grades={GRADES} slots={[day]} maxContinuousHours={30} onSave={onSave} onCancel={() => {}} />);
+  fireEvent.change(screen.getByLabelText('Presence'), { target: { value: 'inHouse' } });
+  fireEvent.change(screen.getByLabelText('Call tier'), { target: { value: 'primary' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+  const cleared = onSave.mock.calls[0]![0] as Slot;
+  expect(cleared).not.toHaveProperty('presence');
+  expect(cleared).not.toHaveProperty('tier');
+  expect(cleared).not.toHaveProperty('primarySlotId');
+});
+
+it('a backup link naming a non-primary Slot is refused and writes nothing', () => {
+  const { onSave } = renderForm();
+  fillAndAddGrade();
+  fireEvent.change(screen.getByLabelText('Call tier'), { target: { value: 'backup' } });
+  // Only primary-tier Slots are offered; the form has no other Slots, so the list has just "None".
+  expect((screen.getByLabelText('Primary Slot') as HTMLSelectElement).options).toHaveLength(1);
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+  expect(onSave).toHaveBeenCalledTimes(1);
+  expect(onSave.mock.calls[0]![0]).not.toHaveProperty('primarySlotId');
+});
+
+it('re-editing seeds the stored identity and preserves it when untouched', () => {
+  const day: Slot = { id: 'day', name: 'Day', gradeIds: ['junior'], hours: { weekday: { start: '08:00', hours: 12 } } };
+  const onSave = vi.fn();
+  render(<SlotForm initial={{ id: 'night', name: 'Night', gradeIds: ['junior'], hours: { weekday: { start: '23:00', hours: 8 } }, presence: 'home', tier: 'escalation', primarySlotId: 'day' }} grades={GRADES} slots={[day]} maxContinuousHours={30} onSave={onSave} onCancel={() => {}} />);
+  expect((screen.getByLabelText('Presence') as HTMLSelectElement).value).toBe('home');
+  expect((screen.getByLabelText('Call tier') as HTMLSelectElement).value).toBe('escalation');
+  expect((screen.getByLabelText('Primary Slot') as HTMLSelectElement).value).toBe('day');
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+  expect(onSave.mock.calls[0]![0].presence).toBe('home');
+  expect(onSave.mock.calls[0]![0].tier).toBe('escalation');
+  expect(onSave.mock.calls[0]![0].primarySlotId).toBe('day');
 });

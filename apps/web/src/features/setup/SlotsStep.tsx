@@ -5,6 +5,7 @@ import { t } from '../../i18n';
 import { Badge, Button, Card, Dialog, Table } from '../../ui';
 import { useDepartmentEditor } from './useDepartment';
 import { describeHours } from './callHours';
+import { slotIdentityParts } from '../../state/selectors';
 import { SlotForm, runsOnText } from './SlotForm';
 import { AcademicDayForm } from './AcademicDayForm';
 import { addTemplateSlots, moveSlot, removeSlot, templateSlots, upsertSlot } from './ops';
@@ -123,6 +124,9 @@ export function SlotsStep() {
                           </Badge>
                         )}
                       </div>
+                      {slotIdentityParts(slot, dept.slots).length > 0 && (
+                        <span className="text-xs text-muted">{slotIdentityParts(slot, dept.slots).join(' · ')}</span>
+                      )}
                       {slot.cycle && <p className="mt-1 text-sm text-muted">{t('setup.slot.cycle.summary', { on: slot.cycle.onDays, off: slot.cycle.offDays, anchor: slot.cycle.anchorDate })}
                         {!!slot.cycle.phases?.length && <> · {t('setup.slot.cycle.linesSummary', { lines: slot.cycle.phases.map(p => `${dept.doctors.find(d => d.id === p.doctorId)?.name ?? p.doctorId} ${p.line + 1}`).join(', ') })}</>}
                       </p>}

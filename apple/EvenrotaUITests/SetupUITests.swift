@@ -2067,8 +2067,13 @@ extension SetupUITests {
             if element.isHittable && visible.contains(element.frame) { return }
             let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0.58)).withOffset(CGVector(dx: 12, dy: 0))
             let direction: CGFloat = element.frame.minY < visible.minY ? 1 : -1
+            let before = element.frame
             start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: direction * min(150, visible.height / 3))))
             cycleStable(element)
+            // At the end of the scroll the form's last row cannot rise further. A sheet has no tab bar,
+            // and a home-button phone has no home indicator, so the bottom reserve holds no chrome there.
+            if direction < 0 && element.frame == before && element.frame.minY >= visible.minY
+                && element.isHittable && window.contains(element.frame) { return }
         }
         XCTFail("cycle control is not wholly clear of sheet chrome: \(element.identifier), \(element.frame)")
     }

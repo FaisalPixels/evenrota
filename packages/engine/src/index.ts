@@ -10,5 +10,6 @@ export { createHighsSolver, defaultSolver, type Solver, type SolveOptions, type 
 export { LinearModel, writeLP, type Term, type Row } from './lp';
 
 export { staffingCountProblem, slotStaffingCount, callsForSlotDate, missingPlaces } from './staffing';
-export { sessionHoursOf } from './context';
+export { sessionHoursOf, slotPresence, slotTier, isHome, homeFactor } from './context';
 export { contractedFractionProblem, fteFactor, sessionHoursProblem, sessionHoursBetween } from './dutyHours';
+export { callBackHoursProblem } from './check';
