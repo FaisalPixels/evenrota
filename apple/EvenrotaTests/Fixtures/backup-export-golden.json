@@ -1,9 +1,9 @@
 {
   "app": "rota",
-  "schemaVersion": 8,
+  "schemaVersion": 9,
   "exportedAt": "2026-10-02T21:05:00.007Z",
   "state": {
-    "schemaVersion": 8,
+    "schemaVersion": 9,
     "departments": [
       {
         "unitLabel": "Unit",
@@ -1526,6 +1526,7 @@
         "leaveEntitlements": []
       }
     ],
+    "hospitals": [],
     "activeDepartmentId": "cc47e0af-42be-41a0-bd98-6a00d03c2730",
     "lastBackupAt": null
   }

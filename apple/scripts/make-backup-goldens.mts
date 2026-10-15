@@ -19,10 +19,15 @@
  *   backup-v8-codes.json         serialiseBackup() of a document with Slot codes
  *                                 (one Arabic) and the code-token meanings a
  *                                 confirmed codes import remembers
- *   backup-v9.json                a backup from a future schema (outer and inner 9)
+ *   backup-v9-directory.json     serialiseBackup() of a document with the hospital
+ *                                 directory (bilingual entries, both digit families
+ *                                 in the aliases, a confirmed switchboard, a retired
+ *                                 entry) and a department linked by hospitalId
+ *   backup-v10.json               a backup from a future schema (outer and inner 10)
  *   backup-parsed-<name>.json     JSON.stringify(parseBackup(file)): the web's import,
- *                                 for every golden above except v8, and for plan 203's
- *                                 golden-backup.json (a real browser publish backup)
+ *                                 for every golden above except the future v10, and
+ *                                 for plan 203's golden-backup.json (a real browser
+ *                                 publish backup)
  *   backup-export-<name>.json     serialiseBackup(parseBackup(file)) with the clock fixed
  *                                 at EXPORTED_AT: what an export of that state must be,
  *                                 byte for byte
@@ -44,6 +49,8 @@ import { isDeepStrictEqual } from 'node:util';
 import type { Call } from '@rota/engine';
 import { applyRulePackSettings, rulePack } from '@rota/engine';
 import { sampleDepartment } from '../../apps/web/src/engine/sample';
+import { addEntry, createHospital, markChecked, retireEntry } from '../../apps/web/src/features/directory/ops';
+import type { HospitalRecord } from '../../apps/web/src/features/directory/types';
 import { backupFileName, parseBackup, serialiseBackup } from '../../apps/web/src/state/backup';
 import { defaultDepartmentRecordFields } from '../../apps/web/src/state/factory';
 import { SCHEMA_VERSION, type AppState, type DepartmentRecord } from '../../apps/web/src/state/types';
@@ -105,7 +112,7 @@ const ARABIC_NAMES: Record<string, string> = {
   j3: 'د. نورة الافتراضية ۵۶',
 };
 
-function sampleState(): AppState {
+function sampleState(): AnyDocument {
   const record = sampleRecord('a7e0c2d4-0000-4000-8000-000000000205');
   record.department.name = 'قسم التجربة ٢٠٢٦ ۲۰۲۶';
   for (const doctor of record.department.doctors) {
@@ -157,7 +164,7 @@ function sampleState(): AppState {
   return { schemaVersion: 2, departments: [record], activeDepartmentId: record.department.id, lastBackupAt: '2026-03-26T09:30:01.250Z' };
 }
 
-function unknownFieldsState(): AppState {
+function unknownFieldsState(): AnyDocument {
   const record = sampleRecord('b1f0c2d4-0000-4000-8000-000000000205') as DepartmentRecord & Record<string, unknown>;
   record.futureField = { addedBy: 'a newer web build', values: [1, 2.5, null, true, 'نص ٧ ۷'] };
   (record.department as unknown as Record<string, unknown>).futureDepartmentSetting = { strength: 'soft', weight: 3 };
@@ -191,9 +198,30 @@ function v1Backup(): unknown {
   return { app: 'rota', schemaVersion: 1, exportedAt: '2025-12-31T23:59:59.999Z', state };
 }
 
-function v9Backup(): unknown {
-  const state = { ...sampleState(), schemaVersion: 9, newInV4: { anything: true } };
-  return { app: 'rota', schemaVersion: 9, exportedAt: '2027-06-01T12:00:00.000Z', state };
+function v10Backup(): unknown {
+  const state = { ...sampleState(), schemaVersion: 10, newInV4: { anything: true } };
+  return { app: 'rota', schemaVersion: 10, exportedAt: '2027-06-01T12:00:00.000Z', state };
+}
+
+/**
+ * A document as saved at any schema: `hospitals` only exists from schema 9,
+ * so documents standing in for older schemas are built without it.
+ */
+type AnyDocument = Omit<AppState, 'hospitals'> & { hospitals?: HospitalRecord[] };
+
+/** Gate b/f: an invented hospital with bilingual entries, a confirmed switchboard and a retired entry. */
+function directoryHospital(): HospitalRecord {
+  const ids = ['hospital-1', 'entry-1', 'entry-2', 'entry-3', 'entry-4'];
+  const deps = { newId: () => ids.shift()!, today: () => '2026-05-20' };
+  let hospital = createHospital([], { name: 'Ward A Hospital', nameAr: 'مستشفى التجربة' }, deps)[0]!;
+  // Both Arabic digit families live in the alias (numbers themselves are stored ASCII).
+  hospital = addEntry(hospital, { service: 'Kitchen', serviceAr: 'المطبخ', aliases: ['Catering', 'التموين ٧ ۷'], contactType: 'extension', number: '0123', diallingContext: 'internal only', hours: 'Sun–Thu 07:00–15:00', provenance: 'manual' }, deps);
+  hospital = addEntry(hospital, { service: 'Main switchboard', contactType: 'switchboard', number: '+96611234567', provenance: 'manual' }, deps);
+  hospital = markChecked(hospital, 'entry-2', deps, '2027-05-20');
+  hospital = addEntry(hospital, { service: 'Old lab line', serviceAr: 'المختبر القديم', contactType: 'direct', number: '059', provenance: 'manual' }, deps);
+  hospital = retireEntry(hospital, 'entry-3');
+  hospital = addEntry(hospital, { service: 'IT helpdesk', contactType: 'pager', number: '9207', provenance: 'manual' }, deps);
+  return hospital;
 }
 
 const files = new Map<string, string>();
@@ -205,8 +233,8 @@ const originals = new Map<string, string>([
   ['unknown-fields', pretty({ app: 'rota', schemaVersion: 2, exportedAt: '2026-05-02T07:15:30.500Z', state: unknownFieldsState() })],
 ]);
 for (const [name, text] of originals) files.set(`backup-${name}.json`, text);
-files.set('backup-v9.json', pretty(v9Backup()));
-const staffing = unknownFieldsState();
+files.set('backup-v10.json', pretty(v10Backup()));
+const staffing: AppState = { ...unknownFieldsState(), hospitals: [] };
 staffing.schemaVersion = SCHEMA_VERSION;
 const team = staffing.departments[0]!;
 team.department.slots[0]!.count = { weekday: 2, weekend: 3, holiday: 1 };
@@ -219,7 +247,7 @@ team.months['2026-05']!.revisions = [{ number: 0, publishedAt: '2026-05-01T00:00
 originals.set('v3-staffing', atFixedClock(EXPORTED_AT, () => serialiseBackup(staffing)));
 files.set('backup-v3-staffing.json', originals.get('v3-staffing')!);
 
-const shift = unknownFieldsState();
+const shift: AppState = { ...unknownFieldsState(), hospitals: [] };
 shift.departments[0]!.department.rules.maxConsecutiveNights.strength = 'strict';
 shift.departments[0]!.department.rules.dayOffPer7.strength = 'soft';
 shift.departments[0]!.department.slots[0]!.callGapMinDays = 1;
@@ -227,20 +255,20 @@ shift.departments[0]!.department.slots[0]!.maxConsecutiveNights = 2;
 originals.set('v4-rules', atFixedClock(EXPORTED_AT, () => serialiseBackup(shift)));
 files.set('backup-v4-rules.json', originals.get('v4-rules')!);
 
-const duty = unknownFieldsState();
+const duty: AppState = { ...unknownFieldsState(), hospitals: [] };
 duty.departments[0]!.department.sessionHours = {orDay: 8, opdAm: 4, opdPm: 3.5, academicDay: 6};
 duty.departments[0]!.department.doctors[0]!.contractedFraction = 0.6;
 originals.set('v5-duty-hours', atFixedClock(EXPORTED_AT, () => serialiseBackup(duty)));
 files.set('backup-v5-duty-hours.json', originals.get('v5-duty-hours')!);
 
-const cycles = unknownFieldsState();
+const cycles: AppState = { ...unknownFieldsState(), hospitals: [] };
 cycles.schemaVersion = SCHEMA_VERSION;
 const cycleSlot = cycles.departments[0]!.department.slots.find(slot => !slot.nightFloat)!;
 cycleSlot.cycle = { anchorDate: '2026-03-29', onDays: 7, offDays: 7, phases: [{ doctorId: 'c1', line: 0 }, { doctorId: 'c2', line: 1 }], fairnessUnit: 'blocks' };
 originals.set('v6-cycles', atFixedClock(EXPORTED_AT, () => serialiseBackup(cycles)));
 files.set('backup-v6-cycles.json', originals.get('v6-cycles')!);
 
-const packs = unknownFieldsState();
+const packs: AppState = { ...unknownFieldsState(), hospitals: [] };
 packs.schemaVersion = SCHEMA_VERSION;
 const packRecord = packs.departments[0]!;
 const engPack = rulePack('eng-tcs');
@@ -255,7 +283,7 @@ packRecord.rulePack = {
 originals.set('v7-packs', atFixedClock(EXPORTED_AT, () => serialiseBackup(packs)));
 files.set('backup-v7-packs.json', originals.get('v7-packs')!);
 
-const codes = unknownFieldsState();
+const codes: AppState = { ...unknownFieldsState(), hospitals: [] };
 codes.schemaVersion = SCHEMA_VERSION;
 const codesRecord = codes.departments[0]!;
 // Slot codes, one Arabic (gate b): و is a letter, ۲ an Extended Arabic-Indic digit.
@@ -273,6 +301,11 @@ codesRecord.codeConventions = { tokens: [
 ] };
 originals.set('v8-codes', atFixedClock(EXPORTED_AT, () => serialiseBackup(codes)));
 files.set('backup-v8-codes.json', originals.get('v8-codes')!);
+
+const directory: AppState = { ...unknownFieldsState(), hospitals: [directoryHospital()] };
+directory.departments[0]!.hospitalId = 'hospital-1';
+originals.set('v9-directory', atFixedClock(EXPORTED_AT, () => serialiseBackup(directory)));
+files.set('backup-v9-directory.json', originals.get('v9-directory')!);
 
 // Plan 203's golden: a real publish backup from the browser (already copied by make-reference.mts).
 const goldens = new Map(originals);
@@ -373,4 +406,6 @@ if (args[0] === '--verify') {
   console.log(`  v2-sample after parseBackup: ${sample.departments.length} department, ${month.revisions.length} Revision, ${month.pinned.length} Pins, ${sample.departments[0]!.leaves.length} Leaves, ${month.draft.length} Calls`);
   const v1 = parseBackup(originals.get('v1')!);
   console.log(`  v1 after parseBackup: schemaVersion ${v1.schemaVersion}, leaves ${JSON.stringify(v1.departments[0]!.leaves.map((l) => [l.from, l.to]))}, exportLayout keys ${Object.keys(v1.departments[0]!.exportLayout).join(',')}`);
+  const dir = parseBackup(originals.get('v9-directory')!);
+  console.log(`  v9-directory after parseBackup: ${dir.hospitals.length} hospital, ${dir.hospitals[0]!.entries.length} entries (${dir.hospitals[0]!.entries.map((e) => e.number).join(', ')}), linked department ${dir.departments[0]!.hospitalId}`);
 }
