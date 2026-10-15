@@ -11,9 +11,11 @@
  *                                 names and both Arabic digit families
  *   backup-unknown-fields.json    serialiseBackup() of a document with fields a newer
  *                                 web build might add, inside a department
- *   backup-v5.json                a backup from a future schema (outer and inner 5)
+ *   backup-v6-cycles.json        serialiseBackup() of a document with a repeating
+ *                                 cycle (anchor, phases, fairness unit) on a Slot
+ *   backup-v7.json                a backup from a future schema (outer and inner 7)
  *   backup-parsed-<name>.json     JSON.stringify(parseBackup(file)): the web's import,
- *                                 for every golden above except v5, and for plan 203's
+ *                                 for every golden above except v7, and for plan 203's
  *                                 golden-backup.json (a real browser publish backup)
  *   backup-export-<name>.json     serialiseBackup(parseBackup(file)) with the clock fixed
  *                                 at EXPORTED_AT: what an export of that state must be,
@@ -182,9 +184,9 @@ function v1Backup(): unknown {
   return { app: 'rota', schemaVersion: 1, exportedAt: '2025-12-31T23:59:59.999Z', state };
 }
 
-function v5Backup(): unknown {
-  const state = { ...sampleState(), schemaVersion: 5, newInV4: { anything: true } };
-  return { app: 'rota', schemaVersion: 5, exportedAt: '2027-06-01T12:00:00.000Z', state };
+function v7Backup(): unknown {
+  const state = { ...sampleState(), schemaVersion: 7, newInV4: { anything: true } };
+  return { app: 'rota', schemaVersion: 7, exportedAt: '2027-06-01T12:00:00.000Z', state };
 }
 
 const files = new Map<string, string>();
@@ -196,7 +198,7 @@ const originals = new Map<string, string>([
   ['unknown-fields', pretty({ app: 'rota', schemaVersion: 2, exportedAt: '2026-05-02T07:15:30.500Z', state: unknownFieldsState() })],
 ]);
 for (const [name, text] of originals) files.set(`backup-${name}.json`, text);
-files.set('backup-v5.json', pretty(v5Backup()));
+files.set('backup-v7.json', pretty(v7Backup()));
 const staffing = unknownFieldsState();
 staffing.schemaVersion = SCHEMA_VERSION;
 const team = staffing.departments[0]!;
@@ -217,6 +219,19 @@ shift.departments[0]!.department.slots[0]!.callGapMinDays = 1;
 shift.departments[0]!.department.slots[0]!.maxConsecutiveNights = 2;
 originals.set('v4-rules', atFixedClock(EXPORTED_AT, () => serialiseBackup(shift)));
 files.set('backup-v4-rules.json', originals.get('v4-rules')!);
+
+const duty = unknownFieldsState();
+duty.departments[0]!.department.sessionHours = {orDay: 8, opdAm: 4, opdPm: 3.5, academicDay: 6};
+duty.departments[0]!.department.doctors[0]!.contractedFraction = 0.6;
+originals.set('v5-duty-hours', atFixedClock(EXPORTED_AT, () => serialiseBackup(duty)));
+files.set('backup-v5-duty-hours.json', originals.get('v5-duty-hours')!);
+
+const cycles = unknownFieldsState();
+cycles.schemaVersion = SCHEMA_VERSION;
+const cycleSlot = cycles.departments[0]!.department.slots.find(slot => !slot.nightFloat)!;
+cycleSlot.cycle = { anchorDate: '2026-03-29', onDays: 7, offDays: 7, phases: [{ doctorId: 'c1', line: 0 }, { doctorId: 'c2', line: 1 }], fairnessUnit: 'blocks' };
+originals.set('v6-cycles', atFixedClock(EXPORTED_AT, () => serialiseBackup(cycles)));
+files.set('backup-v6-cycles.json', originals.get('v6-cycles')!);
 
 // Plan 203's golden: a real publish backup from the browser (already copied by make-reference.mts).
 const goldens = new Map(originals);

@@ -128,11 +128,13 @@ final class SetupCoreTests: XCTestCase {
         let midnight = try await core.createsPostCallDay(start: "00:00", hours: 24)
         XCTAssertFalse(midnight)
 
-        // Twenty-eight configurable rules: every RULES entry that is not
+        // Twenty-eight configurable rules after the phase-2 catalogue merge: every RULES entry that is not
         // structural; fairness and maxContinuousHours keep their words in
         // the String Catalog.
         let catalogue = try await core.rulesCatalog()
         XCTAssertEqual(catalogue.count, 28)
+        let added = ["maxConsecutiveNights", "maxConsecutiveLongShifts", "maxConsecutiveDays", "noQuickReturn", "postCallOff", "rollingHours", "dayOffPer7", "maxShiftLength", "cycleBlock", "cycleRest", "cycleRhythm"]
+        XCTAssertTrue(Set(added).isSubset(of: Set(catalogue.map(\.id))), "all eleven merged configurable rules remain in the catalogue")
         XCTAssertTrue(catalogue.allSatisfy { !$0.structural })
         XCTAssertTrue(catalogue.map(\.id).contains("orDay"))
         XCTAssertFalse(catalogue.map(\.id).contains("fairness"))

@@ -6,7 +6,7 @@ import { loadDocument, migrate } from './persistence';
 import { parseBackup, serialiseBackup } from './backup';
 import { SCHEMA_VERSION } from './types';
 
-function state(version = 4) {
+function state(version = SCHEMA_VERSION) {
   const r = sampleDepartmentRecord({ newId: () => 'staffing' });
   r.department.slots[0]!.count = { weekday: 2, weekend: 3, holiday: 1 };
   const cell = { date: '2026-04-01' as const, slotId: r.department.slots[0]!.id };
@@ -15,8 +15,8 @@ function state(version = 4) {
   return { schemaVersion: version, departments: [r], activeDepartmentId: r.department.id, lastBackupAt: null };
 }
 describe('staffing schema', () => {
-  it('coordinates schema 4 and preserves all Calls, count overrides and unknown fields', () => {
-    expect(SCHEMA_VERSION).toBe(4);
+  it('coordinates schema 5 and preserves all Calls, count overrides and unknown fields', () => {
+    expect(SCHEMA_VERSION).toBe(6);
     const s = state();
     const d = s.departments[0]!.department as typeof s.departments[number]['department'] & { unknown: string };
     d.unknown = 'kept';
@@ -33,8 +33,8 @@ describe('staffing schema', () => {
     await del('rota:state');
   });
   it('rejects invalid and future inner/outer versions', () => {
-    for (const v of [0, -1, 2.5, NaN, Infinity, 5]) expect(() => migrate({ ...state(), schemaVersion: v })).toThrow();
-    for (const [outer, inner] of [[5, 4], [4, 5], [0, 4], [4, -1]]) {
+    for (const v of [0, -1, 2.5, NaN, Infinity, 7]) expect(() => migrate({ ...state(), schemaVersion: v })).toThrow();
+    for (const [outer, inner] of [[7, 6], [6, 7], [0, 4], [4, -1]]) {
       expect(() => parseBackup(JSON.stringify({ app: 'rota', schemaVersion: outer, state: state(inner) }))).toThrow();
     }
   });
@@ -68,5 +68,5 @@ it('BASE schema-2 readers refuse new outer/inner backup/document without migrati
   expect(reached).toBe(false);
   expect(JSON.stringify(stored)).toBe(original);
   const apple = readFileSync('../../apple/Evenrota/Store/DocumentStore.swift', 'utf8');
-  expect(apple).toContain('static let schemaVersion = 4');
+  expect(apple).toContain('static let schemaVersion = 6');
 });

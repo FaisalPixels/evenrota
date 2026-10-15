@@ -15,6 +15,42 @@
 //   - iPad landscape geometry for the setup card.
 import XCTest
 
+/// Choose an in-content audit position where totals captions do not straddle
+/// the top sampling band. This changes scroll placement, never audit policy.
+enum HolidayCaptionAuditPlacement {
+    private static func finitePositive(_ frame: CGRect) -> Bool {
+        [frame.minX, frame.minY, frame.maxX, frame.maxY, frame.width, frame.height].allSatisfy(\.isFinite)
+            && frame.size.width > 0 && frame.size.height > 0
+    }
+
+    static func clearsNavigation(_ frames: [CGRect], navigationBottom: CGFloat, contentBand: CGRect, clearance: CGFloat = 8) -> Bool {
+        !frames.isEmpty && navigationBottom.isFinite && finitePositive(contentBand) && frames.allSatisfy {
+            finitePositive($0) && ($0.maxY <= navigationBottom - clearance || $0.minY >= contentBand.minY + clearance)
+        }
+    }
+
+    static func targetY(caption: CGRect, captions: [CGRect], window: CGRect, navigationBottom: CGFloat, contentBand: CGRect) -> CGFloat? {
+        let frames = [caption, window, contentBand] + captions
+        guard !captions.isEmpty, frames.allSatisfy(finitePositive), navigationBottom.isFinite,
+              navigationBottom >= window.minY, navigationBottom <= contentBand.minY else { return nil }
+        let lower = contentBand.minY + caption.height / 2 + 16
+        let upper = contentBand.maxY - caption.height / 2 - 16
+        guard lower <= upper else { return nil }
+        func clamped(_ value: CGFloat) -> CGFloat { min(upper, max(lower, value)) }
+        // The nearest safe position is either the center or a boundary where
+        // one caption is wholly under chrome or clear of its sampling edge.
+        var candidates = [clamped(contentBand.midY), lower, upper]
+        for frame in captions {
+            candidates.append(clamped(navigationBottom - 16 - (frame.maxY - caption.midY)))
+            candidates.append(clamped(contentBand.minY + 16 - (frame.minY - caption.midY)))
+        }
+        return candidates.filter { target in
+            let moved = captions.map { $0.offsetBy(dx: 0, dy: target - caption.midY) }
+            return clearsNavigation(moved, navigationBottom: navigationBottom, contentBand: contentBand, clearance: 16)
+        }.min { abs($0 - contentBand.midY) < abs($1 - contentBand.midY) }
+    }
+}
+
 final class SetupUITests: XCTestCase {
     override func setUp() {
         continueAfterFailure = false
@@ -24,6 +60,109 @@ final class SetupUITests: XCTestCase {
         MainActor.assumeIsolated {
             XCUIDevice.shared.orientation = .portrait
             XCUIDevice.shared.appearance = .light
+        }
+    }
+
+    /// H1 is a measured Contrast boundary, never a general clipping excuse.
+    func testTopEdgeContrastRuleStaysStrict() {
+        let window = CGRect(x: 0, y: 0, width: 440, height: 956)
+        let nav = CGRect(x: 0, y: 62, width: 440, height: 54)
+        let caption = CGRect(x: 44, y: -8.522716456057879, width: 80.6667, height: 17.6667)
+        func excused(_ frame: CGRect, contrast: Bool = true, navs: [CGRect]? = nil) -> Bool {
+            TopEdgeAuditBand.contains(frame, contrast: contrast, window: window, navigationBars: navs ?? [nav])
+        }
+        XCTAssertTrue(excused(caption), "the measured Holiday Calls status-band sliver")
+        XCTAssertTrue(excused(CGRect(x: 44, y: -8, width: 80, height: 70)), "ending exactly at navigation top")
+        XCTAssertFalse(excused(CGRect(x: 44, y: -8, width: 80, height: 70.1)), "reaching below navigation top stays strict")
+        XCTAssertFalse(excused(caption, contrast: false), "every non-contrast issue stays strict")
+        for invalid in [CGRect.null, CGRect.infinite,
+                        CGRect(x: CGFloat.nan, y: -8, width: 80, height: 18),
+                        CGRect(x: 44, y: -8, width: CGFloat.infinity, height: 18),
+                        CGRect(x: 44, y: -8, width: 80, height: CGFloat.nan)] {
+            XCTAssertFalse(excused(invalid), "non-finite frame stays strict: \(invalid)")
+        }
+        XCTAssertFalse(excused(CGRect(x: 44, y: 0, width: 80, height: 18)), "fully in-window caption is audited")
+        XCTAssertFalse(excused(CGRect(x: 44, y: 108, width: 96, height: 58.5)),
+                       "the round-7 SE Calls finding reaches content and cannot qualify for H1")
+        XCTAssertFalse(excused(CGRect(x: 44, y: -18, width: 80, height: 18)), "must end below window top")
+        XCTAssertFalse(excused(CGRect(x: -1, y: -8, width: 80, height: 18)), "horizontal overflow stays strict")
+        XCTAssertFalse(excused(CGRect(x: 400, y: -8, width: 80, height: 18)), "trailing overflow stays strict")
+        XCTAssertFalse(excused(CGRect(x: 44, y: -8, width: 0, height: 18)), "positive size is required")
+        XCTAssertFalse(excused(CGRect(x: 44, y: -8, width: -20, height: 18)), "negative raw width stays strict")
+        XCTAssertFalse(excused(CGRect(x: 44, y: 10, width: 80, height: -18)), "negative raw height stays strict")
+        XCTAssertFalse(excused(caption, navs: []), "a measured navigation bar is required")
+        XCTAssertFalse(excused(caption, navs: [CGRect(x: 200, y: 62, width: 240, height: 54)]), "navigation must overlap horizontally")
+        XCTAssertFalse(excused(caption, navs: [CGRect(x: 0, y: 0, width: 440, height: 54)]), "navigation must start below window top")
+        let shiftedWindow = CGRect(x: 10, y: 20, width: 440, height: 956)
+        XCTAssertTrue(TopEdgeAuditBand.contains(caption.offsetBy(dx: 10, dy: 20), contrast: true,
+                                              window: shiftedWindow, navigationBars: [nav.offsetBy(dx: 10, dy: 20)]),
+                      "uses measured window origin")
+    }
+
+    func testHolidayCaptionPlacementClearsNavigationBand() throws {
+        let window = CGRect(x: 0, y: 0, width: 375, height: 667)
+        let band = CGRect(x: 0, y: 106, width: 375, height: 430)
+        let holiday = CGRect(x: 44, y: 292, width: 252.5, height: 58.5)
+        let calls = CGRect(x: 44, y: 108, width: 96, height: 58.5)
+        let target = try XCTUnwrap(HolidayCaptionAuditPlacement.targetY(caption: holiday, captions: [calls, holiday],
+                                                                      window: window, navigationBottom: 74, contentBand: band))
+        let moved = [calls, holiday].map { $0.offsetBy(dx: 0, dy: target - holiday.midY) }
+        XCTAssertTrue(band.contains(moved[1]), "the same Holiday Calls caption remains entirely in content")
+        XCTAssertGreaterThanOrEqual(moved[0].minY, band.minY + 16, "Calls clears the nav edge without an exemption")
+        XCTAssertTrue(HolidayCaptionAuditPlacement.clearsNavigation(moved, navigationBottom: 74, contentBand: band))
+        XCTAssertFalse(HolidayCaptionAuditPlacement.clearsNavigation([calls, holiday], navigationBottom: 74, contentBand: band))
+        let offscreen = CGRect(x: 44, y: -80, width: 96, height: 58.5)
+        XCTAssertTrue(HolidayCaptionAuditPlacement.clearsNavigation([offscreen, holiday], navigationBottom: 74, contentBand: band))
+        let crossing = CGRect(x: 44, y: 60, width: 96, height: 58.5)
+        XCTAssertFalse(HolidayCaptionAuditPlacement.clearsNavigation([crossing, holiday], navigationBottom: 74, contentBand: band))
+        XCTAssertFalse(HolidayCaptionAuditPlacement.clearsNavigation([.null], navigationBottom: 74, contentBand: band))
+        XCTAssertNil(HolidayCaptionAuditPlacement.targetY(caption: holiday, captions: [], window: window, navigationBottom: 74, contentBand: band))
+        XCTAssertNil(HolidayCaptionAuditPlacement.targetY(caption: holiday, captions: [.null], window: window, navigationBottom: 74, contentBand: band))
+        XCTAssertNil(HolidayCaptionAuditPlacement.targetY(caption: holiday, captions: [holiday], window: window, navigationBottom: 74,
+                                                         contentBand: CGRect(x: 0, y: 106, width: 375, height: 60)))
+    }
+
+    /// Audit the exact S1 caption from round 3 after all its pixels are in
+    /// content, clear of every measured chrome sampling band.
+    @MainActor func testHolidayCallsCaptionAuditedInContent() throws {
+        for darkAX5 in [false, true] {
+            XCUIDevice.shared.orientation = .portrait
+            XCUIDevice.shared.appearance = darkAX5 ? .dark : .light
+            let app = XCUIApplication()
+            app.launchArguments += ["-EvenrotaResetStore", "YES"]
+            if darkAX5 {
+                app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL", "-EvenrotaAppearance", "dark"]
+            }
+            app.launch()
+            openSetup(app)
+            tapVisible(app.buttons["newDepartment.sample"], in: app)
+            XCTAssertTrue(app.staticTexts["setup.departmentName"].waitForExistence(timeout: 15))
+            goToStep(app, "opening")
+            let field = app.textFields["setup.opening.total.s1.holiday"]
+            XCTAssertTrue(field.waitForExistence(timeout: 10))
+            let row = app.otherElements["setup.opening.total.s1"]
+            let caption = row.staticTexts["Holiday Calls"].firstMatch
+            XCTAssertTrue(caption.waitForExistence(timeout: 10), "the same S1 totals caption")
+            let band = positionCaptionForAudit(caption, in: app)
+            let top = band.minY
+            let bottom = band.maxY
+            let frame = stableCaptionFrame(caption, in: app)
+            XCTAssertTrue(app.windows.firstMatch.frame.contains(frame), "the entire caption is in-window")
+            XCTAssertGreaterThanOrEqual(frame.minY, top, "below the navigation sampling band")
+            XCTAssertLessThanOrEqual(frame.maxY, bottom, "above the tab sampling band")
+            XCTAssertTrue(caption.isHittable)
+            XCTAssertFalse(TopEdgeAuditBand.contains(frame, contrast: true, window: app.windows.firstMatch.frame,
+                                                    navigationBars: app.navigationBars.allElementsBoundByIndex.map(\.frame)))
+            let totalsCaptions = totalCaptionFrames(in: app)
+            XCTAssertGreaterThanOrEqual(totalsCaptions.count, 3, "measure the real totals captions, including Calls")
+            XCTAssertTrue(HolidayCaptionAuditPlacement.clearsNavigation(totalsCaptions, navigationBottom: navigationBottom(in: app),
+                                                                       contentBand: band),
+                          "no totals caption occupies the navigation sampling band")
+            print("HOLIDAY-CONTENT-AUDIT s1 Holiday Calls: \(frame); content \(top)...\(bottom); darkAX5 \(darkAX5)")
+            print("HOLIDAY-CONTENT-PEERS: \(totalsCaptions)")
+            attachScreen(app, darkAX5 ? "holiday-calls-s1-in-content-dark-AX5" : "holiday-calls-s1-in-content-light")
+            try auditScreen(app)
+            app.terminate()
         }
     }
 
@@ -133,6 +272,120 @@ final class SetupUITests: XCTestCase {
         }
     }
 
+    /// Probe actual frame stability, rather than assuming a fixed pause
+    /// stopped a scroll or a Dynamic Type relayout. An unstable frame fails.
+    @MainActor private func stableCaptionFrame(_ caption: XCUIElement, in app: XCUIApplication) -> CGRect {
+        var previous = caption.frame
+        var matches = 0
+        let deadline = Date().addingTimeInterval(3)
+        while Date() < deadline {
+            Thread.sleep(forTimeInterval: 0.1)
+            let current = caption.frame
+            if abs(current.minX - previous.minX) <= 0.5,
+               abs(current.minY - previous.minY) <= 0.5,
+               abs(current.width - previous.width) <= 0.5,
+               abs(current.height - previous.height) <= 0.5 {
+                matches += 1
+                if matches == 3 { return current }
+            } else {
+                matches = 0
+            }
+            previous = current
+        }
+        attachScreen(app, "holiday-calls-frame-unstable")
+        XCTFail("the caption frame must stop moving before placement or audit")
+        return previous
+    }
+
+    @MainActor private func navigationBottom(in app: XCUIApplication) -> CGFloat {
+        app.navigationBars.allElementsBoundByIndex.map(\.frame.maxY).max() ?? app.windows.firstMatch.frame.minY
+    }
+
+    @MainActor private func totalCaptionFrames(in app: XCUIApplication) -> [CGRect] {
+        app.otherElements["setup.opening.totals"].staticTexts
+            .matching(NSPredicate(format: "label IN %@", ["Calls", "Weekends worked", "Holiday Calls"]))
+            .allElementsBoundByIndex.map(\.frame)
+    }
+
+    /// Page the measured distance to S1, then place its caption in content.
+    /// AX5 on SE starts more than 9,000 pt down: twelve half-page drags
+    /// cannot reach it. The page budget comes from that actual distance;
+    /// Each accepted scroll step must make progress. A no-op gets bounded
+    /// settling/retries, and all original final bounds stay strict.
+    @MainActor private func positionCaptionForAudit(_ caption: XCUIElement, in app: XCUIApplication) -> CGRect {
+        func contentBand() -> CGRect {
+            let window = app.windows.firstMatch.frame
+            let bars = app.tabBars.allElementsBoundByIndex.map(\.frame)
+            let top = navigationBottom(in: app) + 24 + 8
+            let bottom = (bars.map(\.minY).min() ?? window.maxY - 25) - 40 - 8
+            return CGRect(x: window.minX, y: top, width: window.width, height: bottom - top)
+        }
+        var band = contentBand()
+        var frame = stableCaptionFrame(caption, in: app)
+        XCTAssertGreaterThan(band.height, frame.height, "the caption fits in normal content")
+        // Budget for the smallest fallback step too, so a taken short retry
+        // cannot exhaust a budget calculated only for full-page gestures.
+        let page = min(180, band.height - 32)
+        guard page > 10, frame.minY.isFinite, frame.height.isFinite else {
+            XCTFail("finite caption and positive content band required")
+            return band
+        }
+        // The measured drag loses about 10 pt before scrolling begins.
+        let pages = Int(ceil(abs(frame.midY - band.midY) / (page - 10))) + 2
+        for _ in 0..<pages {
+            band = contentBand()
+            let window = app.windows.firstMatch.frame
+            let peers = totalCaptionFrames(in: app)
+            guard let target = HolidayCaptionAuditPlacement.targetY(caption: frame, captions: peers,
+                                                                    window: window, navigationBottom: navigationBottom(in: app), contentBand: band) else {
+                attachScreen(app, "holiday-calls-no-clear-audit-position")
+                XCTFail("a measured in-content caption position clear of other nav-edge captions is required")
+                return band
+            }
+            let correction = frame.midY - target
+            if abs(correction) <= 4, frame.minY >= band.minY, frame.maxY <= band.maxY, caption.isHittable,
+               HolidayCaptionAuditPlacement.clearsNavigation(peers, navigationBottom: navigationBottom(in: app), contentBand: band) { return band }
+            let before = frame
+            var next = before
+            for attempt in 0..<3 {
+                if app.keyboards.firstMatch.exists {
+                    let done = app.buttons["Done"].firstMatch
+                    XCTAssertTrue(done.exists && done.isHittable, "dismiss an unexpected keyboard before caption scrolling")
+                    done.tap()
+                    XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 3))
+                }
+                // Do not call settle(): its top-reset swipes undo placement.
+                // After a no-op, let transitions finish, remeasure, and use
+                // the opposite gutter with a shorter, longer-held drag.
+                if attempt > 0 { pause(app) }
+                next = stableCaptionFrame(caption, in: app)
+                if abs(next.midY - before.midY) > 0.5 { break }
+                let remaining = next.midY - target
+                let limit = attempt == 2 ? min(180, band.height - 32) : band.height - 32
+                let distance = min(abs(remaining) + 10, limit)
+                let startY = remaining > 0 ? band.maxY - 16 : band.minY + 16
+                let endY = startY + (remaining > 0 ? -distance : distance)
+                let origin = app.coordinate(withNormalizedOffset: .zero)
+                let x: CGFloat = attempt == 0 ? window.width - 12 : 12
+                let start = origin.withOffset(CGVector(dx: x, dy: startY - window.minY))
+                let end = origin.withOffset(CGVector(dx: x, dy: endY - window.minY))
+                print("HOLIDAY-POSITION S1: \(next); band \(band); target \(target); correction \(remaining); attempt \(attempt + 1)")
+                start.press(forDuration: attempt == 0 ? 0.1 : 0.25, thenDragTo: end,
+                            withVelocity: .slow, thenHoldForDuration: 0.1)
+                next = stableCaptionFrame(caption, in: app)
+                if abs(next.midY - before.midY) > 0.5 { break }
+                print("HOLIDAY-POSITION no-op: attempt \(attempt + 1); frame \(next)")
+            }
+            // No-op retries never consume another measured page. Persistent
+            // no movement and movement away still fail this progress check.
+            XCTAssertLessThan(abs(next.midY - target), abs(correction), "each accepted caption scroll approaches the in-content audit target")
+            frame = next
+        }
+        attachScreen(app, "holiday-calls-placement-failed")
+        XCTFail("the measured page budget must center the entire S1 caption")
+        return band
+    }
+
     @MainActor private func tapOverride(_ identifier: String, in app: XCUIApplication) {
         let row = app.switches[identifier].firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 10))
@@ -166,7 +419,19 @@ final class SetupUITests: XCTestCase {
         let before = row.value as? String
         XCTAssertTrue(before == "0" || before == "1", "the switch exposes a Boolean value")
         let expected = before == "1" ? "0" : "1"
-        control.tap()
+        if #available(iOS 27, *) {
+            // The Medicine clear trace has an enabled native switch whose
+            // center-track tap (378.5, 663) leaves it on. Target the current
+            // thumb, not the center of the entire track. Keep iOS 26's
+            // proven native tap and placement path unchanged.
+            waitForStableFrame(control)
+            XCTAssertTrue(control.isEnabled, "the native switch is enabled")
+            XCTAssertEqual(row.value as? String, before, "placement preserves the override value")
+            let thumbX: CGFloat = before == "1" ? 0.75 : 0.25
+            control.coordinate(withNormalizedOffset: CGVector(dx: thumbX, dy: 0.5)).tap()
+        } else {
+            control.tap()
+        }
         let changed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", expected), object: row)
         let result = XCTWaiter.wait(for: [changed], timeout: 10)
         attachOverride(row, phase: "after-tap", in: app)
@@ -274,6 +539,113 @@ final class SetupUITests: XCTestCase {
         XCUIDevice.shared.appearance = .light
     }
 
+    /// Audit the four real session fields together, away from both chrome
+    /// sampling bands. Gutter drags never focus a field or change its value.
+    @MainActor private func positionSessionFieldsForAudit(in app: XCUIApplication) {
+        let fields = ["orDay", "opdAm", "opdPm", "academicDay"].map {
+            app.textFields["setup.department.sessionHours.\($0)"]
+        }
+        let labels = ["OR day hours", "OPD morning hours", "OPD afternoon hours", "Academic Day hours"].map { app.staticTexts[$0] }
+        let elements = fields + labels
+        for element in elements { XCTAssertTrue(element.waitForExistence(timeout: 5)) }
+        for _ in 0..<6 {
+            let window = app.windows.firstMatch.frame
+            let viewport = app.scrollViews.containing(.any, identifier: fields[0].identifier)
+                .allElementsBoundByIndex.last?.frame ?? window
+            let top = max(viewport.minY, navigationBottom(in: app) + 24) + 8
+            let bottom = min(viewport.maxY, (app.tabBars.allElementsBoundByIndex.map(\.frame.minY).min() ?? window.maxY - 25) - 40) - 8
+            let band = CGRect(x: viewport.minX + 16, y: top, width: viewport.width - 32, height: bottom - top)
+            let frames = elements.map { stableCaptionFrame($0, in: app) }
+            let group = frames.reduce(CGRect.null) { $0.union($1) }
+            XCTAssertGreaterThan(band.height, group.height, "all session labels and controls fit in the audit viewport")
+            if frames.allSatisfy({ band.contains($0) }) {
+                XCTAssertTrue(fields.allSatisfy(\.isHittable), "every session field is exposed for the audit")
+                print("SESSION-AUDIT frames \(frames); band \(band)")
+                return
+            }
+            let correction = group.midY - band.midY
+            let distance = min(abs(correction) + 10, band.height - 32)
+            let startY = correction > 0 ? band.maxY - 16 : band.minY + 16
+            let endY = startY + (correction > 0 ? -distance : distance)
+            let origin = app.coordinate(withNormalizedOffset: .zero)
+            let gutterX = viewport.minX - window.minX + 12
+            origin.withOffset(CGVector(dx: gutterX, dy: startY - window.minY))
+                .press(forDuration: 0.25,
+                       thenDragTo: origin.withOffset(CGVector(dx: gutterX, dy: endY - window.minY)),
+                       withVelocity: .slow, thenHoldForDuration: 0.1)
+        }
+        attachScreen(app, "218b-session-audit-placement-failed")
+        XCTFail("all four session fields and labels must settle clear of chrome before auditing")
+    }
+
+    @MainActor func testSessionHourDraftsRefuseAndRemoveThroughSharedCore() throws {
+        let app = XCUIApplication()
+        app.launchArguments += ["-EvenrotaResetStore", "YES"]
+        app.launch(); openSetup(app)
+        // This draft-only journey needs no sample Doctors, Slots or Grades.
+        focusAndType(app.textFields["newDepartment.name"], "Hours", in: app)
+        app.keyboards.buttons["Return"].tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 5))
+        tapVisible(app.buttons["newDepartment.create"], in: app)
+        XCTAssertTrue(app.staticTexts["setup.departmentName"].waitForExistence(timeout: 15))
+        goToStep(app, "department")
+        // Generic still supplies three Grades. Their editable rows made the
+        // SE's captured Department tree five pages / 2,300 pt, even without
+        // Doctors. Remove only this test's unused data through real core edits.
+        let unusedGrades = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'setup.grade.' AND identifier ENDSWITH '.remove'"))
+        let gradeIds = unusedGrades.allElementsBoundByIndex.map(\.identifier)
+        for id in gradeIds {
+            tapVisible(app.buttons[id], in: app)
+            XCTAssertTrue(app.buttons[id].waitForNonExistence(timeout: 5), "the unused Grade is removed")
+        }
+        XCTAssertEqual(unusedGrades.count, 0, "the session audit fixture has no unused Grade editors")
+        let field = app.textFields["setup.department.sessionHours.orDay"]
+        clearAndType(field, "25", in: app)
+        tapVisible(app.buttons["setup.keyboard.done"], in: app)
+        XCTAssertTrue(app.staticTexts["Enter hours from 0 to 24, or clear to remove the default."].waitForExistence(timeout: 10))
+        attachScreen(app, "218b-session-refused")
+        clearAndType(field, "8", in: app)
+        tapVisible(app.buttons["setup.keyboard.done"], in: app)
+        goToStep(app, "people"); goToStep(app, "department")
+        XCTAssertEqual(field.value as? String, "8")
+        clearAndType(field, "25", in: app)
+        tapVisible(app.buttons["setup.keyboard.done"], in: app)
+        XCTAssertTrue(app.staticTexts["Enter hours from 0 to 24, or clear to remove the default."].waitForExistence(timeout: 10))
+        clearAndType(field, "8", in: app)
+        tapVisible(app.buttons["setup.keyboard.done"], in: app)
+        XCTAssertTrue(app.staticTexts["Enter hours from 0 to 24, or clear to remove the default."].waitForNonExistence(timeout: 10), "correcting to the stored value clears the refusal")
+        XCTAssertEqual(field.value as? String, "8")
+        XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 5), "the session pad is down for the audit")
+        // The phone shell exposes its save status in Settings, not in a
+        // pushed Setup step. The iPad sidebar keeps the same status visible.
+        let phone = usesTabBar(app)
+        if phone { openSettings(app) }
+        XCTAssertTrue(waitForLabel(app.staticTexts["save.status"].firstMatch, "All changes saved"), "session edits have autosaved before the audit")
+        if phone {
+            attachScreen(app, "218b-session-autosaved")
+            app.tabBars.buttons["Setup"].tap()
+            goToStep(app, "department")
+            XCTAssertTrue(field.waitForExistence(timeout: 5), "return to the saved session field")
+            XCTAssertEqual(field.value as? String, "8")
+        }
+        positionSessionFieldsForAudit(in: app)
+        pause(app)
+        let auditFrame = field.frame
+        pause(app)
+        XCTAssertEqual(field.frame, auditFrame, "the saved session field has a settled frame")
+        attachScreen(app, "218b-session-saved")
+        XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 5), "the settled audit view has no keyboard")
+        print("SESSION-AUDIT tree: \(app.debugDescription)")
+        try auditScreen(app)
+        clearField(field, in: app)
+        tapVisible(app.buttons["setup.keyboard.done"], in: app)
+        goToStep(app, "people"); goToStep(app, "department")
+        XCTAssertNotEqual(field.value as? String, "8")
+        let stored = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: AppStoreFile.url())) as? [String: Any])
+        let records = try XCTUnwrap(stored["departments"] as? [[String: Any]])
+        XCTAssertTrue(records.allSatisfy { ($0["department"] as? [String: Any])?["sessionHours"] == nil })
+    }
+
     // MARK: The doctor form
 
     @MainActor func testAddDoctorThroughTheForm() throws {
@@ -298,9 +670,24 @@ final class SetupUITests: XCTestCase {
         focusAndType(app.textFields["doctor.phone"], "0500000008", in: app)
         try chooseMenuOption(pickerId: "doctor.grade", option: "Consultant", in: app)
         pause(app)
+        clearAndType(app.textFields["doctor.fte"], "0", in: app)
+        XCTAssertEqual(app.buttons.matching(identifier: "setup.keyboard.done").count, 1, "the focused doctor field has exactly one keyboard Done")
+        tapVisible(app.buttons["setup.keyboard.done"], in: app)
+        XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 5), "the FTE pad puts down before Save")
+        tapVisible(app.buttons["doctor.save"], in: app)
+        XCTAssertTrue(app.staticTexts["Enter a fraction greater than 0 and no more than 1."].waitForExistence(timeout: 10))
+        attachScreen(app, "218b-fte-refused")
+        clearAndType(app.textFields["doctor.fte"], "0.6", in: app)
+        XCTAssertEqual(app.buttons.matching(identifier: "setup.keyboard.done").count, 1, "the corrected doctor field still has exactly one keyboard Done")
+        tapVisible(app.buttons["setup.keyboard.done"], in: app)
+        XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 5), "the corrected FTE pad puts down before Save")
         tapVisible(app.buttons["doctor.save"], in: app)
         XCTAssertTrue(app.staticTexts["Test Doctor H"].waitForExistence(timeout: 20), "the saved doctor is listed")
         settle(app)
+        let stored = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: AppStoreFile.url())) as? [String: Any])
+        let records = try XCTUnwrap(stored["departments"] as? [[String: Any]])
+        let doctors = records.flatMap { ($0["department"] as? [String: Any])?["doctors"] as? [[String: Any]] ?? [] }
+        XCTAssertEqual(doctors.first { $0["name"] as? String == "Test Doctor H" }?["contractedFraction"] as? Double, 0.6)
         attachScreen(app, "setup-doctor-saved")
         try auditScreen(app)
 
@@ -380,8 +767,18 @@ final class SetupUITests: XCTestCase {
         tapVisible(dark.buttons["import.continue"], in: dark)
         XCTAssertTrue(dark.staticTexts["import.summary"].waitForExistence(timeout: 15))
         pause(dark)
+        // A wrapping caption must not widen the review card and push its
+        // controls beyond the phone, even when the contrast audit passes.
+        let reviewWindow = dark.windows.firstMatch.frame
+        for control in [dark.buttons["import.row.0.grade"], dark.buttons["import.row.0.level"],
+                        dark.buttons["import.row.0.unit"], dark.textFields["import.row.0.phone"]] {
+            XCTAssertTrue(control.waitForExistence(timeout: 10))
+            XCTAssertGreaterThanOrEqual(control.frame.minX, reviewWindow.minX)
+            XCTAssertLessThanOrEqual(control.frame.maxX, reviewWindow.maxX)
+        }
         attachScreen(dark, "setup-import-review-dark-AX5")
         try auditScreen(dark)
+        print("SETUP-PASTE-COMPLETE: dark AX5 review audit returned")
         XCUIDevice.shared.appearance = .light
     }
 
@@ -522,7 +919,8 @@ final class SetupUITests: XCTestCase {
     /// Taps a menu picker and chooses the option with this label. A tap that
     /// lands while the view re-renders (a commit just changed the state)
     /// opens nothing, so the tap is repeated once before failing.
-    @MainActor func chooseMenuOption(pickerId: String, option label: String, in app: XCUIApplication) throws {
+    @MainActor func chooseMenuOption(pickerId: String, option label: String, in app: XCUIApplication,
+                                    scrollAnchor: String? = nil) throws {
         let picker = app.buttons[pickerId]
         XCTAssertTrue(picker.waitForExistence(timeout: 5), "the \(pickerId) picker")
         // Identifier subscripting also matches a picker's descendant value
@@ -530,13 +928,40 @@ final class SetupUITests: XCTestCase {
         // the same value while the menu is open. Match the menu action's
         // exact label, excluding our identified picker controls.
         let menuAction = NSPredicate(format: "label == %@ AND NOT (identifier BEGINSWITH 'setup.') AND NOT (identifier BEGINSWITH 'newDepartment.') AND NOT (identifier BEGINSWITH 'doctor.')", label)
+        func requestedOption() -> XCUIElement {
+            if scrollAnchor != nil {
+                return app.descendants(matching: .any).matching(menuAction).firstMatch
+            }
+            return app.buttons.matching(menuAction).firstMatch
+        }
         raiseMenuPicker(picker, in: app)
-        var option = app.buttons.matching(menuAction).firstMatch
+        var option = requestedOption()
         for _ in 0..<2 {
+            scrollClearForTap(picker, in: app)
             picker.tap()
             if option.waitForExistence(timeout: 5) { break }
+            if let scrollAnchor,
+               let anchor = app.descendants(matching: .any)
+                .matching(NSPredicate(format: "label BEGINSWITH %@", scrollAnchor))
+                .allElementsBoundByIndex.first(where: { $0.isHittable }) {
+                // At AX5 the SE's native menu shows only its first options.
+                // Scroll inside the open popup, not the underlying screen.
+                let window = app.windows.firstMatch.frame
+                let frame = anchor.frame.intersection(window)
+                let origin = app.coordinate(withNormalizedOffset: .zero)
+                let startY = min(frame.midY, window.maxY - 96)
+                let start = origin.withOffset(CGVector(dx: frame.midX, dy: startY))
+                let end = origin.withOffset(CGVector(dx: frame.midX, dy: max(window.minY + 88, startY - 210)))
+                for _ in 0..<6 where !option.exists || !option.isHittable {
+                    start.press(forDuration: 0.1, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.1)
+                    option = requestedOption()
+                }
+                break
+            }
             print("MENU-RETRY \(pickerId) for \(label): the menu did not open")
-            option = app.buttons.matching(menuAction).firstMatch
+            print("MENU-STATE enabled=\(picker.isEnabled) frame=\(picker.frame)")
+            attachScreen(app, "menu-missing-\(pickerId.replacingOccurrences(of: ".", with: "-"))")
+            option = requestedOption()
         }
         if !option.exists {
             print("MENU-TREE \(app.debugDescription.prefix(3000))")
@@ -548,17 +973,6 @@ final class SetupUITests: XCTestCase {
         detail.lifetime = .keepAlways
         add(detail)
         option.tap()
-    }
-
-    /// Waits until the element's frame stops moving (a menu animating open).
-    @MainActor func waitForStableFrame(_ element: XCUIElement) {
-        var last = element.frame
-        for _ in 0..<12 {
-            Thread.sleep(forTimeInterval: 0.15)
-            let now = element.frame
-            if now == last { return }
-            last = now
-        }
     }
 
     /// Low on a tall phone a menu opens upwards and its last action overlaps
@@ -622,9 +1036,10 @@ final class SetupUITests: XCTestCase {
         XCTAssertTrue(app.otherElements["setup.slot.form"].waitForExistence(timeout: 10), "the Slot form opens")
         focusAndType(app.textFields["setup.slot.name"], "Test Ward", in: app)
         if app.keyboards.buttons["Return"].exists { app.keyboards.buttons["Return"].tap() }
-        try chooseMenuOption(pickerId: "setup.slot.grades.add", option: "Junior Resident", in: app)
-        tapVisible(app.buttons["setup.slot.grades.addButton"], in: app)
-        tapVisible(app.buttons["setup.slot.save"], in: app)
+        try addSlotGrade("Junior Resident", id: "junior", in: app)
+        print("SLOT-SAVE-STATE: name=\(app.textFields["setup.slot.name"].value ?? "nil"); junior=\(app.buttons["setup.slot.grade.junior.remove"].exists)")
+        attachScreen(app, "setup-slot-ready-to-save")
+        tapSettled(app.buttons["setup.slot.save"], in: app)
         XCTAssertTrue(app.staticTexts["Test Ward"].waitForExistence(timeout: 20), "the saved Slot is listed")
         XCTAssertTrue(containsText(app, "07:00–07:00 next day (24 h)", timeout: 20), "the Call Hours reading")
         settle(app)
@@ -632,14 +1047,13 @@ final class SetupUITests: XCTestCase {
         try auditScreen(app)
 
         // The refusals: an empty name, a taken name, no hours.
-        tapVisible(app.buttons["setup.slots.add"], in: app)
+        tapSettled(app.buttons["setup.slots.add"], in: app)
         XCTAssertTrue(app.otherElements["setup.slot.form"].waitForExistence(timeout: 10))
         tapVisible(app.buttons["setup.slot.save"], in: app)
         XCTAssertTrue(app.staticTexts["Name is required"].waitForExistence(timeout: 5), "the name refusal")
         focusAndType(app.textFields["setup.slot.name"], "Test Ward", in: app)
         if app.keyboards.buttons["Return"].exists { app.keyboards.buttons["Return"].tap() }
-        try chooseMenuOption(pickerId: "setup.slot.grades.add", option: "Junior Resident", in: app)
-        tapVisible(app.buttons["setup.slot.grades.addButton"], in: app)
+        try addSlotGrade("Junior Resident", id: "junior", in: app)
         tapVisible(app.buttons["setup.slot.save"], in: app)
         XCTAssertTrue(app.staticTexts["A Slot with this name already exists"].waitForExistence(timeout: 5), "the taken-name refusal")
         // Hours first so the name field is typed last: its keyboard has a
@@ -649,8 +1063,7 @@ final class SetupUITests: XCTestCase {
         clearAndType(app.textFields["setup.slot.hours.weekday.hours"], "0", in: app)
         clearAndType(app.textFields["setup.slot.name"], "No Hours", in: app)
         if app.keyboards.buttons["Return"].exists { app.keyboards.buttons["Return"].tap() }
-        try chooseMenuOption(pickerId: "setup.slot.grades.add", option: "Senior Resident", in: app)
-        tapVisible(app.buttons["setup.slot.grades.addButton"], in: app)
+        try addSlotGrade("Senior Resident", id: "senior", in: app)
         tapSettled(app.buttons["setup.slot.save"], in: app)
         XCTAssertTrue(app.staticTexts["Call Hours must be more than zero"].waitForExistence(timeout: 15), "the hours refusal")
         tapVisible(app.buttons["setup.slot.cancel"], in: app)
@@ -677,13 +1090,31 @@ final class SetupUITests: XCTestCase {
         XCTAssertTrue(toggle.waitForExistence(timeout: 10), "the Academic Day toggle")
         for _ in 0..<8 where !toggle.isHittable { app.swipeUp() }
         pause(app)
-        toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
+        // The r4 Pro Max tap on the wide accessibility row left the native
+        // switch off near the bottom of the viewport. Settle it well inside
+        // content, then tap the real UISwitch rather than guessing its x.
+        scrollClearForTap(toggle, in: app, clearance: 80)
+        waitForStableFrame(toggle)
+        let nativeSwitch = toggle.switches.firstMatch
+        XCTAssertTrue(nativeSwitch.waitForExistence(timeout: 5), "the native Academic Day switch")
+        waitForStableFrame(nativeSwitch)
+        XCTAssertTrue(nativeSwitch.isHittable, "the settled Academic Day switch is hittable")
+        XCTAssertEqual(toggle.value as? String, "0", "Academic Day starts off")
+        attachScreen(app, "setup-academic-before-toggle")
+        nativeSwitch.tap()
+        XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == '1'"), object: toggle)], timeout: 10),
+                       .completed, "the Academic Day switch turns on")
         XCTAssertTrue(app.buttons["setup.academic.weekday"].waitForExistence(timeout: 10), "the Academic Day opens")
         try chooseMenuOption(pickerId: "setup.academic.weekday", option: "Monday", in: app)
         for _ in 0..<2 {
             let grade = app.switches["setup.academic.grade.senior"].firstMatch
             XCTAssertTrue(grade.waitForExistence(timeout: 10), "the senior Grade toggle")
-            grade.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
+            scrollClearForTap(grade, in: app, clearance: 80)
+            let nativeGrade = grade.switches.firstMatch
+            XCTAssertTrue(nativeGrade.waitForExistence(timeout: 5), "the native senior Grade switch")
+            waitForStableFrame(nativeGrade)
+            XCTAssertTrue(nativeGrade.isHittable, "the settled senior Grade switch is hittable")
+            nativeGrade.tap()
             pause(app)
         }
         settle(app)
@@ -706,6 +1137,12 @@ final class SetupUITests: XCTestCase {
         // the walk changed both return to the Preset's.
         tapVisible(app.buttons["setup.rules.reset"], in: app)
         tapVisible(app.alerts.buttons["setup.rules.reset.confirm"].firstMatch, in: app)
+        // Reset reflows the rule groups. Query its restored explanation only
+        // after bringing the actual row back into the visible viewport.
+        let restoredStrength = app.buttons["setup.rule.callGap.strength"]
+        scrollClearForTap(restoredStrength, in: app)
+        print("RESET-STATE: strength=\(restoredStrength.label); weight=\(app.textFields["setup.rule.callGap.weight"].value ?? "nil"); alerts=\(app.alerts.count)")
+        attachScreen(app, "setup-rules-reset")
         let callGapRow = app.descendants(matching: .any)["setup.rule.callGap"].firstMatch
         XCTAssertTrue(callGapRow.waitForExistence(timeout: 5), "the callGap row")
         XCTAssertTrue(callGapRow.staticTexts["Broken only if the Slot would otherwise be empty."].waitForExistence(timeout: 10),
@@ -749,6 +1186,15 @@ final class SetupUITests: XCTestCase {
         for step in ["slots", "rules", "opening"] {
             goToStep(dark, step)
             settle(dark)
+            if step == "slots" {
+                // Audit the actions with their complete pixels clear of
+                // system glass, as the AX5 action-geometry test does.
+                for id in ["setup.slots.template", "setup.slots.add"] {
+                    let action = dark.buttons[id]
+                    scrollClearForTap(action, in: dark)
+                    XCTAssertTrue(action.isHittable, "the AX5 action is visible for its audit")
+                }
+            }
             attachScreen(dark, "setup-\(step)-dark-AX5")
             try auditScreen(dark)
         }
@@ -759,6 +1205,7 @@ final class SetupUITests: XCTestCase {
         assertSlotFormClear(dark)
         attachScreen(dark, "setup-slot-form-dark-AX5")
         try auditScreen(dark)
+        print("SETUP-WALK-COMPLETE: dark AX5 Slot form audit returned")
         XCUIDevice.shared.appearance = .light
     }
 
@@ -770,6 +1217,13 @@ final class SetupUITests: XCTestCase {
         app.launch()
         openSetup(app)
         focusAndType(app.textFields["newDepartment.name"], "Test Empty", in: app)
+        // Follow the same Return-before-Create path as the shift-preset
+        // walk. A whole-app swipe with this keyboard up stays on the name
+        // field on SE rather than revealing the creation controls.
+        app.keyboards.buttons["Return"].tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 5), "name entry ends before creating the department")
+        pause(app)
+        attachScreen(app, "218b-checks-before-create")
         tapVisible(app.buttons["newDepartment.create"], in: app)
         XCTAssertTrue(app.staticTexts["setup.departmentName"].waitForExistence(timeout: 15))
         goToStep(app, "slots")
@@ -903,7 +1357,14 @@ final class SetupUITests: XCTestCase {
                 problems.append("\(id): the control is missing")
                 continue
             }
-            let candidates = app.staticTexts.matching(NSPredicate(format: "label == %@", label)).allElementsBoundByIndex
+            // A presented sheet and its covered step can both expose the
+            // same label in the AX tree. Compare within the control's own
+            // scroll view, never against text on a different presentation.
+            guard let scrollView = app.scrollViews.containing(.any, identifier: id).allElementsBoundByIndex.last else {
+                problems.append("\(id): the owning scroll view is missing")
+                continue
+            }
+            let candidates = scrollView.staticTexts.matching(NSPredicate(format: "label == %@", label)).allElementsBoundByIndex
             print("LABEL-GEOMETRY \(id): control \(control.frame); labels " + candidates.map { "\($0.frame)" }.joined(separator: " | "))
             let labelElement = candidates
                 .filter { $0.frame.maxY <= control.frame.minY + 8 }
@@ -935,7 +1396,33 @@ final class SetupUITests: XCTestCase {
 
         goToStep(app, "slots")
         settle(app)
-        tapVisible(app.buttons["setup.slots.add"], in: app)
+        // Both actions must fit horizontally and answer real taps on a
+        // small phone at AX5. Wrapping alone previously left Add off-screen.
+        let template = app.buttons["setup.slots.template"]
+        let add = app.buttons["setup.slots.add"]
+        let window = app.windows.firstMatch.frame
+        for action in [template, add] {
+            XCTAssertTrue(action.waitForExistence(timeout: 10))
+            XCTAssertGreaterThanOrEqual(action.frame.minX, window.minX)
+            XCTAssertLessThanOrEqual(action.frame.maxX, window.maxX)
+        }
+        XCTAssertFalse(template.frame.intersects(add.frame), "the Slots actions stay separate")
+        scrollClearForTap(template, in: app)
+        scrollClearForTap(add, in: app)
+        print("SLOTS-ACTIONS: template \(template.frame); Add \(add.frame)")
+        attachScreen(app, "setup-slots-actions-dark-AX5")
+        let navigationFrames = app.navigationBars.allElementsBoundByIndex.map(\.frame)
+        for action in [template, add] {
+            XCTAssertTrue(action.isHittable, "both Slots actions are hittable at AX5")
+            XCTAssertFalse(navigationFrames.contains { $0.intersects(action.frame) }, "both actions clear the navigation bar")
+            let tabBar = app.tabBars.firstMatch
+            if tabBar.exists {
+                XCTAssertFalse(tabBar.frame.intersects(action.frame), "both actions clear the tab bar")
+            }
+        }
+        try chooseMenuOption(pickerId: "setup.slots.template", option: "Night Float (Sun–Thu)", in: app, scrollAnchor: "Consultant")
+        XCTAssertTrue(app.staticTexts["Night Float"].waitForExistence(timeout: 20), "the AX5 template action works")
+        tapVisible(add, in: app)
         XCTAssertTrue(app.otherElements["setup.slot.form"].waitForExistence(timeout: 10))
         pause(app)
         // A Grade is picked first: in the half-width row the value "Junior
@@ -953,6 +1440,16 @@ final class SetupUITests: XCTestCase {
         settle(app)
         assertOpeningLabelsClear(app)
         XCUIDevice.shared.appearance = .light
+    }
+
+    @MainActor func addSlotGrade(_ name: String, id: String, in app: XCUIApplication,
+                                 file: StaticString = #filePath, line: UInt = #line) throws {
+        try chooseMenuOption(pickerId: "setup.slot.grades.add", option: name, in: app)
+        let add = app.buttons["setup.slot.grades.addButton"]
+        XCTAssertTrue(waitForEnabled(add, timeout: 5), "the selected Grade enables Add", file: file, line: line)
+        tapSettled(add, in: app, file: file, line: line)
+        XCTAssertTrue(app.buttons["setup.slot.grade.\(id).remove"].waitForExistence(timeout: 5),
+                      "the Grade is in the form before Save", file: file, line: line)
     }
 
     // MARK: Small waiting helpers
@@ -1002,14 +1499,13 @@ final class SetupUITests: XCTestCase {
         XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 5), "the pad puts down", file: file, line: line)
     }
 
-    /// Taps a button at the end of a long sheet: scrolls it into view, lets
-    /// the scroll settle, then taps once with a stable frame. tapVisible taps
-    /// the moment its scroll loop ends, which misses when the content is
-    /// still moving under the finger.
+    /// Taps after sheet/audit transitions finish, with the whole button
+    /// clear of chrome and a measured stable frame. One tap only.
     @MainActor func tapSettled(_ element: XCUIElement, in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
         XCTAssertTrue(element.waitForExistence(timeout: 10), "\(element) exists", file: file, line: line)
-        for _ in 0..<8 where !element.isHittable { app.swipeUp() }
+        scrollClearForTap(element, in: app)
         pause(app)
+        waitForStableFrame(element)
         if !element.isHittable {
             print("TAP-SETTLED keyboard \(app.keyboards.firstMatch.exists), frame \(element.frame), "
                 + "save \(app.buttons["setup.slot.save"].firstMatch.frame)")
@@ -1231,33 +1727,77 @@ private extension Data {
 }
 
 extension XCTestCase {
-    /// Scrolls until the element is on screen and clear of the floating tab bar, then taps it.
+    /// Waits until the element's frame stops moving (a menu animating open).
+    @MainActor func waitForStableFrame(_ element: XCUIElement) {
+        var last = element.frame
+        var matches = 0
+        for _ in 0..<12 {
+            Thread.sleep(forTimeInterval: 0.15)
+            let now = element.frame
+            if now == last {
+                matches += 1
+                if matches == 3 { return }
+            } else {
+                matches = 0
+            }
+            last = now
+        }
+        XCTFail("the element frame must stop moving before a tap: \(element.identifier) \(last)")
+    }
+
+    /// Scrolls clear of both bars before tapping. A field under a sheet's
+    /// navigation bar can report hittable while its tap never reaches it.
     @MainActor func tapVisible(_ element: XCUIElement, in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
         XCTAssertTrue(element.waitForExistence(timeout: 10), "\(element) exists", file: file, line: line)
-        for _ in 0..<12 {
-            let bar = app.tabBars.firstMatch
-            // A field scrolled up under the navigation bar or into the
-            // status bar still reports hittable, but a tap there never
-            // focuses it (DECISIONS §77, round 11). Controls inside a bar
-            // are fine.
-            let navs = app.navigationBars.allElementsBoundByIndex.map(\.frame)
-                .filter { !$0.isEmpty && !$0.contains(element.frame) }
-            let topNav = navs.map(\.minY).min() ?? 0
-            let underNav = navs.contains { $0.intersects(element.frame) } || element.frame.minY < topNav
-            let covered = (bar.exists && bar.frame.intersects(element.frame)) || underNav
-            if element.isHittable && !covered { break }
-            let window = app.windows.firstMatch.frame
-            if element.frame.minY < window.midY / 2 { app.swipeDown() } else { app.swipeUp() }
-            // A swipe keeps gliding after the finger lifts; checking, tapping
-            // or auditing mid-glide reads stale frames (§77, round 12).
-            var last = element.frame
-            for _ in 0..<12 {
-                Thread.sleep(forTimeInterval: 0.15)
-                if element.frame == last { break }
-                last = element.frame
-            }
-        }
+        scrollClearForTap(element, in: app)
+        waitForStableFrame(element)
         element.tap()
+    }
+
+    @MainActor func scrollClearForTap(_ element: XCUIElement, in app: XCUIApplication, clearance: CGFloat = 8) {
+        let scrollView = app.scrollViews.containing(.any, identifier: element.identifier).allElementsBoundByIndex.last
+        for _ in 0..<12 {
+            let window = app.windows.firstMatch.frame
+            let viewport = scrollView?.frame ?? window
+            let frame = element.frame
+            let navigationFrames = app.navigationBars.allElementsBoundByIndex.map(\.frame)
+                .filter { !$0.isEmpty }
+            // Membership, not geometric containment: scrolled content can
+            // lie entirely under chrome while still reporting hittable.
+            let barControls = app.navigationBars.allElementsBoundByIndex
+                + app.tabBars.allElementsBoundByIndex + app.toolbars.allElementsBoundByIndex
+            let isBarControl = !element.identifier.isEmpty && barControls.contains {
+                $0.descendants(matching: .any).matching(identifier: element.identifier).firstMatch.exists
+            }
+            if isBarControl && element.isHittable { return }
+            let top = max(viewport.minY, navigationFrames
+                .filter { $0.maxX > frame.minX && $0.minX < frame.maxX }
+                .map(\.maxY).max() ?? viewport.minY) + clearance
+            var bottom = viewport.maxY - clearance
+            let bar = app.tabBars.firstMatch
+            if bar.exists { bottom = min(bottom, bar.frame.minY - clearance) }
+            let keyboard = app.keyboards.firstMatch
+            if keyboard.exists { bottom = min(bottom, keyboard.frame.minY - clearance) }
+            if frame.minY >= top && frame.maxY <= bottom && element.isHittable { break }
+            guard bottom > top + 32 else { break }
+
+            // A 10 pt correction in r4 became a tap and opened Residents.
+            // Cross the pan threshold even for a small correction, starting
+            // in the outer gutter beyond the row's expanded touch target.
+            let correction: CGFloat
+            if frame.minY < top { correction = frame.minY - top }
+            else if frame.maxY > bottom { correction = frame.maxY - bottom }
+            else { correction = frame.midY > (top + bottom) / 2 ? 80 : -80 }
+            let distance = min(max(abs(correction), 44), (bottom - top) / 2)
+            let startY = correction > 0 ? bottom - 16 : top + 16
+            let endY = startY + (correction > 0 ? -distance : distance)
+            let origin = app.coordinate(withNormalizedOffset: .zero)
+            let start = origin.withOffset(CGVector(dx: viewport.minX - window.minX + 8, dy: startY - window.minY))
+            let end = origin.withOffset(CGVector(dx: viewport.minX - window.minX + 8, dy: endY - window.minY))
+            print("SCROLL-CLEAR \(element.identifier): \(frame), viewport \(top)...\(bottom), correction \(correction)")
+            start.press(forDuration: 0.1, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.1)
+            waitForStableFrame(element)
+        }
     }
 
     @MainActor func usesTabBar(_ app: XCUIApplication) -> Bool {
@@ -1304,12 +1844,26 @@ extension XCTestCase {
 
     /// iPhone: pushes the step from the stepper. iPad: selects it in the step list.
     @MainActor func goToStep(_ app: XCUIApplication, _ id: String) {
-        if usesTabBar(app), app.navigationBars.buttons.firstMatch.exists, !app.buttons["setup.step.\(id)"].exists {
-            app.navigationBars.buttons.firstMatch.tap()
+        if usesTabBar(app), !app.buttons["setup.step.\(id)"].exists {
+            let back = app.navigationBars.buttons["BackButton"].firstMatch
+            let stepper = app.staticTexts["screen.setup"]
+            // The r2 AX5 recording stays on Rules after the raw Back tap.
+            // Target the actual navigation control and settle before each
+            // tap; repeat only while the pushed step still owns that button.
+            for _ in 0..<3 where back.exists && !stepper.exists {
+                pause(app)
+                waitForStableFrame(back)
+                XCTAssertTrue(back.isHittable, "the settled navigation Back button is hittable")
+                back.tap()
+                if stepper.waitForExistence(timeout: 5) { break }
+            }
+            XCTAssertTrue(stepper.waitForExistence(timeout: 5), "Back returns to the Setup stepper")
         }
         let button = app.buttons["setup.step.\(id)"]
-        for _ in 0..<4 where !button.isHittable { app.swipeDown() }
         XCTAssertTrue(button.waitForExistence(timeout: 5), "the step \(id) in the stepper")
+        scrollClearForTap(button, in: app)
+        waitForStableFrame(button)
+        XCTAssertTrue(button.isHittable, "the step \(id) is clear of chrome before tapping")
         button.tap()
         XCTAssertTrue(app.staticTexts["setup.stepTitle"].waitForExistence(timeout: 5))
     }
@@ -1402,5 +1956,117 @@ extension SetupUITests {
         try auditScreen(dark)
         tapVisible(dark.buttons["setup.slot.cancel"], in: dark)
         XCUIDevice.shared.appearance = .light
+    }
+}
+
+extension SetupUITests {
+    /// Plan 219b: the actual sheet controls, reopened from the saved invented document.
+    @MainActor func testCycleSlotControlsSaveReopenAndRemove() throws {
+        for dark in [false, true] {
+            let app = XCUIApplication()
+            app.launchArguments = ["-EvenrotaResetStore", "YES"]
+            if dark {
+                app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL", "-EvenrotaAppearance", "dark", "-EvenrotaForceRTL", "YES"]
+            }
+            XCUIDevice.shared.appearance = dark ? .dark : .light
+            app.launch(); openSetup(app)
+            tapVisible(app.buttons["newDepartment.sample"], in: app)
+            XCTAssertTrue(app.staticTexts["setup.departmentName"].waitForExistence(timeout: 15))
+            goToStep(app, "slots")
+            tapVisible(app.buttons["setup.slot.cons.edit"], in: app)
+            XCTAssertTrue(app.otherElements["setup.slot.form"].waitForExistence(timeout: 10))
+            cycleTapSwitch(app, "setup.slot.cycle")
+            for (id, value) in [("anchor", "2026-03-29"), ("on", "7"), ("off", "7")] {
+                let field = app.textFields["setup.slot.cycle.\(id)"]
+                cycleReveal(field, in: app); field.tap()
+                XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5))
+                field.typeText(value)
+                XCTAssertEqual(field.value as? String, value)
+                let done = app.buttons["setup.keyboard.done"].firstMatch
+                if done.exists { done.tap() }
+                XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 5))
+                cycleStable(field)
+            }
+            let fairness = app.buttons["setup.slot.cycle.fairness"]
+            cycleReveal(fairness, in: app)
+            try chooseMenuOption(pickerId: "setup.slot.cycle.fairness", option: "Blocks (total only)", in: app)
+            let add = app.buttons["setup.slot.cycle.addPhase"]
+            cycleReveal(add, in: app); add.tap()
+            let doctor = app.buttons["setup.slot.cycle.phase.0.doctor"]
+            cycleReveal(doctor, in: app)
+            try chooseMenuOption(pickerId: "setup.slot.cycle.phase.0.doctor", option: "C1", in: app)
+            let line = app.textFields["setup.slot.cycle.phase.0.line"]
+            cycleReveal(line, in: app); line.tap(); line.typeText("1")
+            XCTAssertEqual(line.value as? String, "1")
+            if app.buttons["setup.keyboard.done"].exists { app.buttons["setup.keyboard.done"].tap() }
+            XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 5))
+            cycleReveal(line, in: app)
+            attachScreen(app, "219b-cycle-\(dark ? "dark-AX5-rtl" : "light")")
+            try auditScreen(app)
+            let save = app.buttons["setup.slot.save"]
+            cycleReveal(save, in: app); save.tap()
+            XCTAssertTrue(app.otherElements["setup.slot.form"].waitForNonExistence(timeout: 15))
+            app.terminate(); app.launchArguments.removeFirst(2); app.launch(); openSetup(app)
+            XCTAssertTrue(app.staticTexts["setup.departmentName"].waitForExistence(timeout: 15))
+            goToStep(app, "slots"); tapVisible(app.buttons["setup.slot.cons.edit"], in: app)
+            XCTAssertEqual(app.textFields["setup.slot.cycle.anchor"].value as? String, "2026-03-29")
+            XCTAssertEqual(app.textFields["setup.slot.cycle.on"].value as? String, "7")
+            XCTAssertEqual(app.textFields["setup.slot.cycle.phase.0.line"].value as? String, "1")
+            let remove = app.buttons["setup.slot.cycle.phase.0.remove"]
+            cycleReveal(remove, in: app); remove.tap()
+            XCTAssertTrue(remove.waitForNonExistence(timeout: 5))
+            cycleTapSwitch(app, "setup.slot.cycle")
+            XCTAssertFalse(app.textFields["setup.slot.cycle.anchor"].exists)
+            cycleReveal(save, in: app); save.tap()
+            XCTAssertTrue(app.otherElements["setup.slot.form"].waitForNonExistence(timeout: 15))
+            tapVisible(app.buttons["setup.slot.cons.edit"], in: app)
+            XCTAssertFalse(app.textFields["setup.slot.cycle.on"].exists)
+            let cancel = app.buttons["setup.slot.cancel"]
+            cycleReveal(cancel, in: app); cancel.tap()
+            app.terminate()
+        }
+    }
+
+    /// Sample the actual target frame after every drag; never reset a sheet by swiping down.
+    @MainActor private func cycleStable(_ element: XCUIElement) {
+        var previous = element.frame
+        var same = 0
+        for _ in 0..<30 {
+            Thread.sleep(forTimeInterval: 0.15)
+            let current = element.frame
+            same = current == previous ? same + 1 : 0
+            if same >= 3 { return }
+            previous = current
+        }
+        XCTFail("cycle control frame never stopped moving: \(element.identifier)")
+    }
+
+    @MainActor private func cycleReveal(_ element: XCUIElement, in app: XCUIApplication) {
+        XCTAssertTrue(element.waitForExistence(timeout: 10))
+        for _ in 0..<30 {
+            cycleStable(element)
+            let window = app.windows.firstMatch.frame
+            let top = app.navigationBars.allElementsBoundByIndex.map { $0.frame.maxY }.max() ?? window.minY
+            let visible = CGRect(x: window.minX + 8, y: top + 12, width: window.width - 16, height: window.maxY - top - 44)
+            if element.isHittable && visible.contains(element.frame) { return }
+            let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0.58)).withOffset(CGVector(dx: 12, dy: 0))
+            let direction: CGFloat = element.frame.minY < visible.minY ? 1 : -1
+            start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: direction * min(150, visible.height / 3))))
+            cycleStable(element)
+        }
+        XCTFail("cycle control is not wholly clear of sheet chrome: \(element.identifier), \(element.frame)")
+    }
+
+    @MainActor private func cycleTapSwitch(_ app: XCUIApplication, _ id: String) {
+        let row = app.switches[id].firstMatch
+        let child = row.descendants(matching: .switch).firstMatch
+        let control = child.exists ? child : row
+        cycleReveal(control, in: app)
+        let before = row.value as? String
+        XCTAssertTrue(before == "0" || before == "1")
+        control.tap()
+        let expected = before == "1" ? "0" : "1"
+        let changed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", expected), object: row)
+        XCTAssertEqual(XCTWaiter.wait(for: [changed], timeout: 10), .completed)
     }
 }

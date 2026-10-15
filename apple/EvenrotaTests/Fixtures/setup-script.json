@@ -1383,6 +1383,87 @@
       "slotId": "id-32",
       "doctorId": "",
       "replaceDoctorId": "id-8"
+    },
+    {
+      "op": "createDepartment",
+      "name": "Duty parity ١ ۲",
+      "presetId": "generic"
+    },
+    {
+      "op": "setSessionHours",
+      "key": "orDay",
+      "raw": "٨"
+    },
+    {
+      "op": "setSessionHours",
+      "key": "opdAm",
+      "raw": "۴٫۵"
+    },
+    {
+      "op": "setSessionHours",
+      "key": "opdPm",
+      "raw": "3.5"
+    },
+    {
+      "op": "setSessionHours",
+      "key": "academicDay",
+      "raw": "6"
+    },
+    {
+      "op": "setSessionHours",
+      "key": "orDay",
+      "raw": "25"
+    },
+    {
+      "op": "upsertSlot",
+      "slot": {
+        "id": "duty-slot",
+        "name": "Duty",
+        "gradeIds": [
+          "junior"
+        ],
+        "hours": {
+          "weekday": {
+            "start": "07:00",
+            "hours": 8
+          }
+        }
+      }
+    },
+    {
+      "op": "saveDoctor",
+      "doctorId": null,
+      "form": {
+        "resident": false,
+        "name": "سارة الاختبار ١ ۲",
+        "gradeId": "junior",
+        "unitId": "",
+        "phone": "",
+        "activeFrom": "",
+        "activeTo": "",
+        "trainingLevel": "",
+        "sessions": {
+          "orWeekdays": [
+            1
+          ],
+          "orDates": [],
+          "orCancelled": [],
+          "clinics": [
+            {
+              "weekday": 1,
+              "part": "am"
+            }
+          ],
+          "clinicDates": [],
+          "clinicCancelled": []
+        },
+        "maxCalls": "",
+        "maxWeekends": "",
+        "blockedWeekdays": [],
+        "excludedSlotIds": [],
+        "attachments": [],
+        "contractedFraction": "٠٫٦"
+      }
     }
   ]
 }

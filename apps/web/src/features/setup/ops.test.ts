@@ -51,6 +51,7 @@ import {
   removeGrade,
   renameGrade,
   setDepartmentName,
+  setSessionHours,
   setGradeResident,
   setTrainingYearStartMonth,
   setUnitLabel,
@@ -1003,5 +1004,91 @@ describe('222b rule packs: apply, provenance lifecycle', () => {
     const before = frozen(generic());
     expect(() => applyRulePack(before, { packId: 'no-such-pack' as never }, deps)).toThrow();
     expect(before.rulePack).toBeUndefined();
+  });
+});
+
+describe('219b anchored cycle drafts', () => {
+  const cycle = { anchorDate: '2026-03-29', onDays: 7, offDays: 7, phases: [{ doctorId: 'a', line: 0 }] };
+  it('preserves an omitted legacy draft, removes an explicitly disabled cycle, and keeps Revisions', () => {
+    const initial = { id: 's', name: 'Day', gradeIds: ['junior'], hours: { weekday: { start: '08:00', hours: 12 } }, cycle };
+    const kept = slotFromForm(slotForm({ initial }), fakeDeps());
+    expect(kept.ok && kept.slot.cycle).toEqual(cycle);
+    const cleared = slotFromForm(slotForm({ initial, cycleEnabled: false }), fakeDeps());
+    expect(cleared.ok && JSON.parse(JSON.stringify(cleared.slot))).not.toHaveProperty('cycle');
+    const record = generic();
+    record.department.slots = [initial];
+    record.months['2026-03'] = { month: '2026-03', draft: [], pinned: [], revisions: [{ calls: [{ date: '2026-03-29', slotId: 's', doctorId: 'a' }], changes: [] }] } as never;
+    const before = frozen(record);
+    if (cleared.ok) expect(upsertSlot(before, { slot: cleared.slot }, fakeDeps()).months).toBe(before.months);
+  });
+  it('normalises both Arabic digit families and one-based displayed lines, omitting defaults', () => {
+    const result = slotFromForm(slotForm({ cycleEnabled: true, cycleAnchorDate: '2026-03-29', cycleOnDays: '٧', cycleOffDays: '۷', cyclePhases: [{ doctorId: 'a', line: '١' }, { doctorId: 'b', line: '۲' }], cycleFairnessUnit: 'calls', doctorIds: ['a','b'] }), fakeDeps());
+    expect(result.ok && result.slot.cycle).toEqual({ ...cycle, phases: [{ doctorId: 'a', line: 0 }, { doctorId: 'b', line: 1 }] });
+    const blank = slotFromForm(slotForm({ cycleEnabled: true, cycleAnchorDate: '2026-03-29', cycleOnDays: '1', cycleOffDays: '3', cyclePhases: [], cycleFairnessUnit: 'blocks' }), fakeDeps());
+    expect(blank.ok && blank.slot.cycle).toEqual({ anchorDate: '2026-03-29', onDays: 1, offDays: 3, fairnessUnit: 'blocks' });
+  });
+  it.each([
+    { cycleAnchorDate: '' }, { cycleAnchorDate: '2026-02-30' }, { cycleOnDays: '' }, { cycleOnDays: '0' }, { cycleOffDays: '-1' },
+    { cycleOnDays: '4', cycleOffDays: '3' }, { cycleFairnessUnit: 'other' }, { nightFloat: true },
+    { cyclePhases: [{ doctorId: 'a', line: '' }] }, { cyclePhases: [{ doctorId: 'a', line: '0' }] },
+    { cyclePhases: [{ doctorId: 'a', line: '3' }] }, { cyclePhases: [{ doctorId: 'unknown', line: '1' }] },
+    { cyclePhases: [{ doctorId: 'a', line: '1' }, { doctorId: 'a', line: '2' }] },
+  ])('refuses malformed or mutually exclusive drafts before issuing any id: %j', patch => {
+    const deps = fakeDeps();
+    const input = frozen(slotForm({ cycleEnabled: true, cycleAnchorDate: '2026-03-29', cycleOnDays: '7', cycleOffDays: '7', doctorIds: ['a'], ...patch }));
+    expect(slotFromForm(input, deps)).toMatchObject({ ok: false, error: 'cycle' });
+    expect(deps.issued).toEqual([]);
+  });
+});
+
+it('219b Apple bridge validates department-owned phases and returns the shared calendar preview without ids', async () => {
+  const { runSetup } = await import('../../../../../apple/core/setup');
+  const record = generic();
+  record.department.doctors = [{ id: 'a', name: 'Doctor A', gradeId: 'junior' }];
+  const state = { schemaVersion: 6, departments: [record], activeDepartmentId: record.department.id, lastBackupAt: null };
+  const fields = slotForm({ cycleEnabled: true, cycleAnchorDate: '2026-03-29', cycleOnDays: '٧', cycleOffDays: '۷', cyclePhases: [{ doctorId: 'a', line: '١' }] });
+  const payload = { ...fields, state, departmentId: record.department.id, slotId: null, deps: { ids: ['new-cycle'], today: '2026-04-01' } };
+  const result = await runSetup('slotFromForm', payload);
+  expect(result).toEqual({ value: { ok: true, slot: { id: 'new-cycle', name: 'Ward', gradeIds: ['junior'], hours: { weekday: { start: '16:00', hours: 15 } }, cycle: { anchorDate: '2026-03-29', onDays: 7, offDays: 7, phases: [{ doctorId: 'a', line: 0 }] } } }, idsUsed: 1 });
+  const preview = await runSetup('cyclePreview' as never, payload);
+  expect(preview.idsUsed).toBe(0);
+  expect(preview.value).toHaveLength(5);
+  expect((preview.value as unknown[])[0]).toMatchObject({ line: 0, start: '2026-03-01', end: '2026-03-07' });
+  expect((preview.value as unknown[])[4]).toMatchObject({ line: 0, start: '2026-03-29', end: '2026-04-04' });
+});
+
+describe('218b duty-hours form boundaries', () => {
+  it('refuses invalid FTE before issuing an id, accepts both digit families and drops full-time', () => {
+    const deps = fakeDeps();
+    for (const contractedFraction of ['', '0', '-0.1', '1.1', 'NaN', 'Infinity', 'wrong', '0x1']) {
+      expect(doctorFromForm(form({ contractedFraction }), deps)).toEqual({ ok: false, error: 'fte' });
+    }
+    expect(deps.issued).toEqual([]);
+    for (const contractedFraction of ['0.6', '٠.٦', '۰.۶', '٠٫٦']) {
+      const result = doctorFromForm(form({ contractedFraction }), deps);
+      expect(result.ok && result.doctor.contractedFraction).toBe(0.6);
+    }
+    const initial = { id: 'd', name: 'Doctor A', gradeId: 'attending', contractedFraction: 0.6 };
+    const unchanged = doctorFromForm(form({ initial }), deps);
+    expect(unchanged.ok && unchanged.doctor.contractedFraction).toBe(0.6);
+    const fullTime = doctorFromForm(form({ initial, contractedFraction: '1.0' }), deps);
+    expect(fullTime.ok && JSON.stringify(fullTime.doctor)).not.toContain('contractedFraction');
+  });
+
+  it('session edits refuse without writes, preserve unrelated data and omit zero defaults', () => {
+    const deps = fakeDeps();
+    const before = frozen(saudi());
+    for (const raw of ['-1', '25', 'NaN', 'Infinity', 'wrong', '0x1']) {
+      expect(setSessionHours(before, { key: 'orDay', raw }, deps)).toBe(before);
+    }
+    let next = setSessionHours(before, { key: 'orDay', raw: '٨' }, deps);
+    next = setSessionHours(next, { key: 'opdAm', raw: '۴.۵' }, deps);
+    expect(next.department.sessionHours).toEqual({ orDay: 8, opdAm: 4.5 });
+    expect(next.history).toBe(before.history);
+    expect(next.months).toBe(before.months);
+    next = setSessionHours(next, { key: 'orDay', raw: '' }, deps);
+    next = setSessionHours(next, { key: 'opdAm', raw: '0' }, deps);
+    expect(JSON.stringify(next)).toBe(JSON.stringify(before));
+    expect(deps.issued).toEqual([]);
   });
 });

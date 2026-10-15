@@ -104,6 +104,7 @@ function withRandomUUID<T>(next: () => string, body: () => T): T {
 const RECORD_OPS = {
   setDepartmentName: ops.setDepartmentName,
   setWeekendDays: ops.setWeekendDays,
+  setSessionHours: ops.setSessionHours,
   setTrainingYearStartMonth: ops.setTrainingYearStartMonth,
   setUnitLabel: ops.setUnitLabel,
   addGrade: ops.addGrade,
@@ -182,6 +183,7 @@ export const SETUP_HELPER_KINDS = [
   'sampleDepartmentRecord',
   'addDepartment',
   'doctorFromForm',
+  'sessionHoursInputProblem',
   'setupView',
   'gradeUsers',
   'presetFor',
@@ -197,6 +199,7 @@ export const SETUP_HELPER_KINDS = [
   'buildRows',
   'importSummary',
   'slotFromForm',
+  'cyclePreview',
   'gradeSelection',
   'templateSlots',
   'callHoursEnd',
@@ -259,6 +262,7 @@ async function run(kind: SetupKind, p: Record<string, unknown>, deps: Deps): Pro
       const { state, record } = p as { state: AppState; record: DepartmentRecord };
       return addDepartment(state, record);
     }
+    case 'sessionHoursInputProblem': return ops.sessionHoursInputProblem((p as {raw: string}).raw) ?? null;
     case 'doctorFromForm': {
       // The doctor being edited is looked up in the department, as the web
       // form receives it, so its keys keep their stored order.
@@ -321,6 +325,7 @@ async function run(kind: SetupKind, p: Record<string, unknown>, deps: Deps): Pro
       const newUnits = new Set(included.filter((row) => row.unitName && !row.unitId).map((row) => unitNameKey(row.unitName!))).size;
       return { doctors: included.length, newUnits };
     }
+    case 'cyclePreview':
     case 'slotFromForm': {
       // SlotForm's save: the Slot edited (null for a new one) is looked up
       // in the department, as the web form receives it, and the unique-name
@@ -332,7 +337,8 @@ async function run(kind: SetupKind, p: Record<string, unknown>, deps: Deps): Pro
       const dept = recordOf(state, departmentId).department;
       const initial: Slot | null | undefined = slotId === null ? null : dept.slots.find((s) => s.id === slotId);
       if (initial === undefined) throw new Error(`There is no slot "${slotId}".`);
-      return ops.slotFromForm({ ...fields, initial, otherSlots: dept.slots }, deps);
+      const input = { ...fields, initial, otherSlots: dept.slots, doctorIds: dept.doctors.map(d => d.id) };
+      return kind === 'cyclePreview' ? ops.cyclePreview(input) : ops.slotFromForm(input, deps);
     }
     case 'gradeSelection': {
       const { grades, selected, gradeId, on } = p as unknown as { grades: Grade[]; selected: Id[] | null; gradeId: Id; on: boolean };

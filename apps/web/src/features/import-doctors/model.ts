@@ -2,11 +2,12 @@
  * Column detection and the review model for the doctor import (plan 005).
  * Pure functions over grids and the department; the dialog wires them to UI.
  */
-import type { Department, Grade } from '@rota/engine';
+import { contractedFractionProblem, type Department, type Grade } from '@rota/engine';
 import { t } from '../../i18n';
 import { asciiDigits, cleanName, nameKey, normalisePhone } from '../../import/names';
 import type { Grid } from '../../import/table';
 import { unitNameKey } from './apply';
+import { dutyNumber } from '../setup/ops';
 
 export type GradeConfidence = 'high' | 'low';
 
@@ -16,23 +17,25 @@ export interface DetectedColumns {
   level?: number;
   phone?: number;
   unit?: number;
+  fte?: number;
   /** True when row 1 carried a Name header, so row 1 is not a doctor. */
   headerRow: boolean;
 }
 
-const SYNONYMS: Record<'name' | 'grade' | 'level' | 'phone' | 'unit', string[]> = {
+const SYNONYMS: Record<'name' | 'grade' | 'level' | 'phone' | 'unit' | 'fte', string[]> = {
   name: ['name', 'doctor', 'full name'],
   grade: ['grade', 'rank', 'position', 'title'],
   level: ['level', 'r level', 'training level', 'pgy', 'year'],
   phone: ['phone', 'mobile', 'mobile no', 'contact', 'tel'],
   unit: ['unit', 'team', 'subspecialty', 'firm'],
+  fte: ['fte', 'contractedfraction'],
 };
 
 export function detectColumns(header: string[]): DetectedColumns {
   const found: DetectedColumns = { headerRow: false };
   header.forEach((cell, index) => {
     const label = cell.trim().toLowerCase();
-    for (const field of ['name', 'grade', 'level', 'phone', 'unit'] as const) {
+    for (const field of ['name', 'grade', 'level', 'phone', 'unit', 'fte'] as const) {
       if (found[field] === undefined && SYNONYMS[field].includes(label)) found[field] = index;
     }
   });
@@ -75,6 +78,9 @@ export function matchLevel(text: string): number | undefined {
 
 export interface ImportRow {
   include: boolean;
+  /** Raw optional-column draft, retained for correction in review. */
+  fte?: string;
+  contractedFraction?: number;
   name: string;
   gradeId?: string;
   gradeConfidence?: GradeConfidence;
@@ -115,10 +121,15 @@ export function buildRows(grid: Grid, columns: DetectedColumns, dept: Department
     const problems: string[] = [];
     if (duplicateOf) problems.push(t('importDoctors.problem.duplicate'));
     if (duplicateInFile !== undefined) problems.push(t('importDoctors.problem.duplicateInFile', { n: duplicateInFile }));
+    const fte = columns.fte === undefined ? undefined : cells[columns.fte] ?? '';
+    const fraction = fte?.trim() ? dutyNumber(fte) : undefined;
+    if (contractedFractionProblem(fraction)) problems.push(t('setup.doctor.fte.error'));
     if (!gradeId) problems.push(t('importDoctors.problem.noGrade'));
     if (duplicateInFile === undefined) rowNumberOfKey.set(key, rows.length + 1);
 
     rows.push({
+      ...(fte === undefined ? {} : { fte }),
+      ...(fraction !== undefined && fraction !== 1 && !contractedFractionProblem(fraction) ? { contractedFraction: fraction } : {}),
       include: !duplicateOf && duplicateInFile === undefined,
       name,
       gradeId,
@@ -132,4 +143,9 @@ export function buildRows(grid: Grid, columns: DetectedColumns, dept: Department
     });
   });
   return rows;
+}
+
+/** Also guards programmatic/core Confirm callers against malformed numeric fields. */
+export function importFteProblem(row: Pick<ImportRow, 'fte' | 'contractedFraction'>): boolean {
+  return !!contractedFractionProblem(row.contractedFraction) || (row.fte !== undefined && row.fte.trim() !== '' && !!contractedFractionProblem(dutyNumber(row.fte)));
 }

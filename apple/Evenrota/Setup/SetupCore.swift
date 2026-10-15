@@ -141,6 +141,8 @@ nonisolated struct DoctorFormFields: Equatable, Sendable {
     var activeFrom = ""
     var activeTo = ""
     var trainingLevel = ""
+    /// Nil preserves old callers; the visible form always supplies its draft.
+    var contractedFraction: String?
     var orWeekdays: [Int] = []
     var orDates: [String] = []
     var orCancelled: [String] = []
@@ -178,7 +180,7 @@ nonisolated struct DoctorFormFields: Equatable, Sendable {
             ("attachments", .array(attachments.map {
                 .object([("consultantId", .string($0.consultantId)), ("from", .string($0.from)), ("to", .string($0.to))])
             })),
-        ])
+        ] + (contractedFraction.map { [("contractedFraction", JSONInput.string($0))] } ?? []))
     }
 }
 
@@ -189,6 +191,7 @@ nonisolated struct ImportColumns: Codable, Equatable, Sendable {
     var level: Int?
     var phone: Int?
     var unit: Int?
+    var fte: Int?
     var headerRow: Bool
 }
 
@@ -203,6 +206,8 @@ nonisolated struct ImportRow: Codable, Equatable, Sendable {
     var unitName: String?
     var unitId: String?
     var duplicateOf: String?
+    var fte: String?
+    var contractedFraction: Double?
     var problems: [String]
 }
 
@@ -269,6 +274,26 @@ nonisolated struct SlotFormFields: Equatable, Sendable {
     var weekendCount: String?
     var holidayCountDifferent: Bool?
     var holidayCount: String?
+    struct CyclePhaseDraft: Equatable, Sendable {
+        var doctorId = ""
+        var line = ""
+        var json: JSONInput { .object([("doctorId", .string(doctorId)), ("line", .string(line))]) }
+    }
+    var cycleEnabled: Bool?
+    var cycleAnchorDate: String?
+    var cycleOnDays: String?
+    var cycleOffDays: String?
+    var cyclePhases: [CyclePhaseDraft]?
+    var cycleFairnessUnit: String?
+
+    mutating func seedCycle(_ cycle: DepartmentSnapshot.Cycle?) {
+        cycleEnabled = cycle != nil
+        cycleAnchorDate = cycle?.anchorDate ?? ""
+        cycleOnDays = cycle.map { String($0.onDays) } ?? ""
+        cycleOffDays = cycle.map { String($0.offDays) } ?? ""
+        cyclePhases = cycle?.phases.map { .init(doctorId: $0.doctorId, line: String($0.line + 1)) } ?? []
+        cycleFairnessUnit = cycle?.fairnessUnit ?? "calls"
+    }
 
     /// Form seeding only. Inheritance and validation stay in the shared core.
     mutating func seedStaffing(_ count: DepartmentSnapshot.StaffingCount?) {
@@ -309,6 +334,12 @@ nonisolated struct SlotFormFields: Equatable, Sendable {
         if let weekendCount { out.append(("weekendCount", .string(weekendCount))) }
         if let holidayCountDifferent { out.append(("holidayCountDifferent", .bool(holidayCountDifferent))) }
         if let holidayCount { out.append(("holidayCount", .string(holidayCount))) }
+        if let cycleEnabled { out.append(("cycleEnabled", .bool(cycleEnabled))) }
+        if let cycleAnchorDate { out.append(("cycleAnchorDate", .string(cycleAnchorDate))) }
+        if let cycleOnDays { out.append(("cycleOnDays", .string(cycleOnDays))) }
+        if let cycleOffDays { out.append(("cycleOffDays", .string(cycleOffDays))) }
+        if let cyclePhases { out.append(("cyclePhases", .array(cyclePhases.map(\.json)))) }
+        if let cycleFairnessUnit { out.append(("cycleFairnessUnit", .string(cycleFairnessUnit))) }
         return out
     }
 
@@ -425,7 +456,7 @@ nonisolated struct OpeningBalanceView: Decodable, Equatable, Sendable {
 }
 
 nonisolated enum DoctorFormError: String, Error, Equatable, Sendable {
-    case nameRequired, gradeRequired
+    case nameRequired, gradeRequired, fte
 }
 
 /// Which Call Hours groups a refused Slot form misfilled.
@@ -441,6 +472,7 @@ nonisolated enum SlotFormError: Error, Equatable, Sendable {
     case times(SlotFormGroups)
     case counts(SlotFormGroups)
     case rulesOverride
+    case cycle(String)
 }
 
 /// The setup operations, through the core.
@@ -502,6 +534,14 @@ final class SetupCore {
 
     func setWeekendDays(_ state: Data, _ dept: String, weekendDays: [Int]) async throws -> Data {
         try await recordOp(.setWeekendDays, state, dept, .object([("weekendDays", .ints(weekendDays))]))
+    }
+
+    func sessionHoursInputProblem(_ raw: String) async throws -> String? {
+        try decode(String?.self, try await call(.sessionHoursInputProblem, [("raw", .string(raw))]))
+    }
+
+    func setSessionHours(_ state: Data, _ dept: String, key: String, raw: String) async throws -> Data {
+        try await recordOp(.setSessionHours, state, dept, .object([("key", .string(key)), ("raw", .string(raw))]))
     }
 
     func setTrainingYearStartMonth(_ state: Data, _ dept: String, month: Int) async throws -> Data {
@@ -584,6 +624,19 @@ final class SetupCore {
         try await recordOp(.removeSlot, state, dept, .object([("slotId", .string(slotId))]))
     }
 
+    /// Read-only calendar rows computed by the shared TypeScript cycle grid.
+    nonisolated struct CyclePreviewSegment: Decodable, Equatable, Sendable {
+        let line: Int
+        let start: String
+        let end: String
+    }
+
+    func cyclePreview(_ state: Data, _ dept: String, slotId: String?, form: SlotFormFields) async throws -> [CyclePreviewSegment] {
+        let result = try await call(.cyclePreview, [("state", .raw(state)), ("departmentId", .string(dept)),
+            ("slotId", slotId.map { .string($0) } ?? .null)] + form.members)
+        return try JSONDecoder().decode([CyclePreviewSegment].self, from: result)
+    }
+
     /// The Slot form's save, as SlotsStep and SlotForm do it: slotFromForm,
     /// then the upsert with the Slot it returned, byte for byte. A new Slot
     /// peeks one id; a re-edit peeks none. A refusal carries which groups it
@@ -602,6 +655,9 @@ final class SetupCore {
             case "hours":
                 let bad = try JSONText.member("badHours", of: result).flatMap { try? JSONDecoder().decode(SlotFormGroups.self, from: $0) }
                 return .failure(.hours(bad ?? SlotFormGroups()))
+            case "cycle":
+                let reason = try JSONText.member("reason", of: result).flatMap { try? JSONDecoder().decode(String.self, from: $0) } ?? "phases"
+                return .failure(.cycle(reason))
             case "rules-override": return .failure(.rulesOverride)
             case "counts":
                 let bad = try JSONText.member("badCounts", of: result).flatMap { try? JSONDecoder().decode(SlotFormGroups.self, from: $0) }

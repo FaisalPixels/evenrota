@@ -138,18 +138,35 @@ final class RotaImportUITests: XCTestCase {
                 let top = max(region.minY, bar.frame.maxY)
                 region = CGRect(x: region.minX, y: top, width: region.width, height: max(0, region.maxY - top))
             }
+            for bar in app.tabBars.allElementsBoundByIndex where bar.frame.intersects(region) {
+                let bottom = min(region.maxY, bar.frame.minY)
+                region = CGRect(x: region.minX, y: region.minY, width: region.width,
+                                height: max(0, bottom - region.minY))
+            }
             return region.insetBy(dx: 0, dy: 44)
         }
-        for _ in 0..<12 {
+        for attempt in 0..<24 {
             let region = visibleRegion()
-            if picker.isHittable && region.contains(picker.frame) { break }
-            let down = picker.frame.midY < region.midY
-            // A short drag within this review's scroll view avoids jumping
-            // past the row or swiping the underlying Settings screen.
-            let start = scroll.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: down ? 0.45 : 0.75))
-            let end = scroll.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: down ? 0.70 : 0.50))
-            start.press(forDuration: 0.01, thenDragTo: end)
+            let frame = picker.frame
+            print("IMPORT-PICKER-PLACEMENT attempt=\(attempt) picker=\(frame) band=\(region)")
+            if picker.isHittable && region.contains(frame) { break }
+            guard region.height > 16, region.width > 48 else { break }
+            // Round 4 started 1644 pt above the band centre: twelve 120 pt
+            // corrections could not reach it. Use up to 80% of the clear band,
+            // bounded by the remaining distance, and remeasure every drag.
+            let remaining = region.midY - frame.midY
+            let distance = min(abs(remaining), region.height * 0.8)
+            let direction: CGFloat = remaining > 0 ? 1 : -1
+            let origin = app.coordinate(withNormalizedOffset: .zero)
+            let x = region.minX + 24 // gutter clear of the review controls
+            let startY = direction > 0 ? region.minY + 8 : region.maxY - 8
+            let endY = startY + direction * distance
+            print("IMPORT-PICKER-PLACEMENT drag=\(attempt) start=(\(x),\(startY)) end=(\(x),\(endY)) remaining=\(remaining) distance=\(distance)")
+            let start = origin.withOffset(CGVector(dx: x, dy: startY))
+            let end = origin.withOffset(CGVector(dx: x, dy: endY))
+            start.press(forDuration: 0.1, thenDragTo: end, withVelocity: 100, thenHoldForDuration: 0.2)
         }
+        print("IMPORT-PICKER-PLACEMENT final picker=\(picker.frame) band=\(visibleRegion()) hittable=\(picker.isHittable)")
         let clear = picker.isHittable && visibleRegion().contains(picker.frame)
         XCTAssertTrue(clear, "the \(id) picker is fully clear of the navigation bar")
         guard clear else { throw NSError(domain: "RotaImportUITests", code: 1) }

@@ -99,6 +99,14 @@ final class ImportCore {
         ])
     }
 
+    /// Only measured text boxes cross the bridge, never image bytes.
+    func readRotaBoxes(pages: [ScanPdfPage], grades: [(name: String, isResident: Bool)]) async throws -> Data {
+        try await call(.readRotaBoxes, [
+            ("pages", .raw(try JSONEncoder().encode(pages))),
+            ("grades", .array(grades.map { .object([("name", .string($0.name)), ("isResident", .bool($0.isResident))]) })),
+        ])
+    }
+
     /// A picked workbook: one entry per sheet, as the core's readTableFile returns them.
     func readTableFile(name: String, bytes: Data) async throws -> Data {
         let encoded = bytes.base64EncodedString()

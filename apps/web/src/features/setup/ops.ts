@@ -8,8 +8,10 @@
  * DepartmentRecord; nothing is mutated. `deps` supplies new ids and today's
  * date, so callers (and tests) decide where those come from.
  */
-import { applyRulePackSettings, presetById, rulePack, ruleSetting, callsForSlotDate, slotStaffingCount } from '@rota/engine';
+import { applyRulePackSettings, presetById, rulePack, ruleSetting, callsForSlotDate, slotStaffingCount, contractedFractionProblem, sessionHoursProblem } from '@rota/engine';
 import type { AcademicDay, Attachment, Call, Department, Doctor, Grade, HolidayWorked, ISODate, Id, MonthKey, OpeningTotals, Preset, RulePack, RuleSettings, SessionPattern, Slot, Weekday } from '@rota/engine';
+import { cycleGrid, cycleProblem } from '../../../../../packages/engine/src/cycles';
+import { monthDates } from '@rota/engine';
 import { asciiDigits } from '../../import/names';
 import { t } from '../../i18n';
 import type { DepartmentRecord, UnitLabel } from '../../state/types';
@@ -57,6 +59,33 @@ export function setDepartmentName(record: DepartmentRecord, input: { name: strin
 
 export function setWeekendDays(record: DepartmentRecord, input: { weekendDays: Weekday[] }, _deps: OpDeps): DepartmentRecord {
   return withDepartment(record, (d) => ({ ...d, weekendDays: input.weekendDays }));
+}
+
+/** Accepts either Arabic digit family and decimal separator. */
+export function dutyNumber(raw: string): number {
+  const decimal = asciiDigits(raw.trim()).replace(/\u066b/g, '.');
+  return /^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/i.test(decimal) ? Number(decimal) : NaN;
+}
+
+export type SessionHoursKey = keyof NonNullable<Department['sessionHours']>;
+
+export function sessionHoursInputProblem(raw: string): string | undefined {
+  return raw.trim() === '' ? undefined : sessionHoursProblem(dutyNumber(raw));
+}
+
+/** Invalid drafts leave the whole record untouched. Zero/blank removes the optional key. */
+export function setSessionHours(record: DepartmentRecord, input: { key: SessionHoursKey; raw: string }, _deps: OpDeps): DepartmentRecord {
+  if (sessionHoursInputProblem(input.raw)) return record;
+  const value = input.raw.trim() === '' ? 0 : dutyNumber(input.raw);
+  const sessionHours = { ...record.department.sessionHours };
+  if (value === 0) delete sessionHours[input.key];
+  else sessionHours[input.key] = value;
+  return withDepartment(record, (d) => {
+    const next = { ...d };
+    if (Object.keys(sessionHours).length) next.sessionHours = sessionHours;
+    else delete next.sessionHours;
+    return next;
+  });
 }
 
 export function setTrainingYearStartMonth(record: DepartmentRecord, input: { month: number }, _deps: OpDeps): DepartmentRecord {
@@ -190,6 +219,8 @@ export interface DoctorFormInput {
   activeFrom: string;
   activeTo: string;
   trainingLevel: string;
+  /** Omitted draft preserves the initial value; an enabled blank is refused. */
+  contractedFraction?: string;
   sessions: SessionDraft;
   maxCalls: string;
   maxWeekends: string;
@@ -200,7 +231,7 @@ export interface DoctorFormInput {
 
 export type DoctorFormResult =
   | { ok: true; doctor: Doctor; attachments: Attachment[] }
-  | { ok: false; error: 'nameRequired' | 'gradeRequired' };
+  | { ok: false; error: 'nameRequired' | 'gradeRequired' | 'fte' };
 
 /**
  * The doctor form's save: trims text, writes undefined for blank fields (so
@@ -211,6 +242,11 @@ export function doctorFromForm(input: DoctorFormInput, deps: OpDeps): DoctorForm
   const { initial, resident, sessions } = input;
   if (!input.name.trim()) return { ok: false, error: 'nameRequired' };
   if (!input.gradeId) return { ok: false, error: 'gradeRequired' };
+
+  const fraction = input.contractedFraction === undefined ? initial?.contractedFraction : dutyNumber(input.contractedFraction);
+  if (input.contractedFraction !== undefined && (!input.contractedFraction.trim() || contractedFractionProblem(fraction))) {
+    return { ok: false, error: 'fte' };
+  }
 
   const cleanSessions: SessionPattern = {};
   if (sessions.orWeekdays.length) cleanSessions.orWeekdays = sessions.orWeekdays;
@@ -248,6 +284,11 @@ export function doctorFromForm(input: DoctorFormInput, deps: OpDeps): DoctorForm
     sessions: Object.keys(cleanSessions).length ? cleanSessions : undefined,
     exception: Object.keys(exception).length ? exception : undefined,
   };
+
+  if (input.contractedFraction !== undefined) {
+    if (fraction === 1) delete doctor.contractedFraction;
+    else doctor.contractedFraction = fraction;
+  }
 
   const attachments: Attachment[] = resident
     ? input.attachments
@@ -413,6 +454,9 @@ export interface HoursDraft {
   hours: string;
 }
 
+export interface CyclePhaseDraft { doctorId: string; line: string; }
+export type CycleDraftProblem = 'anchor' | 'days' | 'tile' | 'phases' | 'unit' | 'conflict';
+
 /** The Slot form's fields as typed: strings for inputs. */
 export interface SlotFormInput {
   /** The Slot being edited, or null for a new one. */
@@ -447,6 +491,15 @@ export interface SlotFormInput {
   weekendCount?: string;
   holidayCountDifferent?: boolean;
   holidayCount?: string;
+  /** Omitted enabled flag preserves an existing cycle; false removes it. Lines display one-based. */
+  cycleEnabled?: boolean;
+  cycleAnchorDate?: string;
+  cycleOnDays?: string;
+  cycleOffDays?: string;
+  cyclePhases?: CyclePhaseDraft[];
+  cycleFairnessUnit?: string;
+  /** Required when editing phases; supplied by the department on both platforms. */
+  doctorIds?: string[];
 }
 
 export type SlotFormResult =
@@ -455,6 +508,7 @@ export type SlotFormResult =
   | { ok: false; error: 'hours'; badHours: Record<'weekday' | 'weekend' | 'holiday', boolean> }
   | { ok: false; error: 'counts'; badCounts: Record<'weekday' | 'weekend' | 'holiday', boolean> }
   | { ok: false; error: 'rules-override'; badOverrides: { callGapMinDays: boolean; maxConsecutiveNights: boolean } }
+  | { ok: false; error: 'cycle'; reason: CycleDraftProblem }
   | { ok: false; error: 'times'; badTimes: Record<'weekday' | 'weekend' | 'holiday', boolean> };
 
 /** Counts parse in one place for web forms, import review and Apple. */
@@ -472,6 +526,41 @@ export function staffingFromForm(input: Pick<SlotFormInput, 'initial' | 'weekday
   if (Object.values(badCounts).some(Boolean)) return { ok: false, error: 'counts', badCounts };
   const count = { weekday: weekday!, ...(weekend !== undefined ? { weekend } : {}), ...(holiday !== undefined ? { holiday } : {}) };
   return { ok: true, ...(Object.values(count).every(n => n === 1) ? {} : { count }) };
+}
+
+/** Validation and date arithmetic are shared by web and Apple, never guessed in Swift. */
+export function cycleFromForm(input: Pick<SlotFormInput, 'initial' | 'nightFloat' | 'cycleEnabled' | 'cycleAnchorDate' | 'cycleOnDays' | 'cycleOffDays' | 'cyclePhases' | 'cycleFairnessUnit' | 'doctorIds'>):
+  { ok: true; cycle?: Slot['cycle'] } | { ok: false; error: 'cycle'; reason: CycleDraftProblem } {
+  const refuse = (reason: CycleDraftProblem) => ({ ok: false, error: 'cycle', reason } as const);
+  if (input.cycleEnabled === false) return { ok: true };
+  if (input.cycleEnabled === undefined) {
+    if (input.initial?.cycle && input.nightFloat) return refuse('conflict');
+    return { ok: true, ...(input.initial?.cycle ? { cycle: input.initial.cycle } : {}) };
+  }
+  if (input.nightFloat) return refuse('conflict');
+  const whole = (raw: string | undefined) => {
+    const digits = asciiDigits(raw ?? '').trim();
+    return /^\d+$/.test(digits) && Number.isSafeInteger(Number(digits)) ? Number(digits) : NaN;
+  };
+  const onDays = whole(input.cycleOnDays), offDays = whole(input.cycleOffDays);
+  const cycle: NonNullable<Slot['cycle']> = { anchorDate: asciiDigits(input.cycleAnchorDate ?? '').trim(), onDays, offDays };
+  if (onDays < 1 || offDays < 1 || !Number.isFinite(onDays) || !Number.isFinite(offDays)) return refuse('days');
+  if (!Number.isSafeInteger(onDays + offDays) || (onDays + offDays) % onDays !== 0) return refuse('tile');
+  const phases = input.cyclePhases ?? [];
+  if (phases.length) cycle.phases = phases.map(p => ({ doctorId: p.doctorId, line: whole(p.line) - 1 }));
+  if (input.cycleFairnessUnit !== undefined && input.cycleFairnessUnit !== 'calls' && input.cycleFairnessUnit !== 'blocks') return refuse('unit');
+  if (input.cycleFairnessUnit === 'blocks') cycle.fairnessUnit = 'blocks';
+  const problem = cycleProblem(cycle, new Set(input.doctorIds ?? []));
+  if (problem) return refuse(problem.startsWith('anchorDate') ? 'anchor' : 'phases');
+  return { ok: true, cycle };
+}
+
+/** Preview the anchor's calendar month. Whole segments retain their cross-month edges. */
+export function cyclePreview(input: Parameters<typeof cycleFromForm>[0]) {
+  const result = cycleFromForm(input);
+  if (!result.ok || !result.cycle) return [];
+  const dates = monthDates(result.cycle.anchorDate.slice(0, 7));
+  return cycleGrid(result.cycle, dates[0]!, dates.at(-1)!);
 }
 
 /** A start time as the engine reads it: HH:MM, 00–23 hours and 00–59 minutes. */
@@ -532,6 +621,9 @@ export function slotFromForm(input: SlotFormInput, deps: OpDeps): SlotFormResult
   }
   if (Object.values(badOverrides).some(Boolean)) return { ok: false, error: 'rules-override', badOverrides };
 
+  const cycleResult = cycleFromForm(input);
+  if (!cycleResult.ok) return cycleResult;
+
   const hours: Slot['hours'] = { weekday: { start: input.weekdayHours.start || '07:00', hours: weekdayH } };
   if (input.weekendDifferent) hours.weekend = { start: input.weekendHours.start || '07:00', hours: weekendH };
   if (input.holidayDifferent) hours.holiday = { start: input.holidayHours.start || '07:00', hours: holidayH };
@@ -542,6 +634,7 @@ export function slotFromForm(input: SlotFormInput, deps: OpDeps): SlotFormResult
     gradeIds: input.gradeIds,
     hours,
   };
+  if (cycleResult.cycle) slot.cycle = cycleResult.cycle;
   if (countResult.count) slot.count = countResult.count;
   if (input.runsOn.length !== ALL_WEEKDAYS.length) slot.weekdays = [...input.runsOn].sort((a, b) => a - b) as Slot['weekdays'];
   if (input.balanceGroup.trim()) slot.balanceGroup = input.balanceGroup.trim();

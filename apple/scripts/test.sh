@@ -58,6 +58,8 @@ echo "results: ${run#$apple/}"
 (cd "$root" && npx tsx apple/scripts/make-setup-goldens.mts --check)
 (cd "$root" && npx tsx apple/scripts/make-inputs-goldens.mts --check)
 (cd "$root" && npx tsx apple/scripts/make-import-goldens.mts --check)
+(cd "$root" && npx tsx apple/scripts/make-scan-goldens.mts --check)
+"$here/test-scan-host.sh" --check
 
 echo "building for testing"
 dd="$out/dd-test"
@@ -77,10 +79,24 @@ echo "$devices" | while IFS= read -r spec; do
   echo "== $name, iOS $os ($udid)"
   python3 "$here/sim.py" boot "$udid"
   xcrun simctl ui "$udid" appearance light
-  TEST_RUNNER_EVENROTA_RESULTS_DIR="$run/json" TEST_RUNNER_EVENROTA_PROBE=$probe \
+  # Plan 208's opt-in invented image, provided by the isolated scan queue.
+  if [ -n "${EVENROTA_SCAN_MEDIA:-}" ]; then
+    xcrun simctl addmedia "$udid" "$EVENROTA_SCAN_MEDIA"
+  fi
+  scan_probe=""
+  if [ -n "${EVENROTA_SCAN_MEDIA:-}" ]; then
+    python3 "$here/scan-socket-probe.py" "$udid" "$run/$label.scan-sockets.json" > "$run/$label.scan-sockets.log" 2>&1 &
+    scan_probe=$!
+  fi
+  TEST_RUNNER_EVENROTA_RESULTS_DIR="$run/json" TEST_RUNNER_EVENROTA_PROBE=$probe TEST_RUNNER_EVENROTA_SCAN_MEDIA="${EVENROTA_SCAN_MEDIA:-}" \
     xcodebuild test-without-building -project "$apple/Evenrota.xcodeproj" -scheme Evenrota \
     -destination "platform=iOS Simulator,id=$udid" -derivedDataPath "$dd" $only \
     -collect-test-diagnostics never -resultBundlePath "$run/$label.xcresult" > "$run/$label.log" 2>&1 || true
+  if [ -n "$scan_probe" ]; then
+    touch "$run/$label.scan-sockets.stop"
+    if wait "$scan_probe"; then :; else echo "$label (scan sockets)" >> "$run/failed.txt"; fi
+    cat "$run/$label.scan-sockets.log"
+  fi
   if python3 "$here/sim.py" summary "$run/$label.xcresult" > "$run/$label.summary.txt"; then :; else echo "$label" >> "$run/failed.txt"; fi
   cat "$run/$label.summary.txt" | tee -a "$run/summary.txt"
   grep -h "AUDIT-ISSUE" "$run/$label.log" | sed 's/^/  /' | sort -u || true

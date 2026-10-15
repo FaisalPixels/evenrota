@@ -11,6 +11,7 @@ struct ImportDoctorsSheet: View {
     let departmentId: String
     let model: SetupModel
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     enum Stage { case source, columns, review }
     @State private var stage: Stage = .source
@@ -54,12 +55,15 @@ struct ImportDoctorsSheet: View {
                         }
                     }
                 }
+                // Review fields keep the full content width. Only the action
+                // rows reserve extra room for the scroll-clear drag gutter.
                 .padding(Tokens.Spacing.base * 4)
+                .contentShape(Rectangle())
                 // Breathing room below the navigation bar: the first row must
                 // sit clear of its blur, or the audit samples glass.
                 .padding(.top, Tokens.Spacing.base * 4)
             }
-            .scrollDismissesKeyboard(.interactively)
+            .scrollDismissesKeyboard(.immediately)
             .background(Color("Canvas"))
             .navigationTitle(Text(.importDoctorsHeading))
             .navigationBarTitleDisplayMode(.inline)
@@ -78,6 +82,13 @@ struct ImportDoctorsSheet: View {
         if let error {
             SetupError(text: Text(verbatim: error)).accessibilityIdentifier("import.error")
         }
+    }
+
+    // Resize the same controls during Dynamic Type changes.
+    private var actionLayout: AnyLayout {
+        dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: Tokens.Spacing.base * 2))
+            : AnyLayout(HStackLayout(spacing: Tokens.Spacing.base * 2))
     }
 
     // MARK: 1. Source
@@ -127,16 +138,17 @@ struct ImportDoctorsSheet: View {
             }
             errorCard
         }
-        HStack {
+        actionLayout {
             Button { dismiss() } label: { Text(.importDoctorsCancel) }
                 .buttonStyle(SetupButtonStyle())
                 .accessibilityIdentifier("import.cancel")
-            Spacer()
+            if !dynamicTypeSize.isAccessibilitySize { Spacer() }
             Button(action: toColumns) { Text(.importDoctorsContinue) }
                 .buttonStyle(SetupButtonStyle(kind: .primary))
                 .disabled(working || (pasteText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && sheets.isEmpty))
                 .accessibilityIdentifier("import.continue")
         }
+        .padding(.horizontal, Tokens.Spacing.base * 6)
     }
 
     /// Reads a picked file in the core. The error names the file, as the web's import does.
@@ -208,16 +220,17 @@ struct ImportDoctorsSheet: View {
             .tint(Color("Accent"))
             .accessibilityIdentifier("import.headerRow")
         }
-        HStack {
+        actionLayout {
             Button { stage = .source } label: { Text(.importDoctorsBack) }
                 .buttonStyle(SetupButtonStyle())
                 .accessibilityIdentifier("import.back")
-            Spacer()
+            if !dynamicTypeSize.isAccessibilitySize { Spacer() }
             Button(action: toReview) { Text(.importDoctorsContinue) }
                 .buttonStyle(SetupButtonStyle(kind: .primary))
                 .disabled(working)
                 .accessibilityIdentifier("import.continue")
         }
+        .padding(.horizontal, Tokens.Spacing.base * 6)
     }
 
     private func columnPicker(_ label: LocalizedStringResource, _ field: WritableKeyPath<ImportColumns, Int?>, _ id: String) -> some View {
@@ -226,7 +239,7 @@ struct ImportDoctorsSheet: View {
             get: { columns[keyPath: field].map(String.init) ?? "" },
             set: { columns[keyPath: field] = Int($0) }
         ), options: [("", String(localized: .importDoctorsColumnNone))] + (0..<count).map { (String($0), String(localized: .importDoctorsColumnN($0 + 1))) },
-        identifier: "import.column.\(id)")
+        identifier: "import.column.\(id)", usesUIKitLabel: true)
     }
 
     private func toReview() {
@@ -262,16 +275,17 @@ struct ImportDoctorsSheet: View {
                 .foregroundStyle(Color("Text"))
                 .accessibilityIdentifier("import.summary")
         }
-        HStack {
+        actionLayout {
             Button { stage = .columns } label: { Text(.importDoctorsBack) }
                 .buttonStyle(SetupButtonStyle())
                 .accessibilityIdentifier("import.back")
-            Spacer()
+            if !dynamicTypeSize.isAccessibilitySize { Spacer() }
             Button(action: confirm) { Text(.importDoctorsConfirm) }
                 .buttonStyle(SetupButtonStyle(kind: .primary))
                 .disabled(working || (summary?.doctors ?? 0) == 0)
                 .accessibilityIdentifier("import.confirm")
         }
+        .padding(.horizontal, Tokens.Spacing.base * 6)
         .task(id: rows) {
             let counted = try? await model.core.importSummary(rows)
             if !Task.isCancelled { summary = counted }
@@ -315,7 +329,7 @@ struct ImportReviewRow: View {
                         get: { row.gradeId ?? "" },
                         set: { update(ImportRowEdit.grade(row, $0, noGradeProblem: String(localized: .importDoctorsProblemNoGrade))) }
                     ), options: [("", String(localized: .importDoctorsGradeNone))] + (dept?.grades ?? []).map { ($0.id, $0.name) },
-                    identifier: "import.row.\(index).grade")
+                    identifier: "import.row.\(index).grade", usesUIKitLabel: true)
                     if ImportRowEdit.needsCheck(row) {
                         Text(.importDoctorsCheck)
                             .font(.system(Tokens.TextStyle.sm, weight: .semibold))
@@ -329,7 +343,7 @@ struct ImportReviewRow: View {
                 SetupPicker(label: String(localized: .importDoctorsLevelOf(row.name)), selection: Binding(
                     get: { row.trainingLevel.map(String.init) ?? "" },
                     set: { update(ImportRowEdit.level(row, Int($0))) }
-                ), options: [("", SetupWords.dash)] + (1...5).map { (String($0), String($0)) }, identifier: "import.row.\(index).level")
+                ), options: [("", SetupWords.dash)] + (1...5).map { (String($0), String($0)) }, identifier: "import.row.\(index).level", usesUIKitLabel: true)
                 SetupFormField(label: String(localized: .importDoctorsPhoneOf(row.name)), text: Binding(
                     get: { row.phone ?? "" },
                     set: { update(ImportRowEdit.phone(row, $0)) }
@@ -337,7 +351,7 @@ struct ImportReviewRow: View {
                 SetupPicker(label: String(localized: .importDoctorsUnitOf(row.name)), selection: Binding(
                     get: { row.unitId ?? row.unitName ?? "" },
                     set: { update(ImportRowEdit.unit(row, $0, units: dept?.units ?? [])) }
-                ), options: unitOptions(row), identifier: "import.row.\(index).unit")
+                ), options: unitOptions(row), identifier: "import.row.\(index).unit", usesUIKitLabel: true)
                 if !row.problems.isEmpty {
                     Text(verbatim: row.problems.joined(separator: "; "))
                         .font(.system(Tokens.TextStyle.sm))
