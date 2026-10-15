@@ -1,9 +1,9 @@
 {
   "app": "rota",
-  "schemaVersion": 6,
+  "schemaVersion": 7,
   "exportedAt": "2026-10-02T21:05:00.007Z",
   "state": {
-    "schemaVersion": 6,
+    "schemaVersion": 7,
     "departments": [
       {
         "department": {

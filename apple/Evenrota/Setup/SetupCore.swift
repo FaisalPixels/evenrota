@@ -360,6 +360,42 @@ nonisolated struct RuleCatalogEntry: Decodable, Equatable, Sendable {
     let structural: Bool
 }
 
+/// One rule-pack card (setup.ts `rulePacks`, plan 222b): display fields only.
+/// Provision text and the preview rows travel through `rulePackDiff`.
+nonisolated struct RulePackCard: Decodable, Equatable, Sendable {
+    let id: String
+    let version: Int
+    let published: String
+    let jurisdiction: String
+    let scope: String
+    let effectiveFrom: String
+    let effectiveTo: String?
+    let base: String?
+    let sourceTitle: String
+    let sourceUrl: String
+    let sourceLocator: String?
+}
+
+/// One preview row (setup.ts `rulePackDiff`, plan 222b), flattened so the
+/// screens stay presentational. `currentText`/`packText` arrive formatted.
+nonisolated struct PackDiffRow: Decodable, Equatable, Sendable {
+    let packId: String
+    let version: Int
+    let provisionId: String
+    let label: String
+    let kind: String
+    let rowKind: String
+    let rule: String?
+    let status: String?
+    let currentText: String
+    let packText: String
+    let note: String?
+    let reason: String?
+    let citationTitle: String
+    let citationUrl: String
+    let citationLocator: String?
+}
+
 /// One Call of the Opening Balance window.
 nonisolated struct OpeningCall: Decodable, Equatable, Sendable {
     let date: String
@@ -681,6 +717,13 @@ final class SetupCore {
         try await recordOp(.resetRulesToPreset, state, dept)
     }
 
+    /// Applies a rule pack after the Scheduler's explicit preview + Apply
+    /// (plan 222b): the shared `applyRulePack` operation writes the settings
+    /// and the provenance in one record operation.
+    func applyRulePack(_ state: Data, _ dept: String, packId: String) async throws -> Data {
+        try await recordOp(.applyRulePack, state, dept, .object([("packId", .string(packId))]))
+    }
+
     // MARK: Step 6, the Opening Balance
 
     func ensureFirstMonth(_ state: Data, _ dept: String) async throws -> Data {
@@ -743,6 +786,18 @@ final class SetupCore {
     /// The seventeen configurable rules.
     func rulesCatalog() async throws -> [RuleCatalogEntry] {
         try decode([RuleCatalogEntry].self, try await call(.rulesCatalog, []))
+    }
+
+    /// The four rule packs' cards (plan 222b).
+    func rulePacks() async throws -> [RulePackCard] {
+        try decode([RulePackCard].self, try await call(.rulePacks, []))
+    }
+
+    /// One pack's preview rows against the department's stored rules.
+    func rulePackDiff(_ state: Data, _ dept: String, packId: String) async throws -> [PackDiffRow] {
+        try decode([PackDiffRow].self, try await call(.rulePackDiff, [
+            ("state", .raw(state)), ("departmentId", .string(dept)), ("packId", .string(packId)),
+        ]))
     }
 
     /// A rule's Grade list after ticking or unticking one Grade, in

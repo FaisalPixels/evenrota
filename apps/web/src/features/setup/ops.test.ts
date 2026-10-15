@@ -7,6 +7,7 @@ import type { OpDeps } from './ops';
 import type { SessionDraft } from './ops';
 import { webOpDeps } from './opDeps';
 import {
+  applyRulePack,
   readable,
   completeSetup,
   ensureFirstMonth,
@@ -17,6 +18,7 @@ import {
   skipOpeningBalance,
   gradeSelection,
   patchRule,
+  presetFor,
   resetRulesToPreset,
   setClinicPostCallPart,
   setRule,
@@ -920,6 +922,88 @@ describe('216b Slot overrides', () => {
       expect(cleared.slot).not.toHaveProperty('maxConsecutiveNights');
       expect(cleared.slot.code).toBe('Q');
     }
+  });
+});
+
+describe('222b rule packs: apply, provenance lifecycle', () => {
+  it('a new department carries no pack key at all', () => {
+    for (const preset of ['generic', 'saudi-scfhs'] as const) {
+      const record = newDepartmentRecord('Fresh Department', preset);
+      expect(record.rulePack).toBeUndefined();
+      expect('rulePack' in record).toBe(false);
+      expect(JSON.stringify(record)).not.toContain('rulePack');
+    }
+  });
+
+  it('applying England writes only the pack rules plus provenance, preserving weights', () => {
+    const deps = fakeDeps('2026-05-04');
+    const before = frozen(generic());
+    const customised = patchRule(before, { id: 'callGap', change: { weight: 111 } }, deps);
+    const applied = applyRulePack(customised, { packId: 'eng-tcs' }, deps);
+    expect(applied.rulePack).toEqual({
+      id: 'eng-tcs',
+      version: 1,
+      appliedAt: '2026-05-04',
+      pending: ['eng-weekly-48', 'eng-exception-long-5', 'eng-exception-days-8'],
+    });
+    // Spot values from Appendix A.
+    expect(applied.department.rules.rollingHours).toMatchObject({ strength: 'strict', max: 72, windowHours: 168 });
+    expect(applied.department.rules.maxConsecutiveNights).toMatchObject({ strength: 'strict', max: 4, restHoursAfter: 46 });
+    expect(applied.department.rules.maxContinuousHours.hours).toBe(13);
+    // The untouched weight survives; the 48 h average stays the department's own (unconfirmed).
+    expect(applied.department.rules.callGap.weight).toBe(111);
+    expect(applied.department.rules.weeklyHours).toEqual(customised.department.rules.weeklyHours);
+    // Nothing outside rules + rulePack moved.
+    const { department: beforeDept, ...beforeRest } = customised;
+    const { department: afterDept, ...afterRest } = applied;
+    const { rules: _b, ...beforeDeptRest } = beforeDept;
+    const { rules: _a, ...afterDeptRest } = afterDept;
+    expect(afterDeptRest).toEqual(beforeDeptRest);
+    expect(afterRest).toEqual({ ...beforeRest, rulePack: applied.rulePack });
+    const beforeMap = beforeDept.rules as unknown as Record<string, unknown>;
+    const afterMap = afterDept.rules as unknown as Record<string, unknown>;
+    const changedKeys = Object.keys(beforeMap).filter((k) => JSON.stringify(beforeMap[k]) !== JSON.stringify(afterMap[k]));
+    expect(new Set(changedKeys)).toEqual(new Set([
+      'rollingHours', 'maxContinuousHours', 'maxShiftLength', 'minRest',
+      'maxConsecutiveNights', 'maxConsecutiveLongShifts', 'maxConsecutiveDays',
+    ]));
+    // Idempotent: applying twice is applying once.
+    expect(applyRulePack(applied, { packId: 'eng-tcs' }, deps)).toEqual(applied);
+  });
+
+  it('the EM overlay applies the general base in one write and records the overlay id', () => {
+    const deps = fakeDeps('2026-05-04');
+    const applied = applyRulePack(frozen(generic()), { packId: 'acgme-em' }, deps);
+    expect(applied.rulePack?.id).toBe('acgme-em');
+    expect(applied.rulePack?.version).toBe(1);
+    expect(applied.department.rules.weeklyHours).toMatchObject({ maxAverage: 80, windowDays: 28 });
+    expect(applied.department.rules.maxContinuousHours.hours).toBe(12);
+    expect(applied.department.rules.dayOffPer7).toMatchObject({ mode: 'each-7' });
+    expect(applyRulePack(applied, { packId: 'acgme-em' }, deps)).toEqual(applied);
+  });
+
+  it('patchRule marks modifiedAt; resetRulesToPreset clears provenance; unknown packs write nothing', () => {
+    const deps = fakeDeps('2026-05-04');
+    const applied = applyRulePack(frozen(generic()), { packId: 'eng-tcs' }, deps);
+    expect(applied.rulePack?.modifiedAt).toBeUndefined();
+    const edited = patchRule(applied, { id: 'minRest', change: { hours: 12 } }, fakeDeps('2026-05-09'));
+    expect(edited.rulePack).toMatchObject({ id: 'eng-tcs', version: 1, appliedAt: '2026-05-04', modifiedAt: '2026-05-09' });
+    expect(edited.department.rules.minRest.hours).toBe(12);
+    const reset = resetRulesToPreset(edited, {}, deps);
+    expect(reset.rulePack).toBeUndefined();
+    expect('rulePack' in reset).toBe(false);
+    expect(reset.department.rules).toEqual(presetFor(reset.presetId).rules);
+    // Reset on a pack-free department is the same object shape as before.
+    const plain = resetRulesToPreset(frozen(generic()), {}, deps);
+    expect('rulePack' in plain).toBe(false);
+    // Reapplying the Preset also replaces the rules, so it clears provenance too.
+    const reapplied = reapplyPreset(edited, {}, deps);
+    expect('rulePack' in reapplied).toBe(false);
+    expect(reapplied.department.rules).toEqual(presetFor(reapplied.presetId).rules);
+    // An unknown pack throws and the input record is untouched.
+    const before = frozen(generic());
+    expect(() => applyRulePack(before, { packId: 'no-such-pack' as never }, deps)).toThrow();
+    expect(before.rulePack).toBeUndefined();
   });
 });
 

@@ -1,281 +1,7 @@
 {
   "sourceLanguage": "en",
+  "version": "1.0",
   "strings": {
-    "setupSlotCycleAnchorHint": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "YYYY-MM-DD"
-          }
-        }
-      }
-    },
-    "setupSlotCycle": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Repeating cycle"
-          }
-        }
-      }
-    },
-    "setupSlotCycleHint": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "One Slot, anchored to calendar days. The cycle never restarts on the first of a month."
-          }
-        }
-      }
-    },
-    "setupSlotCycleAnchor": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Anchor date"
-          }
-        }
-      }
-    },
-    "setupSlotCycleOn": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "On days"
-          }
-        }
-      }
-    },
-    "setupSlotCycleOff": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Off days"
-          }
-        }
-      }
-    },
-    "setupSlotCycleTileHint": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The on and off days must tile this Slot into whole lines. Per-person patterns such as 4 on / 3 off are not supported."
-          }
-        }
-      }
-    },
-    "setupSlotCycleFairness": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Total fairness unit"
-          }
-        }
-      }
-    },
-    "setupSlotCycleCalls": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Calls"
-          }
-        }
-      }
-    },
-    "setupSlotCycleBlocks": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Blocks (total only)"
-          }
-        }
-      }
-    },
-    "setupSlotCyclePhaseHint": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "A Start line fixes which part of this template a doctor works. Doctors without a Start line can cover any line. Lines start at 1."
-          }
-        }
-      }
-    },
-    "setupSlotCycleDoctor": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Doctor"
-          }
-        }
-      }
-    },
-    "setupSlotCycleLine": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Start line"
-          }
-        }
-      }
-    },
-    "setupSlotCyclePickDoctor": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Choose a doctor"
-          }
-        }
-      }
-    },
-    "setupSlotCycleAddPhase": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Add Start line"
-          }
-        }
-      }
-    },
-    "setupSlotCycleRemovePhase": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Remove Start line"
-          }
-        }
-      }
-    },
-    "setupSlotCyclePreview": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Calendar preview"
-          }
-        }
-      }
-    },
-    "setupSlotCycleErrorAnchor": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Enter a real anchor date."
-          }
-        }
-      }
-    },
-    "setupSlotCycleErrorDays": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "On and off days must be whole numbers of at least 1."
-          }
-        }
-      }
-    },
-    "setupSlotCycleErrorTile": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "This pattern cannot tile one Slot into whole lines. For example, use 7 on / 7 off or 1 on / 3 off."
-          }
-        }
-      }
-    },
-    "setupSlotCycleErrorPhases": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Choose each doctor once and a whole Start line within this template."
-          }
-        }
-      }
-    },
-    "setupSlotCycleErrorUnit": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Choose Calls or Blocks for total fairness."
-          }
-        }
-      }
-    },
-    "setupSlotCycleErrorConflict": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Choose either Night Float or a Repeating cycle for this Slot. Switch one off before saving."
-          }
-        }
-      }
-    },
-    "setupSlotCycleSummary": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ on / %@ off from %@"
-          }
-        }
-      }
-    },
-    "setupSlotCycleLinesSummary": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Start lines: %@"
-          }
-        }
-      }
-    },
     "appName": {
       "comment": "The product name (DECISIONS §22), shown as the brand on every screen.",
       "extractionState": "manual",
@@ -6259,126 +5985,6 @@
         }
       }
     },
-    "importScanCamera": {
-      "comment": "Plan 208: native transient scan source.",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Scan with the camera"
-          }
-        }
-      }
-    },
-    "importScanPhotos": {
-      "comment": "Plan 208: native transient scan source.",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Choose photos"
-          }
-        }
-      }
-    },
-    "importScanLabel": {
-      "comment": "Plan 208: native transient scan source.",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Scan - %lld pages"
-          }
-        }
-      }
-    },
-    "importScanPhotoLabel": {
-      "comment": "Plan 208: native transient scan source.",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Photo - %@"
-          }
-        }
-      }
-    },
-    "importScanPDFLabel": {
-      "comment": "Plan 208: native transient scan source.",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ (scan)"
-          }
-        }
-      }
-    },
-    "importScanPDF": {
-      "comment": "Plan 208: native transient scan source.",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Read %@ as a scan"
-          }
-        }
-      }
-    },
-    "importScanReading": {
-      "comment": "Plan 208: native transient scan source.",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Reading on this device"
-          }
-        }
-      }
-    },
-    "importScanProgress": {
-      "comment": "Plan 208: native transient scan source.",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Reading page %lld of %lld"
-          }
-        }
-      }
-    },
-    "importScanStop": {
-      "comment": "Plan 208: native transient scan source.",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Stop reading"
-          }
-        }
-      }
-    },
-    "importScanRefusal": {
-      "comment": "Plan 208: native transient scan source.",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "This PDF has no readable text — it looks like a scan or photo. The app reads text PDFs only and refuses scans rather than guessing."
-          }
-        }
-      }
-    },
     "inputsMonthPrev": {
       "comment": "The previous-month arrow (plan 209).",
       "extractionState": "manual",
@@ -7675,6 +7281,737 @@
         }
       }
     },
+    "setupRulesPackHeading": {
+      "comment": "setup.rules.pack.heading.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rule packs"
+          }
+        }
+      }
+    },
+    "setupRulesPackDescription": {
+      "comment": "setup.rules.pack.description.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Named, dated sets of rule values from a published source. Preview what changes before anything is written; nothing applies itself."
+          }
+        }
+      }
+    },
+    "setupRulesPackNameEuWtd": {
+      "comment": "setup.rules.pack.name.eu-wtd.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "EU Working Time Directive"
+          }
+        }
+      }
+    },
+    "setupRulesPackNameEngTcs": {
+      "comment": "setup.rules.pack.name.eng-tcs.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "England TCS"
+          }
+        }
+      }
+    },
+    "setupRulesPackNameAcgmeGeneral": {
+      "comment": "setup.rules.pack.name.acgme-general.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ACGME Common Program Requirements"
+          }
+        }
+      }
+    },
+    "setupRulesPackNameAcgmeEm": {
+      "comment": "setup.rules.pack.name.acgme-em.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ACGME Emergency Medicine"
+          }
+        }
+      }
+    },
+    "setupRulesPackKindLaw": {
+      "comment": "setup.rules.pack.kind.law.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "legislation"
+          }
+        }
+      }
+    },
+    "setupRulesPackKindContract": {
+      "comment": "setup.rules.pack.kind.contract.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "mandatory contract/accreditation rule"
+          }
+        }
+      }
+    },
+    "setupRulesPackKindRecommendation": {
+      "comment": "setup.rules.pack.kind.recommendation.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "recommendation or aim"
+          }
+        }
+      }
+    },
+    "setupRulesPackVersion": {
+      "comment": "setup.rules.pack.version; the arguments are the pack version and the source edition.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pack version %@ (%@)"
+          }
+        }
+      }
+    },
+    "setupRulesPackEffectiveFrom": {
+      "comment": "setup.rules.pack.effectiveFrom; the argument is the start date.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Effective %@"
+          }
+        }
+      }
+    },
+    "setupRulesPackEffectiveRange": {
+      "comment": "setup.rules.pack.effectiveRange; the arguments are the start and end dates.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Effective %@ to %@"
+          }
+        }
+      }
+    },
+    "setupRulesPackBase": {
+      "comment": "setup.rules.pack.base; the argument is the base pack name.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Layers on %@: applying it applies both in one confirmation."
+          }
+        }
+      }
+    },
+    "setupRulesPackSource": {
+      "comment": "setup.rules.pack.source; the argument is the source title.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Source: %@"
+          }
+        }
+      }
+    },
+    "setupRulesPackPreview": {
+      "comment": "setup.rules.pack.preview.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Preview"
+          }
+        }
+      }
+    },
+    "setupRulesPackPreviewTitle": {
+      "comment": "setup.rules.pack.preview.title; the argument is the pack name.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Preview: %@"
+          }
+        }
+      }
+    },
+    "setupRulesPackChanges": {
+      "comment": "setup.rules.pack.preview.changes.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Settings that change"
+          }
+        }
+      }
+    },
+    "setupRulesPackAlreadySet": {
+      "comment": "setup.rules.pack.preview.alreadySet.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Already set"
+          }
+        }
+      }
+    },
+    "setupRulesPackChanged": {
+      "comment": "setup.rules.pack.preview.changed.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Changes"
+          }
+        }
+      }
+    },
+    "setupRulesPackNotApplied": {
+      "comment": "setup.rules.pack.preview.notApplied.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not applied by the pack"
+          }
+        }
+      }
+    },
+    "setupRulesPackNotAppliedHint": {
+      "comment": "setup.rules.pack.preview.notAppliedHint.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not applied — confirm with your contract"
+          }
+        }
+      }
+    },
+    "setupRulesPackCaution": {
+      "comment": "setup.rules.pack.preview.caution.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check this pack covers the month you are scheduling."
+          }
+        }
+      }
+    },
+    "setupRulesPackApply": {
+      "comment": "setup.rules.pack.preview.apply.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apply pack"
+          }
+        }
+      }
+    },
+    "setupRulesPackCurrent": {
+      "comment": "setup.rules.pack.preview.current.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Current"
+          }
+        }
+      }
+    },
+    "setupRulesPackPackValue": {
+      "comment": "setup.rules.pack.preview.packValue.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pack"
+          }
+        }
+      }
+    },
+    "setupRulesPackDisclaimer": {
+      "comment": "setup.rules.pack.disclaimer; the arguments are the pack name, its version and the source edition.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Settings based on %@ %@ (%@). Not legal advice or certification — check your contract."
+          }
+        }
+      }
+    },
+    "setupRulesPackModified": {
+      "comment": "setup.rules.pack.modified.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Modified after the pack was applied."
+          }
+        }
+      }
+    },
+    "setupRulesPackPending": {
+      "comment": "setup.rules.pack.pending.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Left out of the write:"
+          }
+        }
+      }
+    },
+    "setupSlotCycleAnchorHint": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "YYYY-MM-DD"
+          }
+        }
+      }
+    },
+    "setupSlotCycle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Repeating cycle"
+          }
+        }
+      }
+    },
+    "setupSlotCycleHint": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "One Slot, anchored to calendar days. The cycle never restarts on the first of a month."
+          }
+        }
+      }
+    },
+    "setupSlotCycleAnchor": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Anchor date"
+          }
+        }
+      }
+    },
+    "setupSlotCycleOn": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "On days"
+          }
+        }
+      }
+    },
+    "setupSlotCycleOff": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Off days"
+          }
+        }
+      }
+    },
+    "setupSlotCycleTileHint": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The on and off days must tile this Slot into whole lines. Per-person patterns such as 4 on / 3 off are not supported."
+          }
+        }
+      }
+    },
+    "setupSlotCycleFairness": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Total fairness unit"
+          }
+        }
+      }
+    },
+    "setupSlotCycleCalls": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Calls"
+          }
+        }
+      }
+    },
+    "setupSlotCycleBlocks": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Blocks (total only)"
+          }
+        }
+      }
+    },
+    "setupSlotCyclePhaseHint": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A Start line fixes which part of this template a doctor works. Doctors without a Start line can cover any line. Lines start at 1."
+          }
+        }
+      }
+    },
+    "setupSlotCycleDoctor": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Doctor"
+          }
+        }
+      }
+    },
+    "setupSlotCycleLine": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Start line"
+          }
+        }
+      }
+    },
+    "setupSlotCyclePickDoctor": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose a doctor"
+          }
+        }
+      }
+    },
+    "setupSlotCycleAddPhase": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add Start line"
+          }
+        }
+      }
+    },
+    "setupSlotCycleRemovePhase": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove Start line"
+          }
+        }
+      }
+    },
+    "setupSlotCyclePreview": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Calendar preview"
+          }
+        }
+      }
+    },
+    "setupSlotCycleErrorAnchor": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enter a real anchor date."
+          }
+        }
+      }
+    },
+    "setupSlotCycleErrorDays": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "On and off days must be whole numbers of at least 1."
+          }
+        }
+      }
+    },
+    "setupSlotCycleErrorTile": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This pattern cannot tile one Slot into whole lines. For example, use 7 on / 7 off or 1 on / 3 off."
+          }
+        }
+      }
+    },
+    "setupSlotCycleErrorPhases": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose each doctor once and a whole Start line within this template."
+          }
+        }
+      }
+    },
+    "setupSlotCycleErrorUnit": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose Calls or Blocks for total fairness."
+          }
+        }
+      }
+    },
+    "setupSlotCycleErrorConflict": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose either Night Float or a Repeating cycle for this Slot. Switch one off before saving."
+          }
+        }
+      }
+    },
+    "setupSlotCycleSummary": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ on / %@ off from %@"
+          }
+        }
+      }
+    },
+    "setupSlotCycleLinesSummary": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Start lines: %@"
+          }
+        }
+      }
+    },
+    "importScanCamera": {
+      "comment": "Plan 208: native transient scan source.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scan with the camera"
+          }
+        }
+      }
+    },
+    "importScanPhotos": {
+      "comment": "Plan 208: native transient scan source.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose photos"
+          }
+        }
+      }
+    },
+    "importScanLabel": {
+      "comment": "Plan 208: native transient scan source.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scan - %lld pages"
+          }
+        }
+      }
+    },
+    "importScanPhotoLabel": {
+      "comment": "Plan 208: native transient scan source.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Photo - %@"
+          }
+        }
+      }
+    },
+    "importScanPDFLabel": {
+      "comment": "Plan 208: native transient scan source.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ (scan)"
+          }
+        }
+      }
+    },
+    "importScanPDF": {
+      "comment": "Plan 208: native transient scan source.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Read %@ as a scan"
+          }
+        }
+      }
+    },
+    "importScanReading": {
+      "comment": "Plan 208: native transient scan source.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reading on this device"
+          }
+        }
+      }
+    },
+    "importScanProgress": {
+      "comment": "Plan 208: native transient scan source.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reading page %lld of %lld"
+          }
+        }
+      }
+    },
+    "importScanStop": {
+      "comment": "Plan 208: native transient scan source.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stop reading"
+          }
+        }
+      }
+    },
+    "importScanRefusal": {
+      "comment": "Plan 208: native transient scan source.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This PDF has no readable text — it looks like a scan or photo. The app reads text PDFs only and refuses scans rather than guessing."
+          }
+        }
+      }
+    },
     "setupDoctorFte": {
       "comment": "setup.doctor.fte",
       "extractionState": "manual",
@@ -7819,6 +8156,5 @@
         }
       }
     }
-  },
-  "version": "1.0"
+  }
 }

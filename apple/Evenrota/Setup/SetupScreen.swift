@@ -250,7 +250,7 @@ struct SetupStepContent: View {
             case .people: PeopleStepView(dept: dept, model: model)
             case .residents: ResidentsStepView(dept: dept, model: model)
             case .slots: SlotsStepView(dept: dept, model: model)
-            case .rules: RulesStepView(dept: dept, model: model)
+            case .rules: RulesStepView(dept: dept, model: model, state: state)
             case .opening: OpeningBalanceStepView(dept: dept, model: model, state: state)
             }
             Divider().overlay(Color("Line"))

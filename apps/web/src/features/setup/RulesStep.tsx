@@ -7,6 +7,7 @@ import { useDepartmentEditor } from './useDepartment';
 import { Checkbox } from './WeekdayPicker';
 import { gradeSelection, patchRule, presetFor, resetRulesToPreset, setClinicPostCallPart, setRuleGradeLimit, setTrainingLevelLimit } from './ops';
 import { webOpDeps } from './opDeps';
+import { RulePacksPanel } from './RulePacksPanel';
 
 /** The 28 configurable engine rules (every non-structural RULES id). */
 type ConfigurableId =
@@ -20,7 +21,7 @@ type ConfigurableId =
   | 'balance' | 'preferences' | 'fallbackGrade' | 'holidayEquity';
 
 /** Every row: the configurable rules plus fairness and maxContinuousHours, which have no RULES entry. */
-type RowId = ConfigurableId | 'fairness' | 'maxContinuousHours';
+export type RowId = ConfigurableId | 'fairness' | 'maxContinuousHours';
 
 type GroupLabelKey =
   | 'setup.rules.group.protected' | 'setup.rules.group.rest' | 'setup.rules.group.limits'
@@ -51,7 +52,7 @@ const SHIFT_RULE_TEXT = {
   leave: { title: 'rules.leave.title', description: 'rules.leave.description' },
 } as const;
 
-function ruleTitle(id: RowId): string {
+export function ruleTitle(id: RowId): string {
   if (id === 'fairness') return t('rules.fairness.title');
   if (id === 'maxContinuousHours') return t('rules.maxContinuousHours.title');
   if (id in SHIFT_RULE_TEXT) return t(SHIFT_RULE_TEXT[id as keyof typeof SHIFT_RULE_TEXT].title);
@@ -426,6 +427,7 @@ export function RulesStep() {
   }
 
   return (
+    <>
     <Card className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h4 className="font-medium">{t('setup.rules.heading')}</h4>
@@ -538,5 +540,7 @@ export function RulesStep() {
         </div>
       </Dialog>
     </Card>
+    <RulePacksPanel />
+    </>
   );
 }
