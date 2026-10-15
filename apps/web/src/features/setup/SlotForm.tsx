@@ -114,6 +114,7 @@ export function SlotForm({ initial, grades, doctors = [], slots, maxContinuousHo
   const [countsError, setCountsError] = useState({ weekday: false, weekend: false, holiday: false });
   const [runsOn, setRunsOn] = useState<number[]>(initial?.weekdays ?? [...ALL_WEEKDAYS]);
   const [balanceGroup, setBalanceGroup] = useState(initial?.balanceGroup ?? '');
+  const [burdenClass, setBurdenClass] = useState(initial?.burdenClass ?? '');
   const [weekendBlock, setWeekendBlock] = useState(!!initial?.weekendBlock);
   const [nightFloat, setNightFloat] = useState(!!initial?.nightFloat);
   const [cycleEnabled, setCycleEnabled] = useState(!!initial?.cycle);
@@ -179,6 +180,7 @@ export function SlotForm({ initial, grades, doctors = [], slots, maxContinuousHo
         holidayHours,
         runsOn,
         balanceGroup,
+        burdenClass,
         weekendBlock,
         nightFloat,
         blockLength,
@@ -218,6 +220,7 @@ export function SlotForm({ initial, grades, doctors = [], slots, maxContinuousHo
     ...(holidayDifferent ? [{ key: 'setup.slot.hours.holiday', hours: Number(holidayHours.hours || 0) }] : []),
   ].filter((h) => h.hours > maxContinuousHours);
   const groupSuggestions = [...new Set(slots.map((s) => s.balanceGroup).filter((g): g is string => !!g))];
+  const classSuggestions = [...new Set(slots.map((s) => s.burdenClass?.trim()).filter((c): c is string => !!c))];
 
   return (
     <form
@@ -379,6 +382,21 @@ export function SlotForm({ initial, grades, doctors = [], slots, maxContinuousHo
         <datalist id="balance-group-suggestions">
           {groupSuggestions.map((g) => (
             <option key={g} value={g} />
+          ))}
+        </datalist>
+      </div>
+
+      <div className="flex flex-col gap-1">
+        <Field
+          label={t('setup.slot.burdenClass')}
+          value={burdenClass}
+          onChange={(e) => setBurdenClass(e.target.value)}
+          list="burden-class-suggestions"
+          hint={t('setup.slot.burdenClass.hint')}
+        />
+        <datalist id="burden-class-suggestions">
+          {classSuggestions.map((c) => (
+            <option key={c} value={c} />
           ))}
         </datalist>
       </div>

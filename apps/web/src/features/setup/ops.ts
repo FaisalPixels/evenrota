@@ -61,6 +61,21 @@ export function setWeekendDays(record: DepartmentRecord, input: { weekendDays: W
   return withDepartment(record, (d) => ({ ...d, weekendDays: input.weekendDays }));
 }
 
+/**
+ * The department's late-finish clock threshold (plan 221). Empty removes
+ * the key (the late-finish weight then prices nothing); anything else must
+ * be a real HH:MM time, and a malformed draft is refused with no write.
+ */
+export function setLateFinishAfter(record: DepartmentRecord, input: { value: string | undefined }, _deps: OpDeps): DepartmentRecord {
+  const value = input.value?.trim();
+  if (value === undefined || value === '') {
+    const { lateFinishAfter, ...rest } = record.department;
+    return lateFinishAfter === undefined ? record : withDepartment(record, () => rest);
+  }
+  if (!validTime(value)) return record;
+  return withDepartment(record, (d) => ({ ...d, lateFinishAfter: value }));
+}
+
 /** Accepts either Arabic digit family and decimal separator. */
 export function dutyNumber(raw: string): number {
   const decimal = asciiDigits(raw.trim()).replace(/\u066b/g, '.');
@@ -475,6 +490,8 @@ export interface SlotFormInput {
   holidayHours: HoursDraft;
   runsOn: number[];
   balanceGroup: string;
+  /** Omitted preserves the stored burden class; an empty draft removes it. */
+  burdenClass?: string;
   weekendBlock: boolean;
   nightFloat: boolean;
   blockLength: string;
@@ -645,6 +662,8 @@ export function slotFromForm(input: SlotFormInput, deps: OpDeps): SlotFormResult
   if (countResult.count) slot.count = countResult.count;
   if (input.runsOn.length !== ALL_WEEKDAYS.length) slot.weekdays = [...input.runsOn].sort((a, b) => a - b) as Slot['weekdays'];
   if (input.balanceGroup.trim()) slot.balanceGroup = input.balanceGroup.trim();
+  const burdenClass = input.burdenClass === undefined ? initial?.burdenClass : input.burdenClass.trim();
+  if (burdenClass) slot.burdenClass = burdenClass;
   if (input.weekendBlock) slot.weekendBlock = true;
   if (input.nightFloat) {
     slot.nightFloat = {
