@@ -156,9 +156,10 @@ function repairOpeningTotals(r: DepartmentRecord): DepartmentRecord {
       ? { byBurden: Object.fromEntries(Object.entries(row.byBurden ?? {}).map(([name, count]) => [name, repairTotal(count)])) }
       : {}),
   }));
+  const hasCount = (n: number | undefined): boolean => n !== undefined && n !== 0;
   const kept = repaired.filter((row) =>
     row.total !== 0 || row.weekend !== 0 || row.holiday !== 0
-    || row.night !== 0 || row.lateFinish !== 0 || row.home !== 0 || row.backup !== 0
+    || hasCount(row.night) || hasCount(row.lateFinish) || hasCount(row.home) || hasCount(row.backup)
     || Object.values(row.byBurden ?? {}).some(n => n !== 0));
   return kept.length === r.openingTotals.length && kept.every((row, i) => row === r.openingTotals[i]) ? r : { ...r, openingTotals: kept };
 }
