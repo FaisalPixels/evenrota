@@ -310,6 +310,7 @@ export function useRotaMonth(month: MonthKey): RotaMonthState {
 
   function recordCallBack(date: ISODate, slotId: string, hours: number | null, doctorId?: string): void {
     assertMutable();
+    if (!record) return;
     const current = useAppStore.getState().state.departments.find(r => r.department.id === recordId)?.months[month] ?? monthRecord;
     const slot = record.department.slots.find(s => s.id === slotId);
     const holiday = record.department.holidays.some(h => h.from <= date && date <= h.to);
