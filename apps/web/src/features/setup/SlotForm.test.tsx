@@ -153,6 +153,7 @@ it('saves a burden class, suggests the department\'s classes, and clears it back
   fireEvent.change(screen.getByLabelText('Burden class'), { target: { value: '' } });
   fireEvent.click(screen.getByRole('button', { name: 'Save' }));
   expect(reEdit.mock.calls[0]![0]).not.toHaveProperty('burdenClass');
+});
 
 it('saves presence, tier and the backup link, and clears them back to defaults (plan 220b)', () => {
   const day: Slot = { id: 'day', name: 'Day', gradeIds: ['junior'], hours: { weekday: { start: '08:00', hours: 12 } } };

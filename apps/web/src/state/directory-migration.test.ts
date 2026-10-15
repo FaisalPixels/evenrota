@@ -48,16 +48,16 @@ function directoryState(version = SCHEMA_VERSION) {
 
 describe('230a schema 9 hospital directory', () => {
   it('coordinates web and Apple schema constants', () => {
-    expect(SCHEMA_VERSION).toBe(10);
-    expect(readFileSync('../../apple/Evenrota/Store/DocumentStore.swift', 'utf8')).toContain('static let schemaVersion = 10');
+    expect(SCHEMA_VERSION).toBe(11);
+    expect(readFileSync('../../apple/Evenrota/Store/DocumentStore.swift', 'utf8')).toContain('static let schemaVersion = 11');
   });
 
   it('appends one validating step: absent hospitals load as [] on every older version', () => {
     const record = newDepartmentRecord('Old department', 'generic');
-    for (const version of [1, 2, 3, 4, 5, 6, 7, 8]) {
+    for (const version of [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]) {
       const raw = { schemaVersion: version, departments: [JSON.parse(JSON.stringify(record))], activeDepartmentId: record.department.id, lastBackupAt: null };
       const migrated = migrate(raw);
-      expect(migrated.schemaVersion).toBe(10);
+      expect(migrated.schemaVersion).toBe(11);
       expect(migrated.hospitals).toEqual([]);
       expect('hospitals' in raw).toBe(false);
       expect(JSON.stringify(migrated.departments[0]!.department)).toBe(JSON.stringify(record.department));
@@ -67,7 +67,7 @@ describe('230a schema 9 hospital directory', () => {
   it('never renames or reorders earlier steps: 1..8 documents keep their departments byte-identically', () => {
     const state = directoryState();
     const originalDepartment = JSON.stringify(state.departments[0]!.department);
-    for (const version of [1, 2, 3, 4, 5, 6, 7, 8, 9]) {
+    for (const version of [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]) {
       const migrated = migrate({ ...state, schemaVersion: version });
       expect(JSON.stringify(migrated.departments[0]!.department)).toBe(originalDepartment);
       expect(migrated.hospitals).toEqual(state.hospitals);
@@ -143,11 +143,11 @@ describe('230a schema 9 hospital directory', () => {
     await del('rota:state');
   });
 
-  it('rejects future schema 11 in either envelope or state', () => {
-    for (const [outer, inner] of [[11, 10], [10, 11], [11, 11]]) {
+  it('rejects future schema 12 in either envelope or state', () => {
+    for (const [outer, inner] of [[12, 11], [11, 12], [12, 12]]) {
       expect(() => parseBackup(JSON.stringify({ app: 'rota', schemaVersion: outer, state: directoryState(inner) }))).toThrow(/version/);
     }
-    expect(() => migrate(directoryState(11))).toThrow(/version/);
+    expect(() => migrate(directoryState(12))).toThrow(/version/);
   });
 });
 
