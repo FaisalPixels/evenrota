@@ -447,6 +447,22 @@ final class SetupUITests: XCTestCase {
         attachScreen(app, "\(control.identifier)-\(phase)")
     }
 
+    /// iOS 27 can swallow a synthesized tap at a switch track's centre whole
+    /// (218b's 2dd35a1 Medicine trace: (378.5, 663) left the override on;
+    /// this plan's r3 Pro Max run tapped the Academic Day switch dead-centre
+    /// (378.5, 762) and its value never moved). Target the current thumb
+    /// instead. iOS 26 keeps the proven centre tap.
+    @MainActor private func tapSwitchThumb(_ nativeSwitch: XCUIElement, row: XCUIElement) {
+        if #available(iOS 27, *) {
+            waitForStableFrame(nativeSwitch)
+            XCTAssertTrue(nativeSwitch.isEnabled, "the native switch is enabled")
+            let thumbX: CGFloat = (row.value as? String) == "1" ? 0.75 : 0.25
+            nativeSwitch.coordinate(withNormalizedOffset: CGVector(dx: thumbX, dy: 0.5)).tap()
+        } else {
+            nativeSwitch.tap()
+        }
+    }
+
     @MainActor private func assertStoredSlot(_ slotId: String, phase: String, gap: Int?, nightCap: Int?) throws {
         // This walk resets the store and creates invented departments only.
         // Read the actual saved document, retaining only the tested Slot.
@@ -1101,7 +1117,7 @@ final class SetupUITests: XCTestCase {
         XCTAssertTrue(nativeSwitch.isHittable, "the settled Academic Day switch is hittable")
         XCTAssertEqual(toggle.value as? String, "0", "Academic Day starts off")
         attachScreen(app, "setup-academic-before-toggle")
-        nativeSwitch.tap()
+        tapSwitchThumb(nativeSwitch, row: toggle)
         XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == '1'"), object: toggle)], timeout: 10),
                        .completed, "the Academic Day switch turns on")
         XCTAssertTrue(app.buttons["setup.academic.weekday"].waitForExistence(timeout: 10), "the Academic Day opens")
@@ -1114,7 +1130,7 @@ final class SetupUITests: XCTestCase {
             XCTAssertTrue(nativeGrade.waitForExistence(timeout: 5), "the native senior Grade switch")
             waitForStableFrame(nativeGrade)
             XCTAssertTrue(nativeGrade.isHittable, "the settled senior Grade switch is hittable")
-            nativeGrade.tap()
+            tapSwitchThumb(nativeGrade, row: grade)
             pause(app)
         }
         settle(app)
