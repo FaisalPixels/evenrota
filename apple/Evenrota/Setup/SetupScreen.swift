@@ -4,6 +4,7 @@
 // row above it when the window is narrow); on iPhone they are a list that
 // pushes each step. The set-up checks sit below Back and Next on every step.
 import SwiftUI
+import UIKit
 
 enum SetupStep: Int, CaseIterable, Identifiable, Hashable {
     case department, people, residents, slots, rules, opening
@@ -90,18 +91,7 @@ struct SetupScreen: View {
         .onAppear { model.attach(session) }
         .task(id: session.state) { await model.refreshView(session.state) }
         .navigationDestination(item: $pushed) { step in
-            if let dept = model.snapshot(of: session.state), let state = session.state {
-                ScrollView {
-                    SetupStepContent(step: step, dept: dept, model: model, state: state) { pushed = $0 }
-                        .frame(maxWidth: 640, alignment: .leading)
-                        .padding(Tokens.Spacing.base * 4)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                }
-                .scrollDismissesKeyboard(.interactively)
-                .background(Color("Canvas"))
-                .navigationTitle(Text(verbatim: step.title(units: model.view?.unitLabelPlural ?? dept.unitLabel)))
-                .navigationBarTitleDisplayMode(.inline)
-            }
+            SetupPhoneStepView(step: step, model: model) { pushed = $0 }
         }
     }
 
@@ -211,6 +201,32 @@ struct SetupScreen: View {
     }
 }
 
+/// A pushed phone step owns its document observation. Reading state only
+/// inside navigationDestination's builder can leave the destination holding
+/// an older department after a sheet saves and dismisses (iOS 27).
+private struct SetupPhoneStepView: View {
+    let step: SetupStep
+    let model: SetupModel
+    var move: (SetupStep) -> Void
+    @Environment(DocumentSession.self) private var session
+
+    var body: some View {
+        if let state = session.state, let dept = model.snapshot(of: state) {
+            ScrollView {
+                SetupStepContent(step: step, dept: dept, model: model, state: state, move: move)
+                    .frame(maxWidth: 640, alignment: .leading)
+                    .padding(Tokens.Spacing.base * 4)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .scrollDismissesKeyboard(.interactively)
+            .background(Color("Canvas"))
+            .navigationTitle(Text(verbatim: step.title(units: model.view?.unitLabelPlural ?? dept.unitLabel)))
+            .navigationBarTitleDisplayMode(.inline)
+            .task(id: state) { await model.refreshView(state) }
+        }
+    }
+}
+
 /// One step: "Step n of 6", its title, the progress bar, the step itself,
 /// Back / Next, and the set-up checks below them (every step, as on the web).
 struct SetupStepContent: View {
@@ -234,7 +250,7 @@ struct SetupStepContent: View {
             case .people: PeopleStepView(dept: dept, model: model)
             case .residents: ResidentsStepView(dept: dept, model: model)
             case .slots: SlotsStepView(dept: dept, model: model)
-            case .rules: RulesStepView(dept: dept, model: model)
+            case .rules: RulesStepView(dept: dept, model: model, state: state)
             case .opening: OpeningBalanceStepView(dept: dept, model: model, state: state)
             }
             Divider().overlay(Color("Line"))
@@ -312,7 +328,7 @@ struct NewDepartmentCard: View {
                            error: nameError ? String(localized: .setupDepartmentNameRequired) : nil)
                 .onChange(of: name) { nameError = false }
             SetupPicker(label: String(localized: .homeNewDepartmentPreset), selection: $presetId,
-                        options: [("saudi-scfhs", SetupWords.preset("saudi-scfhs")), ("generic", SetupWords.preset("generic"))],
+                        options: [("saudi-scfhs", SetupWords.preset("saudi-scfhs")), ("generic", SetupWords.preset("generic")), ("emergency-3x8h", String(localized: .presetEmergencyStarting)), ("medicine-2x12h", String(localized: .presetMedicineStarting))],
                         identifier: "newDepartment.preset")
             VStack(alignment: .leading, spacing: Tokens.Spacing.base * 3) { buttons }
         }
@@ -328,6 +344,9 @@ struct NewDepartmentCard: View {
                 nameError = true
                 return
             }
+            // End name entry before starting the shared-core operation. On
+            // compact screens the keyboard covers the creation controls.
+            UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
             working = true
             let core = model.core
             let preset = presetId

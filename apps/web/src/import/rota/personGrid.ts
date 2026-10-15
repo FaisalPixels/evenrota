@@ -33,6 +33,11 @@ export interface PersonGridOptions {
 const PERSON_HEADER = /^(?:name|doctor|person|doctor name|staff name|اسم|الاسم|اسم الطبيب|اسم الدكتور|الطبيب)$/i;
 const TOTAL = /^(?:total(?:s)?(?:\s.*)?|grand total|مجموع|المجموع|الإجمالي|اجمالي)$/i;
 
+/** The person-header test, shared with the person-major PDF reader (217b). */
+export function personHeader(value: string): boolean {
+  return PERSON_HEADER.test(value.trim());
+}
+
 /** Reuse gradeHintOf through its public Slot-column classification, leaving parse.ts byte-untouched. */
 function gradeHint(header: string): GradeHint {
   return parseRotaGrid([['Date','Day',header]]).slotColumns[0]?.gradeHint ?? 'unknown';

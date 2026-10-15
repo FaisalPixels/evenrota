@@ -6,6 +6,7 @@ import { createHighsSolver, generate, RULES } from '@rota/engine';
 import backupV1 from '../../../../../apple/EvenrotaTests/Fixtures/backup-v1.json?raw';
 import backupV2 from '../../../../../apple/EvenrotaTests/Fixtures/backup-v2-sample.json?raw';
 import { parseBackup } from '../../state/backup';
+import { en } from '../../i18n/en';
 import { routes } from '../../routes';
 import { useAppStore } from '../../state/store';
 
@@ -52,6 +53,25 @@ describe('RulesStep', () => {
 
     const configurable = Object.values(RULES).filter((rule) => !rule.structural);
     for (const rule of configurable) expect(screen.getByText(rule.title)).not.toBeNull();
+  });
+
+  it('legacy documents without cycle keys show engine defaults without writing them', () => {
+    const old = structuredClone(activeDepartment());
+    for (const id of ['cycleBlock', 'cycleRest', 'cycleRhythm'] as const) {
+      delete (old.department.rules as Partial<typeof old.department.rules>)[id];
+    }
+    useAppStore.setState({ state: { ...useAppStore.getState().state, departments: [old] } });
+    renderSetup();
+    for (const [id, strength, weight] of [
+      ['cycleBlock', 'strict', '300'], ['cycleRest', 'strict', '300'], ['cycleRhythm', 'soft', '60'],
+    ] as const) {
+      expect((screen.getByLabelText(`${RULES[id].title} — Strength`) as HTMLSelectElement).value).toBe(strength);
+      const row = screen.getByText(RULES[id].title).closest('tr')!;
+      expect((within(row).getByRole('spinbutton') as HTMLInputElement).value).toBe(weight);
+    }
+    expect(activeRules()).toEqual(old.department.rules);
+    fireEvent.change(screen.getByLabelText('Cycle rhythm — Strength'), { target: { value: 'hard' } });
+    expect(activeRules()).toEqual({ ...old.department.rules, cycleRhythm: { strength: 'hard', weight: 60 } });
   });
 
   it('changing a strength persists', () => {
@@ -190,5 +210,98 @@ describe('216a shift-duty rows', () => {
     fireEvent.change(screen.getByLabelText('Maximum nights in a row'),{target:{value:'3'}});
     fireEvent.change(screen.getByLabelText('Free-day window'),{target:{value:'average-28'}});
     expect(activeRules().maxConsecutiveNights.max).toBe(3);expect(activeRules().maxConsecutiveNights.strength).toBe('strict');expect(activeRules().dayOffPer7.mode).toBe('average-28');
+  });
+});
+
+describe('220a home-factor inputs', () => {
+  beforeEach(async () => {
+    await useAppStore.getState().load();
+    useAppStore.getState().createDepartment('Factor Test Department', 'generic');
+  });
+  it('shows five absent-default inputs and hints without writing defaults', () => {
+    const before = JSON.stringify(activeRules());
+    renderSetup();
+    expect(screen.getAllByLabelText('Home-call factor')).toHaveLength(5);
+    for (const field of screen.getAllByLabelText('Home-call factor')) {
+      expect((field as HTMLInputElement).value).toBe('');
+      expect((field as HTMLInputElement).placeholder).toBe('1');
+    }
+    expect(screen.getAllByText('A pair involving home call needs this fraction of the rest.')).toHaveLength(3);
+    expect(screen.getAllByText('Home Call hours count at this fraction; session hours stay full.')).toHaveLength(2);
+    expect(JSON.stringify(activeRules())).toBe(before);
+  });
+  it.each(['minRest','noQuickReturn','maxConsecutiveNights','rollingHours','weeklyHours'] as const)('persists %s factor, refuses invalid drafts, and omits cleared/full defaults', id => {
+    renderSetup();
+    const row = document.getElementById(`rule-${id}`)!;
+    const field = within(row).getByLabelText('Home-call factor') as HTMLInputElement;
+    fireEvent.change(field, { target: { value: '0.5' } });
+    expect(activeRules()[id].homeFactor).toBe(0.5);
+    for (const bad of ['1.1','-0.1']) {
+      const before = JSON.stringify(activeRules());
+      fireEvent.change(field, { target: { value: bad } });
+      expect(JSON.stringify(activeRules())).toBe(before);
+      fireEvent.blur(field);
+      expect(field.value).toBe('0.5');
+    }
+    fireEvent.change(field, { target: { value: '0' } });
+    expect(activeRules()[id].homeFactor).toBe(0);
+    fireEvent.change(field, { target: { value: '1' } });
+    expect(JSON.stringify(activeRules()[id])).not.toContain('homeFactor');
+    fireEvent.change(field, { target: { value: '0.25' } });
+    fireEvent.change(field, { target: { value: '' } });
+    expect(JSON.stringify(activeRules()[id])).not.toContain('homeFactor');
+  });
+});
+
+describe('RulesStep rule packs (222b)', () => {
+  /** The Preview button on the England TCS card (PACKS order: EU, England, ACGME general, EM overlay). */
+  function englandPreview() {
+    return screen.getAllByRole('button', { name: 'Preview' })[1];
+  }
+
+  it('lists the four packs with sources and shows no provenance on a fresh department', () => {
+    renderSetup();
+    expect(screen.getByText('Rule packs')).not.toBeNull();
+    for (const name of ['EU Working Time Directive', 'England TCS', 'ACGME Common Program Requirements', 'ACGME Emergency Medicine']) {
+      expect(screen.getByText(name)).not.toBeNull();
+    }
+    expect(screen.queryByText(/Not legal advice or certification/)).toBeNull();
+    expect(activeDepartment().rulePack).toBeUndefined();
+  });
+
+  it('preview shows the diff and cancelling writes nothing', () => {
+    renderSetup();
+    const before = JSON.stringify(activeDepartment());
+    fireEvent.click(englandPreview());
+    expect(screen.getByText('72 h in any rolling 168 h')).not.toBeNull();
+    expect(screen.getByText('Not applied by the pack')).not.toBeNull();
+    expect(screen.getByText(/Not legal advice or certification/)).not.toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(JSON.stringify(activeDepartment())).toBe(before);
+    expect(activeDepartment().rulePack).toBeUndefined();
+  });
+
+  it('apply writes settings and provenance, and a later edit marks the pack modified', () => {
+    renderSetup();
+    fireEvent.click(englandPreview());
+    fireEvent.click(screen.getByRole('button', { name: 'Apply pack' }));
+    expect(activeRules().rollingHours.max).toBe(72);
+    expect(activeDepartment().rulePack).toMatchObject({ id: 'eng-tcs', version: 1 });
+    // The pending provisions render as not-applied entries.
+    expect(screen.getAllByText(/Not applied — confirm with your contract/).length).toBeGreaterThan(0);
+    expect(screen.queryByText('Modified after the pack was applied.')).toBeNull();
+    fireEvent.change(screen.getByLabelText('Minimum rest (hours)'), { target: { value: '12' } });
+    expect(activeRules().minRest.hours).toBe(12);
+    expect(screen.getByText('Modified after the pack was applied.')).not.toBeNull();
+  });
+
+  it('no pack string claims compliance (the disclaimer negation is allow-listed)', () => {
+    const packEntries = Object.entries(en).filter(([key]) => key.startsWith('setup.rules.pack.'));
+    expect(packEntries.length).toBeGreaterThan(0);
+    for (const [key, value] of packEntries) {
+      expect(value, key).not.toMatch(/compli/i);
+      if (key === 'setup.rules.pack.disclaimer') continue;
+      expect(value, key).not.toMatch(/certif/i);
+    }
   });
 });

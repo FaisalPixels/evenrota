@@ -2,12 +2,14 @@ import { useState } from 'react';
 import type { MonthKey } from '@rota/engine';
 import { t } from '../../i18n';
 import { FileDown, FileSpreadsheet, Share2 } from 'lucide-react';
-import { Button, Card } from '../../ui';
+import { Button, Card, Select } from '../../ui';
 import { useActiveRecord } from '../../state/store';
 import { buildExportModel, buildHtmlExportModel } from './model';
 import { exportPdf } from './pdf';
 import { exportExcel } from './excel';
 import { exportHtml } from './html';
+import {buildCodesExportModel} from './codesModel';
+import {exportCodesExcel,exportCodesHtml,exportCodesPdf} from './codesRender';
 
 /**
  * The Rota page's Share section (plan 012): the PDF and the Excel file are
@@ -16,6 +18,7 @@ import { exportHtml } from './html';
  */
 export function ShareButtons({ month }: { month: MonthKey }) {
   const record = useActiveRecord();
+  const [layout, setLayout] = useState<'names'|'codes'>('names');
   const [error, setError] = useState<string | null>(null);
   if (!record) return null;
   const published = (record.months[month]?.revisions.length ?? 0) > 0;
@@ -39,13 +42,14 @@ export function ShareButtons({ month }: { month: MonthKey }) {
           </p>
         )}
       </div>
+      <Select label={t('export.layout')} value={layout} onChange={e=>setLayout(e.target.value as 'names'|'codes')} options={[{value:'names',label:t('export.layout.names')},{value:'codes',label:t('export.layout.codes')}]} />
       <div className="flex flex-wrap gap-2">
         <Button
           variant="secondary"
           size="sm"
           icon={<FileDown />}
           data-testid="export-pdf"
-          onClick={() => void run(() => exportPdf(buildExportModel(record, month)))}
+          onClick={() => void run(() => layout === 'codes' ? exportCodesPdf(buildCodesExportModel(record,month,{generatedAt:new Date().toISOString()})) : exportPdf(buildExportModel(record, month)))}
         >
           {t('export.pdf')}
         </Button>
@@ -54,7 +58,7 @@ export function ShareButtons({ month }: { month: MonthKey }) {
           size="sm"
           icon={<FileSpreadsheet />}
           data-testid="export-excel"
-          onClick={() => void run(() => exportExcel(buildExportModel(record, month)))}
+          onClick={() => void run(() => layout === 'codes' ? exportCodesExcel(buildCodesExportModel(record,month,{generatedAt:new Date().toISOString()})) : exportExcel(buildExportModel(record, month)))}
         >
           {t('export.excel')}
         </Button>
@@ -63,7 +67,7 @@ export function ShareButtons({ month }: { month: MonthKey }) {
           size="sm"
           icon={<Share2 />}
           data-testid="export-html"
-          onClick={() => void run(() => exportHtml(buildHtmlExportModel(record, month, { includePhones: record.exportLayout.includePhonesInHtml })))}
+          onClick={() => void run(() => layout === 'codes' ? exportCodesHtml(buildCodesExportModel(record,month,{generatedAt:new Date().toISOString()})) : exportHtml(buildHtmlExportModel(record, month, { includePhones: record.exportLayout.includePhonesInHtml })))}
         >
           {t('export.html')}
         </Button>

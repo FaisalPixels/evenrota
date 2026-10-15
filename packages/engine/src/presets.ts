@@ -4,7 +4,7 @@
  * it came from, so the app can show the source next to it.
  */
 import { defaultRuleSettings } from './rules';
-import type { AcademicDay, Grade, RuleSettings, Weekday } from './types';
+import type { AcademicDay, Grade, RuleSettings, Slot, Weekday } from './types';
 
 export interface Preset {
   id: string;
@@ -14,6 +14,7 @@ export interface Preset {
   grades: Grade[];
   rules: RuleSettings;
   academicDay?: AcademicDay;
+  slots?: Slot[];
   /** Leave entitlements per Training Year, for Leave Balance warnings. */
   leaveEntitlements: { type: string; days: number; source: string }[];
   notes: string[];
@@ -98,4 +99,39 @@ export function genericPreset(): Preset {
     leaveEntitlements: [],
     notes: [],
   };
+}
+
+/** Editable shift starting points; no rule pack or compliance claim. */
+function shiftPreset(id: string, name: string, shifts: [string, string, string, string][], hours: number, limit: number): Preset {
+  const base = genericPreset();
+  const rules = base.rules;
+  rules.callGap = { ...rules.callGap, minDays: 1 };
+  rules.minRest = { ...rules.minRest, hours: 10 };
+  rules.maxCallsPerMonth = { ...rules.maxCallsPerMonth, default: limit };
+  rules.maxWeekendsPerMonth = { ...rules.maxWeekendsPerMonth, default: 8 };
+  return {
+    ...base, id, name, rules,
+    slots: shifts.map(([slotId, slotName, start, code]) => ({ id: slotId, name: slotName, code, gradeIds: base.grades.map(g => g.id), hours: { weekday: { start, hours } } })),
+    notes: ['An editable starting point, not a compliance standard or certification. Every rule value is the department’s to set.'],
+  };
+}
+
+export function emergencyThreeByEightPreset(): Preset {
+  return shiftPreset('emergency-3x8h', 'Emergency: three 8-hour shifts', [['er-morning', 'Morning', '07:00', 'D'], ['er-evening', 'Evening', '15:00', 'E'], ['er-night', 'Night', '23:00', 'N']], 8, 20);
+}
+
+export function medicineTwelveHourPreset(): Preset {
+  return shiftPreset('medicine-2x12h', 'Medicine: two 12-hour shifts', [['medicine-day', 'Day', '08:00', 'D'], ['medicine-night', 'Night', '20:00', 'N']], 12, 16);
+}
+
+export type PresetId = 'saudi-scfhs' | 'generic' | 'emergency-3x8h' | 'medicine-2x12h';
+
+/** Unknown historical ids retain the existing Generic fallback. */
+export function presetById(id: string): Preset {
+  switch (id) {
+    case 'saudi-scfhs': return saudiScfhsPreset();
+    case 'emergency-3x8h': return emergencyThreeByEightPreset();
+    case 'medicine-2x12h': return medicineTwelveHourPreset();
+    default: return genericPreset();
+  }
 }

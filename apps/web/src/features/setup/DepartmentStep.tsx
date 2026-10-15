@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { Grade } from '@rota/engine';
 import { t } from '../../i18n';
 import { Button, Card, Dialog, Field, Select } from '../../ui';
@@ -18,6 +18,9 @@ import {
   setTrainingYearStartMonth,
   setUnitLabel,
   setWeekendDays,
+  setSessionHours,
+  sessionHoursInputProblem,
+  type SessionHoursKey,
 } from './ops';
 import { webOpDeps } from './opDeps';
 
@@ -28,15 +31,24 @@ const MONTH_KEYS = [
 ] as const;
 
 export function presetName(presetId: string): string {
+  if (presetId === 'emergency-3x8h') return t('preset.emergency');
+  if (presetId === 'medicine-2x12h') return t('preset.medicine');
   return presetId === 'saudi-scfhs' ? t('preset.saudiScfhs') : t('preset.generic');
 }
 
 /** Wizard step 1: department name, Preset, weekend, Training Year, {unit} label and Grades. */
 export function DepartmentStep() {
   const { record, dept, updateRecord } = useDepartmentEditor();
+  const [sessionDrafts, setSessionDrafts] = useState<Partial<Record<SessionHoursKey, string>>>({});
+  const [sessionErrors, setSessionErrors] = useState<Partial<Record<SessionHoursKey, boolean>>>({});
   const [newGradeName, setNewGradeName] = useState('');
   const [reapplyOpen, setReapplyOpen] = useState(false);
   const [importRotaOpen, setImportRotaOpen] = useState(false);
+
+  useEffect(() => {
+    setSessionDrafts({});
+    setSessionErrors({});
+  }, [dept?.id]);
 
   if (!record || !dept) return null;
 
@@ -60,7 +72,7 @@ export function DepartmentStep() {
   }
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-6 [&_[role=group]]:flex-wrap">
       {importRotaOpen && <ImportRotaWizard onClose={() => setImportRotaOpen(false)} />}
       <Card className="flex flex-col gap-4">
         <Field
@@ -99,6 +111,34 @@ export function DepartmentStep() {
             onChange={(weekendDays) => updateRecord((r) => setWeekendDays(r, { weekendDays }, webOpDeps))}
           />
         </div>
+
+        <fieldset className="flex flex-col gap-3">
+          <legend className="mb-2 text-sm font-medium">{t('setup.department.sessionHours')}</legend>
+          <p className="text-xs text-muted">{t('setup.department.sessionHours.hint')}</p>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            {(['orDay', 'opdAm', 'opdPm', 'academicDay'] as const).map((key) => (
+              <Field
+                key={key}
+                label={t(`setup.department.sessionHours.${key}`)}
+                type="text"
+                inputMode="decimal"
+                value={sessionDrafts[key] ?? String(dept.sessionHours?.[key] ?? '')}
+                placeholder="0"
+                onChange={(e) => {
+                  setSessionDrafts((drafts) => ({ ...drafts, [key]: e.target.value }));
+                  setSessionErrors((errors) => ({ ...errors, [key]: false }));
+                }}
+                onBlur={(e) => {
+                  const raw = e.target.value;
+                  const invalid = !!sessionHoursInputProblem(raw);
+                  setSessionErrors((errors) => ({ ...errors, [key]: invalid }));
+                  if (!invalid) updateRecord((r) => setSessionHours(r, { key, raw }, webOpDeps));
+                }}
+                error={sessionErrors[key] ? t('setup.department.sessionHours.error') : undefined}
+              />
+            ))}
+          </div>
+        </fieldset>
 
         <Select
           label={t('setup.department.trainingYear')}

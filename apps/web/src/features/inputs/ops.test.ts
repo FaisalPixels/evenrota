@@ -708,3 +708,22 @@ describe('deadlineCountdown', () => {
     expect(deadlineCountdown('2026-04-10', '2026-04-06')).toEqual({ days: 4, variant: 'muted' });
   });
 });
+
+describe('217b per-Slot Preference forms', () => {
+  it('saves, describes, edits and removes month-wide requests without date keys', () => {
+    const r = record();
+    r.department.slots = [{id:'day',name:'Day',gradeIds:['junior'],hours:{weekday:{start:'08:00',hours:8}}}];
+    const slotId = r.department.slots[0]!.id;
+    const saved = upsertPreference(r, {draft:{id:null,doctorId:'dr-1',kind:'want-slot',slotId,date:'',weekday:0,weight:3}}, fakeDeps());
+    expect(saved.ok).toBe(true);
+    if (!saved.ok) throw new Error('save');
+    expect(saved.record.preferences[0]).toEqual({id:'id-1',doctorId:'dr-1',weight:3,kind:'want-slot',slotId});
+    expect(preferenceRows(saved.record)[0]).toMatchObject({kind:'want-slot',slotId,slotName:r.department.slots[0]!.name,date:null,weekday:null,invalid:false});
+    const edited = upsertPreference(saved.record,{draft:{id:'id-1',doctorId:'dr-1',kind:'avoid-slot',slotId,date:'',weekday:0,weight:1}},fakeDeps());
+    if (!edited.ok) throw new Error('edit');
+    expect(edited.record.preferences).toHaveLength(1);
+    expect(edited.record.preferences[0]!.kind).toBe('avoid-slot');
+    expect(removePreference(edited.record,{id:'id-1'},fakeDeps()).preferences).toEqual([]);
+    expect(upsertPreference(r,{draft:{id:null,doctorId:'dr-1',kind:'want-slot',slotId:'missing',date:'',weekday:0,weight:3}},fakeDeps())).toEqual({ok:false,errors:{slot:'invalid'}});
+  });
+});

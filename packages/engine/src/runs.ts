@@ -76,7 +76,7 @@ export function windowCosts(ctx: MonthContext, own: Call[], windows = dutyWindow
       occupied ??= occupiedDates(ctx, own);
       value = datesBetween(w.start, w.end).filter(d => occupied!.has(d)).length;
       calls = own.filter(c => c.date >= addDays(w.start, -1) && c.date <= w.end);
-    } else if (w.kind === 'hours') value = calls.reduce((n, c) => n + ctx.shift(ctx.slotById.get(c.slotId)!, c.date).hours, 0) + (own.length ? sessionHoursBetween(ctx, own[0]!.doctorId, w.start, w.end) : 0);
+    } else if (w.kind === 'hours') value = calls.reduce((n, c) => n + ctx.callHours(ctx.slotById.get(c.slotId)!, c.date, ruleSetting(ctx.dept.rules, 'rollingHours')), 0) + (own.length ? sessionHoursBetween(ctx, own[0]!.doctorId, w.start, w.end) : 0);
     else value = calls.length;
     const units = value - w.cap;
     if (units <= 1e-9) continue;
@@ -90,4 +90,28 @@ export function windowCosts(ctx: MonthContext, own: Call[], windows = dutyWindow
     out.push({ ruleId: w.ruleId, key: `${w.ruleId}|${w.end}|${w.slotId ?? ''}`, units, message, calls });
   }
   return out;
+}
+
+/** Ruling E's class membership, used for both potential and selected continuations. */
+export const RECOVERY_RULES = ['maxConsecutiveNights', 'maxConsecutiveLongShifts', 'maxConsecutiveDays'] as const;
+export type RecoveryRuleId = typeof RECOVERY_RULES[number];
+export function recoveryMember(ctx: MonthContext, call: Call, id: RecoveryRuleId): boolean {
+  const slot = ctx.slotById.get(call.slotId);
+  if (!slot) return false;
+  if (id === 'maxConsecutiveNights') return ctx.isOvernight(slot, call.date);
+  if (id === 'maxConsecutiveLongShifts') return ctx.isLongShift(slot, call.date, ruleSetting(ctx.dept.rules, id).longShiftHours);
+  return true;
+}
+export function runContinues(ctx: MonthContext, a: Call, own: Call[], id: RecoveryRuleId): boolean {
+  return own.some(c => c.doctorId === a.doctorId && c.date === addDays(a.date, 1) && recoveryMember(ctx, c, id));
+}
+
+/** R4 preceding dates; nights alone owe recovery after a run of any length. */
+export function recoveryRunDates(ctx: MonthContext, a: Call, id: RecoveryRuleId): ISODate[] {
+  if (id === 'maxConsecutiveNights') return [];
+  return Array.from({ length: ruleSetting(ctx.dept.rules, id).max - 1 }, (_, k) => addDays(a.date, -k - 1));
+}
+/** Shared by model feasibility, validator and candidate explanations. */
+export function runReachedMax(ctx: MonthContext, a: Call, own: Call[], id: RecoveryRuleId): boolean {
+  return recoveryRunDates(ctx, a, id).every(date => own.some(c => c.doctorId === a.doctorId && c.date === date && recoveryMember(ctx, c, id)));
 }

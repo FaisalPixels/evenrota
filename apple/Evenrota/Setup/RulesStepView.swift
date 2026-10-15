@@ -8,14 +8,16 @@ import SwiftUI
 struct RulesStepView: View {
     let dept: DepartmentSnapshot
     let model: SetupModel
+    let state: Data
     @State private var catalogue: [RuleCatalogEntry] = []
     @State private var resetOpen = false
 
-    private let groups: [(label: LocalizedStringResource, rows: [String])] = [
+    static let groups: [(label: LocalizedStringResource, rows: [String])] = [
         (.setupRulesGroupProtected, ["orDay", "academicDay", "academicPostCall", "clinicPostCall"]),
-        (.setupRulesGroupRest, ["callGap", "minRest", "maxContinuousHours", "spacing", "weeklyHours"]),
+        (.setupRulesGroupRest, ["callGap", "minRest", "maxContinuousHours", "spacing", "weeklyHours", "noQuickReturn", "postCallOff"]),
+        (.setupRulesGroupRuns, ["maxConsecutiveNights", "maxConsecutiveLongShifts", "maxConsecutiveDays", "rollingHours", "dayOffPer7", "maxShiftLength"]),
         (.setupRulesGroupLimits, ["maxCallsPerMonth", "maxWeekendsPerMonth"]),
-        (.setupRulesGroupBlocks, ["nightFloatBlock", "nightFloatRest", "weekendBlock"]),
+        (.setupRulesGroupBlocks, ["nightFloatBlock", "nightFloatRest", "cycleBlock", "cycleRest", "cycleRhythm", "weekendBlock"]),
         (.setupRulesGroupFairness, ["fairness", "balance", "preferences", "fallbackGrade", "holidayEquity"]),
     ]
 
@@ -69,7 +71,7 @@ struct RulesStepView: View {
                             .accessibilityIdentifier("setup.rules.saudiCallout.link")
                         }
                     }
-                    ForEach(groups, id: \.label.key) { group in
+                    ForEach(Self.groups, id: \.label.key) { group in
                         VStack(alignment: .leading, spacing: Tokens.Spacing.base * 3) {
                             SetupHeading(Text(group.label))
                             ForEach(visibleRows(group.rows), id: \.self) { id in
@@ -79,6 +81,7 @@ struct RulesStepView: View {
                         }
                     }
                 }
+                RulePacksSection(dept: dept, model: model, state: state, titles: rowTitlesById)
             }
         }
         .task {
@@ -101,7 +104,7 @@ struct RulesStepView: View {
         }
     }
 
-    /// The group's rows that exist: the catalogue's seventeen, plus fairness
+    /// The group's rows that exist: the catalogue's configurable rules, plus fairness
     /// and maxContinuousHours. Structural rules never appear.
     private func visibleRows(_ rows: [String]) -> [String] {
         rows.filter { $0 == "fairness" || $0 == "maxContinuousHours" || catalogued[$0] != nil }
@@ -111,6 +114,15 @@ struct RulesStepView: View {
         if id == "fairness" { return String(localized: .rulesFairnessTitle) }
         if id == "maxContinuousHours" { return String(localized: .rulesMaxContinuousHoursTitle) }
         return catalogued[id]?.title ?? id
+    }
+
+    /// Display titles by rule id for the packs preview, which groups its
+    /// changed rows by rule exactly as this step names them.
+    private var rowTitlesById: [String: String] {
+        var titles = catalogued.mapValues { $0.title }
+        titles["fairness"] = String(localized: .rulesFairnessTitle)
+        titles["maxContinuousHours"] = String(localized: .rulesMaxContinuousHoursTitle)
+        return titles
     }
 
     private func rowDescription(_ id: String) -> String {
@@ -129,7 +141,9 @@ struct RuleRow: View {
     let dept: DepartmentSnapshot
     let model: SetupModel
 
+    private var isShiftRule: Bool { ["maxConsecutiveNights", "maxConsecutiveLongShifts", "maxConsecutiveDays", "noQuickReturn", "postCallOff", "rollingHours", "dayOffPer7", "maxShiftLength"].contains(id) }
     private var rule: DepartmentSnapshot.Rule? { dept.rules[id] }
+    private var isCycleRule: Bool { ["cycleBlock", "cycleRest", "cycleRhythm"].contains(id) }
     private var isFairness: Bool { id == "fairness" }
     private var isContinuous: Bool { id == "maxContinuousHours" }
 
@@ -174,16 +188,16 @@ struct RuleRow: View {
     @ViewBuilder private var strengthRow: some View {
         let strengths = isFairness ? ["soft", "off"] : ["hard", "strict", "soft", "off"]
         SetupPicker(label: String(localized: .setupRulesStrength), selection: Binding(
-            get: { rule?.strength ?? (isFairness ? "soft" : "strict") },
+            get: { rule?.strength ?? (isFairness || id == "cycleRhythm" ? "soft" : isShiftRule ? "off" : "strict") },
             set: { patch(.object([("strength", .string($0))])) }
         ), options: strengths.map { ($0, strengthName($0)) }, identifier: "setup.rule.\(id).strength")
         if let strength = rule?.strength {
             SetupHint(Text(verbatim: strengthExplain(strength)))
         }
         if !isFairness {
-            RuleNumberField(label: String(localized: .setupRulesWeight), value: rule?.weight,
+            RuleNumberField(label: String(localized: .setupRulesWeight), value: rule?.weight ?? (isShiftRule ? 300 : isCycleRule ? (id == "cycleRhythm" ? 60 : 300) : nil),
                             hint: String(localized: .setupRulesWeightNote),
-                            identifier: "setup.rule.\(id).weight") { n in
+                            identifier: "setup.rule.\(id).weight", minimum: isShiftRule ? 0 : nil) { n in
                 // The web writes 0 for an empty weight field.
                 patch(.object([("weight", SetupNumber.json(n ?? 0))]))
             }
@@ -234,6 +248,25 @@ struct RuleRow: View {
                             identifier: "setup.rule.weeklyHours.maxAverage") { n in patch(.object([("maxAverage", SetupNumber.json(n ?? 80))])) }
             RuleNumberField(label: String(localized: .setupRulesWeeklyHoursWindowDays), value: rule?.windowDays,
                             identifier: "setup.rule.weeklyHours.windowDays") { n in patch(.object([("windowDays", SetupNumber.json(n ?? 28))])) }
+        case "maxConsecutiveNights":
+            shiftNumber(.setupRulesNightsMax, value: rule?.max ?? 4, key: "max", whole: true)
+            RuleNumberField(label: String(localized: .setupRulesNightsRest), value: rule == nil ? 46 : rule?.restHoursAfter, optional: true,
+                            hint: String(localized: .setupRulesNightsRestHint), identifier: "setup.rule.\(id).restHoursAfter", positive: true) { n in patch(.object([("restHoursAfter", n.map(SetupNumber.json) ?? .null)])) }
+        case "maxConsecutiveLongShifts":
+            shiftNumber(.setupRulesLongMax, value: rule?.max ?? 4, key: "max", whole: true)
+            shiftNumber(.setupRulesLongThreshold, value: rule?.longShiftHours ?? 10, key: "longShiftHours")
+            SetupHint(Text(.setupRulesLongHint))
+        case "maxConsecutiveDays":
+            shiftNumber(.setupRulesDaysMax, value: rule?.max ?? 7, key: "max", whole: true)
+        case "noQuickReturn":
+            shiftNumber(.setupRulesQuickHours, value: rule?.hours ?? 16, key: "hours")
+        case "rollingHours":
+            shiftNumber(.setupRulesRollingMax, value: rule?.max ?? 72, key: "max")
+            RuleNumberField(label: String(localized: .setupRulesRollingWindow), value: rule?.windowHours ?? 168,
+                            hint: String(localized: .setupRulesRollingHint), identifier: "setup.rule.\(id).windowHours", minimum: 24, multiple: 24) { n in patch(.object([("windowHours", SetupNumber.json(n!))])) }
+        case "dayOffPer7":
+            SetupPicker(label: String(localized: .setupRulesDayOffMode), selection: Binding(get: { rule?.mode ?? "each-7" }, set: { patch(.object([("mode", .string($0))])) }), options: [("each-7", String(localized: .setupRulesDayOffEach)), ("average-28", String(localized: .setupRulesDayOffAverage))], identifier: "setup.rule.dayOffPer7.mode")
+            SetupHint(Text(.setupRulesDayOffHint))
         case "maxCallsPerMonth":
             SetupHint(Text(.setupRulesMaxCallsHint))
             RuleNumberField(label: String(localized: .setupRulesMaxCallsDefault), value: rule?.defaultLimit, optional: true,
@@ -306,6 +339,10 @@ struct RuleRow: View {
         }
     }
 
+    private func shiftNumber(_ label: LocalizedStringResource, value: Double?, key: String, whole: Bool = false) -> some View {
+        RuleNumberField(label: String(localized: label), value: value, identifier: "setup.rule.\(id).\(key)", minimum: whole ? 1 : nil, positive: !whole, whole: whole) { n in patch(.object([(key, SetupNumber.json(n!))])) }
+    }
+
     private func setGradeEntry(rule: String, gradeId: String, value: Double?) {
         let core = model.core
         let deptId = dept.id
@@ -338,6 +375,10 @@ struct RuleNumberField: View {
     var optional = false
     var hint: String?
     var identifier: String
+    var minimum: Double?
+    var positive = false
+    var whole = false
+    var multiple: Double?
     var commit: (Double?) -> Void
 
     var body: some View {
@@ -345,12 +386,305 @@ struct RuleNumberField: View {
             SetupTextField(label: label, value: value.map(SetupNumber.text) ?? "", identifier: identifier, keyboard: .decimalPad) { raw in
                 if raw.isEmpty {
                     if optional { commit(nil) }
-                } else if let n = Double(NumberText.decimal(raw)) {
+                } else if let n = Double(NumberText.number(raw)), n.isFinite,
+                          minimum.map({ n >= $0 }) ?? true,
+                          !positive || n > 0,
+                          !whole || (n.rounded() == n && n <= 9007199254740991),
+                          multiple.map({ n.truncatingRemainder(dividingBy: $0) == 0 }) ?? true {
                     commit(n)
                 }
             }
             if let hint {
                 SetupHint(Text(verbatim: hint))
+            }
+        }
+    }
+}
+
+/// The Rule-packs section of the Rules step (plan 222b): pack cards with
+/// source links, a preview sheet with an explicit Apply, and the provenance
+/// line. Packs never apply themselves; every write is one shared-core
+/// operation, and every string comes from the String Catalog.
+struct RulePacksSection: View {
+    let dept: DepartmentSnapshot
+    let model: SetupModel
+    let state: Data
+    let titles: [String: String]
+    @State private var packs: [RulePackCard] = []
+    @State private var preview: PackPreviewTarget?
+    @State private var appliedLabels: [String: String] = [:]
+
+    var body: some View {
+        SetupCard(identifier: "setup.rules.packs") {
+            SetupHeading(Text(.setupRulesPackHeading))
+            SetupHint(Text(.setupRulesPackDescription))
+            ForEach(packs, id: \.id) { pack in
+                packCard(pack)
+            }
+            provenance
+        }
+        .task {
+            if packs.isEmpty {
+                packs = (try? await model.core.rulePacks()) ?? []
+            }
+        }
+        .task(id: provenanceKey) {
+            await loadAppliedLabels()
+        }
+        .sheet(item: $preview) { target in
+            PackPreviewSheet(target: target, deptId: dept.id, model: model, titles: titles)
+        }
+    }
+
+    static func packName(_ id: String) -> String {
+        switch id {
+        case "eu-wtd": String(localized: .setupRulesPackNameEuWtd)
+        case "eng-tcs": String(localized: .setupRulesPackNameEngTcs)
+        case "acgme-general": String(localized: .setupRulesPackNameAcgmeGeneral)
+        case "acgme-em": String(localized: .setupRulesPackNameAcgmeEm)
+        default: id
+        }
+    }
+
+    static func kindLabel(_ kind: String) -> String {
+        switch kind {
+        case "law": String(localized: .setupRulesPackKindLaw)
+        case "contract": String(localized: .setupRulesPackKindContract)
+        case "recommendation": String(localized: .setupRulesPackKindRecommendation)
+        default: kind
+        }
+    }
+
+    private func packCard(_ pack: RulePackCard) -> some View {
+        VStack(alignment: .leading, spacing: Tokens.Spacing.base) {
+            Text(verbatim: Self.packName(pack.id))
+                .font(.system(Tokens.TextStyle.base, weight: .semibold))
+                .foregroundStyle(Color("Text"))
+                .frame(maxWidth: .infinity, alignment: .leading)
+            SetupHint(Text(verbatim: "\(pack.jurisdiction) — \(pack.scope)"))
+            SetupHint(Text(verbatim:
+                "\(String(localized: .setupRulesPackVersion(String(pack.version), pack.published))) — " +
+                effectiveLine(pack)
+            ))
+            if let base = pack.base {
+                SetupHint(Text(.setupRulesPackBase(Self.packName(base))))
+            }
+            if let url = URL(string: pack.sourceUrl) {
+                Link(String(localized: .setupRulesPackSource(sourceText(pack))), destination: url)
+                    .font(.system(Tokens.TextStyle.sm))
+            }
+            Button {
+                openPreview(pack)
+            } label: {
+                Text(.setupRulesPackPreview)
+            }
+            .buttonStyle(SetupButtonStyle())
+            .accessibilityIdentifier("setup.rules.pack.preview.\(pack.id)")
+        }
+        .padding(Tokens.Spacing.base * 3)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .overlay(RoundedRectangle(cornerRadius: Tokens.Radius.lg).strokeBorder(Color("Line")))
+    }
+
+    private func effectiveLine(_ pack: RulePackCard) -> String {
+        if let to = pack.effectiveTo {
+            String(localized: .setupRulesPackEffectiveRange(pack.effectiveFrom, to))
+        } else {
+            String(localized: .setupRulesPackEffectiveFrom(pack.effectiveFrom))
+        }
+    }
+
+    private func sourceText(_ pack: RulePackCard) -> String {
+        if let locator = pack.sourceLocator, !locator.isEmpty {
+            "\(pack.sourceTitle) (\(locator))"
+        } else {
+            pack.sourceTitle
+        }
+    }
+
+    private func openPreview(_ pack: RulePackCard) {
+        let core = model.core
+        let doc = state
+        let deptId = dept.id
+        Task {
+            guard let rows = try? await core.rulePackDiff(doc, deptId, packId: pack.id) else { return }
+            preview = PackPreviewTarget(pack: pack, rows: rows)
+        }
+    }
+
+    private var provenanceKey: String {
+        guard let pack = dept.rulePack else { return "none" }
+        return "\(pack.id)@\(pack.version)"
+    }
+
+    /// Provision texts for the applied pack's pending list, so it reads as
+    /// words rather than slugs. Falls back to the ids when unreadable.
+    private func loadAppliedLabels() async {
+        guard let pack = dept.rulePack else { return }
+        let rows = (try? await model.core.rulePackDiff(state, dept.id, packId: pack.id)) ?? []
+        appliedLabels = Dictionary(uniqueKeysWithValues: rows.map { ($0.provisionId, $0.label) })
+    }
+
+    @ViewBuilder private var provenance: some View {
+        if let pack = dept.rulePack, let card = packs.first(where: { $0.id == pack.id }) {
+            VStack(alignment: .leading, spacing: Tokens.Spacing.base) {
+                Text(.setupRulesPackDisclaimer(Self.packName(card.id), "v\(pack.version)", card.published))
+                    .font(.system(Tokens.TextStyle.sm))
+                    .foregroundStyle(Color("Text"))
+                    .fixedSize(horizontal: false, vertical: true)
+                if pack.modifiedAt != nil {
+                    SetupHint(Text(.setupRulesPackModified))
+                }
+                if !pack.pending.isEmpty {
+                    SetupHint(Text(.setupRulesPackPending))
+                    ForEach(pack.pending, id: \.self) { id in
+                        Text(verbatim: "\(appliedLabels[id] ?? id) — \(String(localized: .setupRulesPackNotAppliedHint))")
+                            .font(.system(Tokens.TextStyle.sm))
+                            .foregroundStyle(Color("Muted"))
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+            }
+            .accessibilityIdentifier("setup.rules.pack.provenance")
+        }
+    }
+}
+
+/// One pack's loaded preview rows, presented as a sheet.
+struct PackPreviewTarget: Identifiable {
+    let pack: RulePackCard
+    let rows: [PackDiffRow]
+    var id: String { pack.id }
+}
+
+/// The preview sheet: the disclaimer and caution, the changed settings
+/// grouped by rule with kind and citation, the provisions the pack does not
+/// apply, and the explicit Apply.
+struct PackPreviewSheet: View {
+    let target: PackPreviewTarget
+    let deptId: String
+    let model: SetupModel
+    let titles: [String: String]
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: Tokens.Spacing.base * 3) {
+                Text(.setupRulesPackPreviewTitle(RulePacksSection.packName(target.pack.id)))
+                    .font(.system(Tokens.TextStyle.lg, weight: .semibold))
+                    .foregroundStyle(Color("Text"))
+                Text(.setupRulesPackDisclaimer(
+                    RulePacksSection.packName(target.pack.id),
+                    "v\(target.pack.version)",
+                    target.pack.published
+                ))
+                .font(.system(Tokens.TextStyle.sm))
+                .foregroundStyle(Color("Text"))
+                SetupHint(Text(.setupRulesPackCaution))
+                Text(.setupRulesPackChanges)
+                    .font(.system(Tokens.TextStyle.base, weight: .semibold))
+                    .foregroundStyle(Color("Text"))
+                ForEach(grouped, id: \.rule) { group in
+                    VStack(alignment: .leading, spacing: Tokens.Spacing.base * 2) {
+                        Text(verbatim: titles[group.rule] ?? group.rule)
+                            .font(.system(Tokens.TextStyle.base, weight: .semibold))
+                            .foregroundStyle(Color("Text"))
+                        ForEach(group.rows, id: \.provisionId) { row in
+                            settingRow(row)
+                        }
+                    }
+                }
+                if !skipped.isEmpty {
+                    Text(.setupRulesPackNotApplied)
+                        .font(.system(Tokens.TextStyle.base, weight: .semibold))
+                        .foregroundStyle(Color("Text"))
+                    ForEach(skipped, id: \.provisionId) { row in
+                        skippedRow(row)
+                    }
+                }
+                HStack {
+                    Spacer(minLength: Tokens.Spacing.base * 2)
+                    Button(role: .cancel) { dismiss() } label: {
+                        Text(.setupDoctorCancel)
+                    }
+                    .buttonStyle(SetupButtonStyle())
+                    .accessibilityIdentifier("setup.rules.pack.preview.cancel")
+                    Button {
+                        let core = model.core
+                        model.send("pack.\(target.pack.id)") { state in
+                            try await core.applyRulePack(state, deptId, packId: target.pack.id)
+                        }
+                        dismiss()
+                    } label: {
+                        Text(.setupRulesPackApply)
+                    }
+                    .buttonStyle(SetupButtonStyle(kind: .primary))
+                    .accessibilityIdentifier("setup.rules.pack.apply")
+                }
+            }
+            .padding(Tokens.Spacing.base * 4)
+        }
+    }
+
+    private var grouped: [(rule: String, rows: [PackDiffRow])] {
+        var order: [String] = []
+        var groups: [String: [PackDiffRow]] = [:]
+        for row in target.rows where row.rowKind == "setting" {
+            let key = row.rule ?? ""
+            if groups[key] == nil { order.append(key) }
+            groups[key, default: []].append(row)
+        }
+        return order.map { ($0, groups[$0] ?? []) }
+    }
+
+    private var skipped: [PackDiffRow] {
+        target.rows.filter { $0.rowKind != "setting" }
+    }
+
+    private func settingRow(_ row: PackDiffRow) -> some View {
+        VStack(alignment: .leading, spacing: Tokens.Spacing.base) {
+            Text(verbatim: "\(RulePacksSection.kindLabel(row.kind)) · \(row.status == "alreadySet" ? String(localized: .setupRulesPackAlreadySet) : String(localized: .setupRulesPackChanged))")
+                .font(.system(Tokens.TextStyle.sm, weight: .semibold))
+                .foregroundStyle(Color("Muted"))
+            Text(verbatim: row.label)
+                .font(.system(Tokens.TextStyle.sm))
+                .foregroundStyle(Color("Text"))
+                .fixedSize(horizontal: false, vertical: true)
+            Text(verbatim: "\(String(localized: .setupRulesPackCurrent)): \(row.currentText) → \(String(localized: .setupRulesPackPackValue)): \(row.packText)")
+                .font(.system(Tokens.TextStyle.sm))
+                .foregroundStyle(Color("Muted"))
+                .fixedSize(horizontal: false, vertical: true)
+            if let note = row.note, !note.isEmpty {
+                SetupHint(Text(verbatim: note))
+            }
+            citationLink(row)
+        }
+    }
+
+    private func skippedRow(_ row: PackDiffRow) -> some View {
+        VStack(alignment: .leading, spacing: Tokens.Spacing.base) {
+            Text(verbatim: "\(RulePacksSection.kindLabel(row.kind)) · \(String(localized: .setupRulesPackNotAppliedHint))")
+                .font(.system(Tokens.TextStyle.sm, weight: .semibold))
+                .foregroundStyle(Color("Muted"))
+            Text(verbatim: row.label)
+                .font(.system(Tokens.TextStyle.sm))
+                .foregroundStyle(Color("Text"))
+                .fixedSize(horizontal: false, vertical: true)
+            if let reason = row.reason, !reason.isEmpty {
+                SetupHint(Text(verbatim: reason))
+            }
+            citationLink(row)
+        }
+    }
+
+    @ViewBuilder private func citationLink(_ row: PackDiffRow) -> some View {
+        if let url = URL(string: row.citationUrl) {
+            if let locator = row.citationLocator, !locator.isEmpty {
+                Link("\(row.citationTitle) (\(locator))", destination: url)
+                    .font(.system(Tokens.TextStyle.sm))
+            } else {
+                Link(row.citationTitle, destination: url)
+                    .font(.system(Tokens.TextStyle.sm))
             }
         }
     }

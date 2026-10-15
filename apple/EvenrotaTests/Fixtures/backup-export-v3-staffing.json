@@ -1,9 +1,9 @@
 {
   "app": "rota",
-  "schemaVersion": 3,
+  "schemaVersion": 8,
   "exportedAt": "2026-10-02T21:05:00.007Z",
   "state": {
-    "schemaVersion": 3,
+    "schemaVersion": 8,
     "departments": [
       {
         "unitLabel": "Unit",
@@ -313,6 +313,18 @@
             "nightFloatBlock": {
               "strength": "strict",
               "weight": 300
+            },
+            "cycleBlock": {
+              "strength": "strict",
+              "weight": 300
+            },
+            "cycleRest": {
+              "strength": "strict",
+              "weight": 300
+            },
+            "cycleRhythm": {
+              "strength": "soft",
+              "weight": 60
             },
             "nightFloatRest": {
               "strength": "strict",
@@ -647,6 +659,18 @@
             "nightFloatBlock": {
               "strength": "strict",
               "weight": 300
+            },
+            "cycleBlock": {
+              "strength": "strict",
+              "weight": 300
+            },
+            "cycleRest": {
+              "strength": "strict",
+              "weight": 300
+            },
+            "cycleRhythm": {
+              "strength": "soft",
+              "weight": 60
             },
             "nightFloatRest": {
               "strength": "strict",

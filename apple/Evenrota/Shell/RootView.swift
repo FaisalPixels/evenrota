@@ -33,6 +33,8 @@ struct RootView: View {
     }
 
     @Environment(DocumentSession.self) private var session
+    /// Cross-section navigation (Setup's "Finish setup" → Monthly Inputs).
+    @State private var router = SectionRouter()
 
     var body: some View {
         Group {
@@ -48,10 +50,17 @@ struct RootView: View {
         // AccentStrong, not Accent: a selected sidebar row draws its title in the
         // tint on a grey highlight, where Accent fell below 4.5:1.
         .tint(Color("AccentStrong"))
+        .environment(router)
         .onAppear { showInTabs(selection) }
         .onChange(of: horizontalSizeClass) { _, newValue in
             // Keep the same section on screen when the width class changes (iPad multitasking).
             if newValue == .compact { showInTabs(selection) } else { selection = currentCompactSection }
+        }
+        .onChange(of: router.switchTo) { _, target in
+            guard let target else { return }
+            selection = target
+            showInTabs(target)
+            router.switchTo = nil
         }
     }
 

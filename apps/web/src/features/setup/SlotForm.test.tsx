@@ -93,3 +93,42 @@ it('saves independent staffing controls with Arabic counts and preserves them on
   expect(onSave).toHaveBeenCalledTimes(1);
   expect(screen.getByText('Enter a positive whole number. Use Runs on to turn a weekday off.')).toBeTruthy();
 });
+
+it('edits, refuses and clears Slot overrides with inherited placeholders', () => {
+  const { onSave } = renderForm({ id: 'night', name: 'ليل', gradeIds: ['junior'], hours: { weekday: { start: '23:00', hours: 8 } }, callGapMinDays: 2, maxConsecutiveNights: 2 });
+  const gap = screen.getByLabelText('Call Gap for this Slot');
+  fireEvent.change(gap, { target: { value: '' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+  expect(onSave).not.toHaveBeenCalled();
+  fireEvent.change(gap, { target: { value: '٢' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+  expect(onSave.mock.calls[0]![0].callGapMinDays).toBe(2);
+  fireEvent.click(screen.getByLabelText('Override Call Gap'));
+  fireEvent.click(screen.getByLabelText('Override maximum consecutive nights'));
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+  expect(onSave.mock.calls[1]![0]).not.toHaveProperty('callGapMinDays');
+  expect(onSave.mock.calls[1]![0]).not.toHaveProperty('maxConsecutiveNights');
+});
+
+it('requires an enabled code, saves Arabic text and removes the code when disabled', () => {
+  const {onSave} = renderForm();
+  fillAndAddGrade();
+  fireEvent.click(screen.getByLabelText('Use a shift code'));
+  fireEvent.click(screen.getByRole('button', {name:'Save'}));
+  expect(onSave).not.toHaveBeenCalled();
+  fireEvent.change(screen.getByLabelText('Shift code'), {target:{value:' و۲ '}});
+  fireEvent.click(screen.getByRole('button', {name:'Save'}));
+  expect(onSave.mock.calls[0]![0].code).toBe('و۲');
+  fireEvent.click(screen.getByLabelText('Use a shift code'));
+  fireEvent.click(screen.getByRole('button', {name:'Save'}));
+  expect(onSave.mock.calls[1]![0]).not.toHaveProperty('code');
+});
+
+it('edits an anchored cycle, previews its lines and removes it without changing Night Float', () => {
+  const { onSave } = renderForm({ id: 'day', name: 'Day', gradeIds: ['junior'], hours: { weekday: { start: '08:00', hours: 12 } }, cycle: { anchorDate: '2026-03-29', onDays: 7, offDays: 7 } });
+  expect((screen.getByLabelText('Anchor date') as HTMLInputElement).value).toBe('2026-03-29');
+  expect(screen.getByText('2026-03-29 – 2026-04-04')).not.toBeNull();
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Repeating cycle' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+  expect(onSave.mock.calls[0]![0]).not.toHaveProperty('cycle');
+});

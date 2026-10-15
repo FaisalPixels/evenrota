@@ -148,6 +148,8 @@ export function DoctorForm({
   const [activeFrom, setActiveFrom] = useState(initial?.activeFrom ?? '');
   const [activeTo, setActiveTo] = useState(initial?.activeTo ?? '');
   const [trainingLevel, setTrainingLevel] = useState(initial?.trainingLevel ? String(initial.trainingLevel) : '');
+  const [contractedFraction, setContractedFraction] = useState(String(initial?.contractedFraction ?? 1));
+  const [fteError, setFteError] = useState(false);
   const [sessions, setSessions] = useState(sessionsOf(initial));
   const [attachmentDrafts, setAttachmentDrafts] = useState<AttachmentDraft[]>(
     attachments.map((a) => ({ consultantId: a.consultantId, from: a.from, to: a.to })),
@@ -173,6 +175,7 @@ export function DoctorForm({
         activeFrom,
         activeTo,
         trainingLevel,
+        contractedFraction,
         sessions,
         maxCalls,
         maxWeekends,
@@ -184,7 +187,8 @@ export function DoctorForm({
     );
     if (!result.ok) {
       if (result.error === 'nameRequired') setNameError(true);
-      else setGradeError(true);
+      else if (result.error === 'gradeRequired') setGradeError(true);
+      else setFteError(true);
       return;
     }
     onSave(result.doctor, result.attachments);
@@ -197,7 +201,7 @@ export function DoctorForm({
 
   return (
     <form
-      className="flex flex-col gap-4"
+      className="flex w-full max-w-[calc(92vw-3rem-2px)] flex-col gap-4 [&_[role=group]]:flex-wrap"
       onSubmit={(e) => {
         e.preventDefault();
         save();
@@ -249,6 +253,17 @@ export function DoctorForm({
           />
         )}
       </div>
+
+      <Field
+        label={t('setup.doctor.fte')}
+        type="text"
+        inputMode="decimal"
+        value={contractedFraction}
+        placeholder="1.0"
+        onChange={(e) => { setContractedFraction(e.target.value); setFteError(false); }}
+        hint={t('setup.doctor.fte.hint')}
+        error={fteError ? t('setup.doctor.fte.error') : undefined}
+      />
 
       <Field
         label={t('setup.doctor.phone')}

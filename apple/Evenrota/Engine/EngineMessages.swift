@@ -16,10 +16,17 @@ nonisolated enum EngineKind: String, Codable, Sendable, CaseIterable {
     case parseRotaGrid
     case canonicalResult
 
+    // Plan 207 (apple/core/import.ts): the rota-import readers. They take
+    // file bytes plus review input as JSON and return the web functions' own
+    // results, through the same `{ value, idsUsed }` shape as the setup kinds.
+    case readRotaBoxes
+    case readRotaPdf
+    case rotaFilesInit, reviewInit, reviewHelpers, buildPlan, applyRotaImport
+
     // Plan 206 (apple/core/setup.ts): the shared setup operations, one kind
     // each. They take the AppState and a department id and return the new
     // AppState, through SetupCore.
-    case setDepartmentName, setWeekendDays, setTrainingYearStartMonth, setUnitLabel
+    case setDepartmentName, setWeekendDays, setSessionHours, sessionHoursInputProblem, setTrainingYearStartMonth, setUnitLabel
     case addGrade, renameGrade, setGradeResident, removeGrade, reapplyPreset
     case addUnit, renameUnit, removeUnit, upsertDoctor, upsertResident, deleteDoctor
     case applyDoctorImport
@@ -29,6 +36,9 @@ nonisolated enum EngineKind: String, Codable, Sendable, CaseIterable {
     case addTemplateSlots, moveSlot, upsertSlot, removeSlot
     case setAcademicDayEnabled, patchAcademicDay, setAcademicGradeReleased, addAcademicDoctor, removeAcademicDoctor
     case patchRule, setRuleGradeLimit, setTrainingLevelLimit, setClinicPostCallPart, resetRulesToPreset
+    // Plan 222b (apple/core/setup.ts): the shared rule-pack operation and the
+    // pack list/diff payloads. No pack logic lives in Swift.
+    case applyRulePack
     case ensureFirstMonth, setFirstMonth, setOpeningCell, setOpeningTotal, setHolidayWorked
     case skipOpeningBalance, completeSetup
     // The state-level and read-only setup helpers, and table reading.
@@ -36,8 +46,20 @@ nonisolated enum EngineKind: String, Codable, Sendable, CaseIterable {
     case setupView, gradeUsers, presetFor, currentAttachment, dateRange
     case thisMonthRange, thisQuarterRange, inheritedSummary, readable
     case readTableFile, readPastedText, detectColumns, buildRows, importSummary
-    case slotFromForm, gradeSelection, templateSlots, callHoursEnd, createsPostCallDay
-    case rulesCatalog, openingBalanceView
+    case slotFromForm, cyclePreview, gradeSelection, templateSlots, callHoursEnd, createsPostCallDay
+    case rulesCatalog, rulePacks, rulePackDiff, openingBalanceView
+    // Plan 209 (apple/core/inputs.ts): the shared monthly-inputs operations.
+    // Record operations (Leave, Day-off Requests, Preferences, Holidays,
+    // deadlines and the cap), read-only helpers, the aggregate inputsView,
+    // and the two Umm al-Qura kinds.
+    case inputsView, previewLeaveBalances, canApprove, dayOffUnfillable
+    case applyLeaveFrom, emptyLeaveDraft
+    case upsertLeave, removeLeave, setLeaveEntitlement
+    case addDayOffRequest, setRequestStatus, removeDayOffRequest
+    case upsertPreference, removePreference
+    case addHoliday, editHolidayAt, removeHolidayAt, addSaudiHolidays
+    case setDeadline, setRequestCap, shiftMonth, rangeErrors
+    case hijriParts, saudiHolidays
 
     /// The kinds that run the solver; each gets a fresh Web Worker.
     var solves: Bool { self == .generate || self == .whatWouldItTake }

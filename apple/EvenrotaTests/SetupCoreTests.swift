@@ -13,6 +13,29 @@ final class SetupCoreTests: XCTestCase {
         SetupCore(engine: { await SharedEngine.get() }, ids: ids)
     }
 
+    @MainActor func testFiniteRuleNumbersOutsideIntRangeRoundTripWithoutTrapping() throws {
+        // The schema permits finite positive hours/weights beyond Swift Int.
+        // Converting those with Int(value) used to trap before core validation.
+        for value in [0.0, 300, -1, 1.5, 0.0000001, 1e100, Double(Int.max)] {
+            XCTAssertEqual(Double(SetupNumber.text(value)), value)
+            let decoded = try JSONSerialization.jsonObject(with: SetupNumber.json(value).data, options: [.fragmentsAllowed])
+            XCTAssertEqual((decoded as? NSNumber)?.doubleValue, value)
+        }
+        XCTAssertEqual(SetupNumber.text(300), "300")
+        XCTAssertEqual(SetupNumber.json(300), .int(300))
+    }
+
+    @MainActor func testRuleNumberInputPreservesSignsAndInvalidCharacters() {
+        for raw in ["-1", "-١", "-۱"] {
+            XCTAssertEqual(NumberText.number(raw), "-1")
+            XCTAssertEqual(Double(NumberText.number(raw)), -1)
+        }
+        XCTAssertEqual(Double(NumberText.number("٠.۰۰۰۰۰۰۱")), 0.0000001)
+        for raw in ["1x", "١..۲", "--1"] {
+            XCTAssertNil(Double(NumberText.number(raw)), "malformed input is not made valid by stripping characters")
+        }
+    }
+
     /// The smoke test: ExcelJS reads an .xlsx inside the core's worker; papaparse reads CSV and pasted text.
     @MainActor func testExcelCSVAndPastedTextAreReadInsideTheCore() async throws {
         let core = core()
@@ -105,11 +128,13 @@ final class SetupCoreTests: XCTestCase {
         let midnight = try await core.createsPostCallDay(start: "00:00", hours: 24)
         XCTAssertFalse(midnight)
 
-        // Seventeen configurable rules: every RULES entry that is not
+        // Twenty-eight configurable rules after the phase-2 catalogue merge: every RULES entry that is not
         // structural; fairness and maxContinuousHours keep their words in
         // the String Catalog.
         let catalogue = try await core.rulesCatalog()
-        XCTAssertEqual(catalogue.count, 17)
+        XCTAssertEqual(catalogue.count, 28)
+        let added = ["maxConsecutiveNights", "maxConsecutiveLongShifts", "maxConsecutiveDays", "noQuickReturn", "postCallOff", "rollingHours", "dayOffPer7", "maxShiftLength", "cycleBlock", "cycleRest", "cycleRhythm"]
+        XCTAssertTrue(Set(added).isSubset(of: Set(catalogue.map(\.id))), "all eleven merged configurable rules remain in the catalogue")
         XCTAssertTrue(catalogue.allSatisfy { !$0.structural })
         XCTAssertTrue(catalogue.map(\.id).contains("orDay"))
         XCTAssertFalse(catalogue.map(\.id).contains("fairness"))
@@ -216,5 +241,41 @@ final class SetupCoreTests: XCTestCase {
         XCTAssertEqual(view.totals.map(\.total), [12])
         XCTAssertEqual(view.holidaysWorked.map(\.holidayName), ["Test Holiday"])
         XCTAssertEqual(view.holidaysWorked.map(\.year), [2025], "last year relative to the first month")
+    }
+
+    /// Plan 222b: applying a pack through the shared core writes the pack's
+    /// settings with provenance; a later rule edit marks it modified; reset
+    /// clears it. Invented data only.
+    @MainActor func testApplyRulePackWritesSettingsAndProvenance() async throws {
+        let core = core()
+        var state = try await core.createDepartment(DocumentSession.emptyState, name: "Pack department", presetId: "generic")
+        var dept = try XCTUnwrap(DepartmentSnapshot.active(in: state))
+        XCTAssertNil(dept.rulePack, "a new department carries no pack")
+
+        let cards = try await core.rulePacks()
+        XCTAssertEqual(cards.map(\.id), ["eu-wtd", "eng-tcs", "acgme-general", "acgme-em"])
+        XCTAssertTrue(cards.allSatisfy { !$0.sourceTitle.isEmpty && !$0.sourceUrl.isEmpty })
+
+        state = try await core.applyRulePack(state, dept.id, packId: "eng-tcs")
+        dept = try XCTUnwrap(DepartmentSnapshot.active(in: state))
+        let pack = try XCTUnwrap(dept.rulePack)
+        XCTAssertEqual(pack.id, "eng-tcs")
+        XCTAssertEqual(pack.version, 1)
+        XCTAssertFalse(pack.appliedAt.isEmpty)
+        XCTAssertNil(pack.modifiedAt)
+        XCTAssertEqual(pack.pending, ["eng-weekly-48", "eng-exception-long-5", "eng-exception-days-8"])
+        XCTAssertEqual(dept.rules["rollingHours"]?.max ?? -1, 72)
+
+        let rows = try await core.rulePackDiff(state, dept.id, packId: "eng-tcs")
+        XCTAssertTrue(rows.contains { $0.provisionId == "eng-rolling-72" && $0.rowKind == "setting" })
+        XCTAssertTrue(rows.contains { $0.provisionId == "eng-weekly-48" && $0.rowKind == "unconfirmed" })
+
+        state = try await core.patchRule(state, dept.id, id: "minRest", change: .object([("hours", .int(12))]))
+        dept = try XCTUnwrap(DepartmentSnapshot.active(in: state))
+        XCTAssertNotNil(try XCTUnwrap(dept.rulePack).modifiedAt, "a later rules write marks the pack modified")
+
+        state = try await core.resetRulesToPreset(state, dept.id)
+        dept = try XCTUnwrap(DepartmentSnapshot.active(in: state))
+        XCTAssertNil(dept.rulePack, "reset clears the provenance")
     }
 }

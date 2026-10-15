@@ -9,7 +9,8 @@
  * silently overwrite another tab's newer save.
  */
 import { get, update } from 'idb-keyval';
-import { staffingCountProblem, type Department } from '@rota/engine';
+import { contractedFractionProblem, isISODate, rulePack, sessionHoursProblem, staffingCountProblem, type Department, type RulePack } from '@rota/engine';
+import { cycleProblem } from '../../../../packages/engine/src/cycles';
 import { validDated, validHolidays, validLeaves, validPreferences } from '../lib/validDates';
 import { defaultDepartmentRecordFields, presetLeaveEntitlements } from './factory';
 import { SCHEMA_VERSION } from './types';
@@ -182,6 +183,171 @@ function repairPendingKinds(r: DepartmentRecord): DepartmentRecord {
   return changed ? { ...r, months } : r;
 }
 
+/** Schema 3→4 is validation-only: absent fields remain absent and unknown fields survive. */
+function migrate3To4(raw: Record<string, unknown>): Record<string, unknown> {
+  validateShiftFields(raw);
+  return { ...raw, schemaVersion: 4 };
+}
+
+function validateShiftFields(raw: Record<string, unknown>): void {
+  const positive = (value: unknown) => typeof value === 'number' && Number.isFinite(value) && value > 0;
+  const cap = (value: unknown) => positive(value) && Number.isSafeInteger(value);
+  const keys = ['maxConsecutiveNights', 'maxConsecutiveLongShifts', 'maxConsecutiveDays', 'noQuickReturn', 'postCallOff', 'rollingHours', 'dayOffPer7', 'maxShiftLength'] as const;
+  for (const record of raw.departments as unknown[]) {
+    if (!isRecord(record) || !isRecord(record.department)) throw new Error('Not a Rota department record: missing "department".');
+    const dept = record.department;
+    if (('rules' in dept && !isRecord(dept.rules)) || !Array.isArray(dept.slots)) throw new Error('Invalid department rules or Slots.');
+    for (const key of keys) {
+      if (!isRecord(dept.rules) || !(key in dept.rules)) continue;
+      const r = dept.rules[key];
+      let valid = isRecord(r) && typeof r.strength === 'string' && ['hard', 'strict', 'soft', 'off'].includes(r.strength) && typeof r.weight === 'number' && Number.isFinite(r.weight) && r.weight >= 0 && (r.source === undefined || typeof r.source === 'string');
+      if (isRecord(r)) {
+        if (key.startsWith('maxConsecutive')) valid &&= cap(r.max);
+        if (key === 'maxConsecutiveNights' && 'restHoursAfter' in r) valid &&= positive(r.restHoursAfter);
+        if (key === 'maxConsecutiveLongShifts') valid &&= positive(r.longShiftHours);
+        if (key === 'noQuickReturn') valid &&= positive(r.hours);
+        if (key === 'rollingHours') valid &&= positive(r.max) && cap(r.windowHours) && (r.windowHours as number) >= 24 && (r.windowHours as number) % 24 === 0;
+        if (key === 'dayOffPer7') valid &&= r.mode === 'each-7' || r.mode === 'average-28';
+      }
+      if (!valid) throw new Error(`Invalid shift rule: ${key}.`);
+    }
+    for (const slot of dept.slots) {
+      if (!isRecord(slot)) throw new Error('Invalid Slot.');
+      for (const key of ['callGapMinDays', 'maxConsecutiveNights']) if (key in slot && !cap(slot[key])) throw new Error(`Invalid Slot override: ${key}.`);
+    }
+  }
+}
+
+/** Schema 4→5 validates optional duty fields and never repairs or inserts them. */
+function migrate4To5(raw: Record<string, unknown>): Record<string, unknown> {
+  validateDutyFields(raw);
+  return { ...raw, schemaVersion: 5 };
+}
+
+function validateDutyFields(raw: Record<string, unknown>): void {
+  for (const record of raw.departments as unknown[]) {
+    if (!isRecord(record) || !isRecord(record.department)) throw new Error('Missing department.');
+    const dept = record.department;
+    if ('sessionHours' in dept) {
+      if (!isRecord(dept.sessionHours)) throw new Error('Invalid session hours.');
+      for (const key of ['orDay', 'opdAm', 'opdPm', 'academicDay']) {
+        if (!(key in dept.sessionHours)) continue;
+        const problem = sessionHoursProblem(dept.sessionHours[key] as number);
+        if (problem) throw new Error(`Invalid session hours (${key}): ${problem}.`);
+      }
+    }
+    if (!Array.isArray(dept.doctors)) throw new Error('Invalid Doctors.');
+    for (const doctor of dept.doctors) {
+      if (!isRecord(doctor)) throw new Error('Invalid Doctor.');
+      if (!('contractedFraction' in doctor)) continue;
+      const problem = contractedFractionProblem(doctor.contractedFraction as number);
+      if (problem) throw new Error(`Invalid contracted fraction: ${problem}.`);
+    }
+  }
+}
+
+/** Schema 5→6 validates optional cycle fields and never repairs or inserts them. */
+function migrate5To6(raw: Record<string, unknown>): Record<string, unknown> {
+  validateCycleFields(raw);
+  return { ...raw, schemaVersion: 6 };
+}
+
+/** Schema 6→7 validates optional rule-pack provenance and never repairs or inserts it. */
+function migrate6To7(raw: Record<string, unknown>): Record<string, unknown> {
+  validateRulePackFields(raw);
+  return { ...raw, schemaVersion: 7 };
+}
+
+/** Schema 7→8 validates optional Slot codes and remembered code conventions and never repairs or inserts them. */
+function migrate7To8(raw: Record<string, unknown>): Record<string, unknown> {
+  validateCodeFields(raw);
+  return { ...raw, schemaVersion: 8 };
+}
+
+function validateRulePackFields(raw: Record<string, unknown>): void {
+  for (const record of raw.departments as unknown[]) {
+    if (!isRecord(record) || !isRecord(record.department)) throw new Error('Missing department.');
+    if (!('rulePack' in record)) continue;
+    const pack = record.rulePack;
+    const isoDate = (value: unknown) => typeof value === 'string' && isISODate(value);
+    const shape = isRecord(pack)
+      && typeof pack.id === 'string'
+      && Number.isSafeInteger(pack.version) && (pack.version as number) >= 1
+      && isoDate(pack.appliedAt)
+      && (pack.modifiedAt === undefined || isoDate(pack.modifiedAt));
+    if (!shape) throw new Error('Invalid rule pack provenance.');
+    let layers: RulePack[];
+    try {
+      const top = rulePack(pack.id as RulePack['id'], pack.version as number);
+      layers = top.base ? [rulePack(top.base, top.version), top] : [top];
+    } catch {
+      throw new Error('Invalid rule pack provenance.');
+    }
+    const known = new Set(layers.flatMap(layer => layer.provisions.map(provision => provision.id)));
+    if (!Array.isArray(pack.pending) || pack.pending.some(id => typeof id !== 'string' || id === '' || !known.has(id))) {
+      throw new Error('Invalid rule pack provenance.');
+    }
+  }
+}
+
+function validateCycleFields(raw: Record<string, unknown>): void {
+  for (const record of raw.departments as unknown[]) {
+    if (!isRecord(record) || !isRecord(record.department)) throw new Error('Missing department.');
+    const dept = record.department;
+    if (!Array.isArray(dept.doctors)) throw new Error('Invalid Doctors.');
+    const doctorIds = new Set(dept.doctors.filter(isRecord).map(doctor => doctor.id).filter((id): id is string => typeof id === 'string'));
+    if (!Array.isArray(dept.slots)) throw new Error('Invalid Slots.');
+    for (const slot of dept.slots) {
+      if (!isRecord(slot)) throw new Error('Invalid Slot.');
+      if (!('cycle' in slot)) continue;
+      const problem = cycleProblem(slot.cycle, doctorIds);
+      if (problem) throw new Error(`Invalid cycle: ${problem}.`);
+      if (slot.cycle !== undefined && slot.nightFloat !== undefined) throw new Error('Invalid cycle: choose either a repeating cycle or Night Float, never both.');
+    }
+  }
+}
+
+/**
+ * Schema 8's own view of a Slot code: exactly the engine's checkDepartment
+ * rules (trimmed, 1-4 letters or digits in either script), with the same
+ * Arabic-digit-folded duplicate key, stated here because the engine's check
+ * is a display list, not a reusable validator.
+ */
+function validateCodeFields(raw: Record<string, unknown>): void {
+  const foldedKey = (code: string) => code.replace(/[\u0660-\u0669\u06F0-\u06F9]/g, d => String(d.charCodeAt(0) & 0x0f)).toLowerCase();
+  for (const record of raw.departments as unknown[]) {
+    if (!isRecord(record) || !isRecord(record.department)) throw new Error('Missing department.');
+    const dept = record.department;
+    if (!Array.isArray(dept.slots)) throw new Error('Invalid Slots.');
+    const codes = new Set<string>();
+    for (const slot of dept.slots) {
+      if (!isRecord(slot)) throw new Error('Invalid Slot.');
+      if (!('code' in slot)) continue;
+      const code = slot.code;
+      if (typeof code !== 'string' || code !== code.trim() || !/^[\p{L}\p{Nd}]{1,4}$/u.test(code)) throw new Error('Invalid Slot code.');
+      const key = foldedKey(code);
+      if (codes.has(key)) throw new Error('Invalid Slot code: used by another Slot.');
+      codes.add(key);
+    }
+    if (!('codeConventions' in record)) continue;
+    const conventions = record.codeConventions;
+    if (!isRecord(conventions) || !Array.isArray(conventions.tokens)) throw new Error('Invalid code conventions.');
+    for (const entry of conventions.tokens) {
+      if (!isRecord(entry) || typeof entry.token !== 'string' || entry.token === '' || entry.token !== entry.token.trim()) throw new Error('Invalid code conventions.');
+      const meaning = entry.meaning;
+      // Only what a reviewed import confirms is remembered: a Slot by its id,
+      // a Leave type or off. 'unknown' is never remembered, and a new-Slot
+      // draft is resolved to its id before anything is written.
+      const valid = isRecord(meaning) && (
+        (meaning.kind === 'slot' && typeof meaning.slotId === 'string' && meaning.slotId !== '')
+        || (meaning.kind === 'leave' && typeof meaning.type === 'string' && meaning.type !== '')
+        || meaning.kind === 'off'
+      );
+      if (!valid) throw new Error('Invalid code conventions.');
+    }
+  }
+}
+
 /**
  * Validates that `raw` is at least the outline of an AppState document
  * (an object with a `schemaVersion` and a `departments` array), then fills
@@ -194,9 +360,22 @@ export function migrate(raw: unknown): AppState {
   }
   if (!Number.isSafeInteger(raw.schemaVersion) || raw.schemaVersion < 1) throw new Error('Invalid schema version.');
   if (raw.schemaVersion > SCHEMA_VERSION) throw new StateVersionError(raw.schemaVersion);
+  // Existing v1/v2 repairs are unchanged; 215's schema-3 counts still validate below.
+  let versioned = raw;
+  if ((versioned.schemaVersion as number) < 3) versioned = { ...versioned, schemaVersion: 3 };
+  if (versioned.schemaVersion === 3) versioned = migrate3To4(versioned);
+  else validateShiftFields(versioned);
+  if (versioned.schemaVersion === 4) versioned = migrate4To5(versioned);
+  else validateDutyFields(versioned);
+  if (versioned.schemaVersion === 5) versioned = migrate5To6(versioned);
+  else validateCycleFields(versioned);
+  if (versioned.schemaVersion === 6) versioned = migrate6To7(versioned);
+  else validateRulePackFields(versioned);
+  if (versioned.schemaVersion === 7) versioned = migrate7To8(versioned);
+  else validateCodeFields(versioned);
   return {
     schemaVersion: SCHEMA_VERSION,
-    departments: raw.departments.map(migrateDepartmentRecord),
+    departments: (versioned.departments as unknown[]).map(migrateDepartmentRecord),
     activeDepartmentId: typeof raw.activeDepartmentId === 'string' ? raw.activeDepartmentId : null,
     lastBackupAt: typeof raw.lastBackupAt === 'string' ? raw.lastBackupAt : null,
   };

@@ -344,8 +344,8 @@ export function dayOffUnfillable(
 
 // ── Preferences ───────────────────────────────────────────────────────────
 
-/** The three kinds of Preference, as the screens and the record spell them. */
-export type PreferenceKind = 'want-date' | 'avoid-date' | 'avoid-weekday';
+/** The kinds of Preference, as the screens and the record spell them. */
+export type PreferenceKind = 'want-date' | 'avoid-date' | 'avoid-weekday' | 'want-slot' | 'avoid-slot';
 
 /** A Preference form draft as the screens hold it: both value fields, used per kind. */
 export interface PreferenceDraftInput {
@@ -353,6 +353,7 @@ export interface PreferenceDraftInput {
   id: string | null;
   doctorId: string;
   kind: PreferenceKind;
+  slotId?: string;
   date: string;
   weekday: Weekday;
   /** Light 1, Normal 2, Strong 3. */
@@ -361,7 +362,7 @@ export interface PreferenceDraftInput {
 
 export type UpsertPreferenceResult =
   | { ok: true; record: DepartmentRecord }
-  | { ok: false; errors: { date?: 'invalid' } };
+  | { ok: false; errors: { date?: 'invalid'; slot?: 'invalid' } };
 
 /**
  * The Preference form's save: the kind decides the record's shape — a date
@@ -375,11 +376,13 @@ export function upsertPreference(
   deps: InputsOpDeps,
 ): UpsertPreferenceResult {
   const { draft } = input;
-  const invalidDate = draft.kind !== 'avoid-weekday' && !isValidDate(draft.date);
+  const perSlot = draft.kind === 'want-slot' || draft.kind === 'avoid-slot';
+  if (perSlot && !record.department.slots.some(slot => slot.id === draft.slotId)) return {ok:false,errors:{slot:'invalid'}};
+  const invalidDate = !perSlot && draft.kind !== 'avoid-weekday' && !isValidDate(draft.date);
   if (!draft.doctorId || invalidDate) return { ok: false, errors: invalidDate ? { date: 'invalid' } : {} };
   const base = { id: draft.id ?? deps.newId(), doctorId: draft.doctorId, weight: draft.weight };
   const saved: PreferenceRecord =
-    draft.kind === 'want-date'
+    perSlot ? {...base, kind: draft.kind as 'want-slot' | 'avoid-slot', slotId: draft.slotId!} : draft.kind === 'want-date'
       ? { ...base, kind: 'want-date', date: draft.date }
       : draft.kind === 'avoid-date'
         ? { ...base, kind: 'avoid-date', date: draft.date }
@@ -404,6 +407,8 @@ export interface PreferenceRow {
   doctorId: string;
   doctorName: string;
   kind: PreferenceKind;
+  slotId?: string;
+  slotName?: string;
   /** The stored date, for the two date kinds; null for avoid-weekday. */
   date: string | null;
   /** The stored weekday, for avoid-weekday; null for the date kinds. */
@@ -417,18 +422,20 @@ export interface PreferenceRow {
 /** The list rows, in stored order: structured data; the screen formats the date and weekday. */
 export function preferenceRows(record: DepartmentRecord): PreferenceRow[] {
   const dept = record.department;
-  // Slot controls land in 217b; preserve stored requests, expose only existing forms here.
-  return record.preferences.filter((p): p is Extract<PreferenceRecord, { kind: PreferenceKind }> => p.kind === 'want-date' || p.kind === 'avoid-date' || p.kind === 'avoid-weekday').map((p) => {
+  return record.preferences.map((p) => {
     const avoidWeekday = p.kind === 'avoid-weekday';
+    const perSlot = p.kind === 'want-slot' || p.kind === 'avoid-slot';
+    const slot = perSlot ? dept.slots.find(slot => slot.id === p.slotId) : undefined;
     return {
       id: p.id,
       doctorId: p.doctorId,
       doctorName: dept.doctors.find((d) => d.id === p.doctorId)?.name ?? p.doctorId,
       kind: p.kind,
-      date: avoidWeekday ? null : p.date,
+      ...(perSlot ? {slotId:p.slotId, slotName:slot?.name ?? p.slotId} : {}),
+      date: 'date' in p ? p.date : null,
       weekday: avoidWeekday ? p.weekday : null,
       weight: (p.weight ?? 2) as 1 | 2 | 3,
-      invalid: avoidWeekday ? !(Number.isInteger(p.weekday) && p.weekday >= 0 && p.weekday <= 6) : !isValidDate(p.date),
+      invalid: perSlot ? !slot : avoidWeekday ? !(Number.isInteger(p.weekday) && p.weekday >= 0 && p.weekday <= 6) : !isValidDate('date' in p ? p.date : null),
     };
   });
 }
