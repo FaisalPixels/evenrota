@@ -8,7 +8,7 @@ import XCTest
 @testable import Evenrota
 
 final class BackupFileTests: XCTestCase {
-    static let goldens = ["v1", "v2-sample", "unknown-fields", "golden", "v3-staffing", "v4-rules", "v5-duty-hours", "v6-cycles", "v7-packs", "v8-codes", "v9-directory"]
+    static let goldens = ["v1", "v2-sample", "unknown-fields", "golden", "v3-staffing", "v4-rules", "v5-duty-hours", "v6-cycles", "v7-packs", "v8-codes", "v9-directory", "v10-calltypes"]
 
     /// The web's fixed export time for every backup-export-*.json golden.
     private func fixedExportedAt() throws -> String {

@@ -76,7 +76,13 @@ test.describe('call types', () => {
       await expect(field).toHaveValue('3.5');
 
       // Generate still covers both Slots, and the export carries the legend.
+      // The fixed clock is paused first: the generate indicator's timers
+      // never fire under a frozen clock.
+      await page.clock.pauseAt(new Date('2026-04-01T12:00:00Z'));
       await page.getByTestId('generate').click();
+      // The month already carries the restored Calls, so Generate confirms first.
+      await page.getByRole('dialog').getByRole('button', { name: 'Replace the Draft' }).click();
+      await page.clock.resume();
       await expect(page.getByTestId('generating-indicator')).toBeVisible({ timeout: 15_000 });
       await expect(page.getByTestId('generating-indicator')).toHaveCount(0, { timeout: 90_000 });
       await expect(page.getByTestId('status-counts')).toContainText('0 empty Slots', { timeout: 15_000 });
