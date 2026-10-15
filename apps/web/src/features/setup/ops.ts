@@ -482,6 +482,11 @@ export interface SlotFormInput {
   restDaysAfter: string;
   releasedFromDayWork: boolean;
   countsAsCall: boolean;
+  /** Call-type identity (plan 220b): omitted drafts preserve the stored keys; the defaults (in-house, primary, no link) omit them. */
+  presence?: 'inHouse' | 'home';
+  tier?: 'primary' | 'backup' | 'escalation';
+  /** The primary Slot a backup or escalation Slot names; null removes the link. */
+  primarySlotId?: string | null;
   /** Omitted drafts preserve stored overrides; disabled removes them. */
   callGapOverride?: boolean;
   callGapMinDays?: string;
@@ -507,7 +512,7 @@ export interface SlotFormInput {
 
 export type SlotFormResult =
   | { ok: true; slot: Slot }
-  | { ok: false; error: 'nameRequired' | 'nameTaken' | 'gradesRequired' | 'code' }
+  | { ok: false; error: 'nameRequired' | 'nameTaken' | 'gradesRequired' | 'code' | 'link' }
   | { ok: false; error: 'hours'; badHours: Record<'weekday' | 'weekend' | 'holiday', boolean> }
   | { ok: false; error: 'counts'; badCounts: Record<'weekday' | 'weekend' | 'holiday', boolean> }
   | { ok: false; error: 'rules-override'; badOverrides: { callGapMinDays: boolean; maxConsecutiveNights: boolean } }
@@ -589,6 +594,29 @@ export function slotFromForm(input: SlotFormInput, deps: OpDeps): SlotFormResult
   if (input.codeEnabled === true && code === undefined) return {ok:false,error:'code'};
   if (input.gradeIds.length === 0) return { ok: false, error: 'gradesRequired' };
 
+  // Call-type identity (plan 220b): omitted drafts preserve the stored keys;
+  // an empty link draft removes the link. A link must name another,
+  // primary-tier Slot and never sits on a primary-tier Slot itself.
+  const identity: Pick<Slot, 'presence' | 'tier' | 'primarySlotId'> = {};
+  if (input.presence !== undefined) {
+    if (input.presence !== 'inHouse' && input.presence !== 'home') return { ok: false, error: 'link' };
+    if (input.presence === 'home') identity.presence = 'home';
+  } else if (initial?.presence === 'home') identity.presence = 'home';
+  if (input.tier !== undefined) {
+    if (input.tier !== 'primary' && input.tier !== 'backup' && input.tier !== 'escalation') return { ok: false, error: 'link' };
+    if (input.tier !== 'primary') identity.tier = input.tier;
+  } else if (initial?.tier !== undefined && initial.tier !== 'primary') identity.tier = initial.tier;
+  const linkDraft = input.primarySlotId === undefined ? initial?.primarySlotId : input.primarySlotId === null || input.primarySlotId === '' ? undefined : input.primarySlotId;
+  if (linkDraft !== undefined) {
+    if (identity.tier !== undefined) {
+      const primary = input.otherSlots.find((s) => s.id === linkDraft);
+      if (!primary || primary.tier !== undefined && primary.tier !== 'primary') return { ok: false, error: 'link' };
+      identity.primarySlotId = linkDraft;
+    } else {
+      return { ok: false, error: 'link' };
+    }
+  }
+
   // An empty start still falls back to 07:00 below; anything else must be a
   // real HH:MM time (plan 206y step 6).
   const badTimes: Record<'weekday' | 'weekend' | 'holiday', boolean> = {
@@ -656,6 +684,7 @@ export function slotFromForm(input: SlotFormInput, deps: OpDeps): SlotFormResult
   }
   if (input.countsAsCall !== !input.nightFloat) slot.countsAsCall = input.countsAsCall;
   if (code !== undefined) slot.code = code;
+  Object.assign(slot, identity);
   Object.assign(slot, overrides);
   return { ok: true, slot };
 }
