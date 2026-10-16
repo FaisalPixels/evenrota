@@ -348,6 +348,7 @@ struct SlotFormSheet: View {
     let dept: DepartmentSnapshot
     let model: SetupModel
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var fields = SlotFormFields()
     @State private var gradeIdToAdd = ""
     @State private var nameError: String?
@@ -473,7 +474,7 @@ struct SlotFormSheet: View {
     /// shared core's slotFromForm validates and writes it.
     @ViewBuilder private var callTypeSection: some View {
         SetupHeading(Text(.setupSlotCallType))
-        HStack(spacing: Tokens.Spacing.base * 2) {
+        callTypeLayout {
             SetupPicker(label: String(localized: .setupSlotPresence), selection: $fields.presence,
                         options: [("inHouse", String(localized: .setupSlotPresenceInHouse)), ("home", String(localized: .setupSlotPresenceHome))],
                         identifier: "setup.slot.presence")
@@ -489,6 +490,18 @@ struct SlotFormSheet: View {
             SetupHint(Text(.setupSlotPrimaryLinkHint))
         }
         if linkError { SetupError(text: Text(.setupSlotPrimaryLinkError)) }
+    }
+
+    /// Presence and tier stack at accessibility sizes, exactly as
+    /// SlotHoursGroup's start/hours row does (219b round 3, DECISIONS §82):
+    /// side by side, each picker is squeezed to a width its largest Dynamic
+    /// Type value text clips in, and the audit reports the clipped label as
+    /// text with no accessibility frame. AnyLayout keeps the same
+    /// accessibility nodes when the size change stacks them.
+    private var callTypeLayout: AnyLayout {
+        dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: Tokens.Spacing.base * 2))
+            : AnyLayout(HStackLayout(spacing: Tokens.Spacing.base * 2))
     }
 
     /// Choosing primary tier clears the link, exactly as the web form does.
