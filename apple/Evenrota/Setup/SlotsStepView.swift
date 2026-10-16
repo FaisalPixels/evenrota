@@ -348,7 +348,6 @@ struct SlotFormSheet: View {
     let dept: DepartmentSnapshot
     let model: SetupModel
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var fields = SlotFormFields()
     @State private var gradeIdToAdd = ""
     @State private var nameError: String?
@@ -474,16 +473,31 @@ struct SlotFormSheet: View {
 
     /// Presence and call tier (plan 220b): Swift collects the choice; the
     /// shared core's slotFromForm validates and writes it.
+    ///
+    /// Stacked full width like every other SetupPicker in the app,
+    /// at every text size (round 5). These were the app's only
+    /// side-by-side SetupPickers: each renders its visible label
+    /// accessibility-hidden above its Menu and carries the label on
+    /// the Menu itself, and side by side the accessibility audit
+    /// reported text it could not associate with any element
+    /// (element ?, infinite frame) on a screen where the whole
+    /// card sat in content. Side by side also squeezed each
+    /// picker to a width its value clips in at accessibility sizes
+    /// - the round-2 stacking. One full-width picker above the
+    /// other keeps each hidden label directly above its own Menu,
+    /// exactly as in every picker screen that audits clean, and
+    /// keeps the same accessibility nodes at every size. (The web
+    /// form wraps its two selects in a flex row on a wide page
+    /// with native label association; the Apple form is a
+    /// single-column card stack, where full width is the pattern.)
     @ViewBuilder private var callTypeSection: some View {
         SetupHeading(Text(.setupSlotCallType))
-        callTypeLayout {
-            SetupPicker(label: String(localized: .setupSlotPresence), selection: $fields.presence,
-                        options: [("inHouse", String(localized: .setupSlotPresenceInHouse)), ("home", String(localized: .setupSlotPresenceHome))],
-                        identifier: "setup.slot.presence")
-            SetupPicker(label: String(localized: .setupSlotTier), selection: tierBinding,
-                        options: [("primary", String(localized: .setupSlotTierPrimary)), ("backup", String(localized: .setupSlotTierBackup)), ("escalation", String(localized: .setupSlotTierEscalation))],
-                        identifier: "setup.slot.tier")
-        }
+        SetupPicker(label: String(localized: .setupSlotPresence), selection: $fields.presence,
+                    options: [("inHouse", String(localized: .setupSlotPresenceInHouse)), ("home", String(localized: .setupSlotPresenceHome))],
+                    identifier: "setup.slot.presence")
+        SetupPicker(label: String(localized: .setupSlotTier), selection: tierBinding,
+                    options: [("primary", String(localized: .setupSlotTierPrimary)), ("backup", String(localized: .setupSlotTierBackup)), ("escalation", String(localized: .setupSlotTierEscalation))],
+                    identifier: "setup.slot.tier")
         if fields.tier != "primary" {
             SetupPicker(label: String(localized: .setupSlotPrimaryLink), selection: $fields.primarySlotId,
                         options: [("", String(localized: .setupSlotPrimaryLinkNone))]
@@ -492,18 +506,6 @@ struct SlotFormSheet: View {
             SetupHint(Text(.setupSlotPrimaryLinkHint))
         }
         if linkError { SetupError(text: Text(.setupSlotPrimaryLinkError)) }
-    }
-
-    /// Presence and tier stack at accessibility sizes, exactly as
-    /// SlotHoursGroup's start/hours row does (219b round 3, DECISIONS §82):
-    /// side by side, each picker is squeezed to a width its largest Dynamic
-    /// Type value text clips in, and the audit reports the clipped label as
-    /// text with no accessibility frame. AnyLayout keeps the same
-    /// accessibility nodes when the size change stacks them.
-    private var callTypeLayout: AnyLayout {
-        dynamicTypeSize.isAccessibilitySize
-            ? AnyLayout(VStackLayout(alignment: .leading, spacing: Tokens.Spacing.base * 2))
-            : AnyLayout(HStackLayout(spacing: Tokens.Spacing.base * 2))
     }
 
     /// Choosing primary tier clears the link, exactly as the web form does.
