@@ -137,7 +137,10 @@ phase-2 never had, and one that only hurts at AX5.
 - `ShellUITests.visitEverySection` generalised its one `screen.<id>` lookup from
   `app.staticTexts[...]` to `app.descendants(matching: .any)[...]`, applied to every
   section alike (monthlyInputs marks a container; the placeholders still a static
-  text). The RTL test's `screen.home` check keeps querying the title text it measures.
+  text). `LandscapeUITests` runs the same `ShellUITests.sections` walk on iPad (it is
+  in the canonical `test-classes.txt`), so its identical lookup was generalised the
+  same way. The single-section lookups (`screen.home`, `screen.settings`,
+  `screen.setup`) keep querying the static texts those screens really render.
   Every audit is exactly as strict as before; nothing was relaxed or excused.
 
 ## Was a test-side scroll still needed? No — measured
