@@ -21,7 +21,10 @@ jobs:
     name: Web & engine gates
     runs-on: ubuntu-latest
     steps:
+      # Full history: pdf-layout.test.ts reads the pre-215b parser from a fixed BASE commit with git show.
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       # No .nvmrc and no package.json "engines" field, so pin to Node 22.
       - uses: actions/setup-node@v4
