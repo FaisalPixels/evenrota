@@ -38,13 +38,21 @@ The phase 1 prompt (`plans/EXECUTOR-PROMPT.md`) stays as history. Where the two 
 
 ## For your plan
 
+0. **Bootstrap the worktree first (R0, issue 11).** Run `scripts/bootstrap-worktree.sh` (installs dependencies if `node_modules` is missing, builds the deterministic core, runs `check:schema`). A fresh worktree does not typecheck before this; do not debug "missing export" errors until it has passed.
+
 Follow the loop of the phase 1 prompt (steps 1–8). In particular:
 
 1. **Drift check first.** If the code contradicts the plan's stated current state, STOP to the planner.
 2. **Commit after each step**, with an imperative summary line.
 3. **Stay in scope.** Never fake a fallback, ignore a failure or narrow an acceptance check.
 4. **New tests must fail before the fix.** Keep the evidence.
-5. **Step 8:** a self-review of the whole `git diff $BASE...HEAD` against every gate below, before you report.
+5. **Step 8:** a self-review of the whole `git diff $BASE...HEAD` against every gate below, before you report. Include `git log <head> -- <claimed files>` for every file your report claims to have touched (P3): an uncommitted claim is a false report, however it got there.
+
+Standing run rules (R0/P1, P2, P4):
+
+- **SE first, always (P1).** Simulator order is SE targeted, SE full, then Pro Max full. The small phone finds what the large one cannot.
+- **Preflight before any queue (P2).** Run `apple/scripts/test.sh --preflight` (assets, core, six goldens, `check:schema`, scan-host; no simulator) and paste its output into your report before starting any simulator queue. A queue started without recorded preflight output does not count.
+- **Targeted reruns for fixes (P4).** One full run per merge. A test-only fix re-runs that test on both phones; a layout fix re-runs its class on the SE, then the class on Pro Max; only a change to shared behaviour earns a new full leg. Record which rule justified each rerun.
 
 ## Gates
 

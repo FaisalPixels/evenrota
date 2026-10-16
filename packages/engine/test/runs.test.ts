@@ -6,6 +6,8 @@ import { generate } from '../src/generate';
 import { applyRulePackSettings, rulePack } from '../src/packs';
 import { buildModel } from '../src/model';
 import { createHighsSolver } from '../src/solver';
+import { addDays, datesBetween } from '../src/dates';
+import { dutyWindows } from '../src/runs';
 import type { Call, Department, RuleSettings } from '../src/types';
 import { department, juniors, slot } from './helpers';
 
@@ -78,6 +80,38 @@ describe('216a runs and windows', () => {
     const d=dept();const calls=Array.from({length:28},(_,i)=>i+1).filter(n=>![8,14,21,28].includes(n)).map(n=>c(n,'day'));
     d.rules.dayOffPer7={strength:'strict',weight:300,mode:'each-7'};expect(breaks(d,calls,'dayOffPer7').length).toBeGreaterThan(0);
     d.rules.dayOffPer7.mode='average-28';expect(breaks(d,calls,'dayOffPer7')).toEqual([]);
+  });
+  it('each-7 implies average-28 by four disjoint sliding seven-date windows', () => {
+    const d = dept();
+    d.rules.dayOffPer7 = { strength: 'strict', weight: 300, mode: 'each-7' };
+    const ctx = new MonthContext({ department: d, month });
+    const each7 = dutyWindows(ctx).filter(w => w.ruleId === 'dayOffPer7');
+    d.rules.dayOffPer7.mode = 'average-28';
+    // Complete 28-date intervals in this month let all four constituent
+    // seven-date constraints be inspected together, at every sliding offset.
+    const averaged = dutyWindows(ctx).filter(w => w.ruleId === 'dayOffPer7' && w.start >= ctx.firstDate);
+    expect(averaged).toHaveLength(4);
+    for (const window of averaged) {
+      const parts = Array.from({ length: 4 }, (_, i) => {
+        const start = addDays(window.start, i * 7);
+        const end = addDays(start, 6);
+        const part = each7.find(w => w.start === start && w.end === end);
+        expect(part).toBeDefined();
+        expect(part!.kind).toBe('occupied');
+        expect(part!.cap).toBe(6);
+        expect(datesBetween(part!.start, part!.end)).toHaveLength(7);
+        return part!;
+      });
+      const covered = parts.flatMap(w => datesBetween(w.start, w.end));
+      expect(covered).toEqual(datesBetween(window.start, window.end));
+      expect(new Set(covered).size).toBe(28);
+      expect(window.kind).toBe('occupied');
+      expect(window.cap).toBe(24);
+      // For ANY Call-or-recovery occupied-date union, add the four bounds:
+      // sum over these 28 distinct dates <= 4 * 6 = 24. Thus at least four
+      // dates are free. No assignment enumeration or reverse example is needed.
+      expect(parts.reduce((sum, w) => sum + w.cap, 0)).toBe(window.cap);
+    }
   });
   it('rolling hours sums absolute hours in sliding whole-day windows', () => {
     const d=dept();d.rules.rollingHours={strength:'strict',weight:300,max:72,windowHours:168};
