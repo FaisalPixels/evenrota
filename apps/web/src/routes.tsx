@@ -6,6 +6,7 @@ import { InputsPage } from './pages/InputsPage';
 import { RotaPage } from './pages/RotaPage';
 import { FairnessPage } from './pages/FairnessPage';
 import { ComparePage } from './pages/ComparePage';
+import { ExtensionsPage } from './pages/ExtensionsPage';
 import { SettingsPage } from './pages/SettingsPage';
 import { DiagnosticsPage } from './pages/DiagnosticsPage';
 import { ErrorPage, NotFoundPage } from './pages/ErrorPage';
@@ -32,6 +33,7 @@ export const routes: RouteObject[] = [
           { path: 'rota/:month', element: <RotaPage /> },
           { path: 'fairness/:month', element: <FairnessPage /> },
           { path: 'compare/:month', element: <ComparePage /> },
+          { path: 'extensions', element: <ExtensionsPage /> },
           { path: 'settings', element: <SettingsPage /> },
           { path: 'settings/diagnostics', element: <DiagnosticsPage /> },
           { path: '*', element: <NotFoundPage /> },

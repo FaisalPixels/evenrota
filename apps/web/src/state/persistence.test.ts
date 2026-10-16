@@ -9,7 +9,7 @@ import type { AppState, DepartmentRecord } from './types';
 
 function stateWith(...names: string[]): AppState {
   const departments = names.map((n) => newDepartmentRecord(n, 'saudi-scfhs'));
-  return { schemaVersion: SCHEMA_VERSION, departments, activeDepartmentId: departments[0]?.department.id ?? null, lastBackupAt: null };
+  return { schemaVersion: SCHEMA_VERSION, departments, hospitals: [], activeDepartmentId: departments[0]?.department.id ?? null, lastBackupAt: null };
 }
 
 /** A v1-shaped department record: today's data plus whatever export layout an old document carried. */
@@ -239,7 +239,7 @@ describe('migrate', () => {
 
 describe('218b schema 5 duty fields', () => {
   it('coordinates schema 5 and validates 4→5 without inserting fields', () => {
-    expect(SCHEMA_VERSION).toBe(8);
+    expect(SCHEMA_VERSION).toBe(9);
     const state = stateWith('Duty');
     const original = JSON.stringify(state.departments.map(r => r.department));
     for (const version of [1,2,3,4,5]) {

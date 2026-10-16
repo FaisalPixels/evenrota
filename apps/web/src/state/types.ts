@@ -5,13 +5,22 @@
  */
 import type { Call, Department, HolidayWorked, ISODate, Leave, MonthKey, OpeningTotals, Preference, RulePack, StageReport, Weekday } from '@rota/engine';
 import type { RememberedCodeMeaning } from '../import/rota/codes';
+import type { HospitalRecord } from '../features/directory/types';
 
-export const SCHEMA_VERSION = 8;
+export type { HospitalRecord };
+
+export const SCHEMA_VERSION = 9;
 
 /** Everything the app stores. One document, saved as a whole. */
 export interface AppState {
   schemaVersion: number;
   departments: DepartmentRecord[];
+  /**
+   * The hospital phone directories (plan 230, schema 9): one top-level
+   * list per user-created hospital, never department data. Absent on
+   * documents saved before schema 9, which load as an empty list.
+   */
+  hospitals: HospitalRecord[];
   activeDepartmentId: string | null;
   /** ISO timestamp of the last backup file written, or null. */
   lastBackupAt: string | null;
@@ -127,6 +136,13 @@ export interface DepartmentRecord {
    * means no codes import has confirmed a mapping yet.
    */
   codeConventions?: { tokens: { token: string; meaning: RememberedCodeMeaning }[] };
+  /**
+   * The hospital whose directory this department uses (plan 230): an
+   * optional link the user sets, never injected. Absent means the
+   * department simply has no directory. A hospital's deletion clears the
+   * link but never deletes the department.
+   */
+  hospitalId?: string;
 }
 
 /** The record of an explicitly applied rule pack (plan 222, Contract item 4). */

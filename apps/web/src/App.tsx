@@ -1,5 +1,5 @@
 import { Link, NavLink, Outlet, useLocation } from 'react-router';
-import { CalendarDays, ClipboardList, GitCompareArrows, House, Scale, Settings, SlidersHorizontal } from 'lucide-react';
+import { CalendarDays, ClipboardList, GitCompareArrows, House, Phone, Scale, Settings, SlidersHorizontal } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { t } from './i18n';
 import { currentMonth } from './lib/month';
@@ -34,6 +34,7 @@ export function App() {
     { to: `/rota/${month}`, label: t('nav.rota'), end: false, icon: <CalendarDays /> },
     { to: `/fairness/${month}`, label: t('nav.fairness'), end: false, icon: <Scale /> },
     { to: `/compare/${month}`, label: t('nav.compare'), end: false, icon: <GitCompareArrows /> },
+    { to: '/extensions', label: t('nav.extensions'), end: false, icon: <Phone /> },
     { to: '/settings', label: t('nav.settings'), end: false, icon: <Settings /> },
   ];
 

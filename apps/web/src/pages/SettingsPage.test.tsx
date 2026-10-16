@@ -27,11 +27,11 @@ describe('Settings "Download backup" (review finding 10)', () => {
   afterEach(() => {
     vi.restoreAllMocks();
     clicks = 0;
-    useAppStore.setState({ status: 'ready', state: { schemaVersion: SCHEMA_VERSION, departments: [], activeDepartmentId: null, lastBackupAt: null } });
+    useAppStore.setState({ status: 'ready', state: { schemaVersion: SCHEMA_VERSION, departments: [], hospitals: [], activeDepartmentId: null, lastBackupAt: null } });
   });
 
   it('shows an error when no backup was produced (the store refused)', () => {
-    useAppStore.setState({ status: 'loading', state: { schemaVersion: SCHEMA_VERSION, departments: [], activeDepartmentId: null, lastBackupAt: null } });
+    useAppStore.setState({ status: 'loading', state: { schemaVersion: SCHEMA_VERSION, departments: [], hospitals: [], activeDepartmentId: null, lastBackupAt: null } });
     renderSettings();
     fireEvent.click(screen.getByRole('button', { name: 'Download backup' }));
     expect(clicks).toBe(0);
@@ -39,7 +39,7 @@ describe('Settings "Download backup" (review finding 10)', () => {
   });
 
   it('shows an error when the browser cannot create the file', () => {
-    useAppStore.setState({ status: 'ready', state: { schemaVersion: SCHEMA_VERSION, departments: [], activeDepartmentId: null, lastBackupAt: null } });
+    useAppStore.setState({ status: 'ready', state: { schemaVersion: SCHEMA_VERSION, departments: [], hospitals: [], activeDepartmentId: null, lastBackupAt: null } });
     vi.spyOn(URL, 'createObjectURL').mockImplementation(() => {
       throw new Error('The browser refused to create the file.');
     });
@@ -49,7 +49,7 @@ describe('Settings "Download backup" (review finding 10)', () => {
   });
 
   it('shows no error when the backup downloads', () => {
-    useAppStore.setState({ status: 'ready', state: { schemaVersion: SCHEMA_VERSION, departments: [], activeDepartmentId: null, lastBackupAt: null } });
+    useAppStore.setState({ status: 'ready', state: { schemaVersion: SCHEMA_VERSION, departments: [], hospitals: [], activeDepartmentId: null, lastBackupAt: null } });
     renderSettings();
     fireEvent.click(screen.getByRole('button', { name: 'Download backup' }));
     expect(clicks).toBe(1);

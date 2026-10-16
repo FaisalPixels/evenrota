@@ -48,7 +48,7 @@ function engine(): EngineClient {
 
 /** One department with an unpublished April Draft, in a ready store. */
 function seed(): string {
-  useAppStore.setState({ status: 'ready', state: { schemaVersion: SCHEMA_VERSION, departments: [], activeDepartmentId: null, lastBackupAt: null } });
+  useAppStore.setState({ status: 'ready', state: { schemaVersion: SCHEMA_VERSION, departments: [], hospitals: [], activeDepartmentId: null, lastBackupAt: null } });
   const id = useAppStore.getState().createDepartment('Publish Dialog Test Department', 'saudi-scfhs');
   useAppStore.getState().updateRecord(id, (r) => ({ ...r, months: { ...r.months, [MONTH]: { month: MONTH, draft: DRAFT, pinned: [], revisions: [] } } }));
   return id;

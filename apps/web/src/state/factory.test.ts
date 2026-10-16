@@ -31,7 +31,7 @@ describe('newDepartmentRecord', () => {
 describe('emptyMonth and emptyState', () => {
   it('build blank documents', () => {
     expect(emptyMonth('2026-05')).toEqual({ month: '2026-05', draft: [], pinned: [], revisions: [] });
-    expect(emptyState()).toEqual({ schemaVersion: SCHEMA_VERSION, departments: [], activeDepartmentId: null, lastBackupAt: null });
+    expect(emptyState()).toEqual({ schemaVersion: SCHEMA_VERSION, departments: [], hospitals: [], activeDepartmentId: null, lastBackupAt: null });
   });
 });
 

@@ -308,3 +308,10 @@ The planner (Opus) reviewed this draft against phase-2 `9ea8548`.
 6. **X3b remains an owner decision** (server, accounts, moderation; roadmap X3b row). Nothing in this plan may be read as a step towards it.
 
 **Design-law re-check:** this plan adds a functional, data-dense directory screen using the app's existing primitives, tokens and type hierarchy. It defines no landing page, font/palette swap, new mark, icon-tile grid, glow/gradient/glass, decorative pills, reveal-hidden content or marketing skeleton; every empty state carries real actions; contrast, RTL digit isolation, wrapped bilingual rows, axe and reduced-motion are gates, not aspirations. The builder still performs the full point-by-point rendered review and reports it; this planning session claims no browser/UI test as passed.
+
+## Owner answers (2026-10-14)
+
+- **Hospital entity:** "no need, leave it for the end user." Planner decision 1 stands without further owner review. Hospitals are created, named and attached to departments by the end user, and are always optional. No built-in hospital list, no required hospital, and no app-side choice on the user's behalf.
+- **Arabic import synonyms:** "skip it." The native-speaker review of the synonym list is no longer a gate for 230b. The builder ships the planner-settled list from decision 3 as it is, and users can still map any header by hand in the import review.
+- **X3b: declined (owner, 2026-10-14).** The directory stays inside the app on each user's device. Users keep whatever extensions they want and can share a directory as a file if they choose. No server, accounts, moderation or cross-hospital sync is planned.
+- **Schema order:** 230a phase 2 takes the next free number after 218b, 219b, 222b and 217b, one at a time.

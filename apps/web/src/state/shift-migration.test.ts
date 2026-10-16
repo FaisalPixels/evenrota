@@ -10,13 +10,13 @@ function state(version = SCHEMA_VERSION) {
   const r = newDepartmentRecord('Shift department', 'emergency-3x8h');
   r.department.rules.maxConsecutiveNights.strength = 'strict';
   r.department.slots[2]!.maxConsecutiveNights = 2;
-  return { schemaVersion: version, departments: [r], activeDepartmentId: r.department.id, lastBackupAt: null };
+  return { schemaVersion: version, departments: [r], hospitals: [], activeDepartmentId: r.department.id, lastBackupAt: null };
 }
 
 describe('216b schema 4', () => {
   it('coordinates web/Apple and incrementally validates 3→4 without inserting defaults', () => {
-    expect(SCHEMA_VERSION).toBe(8);
-    expect(readFileSync('../../apple/Evenrota/Store/DocumentStore.swift', 'utf8')).toContain('static let schemaVersion = 8');
+    expect(SCHEMA_VERSION).toBe(9);
+    expect(readFileSync('../../apple/Evenrota/Store/DocumentStore.swift', 'utf8')).toContain('static let schemaVersion = 9');
     const s = state();
     expect(parseBackup(serialiseBackup(s))).toEqual(s);
     for (const version of [1, 2, 3, 4]) expect(migrate({ ...s, schemaVersion: version })).toEqual(s);
@@ -111,9 +111,9 @@ describe('216b schema 4', () => {
       await del('rota:state');
     }
   });
-  it('rejects future schema 9 in either envelope or state', () => {
-    for (const [outer, inner] of [[9, 8], [8, 9], [9, 9]]) expect(() => parseBackup(JSON.stringify({ app: 'rota', schemaVersion: outer, state: state(inner) }))).toThrow(/version/);
-    expect(() => migrate(state(9))).toThrow(/version/);
+  it('rejects future schema 10 in either envelope or state', () => {
+    for (const [outer, inner] of [[10, 9], [9, 10], [10, 10]]) expect(() => parseBackup(JSON.stringify({ app: 'rota', schemaVersion: outer, state: state(inner) }))).toThrow(/version/);
+    expect(() => migrate(state(10))).toThrow(/version/);
   });
 });
 
