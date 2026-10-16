@@ -22,7 +22,9 @@ def device(udid="phone", reality="physical", state="connected", kind="iPhone"):
 
 def passing():
     return {"passed": True, "failures": [], "destination": "physical-device", "rows": [
-        {"seed": seed, "status": "optimal", "memory": {"peakBytes": 100},
+        {"seed": seed, "status": "optimal", "hostAppFootprint": {"peakBytes": 100},
+         "solverMemory": {"maxSeenBytes": 65536, "stages": [
+             {"stage": name, "beforeBytes": 65536, "afterBytes": 65536, "peakBytes": 65536} for name in iphone.STAGES]},
          "stages": [{"stage": name, "status": "optimal", "wallMs": 100} for name in iphone.STAGES]}
         for seed in iphone.SEEDS]}
 
@@ -108,8 +110,11 @@ class RealIphoneHostTests(unittest.TestCase):
                          lambda x: x["rows"][0]["stages"].pop(),
                          lambda x: x["rows"].pop(),
                          lambda x: x.update(destination="simulator"),
-                         lambda x: x["rows"][0].update(memory={"peakBytes": None}),
+                         lambda x: x["rows"][0].update(hostAppFootprint={"peakBytes": None}),
                          lambda x: x.update(passed=False),
+                         lambda x: x["rows"][0].pop("solverMemory"),
+                         lambda x: x["rows"][0]["solverMemory"]["stages"][2].update(afterBytes=0),
+                         lambda x: x["rows"][0]["solverMemory"].update(maxSeenBytes=1),
                          lambda x: x["rows"][0]["stages"][0].update(wallMs=float("nan"))):
             result = copy.deepcopy(passing())
             mutation(result)

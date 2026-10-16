@@ -70,4 +70,4 @@ if [ "$status" -ne 0 ]; then
   exit 1
 fi
 echo "PASS: seeds 1–10, every stage optimal. Send $run to the planner."
-echo "Memory is HOST-ONLY; see real-iphone.json memoryLimitation before closing the owner gate."
+echo "Memory: wasm linear memory (solver heap) plus host app footprint. See memoryLimitation for total-process limits."

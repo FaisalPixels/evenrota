@@ -59,8 +59,22 @@ def validate_measurement(result):
                 errors.append(f"seed {seed}, stage {stage.get('stage')}: wall time missing/invalid")
         if row.get("status") != "optimal":
             errors.append(f"seed {seed}: generate is {row.get('status')}")
-        if not isinstance(row.get("memory", {}).get("peakBytes"), (float, int)) or row["memory"]["peakBytes"] <= 0:
+        if not isinstance(row.get("hostAppFootprint", {}).get("peakBytes"), (float, int)) or row["hostAppFootprint"]["peakBytes"] <= 0:
             errors.append(f"seed {seed}: peak memory missing")
+        solver = row.get("solverMemory", {})
+        samples = solver.get("stages", [])
+        if [s.get("stage") for s in samples] != STAGES:
+            errors.append(f"seed {seed}: wasm linear memory stage samples missing")
+        peaks = []
+        for sample in samples:
+            before, after, peak = (sample.get(k) for k in ("beforeBytes", "afterBytes", "peakBytes"))
+            valid = all(isinstance(n, (int, float)) and math.isfinite(n) and n > 0 for n in (before, after, peak))
+            if not valid or after < before or peak != max(before, after):
+                errors.append(f"seed {seed}, stage {sample.get('stage')}: wasm linear memory invalid")
+            else:
+                peaks.append(peak)
+        if not peaks or solver.get("maxSeenBytes") != max(peaks):
+            errors.append(f"seed {seed}: wasm linear memory maximum missing/invalid")
     if result.get("passed") is not True or result.get("failures"):
         errors.append("measurement test reported failure")
     return errors

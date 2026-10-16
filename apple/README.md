@@ -48,9 +48,10 @@ For the first-time setup and the plan-210 timing/memory owner gate, follow
 `apple/scripts/test.sh --real-device` (or `--device-id <UDID>`).
 It runs only the opt-in measurement, with seeds 1–10 and strict all-stage
 optimal assertions. JSON/text attachments are exported under
-`apple/.build-out/real-iphone/<timestamp>-<suffix>/`. Its memory measurement
-is the host process peak, excluding WebKit's solver process; read the guide
-before treating it as total engine memory.
+`apple/.build-out/real-iphone/<timestamp>-<suffix>/`. Memory includes stage-boundary WASM linear-memory capacity (the solver heap
+inside WebContent), optional JS heap samples, and the host app footprint
+separately. These are not total WebContent physical memory; the guide includes
+an optional Instruments capture for that.
 
 1. Create `apple/Config/Signing.local.xcconfig` (git-ignored) with your personal team: `DEVELOPMENT_TEAM = ABCDE12345`. `Signing.xcconfig` includes it.
 2. Run `npm run apple:core` once, then open `apple/Evenrota.xcodeproj`, choose your iPhone or iPad, and Run.

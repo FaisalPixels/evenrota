@@ -7,8 +7,9 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { createHighsSolver, generate } from '../src/index';
+import { createHighsSolver } from '../src/index';
 import { warmSolver } from '../../../apps/web/src/engine/warmSolver';
+import { generateWithSolverMemory } from '../../../apple/core/solverMemory';
 import { canonicalResult } from '../../../apple/core/canonical';
 import { iphoneSeeds, iphoneStages, realIphoneInput } from './real-iphone-fixture';
 
@@ -25,10 +26,11 @@ const seedArg = process.argv.indexOf('--seed');
 if (seedArg >= 0) {
   const seed = Number(process.argv[seedArg + 1]);
   if (!iphoneSeeds.includes(seed)) throw new Error('seed must be 1–10');
-  const solver = warmSolver(() => createHighsSolver());
+  const highs = createHighsSolver();
+  const solver = warmSolver(() => highs);
   await solver.warm();
   const started = performance.now();
-  const result = await generate(realIphoneInput(seed), solver);
+  const result = await generateWithSolverMemory(realIphoneInput(seed), solver, () => highs.wasmMemoryBytes());
   const wallMs = performance.now() - started;
   console.log(JSON.stringify({
     seed, wallMs, status: result.status,
@@ -37,6 +39,7 @@ if (seedArg >= 0) {
       return { stage, status: report?.status === 'optimal' ? 'optimal' : report?.status === 'time-limit' ? 'time-limit' : 'failed',
         engineStatus: report?.status ?? 'missing', wallMs: report ? report.seconds * 1000 : null };
     }),
+    solverMemory: result.solverMemory,
     strictCost: result.strictCost, softCost: result.softCost, calls: result.calls.length,
     callsSha256: createHash('sha256').update(canonicalResult(result)).digest('hex'),
     peakRssBytes: process.resourceUsage().maxRSS * 1024,
@@ -48,7 +51,7 @@ if (seedArg >= 0) {
   const output = resolve(process.argv[outputArg + 1]!);
   const rows: Record<string, unknown>[] = [];
   const revision = spawnSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8' }).stdout.trim();
-  const payload = () => ({ schemaVersion: 1, measuredAt: new Date().toISOString(), revision,
+  const payload = () => ({ schemaVersion: 2, measuredAt: new Date().toISOString(), revision,
     runtime: process.version, platform: process.platform, arch: process.arch,
     fixtureSha256, month: '2026-07', seeds: iphoneSeeds, stageTimeLimitSeconds: 20,
     stageTiming: 'solver wall clock from StageReport.seconds, excludes LP serialization and worker transport', rows });
@@ -62,6 +65,7 @@ if (seedArg >= 0) {
     writeFileSync(output, JSON.stringify(payload(), null, 2) + '\n');
     console.log(`seed ${seed}: ${row.status}, ${Number(row.wallMs).toFixed(0)} ms, RSS ${(Number(row.peakRssBytes) / 1048576).toFixed(1)} MiB`);
     const failed = (row.stages as { stage: string; status: string }[]).filter((s) => s.status !== 'optimal');
+    if (!((row.solverMemory as { maxSeenBytes: number | null }).maxSeenBytes! > 0)) throw new Error(`STOP: seed ${seed}: wasm linear memory unavailable`);
     if (failed.length || row.status !== 'optimal') throw new Error(`STOP: seed ${seed}: ${failed.map((s) => `${s.stage} ${s.status}`).join(', ') || row.status}`);
   }
   console.log(`saved ${output}`);

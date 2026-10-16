@@ -4,7 +4,55 @@ Status: kit implemented; permitted host/build gates passed. **No simulator execu
 
 Branch: `plan/real-iphone-kit`, created from planner-approved phase-2 `9a0b9f0051654eb2100bdc3825253f55146afef8`. The initial T3 checkout was actually phase-1 `714ad4d`; work stopped until the planner explicitly approved the corrected base. No push, merge, main or phase-1 mutation.
 
-## Existing coverage and what changed
+## Round 2: current solver-memory implementation
+
+Planner requested closing the host-only measurement gap before the session. **Implemented:** the opt-in core now measures **“wasm linear memory (solver heap)” inside the actual HiGHS worker**, separate from **“host app footprint”**. Physical-device acceptance is still pending; the builder ran no simulator or Playwright session.
+
+- The pinned HiGHS JS glue already exposes `memoryBytes`. Its getter is `heapU8().buffer.byteLength`; `heapU8` returns the current `HEAPU8` view, rebuilt from `wasmMemory.buffer` when memory grows. Added only `createHighsSolver().wasmMemoryBytes()` to read that getter without initializing another runtime; it returns null if no runtime is loaded. The existing solve algorithm, limits/options and pinned loader/WASM bytes are unchanged.
+- `apple/core/solverMemory.ts` wraps the existing solver **only for measurement**. It samples fresh byte lengths before and after cover/strict/soft, records `beforeBytes`, `afterBytes`, per-stage `peakBytes` and overall `maxSeenBytes`. WASM linear memory cannot shrink within this instance, so the after-stage capacity retains growth during a synchronous solve, even after HiGHS frees individual allocations. Capacity is not live allocation, resident bytes or a total WebContent footprint.
+- The worker's `performance.memory.usedJSHeapSize` is read only if available and accessible. Before/after and max-observed JS heap readings are returned when possible, explicitly labelled stage-boundary samples rather than a true JS peak. Missing/denied access stays null and says unavailable; no zero or fabricated JS heap is inferred.
+- Only the opt-in XCTest request adds `measureSolverMemory: true`. The core reuses the same warmed worker/HiGHS runtime and returns `solverMemory` alongside the normal result through **the existing generate → EngineHost JSON reply**. No protocol kind, Swift bridge model, global WebAssembly monkey-patch or second solver runtime was introduced. The normal generate branch does not sample memory or gain diagnostic result fields.
+- Schema **2** attachments distinguish each seed's `solverMemory` from `hostAppFootprint`, retain the maximum WASM capacity across seeds and label both metrics in the readable summary. XCTest requires valid positive before/after readings for every stage and a consistent maximum, in addition to optimal statuses and the host peak. The physical export validator rejects missing/inconsistent solver samples too; it cannot pass a round-1 host-only result.
+- The serial Node runner now uses the **same measurement wrapper and getter**. Each seed still has its own fresh warmed process. Existing `peakRssBytes` is retained separately. All ten canonical hashes equal the round-1 and report-204 references. The same full-size fixture and seeds remain in use, including historical worst seed 9.
+- [REAL-IPHONE.md](../../apple/REAL-IPHONE.md) step 16 adds an **optional** Instruments Activity Monitor capture targeting the **physical iPhone / All Processes**, with app and owned WebContent PID filtering, metric/units to record, a simultaneous process-footprint sum (not sum of separate peaks), trace saving and a host-only Debug navigator gauge cross-check. The template's presence is locally verified by `xcrun xctrace list templates`; exact physical-device UI labels and free-account counter access remain explicitly unverified. Do not add WASM capacity again to process footprint.
+
+### Round-2 Node WASM comparison (16 October 2026)
+
+Run serially on this 16 GB M4 / Node 22.23.2, from `b162764` plus the round-2 measurement patch. Other workloads were active. These timings are not a controlled speed comparison with round 1. No failed/non-optimal seed was retried.
+
+```sh
+npx tsx packages/engine/bench/real-iphone.ts --output apple/.build-out/real-iphone-kit-r2/node-baseline.json
+```
+
+| Seed | Cover MiB before → after | Strict MiB before → after | Soft MiB before → after | Max WASM MiB | Generate ms | Node peak RSS MiB |
+|---|---:|---:|---:|---:|---:|---:|
+| 1 | 20.25 → 20.25 | 20.25 → 60.69 | 60.69 → 542.12 | 542.12 | 7216.7 | 482.1 |
+| 2 | 20.25 → 20.25 | 20.25 → 60.69 | 60.69 → 761.94 | 761.94 | 9493.9 | 650.5 |
+| 3 | 20.25 → 20.25 | 20.25 → 60.69 | 60.69 → 542.12 | 542.12 | 6055.6 | 494.4 |
+| 4 | 20.25 → 20.25 | 20.25 → 60.69 | 60.69 → 878.12 | 878.12 | 12962.5 | 544.4 |
+| 5 | 20.25 → 20.25 | 20.25 → 60.69 | 60.69 → 542.12 | 542.12 | 8528.1 | 483.0 |
+| 6 | 20.25 → 20.25 | 20.25 → 60.69 | 60.69 → 892.06 | 892.06 | 14153.3 | 443.8 |
+| 7 | 20.25 → 20.25 | 20.25 → 60.69 | 60.69 → 737.19 | 737.19 | 8525.0 | 593.4 |
+| 8 | 20.25 → 20.25 | 20.25 → 60.69 | 60.69 → 857.00 | 857.00 | 6291.2 | 544.1 |
+| 9 | 20.25 → 20.25 | 20.25 → 60.69 | 60.69 → 869.81 | 869.81 | 10894.7 | 578.6 |
+| 10 | 20.25 → 20.25 | 20.25 → 60.69 | 60.69 → 650.56 | 650.56 | 6503.6 | 630.9 |
+
+**All 30 stages optimal**; every row Strict 0 / Soft 6000 / 155 Calls, canonical hashes unchanged. **Largest solver heap capacity: seed 6, 892.06 MiB (935,395,328 bytes)**. JS heap API: **unavailable in all ten Node processes**. This run's slowest seed was also 6: **14,153.3 ms** overall / **12,861.3 ms** soft stage, below the unchanged 20 s stage limit. Seed 9 remains included because it was the historical worst, not because any single noisy run can prove a stable timing ranking. Compare the iPhone's `solverMemory.maxSeenBytes` against this WASM column; RSS and host footprint are separate measures.
+
+### Round-2 verification and handoff
+
+All evidence under `apple/.build-out/real-iphone-kit-r2/`:
+
+- `solver-memory-tests.log`: targeted `npx vitest run apple/core/solverMemory.test.ts --maxWorkers=1`, **5 passed**. Covers growing stage-boundary readings, optional/denied JS API, failed/missing memory and a real solve with the pinned WASM whose canonical result equals normal generate. The ordinary result has no `solverMemory` field and an unloaded memory read does not allocate a runtime.
+- `host-tests.log`: **9 host cases passed**, expanded mutations now refuse absent/inconsistent solver memory in exported results.
+- `engine-typecheck.log`, `core-typecheck.log`: engine and core typechecks passed.
+- `preflight-final.log`: all six reference/golden `--check` scripts, asset checks, deterministic core, schema/class-list and scan-host checks passed. **No tracked golden/reference/fixture changed or regenerated.** Same WASM checksum as round 1. Final measured core SHA-256: `e9d912de1eae2c0c4483b4fd1bcdb7aee0ae1904f3c7bdc73332b267b8956e03`.
+- Final-source build-only gates: `build-simulator-final.xcresult` / `.log` **PASS** for arm64 + x86_64; `build-device-final.xcresult` / `.log` **PASS**, generic iPhone with `CODE_SIGNING_ALLOWED=NO`, measurement-only scheme. Both result bundles report **0 warnings** (`simulator-warnings.txt`, `device-warnings.txt`). No simulator/device execution.
+- The original **`apple/.build-out/real-iphone-kit-r1/queue.sh`** remains the planner's SE smoke entry point. Its expected HEAD is updated after the round-2 commit. It still runs only the opted-in measurement under the shared simulator lock. **Not started by the builder.**
+
+Remaining scope: the actual free-provisioning phone session and §38/§47 result review. WASM capacity now covers the solver-side gap, but whole app-plus-WebContent physical footprint remains the optional Instruments measurement, not a claim made by the capacity number.
+
+## Round-1 implementation record (historical)
 
 - Read DECISIONS §§38/47; report 204 (worst seeds, probe, free provisioning), Apple README/test runner, EngineHost, ReferenceTests, EngineHostTests, ThrottlingProbeTests, make-reference, and the tracked anonymised DMC fixture. No private name mapping, exported `rota-backup-*.json`, or Downloads file was opened. No privacy scanner was run, because it reads the private mapping.
 - The fixture remains full-size: **43 doctors, 5 slots/day, 455 April–June history Calls, July 2026 (155 generated Calls)**. `Fixture.july(seed:)` loads it from the unit-test bundle, never the app's shipped resources. `make-reference` imports today's engine; `build-core.sh` bundles today's engine into the actual WKWebView worker. The engine still solves **cover → strict → soft**, with **20 s/stage** by default.
@@ -21,7 +69,7 @@ Branch: `plan/real-iphone-kit`, created from planner-approved phase-2 `9a0b9f005
 
 Code commits: `559c7b9` (measurement and shared fixture/Node runner), `e0998a6` (physical runner/export/host checks), `5bc72ce` (dedicated scheme). Each includes the requested Claude Opus 5.5 co-author trailer. Documentation/baseline report are committed as the final step.
 
-## Current-engine Node baseline
+## Round-1 Node timing baseline (retained historical comparison)
 
 Measured 16 October 2026 on this Mac (Apple M4, 16 GB, Node **22.23.2**, Darwin arm64), engine at phase-2 `9a0b9f0`. Other work was running, so this is a comparison snapshot, not an isolated CPU benchmark. All ten seeds ran **serially**, each in a fresh Node process with a fresh warmed solver. Peak RSS includes the whole Node process and solver; it is **not directly comparable to the iPhone host-only peak**. Startup/warmup is excluded from generate time; lifetime RSS includes it.
 
@@ -83,7 +131,7 @@ Initial generic compilation found that the SDK's C `TASK_VM_INFO_REV3_COUNT` exp
 ## Open questions for the planner
 
 1. The real owner gate is still pending: actual oldest supported iPhone, Personal Team signing, all-stage optimal results and a phone-specific timing/memory review. No hardware result is inferred from builds or Node.
-2. Is the disclosed host-only high-water memory acceptable as the best available public in-test process measure, or should the owner session also capture WebContent with Instruments? **This kit cannot honestly claim total solver memory on iPhone.** No total-memory budget was supplied; none was invented.
+2. **Round 2 resolves the missing solver-side metric:** WASM linear-memory capacity is now measured inside WebContent. Optional Instruments capture can establish broader app-plus-WebContent physical memory; neither capacity nor host footprint alone is a total. No total-memory budget was supplied; none was invented.
 3. The Xcode 27/iOS 26–27 menu paths are sourced to current Apple documentation, but on-screen labels and Personal Team/profile-trust behavior still need the first physical session. If it fails, preserve logs rather than changing identifiers, raising timeouts or retrying around §47.
 4. If the gate is intended to include the new 215–222 feature combinations rather than the original full-size DMC workload, specify that extra workload separately. The current kit proves the original workload against the current engine, not every optional feature combination.
 

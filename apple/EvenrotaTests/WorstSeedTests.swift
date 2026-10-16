@@ -1,6 +1,6 @@
 // Plan 204 worst-seed parity test, plus the opt-in real-iPhone owner gate.
 // The historical parity method skips time-limit results. The owner-gate
-// method fails them and attaches stage times and host-process peak memory.
+// method fails them and attaches stage times, solver heap and host footprint.
 import CryptoKit
 import Darwin
 import UIKit
@@ -19,14 +19,14 @@ final class WorstSeedTests: XCTestCase {
         var rows: [[String: Any]] = []
         var failures: [String] = []
         var metadata: [String: Any] = [
-            "schemaVersion": 1, "measuredAt": ISO8601DateFormatter().string(from: Date()),
+            "schemaVersion": 2, "measuredAt": ISO8601DateFormatter().string(from: Date()),
             "month": "2026-07", "seeds": seeds, "stageTimeLimitSeconds": 20,
             "device": UIDevice.current.model, "modelIdentifier": hardwareModel(),
             "osVersion": UIDevice.current.systemVersion,
             "revision": ProcessInfo.processInfo.environment["EVENROTA_MEASURE_REVISION"] ?? "unknown",
             "stageTiming": "solver wall clock from StageReport.seconds, excludes LP serialization and worker transport",
-            "memoryScope": "host app process lifetime peak; EXCLUDES WebKit WebContent and its solver workers",
-            "memoryLimitation": "iOS sandbox cannot task_info the separate WebContent process. Host peak is not total solver memory; planner must assess whether an Instruments capture is needed.",
+            "memoryScope": "host app footprint: lifetime peak; solverMemory: wasm linear memory (solver heap) in WebContent",
+            "memoryLimitation": "Wasm linear memory is capacity, not resident/live bytes or total WebContent footprint. Host app footprint excludes WebContent. Use optional Instruments capture for app plus WebContent physical memory.",
         ]
         #if targetEnvironment(simulator)
         metadata["destination"] = "simulator"
@@ -38,18 +38,27 @@ final class WorstSeedTests: XCTestCase {
             metadata["rows"] = rows
             metadata["failures"] = failures
             metadata["passed"] = failures.isEmpty && rows.count == seeds.count
-            metadata["memory"] = processMemory()
+            metadata["hostAppFootprint"] = processMemory()
+            let solverPeaks = rows.compactMap { ($0["solverMemory"] as? [String: Any])?["maxSeenBytes"] as? Double }
+            metadata["wasmLinearMemoryMaxSeenBytes"] = (solverPeaks.max() as Any?) ?? NSNull()
             let lines = rows.map { row in
                 let stages = (row["stages"] as? [[String: Any]] ?? []).map {
                     "\($0["stage"] ?? "?") \($0["status"] ?? "?") \($0["wallMs"] ?? "unavailable") ms"
                 }.joined(separator: "; ")
-                let peakBytes = (row["memory"] as? [String: Any])?["peakBytes"] as? NSNumber
+                let peakBytes = (row["hostAppFootprint"] as? [String: Any])?["peakBytes"] as? NSNumber
                 let peak = peakBytes.map { String(format: "%.1f MiB", $0.doubleValue / 1_048_576) } ?? "unavailable"
-                return "seed \(row["seed"] ?? "?"): \(stages); generate \(row["wallMs"] ?? "?") ms; host lifetime peak \(peak)"
+                let solver = row["solverMemory"] as? [String: Any] ?? [:]
+                let wasmStages = (solver["stages"] as? [[String: Any]] ?? []).map {
+                    "\($0["stage"] ?? "?") \(memoryMiB($0["beforeBytes"])) to \(memoryMiB($0["afterBytes"]))"
+                }.joined(separator: "; ")
+                let jsHeap = solver["jsHeapMaxSeenBytes"] as? NSNumber
+                let jsText = jsHeap.map { "JS heap max sampled \(memoryMiB($0)) (not a true peak)" } ?? "JS heap unavailable in this worker"
+                return "seed \(row["seed"] ?? "?"): \(stages); generate \(row["wallMs"] ?? "?") ms; wasm linear memory (solver heap): \(wasmStages), max \(memoryMiB(solver["maxSeenBytes"])); \(jsText); host app footprint lifetime peak \(peak)"
             }
             let summary = (["Evenrota DMC July: \(metadata["passed"] as? Bool == true ? "PASS" : "FAIL")",
                             "\(hardwareModel()), iOS \(UIDevice.current.systemVersion)",
                             "Stage times: solver wall clock. Default 20 s limit unchanged.",
+                            "Wasm linear memory (solver heap), max across seeds: \(memoryMiB(metadata["wasmLinearMemoryMaxSeenBytes"]))",
                             metadata["memoryScope"] as? String ?? ""] + lines + failures).joined(separator: "\n") + "\n"
             do {
                 let data = try JSONSerialization.data(withJSONObject: metadata, options: [.prettyPrinted, .sortedKeys])
@@ -74,7 +83,9 @@ final class WorstSeedTests: XCTestCase {
             try await host.warmup()
             metadata["warmupWallMs"] = (ProcessInfo.processInfo.systemUptime - warmupStarted) * 1000
             for seed in seeds {
-                let input = try Fixture.july(seed: seed)
+                var measurementInput = try XCTUnwrap(JSONSerialization.jsonObject(with: try Fixture.july(seed: seed)) as? [String: Any])
+                measurementInput["measureSolverMemory"] = true
+                let input = try JSONSerialization.data(withJSONObject: measurementInput)
                 let started = ProcessInfo.processInfo.systemUptime
                 var row: [String: Any] = ["seed": seed, "thermalStateBefore": ProcessInfo.processInfo.thermalState.rawValue]
                 do {
@@ -107,6 +118,26 @@ final class WorstSeedTests: XCTestCase {
                         failures.append(message)
                         XCTFail(message)
                     }
+                    let solverMemory = try XCTUnwrap(result["solverMemory"] as? [String: Any], "seed \(seed): wasm linear memory missing")
+                    row["solverMemory"] = solverMemory
+                    let samples = solverMemory["stages"] as? [[String: Any]] ?? []
+                    for name in expectedStages {
+                        let sample = samples.first { $0["stage"] as? String == name }
+                        let before = sample?["beforeBytes"] as? Double ?? 0
+                        let after = sample?["afterBytes"] as? Double ?? 0
+                        let peak = sample?["peakBytes"] as? Double ?? 0
+                        if before <= 0 || after < before || peak != max(before, after) {
+                            let message = "seed \(seed), stage \(name): wasm linear memory sample missing/invalid"
+                            failures.append(message)
+                            XCTFail(message)
+                        }
+                    }
+                    let peak = solverMemory["maxSeenBytes"] as? Double ?? 0
+                    if peak <= 0 || peak != samples.compactMap({ $0["peakBytes"] as? Double }).max() {
+                        let message = "seed \(seed): wasm linear memory maximum missing/invalid"
+                        failures.append(message)
+                        XCTFail(message)
+                    }
                     row["strictCost"] = result["strictCost"] ?? NSNull()
                     row["softCost"] = result["softCost"] ?? NSNull()
                     row["calls"] = (result["calls"] as? [Any])?.count ?? 0
@@ -121,9 +152,9 @@ final class WorstSeedTests: XCTestCase {
                     XCTFail(message)
                 }
                 let memory = processMemory()
-                row["memory"] = memory
+                row["hostAppFootprint"] = memory
                 if memory["metric"] as? String == "unavailable" {
-                    let message = "seed \(seed): peak memory unavailable"
+                    let message = "seed \(seed): host app footprint peak unavailable"
                     failures.append(message)
                     XCTFail(message)
                 }
@@ -208,4 +239,9 @@ private func processMemory() -> [String: Any] {
                 "scope": "host process since launch", "taskInfoStatus": status]
     }
     return ["metric": "unavailable", "peakBytes": NSNull(), "taskInfoStatus": status]
+}
+
+private func memoryMiB(_ value: Any?) -> String {
+    guard let bytes = value as? NSNumber else { return "unavailable" }
+    return String(format: "%.1f MiB", bytes.doubleValue / 1_048_576)
 }
