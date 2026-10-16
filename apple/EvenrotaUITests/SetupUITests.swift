@@ -1330,6 +1330,109 @@ final class SetupUITests: XCTestCase {
         ], file: file, line: line)
     }
 
+    /// 220b round 3: audit the Slot form with no visible text in the
+    /// navigation sampling band. The staffing audits land with the 220b
+    /// Call-type card at the form's top: its "Call type" heading inside the
+    /// navigation bars and "Presence"/"Call tier" crossing the blur ramp
+    /// below them (measured SE frames 72–94.5 and 106.5–124.5 against bars
+    /// 20–74 and 46–100), and the audit's text detection then reported
+    /// rendered text with no accessibility element — element ?, frame
+    /// infinite — on both iPhones, unlocatable across all three audit runs.
+    /// That is a scroll position, not a product fault, so the Holiday
+    /// caption rule is applied to every visible form text: scroll until
+    /// each frame is wholly under the band or wholly in content, then
+    /// assert that placement, so a regression fails here with frames
+    /// instead of as an unlocatable audit issue.
+    @MainActor func positionSlotFormTextsClearOfNavigation(_ app: XCUIApplication,
+                                                           file: StaticString = #filePath, line: UInt = #line) {
+        let clearance: CGFloat = 8
+        let scrollView = app.scrollViews.containing(.any, identifier: "setup.slot.form").allElementsBoundByIndex.last
+        func visibleFormTextFrames(_ window: CGRect) -> [CGRect] {
+            (scrollView ?? app).staticTexts.allElementsBoundByIndex.map(\.frame).filter {
+                [$0.minX, $0.minY, $0.maxX, $0.maxY, $0.width, $0.height].allSatisfy(\.isFinite)
+                    && $0.width > 0 && $0.height > 0 && window.intersects($0)
+            }
+        }
+        func measure() -> (navBottom: CGFloat, band: CGRect, frames: [CGRect]) {
+            let window = app.windows.firstMatch.frame
+            let navBottom = navigationBottom(in: app)
+            let bars = app.tabBars.allElementsBoundByIndex.map(\.frame)
+            let top = navBottom + 24 + 8
+            let bottom = (bars.map(\.minY).min() ?? window.maxY - 25) - 40 - 8
+            return (navBottom, CGRect(x: window.minX, y: top, width: window.width, height: bottom - top),
+                    visibleFormTextFrames(window))
+        }
+        if app.keyboards.firstMatch.exists {
+            let done = app.buttons["Done"].firstMatch
+            XCTAssertTrue(done.exists && done.isHittable, "dismiss an unexpected keyboard before Slot-form audit scrolling")
+            done.tap()
+            XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 3))
+        }
+        for _ in 0..<4 {
+            let current = measure()
+            print("SLOT-FORM-PLACE navBottom \(current.navBottom); band \(current.band); frames \(current.frames)")
+            if !current.frames.isEmpty,
+               HolidayCaptionAuditPlacement.clearsNavigation(current.frames, navigationBottom: current.navBottom,
+                                                             contentBand: current.band) { break }
+            // Valid scroll positions — s moves the content up by s, sampled
+            // every 2 pt — that leave every visible text wholly under the
+            // band or wholly in content. Prefer the smallest move wide
+            // enough to absorb the ~10 pt a drag loses before scrolling;
+            // the loop re-measures and corrects any miss.
+            func clears(at s: CGFloat) -> Bool {
+                current.frames.allSatisfy {
+                    $0.maxY - s <= current.navBottom - clearance || $0.minY - s >= current.band.minY + clearance
+                }
+            }
+            var runs: [(start: CGFloat, width: CGFloat)] = []
+            var runStart: CGFloat?
+            var s: CGFloat = -320
+            while s <= 960 {
+                if clears(at: s) {
+                    if runStart == nil { runStart = s }
+                } else if let start = runStart {
+                    runs.append((start, s - start))
+                    runStart = nil
+                }
+                s += 2
+            }
+            if let start = runStart { runs.append((start, 962 - start)) }
+            let target = runs
+                .sorted { lhs, rhs in
+                    let l = abs(lhs.start + lhs.width / 2), r = abs(rhs.start + rhs.width / 2)
+                    return l != r ? l < r : lhs.width > rhs.width
+                }
+                .first { $0.width >= 16 }?
+                .map { $0.start + $0.width / 2 }
+                ?? runs.map { $0.start + $0.width / 2 }.min { abs($0) < abs($1) }
+            guard let target else { break }
+            let distance = min(abs(target) + 10, current.band.height)
+            let origin = app.coordinate(withNormalizedOffset: .zero)
+            let dragStart = origin.withOffset(CGVector(dx: 8, dy: app.windows.firstMatch.frame.midY - app.windows.firstMatch.frame.minY))
+            let dragEnd = dragStart.withOffset(CGVector(dx: 0, dy: target > 0 ? -distance : distance))
+            print("SLOT-FORM-SCROLL target \(target); runs \(runs); distance \(distance)")
+            dragStart.press(forDuration: 0.1, thenDragTo: dragEnd, withVelocity: .slow, thenHoldForDuration: 0.1)
+            var previous = visibleFormTextFrames(app.windows.firstMatch.frame)
+            var settled = 0
+            for _ in 0..<20 {
+                Thread.sleep(forTimeInterval: 0.15)
+                let frames = visibleFormTextFrames(app.windows.firstMatch.frame)
+                settled = frames == previous ? settled + 1 : 0
+                if settled >= 2 { break }
+                previous = frames
+            }
+        }
+        let final = measure()
+        let crossing = final.frames.filter {
+            !($0.maxY <= final.navBottom - clearance || $0.minY >= final.band.minY + clearance)
+        }
+        XCTAssertTrue(!final.frames.isEmpty && crossing.isEmpty,
+                      "every visible Slot-form text is wholly under the navigation band or wholly in content "
+                          + "before its audit (220b round 3); crossing \(crossing); navBottom \(final.navBottom); "
+                          + "band \(final.band)",
+                      file: file, line: line)
+    }
+
     /// The Rules step's new controls: the Strength picker, the Weight field
     /// and the per-Grade limit fields.
     @MainActor func assertRulesLabelsClear(_ app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
@@ -1923,6 +2026,7 @@ extension SetupUITests {
         }
         tapVisible(app.textFields["setup.slot.count.weekday"], in: app)
         if app.buttons["setup.keyboard.done"].exists { tapVisible(app.buttons["setup.keyboard.done"], in: app) }
+        positionSlotFormTextsClearOfNavigation(app)
         attachScreen(app, "staffing-count-form")
         try auditScreen(app)
         tapVisible(app.buttons["setup.slot.cancel"], in: app)
@@ -1968,6 +2072,7 @@ extension SetupUITests {
         tapVisible(dark.textFields["setup.slot.count.weekday"], in: dark)
         if dark.buttons["setup.keyboard.done"].exists { tapVisible(dark.buttons["setup.keyboard.done"], in: dark) }
         XCTAssertEqual(dark.textFields["setup.slot.count.weekday"].value as? String, "2")
+        positionSlotFormTextsClearOfNavigation(dark)
         attachScreen(dark, "staffing-count-dark-AX5")
         try auditScreen(dark)
         tapVisible(dark.buttons["setup.slot.cancel"], in: dark)
