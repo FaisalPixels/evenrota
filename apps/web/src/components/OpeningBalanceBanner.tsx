@@ -1,7 +1,9 @@
 import { Link } from 'react-router';
+import type { MonthKey } from '@rota/engine';
 import { t } from '../i18n';
 import type { DepartmentRecord } from '../state/types';
 import { openingBalanceState } from '../features/setup/openingBalance';
+import { monthTitle } from '../features/inputs/months';
 
 /**
  * The Rota page's Opening Balance banner (plan 006): shows the skipped or
@@ -16,7 +18,7 @@ export function OpeningBalanceBanner({ record, month }: { record: DepartmentReco
       role="note"
       className="flex flex-wrap items-center gap-2 rounded-xl border border-strict/30 bg-strict/10 px-4 py-3 text-sm text-text"
     >
-      <span>{t(state === 'skipped' ? 'opening.banner.skipped' : 'opening.banner.missing', { month })}</span>
+      <span>{t(state === 'skipped' ? 'opening.banner.skipped' : 'opening.banner.missing', { month: monthTitle(month as MonthKey) })}</span>
       <Link to="/setup?step=opening" className="font-medium text-accent underline">
         {t('opening.banner.fix')}
       </Link>

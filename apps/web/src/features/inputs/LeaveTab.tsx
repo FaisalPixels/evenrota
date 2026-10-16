@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import type { MonthKey } from '@rota/engine';
+import { monthTitle } from './months';
 import { t, type TextKey } from '../../i18n';
 import { Badge, Button, Card, Field, Select, Table } from '../../ui';
 import { useDepartmentEditor } from '../setup/useDepartment';
@@ -84,7 +85,7 @@ export function LeaveTab({ record, month }: { record: DepartmentRecord; month: M
       ) : (
         <>
           {rows.length === 0 ? (
-            <p className="text-sm text-muted">{t('inputs.leave.none', { month })}</p>
+            <p className="text-sm text-muted">{t('inputs.leave.none', { month: monthTitle(month) })}</p>
           ) : (
             <Table>
               <thead>
