@@ -51,10 +51,12 @@ enum HolidayCaptionAuditPlacement {
     }
 }
 
-/// 220b round 4: pick a Slot-form scroll offset with no visible text in
-/// the navigation sampling band, anchored on the "Doctors required"
-/// heading and keeping the weekday count field in content. Pure
-/// geometry, so the round-3 search failure is pinned by a unit check.
+/// 220b rounds 4-5: pick a Slot-form scroll offset with no visible
+/// text in the navigation sampling band, anchored on the weekday
+/// count field alone (round 5: the 137 pt "Doctors required" heading
+/// at AX5 is not what the staffing audit measures, and requiring it
+/// in content made the dark-AX5 SE site unsatisfiable). Pure
+/// geometry, so the search failures are pinned by unit checks.
 enum SlotFormAuditPlacement {
     struct Run: Equatable {
         let start: CGFloat
@@ -107,59 +109,125 @@ enum SlotFormAuditPlacement {
         return pool.min { abs($0.midpoint) < abs($1.midpoint) }?.midpoint
     }
 
-    /// After moving up by s, the anchor heading is wholly in content
-    /// and on screen, and the weekday count field is wholly in the
-    /// content band. A missing frame imposes no constraint.
-    static func anchorInContent(at s: CGFloat, anchor: CGRect?, keepVisible: CGRect?, window: CGRect,
-                                contentBand: CGRect, clearance: CGFloat = 8) -> Bool {
-        if let anchor {
-            guard finitePositive(anchor), anchor.minY - s >= contentBand.minY + clearance,
-                  anchor.maxY - s <= window.maxY else { return false }
-        }
-        if let keepVisible {
-            guard finitePositive(keepVisible), keepVisible.minY - s >= contentBand.minY + clearance,
-                  keepVisible.maxY - s <= contentBand.maxY else { return false }
-        }
-        return true
+    /// The fallback floor (round 5): at least this much of the
+    /// weekday field inside the content band. 44 is the field's full
+    /// height at the default text size (and the minimum tap target),
+    /// so an audit at this placement still samples a complete,
+    /// hittable field in content while no text crosses the band.
+    static let minimumWeekdayVisible: CGFloat = 44
+
+    /// After moving up by s, the weekday count field is wholly in
+    /// the content band, below the clearance at its top.
+    static func weekdayInContent(at s: CGFloat, weekday: CGRect?, contentBand: CGRect, clearance: CGFloat = 8) -> Bool {
+        guard let weekday else { return false }
+        return finitePositive(weekday) && weekday.minY - s >= contentBand.minY + clearance
+            && weekday.maxY - s <= contentBand.maxY
     }
 
-    /// The nearest forward window at least 12 pt wide that keeps the
-    /// anchor section in content, so the card above it passes wholly
-    /// under the navigation band and the staffing fields stay on
-    /// screen. A backward move is chosen only when no forward window
-    /// keeps the anchor (the anchor already sits under the band), and
-    /// then only the smallest move that returns it to content: never
-    /// the scroll top. Offsets model only the measured frames, so the
-    /// caller re-measures after every drag.
+    /// How much of the weekday field lies inside the content band
+    /// after moving up by s (0 when the field is missing).
+    static func weekdayVisibleHeight(at s: CGFloat, weekday: CGRect?, contentBand: CGRect) -> CGFloat {
+        guard let weekday, finitePositive(weekday), finitePositive(contentBand) else { return 0 }
+        return max(0, min(weekday.maxY - s, contentBand.maxY) - max(weekday.minY - s, contentBand.minY))
+    }
+
+    /// The acceptance the caller asserts: the weekday field wholly
+    /// in content, or - only where no clearing window achieves
+    /// that - at least the fallback floor of it in content.
+    static func weekdayAnchorSatisfied(at s: CGFloat, weekday: CGRect?, contentBand: CGRect, clearance: CGFloat = 8) -> Bool {
+        weekdayInContent(at: s, weekday: weekday, contentBand: contentBand, clearance: clearance)
+            || weekdayVisibleHeight(at: s, weekday: weekday, contentBand: contentBand) >= minimumWeekdayVisible
+    }
+
+    /// Candidate offsets for one anchor stage: the s interval the
+    /// stage allows, intersected with each wide clearing run.
+    /// Forward candidates centre on their run (a 12 pt card-gap
+    /// window is used from its middle, as round 4 proved on the
+    /// SE light frames), clamped into the stage interval and inset
+    /// 4 pt when an anchor edge binds; backward candidates are the
+    /// smallest return (the feasible offset nearest zero, inset
+    /// 4 pt), as round 4's return did. Each candidate is verified
+    /// against the actual clearing and stage predicates.
+    private static func candidates(in runs: [Run], frames: [CGRect], navigationBottom: CGFloat, contentBand: CGRect,
+                                   clearance: CGFloat, stageLow: CGFloat, stageHigh: CGFloat,
+                                   stageOK: (CGFloat) -> Bool) -> [CGFloat] {
+        var out: [CGFloat] = []
+        for run in runs {
+            let runLast = run.start + run.width - 2
+            let low = max(run.start, stageLow)
+            let high = min(runLast, stageHigh)
+            guard low <= high else { continue }
+            func verified(_ s: CGFloat) -> CGFloat? {
+                clears(frames, at: s, navigationBottom: navigationBottom, contentBand: contentBand, clearance: clearance)
+                    && stageOK(s) ? s : nil
+            }
+            if high > 0 {
+                var s = min(max(run.midpoint, max(low, 0)), high)
+                if s == high, high < runLast, s - 4 >= low { s -= 4 }
+                if s == low, low > run.start, s > 0, s + 4 <= high { s += 4 }
+                if s > 0, let s = verified(s) { out.append(s) }
+            }
+            if low < 0 {
+                var s = min(high, -2)
+                if s - 4 >= low, verified(s - 4) != nil { s -= 4 }
+                if let s = verified(s) { out.append(s) }
+            }
+            if low <= 0, high >= 0, let s = verified(0) { out.append(s) }
+        }
+        return out
+    }
+
+    /// Pick from one stage: forward windows first - a forward move
+    /// only reveals new text deep in content, while a backward move
+    /// reveals unmeasured text above and can hit the scroll top
+    /// (round 4) - ranked by distance from the current offset in
+    /// either direction within that order. Where forward still
+    /// picks round 4's window (the SE light frames) the pick is
+    /// unchanged; a backward return is taken only when no forward
+    /// window satisfies the stage.
+    private static func pick(_ candidates: [CGFloat]) -> CGFloat? {
+        if candidates.contains(0) { return 0 }
+        if let nearest = candidates.filter({ $0 > 0 }).min() { return nearest }
+        return candidates.filter { $0 < 0 }.max()
+    }
+
+    /// The offset to drag to, or nil when no clearing window keeps
+    /// the weekday field: stage 1 keeps it wholly in content;
+    /// stage 2 (the round-5 AX5 case, where stage 1 is disjoint
+    /// from every clearing run) keeps at least
+    /// `minimumWeekdayVisible` of it in content. Never an
+    /// unanchored window: round 4's final fallback returned the
+    /// nearest forward run whatever it did to the field and the
+    /// staffing section scrolled 1000 pt away. Nil means the
+    /// caller fails at once with the frames. Offsets model only
+    /// the measured frames, so the caller re-measures after a drag.
     static func target(frames: [CGRect], navigationBottom: CGFloat, contentBand: CGRect, window: CGRect,
-                       anchor: CGRect?, keepVisible: CGRect?, clearance: CGFloat = 8, minimumRunWidth: CGFloat = 12) -> CGFloat? {
+                       weekday: CGRect?, clearance: CGFloat = 8, minimumRunWidth: CGFloat = 12) -> CGFloat? {
         guard finitePositive(window) else { return nil }
         let wide = validRuns(frames: frames, navigationBottom: navigationBottom, contentBand: contentBand, clearance: clearance)
             .filter { $0.width >= minimumRunWidth }
         guard !wide.isEmpty else { return nil }
-        let forward = wide.map(\.midpoint).filter {
-            $0 > 0 && anchorInContent(at: $0, anchor: anchor, keepVisible: keepVisible, window: window,
-                                      contentBand: contentBand, clearance: clearance)
+        guard let weekday else {
+            // No anchor frame imposes no constraint (pure-geometry
+            // callers only; the staffing helper fails on a missing
+            // field before consulting this).
+            return pick(candidates(in: wide, frames: frames, navigationBottom: navigationBottom, contentBand: contentBand,
+                                   clearance: clearance, stageLow: -.infinity, stageHigh: .infinity) { _ in true })
         }
-        if let nearest = forward.min() { return nearest }
-        var backward: [CGFloat] = []
-        for run in wide {
-            var s = min(run.start + run.width - 2, -2)
-            while s >= run.start {
-                if anchorInContent(at: s, anchor: anchor, keepVisible: keepVisible, window: window,
-                                   contentBand: contentBand, clearance: clearance) {
-                    let inset = s - 4
-                    let insetOK = clears(frames, at: inset, navigationBottom: navigationBottom, contentBand: contentBand, clearance: clearance)
-                        && anchorInContent(at: inset, anchor: anchor, keepVisible: keepVisible, window: window,
-                                           contentBand: contentBand, clearance: clearance)
-                    backward.append(insetOK ? inset : s)
-                    break
-                }
-                s -= 2
-            }
+        guard finitePositive(weekday) else { return nil }
+        let wholly = candidates(in: wide, frames: frames, navigationBottom: navigationBottom, contentBand: contentBand,
+                                clearance: clearance, stageLow: weekday.maxY - contentBand.maxY,
+                                stageHigh: weekday.minY - (contentBand.minY + clearance)) {
+            weekdayInContent(at: $0, weekday: weekday, contentBand: contentBand, clearance: clearance)
         }
-        if let nearest = backward.max() { return nearest }
-        return wide.map(\.midpoint).filter { $0 > 0 }.min()
+        if let picked = pick(wholly) { return picked }
+        guard weekday.height >= minimumWeekdayVisible else { return nil }
+        let visible = candidates(in: wide, frames: frames, navigationBottom: navigationBottom, contentBand: contentBand,
+                                 clearance: clearance, stageLow: weekday.minY - (contentBand.maxY - minimumWeekdayVisible),
+                                 stageHigh: weekday.maxY - (contentBand.minY + minimumWeekdayVisible)) {
+            weekdayVisibleHeight(at: $0, weekday: weekday, contentBand: contentBand) >= minimumWeekdayVisible
+        }
+        return pick(visible)
     }
 }
 
@@ -234,9 +302,11 @@ final class SetupUITests: XCTestCase {
                                                          contentBand: CGRect(x: 0, y: 106, width: 375, height: 60)))
     }
 
-    /// 220b round 4: the Slot-form search must take the forward
+    /// 220b rounds 4-5: the Slot-form search must take the forward
     /// 12 pt card-gap window over the round-3 policy's -234, which
     /// dragged toward the scroll top (SE log 20261016-160545:1293).
+    /// Round 5 anchors on the weekday row alone; on these SE light
+    /// frames every pick below is round 4's pick, unchanged.
     func testSlotFormPlacementPicksForwardAnchorWindow() throws {
         let window = CGRect(x: 0, y: 0, width: 375, height: 667)
         let band = CGRect(x: 0, y: 132, width: 375, height: 404)
@@ -259,20 +329,18 @@ final class SetupUITests: XCTestCase {
                        "the runs the failing run logged")
         XCTAssertEqual(try XCTUnwrap(SlotFormAuditPlacement.legacyTarget(in: runs)), -234,
                        "the round-3 policy chose -234, down toward the scroll top")
-        let heading = CGRect(x: 32, y: 220.5, width: 134.5, height: 22.5)
         let weekday = CGRect(x: 32, y: 255, width: 107.5, height: 18)
         let target = try XCTUnwrap(SlotFormAuditPlacement.target(frames: entry, navigationBottom: 100, contentBand: band,
-                                                                 window: window, anchor: heading, keepVisible: weekday))
+                                                                 window: window, weekday: weekday))
         XCTAssertEqual(target, 76, "the centre of the 12 pt forward window between the Call-type values and the heading")
         XCTAssertGreaterThan(target, 0, "the content moves up, never toward the scroll top")
         let moved = entry.map { $0.offsetBy(dx: 0, dy: -target) }
         XCTAssertTrue(HolidayCaptionAuditPlacement.clearsNavigation(moved, navigationBottom: 100, contentBand: band),
                       "every moved text is wholly under the band or wholly in content")
-        XCTAssertTrue(SlotFormAuditPlacement.anchorInContent(at: target, anchor: heading, keepVisible: weekday,
-                                                             window: window, contentBand: band),
-                      "the heading and the weekday row stay in content for the audit")
+        XCTAssertTrue(SlotFormAuditPlacement.weekdayInContent(at: target, weekday: weekday, contentBand: band),
+                      "the weekday row stays wholly in content for the audit")
         XCTAssertEqual(try XCTUnwrap(SlotFormAuditPlacement.target(frames: entry, navigationBottom: 100, contentBand: band,
-                                                                   window: window, anchor: nil, keepVisible: nil)), 76,
+                                                                   window: window, weekday: nil)), 76,
                        "unanchored, the nearest forward window is still the same card gap")
 
         // The measured scroll-top resting frames (iterations 3-4):
@@ -289,25 +357,78 @@ final class SetupUITests: XCTestCase {
         XCTAssertEqual(try XCTUnwrap(SlotFormAuditPlacement.legacyTarget(in: topRuns)), -163,
                        "the old policy repeated -163 against the scroll bound")
         let topTarget = try XCTUnwrap(SlotFormAuditPlacement.target(frames: top, navigationBottom: 100, contentBand: band, window: window,
-                                                                    anchor: CGRect(x: 32, y: 628.5, width: 134.5, height: 22.5),
-                                                                    keepVisible: CGRect(x: 32, y: 663, width: 107.5, height: 18)))
+                                                                    weekday: CGRect(x: 32, y: 663, width: 107.5, height: 18)))
         XCTAssertEqual(topTarget, 336, "forward from the top, the first window that also lifts the staffing rows into the band")
         XCTAssertTrue(HolidayCaptionAuditPlacement.clearsNavigation(top.map { $0.offsetBy(dx: 0, dy: -topTarget) },
                                                                     navigationBottom: 100, contentBand: band))
 
-        // Already overshot (the heading under the band): only the
-        // smallest backward move returns it, 4 pt inside the clearance.
+        // Already overshot (the weekday row under the band): only
+        // the smallest backward move returns it, 4 pt inside the
+        // clearance, and the heading above it clears with it.
         let overshot = [CGRect(x: 32, y: 40, width: 134.5, height: 22.5), CGRect(x: 32, y: 110, width: 107.5, height: 18),
                         CGRect(x: 32, y: 300, width: 100, height: 18)]
         let back = try XCTUnwrap(SlotFormAuditPlacement.target(frames: overshot, navigationBottom: 100, contentBand: band, window: window,
-                                                               anchor: overshot[0], keepVisible: overshot[1]))
+                                                               weekday: overshot[1]))
         XCTAssertEqual(back, -104, "the heading comes back to 144, just inside the content clearance, not to the scroll top")
         XCTAssertEqual(overshot[0].minY - back, 144, accuracy: 0.001)
+        XCTAssertTrue(SlotFormAuditPlacement.weekdayInContent(at: back, weekday: overshot[1], contentBand: band))
         XCTAssertTrue(HolidayCaptionAuditPlacement.clearsNavigation(overshot.map { $0.offsetBy(dx: 0, dy: -back) },
                                                                     navigationBottom: 100, contentBand: band))
         XCTAssertEqual(SlotFormAuditPlacement.validRuns(frames: [.null], navigationBottom: 100, contentBand: band), [])
         XCTAssertNil(SlotFormAuditPlacement.target(frames: [], navigationBottom: 100, contentBand: band, window: window,
-                                                   anchor: nil, keepVisible: nil))
+                                                   weekday: nil))
+    }
+
+    /// 220b round 5: the measured dark-AX5 SE frames at iteration 2
+    /// of the round-4 run (SE log 20261016-183817:4219). The heading
+    /// (145-282) and the weekday field (414.5-505) both sit in the
+    /// band, but a text at 28-97 crosses the clearance. Wholly
+    /// keeping the weekday field needs s in [-31, 274.5]
+    /// (414.5 - s >= 140 and 505 - s <= 536), which is disjoint from
+    /// every clearing run - the only exact solution, s = 5, balances
+    /// the 28-97 text's bottom on 92 and the heading's top on 140
+    /// across their 48 pt gap, the width of the forbidden zone
+    /// itself, a zero-width window no drag can hold. Round 4
+    /// returned the unanchored run centre +349 and walked the
+    /// staffing section 1000 pt away; round 5 takes the fallback
+    /// window: no crossing, at least 44 pt of the field in content.
+    func testSlotFormPlacementAX5FallsBackToVisibleWeekday() throws {
+        let window = CGRect(x: 0, y: 0, width: 375, height: 667)
+        let band = CGRect(x: 0, y: 132, width: 375, height: 404)
+        let frames = [CGRect(x: 32, y: -34.5, width: 146.5, height: 58.5), CGRect(x: 32, y: 145, width: 199, height: 137),
+                      CGRect(x: 32, y: 294, width: 188.5, height: 116.5), CGRect(x: 32, y: 517, width: 235, height: 204.5),
+                      CGRect(x: 32, y: 28, width: 252.5, height: 69)]
+        let weekdayField = CGRect(x: 32, y: 414.5, width: 311, height: 90.5)
+        let runs = SlotFormAuditPlacement.validRuns(frames: frames, navigationBottom: 100, contentBand: band)
+        XCTAssertEqual(runs, [SlotFormAuditPlacement.Run(start: -320, width: 146), SlotFormAuditPlacement.Run(start: 320, width: 58),
+                              SlotFormAuditPlacement.Run(start: 630, width: 332)],
+                       "the clearing runs the failing run logged")
+        for run in runs {
+            XCTAssertTrue(run.start + run.width <= -31 || run.start >= 274.5,
+                          "wholly in content (-31...274.5) is disjoint from every clearing run: \(run)")
+        }
+        let target = try XCTUnwrap(SlotFormAuditPlacement.target(frames: frames, navigationBottom: 100, contentBand: band,
+                                                                 window: window, weekday: weekdayField))
+        XCTAssertEqual(target, 325,
+                       "inside the 58 pt forward run, inset from the 44 pt edge (329) so the field keeps 48 pt in content")
+        XCTAssertTrue(HolidayCaptionAuditPlacement.clearsNavigation(frames.map { $0.offsetBy(dx: 0, dy: -target) },
+                                                                    navigationBottom: 100, contentBand: band),
+                      "every moved text is wholly under the band or wholly in content")
+        XCTAssertFalse(SlotFormAuditPlacement.weekdayInContent(at: target, weekday: weekdayField, contentBand: band),
+                       "wholly is the unsatisfiable stage here, by the arithmetic above")
+        XCTAssertEqual(SlotFormAuditPlacement.weekdayVisibleHeight(at: target, weekday: weekdayField, contentBand: band), 48,
+                       accuracy: 0.001, "at least the 44 pt fallback floor of the field sits in content")
+        XCTAssertTrue(SlotFormAuditPlacement.weekdayAnchorSatisfied(at: target, weekday: weekdayField, contentBand: band))
+
+        // A field far below every clearing run: no window keeps
+        // it, so nil and the caller fails at once instead of
+        // wandering forward.
+        let stranded = CGRect(x: 32, y: 414.5 + 1200, width: 311, height: 90.5)
+        XCTAssertNil(SlotFormAuditPlacement.target(frames: frames, navigationBottom: 100, contentBand: band,
+                                                   window: window, weekday: stranded),
+                     "never an unanchored forward window")
+        XCTAssertNil(SlotFormAuditPlacement.target(frames: frames, navigationBottom: 100, contentBand: band,
+                                                   window: window, weekday: .null))
     }
 
     /// Audit the exact S1 caption from round 3 after all its pixels are in
@@ -1518,7 +1639,7 @@ final class SetupUITests: XCTestCase {
         ], file: file, line: line)
     }
 
-    /// 220b rounds 3-4: audit the Slot form with no visible text in the
+    /// 220b rounds 3-5: audit the Slot form with no visible text in the
     /// navigation sampling band. The staffing audits land with the 220b
     /// Call-type card at the form's top: its "Call type" heading inside the
     /// navigation bars and "Presence"/"Call tier" crossing the blur ramp
@@ -1534,10 +1655,18 @@ final class SetupUITests: XCTestCase {
     /// direction for the smallest move at least 16 pt wide; on the SE that
     /// rejected the nearby 12-14 pt card-gap windows and dragged down to
     /// the scroll top, whose resting first text sits exactly at band.minY
-    /// and can never clear. Round 4 moves up instead, anchored on the
-    /// "Doctors required" heading, so the Call-type card passes under the
-    /// band while the count fields stay on screen (see
-    /// SlotFormAuditPlacement, pinned with the measured SE frames).
+    /// and can never clear. Round 4 anchored on the "Doctors required"
+    /// heading too; at dark AX5 on the SE that heading is 137 pt tall and
+    /// heading-plus-field in content is disjoint from every clearing
+    /// window, so round 5 anchors on the weekday count field alone -
+    /// wholly in content where a window allows it, otherwise at least
+    /// 44 pt of it in content (its full default-size height, so the audit
+    /// still samples a complete field) with the no-crossing rule
+    /// unweakened - and fails at once when no window satisfies either,
+    /// instead of wandering (see SlotFormAuditPlacement, pinned with the
+    /// measured light and AX5 frames). Placement only: the r4t Pro Max
+    /// leg converged here and its light audit still reported the phantom,
+    /// which is investigated separately (testSlotFormCallTypeCardAudit).
     @MainActor func positionSlotFormTextsClearOfNavigation(_ app: XCUIApplication,
                                                            file: StaticString = #filePath, line: UInt = #line) {
         let clearance: CGFloat = 8
@@ -1554,17 +1683,20 @@ final class SetupUITests: XCTestCase {
             let finite = [frame.minX, frame.minY, frame.maxX, frame.maxY, frame.width, frame.height].allSatisfy(\.isFinite)
             return finite && frame.width > 0 && frame.height > 0 ? frame : nil
         }
-        func measure() -> (navBottom: CGFloat, band: CGRect, window: CGRect, frames: [CGRect], anchor: CGRect?, weekday: CGRect?) {
+        func measure() -> (navBottom: CGFloat, band: CGRect, window: CGRect, frames: [CGRect], weekday: CGRect?) {
             let window = app.windows.firstMatch.frame
             let navBottom = navigationBottom(in: app)
             let bars = app.tabBars.allElementsBoundByIndex.map(\.frame)
             let top = navBottom + 24 + 8
             let bottom = (bars.map(\.minY).min() ?? window.maxY - 25) - 40 - 8
-            let heading = (scrollView ?? app).staticTexts
-                .matching(NSPredicate(format: "label == %@", "Doctors required")).firstMatch
             return (navBottom, CGRect(x: window.minX, y: top, width: window.width, height: bottom - top), window,
-                    visibleFormTextFrames(window), finiteFrame(of: heading),
+                    visibleFormTextFrames(window),
                     finiteFrame(of: app.textFields["setup.slot.count.weekday"]))
+        }
+        func crossingFrames(_ measured: (navBottom: CGFloat, band: CGRect, window: CGRect, frames: [CGRect], weekday: CGRect?)) -> [CGRect] {
+            measured.frames.filter {
+                !($0.maxY <= measured.navBottom - clearance || $0.minY >= measured.band.minY + clearance)
+            }
         }
         if app.keyboards.firstMatch.exists {
             let done = app.buttons["Done"].firstMatch
@@ -1572,17 +1704,47 @@ final class SetupUITests: XCTestCase {
             done.tap()
             XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 3))
         }
-        var stuck = false
-        for _ in 0..<6 where !stuck {
+        var satisfied = false
+        var moves = 0
+        var nonImprovingMoves = 0
+        var previousCrossingCount: Int?
+        var previousWeekdayVisible: CGFloat?
+        for _ in 0..<6 where !satisfied {
             let current = measure()
-            print("SLOT-FORM-PLACE navBottom \(current.navBottom); band \(current.band); anchor \(String(describing: current.anchor)); "
-                + "weekday \(String(describing: current.weekday)); frames \(current.frames)")
-            let clears = !current.frames.isEmpty
-                && HolidayCaptionAuditPlacement.clearsNavigation(current.frames, navigationBottom: current.navBottom,
-                                                                 contentBand: current.band)
-            let anchored = SlotFormAuditPlacement.anchorInContent(at: 0, anchor: current.anchor, keepVisible: current.weekday,
-                                                                  window: current.window, contentBand: current.band)
-            if clears && anchored { break }
+            let crossing = crossingFrames(current)
+            let weekdayVisible = SlotFormAuditPlacement.weekdayVisibleHeight(at: 0, weekday: current.weekday,
+                                                                             contentBand: current.band)
+            print("SLOT-FORM-PLACE navBottom \(current.navBottom); band \(current.band); "
+                + "weekday \(String(describing: current.weekday)); weekdayVisible \(weekdayVisible); "
+                + "crossing \(crossing); frames \(current.frames)")
+            guard current.weekday != nil else {
+                XCTFail("the weekday count field (setup.slot.count.weekday) has no finite frame, so the staffing "
+                    + "audit placement has no anchor; frames \(current.frames); navBottom \(current.navBottom); "
+                    + "band \(current.band)", file: file, line: line)
+                return
+            }
+            let clears = !current.frames.isEmpty && crossing.isEmpty
+            let anchored = SlotFormAuditPlacement.weekdayAnchorSatisfied(at: 0, weekday: current.weekday,
+                                                                         contentBand: current.band)
+            if clears && anchored { satisfied = true; break }
+            // Never wander: a move that improves neither the crossing
+            // count nor the weekday field's visible height may happen
+            // once (a backward return can reveal an unmeasured text
+            // above, as at AX5 iteration 2, and the next measured
+            // target recovers); a second such move fails here, located.
+            if moves > 0, let previousCrossingCount, let previousWeekdayVisible {
+                let improved = crossing.count < previousCrossingCount || weekdayVisible > previousWeekdayVisible
+                nonImprovingMoves = improved ? 0 : nonImprovingMoves + 1
+                if nonImprovingMoves > 1 {
+                    XCTFail("Slot-form placement is not converging: \(moves) moves without the weekday anchor or the "
+                        + "crossing count improving; crossing \(crossing); weekday \(String(describing: current.weekday)); "
+                        + "weekdayVisible \(weekdayVisible); frames \(current.frames); navBottom \(current.navBottom); "
+                        + "band \(current.band)", file: file, line: line)
+                    return
+                }
+            }
+            previousCrossingCount = crossing.count
+            previousWeekdayVisible = weekdayVisible
             // Offsets model only the measured frames: moving up can
             // only bring new text in at the bottom, deep in content,
             // and the loop re-measures and corrects any miss. The drag
@@ -1593,12 +1755,23 @@ final class SetupUITests: XCTestCase {
                                                         contentBand: current.band)
             guard let target = SlotFormAuditPlacement.target(frames: current.frames, navigationBottom: current.navBottom,
                                                              contentBand: current.band, window: current.window,
-                                                             anchor: current.anchor, keepVisible: current.weekday) else { break }
+                                                             weekday: current.weekday) else {
+                XCTFail("no clearing Slot-form window keeps the weekday count field wholly in content or at least "
+                    + "\(SlotFormAuditPlacement.minimumWeekdayVisible) pt of it in content; runs \(runs); "
+                    + "crossing \(crossing); weekday \(String(describing: current.weekday)); "
+                    + "weekdayVisible \(weekdayVisible); frames \(current.frames); navBottom \(current.navBottom); "
+                    + "band \(current.band)", file: file, line: line)
+                return
+            }
             // Drag from the far band edge so even a large forward move
             // stays inside the window in one gesture; a move longer
             // than the band is capped and the loop re-measures.
             let travel = (current.band.maxY - 16) - (current.band.minY + 16)
-            guard travel > 20 else { break }
+            guard travel > 20, target != 0 else {
+                XCTFail("Slot-form placement cannot drag to target \(target) within band \(current.band); "
+                    + "frames \(current.frames)", file: file, line: line)
+                return
+            }
             let distance = min(abs(target) + 10, travel)
             let origin = app.coordinate(withNormalizedOffset: .zero)
             let gutterX = (scrollView?.frame.minX ?? current.window.minX) - current.window.minX + 8
@@ -1617,22 +1790,26 @@ final class SetupUITests: XCTestCase {
                 if settled >= 2 { break }
                 previous = frames
             }
+            moves += 1
             if previous == current.frames {
-                print("SLOT-FORM-SCROLL no progress at target \(target); frames unchanged")
-                stuck = true
+                XCTFail("Slot-form placement drag to target \(target) made no progress; frames unchanged: "
+                    + "\(current.frames)", file: file, line: line)
+                return
             }
         }
+        if satisfied { return }
         let final = measure()
-        let crossing = final.frames.filter {
-            !($0.maxY <= final.navBottom - clearance || $0.minY >= final.band.minY + clearance)
-        }
-        let anchoredFinal = SlotFormAuditPlacement.anchorInContent(at: 0, anchor: final.anchor, keepVisible: final.weekday,
-                                                                   window: final.window, contentBand: final.band)
-        XCTAssertTrue(!final.frames.isEmpty && crossing.isEmpty && anchoredFinal,
+        let finalCrossing = crossingFrames(final)
+        let finalVisible = SlotFormAuditPlacement.weekdayVisibleHeight(at: 0, weekday: final.weekday,
+                                                                       contentBand: final.band)
+        let anchoredFinal = SlotFormAuditPlacement.weekdayAnchorSatisfied(at: 0, weekday: final.weekday,
+                                                                          contentBand: final.band)
+        XCTAssertTrue(!final.frames.isEmpty && finalCrossing.isEmpty && anchoredFinal,
                       "every visible Slot-form text is wholly under the navigation band or wholly in content "
-                          + "before its audit (220b rounds 3-4), with the staffing counts in content; "
-                          + "crossing \(crossing); anchor \(String(describing: final.anchor)); "
-                          + "weekday \(String(describing: final.weekday)); navBottom \(final.navBottom); "
+                          + "before its audit (220b rounds 3-5), with the weekday count field in content or at least "
+                          + "\(SlotFormAuditPlacement.minimumWeekdayVisible) pt of it visible there; "
+                          + "crossing \(finalCrossing); weekday \(String(describing: final.weekday)); "
+                          + "weekdayVisible \(finalVisible); frames \(final.frames); navBottom \(final.navBottom); "
                           + "band \(final.band)",
                       file: file, line: line)
     }
