@@ -1,0 +1,89 @@
+# Web CI gates (typecheck, schema pins, RTL lint, unit tests) and Playwright e2e,
+# running on GitHub's Linux runners so the owner's Mac doesn't have to.
+#
+# Deliberately NOT run here: `check:privacy`. It needs local-only real-data
+# dictionaries that are never committed, so it must stay on the Mac.
+name: web
+
+on:
+  push:
+    branches:
+      - phase-2
+      - 'plan/**'
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  gates:
+    name: Web & engine gates
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # No .nvmrc and no package.json "engines" field, so pin to Node 22.
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci --ignore-scripts
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Schema pins
+        run: npm run check:schema
+
+      - name: RTL lint
+        run: npm run lint:rtl -w @rota/web
+
+      # Root `npm test` is `npm test --workspaces --if-present`, so both the
+      # engine and web suites run under each time zone.
+      - name: Unit tests (TZ=UTC)
+        run: TZ=UTC npm test
+
+      - name: Unit tests (TZ=Asia/Riyadh)
+        run: TZ=Asia/Riyadh npm test
+
+  e2e:
+    name: Playwright e2e
+    runs-on: ubuntu-latest
+    needs: gates
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci --ignore-scripts
+
+      # playwright.config.ts projects: chromium + webkit.
+      - name: Install Playwright browsers
+        working-directory: apps/web
+        run: npx playwright install --with-deps chromium webkit
+
+      - name: Run e2e
+        run: npm run e2e -w @rota/web
+
+      - name: Upload Playwright report
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: apps/web/playwright-report
+          retention-days: 7
+
+      - name: Upload test results
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-results
+          path: apps/web/test-results
+          retention-days: 7
