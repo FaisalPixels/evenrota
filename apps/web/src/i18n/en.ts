@@ -40,6 +40,7 @@ export const en = {
   'design.home.sampleTitle': 'Just looking?',
   'design.home.demoHint': 'An invented department with invented doctors. Nothing you do here leaves this browser.',
   'design.home.demoTitle': 'Demo department',
+  'design.home.setUpOwn': 'Set up your own department',
   'design.setup.stepOf': 'Step {n} of {total}',
   'design.today.title': 'On call today',
   'design.today.none': 'No rota covers today ({date}) yet.',
