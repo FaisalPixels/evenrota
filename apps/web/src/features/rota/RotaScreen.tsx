@@ -80,14 +80,14 @@ export default function RotaScreen({ month }: { month: MonthKey }) {
   const generatingIndicator =
     rota.generating !== null ? (
       <span
-        className="flex min-w-0 flex-1 basis-72 items-center gap-3 rounded-lg border border-accent/30 bg-accent-soft/60 px-3 py-1.5 text-sm"
+        className="flex min-w-0 flex-1 basis-80 flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border border-accent/30 bg-accent-soft/60 px-3 py-1.5 text-sm"
         data-testid="generating-indicator"
       >
         <span aria-hidden="true" className="shimmer h-1.5 w-16 shrink-0 rounded-full" />
         <span className="tabular font-semibold text-accent-strong" data-testid="elapsed">
           {t('rota.elapsed', { seconds: (elapsedMs / 1000).toFixed(0) })}
         </span>
-        <span className="min-w-0 flex-1 truncate text-muted">{t('rota.stage')}</span>
+        <span className="min-w-48 flex-1 text-muted">{t('rota.stage')}</span>
         <Button variant="danger" size="sm" onClick={rota.cancel} data-testid="cancel-generate">
           {t('rota.cancel')}
         </Button>
@@ -169,8 +169,8 @@ export default function RotaScreen({ month }: { month: MonthKey }) {
             <Button onClick={askGenerate} disabled={generating || busyElsewhere} data-testid="generate" icon={<WandSparkles />}>
               {t('rota.generate')}
             </Button>
-            {rota.canUndo && (
-              <Button variant="ghost" onClick={rota.undo} disabled={generating} data-testid="undo" icon={<Undo2 className="rtl:-scale-x-100" />}>
+            {rota.canUndo && !generating && (
+              <Button variant="ghost" onClick={rota.undo} data-testid="undo" icon={<Undo2 className="rtl:-scale-x-100" />}>
                 {t('rota.undo')}
               </Button>
             )}
