@@ -301,9 +301,9 @@ export function ExtensionsPage() {
 
   if (!hospital) {
     return (
-      <main className="mx-auto flex w-full max-w-3xl flex-col gap-4 px-4 py-6" data-testid="extensions-empty">
+      <div className="flex w-full max-w-3xl flex-col gap-4" data-testid="extensions-empty">
         <div className="flex min-w-0 flex-col gap-1">
-          <h2 className="text-xl font-semibold text-text">{t('page.extensions.title')}</h2>
+          <h2 className="font-display text-2xl leading-tight font-semibold tracking-tight text-text">{t('page.extensions.title')}</h2>
         </div>
         <EmptyState
           title={t('dir.empty.title')}
@@ -327,15 +327,15 @@ export function ExtensionsPage() {
             onClose={(saved) => setDialog(saved && dialog.continueToEntry ? { kind: 'entry', entry: null, presetType: 'extension' } : { kind: 'none' })}
           />
         )}
-      </main>
+      </div>
     );
   }
 
   return (
-    <main className="mx-auto flex w-full max-w-4xl flex-col gap-4 px-4 py-6">
+    <div className="flex w-full max-w-4xl flex-col gap-4">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="flex min-w-0 flex-col gap-1">
-          <h2 className="text-xl font-semibold text-text">{t('page.extensions.title')}</h2>
+          <h2 className="font-display text-2xl leading-tight font-semibold tracking-tight text-text">{t('page.extensions.title')}</h2>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <Select
@@ -483,6 +483,6 @@ export function ExtensionsPage() {
           onClose={() => setDialog({ kind: 'none' })}
         />
       )}
-    </main>
+    </div>
   );
 }
