@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { generate, presetById, saudiScfhsPreset, validateRota } from '../src/index';
+import { generate, presetById, validateRota } from '../src/index';
 import { T } from './helpers';
 import type { Department } from '../src/types';
 
@@ -14,9 +14,3 @@ it.each(['emergency-3x8h', 'medicine-2x12h'])('216b %s generates a complete mont
   expect(validateRota({ ...input, calls: r.calls }).strictCost).toBe(0);
   expect(r.warnings.filter(w => w.startsWith('Internal check failed'))).toEqual([]);
 }, T);
-
-it('Saudi Call Gap source names no real department (share-ready 6a)', () => {
-  expect(saudiScfhsPreset().rules.callGap.source).toBe(
-    'First department practice; SCFHS publishes no figure',
-  );
-});

@@ -29,7 +29,7 @@ const GS_CURRICULUM = 'SCFHS General Surgery curriculum (2015, reposted Sep 2025
 /** Saudi Commission for Health Specialties. Grades: junior R1–R3, senior R4–R5 (GS curriculum). */
 export function saudiScfhsPreset(): Preset {
   const rules = defaultRuleSettings();
-  rules.callGap = { ...rules.callGap, minDays: 3, source: 'First department practice; SCFHS publishes no figure' };
+  rules.callGap = { ...rules.callGap, minDays: 3, source: 'DMC General Surgery practice; SCFHS publishes no figure' };
   rules.maxCallsPerMonth = {
     ...rules.maxCallsPerMonth,
     byTrainingLevel: { '1': 7, '2': 7, '3': 6, '4': 6, '5': 6 },

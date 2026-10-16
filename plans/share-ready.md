@@ -966,3 +966,12 @@ Deviations from round 1, each deliberate:
 
 
 
+
+## Planner follow-up (2026-10-16): preset source rename deferred
+
+The 6a change to the Saudi SCFHS Preset's Call Gap `source` string was reverted before merge. That string is
+carried into the web ops characterisation snapshots, the Apple setup/inputs goldens and the July fixtures, so
+renaming it means regenerating those files. Plans 220b and 221b regenerate the same goldens at the moment, so
+this rename is now a small follow-up after both merge: change `packages/engine/src/presets.ts`, the presets
+test, both `ops.characterisation` snapshots (`vitest -u`), and regenerate the Apple goldens and fixtures with
+their `make-*.mts` scripts. Leave `spikes/` unchanged.
