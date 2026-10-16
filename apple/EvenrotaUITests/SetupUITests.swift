@@ -2092,7 +2092,10 @@ extension SetupUITests {
 
     @MainActor private func cycleReveal(_ element: XCUIElement, in app: XCUIApplication) {
         XCTAssertTrue(element.waitForExistence(timeout: 10))
-        for _ in 0..<30 {
+        // 221b's burden card lengthened the AX5 RTL form past thirty
+        // half-screen drags: the pre-audit name reveal landed one drag
+        // short of clear of the sheet's chrome line.
+        for _ in 0..<40 {
             cycleStable(element)
             let window = app.windows.firstMatch.frame
             let top = app.navigationBars.allElementsBoundByIndex.map { $0.frame.maxY }.max() ?? window.minY
@@ -2157,6 +2160,16 @@ extension SetupUITests {
             // landed name and a fresh row prove the add went through.
             focusAndType(app.textFields["setup.rule.fairness.burden.name"], className, in: app)
             XCTAssertEqual(app.textFields["setup.rule.fairness.burden.name"].value as? String, className, "the class name lands")
+            // At AX5/RTL the Add row sits partly under the open pad, and a
+            // correction drag that starts over the name field selects text
+            // instead of scrolling, so the tap landed on the pad itself. Put
+            // the pad down first, as the weight step below already does.
+            let done = app.buttons["setup.keyboard.done"].firstMatch
+            if app.keyboards.firstMatch.exists {
+                XCTAssertTrue(done.waitForExistence(timeout: 5), "the pad's Done button")
+                done.tap()
+                XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 5), "the pad puts down")
+            }
             tapVisible(app.buttons["setup.rule.fairness.burden.add"], in: app)
             let row = app.staticTexts[rowName]
             XCTAssertTrue(row.waitForExistence(timeout: 10), "the burden-class row appears")

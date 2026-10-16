@@ -322,11 +322,13 @@ final class SetupCoreTests: XCTestCase {
         XCTAssertFalse(String(decoding: state, as: UTF8.self).contains("burdenWeights"), "an emptied map removes the key")
 
         // The Slot form's burden class rides the shared slotFromForm: trimmed
-        // on save, seeded on re-edit, and cleared back to absent.
+        // on save, seeded on re-edit, and cleared back to absent. The generic
+        // preset ships grades but no Slots, so the Slot is made here through
+        // the shared saveSlot and its grades come from the department.
         dept = try XCTUnwrap(DepartmentSnapshot.active(in: state))
-        let slot = try XCTUnwrap(dept.slots.first)
+        XCTAssertTrue(dept.slots.isEmpty, "the generic preset starts with no Slots")
         var form = SlotFormFields()
-        form.name = "Measure duty"; form.gradeIds = slot.gradeIds
+        form.name = "Measure duty"; form.gradeIds = dept.grades.map(\.id)
         form.weekdayHours = .init(start: "08:00", hours: "12")
         form.runsOn = [0, 1, 2, 3, 4, 5, 6]; form.restDaysBefore = "0"; form.restDaysAfter = "2"
         form.burdenClass = " hot "
