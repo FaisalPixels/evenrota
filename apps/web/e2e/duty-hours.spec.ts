@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import { seedSample, waitForSaved } from './helpers/seed';
 import { bestPossibleStatus } from './helpers/solve';
+import { SCHEMA_VERSION } from '../src/state/types';
 
 const tags = ['wcag2a','wcag2aa','wcag21a','wcag21aa'];
 async function axe(page: Page) {
@@ -40,7 +41,7 @@ for (const timezoneId of ['Asia/Riyadh','America/New_York']) {
       await waitForSaved(page);
       const before = await savedDocument(page);
       const record = before.departments.find((r:any)=>r.department.id===before.activeDepartmentId);
-      expect(before.schemaVersion).toBe(9);
+      expect(before.schemaVersion).toBe(SCHEMA_VERSION);
       expect(record.department.doctors.find((d:any)=>d.id==='j1').contractedFraction).toBe(0.6);
       expect(record.department.sessionHours).toEqual({orDay:8,opdAm:4.5,opdPm:3.5,academicDay:6});
       await page.goto('/rota/2026-04');
