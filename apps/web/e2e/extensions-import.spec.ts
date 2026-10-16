@@ -170,3 +170,19 @@ test('a doctors-shaped file is refused with zero pairs, and Arabic headers impor
   await expect(kitchen.getByText('0123')).toBeVisible();
   expect(await doctorsSnapshot(page)).toEqual(doctorsBefore);
 });
+
+for (const colorScheme of ['light', 'dark'] as const) {
+  test(`import review axe (${colorScheme})`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' });
+    await seedSample(page);
+    await addHospital(page);
+    await page.getByRole('button', { name: 'Import a list' }).click();
+    const dialog = page.getByRole('dialog');
+    await dialog.getByLabel('Paste from a spreadsheet').fill('Department\tExt\nKitchen\t0123\nLab\t-');
+    await dialog.getByRole('button', { name: 'Continue' }).click();
+    await axe(page); // the columns stage
+    await dialog.getByRole('button', { name: 'Continue' }).click();
+    await expect(dialog.getByText('1 services will be added as unverified suggestions.')).toBeVisible();
+    await axe(page); // the review table
+  });
+}
