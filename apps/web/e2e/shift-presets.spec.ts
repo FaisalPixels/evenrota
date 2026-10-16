@@ -2,6 +2,7 @@ import { test, expect } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import AxeBuilder from '@axe-core/playwright';
 import { seedSample, waitForSaved } from './helpers/seed';
+import { SCHEMA_VERSION } from '../src/state/types';
 
 for (const [preset, slots] of [['emergency-3x8h', ['Morning', 'Evening', 'Night']], ['medicine-2x12h', ['Day', 'Night']]] as const) {
   test(`${preset}: create, edit, generate, publish and reload`, async ({ page }) => {
@@ -68,7 +69,7 @@ for (const [preset, slots] of [['emergency-3x8h', ['Morning', 'Evening', 'Night'
     await page.getByTestId('publish-confirm').click();
     const payload = JSON.parse(await readFile((await (await download).path())!, 'utf8'));
     const record = payload.state.departments.find((r: { presetId: string }) => r.presetId === preset);
-    expect(payload.schemaVersion).toBe(9);
+    expect(payload.schemaVersion).toBe(SCHEMA_VERSION);
     expect(record.months['2026-04'].revisions[0].calls).toHaveLength(slots.length * 30);
     expect(record.department.slots.every((s: object) => !('callGapMinDays' in s) && !('maxConsecutiveNights' in s))).toBe(true);
     await waitForSaved(page); await page.reload();
