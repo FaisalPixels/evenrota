@@ -19,6 +19,8 @@
 #   apple/scripts/test.sh --preflight             steps 1-5 only, no simulator (R0/P2)
 #   apple/scripts/test.sh --device "iPhone SE (3rd generation)@27.0" [--device …]
 #   apple/scripts/test.sh --only EvenrotaTests/WorstSeedTests [--only …]
+#   apple/scripts/test.sh --real-device           only the opt-in physical-iPhone measurement
+#   apple/scripts/test.sh --device-id <UDID>       choose a physical iPhone explicitly
 #   apple/scripts/test.sh --probe                 also run the throttling probe (minutes)
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
@@ -35,19 +37,39 @@ iPad Air 11-inch (M3)@26.0
 iPad Air 11-inch (M4)@27.0"
 
 devices=""
+device_count=0
 only=""
 probe=0
 preflight=0
+real_device=0
+device_id=""
+measure=0
 while [ $# -gt 0 ]; do
   case $1 in
     --device) devices="${devices:+$devices
-}$2"; shift 2 ;;
+}$2"; device_count=$((device_count + 1)); shift 2 ;;
     --only) only="$only -only-testing:$2"; shift 2 ;;
+    --real-device) real_device=1; shift ;;
+    --device-id) [ $# -ge 2 ] || { echo "--device-id needs a UDID" >&2; exit 2; }; real_device=1; device_id=$2; shift 2 ;;
+    --measure) measure=1; shift ;;
     --probe) probe=1; shift ;;
     --preflight) preflight=1; shift ;;
     *) echo "unknown argument $1" >&2; exit 2 ;;
   esac
 done
+# Dispatch BEFORE installing the simulator shutdown trap or preflight.
+if [ "$real_device" = 1 ]; then
+  if [ -n "$devices$only" ] || [ "$probe" = 1 ] || [ "$preflight" = 1 ] || [ "$measure" = 1 ]; then
+    echo "--real-device/--device-id cannot be combined with simulator options or --preflight" >&2
+    exit 2
+  fi
+  mkdir -p "$out/real-iphone"
+  exec "$here/real-iphone.sh" "$device_id"
+fi
+if [ "$measure" = 1 ] && { [ "$device_count" -ne 1 ] || [ "$only" != " -only-testing:EvenrotaTests/WorstSeedTests/testRealIphoneMeasurement" ] || [ "$probe" = 1 ] || [ "$preflight" = 1 ]; }; then
+  echo "--measure requires one explicit --device and --only EvenrotaTests/WorstSeedTests/testRealIphoneMeasurement" >&2
+  exit 2
+fi
 [ -n "$devices" ] || devices=$DEFAULT_DEVICES
 
 # Preflight (R0/P2): the host-only steps, in order, stopping at the first
@@ -109,7 +131,7 @@ echo "$devices" | while IFS= read -r spec; do
     python3 "$here/scan-socket-probe.py" "$udid" "$run/$label.scan-sockets.json" > "$run/$label.scan-sockets.log" 2>&1 &
     scan_probe=$!
   fi
-  TEST_RUNNER_EVENROTA_RESULTS_DIR="$run/json" TEST_RUNNER_EVENROTA_PROBE=$probe TEST_RUNNER_EVENROTA_SCAN_MEDIA="${EVENROTA_SCAN_MEDIA:-}" \
+  TEST_RUNNER_EVENROTA_IPHONE_MEASURE=$measure TEST_RUNNER_EVENROTA_MEASURE_REVISION="$(git -C "$root" rev-parse HEAD)" TEST_RUNNER_EVENROTA_RESULTS_DIR="$run/json" TEST_RUNNER_EVENROTA_PROBE=$probe TEST_RUNNER_EVENROTA_SCAN_MEDIA="${EVENROTA_SCAN_MEDIA:-}" \
     xcodebuild test-without-building -project "$apple/Evenrota.xcodeproj" -scheme Evenrota \
     -destination "platform=iOS Simulator,id=$udid" -derivedDataPath "$dd" $only \
     -collect-test-diagnostics never -resultBundlePath "$run/$label.xcresult" > "$run/$label.log" 2>&1 || true
