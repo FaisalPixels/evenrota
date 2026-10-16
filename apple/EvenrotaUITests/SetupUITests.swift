@@ -51,6 +51,118 @@ enum HolidayCaptionAuditPlacement {
     }
 }
 
+/// 220b round 4: pick a Slot-form scroll offset with no visible text in
+/// the navigation sampling band, anchored on the "Doctors required"
+/// heading and keeping the weekday count field in content. Pure
+/// geometry, so the round-3 search failure is pinned by a unit check.
+enum SlotFormAuditPlacement {
+    struct Run: Equatable {
+        let start: CGFloat
+        let width: CGFloat
+        var midpoint: CGFloat { start + width / 2 }
+    }
+
+    private static func finitePositive(_ frame: CGRect) -> Bool {
+        [frame.minX, frame.minY, frame.maxX, frame.maxY, frame.width, frame.height].allSatisfy(\.isFinite)
+            && frame.size.width > 0 && frame.size.height > 0
+    }
+
+    /// s moves the content up by s (negative s moves it down).
+    private static func clears(_ frames: [CGRect], at s: CGFloat, navigationBottom: CGFloat, contentBand: CGRect, clearance: CGFloat) -> Bool {
+        frames.allSatisfy {
+            $0.maxY - s <= navigationBottom - clearance || $0.minY - s >= contentBand.minY + clearance
+        }
+    }
+
+    /// Valid scroll positions, sampled every 2 pt over -320...960,
+    /// grouped into runs exactly as the round-3 search sampled them.
+    static func validRuns(frames: [CGRect], navigationBottom: CGFloat, contentBand: CGRect, clearance: CGFloat = 8) -> [Run] {
+        guard !frames.isEmpty, frames.allSatisfy(finitePositive), navigationBottom.isFinite,
+              finitePositive(contentBand) else { return [] }
+        var runs: [Run] = []
+        var runStart: CGFloat?
+        var s: CGFloat = -320
+        while s <= 960 {
+            let ok = clears(frames, at: s, navigationBottom: navigationBottom, contentBand: contentBand, clearance: clearance)
+            if ok {
+                if runStart == nil { runStart = s }
+            } else if let start = runStart {
+                runs.append(Run(start: start, width: s - start))
+                runStart = nil
+            }
+            s += 2
+        }
+        if let start = runStart { runs.append(Run(start: start, width: 962 - start)) }
+        return runs
+    }
+
+    /// The round-3 policy, kept so its failure stays pinned: the
+    /// smallest move with a run at least 16 pt wide, either direction.
+    /// On the measured SE entry that rejected every nearby 12-14 pt
+    /// window and chose -234, down toward the scroll top, where the
+    /// resting layout itself violates the clearance.
+    static func legacyTarget(in runs: [Run]) -> CGFloat? {
+        let wide = runs.filter { $0.width >= 16 }
+        let pool = wide.isEmpty ? runs : wide
+        return pool.min { abs($0.midpoint) < abs($1.midpoint) }?.midpoint
+    }
+
+    /// After moving up by s, the anchor heading is wholly in content
+    /// and on screen, and the weekday count field is wholly in the
+    /// content band. A missing frame imposes no constraint.
+    static func anchorInContent(at s: CGFloat, anchor: CGRect?, keepVisible: CGRect?, window: CGRect,
+                                contentBand: CGRect, clearance: CGFloat = 8) -> Bool {
+        if let anchor {
+            guard finitePositive(anchor), anchor.minY - s >= contentBand.minY + clearance,
+                  anchor.maxY - s <= window.maxY else { return false }
+        }
+        if let keepVisible {
+            guard finitePositive(keepVisible), keepVisible.minY - s >= contentBand.minY + clearance,
+                  keepVisible.maxY - s <= contentBand.maxY else { return false }
+        }
+        return true
+    }
+
+    /// The nearest forward window at least 12 pt wide that keeps the
+    /// anchor section in content, so the card above it passes wholly
+    /// under the navigation band and the staffing fields stay on
+    /// screen. A backward move is chosen only when no forward window
+    /// keeps the anchor (the anchor already sits under the band), and
+    /// then only the smallest move that returns it to content: never
+    /// the scroll top. Offsets model only the measured frames, so the
+    /// caller re-measures after every drag.
+    static func target(frames: [CGRect], navigationBottom: CGFloat, contentBand: CGRect, window: CGRect,
+                       anchor: CGRect?, keepVisible: CGRect?, clearance: CGFloat = 8, minimumRunWidth: CGFloat = 12) -> CGFloat? {
+        guard finitePositive(window) else { return nil }
+        let wide = validRuns(frames: frames, navigationBottom: navigationBottom, contentBand: contentBand, clearance: clearance)
+            .filter { $0.width >= minimumRunWidth }
+        guard !wide.isEmpty else { return nil }
+        let forward = wide.map(\.midpoint).filter {
+            $0 > 0 && anchorInContent(at: $0, anchor: anchor, keepVisible: keepVisible, window: window,
+                                      contentBand: contentBand, clearance: clearance)
+        }
+        if let nearest = forward.min() { return nearest }
+        var backward: [CGFloat] = []
+        for run in wide {
+            var s = min(run.start + run.width - 2, -2)
+            while s >= run.start {
+                if anchorInContent(at: s, anchor: anchor, keepVisible: keepVisible, window: window,
+                                   contentBand: contentBand, clearance: clearance) {
+                    let inset = s - 4
+                    let insetOK = clears(frames, at: inset, navigationBottom: navigationBottom, contentBand: contentBand, clearance: clearance)
+                        && anchorInContent(at: inset, anchor: anchor, keepVisible: keepVisible, window: window,
+                                           contentBand: contentBand, clearance: clearance)
+                    backward.append(insetOK ? inset : s)
+                    break
+                }
+                s -= 2
+            }
+        }
+        if let nearest = backward.max() { return nearest }
+        return wide.map(\.midpoint).filter { $0 > 0 }.min()
+    }
+}
+
 final class SetupUITests: XCTestCase {
     override func setUp() {
         continueAfterFailure = false
@@ -120,6 +232,82 @@ final class SetupUITests: XCTestCase {
         XCTAssertNil(HolidayCaptionAuditPlacement.targetY(caption: holiday, captions: [.null], window: window, navigationBottom: 74, contentBand: band))
         XCTAssertNil(HolidayCaptionAuditPlacement.targetY(caption: holiday, captions: [holiday], window: window, navigationBottom: 74,
                                                          contentBand: CGRect(x: 0, y: 106, width: 375, height: 60)))
+    }
+
+    /// 220b round 4: the Slot-form search must take the forward
+    /// 12 pt card-gap window over the round-3 policy's -234, which
+    /// dragged toward the scroll top (SE log 20261016-160545:1293).
+    func testSlotFormPlacementPicksForwardAnchorWindow() throws {
+        let window = CGRect(x: 0, y: 0, width: 375, height: 667)
+        let band = CGRect(x: 0, y: 132, width: 375, height: 404)
+        // The measured SE entry frames, iteration 1 of the round-3 run:
+        // "Call type" 72, "Presence"/"Call tier" 106.5, their values
+        // 139.5, "Doctors required" 220.5, "Weekday doctors" 255, the
+        // staffing rows below, and -9 above the window.
+        let entry = [CGRect(x: 32, y: 72, width: 70, height: 22.5), CGRect(x: 32, y: 106.5, width: 58, height: 18),
+                     CGRect(x: 191.5, y: 106.5, width: 48, height: 18), CGRect(x: 32, y: 220.5, width: 134.5, height: 22.5),
+                     CGRect(x: 32, y: 255, width: 107.5, height: 18), CGRect(x: 32, y: 373, width: 108.5, height: 18),
+                     CGRect(x: 32, y: 491, width: 98, height: 18), CGRect(x: 32, y: 569, width: 289, height: 58),
+                     CGRect(x: 32, y: 335.75, width: 228.5, height: 22.5), CGRect(x: 32, y: 453.75, width: 221.5, height: 22.5),
+                     CGRect(x: 32, y: -9, width: 215, height: 22.5), CGRect(x: 32, y: 139.5, width: 127.5, height: 22.5),
+                     CGRect(x: 191.5, y: 139.5, width: 127.5, height: 22.5)]
+        let runs = SlotFormAuditPlacement.validRuns(frames: entry, navigationBottom: 100, contentBand: band)
+        XCTAssertEqual(runs, [SlotFormAuditPlacement.Run(start: -320, width: 172), SlotFormAuditPlacement.Run(start: -78, width: 12),
+                              SlotFormAuditPlacement.Run(start: 70, width: 12), SlotFormAuditPlacement.Run(start: 182, width: 14),
+                              SlotFormAuditPlacement.Run(start: 300, width: 14), SlotFormAuditPlacement.Run(start: 418, width: 12),
+                              SlotFormAuditPlacement.Run(start: 536, width: 426)],
+                       "the runs the failing run logged")
+        XCTAssertEqual(try XCTUnwrap(SlotFormAuditPlacement.legacyTarget(in: runs)), -234,
+                       "the round-3 policy chose -234, down toward the scroll top")
+        let heading = CGRect(x: 32, y: 220.5, width: 134.5, height: 22.5)
+        let weekday = CGRect(x: 32, y: 255, width: 107.5, height: 18)
+        let target = try XCTUnwrap(SlotFormAuditPlacement.target(frames: entry, navigationBottom: 100, contentBand: band,
+                                                                 window: window, anchor: heading, keepVisible: weekday))
+        XCTAssertEqual(target, 76, "the centre of the 12 pt forward window between the Call-type values and the heading")
+        XCTAssertGreaterThan(target, 0, "the content moves up, never toward the scroll top")
+        let moved = entry.map { $0.offsetBy(dx: 0, dy: -target) }
+        XCTAssertTrue(HolidayCaptionAuditPlacement.clearsNavigation(moved, navigationBottom: 100, contentBand: band),
+                      "every moved text is wholly under the band or wholly in content")
+        XCTAssertTrue(SlotFormAuditPlacement.anchorInContent(at: target, anchor: heading, keepVisible: weekday,
+                                                             window: window, contentBand: band),
+                      "the heading and the weekday row stay in content for the audit")
+        XCTAssertEqual(try XCTUnwrap(SlotFormAuditPlacement.target(frames: entry, navigationBottom: 100, contentBand: band,
+                                                                   window: window, anchor: nil, keepVisible: nil)), 76,
+                       "unanchored, the nearest forward window is still the same card gap")
+
+        // The measured scroll-top resting frames (iterations 3-4):
+        // "Name" rests at 132, exactly band.minY, so no backward move
+        // can clear it. The old policy repeated -163 there.
+        let top = [CGRect(x: 32, y: 132, width: 36, height: 18), CGRect(x: 32, y: 210, width: 97, height: 18),
+                   CGRect(x: 32, y: 240, width: 310, height: 58), CGRect(x: 32, y: 320.75, width: 85.5, height: 22.5),
+                   CGRect(x: 32, y: 366, width: 77, height: 18), CGRect(x: 32, y: 480, width: 70, height: 22.5),
+                   CGRect(x: 32, y: 514.5, width: 58, height: 18), CGRect(x: 191.5, y: 514.5, width: 48, height: 18),
+                   CGRect(x: 32, y: 628.5, width: 134.5, height: 22.5), CGRect(x: 32, y: 663, width: 107.5, height: 18),
+                   CGRect(x: 32, y: 399, width: 215, height: 22.5), CGRect(x: 32, y: 547.5, width: 127.5, height: 22.5),
+                   CGRect(x: 191.5, y: 547.5, width: 127.5, height: 22.5)]
+        let topRuns = SlotFormAuditPlacement.validRuns(frames: top, navigationBottom: 100, contentBand: band)
+        XCTAssertEqual(try XCTUnwrap(SlotFormAuditPlacement.legacyTarget(in: topRuns)), -163,
+                       "the old policy repeated -163 against the scroll bound")
+        let topTarget = try XCTUnwrap(SlotFormAuditPlacement.target(frames: top, navigationBottom: 100, contentBand: band, window: window,
+                                                                    anchor: CGRect(x: 32, y: 628.5, width: 134.5, height: 22.5),
+                                                                    keepVisible: CGRect(x: 32, y: 663, width: 107.5, height: 18)))
+        XCTAssertEqual(topTarget, 336, "forward from the top, the first window that also lifts the staffing rows into the band")
+        XCTAssertTrue(HolidayCaptionAuditPlacement.clearsNavigation(top.map { $0.offsetBy(dx: 0, dy: -topTarget) },
+                                                                    navigationBottom: 100, contentBand: band))
+
+        // Already overshot (the heading under the band): only the
+        // smallest backward move returns it, 4 pt inside the clearance.
+        let overshot = [CGRect(x: 32, y: 40, width: 134.5, height: 22.5), CGRect(x: 32, y: 110, width: 107.5, height: 18),
+                        CGRect(x: 32, y: 300, width: 100, height: 18)]
+        let back = try XCTUnwrap(SlotFormAuditPlacement.target(frames: overshot, navigationBottom: 100, contentBand: band, window: window,
+                                                               anchor: overshot[0], keepVisible: overshot[1]))
+        XCTAssertEqual(back, -104, "the heading comes back to 144, just inside the content clearance, not to the scroll top")
+        XCTAssertEqual(overshot[0].minY - back, 144, accuracy: 0.001)
+        XCTAssertTrue(HolidayCaptionAuditPlacement.clearsNavigation(overshot.map { $0.offsetBy(dx: 0, dy: -back) },
+                                                                    navigationBottom: 100, contentBand: band))
+        XCTAssertEqual(SlotFormAuditPlacement.validRuns(frames: [.null], navigationBottom: 100, contentBand: band), [])
+        XCTAssertNil(SlotFormAuditPlacement.target(frames: [], navigationBottom: 100, contentBand: band, window: window,
+                                                   anchor: nil, keepVisible: nil))
     }
 
     /// Audit the exact S1 caption from round 3 after all its pixels are in
@@ -1330,7 +1518,7 @@ final class SetupUITests: XCTestCase {
         ], file: file, line: line)
     }
 
-    /// 220b round 3: audit the Slot form with no visible text in the
+    /// 220b rounds 3-4: audit the Slot form with no visible text in the
     /// navigation sampling band. The staffing audits land with the 220b
     /// Call-type card at the form's top: its "Call type" heading inside the
     /// navigation bars and "Presence"/"Call tier" crossing the blur ramp
@@ -1342,7 +1530,14 @@ final class SetupUITests: XCTestCase {
     /// caption rule is applied to every visible form text: scroll until
     /// each frame is wholly under the band or wholly in content, then
     /// assert that placement, so a regression fails here with frames
-    /// instead of as an unlocatable audit issue.
+    /// instead of as an unlocatable audit issue. Round 3 searched either
+    /// direction for the smallest move at least 16 pt wide; on the SE that
+    /// rejected the nearby 12-14 pt card-gap windows and dragged down to
+    /// the scroll top, whose resting first text sits exactly at band.minY
+    /// and can never clear. Round 4 moves up instead, anchored on the
+    /// "Doctors required" heading, so the Call-type card passes under the
+    /// band while the count fields stay on screen (see
+    /// SlotFormAuditPlacement, pinned with the measured SE frames).
     @MainActor func positionSlotFormTextsClearOfNavigation(_ app: XCUIApplication,
                                                            file: StaticString = #filePath, line: UInt = #line) {
         let clearance: CGFloat = 8
@@ -1353,14 +1548,23 @@ final class SetupUITests: XCTestCase {
                     && $0.width > 0 && $0.height > 0 && window.intersects($0)
             }
         }
-        func measure() -> (navBottom: CGFloat, band: CGRect, frames: [CGRect]) {
+        func finiteFrame(of element: XCUIElement) -> CGRect? {
+            guard element.exists else { return nil }
+            let frame = element.frame
+            let finite = [frame.minX, frame.minY, frame.maxX, frame.maxY, frame.width, frame.height].allSatisfy(\.isFinite)
+            return finite && frame.width > 0 && frame.height > 0 ? frame : nil
+        }
+        func measure() -> (navBottom: CGFloat, band: CGRect, window: CGRect, frames: [CGRect], anchor: CGRect?, weekday: CGRect?) {
             let window = app.windows.firstMatch.frame
             let navBottom = navigationBottom(in: app)
             let bars = app.tabBars.allElementsBoundByIndex.map(\.frame)
             let top = navBottom + 24 + 8
             let bottom = (bars.map(\.minY).min() ?? window.maxY - 25) - 40 - 8
-            return (navBottom, CGRect(x: window.minX, y: top, width: window.width, height: bottom - top),
-                    visibleFormTextFrames(window))
+            let heading = (scrollView ?? app).staticTexts
+                .matching(NSPredicate(format: "label == %@", "Doctors required")).firstMatch
+            return (navBottom, CGRect(x: window.minX, y: top, width: window.width, height: bottom - top), window,
+                    visibleFormTextFrames(window), finiteFrame(of: heading),
+                    finiteFrame(of: app.textFields["setup.slot.count.weekday"]))
         }
         if app.keyboards.firstMatch.exists {
             let done = app.buttons["Done"].firstMatch
@@ -1368,43 +1572,40 @@ final class SetupUITests: XCTestCase {
             done.tap()
             XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 3))
         }
-        for _ in 0..<4 {
+        var stuck = false
+        for _ in 0..<6 where !stuck {
             let current = measure()
-            print("SLOT-FORM-PLACE navBottom \(current.navBottom); band \(current.band); frames \(current.frames)")
-            if !current.frames.isEmpty,
-               HolidayCaptionAuditPlacement.clearsNavigation(current.frames, navigationBottom: current.navBottom,
-                                                             contentBand: current.band) { break }
-            // Valid scroll positions — s moves the content up by s, sampled
-            // every 2 pt — that leave every visible text wholly under the
-            // band or wholly in content. Prefer the smallest move wide
-            // enough to absorb the ~10 pt a drag loses before scrolling;
-            // the loop re-measures and corrects any miss.
-            func clears(at s: CGFloat) -> Bool {
-                current.frames.allSatisfy {
-                    $0.maxY - s <= current.navBottom - clearance || $0.minY - s >= current.band.minY + clearance
-                }
-            }
-            var runs: [(start: CGFloat, width: CGFloat)] = []
-            var runStart: CGFloat?
-            var s: CGFloat = -320
-            while s <= 960 {
-                if clears(at: s) {
-                    if runStart == nil { runStart = s }
-                } else if let start = runStart {
-                    runs.append((start, s - start))
-                    runStart = nil
-                }
-                s += 2
-            }
-            if let start = runStart { runs.append((start, 962 - start)) }
-            let midpoints = runs.map { (mid: $0.start + $0.width / 2, width: $0.width) }
-            let chosen = midpoints.filter { $0.width >= 16 }.min { abs($0.mid) < abs($1.mid) }
-                ?? midpoints.min { abs($0.mid) < abs($1.mid) }
-            guard let target = chosen?.mid else { break }
-            let distance = min(abs(target) + 10, current.band.height)
+            print("SLOT-FORM-PLACE navBottom \(current.navBottom); band \(current.band); anchor \(String(describing: current.anchor)); "
+                + "weekday \(String(describing: current.weekday)); frames \(current.frames)")
+            let clears = !current.frames.isEmpty
+                && HolidayCaptionAuditPlacement.clearsNavigation(current.frames, navigationBottom: current.navBottom,
+                                                                 contentBand: current.band)
+            let anchored = SlotFormAuditPlacement.anchorInContent(at: 0, anchor: current.anchor, keepVisible: current.weekday,
+                                                                  window: current.window, contentBand: current.band)
+            if clears && anchored { break }
+            // Offsets model only the measured frames: moving up can
+            // only bring new text in at the bottom, deep in content,
+            // and the loop re-measures and corrects any miss. The drag
+            // adds back the ~10 pt a press loses before scrolling, so
+            // a held Slow drag lands within a point or two of the
+            // 12 pt window's centre.
+            let runs = SlotFormAuditPlacement.validRuns(frames: current.frames, navigationBottom: current.navBottom,
+                                                        contentBand: current.band)
+            guard let target = SlotFormAuditPlacement.target(frames: current.frames, navigationBottom: current.navBottom,
+                                                             contentBand: current.band, window: current.window,
+                                                             anchor: current.anchor, keepVisible: current.weekday) else { break }
+            // Drag from the far band edge so even a large forward move
+            // stays inside the window in one gesture; a move longer
+            // than the band is capped and the loop re-measures.
+            let travel = (current.band.maxY - 16) - (current.band.minY + 16)
+            guard travel > 20 else { break }
+            let distance = min(abs(target) + 10, travel)
             let origin = app.coordinate(withNormalizedOffset: .zero)
-            let dragStart = origin.withOffset(CGVector(dx: 8, dy: app.windows.firstMatch.frame.midY - app.windows.firstMatch.frame.minY))
-            let dragEnd = dragStart.withOffset(CGVector(dx: 0, dy: target > 0 ? -distance : distance))
+            let gutterX = (scrollView?.frame.minX ?? current.window.minX) - current.window.minX + 8
+            let startY = target > 0 ? current.band.maxY - 16 : current.band.minY + 16
+            let endY = startY + (target > 0 ? -distance : distance)
+            let dragStart = origin.withOffset(CGVector(dx: gutterX, dy: startY - current.window.minY))
+            let dragEnd = origin.withOffset(CGVector(dx: gutterX, dy: endY - current.window.minY))
             print("SLOT-FORM-SCROLL target \(target); runs \(runs); distance \(distance)")
             dragStart.press(forDuration: 0.1, thenDragTo: dragEnd, withVelocity: .slow, thenHoldForDuration: 0.1)
             var previous = visibleFormTextFrames(app.windows.firstMatch.frame)
@@ -1416,14 +1617,22 @@ final class SetupUITests: XCTestCase {
                 if settled >= 2 { break }
                 previous = frames
             }
+            if previous == current.frames {
+                print("SLOT-FORM-SCROLL no progress at target \(target); frames unchanged")
+                stuck = true
+            }
         }
         let final = measure()
         let crossing = final.frames.filter {
             !($0.maxY <= final.navBottom - clearance || $0.minY >= final.band.minY + clearance)
         }
-        XCTAssertTrue(!final.frames.isEmpty && crossing.isEmpty,
+        let anchoredFinal = SlotFormAuditPlacement.anchorInContent(at: 0, anchor: final.anchor, keepVisible: final.weekday,
+                                                                   window: final.window, contentBand: final.band)
+        XCTAssertTrue(!final.frames.isEmpty && crossing.isEmpty && anchoredFinal,
                       "every visible Slot-form text is wholly under the navigation band or wholly in content "
-                          + "before its audit (220b round 3); crossing \(crossing); navBottom \(final.navBottom); "
+                          + "before its audit (220b rounds 3-4), with the staffing counts in content; "
+                          + "crossing \(crossing); anchor \(String(describing: final.anchor)); "
+                          + "weekday \(String(describing: final.weekday)); navBottom \(final.navBottom); "
                           + "band \(final.band)",
                       file: file, line: line)
     }
