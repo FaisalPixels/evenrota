@@ -1,12 +1,143 @@
-// Plan 204 step 5.6: the worst seed. Generates the DMC fixture with seeds
-// 1–10 through EngineHost and records time and status per seed. Every stage
-// must be optimal; a `time-limit` stage is reported "not reproducible"
-// (checkpoint 1, finding 3), never a failure.
+// Plan 204 worst-seed parity test, plus the opt-in real-iPhone owner gate.
+// The historical parity method skips time-limit results. The owner-gate
+// method fails them and attaches stage times and host-process peak memory.
 import CryptoKit
+import Darwin
+import UIKit
 import XCTest
 @testable import Evenrota
 
 final class WorstSeedTests: XCTestCase {
+    /// DECISIONS §§38/47: deliberately separate from the historical parity test.
+    /// No skip on time-limit. No runtime cost in the normal simulator suite.
+    @MainActor func testRealIphoneMeasurement() async throws {
+        guard ProcessInfo.processInfo.environment["EVENROTA_IPHONE_MEASURE"] == "1" else {
+            throw XCTSkip("opt-in: apple/scripts/test.sh --real-device (or --measure for a queued simulator smoke)")
+        }
+        let seeds = Array(1...10) // plan 204, including historical worst seed 9
+        let expectedStages = ["cover", "strict", "soft"]
+        var rows: [[String: Any]] = []
+        var failures: [String] = []
+        var metadata: [String: Any] = [
+            "schemaVersion": 1, "measuredAt": ISO8601DateFormatter().string(from: Date()),
+            "month": "2026-07", "seeds": seeds, "stageTimeLimitSeconds": 20,
+            "device": UIDevice.current.model, "modelIdentifier": hardwareModel(),
+            "osVersion": UIDevice.current.systemVersion,
+            "revision": ProcessInfo.processInfo.environment["EVENROTA_MEASURE_REVISION"] ?? "unknown",
+            "stageTiming": "solver wall clock from StageReport.seconds, excludes LP serialization and worker transport",
+            "memoryScope": "host app process lifetime peak; EXCLUDES WebKit WebContent and its solver workers",
+            "memoryLimitation": "iOS sandbox cannot task_info the separate WebContent process. Host peak is not total solver memory; planner must assess whether an Instruments capture is needed.",
+        ]
+        #if targetEnvironment(simulator)
+        metadata["destination"] = "simulator"
+        #else
+        metadata["destination"] = "physical-device"
+        #endif
+        // Defer keeps partial evidence even on warmup/bridge/JSON errors.
+        defer {
+            metadata["rows"] = rows
+            metadata["failures"] = failures
+            metadata["passed"] = failures.isEmpty && rows.count == seeds.count
+            metadata["memory"] = processMemory()
+            let lines = rows.map { row in
+                let stages = (row["stages"] as? [[String: Any]] ?? []).map {
+                    "\($0["stage"] ?? "?") \($0["status"] ?? "?") \($0["wallMs"] ?? "unavailable") ms"
+                }.joined(separator: "; ")
+                let peakBytes = (row["memory"] as? [String: Any])?["peakBytes"] as? NSNumber
+                let peak = peakBytes.map { String(format: "%.1f MiB", $0.doubleValue / 1_048_576) } ?? "unavailable"
+                return "seed \(row["seed"] ?? "?"): \(stages); generate \(row["wallMs"] ?? "?") ms; host lifetime peak \(peak)"
+            }
+            let summary = (["Evenrota DMC July: \(metadata["passed"] as? Bool == true ? "PASS" : "FAIL")",
+                            "\(hardwareModel()), iOS \(UIDevice.current.systemVersion)",
+                            "Stage times: solver wall clock. Default 20 s limit unchanged.",
+                            metadata["memoryScope"] as? String ?? ""] + lines + failures).joined(separator: "\n") + "\n"
+            do {
+                let data = try JSONSerialization.data(withJSONObject: metadata, options: [.prettyPrinted, .sortedKeys])
+                let json = XCTAttachment(data: data, uniformTypeIdentifier: "public.json")
+                json.name = "real-iphone.json"
+                json.lifetime = .keepAlways
+                add(json)
+                let human = XCTAttachment(string: summary)
+                human.name = "real-iphone-summary.txt"
+                human.lifetime = .keepAlways
+                add(human)
+                print(summary)
+            } catch { XCTFail("Could not attach measurement results: \(error)") }
+        }
+        do {
+            let fixture = try Fixture.data("fixture-july.json")
+            metadata["fixtureSha256"] = sha256(fixture)
+            let core = try XCTUnwrap(Bundle.main.url(forResource: "core", withExtension: "js", subdirectory: "core"))
+            metadata["coreSha256"] = sha256(try Data(contentsOf: core))
+            let host = await SharedEngine.get()
+            let warmupStarted = ProcessInfo.processInfo.systemUptime
+            try await host.warmup()
+            metadata["warmupWallMs"] = (ProcessInfo.processInfo.systemUptime - warmupStarted) * 1000
+            for seed in seeds {
+                let input = try Fixture.july(seed: seed)
+                let started = ProcessInfo.processInfo.systemUptime
+                var row: [String: Any] = ["seed": seed, "thermalStateBefore": ProcessInfo.processInfo.thermalState.rawValue]
+                do {
+                    let output = try await host.generate(input)
+                    row["wallMs"] = (ProcessInfo.processInfo.systemUptime - started) * 1000
+                    row["workerMs"] = output.workerMilliseconds
+                    let result = try jsonObject(output)
+                    let reports = try XCTUnwrap(result["stages"] as? [[String: Any]])
+                    row["status"] = result["status"] ?? "failed"
+                    row["stages"] = expectedStages.map { name -> [String: Any] in
+                        let stage = reports.first { $0["stage"] as? String == name }
+                        let raw = stage?["status"] as? String ?? "missing"
+                        let status = ["optimal", "time-limit"].contains(raw) ? raw : "failed"
+                        if status != "optimal" {
+                            let message = "seed \(seed), stage \(name): \(status) (engine: \(raw)); expected optimal"
+                            failures.append(message)
+                            XCTFail(message)
+                        }
+                        let seconds = stage?["seconds"] as? Double
+                        if seconds == nil || seconds!.isFinite == false || seconds! < 0 {
+                            let message = "seed \(seed), stage \(name): missing/invalid wall time"
+                            failures.append(message)
+                            XCTFail(message)
+                        }
+                        return ["stage": name, "status": status, "engineStatus": raw,
+                                "wallMs": (seconds.map { $0 * 1000 } as Any?) ?? NSNull()]
+                    }
+                    if result["status"] as? String != "optimal" {
+                        let message = "seed \(seed): generate status \(result["status"] ?? "missing"); expected optimal"
+                        failures.append(message)
+                        XCTFail(message)
+                    }
+                    row["strictCost"] = result["strictCost"] ?? NSNull()
+                    row["softCost"] = result["softCost"] ?? NSNull()
+                    row["calls"] = (result["calls"] as? [Any])?.count ?? 0
+                    row["callsSha256"] = sha256(Data(try await host.canonicalResult(output.json).utf8))
+                } catch {
+                    let message = "seed \(seed), stages cover/strict/soft: generate or bridge failed: \(error)"
+                    failures.append(message)
+                    row["status"] = "failed"
+                    row["error"] = message
+                    row["wallMs"] = (ProcessInfo.processInfo.systemUptime - started) * 1000
+                    row["stages"] = expectedStages.map { ["stage": $0, "status": "failed", "engineStatus": "unavailable", "wallMs": NSNull()] as [String: Any] }
+                    XCTFail(message)
+                }
+                let memory = processMemory()
+                row["memory"] = memory
+                if memory["metric"] as? String == "unavailable" {
+                    let message = "seed \(seed): peak memory unavailable"
+                    failures.append(message)
+                    XCTFail(message)
+                }
+                row["thermalStateAfter"] = ProcessInfo.processInfo.thermalState.rawValue
+                rows.append(row)
+                // A non-optimal result is a STOP, never retry around the gate.
+                if !failures.isEmpty { break }
+            }
+        } catch {
+            failures.append("measurement setup/warmup failed: \(error)")
+            XCTFail(failures.last!)
+        }
+    }
+
     @MainActor func testSeeds1To10() async throws {
         let host = await SharedEngine.get()
         try await host.warmup()
@@ -39,4 +170,42 @@ final class WorstSeedTests: XCTestCase {
             throw XCTSkip("not reproducible on this device (a stage hit the time limit): \(notReproducible.joined(separator: ", "))")
         }
     }
+}
+
+private func sha256(_ data: Data) -> String {
+    SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
+}
+
+private func hardwareModel() -> String {
+    var system = utsname()
+    uname(&system)
+    return withUnsafeBytes(of: &system.machine) { bytes in
+        String(decoding: bytes.prefix { $0 != 0 }, as: UTF8.self)
+    }
+}
+
+/// Kernel high-water ledger, not an end-of-solve sample pretending to be peak.
+/// A hosted XCTest runs in the app process; WKWebView workers run elsewhere.
+private func processMemory() -> [String: Any] {
+    var info = task_vm_info_data_t()
+    let capacity = MemoryLayout<task_vm_info_data_t>.size / MemoryLayout<integer_t>.size
+    var count = mach_msg_type_number_t(capacity)
+    let status = withUnsafeMutablePointer(to: &info) { pointer in
+        pointer.withMemoryRebound(to: integer_t.self, capacity: capacity) {
+            task_info(mach_task_self_, task_flavor_t(TASK_VM_INFO), $0, &count)
+        }
+    }
+    // The SDK's TASK_VM_INFO_REV*_COUNT C expression macros are not imported
+    // into Swift. Check the returned byte count against the field's actual end.
+    let peakEnd = MemoryLayout<task_vm_info_data_t>.offset(of: \.ledger_phys_footprint_peak)! + MemoryLayout<Int64>.size
+    if status == KERN_SUCCESS && Int(count) * MemoryLayout<integer_t>.size >= peakEnd && info.ledger_phys_footprint_peak > 0 {
+        return ["metric": "task_info.ledger_phys_footprint_peak", "peakBytes": info.ledger_phys_footprint_peak,
+                "currentPhysFootprintBytes": info.phys_footprint, "scope": "host process since launch"]
+    }
+    var usage = rusage()
+    if getrusage(RUSAGE_SELF, &usage) == 0 && usage.ru_maxrss > 0 {
+        return ["metric": "getrusage.ru_maxrss", "peakBytes": usage.ru_maxrss,
+                "scope": "host process since launch", "taskInfoStatus": status]
+    }
+    return ["metric": "unavailable", "peakBytes": NSNull(), "taskInfoStatus": status]
 }

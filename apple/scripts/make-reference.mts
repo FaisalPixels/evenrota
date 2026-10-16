@@ -23,8 +23,8 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { generate, type Call, type GenerateInput } from '@rota/engine';
-import { dmcGeneralSurgery, realCalls } from '../../packages/engine/test/fixtures/dmc-gs';
+import { generate, type GenerateInput } from '@rota/engine';
+import { realIphoneInput } from '../../packages/engine/bench/real-iphone-fixture';
 import { migrate } from '../../apps/web/src/state/persistence';
 import { canonicalResult } from '../core/canonical';
 import { department, juniors, slot } from '../../packages/engine/test/helpers';
@@ -38,8 +38,7 @@ const files = new Map<string, string>();
 const json = (value: unknown) => JSON.stringify(value, null, 1) + '\n';
 
 // The inputs: built exactly as plan 203's export-fixture.mts built them.
-const history: Call[] = ['2026-04', '2026-05', '2026-06'].flatMap((m) => realCalls[m]!);
-const input: GenerateInput = { department: dmcGeneralSurgery(), month: '2026-07', history };
+const input = realIphoneInput();
 files.set('fixture-july.json', json(input));
 const arabic = structuredClone(input);
 arabic.department.doctors.push({
