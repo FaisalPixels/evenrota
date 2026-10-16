@@ -89,7 +89,7 @@ test('an uploaded directory imports as unverified suggestions and never as staff
 
   // The review lists services — never "doctors" — with its problems.
   await expect(dialog.getByText('4 services will be added as unverified suggestions.')).toBeVisible();
-  await expect(dialog.getByText('1 marker or blank cells were skipped.')).toBeVisible();
+  await expect(dialog.getByText('1 marker or blank cell was skipped.')).toBeVisible();
   await expect(dialog.getByText('Same service and number as row 1')).toBeVisible();
   await expect(dialog.getByText('Radiology')).toHaveCount(0); // the marker row never arrives
 
@@ -117,7 +117,9 @@ test('an uploaded directory imports as unverified suggestions and never as staff
   await expect(page.getByRole('row', { name: /Kitchen/ }).getByText('0123')).toBeVisible();
 
   // Re-importing the same file is a reviewed diff: everything kept is
-  // already there; only the row the user unticked is proposed again.
+  // already there. Two rows come back: Lab (unticked last time) and Stores —
+  // the file's 2222 is NOT the stored 0222, and a missing leading zero is
+  // never inferred, so Stores stays a ticked change for the user.
   await page.getByRole('button', { name: 'Import a list' }).click();
   const again = page.getByRole('dialog');
   await again.getByLabel('Choose a .xlsx, .csv or .txt file').setInputFiles({
@@ -127,8 +129,9 @@ test('an uploaded directory imports as unverified suggestions and never as staff
   });
   await again.getByRole('button', { name: 'Continue' }).click();
   await again.getByRole('button', { name: 'Continue' }).click();
-  await expect(again.getByText('1 services will be added as unverified suggestions.')).toBeVisible();
-  await expect(again.getByText('Already in the directory')).toHaveCount(4);
+  await expect(again.getByText('2 services will be added as unverified suggestions.')).toBeVisible();
+  await expect(again.getByText('Already in the directory')).toHaveCount(3);
+  await expect(again.getByText(/The existing entry has 0222/)).toBeVisible();
   await expect(again.getByRole('button', { name: 'Import', exact: true })).toBeEnabled();
   await again.getByRole('button', { name: 'Back' }).click();
   await again.getByRole('button', { name: 'Back' }).click();
@@ -149,6 +152,8 @@ test('a doctors-shaped file is refused with zero pairs, and Arabic headers impor
   await dialog.getByRole('button', { name: 'Continue' }).click();
   await expect(dialog.getByRole('alert')).toContainText('No service/number pairs found.');
   await expect(dialog.getByRole('button', { name: 'Continue' })).toBeDisabled();
+  // The columns stage offers Back, not Cancel; back out to the source first.
+  await dialog.getByRole('button', { name: 'Back' }).click();
   await dialog.getByRole('button', { name: 'Cancel' }).click();
 
   // Bilingual headers with Arabic digits import cleanly in RTL.
@@ -182,7 +187,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
     await dialog.getByRole('button', { name: 'Continue' }).click();
     await axe(page); // the columns stage
     await dialog.getByRole('button', { name: 'Continue' }).click();
-    await expect(dialog.getByText('1 services will be added as unverified suggestions.')).toBeVisible();
+    await expect(dialog.getByText('1 service will be added as unverified suggestions.')).toBeVisible();
     await axe(page); // the review table
   });
 }

@@ -98,6 +98,9 @@ export function ImportDirectoryDialog({ hospital, onClose }: { hospital: Hospita
     setAddedCount(included.length);
   }
 
+  /** The post-import summary, with the singular spelled out. */
+  const doneText = () => (addedCount === 1 ? t('dirImport.done.one') : t('dirImport.done', { n: addedCount ?? 0 }));
+
   const columnCount = Math.max(1, ...grid.slice(0, 20).map((row) => row.length));
   const columnOptions = [
     { value: '', label: t('dirImport.column.none') },
@@ -114,7 +117,7 @@ export function ImportDirectoryDialog({ hospital, onClose }: { hospital: Hospita
 
         {addedCount !== null ? (
           <>
-            <p className="text-sm">{t('dirImport.done', { n: addedCount })}</p>
+            <p className="text-sm">{doneText()}</p>
             <div className="flex justify-end">
               <Button onClick={onClose}>{t('dirImport.close')}</Button>
             </div>
@@ -323,8 +326,8 @@ export function ImportDirectoryDialog({ hospital, onClose }: { hospital: Hospita
                 {reviewError}
               </p>
             )}
-            <p className="text-sm">{t('dirImport.summary', { n: includedRows().length })}</p>
-            {markerSkips > 0 && <p className="text-xs text-muted">{t('dirImport.markers', { n: markerSkips })}</p>}
+            <p className="text-sm">{includedRows().length === 1 ? t('dirImport.summary.one') : t('dirImport.summary', { n: includedRows().length })}</p>
+            {markerSkips === 1 ? <p className="text-xs text-muted">{t('dirImport.markers.one')}</p> : markerSkips > 1 ? <p className="text-xs text-muted">{t('dirImport.markers', { n: markerSkips })}</p> : null}
             <div className="flex justify-between">
               <Button variant="secondary" onClick={() => setStage('columns')}>
                 {t('dirImport.back')}

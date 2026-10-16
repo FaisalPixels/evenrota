@@ -90,10 +90,10 @@ describe('ImportDirectoryDialog: paste journey', () => {
     const dialog = await pasteToColumns('Department\tExt\nKitchen\t0123\nRadiology\t-\nkitchen\t0123');
     fireEvent.click(within(dialog).getByRole('button', { name: 'Continue' }));
 
-    expect(within(dialog).getByText('1 marker or blank cells were skipped.')).toBeTruthy();
+    expect(within(dialog).getByText('1 marker or blank cell was skipped.')).toBeTruthy();
     expect(within(dialog).getByText('Same service and number as row 1')).toBeTruthy();
     fireEvent.click(within(dialog).getByRole('button', { name: 'Import' }));
-    await waitFor(() => expect(within(dialog).getByText('1 entries added as unverified suggestions.')).toBeTruthy());
+    await waitFor(() => expect(within(dialog).getByText('1 entry added as unverified suggestions.')).toBeTruthy());
     expect(hospitals()[0]!.entries.map((e) => e.service)).toEqual(['Kitchen']);
   });
 
@@ -105,7 +105,7 @@ describe('ImportDirectoryDialog: paste journey', () => {
     fireEvent.change(within(dialog).getByLabelText('Number for row 1'), { target: { value: '٠١٢٣' } });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Import' }));
 
-    await waitFor(() => expect(within(dialog).getByText('1 entries added as unverified suggestions.')).toBeTruthy());
+    await waitFor(() => expect(within(dialog).getByText('1 entry added as unverified suggestions.')).toBeTruthy());
     expect(hospitals()[0]!.entries.map((e) => [e.service, e.number])).toEqual([['Kitchen', '0123']]);
   });
 
