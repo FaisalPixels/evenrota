@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { emptyMonth, emptyState, newDepartmentRecord } from './factory';
+import { demoDepartment } from '../engine/demo';
+import { sampleDepartment } from '../engine/sample';
+import { demoDepartmentRecord, emptyMonth, emptyState, newDepartmentRecord } from './factory';
 import { SCHEMA_VERSION } from './types';
 
 describe('newDepartmentRecord', () => {
@@ -25,6 +27,39 @@ describe('newDepartmentRecord', () => {
 
   it('gives every department its own id', () => {
     expect(newDepartmentRecord('A', 'generic').department.id).not.toBe(newDepartmentRecord('A', 'generic').department.id);
+  });
+});
+
+describe('demoDepartmentRecord (share-ready demo)', () => {
+  it('is a complete record of invented full names in the sample shape', () => {
+    const r = demoDepartmentRecord({ newId: () => 'demo-test-id' });
+    expect(r.department.id).toBe('demo-test-id');
+    expect(r.department.name).toBe('Example General Hospital: General Surgery (invented)');
+    expect(r.presetId).toBe('generic');
+    expect(r.setupComplete).toBe(true);
+    expect(r.firstMonth).toBe('2026-04');
+    expect(r.months).toEqual({});
+
+    const names = r.department.doctors.map((d) => d.name);
+    expect(names).toHaveLength(16);
+    expect(new Set(names).size).toBe(16);
+    // Full names, never the sample's single-letter codes.
+    for (const name of names) expect(name).toMatch(/^\S+ \S+$/);
+    // Same ids, Grades, Slots and rules as the sample, so generation
+    // behaviour is the sample's and only display names differ.
+    const demo = demoDepartment();
+    const sample = sampleDepartment();
+    expect(demo.doctors.map((d) => [d.id, d.gradeId])).toEqual(sample.doctors.map((d) => [d.id, d.gradeId]));
+    expect(demo.slots).toEqual(sample.slots);
+    expect(demo.grades).toEqual(sample.grades);
+    expect(demo.rules).toEqual(sample.rules);
+    expect(demo.doctors.filter((d) => d.phone).map((d) => d.id)).toEqual([]);
+  });
+
+  it('gives every demo its own id', () => {
+    expect(demoDepartmentRecord({ newId: () => 'one' }).department.id).not.toBe(
+      demoDepartmentRecord({ newId: () => 'two' }).department.id,
+    );
   });
 });
 

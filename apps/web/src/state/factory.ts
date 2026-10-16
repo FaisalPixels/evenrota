@@ -5,6 +5,7 @@
  */
 import { presetById } from '@rota/engine';
 import type { MonthKey, PresetId } from '@rota/engine';
+import { demoDepartment } from '../engine/demo';
 import { sampleDepartment } from '../engine/sample';
 import { SCHEMA_VERSION } from './types';
 import type { AppState, DepartmentRecord, LeaveEntitlement, MonthRecord } from './types';
@@ -83,6 +84,23 @@ export function sampleDepartmentRecord(deps: { newId(): string }): DepartmentRec
   // department's own data after), like a record that has been loaded once:
   // a current-schema backup round trip keeps every byte, so the Preset's
   // Leave entitlements (empty for the generic Preset) are there from the start.
+  return {
+    ...defaultDepartmentRecordFields(department.name),
+    department,
+    presetId: 'generic',
+    setupComplete: true,
+    firstMonth: '2026-04',
+    leaveEntitlements: presetLeaveEntitlements('generic'),
+  };
+}
+
+/**
+ * The demo department record: sampleDepartmentRecord's canonical shape
+ * around demoDepartment() (invented full names for hosted demos, opened
+ * with ?demo=1). A fresh id every time, like the sample.
+ */
+export function demoDepartmentRecord(deps: { newId(): string }): DepartmentRecord {
+  const department = { ...demoDepartment(), id: deps.newId() };
   return {
     ...defaultDepartmentRecordFields(department.name),
     department,

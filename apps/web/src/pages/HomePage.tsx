@@ -2,11 +2,11 @@ import type { PresetId } from '@rota/engine';
 import { presetName } from '../features/setup/DepartmentStep';
 import { useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
-import { useNavigate } from 'react-router';
+import { useNavigate, useSearchParams } from 'react-router';
 import { ArrowRight, Building2, CalendarDays, Check, Plus, Scale, ShieldCheck, SlidersHorizontal, Sparkles, Trash2 } from 'lucide-react';
 import { t } from '../i18n';
 import { currentMonth } from '../lib/month';
-import { sampleDepartmentRecord } from '../state/factory';
+import { demoDepartmentRecord, sampleDepartmentRecord } from '../state/factory';
 import { webOpDeps } from '../features/setup/opDeps';
 import { useAppStore } from '../state/store';
 import type { DepartmentRecord } from '../state/types';
@@ -30,6 +30,7 @@ function presetLabel(presetId: string): string {
 
 export function HomePage() {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const state = useAppStore((s) => s.state);
   const addDepartment = useAppStore((s) => s.addDepartment);
   const setActiveDepartment = useAppStore((s) => s.setActiveDepartment);
@@ -44,6 +45,16 @@ export function HomePage() {
 
   function trySample() {
     addDepartment(sampleDepartmentRecord(webOpDeps));
+    navigate('/rota/2026-04');
+  }
+
+  // Hosted demos link here with ?demo=1. The demo department is offered
+  // only on an empty Home, and only on a click: landing never creates
+  // data, and a repeat visit meets the department list, not a duplicate.
+  const showDemo = searchParams.get('demo') === '1' && state.departments.length === 0;
+
+  function tryDemo() {
+    addDepartment(demoDepartmentRecord(webOpDeps));
     navigate('/rota/2026-04');
   }
 
@@ -159,14 +170,20 @@ export function HomePage() {
               <Sparkles />
             </span>
             <div>
-              <p className="text-base font-semibold">{t('design.home.sampleTitle')}</p>
-              <p className="text-sm text-muted">{t('design.home.sampleHint')}</p>
+              <p className="text-base font-semibold">{t(showDemo ? 'design.home.demoTitle' : 'design.home.sampleTitle')}</p>
+              <p className="text-sm text-muted">{t(showDemo ? 'design.home.demoHint' : 'design.home.sampleHint')}</p>
             </div>
           </div>
           <div>
-            <Button variant="secondary" onClick={trySample} icon={<CalendarDays />}>
-              {t('home.trySample')}
-            </Button>
+            {showDemo ? (
+              <Button onClick={tryDemo} icon={<CalendarDays />}>
+                {t('home.tryDemo')}
+              </Button>
+            ) : (
+              <Button variant="secondary" onClick={trySample} icon={<CalendarDays />}>
+                {t('home.trySample')}
+              </Button>
+            )}
           </div>
         </div>
       </section>
