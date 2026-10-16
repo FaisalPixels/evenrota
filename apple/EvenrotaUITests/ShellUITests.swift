@@ -111,7 +111,10 @@ final class ShellUITests: XCTestCase {
             } else {
                 sidebarItem(app, title).tap()
             }
-            XCTAssertTrue(app.staticTexts["screen.\(id)"].waitForExistence(timeout: 5), "\(title) is on screen")
+            // Any element type: monthlyInputs marks its root container
+            // (InputsScreen has no visible eyebrow), the placeholders a
+            // static text — every section is looked up the same way.
+            XCTAssertTrue(app.descendants(matching: .any)["screen.\(id)"].waitForExistence(timeout: 5), "\(title) is on screen")
             attachScreenshot(app, "\(label)-\(id)")
             try audit(app)
         }

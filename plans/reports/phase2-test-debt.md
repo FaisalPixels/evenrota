@@ -94,3 +94,81 @@ first, then `--device "iPhone 17 Pro Max@27.0"`, both legs always run under the 
 commit and each leg re-checks a clean tree at that commit before running.
 `bin/InputsUITests` runs before `ShellUITests` (alphabetical), leaving a department in
 the store — though the eyebrow no longer depends on it.
+
+# Round 2 — the eyebrow regressed AX5 dark; replaced by an invisible marker
+
+Round 1's SE leg (`apple/.build-out/results/20261016-182216/`, exactly `4b7ea25`,
+clean): 6 passed, 2 failed — the r1 menu-tap fix and the light
+`testEverySectionPassesTheAccessibilityAudit` hold, but both AX5-dark audits now fail
+the same way: `Contrast failed; element ? frame (inf, inf, 0, 0)`, unlocatable through
+all three audit attempts.
+
+## Cause with evidence
+
+Both phantom-tree dumps (Inputs leave t=61.5s, Shell monthlyInputs t=23.4s) show the
+same layout: the eyebrow `screen.monthlyInputs` 'MONTHLY INPUTS' at
+`{{16,178},{218.5,116.5}}` — at AX5 it wraps to two very large lines — pushing
+everything below it down 132.5 pt (its 116.5 pt plus the 16 pt VStack spacing). The
+month title lands at 310.5, and the AX5 tab `Menu` button `inputs.tabs.menu` (label
+'Leave') at `{{16,531.5},{231.5,89}}` — 531.5–620.5 against the floating tab bar's top
+edge at 584 (`AUDIT-CHROME bars [(0.0, 584.0, 375.0, 83.0)]`). Both screenshots
+(`dark-AX5-monthlyInputs.png`, `inputs-leave-dark-ax5.png`) show the capsule straddling
+the translucent bar, its lower half reading through the glass. The audit's contrast
+sampling of that straddling SwiftUI node returns an element it cannot locate
+(`frame (inf, inf, 0, 0)`), so the "under the tab bar" excuse (which needs a located,
+intersecting frame) can never apply; it stayed unlocatable 3/3 and failed. The other
+tabs' audits in the same run prove the mechanism: their menu buttons sat at the same
+531.5 (label-wrapped heights 89–157 pt, deeper under the bar) and were located on the
+first or second retry, then ignored as under-bar/glass (`Day-off Requests frame
+(16.0, 531.5, 314.0, 157.0)`, `Preferences`, `Holidays`, `Deadlines`) — the leave
+layout merely lost the resolution race three times in a row, in both classes.
+
+So the Inputs Leave-tab failure **was** the eyebrow's layout push: a visible UI change
+phase-2 never had, and one that only hurts at AX5.
+
+## Fix: identity without pixels
+
+- `InputsScreen` no longer renders the eyebrow — no visible UI change versus phase-2.
+  The stable `screen.monthlyInputs` marker now rides the screen's root container:
+  `.accessibilityElement(children: .contain)` + `.accessibilityIdentifier` on the
+  ScrollView (the proven `inputs.card` pattern, so children stay individually
+  accessible; it needs no department in the store, at every Dynamic Type, in both
+  appearances and both directions).
+- `ShellUITests.visitEverySection` generalised its one `screen.<id>` lookup from
+  `app.staticTexts[...]` to `app.descendants(matching: .any)[...]`, applied to every
+  section alike (monthlyInputs marks a container; the placeholders still a static
+  text). The RTL test's `screen.home` check keeps querying the title text it measures.
+  Every audit is exactly as strict as before; nothing was relaxed or excused.
+
+## Was a test-side scroll still needed? No — measured
+
+Without the eyebrow the content above the tab menu keeps its phase-2 geometry: the
+menu's top moves 132.5 pt up to 399, so the one-line 'Leave' button (89 pt) spans
+**399–488** at the audit position (always the top, after `settle`) — wholly clear of
+the bar (584) *and* the audit's 40 pt tab-glass band (544–584). It cannot straddle, so
+the conditional scroll-clear does not apply and none was added. The two-line AX5 menu
+labels ('Day-off Requests', 'Preferences', 157 pt) span 399–556: their bottom 12 pt
+touch only the glass band — strictly better than r1 (531.5–688.5, mostly under the
+bar), where those audits passed anyway, and a located element there is excused exactly
+as r1 excused it. No menu is ever open when the audit runs (`goToTab` taps the item
+and the popover closes first).
+
+## Gates (actual results)
+
+| Gate | Result |
+|---|---|
+| `npm run typecheck` | exit 0 |
+| `apple/scripts/test.sh --preflight` | exit 0 — "preflight passed (assets, core, six goldens, check:schema, scan-host; no simulator)" |
+| `xcodebuild build-for-testing` (`-scheme Evenrota -destination 'generic/platform=iOS Simulator'`, `-derivedDataPath "$TMPDIR/debt-r2-dd"`) | exit 0, `** TEST BUILD SUCCEEDED **`, 3 warnings (the pre-existing appintentsmetadataprocessor notices, identical to r1); the derivedData was **deleted** after the build |
+
+No simulator was booted at any point in this round, and `apple/.build-out/debt-r1/`
+was left untouched (its Pro Max leg stays as the planner stopped it).
+
+## The queue (prepared, not started)
+
+`apple/.build-out/debt-r2/`: debt-r1's `bin/` and `evenrota-uitest-scan.png` copied,
+its `queue.sh` adapted — `out` now debt-r2, `only_args=" --only
+EvenrotaUITests/ShellUITests --only EvenrotaUITests/InputsUITests"` (leading space,
+the `test.sh` `--only` append form), SE first then Pro Max, `expected-head.txt` this
+round's final commit with each leg re-checking a clean tree at that commit;
+`sh -n` clean. The planner starts it.
