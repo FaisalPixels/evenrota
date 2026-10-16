@@ -2462,6 +2462,71 @@ extension SetupUITests {
 }
 
 extension SetupUITests {
+    /// 220b round 5 diagnostic (bisectable; no product change rides
+    /// with it): is the staffing audit's unlocatable "Potentially
+    /// inaccessible text" caused by text crossing the navigation
+    /// band, or by the Call-type card itself? Open the sample
+    /// department's Consultant Slot form fresh, at the scroll top,
+    /// light at the default size, edit nothing, prove from the
+    /// logged frames that the Call-type card is wholly in content
+    /// and no visible form text straddles the navigation band or
+    /// its 24 pt blur ramp, then audit once. If the phantom still
+    /// fires, band crossing is not the cause: the prime suspect is
+    /// then SetupPicker's accessibility-hidden visible label with
+    /// the label carried by its Menu, laid out side by side for
+    /// Presence and Call tier - the only side-by-side SetupPickers
+    /// in the app at this commit (their frames are logged). The
+    /// r4t Pro Max leg converged its placement and still failed
+    /// this way with only a faint "Name" wholly under the bar.
+    @MainActor func testSlotFormCallTypeCardAudit() throws {
+        XCUIDevice.shared.orientation = .portrait
+        XCUIDevice.shared.appearance = .light
+        let app = XCUIApplication()
+        app.launchArguments += ["-EvenrotaResetStore", "YES"]
+        app.launch()
+        openSetup(app)
+        tapVisible(app.buttons["newDepartment.sample"], in: app)
+        XCTAssertTrue(app.staticTexts["setup.departmentName"].waitForExistence(timeout: 15))
+        goToStep(app, "slots")
+        tapVisible(app.buttons["setup.slot.cons.edit"], in: app)
+        XCTAssertTrue(app.otherElements["setup.slot.form"].waitForExistence(timeout: 10), "the Slot form sheet")
+        pause(app)
+
+        // Fresh sheet, scroll top, no editing: measure only.
+        let window = app.windows.firstMatch.frame
+        let navBottom = navigationBottom(in: app)
+        let bandTop = navBottom + 24 + 8
+        let scrollView = app.scrollViews.containing(.any, identifier: "setup.slot.form").allElementsBoundByIndex.last
+        let frames = (scrollView ?? app).staticTexts.allElementsBoundByIndex.map(\.frame).filter {
+            [$0.minX, $0.minY, $0.maxX, $0.maxY, $0.width, $0.height].allSatisfy(\.isFinite)
+                && $0.width > 0 && $0.height > 0 && window.intersects($0)
+        }
+        let heading = (scrollView ?? app).staticTexts
+            .matching(NSPredicate(format: "label == %@", "Call type")).firstMatch
+        let presence = app.buttons["setup.slot.presence"].firstMatch
+        let tier = app.buttons["setup.slot.tier"].firstMatch
+        XCTAssertTrue(heading.exists, "the Call type heading")
+        XCTAssertTrue(presence.exists && tier.exists, "the Presence and Call tier pickers")
+        print("CALLTYPE-DIAG window \(window); navBottom \(navBottom); bandTop \(bandTop); "
+            + "heading \(heading.frame) label '\(heading.label)'; "
+            + "presence \(presence.frame) label '\(presence.label)'; tier \(tier.frame) label '\(tier.label)'; "
+            + "sideBySide \(presence.frame.minY == tier.frame.minY); frames \(frames)")
+        for (name, frame) in [("Call type heading", heading.frame), ("Presence picker", presence.frame),
+                              ("Call tier picker", tier.frame)] {
+            XCTAssertTrue(frame.minY >= bandTop && frame.maxY <= window.maxY && window.contains(frame),
+                          "\(name) is wholly in content at the scroll top: \(frame)")
+        }
+        let straddling = frames.filter { !($0.maxY <= navBottom || $0.minY >= navBottom + 24) }
+        XCTAssertTrue(straddling.isEmpty,
+                      "diagnostic precondition: no visible Slot-form text straddles the navigation band "
+                          + "or its blur ramp; straddling \(straddling); frames \(frames)")
+        attachScreen(app, "slot-form-calltype-diag")
+        try auditScreen(app)
+        tapVisible(app.buttons["setup.slot.cancel"], in: app)
+    }
+}
+
+extension SetupUITests {
     /// Plan 219b: the actual sheet controls, reopened from the saved invented document.
     @MainActor func testCycleSlotControlsSaveReopenAndRemove() throws {
         for dark in [false, true] {
