@@ -236,6 +236,7 @@ struct InputsScreen: View {
             VStack(alignment: .leading, spacing: Tokens.Spacing.base * 4) {
                 Wordmark()
                 DocumentBanners()
+                screenHeader
                 if session.status == .ready, dept != nil {
                     monthHeader
                     if let error = model.editError {
@@ -272,6 +273,20 @@ struct InputsScreen: View {
         .onChange(of: model.month) { _, _ in
             Task { await model.refreshView(session.state) }
         }
+    }
+
+    // MARK: The screen's identity
+
+    /// Setup's eyebrow style: the section keeps a stable `screen.*` marker
+    /// for the shell's walk, whatever month is shown or the store holds
+    /// (the month title is data, and renders only with a department).
+    private var screenHeader: some View {
+        Text(.sectionMonthlyInputs)
+            .font(.system(Tokens.TextStyle.sm, weight: .semibold))
+            .textCase(.uppercase)
+            .foregroundStyle(Color("AccentStrong"))
+            .accessibilityAddTraits(.isHeader)
+            .accessibilityIdentifier("screen.monthlyInputs")
     }
 
     // MARK: The month header
