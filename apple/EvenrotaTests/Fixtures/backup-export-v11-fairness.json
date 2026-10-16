@@ -19,7 +19,14 @@
             "doctorId": "c1",
             "total": 3,
             "weekend": 1,
-            "holiday": 0
+            "holiday": 0,
+            "night": 2,
+            "lateFinish": 1,
+            "home": 0,
+            "backup": 1,
+            "byBurden": {
+              "حار": 1
+            }
           }
         ],
         "openingBalanceSkipped": false,

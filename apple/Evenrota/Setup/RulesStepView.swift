@@ -802,6 +802,18 @@ private struct FairnessBurdenWeightsSection: View {
     let model: SetupModel
     @State private var name = ""
     @State private var refused = false
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    /// The class rows and the add row stack at accessibility sizes, exactly
+    /// as 220b's call-type pickers do (DECISIONS §82): side by side, the
+    /// class name and the Remove button are squeezed to widths their text
+    /// clips in at the audit's Dynamic Type probe. AnyLayout keeps the same
+    /// accessibility nodes across the size change.
+    private var rowLayout: AnyLayout {
+        dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: Tokens.Spacing.base * 2))
+            : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: Tokens.Spacing.base * 3))
+    }
 
     /// Display order is alphabetical; the stored order is decided by the
     /// shared operation alone, never by this list.
@@ -823,9 +835,10 @@ private struct FairnessBurdenWeightsSection: View {
             SetupHeading(Text(.setupRulesFairnessBurdenHeading))
             SetupHint(Text(.setupRulesFairnessBurdenHint))
             ForEach(weights, id: \.name) { entry in
-                HStack(alignment: .firstTextBaseline, spacing: Tokens.Spacing.base * 3) {
+                rowLayout {
                     Text(verbatim: entry.name)
                         .font(.system(Tokens.TextStyle.base))
+                        .fixedSize(horizontal: false, vertical: true)
                         .accessibilityIdentifier("setup.rule.fairness.burden.\(entry.name)")
                     RuleNumberField(label: String(localized: .setupRulesFairnessBurdenWeight), value: entry.weight,
                                     identifier: "setup.rule.fairness.burden.\(entry.name).weight") { n in
@@ -839,7 +852,7 @@ private struct FairnessBurdenWeightsSection: View {
                     .accessibilityIdentifier("setup.rule.fairness.burden.\(entry.name).remove")
                 }
             }
-            HStack(alignment: .firstTextBaseline, spacing: Tokens.Spacing.base * 3) {
+            rowLayout {
                 SetupFormField(label: String(localized: .setupRulesFairnessBurdenClass), text: $name,
                                identifier: "setup.rule.fairness.burden.name",
                                error: refused ? String(localized: .setupRulesFairnessBurdenRefused) : nil)

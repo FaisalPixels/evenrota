@@ -2130,4 +2130,66 @@ extension SetupUITests {
         let changed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", expected), object: row)
         XCTAssertEqual(XCTWaiter.wait(for: [changed], timeout: 10), .completed)
     }
+
+    /// Plan 221b's burden-class list (the fairness row of the Rules step):
+    /// add a class under an invented Arabic name, price it through the
+    /// shared operation, relaunch and read both back. The row keeps one
+    /// hittable, unclipped element at both text sizes (the class rows stack
+    /// at accessibility sizes, DECISIONS §82), and the Rules screen's
+    /// accessibility audit runs with the class present, probe included.
+    @MainActor func testFairnessBurdenClassSavesAndReopens() throws {
+        let className = "فئة عبء تجريبية ٤"
+        let rowName = "setup.rule.fairness.burden.\(className)"
+        let weightId = "setup.rule.fairness.burden.\(className).weight"
+        for dark in [false, true] {
+            let app = XCUIApplication()
+            app.launchArguments = ["-EvenrotaResetStore", "YES"]
+            if dark {
+                app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL", "-EvenrotaAppearance", "dark", "-EvenrotaForceRTL", "YES"]
+            }
+            XCUIDevice.shared.appearance = dark ? .dark : .light
+            app.launch(); openSetup(app)
+            tapVisible(app.buttons["newDepartment.sample"], in: app)
+            XCTAssertTrue(app.staticTexts["setup.departmentName"].waitForExistence(timeout: 15))
+            goToStep(app, "rules"); settle(app)
+
+            // Add the class: the form refuses blanks and duplicates, so a
+            // landed name and a fresh row prove the add went through.
+            focusAndType(app.textFields["setup.rule.fairness.burden.name"], className, in: app)
+            XCTAssertEqual(app.textFields["setup.rule.fairness.burden.name"].value as? String, className, "the class name lands")
+            tapVisible(app.buttons["setup.rule.fairness.burden.add"], in: app)
+            let row = app.staticTexts[rowName]
+            XCTAssertTrue(row.waitForExistence(timeout: 10), "the burden-class row appears")
+
+            // Price it; the weight commits through setBurdenWeight, not a local draft.
+            clearAndType(app.textFields[weightId], "2.5", in: app)
+            XCTAssertEqual(app.textFields[weightId].value as? String, "2.5", "the weight lands")
+            revealAndDismiss(app, "setup.rule.fairness.burden.add")
+            settle(app)
+
+            // The row reads as a single element, hittable and wholly in-window
+            // (the Arabic name wraps and the row stacks, never clips).
+            XCTAssertEqual(app.staticTexts.matching(identifier: rowName).count, 1, "one element for the class row")
+            scrollClearForTap(row, in: app)
+            waitForStableFrame(row)
+            XCTAssertTrue(row.isHittable, "the class row is hittable")
+            XCTAssertTrue(app.windows.firstMatch.frame.contains(row.frame), "the whole class row is in-window")
+            attachScreen(app, "221b-burden-\(dark ? "dark-AX5-rtl" : "light")")
+            try auditScreen(app)
+
+            // Relaunch without the reset flag: the class and its price persist.
+            app.terminate(); app.launchArguments.removeFirst(2); app.launch(); openSetup(app)
+            XCTAssertTrue(app.staticTexts["setup.departmentName"].waitForExistence(timeout: 15))
+            goToStep(app, "rules"); settle(app)
+            XCTAssertTrue(app.staticTexts[rowName].waitForExistence(timeout: 10), "the burden class persisted")
+            scrollClearForTap(app.textFields[weightId], in: app)
+            XCTAssertEqual(app.textFields[weightId].value as? String, "2.5", "the weight persisted")
+
+            // Remove the class; the row and its field go with it.
+            tapVisible(app.buttons["setup.rule.fairness.burden.\(className).remove"], in: app)
+            XCTAssertTrue(row.waitForNonExistence(timeout: 5), "the removed class is gone")
+            app.terminate()
+            XCUIDevice.shared.appearance = .light
+        }
+    }
 }
