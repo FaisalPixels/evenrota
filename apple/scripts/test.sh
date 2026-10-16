@@ -4,7 +4,8 @@
 #   2. build-core.sh: the engine core, deterministic;
 #   3. the six make-*.mts --check (reference, backup, setup, inputs, import,
 #      scan): the parity fixtures are current;
-#   4. check:schema: every schema-bump pin agrees (R0, issue 3);
+#   4. check:schema: every schema-bump pin agrees (R0, issue 3), and
+#      check-test-classes.sh: the canonical --only list is current (issue 12);
 #   5. test-scan-host.sh --check: the host scan parity check;
 #   6. one build for testing, with its warning count;
 #   7. unit and UI tests on each device, one simulator booted at a time;
@@ -63,6 +64,7 @@ preflight() {
   (cd "$root" && npx tsx apple/scripts/make-import-goldens.mts --check)
   (cd "$root" && npx tsx apple/scripts/make-scan-goldens.mts --check)
   (cd "$root" && npm run --silent check:schema)
+  "$here/check-test-classes.sh"
   "$here/test-scan-host.sh" --check
 }
 
