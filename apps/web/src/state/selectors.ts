@@ -3,8 +3,8 @@
  * Calls", how a Revision is labelled, and the engine input for a month.
  * Used by the rota editor, fairness, exports and comparison.
  */
-import { addDays } from '@rota/engine';
-import type { Call, ISODate, MonthInput, MonthKey } from '@rota/engine';
+import { addDays, slotPresence, slotTier } from '@rota/engine';
+import type { Call, ISODate, MonthInput, MonthKey, Slot } from '@rota/engine';
 import { t } from '../i18n';
 import { validCalls, validDated, validHolidays, validLeaves, validPreferences } from '../lib/validDates';
 import type { DepartmentRecord, MonthRecord } from './types';
@@ -86,4 +86,43 @@ function stripId<T extends { id: string }>(withId: T): WithoutId<T> {
   const rest = { ...withId };
   delete (rest as { id?: string }).id;
   return rest as unknown as WithoutId<T>;
+}
+
+// ── Call-type identity display (plan 220b, Contract 6) ───────────────────
+
+/**
+ * The Slot's non-default identity as full words, plain text only: nothing
+ * for an in-house primary, otherwise e.g. "home" or "backup for Day".
+ * The same words travel to the grid headers, the cell aria labels, the
+ * Slots summary, the panel and the exports.
+ */
+export function slotIdentityParts(slot: Slot, all: Slot[]): string[] {
+  const parts: string[] = [];
+  if (slotPresence(slot) === 'home') parts.push(t('slot.identity.home'));
+  const tier = slotTier(slot);
+  if (tier !== 'primary') {
+    const primary = slot.primarySlotId === undefined ? undefined : all.find((s) => s.id === slot.primarySlotId);
+    parts.push(primary ? t(`slot.identity.${tier}For`, { slot: primary.name }) : t(`slot.identity.${tier}`));
+  }
+  return parts;
+}
+
+/** The Slot's name with its plain-text identity suffix, e.g. "Night · home, backup for Day". */
+export function slotDisplayName(slot: Slot, all: Slot[]): string {
+  const parts = slotIdentityParts(slot, all);
+  return parts.length === 0 ? slot.name : `${slot.name} · ${parts.join(', ')}`;
+}
+
+/**
+ * The plain-text legend under the grid and in the export headers: one entry
+ * per Slot with a non-default identity, then the abbreviations a printed
+ * rota uses (HC home call, PC post-call, NF night float; REPORT line 65).
+ * Empty when every Slot is an in-house primary.
+ */
+export function slotLegend(all: Slot[]): string[] {
+  const entries = all.flatMap((slot) => {
+    const parts = slotIdentityParts(slot, all);
+    return parts.length === 0 ? [] : [`${slot.name}: ${parts.join(', ')}`];
+  });
+  return entries.length === 0 ? [] : [...entries, t('slot.legend.abbrev')];
 }

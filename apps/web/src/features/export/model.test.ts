@@ -121,3 +121,23 @@ describe('exportFileName and modelFileName', () => {
     expect(modelFileName(buildExportModel(unpublished, '2026-05'), 'html')).toBe(exportFileName(unpublished, '2026-05', 'html'));
   });
 });
+
+describe('call-type display in the export model (plan 220b)', () => {
+  it('an all-default department exports bare Slot names and no legend', () => {
+    const model = buildExportModel(department(), '2026-05');
+    expect(model.slotNames).toEqual(['Consultant', 'Junior Ward']);
+    expect(model.slotLegend).toBeUndefined();
+  });
+
+  it('a home backup Slot exports the suffixed name and the plain-text legend', () => {
+    const model = buildExportModel(department((record) => {
+      const ward = record.department.slots.find((s) => s.name === 'Junior Ward')!;
+      ward.presence = 'home';
+      ward.tier = 'backup';
+      ward.primarySlotId = record.department.slots.find((s) => s.name === 'Consultant')!.id;
+    }), '2026-05');
+    expect(model.slotNames).toEqual(['Consultant', 'Junior Ward · home, backup for Consultant']);
+    expect(model.slotLegend).toEqual(['Junior Ward: home, backup for Consultant', 'HC home call, PC post-call, NF night float']);
+    expect(JSON.stringify(buildHtmlExportModel(department(), '2026-05', { includePhones: false }))).not.toContain('slotLegend');
+  });
+});
