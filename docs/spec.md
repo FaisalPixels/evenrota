@@ -4,7 +4,7 @@ This is the design agreed in the grilling session on 2026-09-28. Terms in **bold
 
 ## 1. Product
 
-- **A worldwide, highly customisable on-call rota product.** DMC General Surgery (Dammam Health Network) is the worked example. It is **not** a template: nothing is hard-coded to General Surgery or to Saudi Arabia, and every value comes from an editable **Preset**.
+- **A worldwide, highly customisable on-call rota product.** Example General Hospital: General Surgery (invented) is the worked example. It is **not** a template: nothing is hard-coded to General Surgery or to Saudi Arabia, and every value comes from an editable **Preset**.
 - **Phases:**
   1. A web app stored **on this computer only** (no sign-in, no server), built to prove the schedules are good.
   2. Brand name and visual design.
@@ -150,7 +150,7 @@ Home-call factors (220a, ruling V): `minRest`, `noQuickReturn` and all three run
 
 ## 8. How we will know it works
 
-- **Comparison with real rotas.** Import the DMC General Surgery April–June 2026 rotas (names only, no phone numbers in test data), generate those months, and compare them side by side with the real rotas. Compare:
+- **Comparison with real rotas.** Import the first department's real April to June 2026 rotas (owner's machine only; names only, no phone numbers in test data; counts only in reports), generate those months, and compare them side by side with the real rotas. Compare:
   - OR and Post-call breaks.
   - Call Gaps.
   - Calls per doctor, weekend Calls and the Ward/ER split.
@@ -158,9 +158,9 @@ Home-call factors (220a, ruling V): `minRest`, `noQuickReturn` and all three run
 
 ## 9. Engine behaviour settled during the build
 
-These came up while testing against the real DMC rotas. The first item needs a decision from the product owner. The rest are the engine's defaults, and each can be changed in the Preset or the Slot settings.
+These came up while testing against the first department's real rotas. The first item needs a decision from the product owner. The rest are the engine's defaults, and each can be changed in the Preset or the Slot settings.
 
-- **Post-call on the Academic Day cannot be avoided.** Whoever covers the night before is Post-call on the Academic Day, and every resident is released for it, so as a Strict rule it would be broken every week. It is a separate rule ("Post-call on the Academic Day") from "on call during the Academic Day session". **Decided 2026-09-28: Soft by default in the Saudi Preset.** Being on call during the session stays Strict. With this, the engine's DMC April–June Rotas have no Strict breaks at all.
+- **Post-call on the Academic Day cannot be avoided.** Whoever covers the night before is Post-call on the Academic Day, and every resident is released for it, so as a Strict rule it would be broken every week. It is a separate rule ("Post-call on the Academic Day") from "on call during the Academic Day session". **Decided 2026-09-28: Soft by default in the Saudi Preset.** Being on call during the session stays Strict. With this, the engine's April to June Rotas for the first department have no Strict breaks at all.
 - **A Weekend Block is one stretch.** Its back-to-back days are not checked against each other for the Call Gap, minimum rest or spacing. Without this, a Weekend Block could never happen under a 3-day Call Gap.
 - **Night Float nights** are not held to OR Days or clinic rules, because night floaters do no day work (Slot option `releasedFromDayWork`, on by default). They do not count toward the Call Gap, the monthly Call limits or fairness totals (Slot option `countsAsCall`, off by default for Night Float). The Academic Day rules still apply to them.
 - **Weekend fairness counts weekends worked**, not weekend days.
@@ -170,7 +170,7 @@ These came up while testing against the real DMC rotas. The first item needs a d
 - **There is no Academic Day session on a Holiday.**
 - **Nights outside the month with no record count as unknown, not empty.** If March's rota was never entered, a Night Float Block running from March into April is not reported as split.
 - **Performance** (Node on an Apple M4):
-  - A real DMC month is generated and proven best in about 2.5 s.
+  - A real first-department month is generated and proven best in about 2.5 s.
   - A 60-doctor, 8-Slot department takes about 4 s.
   - Each stage stops at 20 s and returns the best Rota found so far, marked `time-limit`.
 

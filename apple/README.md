@@ -132,4 +132,4 @@ They are generated from `design/tokens.json` (`design/README.md`). Never edit th
 
 ## The reference test's fixtures
 
-`apple/scripts/make-reference.mts` writes `EvenrotaTests/Fixtures/`: the DMC General Surgery fixture for July 2026 (invented names, from `packages/engine/test/fixtures/dmc-gs.ts`), an Arabic-named copy, the Node references for no seed, seed 1 and the Arabic copy, the golden web backup and the web's own `migrate()` of it. Regenerate them after any engine or solver change; `--check` (run by `test.sh`) fails while they are stale.
+`apple/scripts/make-reference.mts` writes `EvenrotaTests/Fixtures/`: the full-size engine fixture for July 2026 (invented names, from `packages/engine/test/fixtures/dmc-gs.ts`), an Arabic-named copy, the Node references for no seed, seed 1 and the Arabic copy, the golden web backup and the web's own `migrate()` of it. Regenerate them after any engine or solver change; `--check` (run by `test.sh`) fails while they are stale.
