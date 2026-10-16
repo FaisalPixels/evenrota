@@ -63,7 +63,7 @@ describe('ImportDirectoryDialog: paste journey', () => {
     fireEvent.click(within(dialog).getByRole('button', { name: 'Continue' }));
 
     expect(within(dialog).getByText('2 services will be added as unverified suggestions.')).toBeTruthy();
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Import', exact: true }));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Import' }));
 
     await waitFor(() => expect(within(dialog).getByText('2 entries added as unverified suggestions.')).toBeTruthy());
     const entries = hospitals()[0]!.entries;
@@ -92,7 +92,7 @@ describe('ImportDirectoryDialog: paste journey', () => {
 
     expect(within(dialog).getByText('1 marker or blank cells were skipped.')).toBeTruthy();
     expect(within(dialog).getByText('Same service and number as row 1')).toBeTruthy();
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Import', exact: true }));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Import' }));
     await waitFor(() => expect(within(dialog).getByText('1 entries added as unverified suggestions.')).toBeTruthy());
     expect(hospitals()[0]!.entries.map((e) => e.service)).toEqual(['Kitchen']);
   });
@@ -103,7 +103,7 @@ describe('ImportDirectoryDialog: paste journey', () => {
     fireEvent.click(within(dialog).getByRole('button', { name: 'Continue' }));
     fireEvent.click(within(dialog).getByLabelText('Import Lab'));
     fireEvent.change(within(dialog).getByLabelText('Number for row 1'), { target: { value: '٠١٢٣' } });
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Import', exact: true }));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Import' }));
 
     await waitFor(() => expect(within(dialog).getByText('1 entries added as unverified suggestions.')).toBeTruthy());
     expect(hospitals()[0]!.entries.map((e) => [e.service, e.number])).toEqual([['Kitchen', '0123']]);
@@ -114,7 +114,7 @@ describe('ImportDirectoryDialog: paste journey', () => {
     const dialog = await pasteToColumns('Department\tExt\nKitchen\t0123');
     fireEvent.click(within(dialog).getByRole('button', { name: 'Continue' }));
     fireEvent.change(within(dialog).getByLabelText('Number for row 1'), { target: { value: 'ask the desk' } });
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Import', exact: true }));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Import' }));
 
     expect(within(dialog).getByText(/Fix the highlighted rows/)).toBeTruthy();
     expect(hospitals()[0]!.entries).toEqual([]);
@@ -129,7 +129,7 @@ describe('ImportDirectoryDialog: never-staff regressions', () => {
 
     const dialog = await pasteToColumns('Department\tExt\nKitchen\t0123\nLab\t0456');
     fireEvent.click(within(dialog).getByRole('button', { name: 'Continue' }));
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Import', exact: true }));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Import' }));
     await waitFor(() => expect(within(dialog).getByText('2 entries added as unverified suggestions.')).toBeTruthy());
 
     const after = useAppStore.getState().state.departments[0]!;
@@ -161,7 +161,7 @@ describe('ImportDirectoryDialog: re-import is a reviewed diff', () => {
     expect(within(dialog).getByText('Already in the directory')).toBeTruthy();
     expect(within(dialog).getByText(/The existing entry has 0123/)).toBeTruthy();
     expect(within(dialog).getByText('2 services will be added as unverified suggestions.')).toBeTruthy();
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Import', exact: true }));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Import' }));
 
     await waitFor(() => expect(within(dialog).getByText('2 entries added as unverified suggestions.')).toBeTruthy());
     const entries = hospitals()[0]!.entries;
@@ -192,7 +192,7 @@ describe('ImportDirectoryDialog: file sources', () => {
     expect(valueOf(within(dialog).getByLabelText('Pair 1: Service column'))).toBe('0');
     expect(valueOf(within(dialog).getByLabelText('Pair 2: Service column'))).toBe('2');
     fireEvent.click(within(dialog).getByRole('button', { name: 'Continue' }));
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Import', exact: true }));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Import' }));
     await waitFor(() => expect(within(dialog).getByText('2 entries added as unverified suggestions.')).toBeTruthy());
     expect(hospitals()[0]!.entries.map((e) => [e.service, e.number])).toEqual([
       ['Kitchen', '0123'],
