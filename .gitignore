@@ -8,6 +8,8 @@ build/
 *.log
 .env
 .env.local
+.env.*
+!.env.example
 coverage/
 ios/
 android/
@@ -17,9 +19,11 @@ apps/web/playwright-report/
 
 # Private: the engine fixture's id → real-name mapping (plan 017 F2). Never commit.
 packages/engine/test/fixtures/dmc-gs.names.local.ts
+*.names.local.ts
 
 # Backups exported during manual testing (owner decision §4) — never commit.
 rota-backup-*.json
+evenrota-backup-*.json
 
 # Agent worktrees
 .claude/worktrees/
@@ -37,3 +41,9 @@ vendor-build/
 # and the owner's personal signing team. Never commit.
 apple/.build-out/
 apple/Config/Signing.local.xcconfig
+
+# Share-ready hygiene: editor and agent scratch, Xcode user state.
+.zcode/
+apple/**/xcuserdata/
+*.xcuserstate
+DerivedData/

@@ -6,6 +6,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import { waitForSaved } from './helpers/seed';
+import { SCHEMA_VERSION } from '../src/state/types';
 
 const TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'];
 
@@ -88,7 +89,7 @@ test.describe('extensions directory journey', () => {
       db.close();
       return state as { schemaVersion: number; hospitals: { name: string; entries: { service: string; number: string }[] }[] };
     });
-    expect(stored.schemaVersion).toBe(9);
+    expect(stored.schemaVersion).toBe(SCHEMA_VERSION);
     expect(stored.hospitals).toHaveLength(1);
     expect(stored.hospitals[0]!.name).toBe('Ward A Hospital');
     expect(stored.hospitals[0]!.entries.map((e) => [e.service, e.number])).toContainEqual(['Kitchen', '0123']);

@@ -38,6 +38,8 @@ export const en = {
   'design.home.newHint': 'Start from a Preset. You can change every value later.',
   'design.home.sampleHint': 'A fully set-up department with made-up doctors, ready to generate.',
   'design.home.sampleTitle': 'Just looking?',
+  'design.home.demoHint': 'An invented department with invented doctors. Nothing you do here leaves this browser.',
+  'design.home.demoTitle': 'Demo department',
   'design.setup.stepOf': 'Step {n} of {total}',
   'design.today.title': 'On call today',
   'design.today.none': 'No rota covers today ({date}) yet.',
@@ -118,6 +120,7 @@ export const en = {
   'preset.generic': 'Generic',
 
   'home.trySample': 'Try a sample department',
+  'home.tryDemo': 'Open the demo department',
   'home.departments.heading': 'Your departments',
   'home.departments.empty': 'No departments yet. Try a sample department, or create one below.',
   'home.departments.preset': 'Preset: {preset}',
