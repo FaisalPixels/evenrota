@@ -101,11 +101,18 @@ if (fnStart >= 0 && fnEnd > fnStart) {
     ['"(version <n>;" message', /\(version (\d+);/g, N + 1],
     ['"up to version <n>)" message', /up to version (\d+)\)/g, N],
   ];
+  // A test that derives every value from DocumentStore.schemaVersion (220b
+  // r2) has no literals to check; any literal it does keep must still agree.
+  const derived = body.includes('DocumentStore.schemaVersion + 1');
+  let literals = 0;
   for (const [label, re, want] of groups) {
     const found = ints(re, body);
-    check(found.length > 0 && found.every((v) => v === want),
+    literals += found.length;
+    check(found.every((v) => v === want),
       `BackupFileTests ${label} all equal ${want}`, `found=${JSON.stringify(found)}`);
   }
+  check(derived || literals > 0, 'BackupFileTests newer-schema test pins or derives its versions',
+    'neither DocumentStore.schemaVersion + 1 nor any version literal found');
 }
 
 // 4b. Web backup tests: too-new cases must stay derived (SCHEMA_VERSION + 1),
