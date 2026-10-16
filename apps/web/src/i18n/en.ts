@@ -730,7 +730,7 @@ export const en = {
   'setup.rules.strengthExplain.hard': 'Never broken; the Slot is left empty instead.',
   'setup.rules.strengthExplain.strict': 'Broken only if the Slot would otherwise be empty.',
   'setup.rules.strengthExplain.soft': 'Weighed against fairness and other wishes.',
-  'setup.rules.strengthExplain.off': 'Ignored.',
+  'setup.rules.strengthExplain.off': 'Ignored when the rota is made.',
   'setup.rules.weight': 'Weight',
   'setup.rules.weight.note': 'Strict rules with lower weight give way first.',
   'setup.rules.saudiCallout': 'Whoever covers the night before the Academic Day is Post-call on it. With every resident released, this rule is broken every week. Consider Soft or Off.',
