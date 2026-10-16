@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { seedSample, waitForSaved } from './helpers/seed';
+import { bestPossibleLabel } from './helpers/solve';
 
 /**
  * The Rota editor journeys (plan 010, spec §6): generate, live checks,
@@ -38,15 +39,7 @@ test.describe('generate and live checks', () => {
     expect(await page.locator('[data-testid^="cell-2026-04-"]').count()).toBe(120);
     // No internal validator/optimiser mismatch warning.
     await expect(page.getByTestId('warnings')).toHaveCount(0);
-    // Linux CI's WebKit (not Safari) runs the solver's WebAssembly about 5x slower than Chromium on the same
-    // runner (27 s against 5.4 s for this month), so a stage can stop at its 20 s limit there. Chromium, and every
-    // local run on macOS, still requires a proven-best result. Coverage and Strict breaks above stay exact everywhere.
-    const slowCiWebkit = !!process.env.CI && test.info().project.name === 'webkit';
-    if (slowCiWebkit) {
-      await expect(page.getByText(/^(Best possible|Good, not proven best \(time limit\))$/)).toBeVisible();
-    } else {
-      await expect(page.getByText('Best possible')).toBeVisible();
-    }
+    await expect(page.getByText(bestPossibleLabel())).toBeVisible();
   });
 });
 
@@ -397,7 +390,7 @@ test.describe('real-size fixture', () => {
     // Validator/optimiser strictCost equality: the engine reports an
     // internal-mismatch warning when they differ.
     await expect(page.getByTestId('warnings')).toHaveCount(0);
-    await expect(page.getByText('Best possible')).toBeVisible();
+    await expect(page.getByText(bestPossibleLabel())).toBeVisible();
 
     // Warm: second generate in the same session (no reload).
     await page.getByTestId('another-version').click();

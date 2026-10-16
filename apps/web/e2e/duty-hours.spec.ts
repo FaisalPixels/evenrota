@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import { seedSample, waitForSaved } from './helpers/seed';
+import { bestPossibleStatus } from './helpers/solve';
 
 const tags = ['wcag2a','wcag2aa','wcag21a','wcag21aa'];
 async function axe(page: Page) {
@@ -46,7 +47,7 @@ for (const timezoneId of ['Asia/Riyadh','America/New_York']) {
       await page.getByTestId('generate').click();
       await expect(page.getByTestId('generating-indicator')).toBeVisible();
       await expect(page.getByTestId('generating-indicator')).toHaveCount(0,{timeout:120_000});
-      await expect(page.getByTestId('rota-status')).toContainText('Best possible');
+      await expect(page.getByTestId('rota-status')).toContainText(bestPossibleStatus());
       await expect(page.getByText('Internal check failed',{exact:false})).toHaveCount(0);
       await waitForSaved(page);
       await page.goto('/fairness/2026-04?dir=rtl');

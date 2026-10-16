@@ -239,7 +239,7 @@ describe('migrate', () => {
 
 describe('218b schema 5 duty fields', () => {
   it('coordinates schema 5 and validates 4→5 without inserting fields', () => {
-    expect(SCHEMA_VERSION).toBe(9);
+    expect(SCHEMA_VERSION).toBe(10);
     const state = stateWith('Duty');
     const original = JSON.stringify(state.departments.map(r => r.department));
     for (const version of [1,2,3,4,5]) {

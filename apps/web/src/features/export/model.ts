@@ -9,7 +9,7 @@
  */
 import type { Call, Doctor, ISODate, MonthKey } from '@rota/engine';
 import { WEEKDAY_NAMES, monthDates, weekdayOf } from '@rota/engine';
-import { isPublished, latestCalls, revisionLabel } from '../../state/selectors';
+import { isPublished, latestCalls, revisionLabel, slotDisplayName, slotLegend } from '../../state/selectors';
 import type { DepartmentRecord } from '../../state/types';
 
 const MONTH_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -28,6 +28,13 @@ export interface ExportModel {
   monthTitle: string;
   /** Slot names in the department's own order; `rows[].cells` indexes into it. */
   slotNames: string[];
+  /**
+   * The plain-text call-type legend (plan 220b): one entry per Slot with a
+   * non-default identity plus the abbreviations key, rendered by the
+   * Excel/PDF/HTML header blocks. Absent when every Slot is in-house
+   * primary, so exports without call types stay byte-identical.
+   */
+  slotLegend?: string[];
   /** One row per day of the month, in order. */
   rows: {
     date: ISODate;
@@ -178,7 +185,8 @@ export function buildExportModel(record: DepartmentRecord, month: MonthKey): Exp
   const year = Number(month.slice(0, 4));
   const monthNumber = Number(month.slice(5, 7));
 
-  const slotNames = department.slots.map((slot) => slot.name);
+  const slotNames = department.slots.map((slot) => slotDisplayName(slot, department.slots));
+  const legend = slotLegend(department.slots);
   const rows = monthDates(month).map((date) => {
     const dayCalls = calls.filter((call: Call) => call.date === date);
     const cellNames = department.slots.map(slot => dayCalls.filter(call => call.slotId === slot.id).map(call => byId.get(call.doctorId)?.name ?? call.doctorId).sort((a, b) => a.localeCompare(b)));
@@ -203,6 +211,7 @@ export function buildExportModel(record: DepartmentRecord, month: MonthKey): Exp
     title: record.exportLayout.title,
     monthTitle: `${MONTH_UPPER[monthNumber - 1]} ${year}`,
     slotNames,
+    ...(legend.length > 0 ? { slotLegend: legend } : {}),
     rows,
     contacts: contactGroups(record, month, false),
     units: unitTable(record, month),

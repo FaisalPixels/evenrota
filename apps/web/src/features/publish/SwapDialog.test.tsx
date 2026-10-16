@@ -89,6 +89,7 @@ function rotaWith(callsNow: Call[], overrides: Partial<RotaMonthState> = {}): Ro
     kindOverrides: new Map(),
     commitSwap: vi.fn(),
     markCover: vi.fn(),
+    recordCallBack: vi.fn(),
     ...overrides,
   };
 }

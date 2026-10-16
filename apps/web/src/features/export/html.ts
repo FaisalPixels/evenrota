@@ -91,6 +91,7 @@ footer { margin-block-start: 1.5rem; font-size: 0.8rem; opacity: 0.75; }
 <p class="organisation">${e(model.organisation)}</p>
 <h1>${e(model.title)}</h1>
 <p class="organisation">${e(model.monthTitle)}</p>
+${model.slotLegend ? `<p class="organisation">${e(model.slotLegend.join(' · '))}</p>` : ''}
 ${revision}
 </header>
 <label for="find">Find my Calls</label>
