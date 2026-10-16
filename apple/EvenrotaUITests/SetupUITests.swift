@@ -1397,15 +1397,10 @@ final class SetupUITests: XCTestCase {
                 s += 2
             }
             if let start = runStart { runs.append((start, 962 - start)) }
-            let target = runs
-                .sorted { lhs, rhs in
-                    let l = abs(lhs.start + lhs.width / 2), r = abs(rhs.start + rhs.width / 2)
-                    return l != r ? l < r : lhs.width > rhs.width
-                }
-                .first { $0.width >= 16 }?
-                .map { $0.start + $0.width / 2 }
-                ?? runs.map { $0.start + $0.width / 2 }.min { abs($0) < abs($1) }
-            guard let target else { break }
+            let midpoints = runs.map { (mid: $0.start + $0.width / 2, width: $0.width) }
+            let chosen = midpoints.filter { $0.width >= 16 }.min { abs($0.mid) < abs($1.mid) }
+                ?? midpoints.min { abs($0.mid) < abs($1.mid) }
+            guard let target = chosen?.mid else { break }
             let distance = min(abs(target) + 10, current.band.height)
             let origin = app.coordinate(withNormalizedOffset: .zero)
             let dragStart = origin.withOffset(CGVector(dx: 8, dy: app.windows.firstMatch.frame.midY - app.windows.firstMatch.frame.minY))
