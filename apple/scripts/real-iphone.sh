@@ -43,7 +43,7 @@ printf '%s\n' "$revision" > "$run/revision.txt"
 dd="$run/derived-data"
 measurement='EvenrotaTests/WorstSeedTests/testRealIphoneMeasurement'
 echo "building only $measurement for physical iPhone $udid"
-xcodebuild build-for-testing -project "$apple/Evenrota.xcodeproj" -scheme Evenrota \
+xcodebuild build-for-testing -project "$apple/Evenrota.xcodeproj" -scheme EvenrotaMeasurement \
   -destination "platform=iOS,id=$udid" -destination-timeout 60 -derivedDataPath "$dd" \
   -only-testing:"$measurement" -parallel-testing-enabled NO -jobs 2 \
   -allowProvisioningUpdates -allowProvisioningDeviceRegistration "DEVELOPMENT_TEAM=$team" \
