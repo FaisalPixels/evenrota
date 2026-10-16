@@ -41,7 +41,9 @@ final class LandscapeUITests: XCTestCase {
             XCTAssertGreaterThan(windowFrame.width, windowFrame.height, "the window is wider than tall")
             for (id, title) in ShellUITests.sections {
                 app.collectionViews.firstMatch.buttons[title].firstMatch.tap()
-                XCTAssertTrue(app.staticTexts["screen.\(id)"].waitForExistence(timeout: 5), "\(title) is on screen")
+                // Any element type, like ShellUITests' walk: monthlyInputs
+                // marks its root container, the placeholders a static text.
+                XCTAssertTrue(app.descendants(matching: .any)["screen.\(id)"].waitForExistence(timeout: 5), "\(title) is on screen")
                 let card = app.descendants(matching: .any)["section.card"].firstMatch
                 XCTAssertTrue(card.waitForExistence(timeout: 5), "\(title): the main card exists")
                 let cardFrame = card.frame

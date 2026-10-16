@@ -62,12 +62,19 @@ final class InputsUITests: XCTestCase {
             // Menus expose the same live tab actions at accessibility sizes.
             for _ in 0..<8 where !menu.isHittable { app.swipeDown() }
             tapVisible(menu, in: app)
+            // The open menu is a system popover: its items are already on
+            // screen, and the shared scroll-clear drag lands inside the
+            // popover and dismisses it (SE, iOS 26: correction −52). Tap
+            // the item directly, once its open animation has settled.
+            let item = app.buttons["inputs.tab.\(id)"]
+            XCTAssertTrue(item.waitForExistence(timeout: 5), "the \(id) tab in the menu")
+            waitForStableFrame(item)
+            item.tap()
+            return
         }
         let button = app.buttons["inputs.tab.\(id)"]
         XCTAssertTrue(button.waitForExistence(timeout: 5), "the \(id) tab")
-        if !menu.exists {
-            for _ in 0..<8 where !button.isHittable && button.frame.minY < 100 { app.swipeDown() }
-        }
+        for _ in 0..<8 where !button.isHittable && button.frame.minY < 100 { app.swipeDown() }
         tapVisible(button, in: app)
     }
 

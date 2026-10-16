@@ -255,6 +255,13 @@ struct InputsScreen: View {
         }
         .scrollDismissesKeyboard(.interactively)
         .background(Color("Canvas"))
+        // The section's stable `screen.*` identity for the shell's walk,
+        // carried by the root container with no visible text: a rendered
+        // eyebrow wraps to two huge lines at AX5 and pushes the tab menu
+        // under the floating tab bar (r1). Children stay individually
+        // accessible, and the marker needs no department in the store.
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("screen.monthlyInputs")
         .navigationTitle(Text(.sectionMonthlyInputs))
         .navigationBarTitleDisplayMode(.inline)
         .onAppear {
