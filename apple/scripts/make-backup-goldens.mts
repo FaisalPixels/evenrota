@@ -23,9 +23,12 @@
  *                                 directory (bilingual entries, both digit families
  *                                 in the aliases, a confirmed switchboard, a retired
  *                                 entry) and a department linked by hospitalId
- *   backup-v10.json               a backup from a future schema (outer and inner 10)
+ *   backup-v10-calltypes.json    serialiseBackup() of a document with a home backup Slot
+ *                                 (Arabic name, explicit primarySlotId link), a 0.5 home
+ *                                 factor on minRest and a recorded call-back hour total
+ *   backup-v11.json               a backup from a future schema (outer and inner 11)
  *   backup-parsed-<name>.json     JSON.stringify(parseBackup(file)): the web's import,
- *                                 for every golden above except the future v10, and
+ *                                 for every golden above except the future v11, and
  *                                 for plan 203's golden-backup.json (a real browser
  *                                 publish backup)
  *   backup-export-<name>.json     serialiseBackup(parseBackup(file)) with the clock fixed
@@ -198,9 +201,9 @@ function v1Backup(): unknown {
   return { app: 'rota', schemaVersion: 1, exportedAt: '2025-12-31T23:59:59.999Z', state };
 }
 
-function v10Backup(): unknown {
-  const state = { ...sampleState(), schemaVersion: 10, newInV4: { anything: true } };
-  return { app: 'rota', schemaVersion: 10, exportedAt: '2027-06-01T12:00:00.000Z', state };
+function v11Backup(): unknown {
+  const state = { ...sampleState(), schemaVersion: 11, newInV4: { anything: true } };
+  return { app: 'rota', schemaVersion: 11, exportedAt: '2027-06-01T12:00:00.000Z', state };
 }
 
 /**
@@ -233,7 +236,7 @@ const originals = new Map<string, string>([
   ['unknown-fields', pretty({ app: 'rota', schemaVersion: 2, exportedAt: '2026-05-02T07:15:30.500Z', state: unknownFieldsState() })],
 ]);
 for (const [name, text] of originals) files.set(`backup-${name}.json`, text);
-files.set('backup-v10.json', pretty(v10Backup()));
+files.set('backup-v11.json', pretty(v11Backup()));
 const staffing: AppState = { ...unknownFieldsState(), hospitals: [] };
 staffing.schemaVersion = SCHEMA_VERSION;
 const team = staffing.departments[0]!;
@@ -306,6 +309,23 @@ const directory: AppState = { ...unknownFieldsState(), hospitals: [directoryHosp
 directory.departments[0]!.hospitalId = 'hospital-1';
 originals.set('v9-directory', atFixedClock(EXPORTED_AT, () => serialiseBackup(directory)));
 files.set('backup-v9-directory.json', originals.get('v9-directory')!);
+
+/** Gate b: a home backup Slot with an Arabic name, a fractional home factor, and a recorded call-back. */
+const calltypes: AppState = { ...unknownFieldsState(), hospitals: [] };
+const calltypesRecord = calltypes.departments[0]!;
+const primarySlot = calltypesRecord.department.slots.find(slot => !slot.nightFloat)!;
+const nightSlot = calltypesRecord.department.slots.find(slot => slot !== primarySlot && !slot.nightFloat) ?? primarySlot;
+primarySlot.name = 'منزل';
+primarySlot.presence = 'home';
+primarySlot.tier = 'backup';
+primarySlot.primarySlotId = nightSlot.id;
+calltypesRecord.department.rules.minRest = { ...calltypesRecord.department.rules.minRest, homeFactor: 0.5 };
+const homeCall: Call = { date: '2026-05-02', slotId: primarySlot.id, doctorId: 'c1', callBackHours: 3.5 };
+calltypesRecord.history = [homeCall];
+calltypesRecord.months['2026-05']!.draft = [homeCall];
+calltypesRecord.months['2026-05']!.pinned = [homeCall];
+originals.set('v10-calltypes', atFixedClock(EXPORTED_AT, () => serialiseBackup(calltypes)));
+files.set('backup-v10-calltypes.json', originals.get('v10-calltypes')!);
 
 // Plan 203's golden: a real publish backup from the browser (already copied by make-reference.mts).
 const goldens = new Map(originals);
@@ -408,4 +428,7 @@ if (args[0] === '--verify') {
   console.log(`  v1 after parseBackup: schemaVersion ${v1.schemaVersion}, leaves ${JSON.stringify(v1.departments[0]!.leaves.map((l) => [l.from, l.to]))}, exportLayout keys ${Object.keys(v1.departments[0]!.exportLayout).join(',')}`);
   const dir = parseBackup(originals.get('v9-directory')!);
   console.log(`  v9-directory after parseBackup: ${dir.hospitals.length} hospital, ${dir.hospitals[0]!.entries.length} entries (${dir.hospitals[0]!.entries.map((e) => e.number).join(', ')}), linked department ${dir.departments[0]!.hospitalId}`);
+  const ct = parseBackup(originals.get('v10-calltypes')!);
+  const ctSlot = ct.departments[0]!.department.slots.find(s => s.presence === 'home')!;
+  console.log(`  v10-calltypes after parseBackup: slot ${ctSlot.name} is ${ctSlot.tier} for ${ctSlot.primarySlotId}, minRest homeFactor ${ct.departments[0]!.department.rules.minRest.homeFactor}, call-back ${ct.departments[0]!.history[0]!.callBackHours} h`);
 }

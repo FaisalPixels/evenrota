@@ -9,7 +9,7 @@ import type { HospitalRecord } from '../features/directory/types';
 
 export type { HospitalRecord };
 
-export const SCHEMA_VERSION = 9;
+export const SCHEMA_VERSION = 10;
 
 /** Everything the app stores. One document, saved as a whole. */
 export interface AppState {

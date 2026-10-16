@@ -52,6 +52,7 @@ function rotaOf(monthRecord: MonthRecord, parts: Partial<RotaMonthState>): RotaM
     kindOverrides: new Map(),
     commitSwap: vi.fn(),
     markCover: vi.fn(),
+    recordCallBack: vi.fn(),
     ...parts,
   };
 }

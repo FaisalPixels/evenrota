@@ -147,3 +147,34 @@ describe('RotaGrid', () => {
     expect(onSelect).toHaveBeenCalledWith({ date: '2026-04-14' as ISODate, slotId: 'jr' } satisfies SelectedCell);
   });
 });
+
+describe('call-type display (plan 220b)', () => {
+  const night = { id: 'jr', name: 'Junior Ward', gradeIds: ['junior'], hours: { weekday: { start: '07:00', hours: 24 } }, presence: 'home' as const, tier: 'backup' as const, primarySlotId: 'er' };
+  const department = () => departmentWith({ slots: [
+    { id: 'er', name: 'Junior ER', gradeIds: ['junior'], hours: { weekday: { start: '07:00', hours: 24 } }, weekdays: [4] },
+    night,
+  ] });
+
+  it('headers show the bare name for an in-house primary and plain words otherwise, never a pill', () => {
+    renderGrid(department());
+    const headers = screen.getAllByRole('columnheader');
+    expect(headers[1]!.textContent).toBe('Junior ER');
+    expect(headers[2]!.textContent).toBe('Junior Ward · home, backup for Junior ER');
+    // Plain text only: the suffix is a text node of the header, not a nested chip, badge or tile.
+    expect(headers[2]!.querySelector('span, div, [data-testid*="chip"], [data-testid*="badge"]')).toBeNull();
+    expect(screen.getByTestId('rota-grid-legend').textContent).toBe(
+      'Junior Ward: home, backup for Junior ER · HC home call, PC post-call, NF night float',
+    );
+  });
+
+  it('an all-default department shows no legend line', () => {
+    renderGrid(departmentWith());
+    expect(screen.queryByTestId('rota-grid-legend')).toBeNull();
+  });
+
+  it('aria labels carry the same words as the header', () => {
+    renderGrid(department(), [{ date: '2026-04-02', slotId: 'jr', doctorId: 'dr-1' }]);
+    expect(cell('2026-04-02', 'jr').getAttribute('aria-label')).toContain('Junior Ward · home, backup for Junior ER');
+    expect(cell('2026-04-03', 'jr').getAttribute('aria-label')).toContain('Junior Ward · home, backup for Junior ER');
+  });
+});
