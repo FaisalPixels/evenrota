@@ -2,18 +2,20 @@
 # Plan 204: the Apple test run (gates g, h, i, j).
 #   1. check-assets.sh: design tokens and icons are current;
 #   2. build-core.sh: the engine core, deterministic;
-#   3. make-reference.mts --check, make-backup-goldens.mts --check and
-#      make-setup-goldens.mts --check: the reference, backup and setup parity
-#      fixtures are current;
-#   4. one build for testing, with its warning count;
-#   5. unit and UI tests on each device, one simulator booted at a time;
+#   3. the six make-*.mts --check (reference, backup, setup, inputs, import,
+#      scan): the parity fixtures are current;
+#   4. check:schema: every schema-bump pin agrees (R0, issue 3);
+#   5. test-scan-host.sh --check: the host scan parity check;
+#   6. one build for testing, with its warning count;
+#   7. unit and UI tests on each device, one simulator booted at a time;
 #      each missing simulator is created by name. Screenshots and results go
 #      to apple/.build-out/results/<run>/ (git-ignored).
 #      After each device, the web checks every backup that device's tests
 #      exported (make-backup-goldens.mts --verify, plan 205: Apple → web).
-#   6. every simulator is shut down at the end.
+#   8. every simulator is shut down at the end.
 #
 #   apple/scripts/test.sh                         the full matrix below
+#   apple/scripts/test.sh --preflight             steps 1-5 only, no simulator (R0/P2)
 #   apple/scripts/test.sh --device "iPhone SE (3rd generation)@27.0" [--device …]
 #   apple/scripts/test.sh --only EvenrotaTests/WorstSeedTests [--only …]
 #   apple/scripts/test.sh --probe                 also run the throttling probe (minutes)
@@ -34,16 +36,41 @@ iPad Air 11-inch (M4)@27.0"
 devices=""
 only=""
 probe=0
+preflight=0
 while [ $# -gt 0 ]; do
   case $1 in
     --device) devices="${devices:+$devices
 }$2"; shift 2 ;;
     --only) only="$only -only-testing:$2"; shift 2 ;;
     --probe) probe=1; shift ;;
+    --preflight) preflight=1; shift ;;
     *) echo "unknown argument $1" >&2; exit 2 ;;
   esac
 done
 [ -n "$devices" ] || devices=$DEFAULT_DEVICES
+
+# Preflight (R0/P2): the host-only steps, in order, stopping at the first
+# failure (set -e). Builders run this before any simulator queue is written
+# and paste its output into the report; a stale golden or schema pin then
+# costs seconds here instead of a refused phone run.
+preflight() {
+  "$here/check-assets.sh"
+  "$here/build-core.sh"
+  (cd "$root" && npx tsx apple/scripts/make-reference.mts --check)
+  (cd "$root" && npx tsx apple/scripts/make-backup-goldens.mts --check)
+  (cd "$root" && npx tsx apple/scripts/make-setup-goldens.mts --check)
+  (cd "$root" && npx tsx apple/scripts/make-inputs-goldens.mts --check)
+  (cd "$root" && npx tsx apple/scripts/make-import-goldens.mts --check)
+  (cd "$root" && npx tsx apple/scripts/make-scan-goldens.mts --check)
+  (cd "$root" && npm run --silent check:schema)
+  "$here/test-scan-host.sh" --check
+}
+
+if [ "$preflight" = 1 ]; then
+  preflight
+  echo "preflight passed (assets, core, six goldens, check:schema, scan-host; no simulator)"
+  exit 0
+fi
 
 trap 'xcrun simctl shutdown all >/dev/null 2>&1 || true' EXIT
 
@@ -51,15 +78,7 @@ run="$out/results/$(date +%Y%m%d-%H%M%S)"
 mkdir -p "$run"
 echo "results: ${run#$apple/}"
 
-"$here/check-assets.sh"
-"$here/build-core.sh"
-(cd "$root" && npx tsx apple/scripts/make-reference.mts --check)
-(cd "$root" && npx tsx apple/scripts/make-backup-goldens.mts --check)
-(cd "$root" && npx tsx apple/scripts/make-setup-goldens.mts --check)
-(cd "$root" && npx tsx apple/scripts/make-inputs-goldens.mts --check)
-(cd "$root" && npx tsx apple/scripts/make-import-goldens.mts --check)
-(cd "$root" && npx tsx apple/scripts/make-scan-goldens.mts --check)
-"$here/test-scan-host.sh" --check
+preflight
 
 echo "building for testing"
 dd="$out/dd-test"
