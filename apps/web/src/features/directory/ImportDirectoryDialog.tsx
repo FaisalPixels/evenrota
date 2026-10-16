@@ -3,6 +3,7 @@ import { t } from '../../i18n';
 import { localDate } from '../../lib/month';
 import { Button, Dialog, Select } from '../../ui';
 import { readPastedText, readTableFile, type Grid } from '../../import/table';
+import { asciiDigits } from '../../import/names';
 import { detectDirectoryColumns, type DetectedDirectoryColumns } from '../../import/directory/detect';
 import { buildDirectoryRows, type DirectoryImportRow } from '../../import/directory/rows';
 import { applyDirectoryImport } from './ops';
@@ -83,7 +84,8 @@ export function ImportDirectoryDialog({ hospital, onClose }: { hospital: Hospita
   }
 
   function rowIsInvalid(row: DirectoryImportRow): boolean {
-    return row.include && (row.service.trim() === '' || !/\d/.test(row.number));
+    // Arabic digits fold before the check: ٠١٢٣ is a perfectly diallable row.
+    return row.include && (row.service.trim() === '' || !/\d/.test(asciiDigits(row.number)));
   }
 
   function confirm() {
@@ -327,7 +329,7 @@ export function ImportDirectoryDialog({ hospital, onClose }: { hospital: Hospita
               <Button variant="secondary" onClick={() => setStage('columns')}>
                 {t('dirImport.back')}
               </Button>
-              <Button disabled={includedRows().length === 0 || rows.some(rowIsInvalid)} onClick={confirm}>
+              <Button disabled={includedRows().length === 0} onClick={confirm}>
                 {t('dirImport.confirm')}
               </Button>
             </div>
