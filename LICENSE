@@ -1,0 +1,22 @@
+Evenrota
+
+Copyright (c) 2026 FaisalPixels. All rights reserved.
+
+This repository and its contents are proprietary and confidential. No part
+of this software may be copied, modified, distributed, published,
+sublicensed or used outside the purposes for which access was granted,
+without the prior written permission of the copyright holder.
+
+Access is granted to named collaborators for evaluation and for work the
+copyright holder asks them to do. Access does not transfer any ownership,
+and it can be withdrawn at any time.
+
+Third-party components keep their own licences. In particular the HiGHS
+solver build in packages/highs-wasm is MIT-licensed (see
+packages/highs-wasm/LICENSE), and bundled fonts keep the licences recorded
+next to them in the tree. Those licences cover those components only, not
+Evenrota itself.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND. See
+SAFETY.md: Evenrota is a planning aid, not a medical device, and every
+rota it produces must be reviewed by a human before use.
