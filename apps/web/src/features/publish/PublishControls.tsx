@@ -61,7 +61,13 @@ export function PublishControls({ record, month, rota, viewingRevision, onViewRe
       )}
       <div className="flex flex-wrap items-center gap-2">
         {!published && (
-          <Button onClick={() => setPublishOpen(true)} disabled={generating} data-testid="publish" icon={<Send />}>
+          <Button
+            variant={rota.calls.length === 0 ? 'secondary' : 'primary'}
+            onClick={() => setPublishOpen(true)}
+            disabled={generating}
+            data-testid="publish"
+            icon={<Send />}
+          >
             {t('publish.action')}
           </Button>
         )}

@@ -926,6 +926,8 @@ export const en = {
   'rota.generate.confirmBody': 'Replace the Draft? Pinned Calls stay.',
   'rota.generate.confirm': 'Replace the Draft',
   'rota.regenerate': 'Regenerate from…',
+  'rota.firstDraft.title': 'No Draft for {month} yet',
+  'rota.firstDraft.body': 'Generate Draft fills every Slot it can from your Setup and Monthly Inputs, then explains any rule it had to bend. Nothing is shared until you Publish.',
   'rota.regenerate.title': 'Regenerate from a date',
   'rota.regenerate.date': 'Regenerate from',
   'rota.regenerate.hint': 'The Draft from this date onward is regenerated; earlier cells stay.',

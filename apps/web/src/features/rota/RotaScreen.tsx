@@ -71,6 +71,9 @@ export default function RotaScreen({ month }: { month: MonthKey }) {
   const strictCount = validation?.breaks.filter((b) => b.strength === 'strict').length ?? 0;
   const softCount = validation?.breaks.filter((b) => b.strength === 'soft').length ?? 0;
 
+  /** No Calls at all yet: the month has never been generated (or was cleared). */
+  const noDraft = rota.calls.length === 0;
+
   /** The Revision being viewed read-only, whose Calls the grid shows instead of the working view. */
   const viewed = viewingRevision !== null ? (rota.monthRecord.revisions.find((r) => r.number === viewingRevision) ?? null) : null;
 
@@ -145,7 +148,39 @@ export default function RotaScreen({ month }: { month: MonthKey }) {
       <OpeningBalanceBanner record={record} month={month} />
       <DueDateBanner month={month} monthRecord={rota.monthRecord} />
 
-      {!rota.published && !viewed && (
+      {/*
+        A month with no Draft yet leads with one action and says what it
+        does; the variations (Regenerate from…, Another version) appear once
+        there is a Draft to vary.
+      */}
+      {!rota.published && !viewed && noDraft && (
+        <section
+          aria-labelledby="first-draft-title"
+          data-testid="first-draft"
+          className="flex flex-col gap-4 rounded-2xl border border-accent/30 bg-accent-soft/40 p-5 sm:p-6"
+        >
+          <div className="flex max-w-2xl flex-col gap-1.5">
+            <h3 id="first-draft-title" className="font-display text-lg font-semibold tracking-tight">
+              {t('rota.firstDraft.title', { month: monthTitle(month) })}
+            </h3>
+            <p className="text-sm leading-relaxed text-muted">{t('rota.firstDraft.body')}</p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button onClick={askGenerate} disabled={generating || busyElsewhere} data-testid="generate" icon={<WandSparkles />}>
+              {t('rota.generate')}
+            </Button>
+            {rota.canUndo && (
+              <Button variant="ghost" onClick={rota.undo} disabled={generating} data-testid="undo" icon={<Undo2 className="rtl:-scale-x-100" />}>
+                {t('rota.undo')}
+              </Button>
+            )}
+            {generatingIndicator}
+            {busyElsewhereNote(runningJob, month)}
+          </div>
+        </section>
+      )}
+
+      {!rota.published && !viewed && !noDraft && (
         <div className="flex flex-wrap items-center gap-2 rounded-xl border border-line bg-surface p-2 shadow-[var(--shadow-card)]">
           <Button onClick={askGenerate} disabled={generating || busyElsewhere} data-testid="generate" icon={<WandSparkles />}>
             {t('rota.generate')}
