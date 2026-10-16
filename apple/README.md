@@ -43,6 +43,15 @@ Everything a run produces goes to `apple/.build-out/` (git-ignored): derived dat
 
 ## Running on your own device (free provisioning)
 
+For the first-time setup and the plan-210 timing/memory owner gate, follow
+[REAL-IPHONE.md](REAL-IPHONE.md). Once signing is ready, run
+`apple/scripts/test.sh --real-device` (or `--device-id <UDID>`).
+It runs only the opt-in measurement, with seeds 1–10 and strict all-stage
+optimal assertions. JSON/text attachments are exported under
+`apple/.build-out/real-iphone/<timestamp>-<suffix>/`. Its memory measurement
+is the host process peak, excluding WebKit's solver process; read the guide
+before treating it as total engine memory.
+
 1. Create `apple/Config/Signing.local.xcconfig` (git-ignored) with your personal team: `DEVELOPMENT_TEAM = ABCDE12345`. `Signing.xcconfig` includes it.
 2. Run `npm run apple:core` once, then open `apple/Evenrota.xcodeproj`, choose your iPhone or iPad, and Run.
 
