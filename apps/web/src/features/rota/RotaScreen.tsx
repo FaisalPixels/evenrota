@@ -109,14 +109,14 @@ export default function RotaScreen({ month }: { month: MonthKey }) {
           <Link
             to={`/rota/${shiftMonth(month, -1)}`}
             aria-label={t('rota.month.prev')}
-            className="grid h-9 w-9 place-items-center rounded-lg border border-line bg-surface text-muted shadow-[var(--shadow-card)] hover:bg-surface-2 hover:text-text"
+            className="grid h-9 w-9 pointer-coarse:h-11 pointer-coarse:w-11 place-items-center rounded-lg border border-line bg-surface text-muted shadow-[var(--shadow-card)] hover:bg-surface-2 hover:text-text"
           >
             <ChevronLeft aria-hidden="true" className="h-4 w-4 rtl:-scale-x-100" />
           </Link>
           <Link
             to={`/rota/${shiftMonth(month, 1)}`}
             aria-label={t('rota.month.next')}
-            className="grid h-9 w-9 place-items-center rounded-lg border border-line bg-surface text-muted shadow-[var(--shadow-card)] hover:bg-surface-2 hover:text-text"
+            className="grid h-9 w-9 pointer-coarse:h-11 pointer-coarse:w-11 place-items-center rounded-lg border border-line bg-surface text-muted shadow-[var(--shadow-card)] hover:bg-surface-2 hover:text-text"
           >
             <ChevronRight aria-hidden="true" className="h-4 w-4 rtl:-scale-x-100" />
           </Link>

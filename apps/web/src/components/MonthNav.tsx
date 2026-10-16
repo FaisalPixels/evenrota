@@ -2,7 +2,7 @@ import { Link } from 'react-router';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 
 const ARROW_CLASSES =
-  'grid h-9 w-9 place-items-center rounded-lg border border-line bg-surface text-muted shadow-[var(--shadow-card)] hover:bg-surface-2 hover:text-text';
+  'grid h-9 w-9 pointer-coarse:h-11 pointer-coarse:w-11 place-items-center rounded-lg border border-line bg-surface text-muted shadow-[var(--shadow-card)] hover:bg-surface-2 hover:text-text';
 
 /** The previous / next month buttons used at the top of every monthly screen. */
 export function MonthArrow({ to, label, direction }: { to: string; label: string; direction: 'prev' | 'next' }) {

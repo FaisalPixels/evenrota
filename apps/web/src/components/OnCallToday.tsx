@@ -83,7 +83,7 @@ export function OnCallToday({ record, date = today() }: { record: DepartmentReco
                 <a
                   href={`tel:${doctor.phone}`}
                   aria-label={t('design.today.call', { name: doctor.name })}
-                  className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-accent-soft text-accent hover:bg-accent hover:text-on-accent"
+                  className="grid h-9 w-9 pointer-coarse:h-11 pointer-coarse:w-11 shrink-0 place-items-center rounded-full bg-accent-soft text-accent hover:bg-accent hover:text-on-accent"
                 >
                   <Phone aria-hidden="true" className="h-4 w-4" />
                 </a>

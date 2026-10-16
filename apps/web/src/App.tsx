@@ -1,5 +1,6 @@
 import { Link, NavLink, Outlet, useLocation } from 'react-router';
 import { CalendarDays, ClipboardList, GitCompareArrows, House, Phone, Scale, Settings, SlidersHorizontal } from 'lucide-react';
+import { useEffect, useRef } from 'react';
 import type { ReactNode } from 'react';
 import { t } from './i18n';
 import { currentMonth } from './lib/month';
@@ -14,8 +15,10 @@ import { Logo } from './components/Logo';
  * narrow screens the same elements become a top bar. Rendering one DOM for
  * both keeps every landmark, label and test id unique.
  */
+/** The monthly sections, whose second path segment is the month being viewed. */
+const MONTH_PATH = /^\/(?:inputs|rota|fairness|compare)\/(\d{4}-\d{2})(?:\/|$)/;
+
 export function App() {
-  const month = currentMonth();
   const status = useAppStore((s) => s.status);
   const error = useAppStore((s) => s.error);
   const saveError = useAppStore((s) => s.saveError);
@@ -26,6 +29,14 @@ export function App() {
   const activeDepartmentId = useAppStore((s) => s.state.activeDepartmentId);
   const lastBackupAt = useAppStore((s) => s.state.lastBackupAt);
   const setActiveDepartment = useAppStore((s) => s.setActiveDepartment);
+
+  // The monthly links follow the month being viewed, so moving from the Rota
+  // for April to Fairness shows April's Fairness, not this calendar month's.
+  const pathname = useLocation().pathname;
+  const lastMonth = useRef(currentMonth());
+  const viewedMonth = MONTH_PATH.exec(pathname)?.[1];
+  if (viewedMonth) lastMonth.current = viewedMonth;
+  const month = lastMonth.current;
 
   const navItems: { to: string; label: string; end: boolean; icon: ReactNode }[] = [
     { to: '/', label: t('nav.home'), end: true, icon: <House /> },
@@ -39,12 +50,24 @@ export function App() {
   ];
 
   // Section links match on their first path segment, so /rota/2026-05 keeps "Rota" lit.
-  const pathname = useLocation().pathname;
   const isActive = (to: string, end: boolean) => {
     if (end) return pathname === to;
     const section = to.split('/')[1];
     return pathname.split('/')[1] === section;
   };
+
+  // On narrow screens the navigation scrolls sideways: keep the current
+  // section in view instead of leaving it hidden past the edge.
+  const navRef = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const nav = navRef.current;
+    const current = nav?.querySelector<HTMLElement>('[aria-current="page"]');
+    if (!nav || !current || nav.scrollWidth <= nav.clientWidth) return;
+    const navBox = nav.getBoundingClientRect();
+    const box = current.getBoundingClientRect();
+    if (box.left >= navBox.left && box.right <= navBox.right) return;
+    nav.scrollBy({ left: box.left + box.width / 2 - (navBox.left + navBox.width / 2) });
+  }, [pathname]);
 
   return (
     <div className="min-h-screen bg-canvas text-text lg:grid lg:grid-cols-[16rem_minmax(0,1fr)]">
@@ -71,7 +94,7 @@ export function App() {
               onChange={(e) => {
                 if (e.target.value) setActiveDepartment(e.target.value);
               }}
-              className="h-9 min-w-0 flex-1 truncate rounded-lg border border-white/10 bg-white/8 px-2.5 text-sm text-white hover:bg-white/12 focus:border-white/30 focus:outline-none [&>option]:text-black"
+              className="h-9 pointer-coarse:h-11 min-w-0 flex-1 truncate rounded-lg border border-white/10 bg-white/8 px-2.5 text-sm text-white hover:bg-white/12 focus:border-white/30 focus:outline-none [&>option]:text-black"
             >
               <option value="">{t('header.noDepartment')}</option>
               {departments.map((r) => (
@@ -80,13 +103,13 @@ export function App() {
                 </option>
               ))}
             </select>
-            <Link to="/" className="shrink-0 rounded-md px-1.5 py-1 text-xs font-medium text-sidebar-muted underline-offset-2 hover:text-white hover:underline">
+            <Link to="/" className="inline-flex shrink-0 items-center rounded-md px-1.5 py-1 pointer-coarse:min-h-11 text-xs font-medium text-sidebar-muted underline-offset-2 hover:text-white hover:underline">
               {t('header.manage')}
             </Link>
           </div>
         </div>
 
-        <nav aria-label={t('nav.main')} className="-mx-1 overflow-x-auto [scrollbar-width:none] lg:mx-0 lg:overflow-visible">
+        <nav ref={navRef} aria-label={t('nav.main')} className="-mx-1 overflow-x-auto [scrollbar-width:none] lg:mx-0 lg:overflow-visible">
           <ul className="flex gap-1 lg:flex-col">
             {navItems.map((item) => {
               const active = isActive(item.to, item.end);
@@ -96,7 +119,7 @@ export function App() {
                     to={item.to}
                     end={item.end}
                     aria-current={active ? 'page' : undefined}
-                    className={`group flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm whitespace-nowrap transition-colors [&_svg]:h-[18px] [&_svg]:w-[18px] ${
+                    className={`group flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm pointer-coarse:min-h-11 whitespace-nowrap transition-colors [&_svg]:h-[18px] [&_svg]:w-[18px] ${
                       active
                         ? 'bg-white/12 font-semibold text-white'
                         : 'text-sidebar-text/80 hover:bg-white/6 hover:text-white'
