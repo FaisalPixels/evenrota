@@ -171,10 +171,12 @@ export function SwapDialog({ record, month, rota, first, onClose }: SwapDialogPr
           {options.length === 0 && <p className="text-muted">{t('publish.swap.emptyCell')}</p>}
           {options.map((c) => {
             const slotName = record.department.slots.find((s) => s.id === c.slotId)?.name ?? c.slotId;
+            const chosen = second?.date === c.date && second?.slotId === c.slotId && (second.doctorId === undefined || second.doctorId === c.doctorId);
             return (
               <Button
                 key={`${c.date}|${c.slotId}|${c.doctorId}`}
-                variant={second?.date === c.date && second?.slotId === c.slotId && (second.doctorId === undefined || second.doctorId === c.doctorId) ? 'primary' : 'secondary'}
+                variant={chosen ? 'primary' : 'secondary'}
+                aria-pressed={chosen}
                 onClick={() => void chooseSecond({ date: c.date, slotId: c.slotId, ...(callsForSlotDate(rota.calls, c.date, c.slotId).length > 1 ? { doctorId: c.doctorId } : {}) })}
                 data-testid={`swap-option-${c.date}-${c.slotId}${callsForSlotDate(rota.calls, c.date, c.slotId).length > 1 ? `-${c.doctorId}` : ""}`}
               >
