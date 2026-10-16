@@ -1,0 +1,41 @@
+# Canonical simulator test classes (R0, issue 12/P5): one test.sh --only
+# argument per line. Queues read this file instead of hand-copying a
+# class list; add only genuinely new classes by regenerating:
+#   apple/scripts/check-test-classes.sh --write
+# check-test-classes.sh (in test.sh --preflight) fails when this file
+# and the XCTestCase classes under apple/EvenrotaTests and
+# apple/EvenrotaUITests disagree.
+EvenrotaTests/AuditContrastTests
+EvenrotaTests/BackupFileTests
+EvenrotaTests/DirectoryTests
+EvenrotaTests/DocumentSessionTests
+EvenrotaTests/DocumentStoreTests
+EvenrotaTests/DutyHoursTests
+EvenrotaTests/EngineHostTests
+EvenrotaTests/ImportCoreTests
+EvenrotaTests/ImportParityTests
+EvenrotaTests/InputsCoreTests
+EvenrotaTests/InputsGatesTests
+EvenrotaTests/InputsParityTests
+EvenrotaTests/JSONTextTests
+EvenrotaTests/ProjectTests
+EvenrotaTests/ReferenceTests
+EvenrotaTests/RoundTripTests
+EvenrotaTests/ScanConversionTests
+EvenrotaTests/ScanParityTests
+EvenrotaTests/ScanSmokeTests
+EvenrotaTests/SetupCoreTests
+EvenrotaTests/SetupGatesTests
+EvenrotaTests/SetupModelTests
+EvenrotaTests/SetupParityTests
+EvenrotaTests/StaffingTests
+EvenrotaTests/ThrottlingProbeTests
+EvenrotaTests/WorstSeedTests
+EvenrotaUITests/BackupUITests
+EvenrotaUITests/InputsUITests
+EvenrotaUITests/LandscapeUITests
+EvenrotaUITests/MultiWindowUITests
+EvenrotaUITests/RotaImportUITests
+EvenrotaUITests/ScanImportUITests
+EvenrotaUITests/SetupUITests
+EvenrotaUITests/ShellUITests
