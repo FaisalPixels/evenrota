@@ -231,6 +231,37 @@ enum SlotFormAuditPlacement {
     }
 }
 
+/// Keep live captions out of the status strip before the burden audit.
+/// H1 deliberately does not excuse a wholly positive-y caption there.
+/// This chooses a scroll position; it changes no audit eligibility.
+enum BurdenAuditPlacement {
+    static func hasStatusText(_ frames: [CGRect], statusBottom: CGFloat) -> Bool {
+        frames.contains { $0.minY >= 0 && $0.maxY <= statusBottom }
+    }
+
+    static func target(frames: [CGRect], anchor: CGRect, band: CGRect, statusBottom: CGFloat) -> CGFloat? {
+        guard !frames.isEmpty, !anchor.isEmpty, !band.isEmpty,
+              ([anchor, band] + frames).allSatisfy({ frame in
+                  !frame.isNull && !frame.isInfinite && !frame.isEmpty
+                      && [frame.minX, frame.minY, frame.maxX, frame.maxY].allSatisfy(\.isFinite)
+              }), statusBottom.isFinite else { return nil }
+        func valid(_ offset: CGFloat) -> Bool {
+            band.contains(anchor.offsetBy(dx: 0, dy: -offset))
+                && !hasStatusText(frames.map { $0.offsetBy(dx: 0, dy: -offset) }, statusBottom: statusBottom)
+        }
+        if valid(0) { return 0 }
+        // A 34 pt content move plus the pan's 10 pt dead zone crosses the
+        // gesture threshold. Prefer forward, then the nearest safe return.
+        for direction in [CGFloat(1), CGFloat(-1)] {
+            for distance in stride(from: CGFloat(34), through: 320, by: 2) {
+                let offset = direction * distance
+                if valid(offset) { return offset }
+            }
+        }
+        return nil
+    }
+}
+
 final class SetupUITests: XCTestCase {
     override func setUp() {
         continueAfterFailure = false
@@ -241,6 +272,21 @@ final class SetupUITests: XCTestCase {
             XCUIDevice.shared.orientation = .portrait
             XCUIDevice.shared.appearance = .light
         }
+    }
+
+    func testBurdenAuditPlacementClearsThePositiveStatusCaption() throws {
+        let weekend = CGRect(x: 44, y: 0.6691579633170477, width: 102.3333, height: 17.6667)
+        let holiday = CGRect(x: 44, y: 82.6692, width: 100, height: 17.6667)
+        let anchor = CGRect(x: 44, y: 748, width: 350, height: 61)
+        let band = CGRect(x: 0, y: 140, width: 440, height: 693)
+        let frames = [weekend, holiday, anchor]
+        XCTAssertTrue(BurdenAuditPlacement.hasStatusText(frames, statusBottom: 62))
+        let offset = try XCTUnwrap(BurdenAuditPlacement.target(frames: frames, anchor: anchor, band: band, statusBottom: 62))
+        XCTAssertEqual(offset, 34)
+        XCTAssertFalse(BurdenAuditPlacement.hasStatusText(frames.map { $0.offsetBy(dx: 0, dy: -offset) }, statusBottom: 62))
+        XCTAssertTrue(band.contains(anchor.offsetBy(dx: 0, dy: -offset)))
+        XCTAssertNil(BurdenAuditPlacement.target(frames: frames, anchor: anchor,
+                                                band: CGRect(x: 0, y: 140, width: 440, height: 20), statusBottom: 62))
     }
 
     /// H1 is a measured Contrast boundary, never a general clipping excuse.
@@ -2701,6 +2747,38 @@ extension SetupUITests {
         XCTAssertEqual(XCTWaiter.wait(for: [changed], timeout: 10), .completed)
     }
 
+    @MainActor private func positionBurdenForAudit(_ app: XCUIApplication, row: XCUIElement, weight: XCUIElement) {
+        for _ in 0..<4 {
+            let window = app.windows.firstMatch.frame
+            let nav = app.navigationBars.firstMatch.frame
+            let band = CGRect(x: window.minX, y: nav.maxY + 24, width: window.width,
+                              height: app.tabBars.firstMatch.frame.minY - 40 - nav.maxY - 24)
+            let scroll = app.scrollViews.firstMatch
+            let frames = (scroll.staticTexts.allElementsBoundByIndex + scroll.buttons.allElementsBoundByIndex)
+                .map(\.frame).filter {
+                    !$0.isNull && !$0.isInfinite && !$0.isEmpty
+                        && [$0.minX, $0.minY, $0.maxX, $0.maxY].allSatisfy(\.isFinite)
+                }
+            let anchor = row.frame.union(weight.frame)
+            guard let offset = BurdenAuditPlacement.target(frames: frames, anchor: anchor, band: band,
+                                                           statusBottom: nav.minY) else {
+                XCTFail("No burden audit placement clears the status captions with name and price whole: \(anchor); frames \(frames)")
+                return
+            }
+            if offset == 0 { return }
+            let startY = offset > 0 ? band.maxY - 16 : band.minY + 16
+            let distance = min(abs(offset) + 10, band.height - 32)
+            let origin = app.coordinate(withNormalizedOffset: .zero)
+            print("BURDEN-AUDIT-PLACEMENT anchor \(anchor); statusBottom \(nav.minY); offset \(offset); frames \(frames)")
+            origin.withOffset(CGVector(dx: window.minX + 8, dy: startY)).press(
+                forDuration: 0.1,
+                thenDragTo: origin.withOffset(CGVector(dx: window.minX + 8, dy: startY + (offset > 0 ? -distance : distance))),
+                withVelocity: .slow, thenHoldForDuration: 0.1)
+            waitForStableFrame(weight)
+        }
+        XCTFail("Burden audit placement did not clear the status strip with name and price whole")
+    }
+
     /// Plan 221b's burden-class list (the fairness row of the Rules step):
     /// add a class under an invented Arabic name, price it through the
     /// shared operation, relaunch and read both back. The row keeps one
@@ -2767,6 +2845,7 @@ extension SetupUITests {
             // as well, with both controls settled clear of the glass.
             scrollClearForTap(weight, in: app, clearance: 40)
             scrollClearForTap(row, in: app, clearance: 40)
+            positionBurdenForAudit(app, row: row, weight: weight)
             waitForStableFrame(row)
             waitForStableFrame(weight)
             XCTAssertTrue(row.isHittable, "the class row is hittable")
