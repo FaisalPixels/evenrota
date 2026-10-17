@@ -2679,7 +2679,10 @@ extension SetupUITests {
         cycleReveal(control, in: app)
         let before = row.value as? String
         XCTAssertTrue(before == "0" || before == "1")
-        control.tap()
+        // iOS 27 can swallow a tap at the middle of the track, just as
+        // for the override and Academic Day switches. Use the same real
+        // thumb target; keep the value-change assertion after one tap.
+        tapSwitchThumb(control, row: row)
         let expected = before == "1" ? "0" : "1"
         let changed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", expected), object: row)
         XCTAssertEqual(XCTWaiter.wait(for: [changed], timeout: 10), .completed)
