@@ -1979,7 +1979,7 @@ final class SetupUITests: XCTestCase {
         // This is the long Slot sheet, not the underlying tab's scroll
         // view. Its measured reveal handles the AX5 form's full length.
         let cancel = app.buttons["setup.slot.cancel"]
-        cycleReveal(cancel, in: app)
+        cycleReveal(cancel, in: app, measuredPan: true)
         XCTAssertTrue(cancel.isHittable, "Cancel is clear of the sheet chrome")
         attachScreen(app, "setup-slot-cancel-dark-AX5")
         cancel.tap()
@@ -2695,7 +2695,7 @@ extension SetupUITests {
         XCTFail("cycle control frame never stopped moving: \(element.identifier)")
     }
 
-    @MainActor private func cycleReveal(_ element: XCUIElement, in app: XCUIApplication) {
+    @MainActor private func cycleReveal(_ element: XCUIElement, in app: XCUIApplication, measuredPan: Bool = false) {
         XCTAssertTrue(element.waitForExistence(timeout: 10))
         // 221b's burden card lengthened the AX5 RTL form past thirty
         // half-screen drags: the pre-audit name reveal landed one drag
@@ -2708,22 +2708,34 @@ extension SetupUITests {
             if element.isHittable && visible.contains(element.frame) { return }
             let direction: CGFloat = element.frame.minY < visible.minY ? 1 : -1
             let before = element.frame
-            // Start at the opposite clear edge, so a distant control can
-            // traverse almost the whole viewport. For a nearby control,
-            // move only its measured correction instead of overshooting
-            // into the navigation band with a fixed half-screen drag.
-            let correction = direction > 0
-                ? visible.minY - before.minY : before.maxY - visible.maxY
-            let travel = min(max(correction + 10, 44), visible.height - 32)
-            let startY = direction > 0 ? visible.minY + 16 : visible.maxY - 16
-            let origin = app.coordinate(withNormalizedOffset: .zero)
-            // Match the shared helper's outer gutter. At x=12 an AX5
-            // Remove button's expanded hit region can consume the press.
-            let start = origin.withOffset(CGVector(dx: window.minX + 8, dy: startY))
-            print("CYCLE-REVEAL \(element.identifier): \(before), band \(visible), travel \(direction * travel)")
-            start.press(forDuration: 0.1,
-                        thenDragTo: start.withOffset(CGVector(dx: 0, dy: direction * travel)),
-                        withVelocity: .slow, thenHoldForDuration: 0.1)
+            if measuredPan {
+                // Start at the opposite clear edge, so a distant control can
+                // traverse almost the whole viewport. For a nearby control,
+                // move only its measured correction instead of overshooting
+                // into the navigation band with a fixed half-screen drag.
+                let correction = direction > 0
+                    ? visible.minY - before.minY : before.maxY - visible.maxY
+                let travel = min(max(correction + 10, 44), visible.height - 32)
+                let startY = direction > 0 ? visible.minY + 16 : visible.maxY - 16
+                let origin = app.coordinate(withNormalizedOffset: .zero)
+                // Match the shared helper's outer gutter. At x=12 an AX5
+                // Remove button's expanded hit region can consume the press.
+                let start = origin.withOffset(CGVector(dx: window.minX + 8, dy: startY))
+                print("CYCLE-REVEAL \(element.identifier): \(before), band \(visible), travel \(direction * travel)")
+                start.press(forDuration: 0.1,
+                            thenDragTo: start.withOffset(CGVector(dx: 0, dy: direction * travel)),
+                            withVelocity: .slow, thenHoldForDuration: 0.1)
+            } else {
+                // Preserve the existing cycle journey's mid-viewport pan.
+                // The measured edge pan is only needed by the long Cancel
+                // reveal; beside an AX5 Remove action it can hit the action.
+                let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0.58))
+                    .withOffset(CGVector(dx: 12, dy: 0))
+                let startY = window.minY + window.height * 0.58
+                let travel = max(120, min(visible.height * 0.6, startY - top - 24, window.maxY - 8 - startY))
+                start.press(forDuration: 0.05,
+                            thenDragTo: start.withOffset(CGVector(dx: 0, dy: direction * travel)))
+            }
             XCTAssertTrue(element.exists, "a reveal pan keeps its target present: \(element.identifier)")
             cycleStable(element)
             // At the end of the scroll the form's last row cannot rise further. A sheet has no tab bar,
