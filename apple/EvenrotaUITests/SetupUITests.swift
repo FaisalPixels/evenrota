@@ -2717,11 +2717,14 @@ extension SetupUITests {
             let travel = min(max(correction + 10, 44), visible.height - 32)
             let startY = direction > 0 ? visible.minY + 16 : visible.maxY - 16
             let origin = app.coordinate(withNormalizedOffset: .zero)
-            let start = origin.withOffset(CGVector(dx: window.minX + 12, dy: startY))
+            // Match the shared helper's outer gutter. At x=12 an AX5
+            // Remove button's expanded hit region can consume the press.
+            let start = origin.withOffset(CGVector(dx: window.minX + 8, dy: startY))
             print("CYCLE-REVEAL \(element.identifier): \(before), band \(visible), travel \(direction * travel)")
             start.press(forDuration: 0.1,
                         thenDragTo: start.withOffset(CGVector(dx: 0, dy: direction * travel)),
                         withVelocity: .slow, thenHoldForDuration: 0.1)
+            XCTAssertTrue(element.exists, "a reveal pan keeps its target present: \(element.identifier)")
             cycleStable(element)
             // At the end of the scroll the form's last row cannot rise further. A sheet has no tab bar,
             // and a home-button phone has no home indicator, so the bottom reserve holds no chrome there.
