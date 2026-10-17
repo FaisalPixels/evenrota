@@ -126,11 +126,48 @@ final class InputsUITests: XCTestCase {
             waitForStableFrame(estimated)
             if estimated.frame == frame && clear { break } // the content's scroll limit
         }
-        pause(app)
+        waitForSettledHolidayAudit(app, anchor: estimated)
         XCTAssertGreaterThanOrEqual(estimated.frame.minY, top, "Estimated is clear of navigation glass")
         XCTAssertLessThanOrEqual(estimated.frame.maxY, bottom, "Estimated is clear of tab glass")
         attachScreen(app, screenshot)
         try auditScreen(app)
+    }
+
+    /// Holiday audits change Dynamic Type while sampling. After the previous
+    /// audit and our measured scroll, observe the final layout together instead
+    /// of assuming that a single in-band anchor proves the reflow has finished.
+    /// Saudi actions may be offscreen here; their frames still expose reflow.
+    @MainActor private func waitForSettledHolidayAudit(_ app: XCUIApplication, anchor: XCUIElement) {
+        let saudi = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'inputs.holidays.saudi.'"))
+        var lastFrames: [CGRect] = []
+        var matches = 0
+        let settled = NSPredicate { _, _ in
+            let actions = saudi.allElementsBoundByIndex
+            guard !app.otherElements["inputs.holidays.form"].exists,
+                  !app.keyboards.firstMatch.exists,
+                  actions.count == 2, actions.allSatisfy({ $0.isEnabled }),
+                  anchor.exists, anchor.isHittable else {
+                lastFrames = []
+                matches = 0
+                return false
+            }
+            let nav = app.navigationBars.firstMatch.frame
+            let bar = app.tabBars.firstMatch.frame
+            let frame = anchor.frame
+            let frames = [nav, bar, frame] + actions.map(\.frame)
+            guard frames.allSatisfy({ !$0.isEmpty && !$0.isNull && !$0.isInfinite }),
+                  frame.minY >= nav.maxY + 24, frame.maxY <= bar.minY - 40 else {
+                lastFrames = []
+                matches = 0
+                return false
+            }
+            matches = frames == lastFrames ? matches + 1 : 1
+            lastFrames = frames
+            return matches >= 3
+        }
+        XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: settled, object: nil)], timeout: 10), .completed,
+                       "the Holiday anchor, Saudi actions and chrome must settle together before the audit")
+        print("INPUTS-HOLIDAY-SETTLED \(anchor.identifier) frames \(lastFrames), consecutive polls \(matches)")
     }
 
     /// Approval refreshes the stored row asynchronously and independently
@@ -359,6 +396,7 @@ final class InputsUITests: XCTestCase {
         }
         XCTAssertGreaterThanOrEqual(largeDates.frame.minY, visibleTop, "the complete AX5 range is clear of navigation glass")
         XCTAssertLessThanOrEqual(largeDates.frame.maxY, visibleBottom, "the complete AX5 range is clear of tab glass")
+        waitForSettledHolidayAudit(dark, anchor: largeDates)
         attachScreen(dark, "inputs-holidays-dates-dark-ax5")
         print("INPUTS-DATE-SCALING normal \(normalDateHeight), AX5 \(largeDates.frame), label \(largeDates.label)")
         try auditScreen(dark)
