@@ -1930,7 +1930,15 @@ final class SetupUITests: XCTestCase {
         // that can overrun a control that does not grow with it.
         try chooseMenuOption(pickerId: "setup.slot.grades.add", option: "Junior Resident", in: app)
         assertSlotFormClear(app)
-        tapVisible(app.buttons["setup.slot.cancel"], in: app)
+        // This is the long Slot sheet, not the underlying tab's scroll
+        // view. Its measured reveal handles the AX5 form's full length.
+        let cancel = app.buttons["setup.slot.cancel"]
+        cycleReveal(cancel, in: app)
+        XCTAssertTrue(cancel.isHittable, "Cancel is clear of the sheet chrome")
+        attachScreen(app, "setup-slot-cancel-dark-AX5")
+        cancel.tap()
+        XCTAssertTrue(app.otherElements["setup.slot.form"].waitForNonExistence(timeout: 15),
+                      "Cancel closes the Slot sheet before returning to the stepper")
 
         goToStep(app, "rules")
         settle(app)
