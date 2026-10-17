@@ -133,6 +133,42 @@ final class InputsUITests: XCTestCase {
         try auditScreen(app)
     }
 
+    /// Approval refreshes the stored row asynchronously and independently
+    /// removes the checking hint. Reset's existence alone does not prove that
+    /// both updates and the following scroll have settled. Observe the final
+    /// controls together across three predicate polls, without a blind delay.
+    @MainActor private func waitForSettledApproval(_ app: XCUIApplication, reset: XCUIElement) {
+        let add = app.buttons["inputs.requests.add"]
+        let approved = app.staticTexts["Approved"].firstMatch
+        let approve = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'inputs.requests.approve.'")).firstMatch
+        var lastFrames: [CGRect] = []
+        var matches = 0
+        let settled = NSPredicate { _, _ in
+            guard !app.otherElements["inputs.requests.form"].exists,
+                  !app.otherElements["inputs.requests.dialog"].exists,
+                  !app.staticTexts["inputs.requests.checking"].exists,
+                  !approve.exists,
+                  add.exists, add.isEnabled, add.isHittable,
+                  reset.exists, reset.isEnabled, reset.isHittable,
+                  approved.exists else {
+                lastFrames = []
+                matches = 0
+                return false
+            }
+            let frames = [add.frame, reset.frame, approved.frame]
+            guard frames.allSatisfy({ !$0.isEmpty && !$0.isNull && !$0.isInfinite }) else {
+                lastFrames = []
+                matches = 0
+                return false
+            }
+            matches = frames == lastFrames ? matches + 1 : 1
+            lastFrames = frames
+            return matches >= 3
+        }
+        XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: settled, object: nil)], timeout: 10), .completed,
+                       "approval's final enabled controls and status must settle before the audit")
+    }
+
     @MainActor func testWalkTheFiveTabs() throws {
         let app = XCUIApplication()
         app.launchArguments += ["-EvenrotaResetStore", "YES"]
@@ -187,7 +223,7 @@ final class InputsUITests: XCTestCase {
         // Bring the approved row clear of system glass and audit the status
         // token itself, rather than only the earlier pending row.
         for _ in 0..<6 where reset.frame.maxY > app.tabBars.firstMatch.frame.minY - 40 { app.swipeUp() }
-        pause(app)
+        waitForSettledApproval(app, reset: reset)
         attachScreen(app, "inputs-requests-approved")
         for id in ["leave", "requests", "preferences", "holidays", "deadlines"] {
             let navigation = app.buttons["inputs.tab.\(id)"]
