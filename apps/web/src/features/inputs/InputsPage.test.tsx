@@ -89,7 +89,7 @@ describe('Inputs removal and persistence', () => {
     await reload();
     await clickTab('Day-off Requests');
     expect(storedRecord().dayOffRequests).toEqual([]);
-    expect(screen.getByText('No Day-off Requests for 2026-04.')).not.toBeNull();
+    expect(screen.getByText('No Day-off Requests for April 2026.')).not.toBeNull();
   });
 
   it('removes a Preference, and it stays removed after a reload', async () => {

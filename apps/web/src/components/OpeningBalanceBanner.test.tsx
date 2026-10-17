@@ -29,7 +29,7 @@ describe('OpeningBalanceBanner', () => {
     const r = record();
     r.openingBalanceSkipped = true;
     renderBanner(r, '2026-05');
-    expect(screen.getByText(/start from zero in 2026-05/)).not.toBeNull();
+    expect(screen.getByText(/start from zero in May 2026/)).not.toBeNull();
   });
 
   it('hides once the balance is resolved', () => {

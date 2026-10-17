@@ -22,6 +22,7 @@ import {
 } from './ops';
 import type { OpeningTotalField } from './ops';
 import { webOpDeps } from './opDeps';
+import { monthTitle } from '../inputs/months';
 
 const TOTAL_FIELDS = ['total', 'weekend', 'holiday'] as const;
 type TotalField = OpeningTotalField;
@@ -241,7 +242,7 @@ export function OpeningBalanceStep() {
 
       {record.openingBalanceSkipped && (
         <div role="note" className="rounded-md border border-strict/30 bg-strict/10 p-3 text-sm text-text">
-          {t('opening.skippedWarning', { month: firstMonth ?? '' })}
+          {t('opening.skippedWarning', { month: firstMonth ? monthTitle(firstMonth as MonthKey) : '' })}
         </div>
       )}
 
