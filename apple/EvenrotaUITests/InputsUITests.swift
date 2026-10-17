@@ -107,9 +107,20 @@ final class InputsUITests: XCTestCase {
         let top = app.navigationBars.firstMatch.frame.maxY + 24
         let bottom = app.tabBars.firstMatch.frame.minY - 40
         for _ in 0..<12 {
+            waitForStableFrame(estimated)
             let frame = estimated.frame
             if frame.minY >= top && frame.maxY <= bottom { break }
-            if frame.minY < top { app.swipeDown() } else { app.swipeUp() }
+            // A full swipe alternates between overshooting the label above
+            // navigation and leaving it against the tab glass on Pro Max.
+            // Pan only the measured correction, in the scroll view's gutter.
+            let correction = frame.minY < top ? frame.minY - top : frame.maxY - bottom
+            let distance = min(max(abs(correction), 44), (bottom - top) / 2)
+            let startY = correction > 0 ? bottom - 16 : top + 16
+            let origin = app.coordinate(withNormalizedOffset: .zero)
+            origin.withOffset(CGVector(dx: 8, dy: startY)).press(
+                forDuration: 0.1,
+                thenDragTo: origin.withOffset(CGVector(dx: 8, dy: startY + (correction > 0 ? -distance : distance))),
+                withVelocity: .slow, thenHoldForDuration: 0.1)
         }
         pause(app)
         XCTAssertGreaterThanOrEqual(estimated.frame.minY, top, "Estimated is clear of navigation glass")
