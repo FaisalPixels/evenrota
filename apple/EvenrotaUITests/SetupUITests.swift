@@ -2751,8 +2751,10 @@ extension SetupUITests {
         for _ in 0..<4 {
             let window = app.windows.firstMatch.frame
             let nav = app.navigationBars.firstMatch.frame
+            let tabBar = app.tabBars.firstMatch
+            let bottom = tabBar.exists ? tabBar.frame.minY - 40 : window.maxY - 65
             let band = CGRect(x: window.minX, y: nav.maxY + 24, width: window.width,
-                              height: app.tabBars.firstMatch.frame.minY - 40 - nav.maxY - 24)
+                              height: bottom - nav.maxY - 24)
             let scroll = app.scrollViews.firstMatch
             let frames = (scroll.staticTexts.allElementsBoundByIndex + scroll.buttons.allElementsBoundByIndex)
                 .map(\.frame).filter {
@@ -2854,8 +2856,10 @@ extension SetupUITests {
             XCTAssertEqual(weight.value as? String, "2.5", "the audited field still carries its price")
             XCTAssertGreaterThanOrEqual(weight.frame.minY, app.navigationBars.firstMatch.frame.maxY + 24,
                                         "the burden price is clear of navigation glass")
-            XCTAssertLessThanOrEqual(weight.frame.maxY, app.tabBars.firstMatch.frame.minY - 40,
-                                     "the burden price is clear of tab glass")
+            let tabBar = app.tabBars.firstMatch
+            let bottom = tabBar.exists ? tabBar.frame.minY - 40 : app.windows.firstMatch.frame.maxY - 65
+            XCTAssertLessThanOrEqual(weight.frame.maxY, bottom,
+                                     "the burden price is clear of bottom chrome")
             attachScreen(app, "221b-burden-\(dark ? "dark-AX5-rtl" : "light")")
             try auditScreen(app)
 
