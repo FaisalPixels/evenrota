@@ -245,7 +245,8 @@ struct RuleRow: View {
                             identifier: "setup.rule.spacing.preferredGapDays") { n in patch(.object([("preferredGapDays", SetupNumber.json(n ?? 4))])) }
         case "weeklyHours":
             RuleNumberField(label: String(localized: .setupRulesWeeklyHoursMaxAverage), value: rule?.maxAverage,
-                            identifier: "setup.rule.weeklyHours.maxAverage") { n in patch(.object([("maxAverage", SetupNumber.json(n ?? 80))])) }
+                            identifier: "setup.rule.weeklyHours.maxAverage",
+                            shortTitle: String(localized: .setupDepartmentSessionHoursShort)) { n in patch(.object([("maxAverage", SetupNumber.json(n ?? 80))])) }
             RuleNumberField(label: String(localized: .setupRulesWeeklyHoursWindowDays), value: rule?.windowDays,
                             identifier: "setup.rule.weeklyHours.windowDays") { n in patch(.object([("windowDays", SetupNumber.json(n ?? 28))])) }
         case "maxConsecutiveNights":
@@ -397,6 +398,8 @@ struct RuleNumberField: View {
     var optional = false
     var hint: String?
     var identifier: String
+    /// A short built-in field title; the full visible label and VoiceOver name stay unchanged.
+    var shortTitle: String?
     var minimum: Double?
     var positive = false
     var whole = false
@@ -405,7 +408,8 @@ struct RuleNumberField: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Tokens.Spacing.base) {
-            SetupTextField(label: label, value: value.map(SetupNumber.text) ?? "", identifier: identifier, keyboard: .decimalPad) { raw in
+            SetupTextField(label: label, value: value.map(SetupNumber.text) ?? "", identifier: identifier,
+                           keyboard: .decimalPad, shortTitle: shortTitle) { raw in
                 if raw.isEmpty {
                     if optional { commit(nil) }
                 } else if let n = Double(NumberText.number(raw)), n.isFinite,

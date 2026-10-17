@@ -231,6 +231,37 @@ enum SlotFormAuditPlacement {
     }
 }
 
+/// Keep live captions out of the status strip before the burden audit.
+/// H1 deliberately does not excuse a wholly positive-y caption there.
+/// This chooses a scroll position; it changes no audit eligibility.
+enum BurdenAuditPlacement {
+    static func hasStatusText(_ frames: [CGRect], statusBottom: CGFloat) -> Bool {
+        frames.contains { $0.minY >= 0 && $0.maxY <= statusBottom }
+    }
+
+    static func target(frames: [CGRect], anchor: CGRect, band: CGRect, statusBottom: CGFloat) -> CGFloat? {
+        guard !frames.isEmpty, !anchor.isEmpty, !band.isEmpty,
+              ([anchor, band] + frames).allSatisfy({ frame in
+                  !frame.isNull && !frame.isInfinite && !frame.isEmpty
+                      && [frame.minX, frame.minY, frame.maxX, frame.maxY].allSatisfy(\.isFinite)
+              }), statusBottom.isFinite else { return nil }
+        func valid(_ offset: CGFloat) -> Bool {
+            band.contains(anchor.offsetBy(dx: 0, dy: -offset))
+                && !hasStatusText(frames.map { $0.offsetBy(dx: 0, dy: -offset) }, statusBottom: statusBottom)
+        }
+        if valid(0) { return 0 }
+        // A 34 pt content move plus the pan's 10 pt dead zone crosses the
+        // gesture threshold. Prefer forward, then the nearest safe return.
+        for direction in [CGFloat(1), CGFloat(-1)] {
+            for distance in stride(from: CGFloat(34), through: 320, by: 2) {
+                let offset = direction * distance
+                if valid(offset) { return offset }
+            }
+        }
+        return nil
+    }
+}
+
 final class SetupUITests: XCTestCase {
     override func setUp() {
         continueAfterFailure = false
@@ -241,6 +272,21 @@ final class SetupUITests: XCTestCase {
             XCUIDevice.shared.orientation = .portrait
             XCUIDevice.shared.appearance = .light
         }
+    }
+
+    func testBurdenAuditPlacementClearsThePositiveStatusCaption() throws {
+        let weekend = CGRect(x: 44, y: 0.6691579633170477, width: 102.3333, height: 17.6667)
+        let holiday = CGRect(x: 44, y: 82.6692, width: 100, height: 17.6667)
+        let anchor = CGRect(x: 44, y: 748, width: 350, height: 61)
+        let band = CGRect(x: 0, y: 140, width: 440, height: 693)
+        let frames = [weekend, holiday, anchor]
+        XCTAssertTrue(BurdenAuditPlacement.hasStatusText(frames, statusBottom: 62))
+        let offset = try XCTUnwrap(BurdenAuditPlacement.target(frames: frames, anchor: anchor, band: band, statusBottom: 62))
+        XCTAssertEqual(offset, 34)
+        XCTAssertFalse(BurdenAuditPlacement.hasStatusText(frames.map { $0.offsetBy(dx: 0, dy: -offset) }, statusBottom: 62))
+        XCTAssertTrue(band.contains(anchor.offsetBy(dx: 0, dy: -offset)))
+        XCTAssertNil(BurdenAuditPlacement.target(frames: frames, anchor: anchor,
+                                                band: CGRect(x: 0, y: 140, width: 440, height: 20), statusBottom: 62))
     }
 
     /// H1 is a measured Contrast boundary, never a general clipping excuse.
@@ -1930,7 +1976,15 @@ final class SetupUITests: XCTestCase {
         // that can overrun a control that does not grow with it.
         try chooseMenuOption(pickerId: "setup.slot.grades.add", option: "Junior Resident", in: app)
         assertSlotFormClear(app)
-        tapVisible(app.buttons["setup.slot.cancel"], in: app)
+        // This is the long Slot sheet, not the underlying tab's scroll
+        // view. Its measured reveal handles the AX5 form's full length.
+        let cancel = app.buttons["setup.slot.cancel"]
+        cycleReveal(cancel, in: app, measuredPan: true)
+        XCTAssertTrue(cancel.isHittable, "Cancel is clear of the sheet chrome")
+        attachScreen(app, "setup-slot-cancel-dark-AX5")
+        cancel.tap()
+        XCTAssertTrue(app.otherElements["setup.slot.form"].waitForNonExistence(timeout: 15),
+                      "Cancel closes the Slot sheet before returning to the stepper")
 
         goToStep(app, "rules")
         settle(app)
@@ -2641,7 +2695,7 @@ extension SetupUITests {
         XCTFail("cycle control frame never stopped moving: \(element.identifier)")
     }
 
-    @MainActor private func cycleReveal(_ element: XCUIElement, in app: XCUIApplication) {
+    @MainActor private func cycleReveal(_ element: XCUIElement, in app: XCUIApplication, measuredPan: Bool = false) {
         XCTAssertTrue(element.waitForExistence(timeout: 10))
         // 221b's burden card lengthened the AX5 RTL form past thirty
         // half-screen drags: the pre-audit name reveal landed one drag
@@ -2652,17 +2706,37 @@ extension SetupUITests {
             let top = app.navigationBars.allElementsBoundByIndex.map { $0.frame.maxY }.max() ?? window.minY
             let visible = CGRect(x: window.minX + 8, y: top + 12, width: window.width - 16, height: window.maxY - top - 44)
             if element.isHittable && visible.contains(element.frame) { return }
-            let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0.58)).withOffset(CGVector(dx: 12, dy: 0))
             let direction: CGFloat = element.frame.minY < visible.minY ? 1 : -1
             let before = element.frame
-            // Reaching the phase rows from the top of the AX5 form takes more
-            // third-of-visible drags than the loop has iterations, so drag by
-            // nearly half the visible area. The end point is clamped to stay
-            // below the nav bar and inside the window, and the loop re-checks
-            // the frame after every drag, so nothing is tapped in the reserves.
-            let startY = window.minY + window.height * 0.58
-            let travel = max(120, min(visible.height * 0.6, startY - top - 24, window.maxY - 8 - startY))
-            start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: direction * travel)))
+            if measuredPan {
+                // Start at the opposite clear edge, so a distant control can
+                // traverse almost the whole viewport. For a nearby control,
+                // move only its measured correction instead of overshooting
+                // into the navigation band with a fixed half-screen drag.
+                let correction = direction > 0
+                    ? visible.minY - before.minY : before.maxY - visible.maxY
+                let travel = min(max(correction + 10, 44), visible.height - 32)
+                let startY = direction > 0 ? visible.minY + 16 : visible.maxY - 16
+                let origin = app.coordinate(withNormalizedOffset: .zero)
+                // Match the shared helper's outer gutter. At x=12 an AX5
+                // Remove button's expanded hit region can consume the press.
+                let start = origin.withOffset(CGVector(dx: window.minX + 8, dy: startY))
+                print("CYCLE-REVEAL \(element.identifier): \(before), band \(visible), travel \(direction * travel)")
+                start.press(forDuration: 0.1,
+                            thenDragTo: start.withOffset(CGVector(dx: 0, dy: direction * travel)),
+                            withVelocity: .slow, thenHoldForDuration: 0.1)
+            } else {
+                // Preserve the existing cycle journey's mid-viewport pan.
+                // The measured edge pan is only needed by the long Cancel
+                // reveal; beside an AX5 Remove action it can hit the action.
+                let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0.58))
+                    .withOffset(CGVector(dx: 12, dy: 0))
+                let startY = window.minY + window.height * 0.58
+                let travel = max(120, min(visible.height * 0.6, startY - top - 24, window.maxY - 8 - startY))
+                start.press(forDuration: 0.05,
+                            thenDragTo: start.withOffset(CGVector(dx: 0, dy: direction * travel)))
+            }
+            XCTAssertTrue(element.exists, "a reveal pan keeps its target present: \(element.identifier)")
             cycleStable(element)
             // At the end of the scroll the form's last row cannot rise further. A sheet has no tab bar,
             // and a home-button phone has no home indicator, so the bottom reserve holds no chrome there.
@@ -2679,10 +2753,47 @@ extension SetupUITests {
         cycleReveal(control, in: app)
         let before = row.value as? String
         XCTAssertTrue(before == "0" || before == "1")
-        control.tap()
+        // iOS 27 can swallow a tap at the middle of the track, just as
+        // for the override and Academic Day switches. Use the same real
+        // thumb target; keep the value-change assertion after one tap.
+        tapSwitchThumb(control, row: row)
         let expected = before == "1" ? "0" : "1"
         let changed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", expected), object: row)
         XCTAssertEqual(XCTWaiter.wait(for: [changed], timeout: 10), .completed)
+    }
+
+    @MainActor private func positionBurdenForAudit(_ app: XCUIApplication, row: XCUIElement, weight: XCUIElement) {
+        for _ in 0..<4 {
+            let window = app.windows.firstMatch.frame
+            let nav = app.navigationBars.firstMatch.frame
+            let tabBar = app.tabBars.firstMatch
+            let bottom = tabBar.exists ? tabBar.frame.minY - 40 : window.maxY - 65
+            let band = CGRect(x: window.minX, y: nav.maxY + 24, width: window.width,
+                              height: bottom - nav.maxY - 24)
+            let scroll = app.scrollViews.firstMatch
+            let frames = (scroll.staticTexts.allElementsBoundByIndex + scroll.buttons.allElementsBoundByIndex)
+                .map(\.frame).filter {
+                    !$0.isNull && !$0.isInfinite && !$0.isEmpty
+                        && [$0.minX, $0.minY, $0.maxX, $0.maxY].allSatisfy(\.isFinite)
+                }
+            let anchor = row.frame.union(weight.frame)
+            guard let offset = BurdenAuditPlacement.target(frames: frames, anchor: anchor, band: band,
+                                                           statusBottom: nav.minY) else {
+                XCTFail("No burden audit placement clears the status captions with name and price whole: \(anchor); frames \(frames)")
+                return
+            }
+            if offset == 0 { return }
+            let startY = offset > 0 ? band.maxY - 16 : band.minY + 16
+            let distance = min(abs(offset) + 10, band.height - 32)
+            let origin = app.coordinate(withNormalizedOffset: .zero)
+            print("BURDEN-AUDIT-PLACEMENT anchor \(anchor); statusBottom \(nav.minY); offset \(offset); frames \(frames)")
+            origin.withOffset(CGVector(dx: window.minX + 8, dy: startY)).press(
+                forDuration: 0.1,
+                thenDragTo: origin.withOffset(CGVector(dx: window.minX + 8, dy: startY + (offset > 0 ? -distance : distance))),
+                withVelocity: .slow, thenHoldForDuration: 0.1)
+            waitForStableFrame(weight)
+        }
+        XCTFail("Burden audit placement did not clear the status strip with name and price whole")
     }
 
     /// Plan 221b's burden-class list (the fairness row of the Rules step):
@@ -2703,7 +2814,18 @@ extension SetupUITests {
             }
             XCUIDevice.shared.appearance = dark ? .dark : .light
             app.launch(); openSetup(app)
-            tapVisible(app.buttons["newDepartment.sample"], in: app)
+            // Keep this focused on the burden controls. The populated sample
+            // reproducibly times out iOS 27's audit before any finding; the
+            // session-hours journey uses the same small-fixture mitigation.
+            // This still creates, edits and persists through the real UI.
+            focusAndType(app.textFields["newDepartment.name"], "Burden Audit", in: app)
+            if app.keyboards.buttons["Return"].exists {
+                app.keyboards.buttons["Return"].tap()
+            } else {
+                tapVisible(app.buttons["setup.keyboard.done"], in: app)
+            }
+            XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 5))
+            tapVisible(app.buttons["newDepartment.create"], in: app)
             XCTAssertTrue(app.staticTexts["setup.departmentName"].waitForExistence(timeout: 15))
             goToStep(app, "rules"); settle(app)
 
@@ -2734,10 +2856,25 @@ extension SetupUITests {
             // The row reads as a single element, hittable and wholly in-window
             // (the Arabic name wraps and the row stacks, never clips).
             XCTAssertEqual(app.staticTexts.matching(identifier: rowName).count, 1, "one element for the class row")
-            scrollClearForTap(row, in: app)
+            let weight = app.textFields[weightId]
+            // The name alone can clear while its field remains under the
+            // floating tab bar (r6's light capture). Audit the actual price
+            // as well, with both controls settled clear of the glass.
+            scrollClearForTap(weight, in: app, clearance: 40)
+            scrollClearForTap(row, in: app, clearance: 40)
+            positionBurdenForAudit(app, row: row, weight: weight)
             waitForStableFrame(row)
+            waitForStableFrame(weight)
             XCTAssertTrue(row.isHittable, "the class row is hittable")
             XCTAssertTrue(app.windows.firstMatch.frame.contains(row.frame), "the whole class row is in-window")
+            XCTAssertTrue(weight.isHittable, "the priced field is hittable for its audit")
+            XCTAssertEqual(weight.value as? String, "2.5", "the audited field still carries its price")
+            XCTAssertGreaterThanOrEqual(weight.frame.minY, app.navigationBars.firstMatch.frame.maxY + 24,
+                                        "the burden price is clear of navigation glass")
+            let tabBar = app.tabBars.firstMatch
+            let bottom = tabBar.exists ? tabBar.frame.minY - 40 : app.windows.firstMatch.frame.maxY - 65
+            XCTAssertLessThanOrEqual(weight.frame.maxY, bottom,
+                                     "the burden price is clear of bottom chrome")
             attachScreen(app, "221b-burden-\(dark ? "dark-AX5-rtl" : "light")")
             try auditScreen(app)
 

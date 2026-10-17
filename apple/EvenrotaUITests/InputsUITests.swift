@@ -107,9 +107,24 @@ final class InputsUITests: XCTestCase {
         let top = app.navigationBars.firstMatch.frame.maxY + 24
         let bottom = app.tabBars.firstMatch.frame.minY - 40
         for _ in 0..<12 {
+            waitForStableFrame(estimated)
             let frame = estimated.frame
-            if frame.minY >= top && frame.maxY <= bottom { break }
-            if frame.minY < top { app.swipeDown() } else { app.swipeUp() }
+            let clear = frame.minY >= top && frame.maxY <= bottom
+            let correction = frame.midY - (top + bottom) / 2
+            if clear && abs(correction) <= 24 { break }
+            // Full swipes overshoot. Centre the label with a measured gutter
+            // pan instead of stopping as soon as it barely clears tab glass.
+            // As in the Slot-form helper, add back the pan's 10 pt dead zone.
+            let distance = min(max(abs(correction) + 10, 44), (bottom - top) * 0.8)
+            let startY = correction > 0 ? bottom - 8 : top + 8
+            let origin = app.coordinate(withNormalizedOffset: .zero)
+            print("INPUTS-ESTIMATED-PLACEMENT \(frame), band \(top)...\(bottom), correction \(correction)")
+            origin.withOffset(CGVector(dx: 8, dy: startY)).press(
+                forDuration: 0.1,
+                thenDragTo: origin.withOffset(CGVector(dx: 8, dy: startY + (correction > 0 ? -distance : distance))),
+                withVelocity: .slow, thenHoldForDuration: 0.1)
+            waitForStableFrame(estimated)
+            if estimated.frame == frame && clear { break } // the content's scroll limit
         }
         pause(app)
         XCTAssertGreaterThanOrEqual(estimated.frame.minY, top, "Estimated is clear of navigation glass")
