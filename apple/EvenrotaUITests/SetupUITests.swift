@@ -2719,7 +2719,18 @@ extension SetupUITests {
             }
             XCUIDevice.shared.appearance = dark ? .dark : .light
             app.launch(); openSetup(app)
-            tapVisible(app.buttons["newDepartment.sample"], in: app)
+            // Keep this focused on the burden controls. The populated sample
+            // reproducibly times out iOS 27's audit before any finding; the
+            // session-hours journey uses the same small-fixture mitigation.
+            // This still creates, edits and persists through the real UI.
+            focusAndType(app.textFields["newDepartment.name"], "Burden Audit", in: app)
+            if app.keyboards.buttons["Return"].exists {
+                app.keyboards.buttons["Return"].tap()
+            } else {
+                tapVisible(app.buttons["setup.keyboard.done"], in: app)
+            }
+            XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 5))
+            tapVisible(app.buttons["newDepartment.create"], in: app)
             XCTAssertTrue(app.staticTexts["setup.departmentName"].waitForExistence(timeout: 15))
             goToStep(app, "rules"); settle(app)
 
@@ -2750,10 +2761,22 @@ extension SetupUITests {
             // The row reads as a single element, hittable and wholly in-window
             // (the Arabic name wraps and the row stacks, never clips).
             XCTAssertEqual(app.staticTexts.matching(identifier: rowName).count, 1, "one element for the class row")
-            scrollClearForTap(row, in: app)
+            let weight = app.textFields[weightId]
+            // The name alone can clear while its field remains under the
+            // floating tab bar (r6's light capture). Audit the actual price
+            // as well, with both controls settled clear of the glass.
+            scrollClearForTap(weight, in: app, clearance: 40)
+            scrollClearForTap(row, in: app, clearance: 40)
             waitForStableFrame(row)
+            waitForStableFrame(weight)
             XCTAssertTrue(row.isHittable, "the class row is hittable")
             XCTAssertTrue(app.windows.firstMatch.frame.contains(row.frame), "the whole class row is in-window")
+            XCTAssertTrue(weight.isHittable, "the priced field is hittable for its audit")
+            XCTAssertEqual(weight.value as? String, "2.5", "the audited field still carries its price")
+            XCTAssertGreaterThanOrEqual(weight.frame.minY, app.navigationBars.firstMatch.frame.maxY + 24,
+                                        "the burden price is clear of navigation glass")
+            XCTAssertLessThanOrEqual(weight.frame.maxY, app.tabBars.firstMatch.frame.minY - 40,
+                                     "the burden price is clear of tab glass")
             attachScreen(app, "221b-burden-\(dark ? "dark-AX5-rtl" : "light")")
             try auditScreen(app)
 
