@@ -255,7 +255,7 @@ final class InputsUITests: XCTestCase {
             let clear = app.buttons["inputs.deadline.\(field).clear"]
             XCTAssertTrue(clear.isEnabled, "the selected deadline is stored")
             tapVisible(clear, in: app)
-            let cleared = NSPredicate(format: "enabled == false")
+            let cleared = NSPredicate(format: "exists == false")
             XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: cleared, object: clear)], timeout: 5), .completed,
                            "clearing removes the deadline")
         }
