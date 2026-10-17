@@ -2660,17 +2660,22 @@ extension SetupUITests {
             let top = app.navigationBars.allElementsBoundByIndex.map { $0.frame.maxY }.max() ?? window.minY
             let visible = CGRect(x: window.minX + 8, y: top + 12, width: window.width - 16, height: window.maxY - top - 44)
             if element.isHittable && visible.contains(element.frame) { return }
-            let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0.58)).withOffset(CGVector(dx: 12, dy: 0))
             let direction: CGFloat = element.frame.minY < visible.minY ? 1 : -1
             let before = element.frame
-            // Reaching the phase rows from the top of the AX5 form takes more
-            // third-of-visible drags than the loop has iterations, so drag by
-            // nearly half the visible area. The end point is clamped to stay
-            // below the nav bar and inside the window, and the loop re-checks
-            // the frame after every drag, so nothing is tapped in the reserves.
-            let startY = window.minY + window.height * 0.58
-            let travel = max(120, min(visible.height * 0.6, startY - top - 24, window.maxY - 8 - startY))
-            start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: direction * travel)))
+            // Start at the opposite clear edge, so a distant control can
+            // traverse almost the whole viewport. For a nearby control,
+            // move only its measured correction instead of overshooting
+            // into the navigation band with a fixed half-screen drag.
+            let correction = direction > 0
+                ? visible.minY - before.minY : before.maxY - visible.maxY
+            let travel = min(max(correction + 10, 44), visible.height - 32)
+            let startY = direction > 0 ? visible.minY + 16 : visible.maxY - 16
+            let origin = app.coordinate(withNormalizedOffset: .zero)
+            let start = origin.withOffset(CGVector(dx: window.minX + 12, dy: startY))
+            print("CYCLE-REVEAL \(element.identifier): \(before), band \(visible), travel \(direction * travel)")
+            start.press(forDuration: 0.1,
+                        thenDragTo: start.withOffset(CGVector(dx: 0, dy: direction * travel)),
+                        withVelocity: .slow, thenHoldForDuration: 0.1)
             cycleStable(element)
             // At the end of the scroll the form's last row cannot rise further. A sheet has no tab bar,
             // and a home-button phone has no home indicator, so the bottom reserve holds no chrome there.
