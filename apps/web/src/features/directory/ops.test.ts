@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   addCalendarMonths,
   addEntry,
+  applyDirectoryImport,
   createHospital,
   deleteEntry,
   deleteHospital,
@@ -18,6 +19,7 @@ import {
 import { CONTACT_TYPES } from './types';
 import type { DirectoryOpDeps } from './ops';
 import type { DirectoryEntry, HospitalRecord } from './types';
+import type { DirectoryImportRow } from '../../import/directory/rows';
 
 function deps(today = '2026-04-01'): DirectoryOpDeps {
   let n = 0;
@@ -223,5 +225,51 @@ describe('directory ops: review overdue', () => {
     expect(isReviewOverdue(entry('2026-04-01'), '2026-04-01')).toBe(false);
     expect(isReviewOverdue(entry('2026-04-02'), '2026-04-01')).toBe(false);
     expect(isReviewOverdue(entry(), '2026-04-01')).toBe(false);
+  });
+});
+
+describe('directory ops: applyDirectoryImport', () => {
+  const rows: DirectoryImportRow[] = [
+    { include: true, service: 'Kitchen', serviceAr: 'المطبخ', contactType: 'extension', number: '0123', problems: [] },
+    { include: false, service: 'Lab', contactType: 'extension', number: '0456', problems: ['Already in the directory'] },
+    { include: true, service: 'On-call pager', contactType: 'pager', number: '9207', problems: [] },
+  ];
+
+  it('adds only the ticked rows, always as suggested with excel provenance', () => {
+    const next = applyDirectoryImport(hospital(), rows, deps());
+    expect(next.entries).toHaveLength(3); // the manual Kitchen plus two imported
+    const imported = next.entries.slice(1);
+    expect(imported.map((e) => [e.service, e.number, e.status, e.provenance])).toEqual([
+      ['Kitchen', '0123', 'suggested', 'excel'],
+      ['On-call pager', '9207', 'suggested', 'excel'],
+    ]);
+    expect(imported[0]).toMatchObject({ serviceAr: 'المطبخ' });
+  });
+
+  it('never marks an import confirmed even when the caller asks otherwise in the row', () => {
+    const next = applyDirectoryImport(hospital(), [{ include: true, service: 'Kitchen', contactType: 'extension', number: '0123', problems: [], status: 'confirmed' } as DirectoryImportRow], deps());
+    expect(next.entries[1]).toMatchObject({ status: 'suggested', provenance: 'excel' });
+  });
+
+  it('writes hospitals only: the hospital identity is intact and no other record shape is returned', () => {
+    const start = hospital();
+    const next = applyDirectoryImport(start, rows, deps());
+    expect(next).toEqual({ id: start.id, name: start.name, nameAr: start.nameAr, entries: [...start.entries, ...next.entries.slice(1)] });
+    expect(Object.keys(next).sort()).toEqual(['entries', 'id', 'name', 'nameAr']);
+  });
+
+  it('refuses a malformed included row instead of defaulting it', () => {
+    expect(() => applyDirectoryImport(hospital(), [{ include: true, service: '  ', contactType: 'extension', number: '0123', problems: [] }], deps())).toThrow(/service/);
+    expect(() => applyDirectoryImport(hospital(), [{ include: true, service: 'Kitchen', contactType: 'extension', number: '', problems: [] }], deps())).toThrow();
+    expect(() => applyDirectoryImport(hospital(), [{ include: true, service: 'Kitchen', contactType: 'mobile' as never, number: '0500000001', problems: [] }], deps())).toThrow(/contactType/);
+  });
+
+  it('keeps the input rows and hospital untouched', () => {
+    const start = hospital();
+    const frozenRows = structuredClone(rows);
+    const frozen = structuredClone(start);
+    applyDirectoryImport(start, rows, deps());
+    expect(rows).toEqual(frozenRows);
+    expect(start).toEqual(frozen);
   });
 });

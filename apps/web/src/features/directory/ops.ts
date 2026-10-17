@@ -9,6 +9,7 @@
  * persistence yet, so nothing new reaches saved documents in phase 1.
  */
 import { asciiDigits, normalisePhone } from '../../import/names';
+import type { DirectoryImportRow } from '../../import/directory/rows';
 import { CONTACT_TYPES, ENTRY_STATUSES, REVIEW_INTERVAL_MONTHS } from './types';
 import type { DirectoryEntry, EntryProvenance, EntryStatus, HospitalRecord } from './types';
 
@@ -259,4 +260,32 @@ export function markChecked(hospital: HospitalRecord, entryId: string, deps: Dir
 /** True when the entry's re-check date is past — compared as date strings, so time zones cannot shift it. */
 export function isReviewOverdue(entry: DirectoryEntry, today: string): boolean {
   return entry.reviewDue !== undefined && entry.reviewDue < today;
+}
+
+/**
+ * The directory import's Confirm (plan 230b): a pure operation that writes
+ * hospitals only. It never touches a DepartmentRecord, and the doctor
+ * importer's applyDoctorImport is never in its import graph — a contact
+ * list can never arrive as staff. Imported rows always land as `suggested`
+ * with `excel` provenance (a pasted list shares it), so an unverified
+ * spreadsheet is never presented as checked.
+ */
+export function applyDirectoryImport(hospital: HospitalRecord, rows: DirectoryImportRow[], deps: DirectoryOpDeps): HospitalRecord {
+  const entries = rows
+    .filter((row) => row.include)
+    .map((row) =>
+      validateDirectoryEntry({
+        id: deps.newId(),
+        service: row.service,
+        ...(row.serviceAr !== undefined ? { serviceAr: row.serviceAr } : {}),
+        ...(row.aliases !== undefined && row.aliases.length > 0 ? { aliases: row.aliases } : {}),
+        contactType: row.contactType,
+        number: normaliseEntryNumber(row.number),
+        ...(row.hours !== undefined ? { hours: row.hours } : {}),
+        ...(row.notes !== undefined ? { notes: row.notes } : {}),
+        provenance: 'excel',
+        status: 'suggested',
+      }),
+    );
+  return { ...hospital, entries: [...hospital.entries, ...entries] };
 }
