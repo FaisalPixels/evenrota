@@ -29,7 +29,7 @@ test('Skip for now warns and still lets setup finish', async ({ page }) => {
 
   await page.goto('/setup?step=opening');
   await page.getByRole('button', { name: 'Skip for now' }).click();
-  await expect(page.getByText(/start from zero in 2026-04/)).toBeVisible();
+  await expect(page.getByText(/start from zero in April 2026/)).toBeVisible();
 
   await page.getByRole('button', { name: 'Finish setup' }).click();
   await expect(page).toHaveURL(/\/inputs\/2026-04$/);

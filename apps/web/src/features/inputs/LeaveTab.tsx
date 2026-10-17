@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import type { MonthKey } from '@rota/engine';
+import { monthTitle } from './months';
 import { t, type TextKey } from '../../i18n';
 import { Badge, Button, Card, Field, Select, Table } from '../../ui';
 import { useDepartmentEditor } from '../setup/useDepartment';
@@ -66,13 +67,21 @@ export function LeaveTab({ record, month }: { record: DepartmentRecord; month: M
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex gap-2" role="group" aria-label={t('inputs.tab.leave')}>
-          <Button variant={subView === 'leaves' ? 'primary' : 'secondary'} onClick={() => setSubView('leaves')}>
-            {t('inputs.leave.list')}
-          </Button>
-          <Button variant={subView === 'balances' ? 'primary' : 'secondary'} onClick={() => setSubView('balances')}>
-            {t('inputs.leave.balances')}
-          </Button>
+        {/* Two views of one list: a segmented switch whose pressed state is announced, not only coloured. */}
+        <div className="inline-flex gap-1 rounded-xl border border-line bg-surface-2/60 p-1" role="group" aria-label={t('inputs.tab.leave')}>
+          {(['leaves', 'balances'] as const).map((view) => (
+            <button
+              key={view}
+              type="button"
+              aria-pressed={subView === view}
+              onClick={() => setSubView(view)}
+              className={`rounded-lg px-3 py-1.5 text-sm font-medium whitespace-nowrap transition-colors pointer-coarse:min-h-11 ${
+                subView === view ? 'bg-surface text-text shadow-[var(--shadow-card)]' : 'text-muted hover:text-text'
+              }`}
+            >
+              {t(view === 'leaves' ? 'inputs.leave.list' : 'inputs.leave.balances')}
+            </button>
+          ))}
         </div>
         {subView === 'leaves' && (
           <Button onClick={() => openDraft(emptyLeaveDraft(dept.doctors[0]?.id ?? '', month))}>{t('inputs.leave.add')}</Button>
@@ -84,7 +93,7 @@ export function LeaveTab({ record, month }: { record: DepartmentRecord; month: M
       ) : (
         <>
           {rows.length === 0 ? (
-            <p className="text-sm text-muted">{t('inputs.leave.none', { month })}</p>
+            <p className="text-sm text-muted">{t('inputs.leave.none', { month: monthTitle(month) })}</p>
           ) : (
             <Table>
               <thead>

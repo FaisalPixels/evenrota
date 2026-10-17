@@ -22,8 +22,8 @@ const VARIANT_CLASSES: Record<ButtonVariant, string> = {
 };
 
 const SIZE_CLASSES: Record<ButtonSize, string> = {
-  sm: 'min-h-8 gap-1.5 px-2.5 py-1 text-xs',
-  md: 'min-h-9 gap-2 px-3.5 py-1.5 text-sm',
+  sm: 'min-h-8 pointer-coarse:min-h-11 gap-1.5 px-2.5 py-1 text-xs',
+  md: 'min-h-9 pointer-coarse:min-h-11 gap-2 px-3.5 py-1.5 text-sm',
 };
 
 export function Button({ variant = 'primary', size = 'md', icon, className = '', type = 'button', children, ...rest }: ButtonProps) {

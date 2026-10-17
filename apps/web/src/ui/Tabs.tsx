@@ -62,7 +62,7 @@ export function Tabs({ items, defaultTabId }: TabsProps) {
             tabIndex={item.id === active?.id ? 0 : -1}
             onClick={() => setActiveId(item.id)}
             onKeyDown={onKeyDown}
-            className={`rounded-lg px-3 py-1.5 text-sm font-medium whitespace-nowrap transition-colors ${
+            className={`rounded-lg px-3 py-1.5 text-sm font-medium whitespace-nowrap transition-colors pointer-coarse:min-h-11 ${
               item.id === active?.id
                 ? 'bg-surface text-text shadow-[var(--shadow-card)]'
                 : 'text-muted hover:text-text'

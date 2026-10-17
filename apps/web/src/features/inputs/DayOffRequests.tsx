@@ -11,7 +11,7 @@ import { shortDateOrNull } from '../../lib/validDates';
 import { approvedCount, canApprove, deadlinePassed } from './requests';
 import { addDayOffRequest, dayOffUnfillable, monthRequests, removeDayOffRequest, setRequestStatus } from './ops';
 import type { UnfillableSlot } from './requests';
-import { todayISO } from './months';
+import { monthTitle, todayISO } from './months';
 import { DeadlineEditor } from './DeadlinesPanel';
 import { webOpDeps } from './opDeps';
 
@@ -160,7 +160,7 @@ export function DayOffRequests({ record, month }: { record: DepartmentRecord; mo
       )}
 
       {requests.length === 0 ? (
-        <p className="text-sm text-muted">{t('inputs.requests.none', { month })}</p>
+        <p className="text-sm text-muted">{t('inputs.requests.none', { month: monthTitle(month) })}</p>
       ) : (
         <Table>
           <thead>
