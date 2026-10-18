@@ -9,6 +9,10 @@ Companion documents: the licence inventory lives under
 [Free building blocks](#free-building-blocks); the run's evidence is
 `plans/reports/015.md`.
 
+> Sharing note (2026-10-16): department names in this historical checklist
+> were neutralised to "the first department" for repo sharing. Statuses
+> and verdicts are unchanged. See `plans/share-ready.md` item 6.
+
 ## 1. Product
 
 | Spec item (short quote) | Status | Where (file) | Proven by (test) |
@@ -111,7 +115,7 @@ Companion documents: the licence inventory lives under
 
 | Spec item | Status | Where (file) | Proven by (test) |
 |---|---|---|---|
-| "Import the DMC … April–June 2026 rotas … compare them side by side with the real rotas: OR and Post-call breaks, Call Gaps, Calls per doctor, weekend Calls and the Ward/ER split" | Done | `features/compare/`; plan 014's owner-machine runs | e2e `compare.spec.ts` (engine column, cell differences, counts table); `plans/reports/014.md` (counts-only real-file comparison with the fixture's placeholder sessions, per owner decisions 1 and 13) |
+| "Import the first department's April to June 2026 rotas, compare them side by side with the real rotas: OR and Post-call breaks, Call Gaps, Calls per doctor, weekend Calls and the Ward/ER split" | Done | `features/compare/`; plan 014's owner-machine runs | e2e `compare.spec.ts` (engine column, cell differences, counts table); `plans/reports/014.md` (counts-only real-file comparison with the fixture's placeholder sessions, per owner decisions 1 and 13) |
 | "Missing data: the product owner will supply each consultant's OR and OPD days. Placeholders are used until then" | Done | department sessions/placeholder handling; compare caveat text | e2e `compare.spec.ts` (`compare-caveat`); owner decisions 1/13 recorded in `plans/DECISIONS.md` |
 
 ## 9. Engine behaviour settled during the build
@@ -127,7 +131,7 @@ Companion documents: the licence inventory lives under
 | "Spreading Calls out is a Soft preference … can be switched off" | Done | engine `spacing`; `RulesStep.tsx` (Preferred days between Calls) | engine tests; unit `RulesStep.test.tsx` |
 | "There is no Academic Day session on a Holiday" | Done | engine academic-day + holidays | engine tests |
 | "Nights outside the month with no record count as unknown, not empty" | Done | engine night-float context | engine tests |
-| "Performance: A real DMC month … about 2.5 s. A 60-doctor, 8-Slot department about 4 s. Each stage stops at 20 s … marked time-limit" | Done | engine generate (stage time limit); worker path | engine bench (`npm run bench -w @rota/engine`); plan 010's recorded real-size UI timings (medians ~4.0–4.5 s warm/cold, owner-accepted in decision 8); e2e `journey.spec.ts` (generate within 90 s) |
+| "Performance: A real first-department month about 2.5 s. A 60-doctor, 8-Slot department about 4 s. Each stage stops at 20 s, marked time-limit" | Done | engine generate (stage time limit); worker path | engine bench (`npm run bench -w @rota/engine`); plan 010's recorded real-size UI timings (medians ~4.0–4.5 s warm/cold, owner-accepted in decision 8); e2e `journey.spec.ts` (generate within 90 s) |
 
 ## 10. Decided later, not now — **Later** (explicitly out of phase 1)
 

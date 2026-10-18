@@ -414,6 +414,38 @@ function buildRows(dept: Department, real: RotaMetrics | null, engine: RotaMetri
     });
   }
 
+  // The 221 measures (plan 221): one min–max row per Grade, exactly like
+  // Calls and weekends, and one row per burden class. A department without
+  // 221 configuration has no ranges on either side, so no rows appear.
+  const measureRanges = [
+    ['nights', 'nightsRange', t('compare.row.nights')],
+    ['lateFinishes', 'lateFinishRange', t('compare.row.lateFinishes')],
+    ['home', 'homeRange', t('compare.row.home')],
+    ['backup', 'backupRange', t('compare.row.backup')],
+  ] as const;
+  for (const [key, field, label] of measureRanges) {
+    if (Object.keys(real?.[field] ?? {}).length === 0 && Object.keys(engine?.[field] ?? {}).length === 0) continue;
+    for (const grade of dept.grades) {
+      if (real?.[field][grade.id] === undefined && engine?.[field][grade.id] === undefined) continue;
+      rows.push({
+        key: `${key}-${grade.id}`,
+        label: `${label} — ${grade.name}`,
+        real: range(real, real?.[field][grade.id]),
+        engine: range(engine, engine?.[field][grade.id]),
+        better: 'narrower',
+      });
+    }
+  }
+  for (const name of [...new Set([...Object.keys(real?.burdenRanges ?? {}), ...Object.keys(engine?.burdenRanges ?? {})])]) {
+    rows.push({
+      key: `burden-${name}`,
+      label: t('compare.row.burden', { name }),
+      real: range(real, real?.burdenRanges[name]),
+      engine: range(engine, engine?.burdenRanges[name]),
+      better: 'narrower',
+    });
+  }
+
   for (const [group, gap] of Object.entries(real?.balanceGap ?? {})) {
     rows.push({
       key: `balance-${group}`,

@@ -3530,6 +3530,30 @@
         }
       }
     },
+    "setupSlotBurdenClass": {
+      "comment": "setup.slot.burdenClass.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Burden class"
+          }
+        }
+      }
+    },
+    "setupSlotBurdenClassHint": {
+      "comment": "setup.slot.burdenClass.hint.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Accounting identity only: Slots sharing this class are fair-shared together through its weight in the Rules step. It changes no cover or rest rules."
+          }
+        }
+      }
+    },
     "setupSlotBalanceBadge": {
       "comment": "setup.slot.balanceBadge; the argument is the group.",
       "extractionState": "manual",
@@ -4161,7 +4185,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ignored."
+            "value": "Ignored when the rota is made."
           }
         }
       }
@@ -4426,6 +4450,222 @@
           "stringUnit": {
             "state": "translated",
             "value": "Holiday weight"
+          }
+        }
+      }
+    },
+    "setupRulesFairnessNight": {
+      "comment": "setup.rules.fairness.night.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Night weight"
+          }
+        }
+      }
+    },
+    "setupRulesFairnessLateFinish": {
+      "comment": "setup.rules.fairness.lateFinish.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Late-finish weight"
+          }
+        }
+      }
+    },
+    "setupRulesFairnessHome": {
+      "comment": "setup.rules.fairness.home.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Home weight"
+          }
+        }
+      }
+    },
+    "setupRulesFairnessBackup": {
+      "comment": "setup.rules.fairness.backup.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Backup weight"
+          }
+        }
+      }
+    },
+    "setupRulesFairnessLateFinishAfter": {
+      "comment": "setup.rules.fairness.lateFinishAfter.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Late finish after"
+          }
+        }
+      }
+    },
+    "setupRulesFairnessLateFinishAfterHint": {
+      "comment": "setup.rules.fairness.lateFinishAfter.hint.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Calls ending at or after this clock time count as late finishes. Empty means the late-finish weight prices nothing."
+          }
+        }
+      }
+    },
+    "setupRulesFairnessWeekendUnit": {
+      "comment": "setup.rules.fairness.weekendUnit.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Weekend fairness unit"
+          }
+        }
+      }
+    },
+    "setupRulesFairnessWeekendUnitEpisodes": {
+      "comment": "setup.rules.fairness.weekendUnit.episodes.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Weekend blocks"
+          }
+        }
+      }
+    },
+    "setupRulesFairnessWeekendUnitDays": {
+      "comment": "setup.rules.fairness.weekendUnit.days.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Weekend days"
+          }
+        }
+      }
+    },
+    "setupRulesFairnessWeekendUnitHours": {
+      "comment": "setup.rules.fairness.weekendUnit.hours.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Weekend hours"
+          }
+        }
+      }
+    },
+    "setupRulesFairnessWeekendUnitHint": {
+      "comment": "setup.rules.fairness.weekendUnit.hint.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The weekend weight prices one unit at a time; Weekend blocks is the default."
+          }
+        }
+      }
+    },
+    "setupRulesFairnessBurdenHeading": {
+      "comment": "setup.rules.fairness.burden.heading.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Burden class weights"
+          }
+        }
+      }
+    },
+    "setupRulesFairnessBurdenHint": {
+      "comment": "setup.rules.fairness.burden.hint.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Each class is shared out evenly on its own. Tag Slots with a burden class in the Slots step; names match exactly."
+          }
+        }
+      }
+    },
+    "setupRulesFairnessBurdenWeight": {
+      "comment": "setup.rules.fairness.burden.weight.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Weight"
+          }
+        }
+      }
+    },
+    "setupRulesFairnessBurdenClass": {
+      "comment": "setup.rules.fairness.burden.class.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Burden class"
+          }
+        }
+      }
+    },
+    "setupRulesFairnessBurdenAdd": {
+      "comment": "setup.rules.fairness.burden.add.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add a burden class"
+          }
+        }
+      }
+    },
+    "setupRulesFairnessBurdenRemove": {
+      "comment": "setup.rules.fairness.burden.remove.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove"
+          }
+        }
+      }
+    },
+    "setupRulesFairnessBurdenRefused": {
+      "comment": "setup.rules.fairness.burden.refused.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Type a class name that is not already in the list."
           }
         }
       }
@@ -4984,6 +5224,196 @@
           "stringUnit": {
             "state": "translated",
             "value": "Maximum consecutive nights in this Slot"
+          }
+        }
+      }
+    },
+    "setupSlotCallType": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Call type"
+          }
+        }
+      }
+    },
+    "setupSlotPresence": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Presence"
+          }
+        }
+      }
+    },
+    "setupSlotPresenceInHouse": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In-house"
+          }
+        }
+      }
+    },
+    "setupSlotPresenceHome": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Home call"
+          }
+        }
+      }
+    },
+    "setupSlotTier": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Call tier"
+          }
+        }
+      }
+    },
+    "setupSlotTierPrimary": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Primary"
+          }
+        }
+      }
+    },
+    "setupSlotTierBackup": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Backup"
+          }
+        }
+      }
+    },
+    "setupSlotTierEscalation": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escalation"
+          }
+        }
+      }
+    },
+    "setupSlotPrimaryLink": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Primary Slot"
+          }
+        }
+      }
+    },
+    "setupSlotPrimaryLinkNone": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "None"
+          }
+        }
+      }
+    },
+    "setupSlotPrimaryLinkHint": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A backup or escalation Slot runs the same dates as its primary and normally carries a different Grade chain, e.g. a junior primary with a senior backup."
+          }
+        }
+      }
+    },
+    "setupSlotPrimaryLinkError": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The link must name another Slot that is itself primary tier."
+          }
+        }
+      }
+    },
+    "slotIdentityHome": {
+      "comment": "The plain-text call-type word shown beside a Slot name.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "home"
+          }
+        }
+      }
+    },
+    "slotIdentityBackup": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "backup"
+          }
+        }
+      }
+    },
+    "slotIdentityEscalation": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "escalation"
+          }
+        }
+      }
+    },
+    "slotIdentityBackupFor": {
+      "comment": "The argument is the primary Slot name.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "backup for %@"
+          }
+        }
+      }
+    },
+    "slotIdentityEscalationFor": {
+      "comment": "The argument is the primary Slot name.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "escalation for %@"
           }
         }
       }

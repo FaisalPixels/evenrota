@@ -88,6 +88,50 @@ describe('RulesStep', () => {
     expect(options.map((o) => o.textContent)).toEqual(['Soft', 'Off']);
   });
 
+  it('the fairness row edits the 221 measure weights, the late-finish threshold, the weekend unit and burden classes (221b)', () => {
+    renderSetup();
+
+    // The new measure weights are optional: a typed number stores, clearing
+    // removes the key, so a default department's JSON stays byte-identical.
+    const night = screen.getByLabelText('Night weight') as HTMLInputElement;
+    fireEvent.change(night, { target: { value: '4' } });
+    expect(activeRules().fairness.night).toBe(4);
+    fireEvent.change(night, { target: { value: '0' } });
+    expect(activeRules().fairness.night).toBe(0); // explicit zero is presence, not absence
+    fireEvent.change(night, { target: { value: '' } });
+    expect(activeRules().fairness.night).toBeUndefined();
+
+    // The department's late-finish threshold: set, then cleared to absent.
+    const threshold = screen.getByLabelText('Late finish after') as HTMLInputElement;
+    fireEvent.change(threshold, { target: { value: '18:30' } });
+    expect(activeDepartment().department.lateFinishAfter).toBe('18:30');
+    fireEvent.change(threshold, { target: { value: '' } });
+    expect('lateFinishAfter' in activeDepartment().department).toBe(false);
+
+    // The weekend unit: days/hours store; back to Weekend blocks removes the key.
+    const unit = screen.getByLabelText('Weekend fairness unit') as HTMLSelectElement;
+    fireEvent.change(unit, { target: { value: 'days' } });
+    expect(activeRules().fairness.weekendUnit).toBe('days');
+    fireEvent.change(unit, { target: { value: 'episodes' } });
+    expect(activeRules().fairness.weekendUnit).toBeUndefined();
+
+    // The burden-class weight list: refusals write nothing; classes price and remove.
+    const list = screen.getByTestId('setup-fairness-burden-weights');
+    fireEvent.click(within(list).getByRole('button', { name: 'Add a burden class' }));
+    expect(within(list).getByText('Type a class name that is not already in the list.')).toBeTruthy();
+    expect(activeRules().fairness.burdenWeights).toBeUndefined();
+    fireEvent.change(within(list).getByLabelText('Burden class'), { target: { value: ' hot ' } });
+    fireEvent.click(within(list).getByRole('button', { name: 'Add a burden class' }));
+    expect(activeRules().fairness.burdenWeights).toEqual({ hot: 0 });
+    fireEvent.change(within(list).getByLabelText('Burden class'), { target: { value: 'hot' } });
+    fireEvent.click(within(list).getByRole('button', { name: 'Add a burden class' }));
+    expect(activeRules().fairness.burdenWeights).toEqual({ hot: 0 }); // the duplicate was refused
+    fireEvent.change(within(list).getByLabelText('Weight'), { target: { value: '2' } });
+    expect(activeRules().fairness.burdenWeights).toEqual({ hot: 2 });
+    fireEvent.click(within(list).getByRole('button', { name: 'Remove' }));
+    expect(activeRules().fairness.burdenWeights).toBeUndefined();
+  });
+
   it('the OR-Day rule can include a non-resident Grade', async () => {
     useAppStore.getState().createDepartment('Saudi Grade Test Department', 'saudi-scfhs');
     renderSetup();

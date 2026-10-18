@@ -107,15 +107,103 @@ final class InputsUITests: XCTestCase {
         let top = app.navigationBars.firstMatch.frame.maxY + 24
         let bottom = app.tabBars.firstMatch.frame.minY - 40
         for _ in 0..<12 {
+            waitForStableFrame(estimated)
             let frame = estimated.frame
-            if frame.minY >= top && frame.maxY <= bottom { break }
-            if frame.minY < top { app.swipeDown() } else { app.swipeUp() }
+            let clear = frame.minY >= top && frame.maxY <= bottom
+            let correction = frame.midY - (top + bottom) / 2
+            if clear && abs(correction) <= 24 { break }
+            // Full swipes overshoot. Centre the label with a measured gutter
+            // pan instead of stopping as soon as it barely clears tab glass.
+            // As in the Slot-form helper, add back the pan's 10 pt dead zone.
+            let distance = min(max(abs(correction) + 10, 44), (bottom - top) * 0.8)
+            let startY = correction > 0 ? bottom - 8 : top + 8
+            let origin = app.coordinate(withNormalizedOffset: .zero)
+            print("INPUTS-ESTIMATED-PLACEMENT \(frame), band \(top)...\(bottom), correction \(correction)")
+            origin.withOffset(CGVector(dx: 8, dy: startY)).press(
+                forDuration: 0.1,
+                thenDragTo: origin.withOffset(CGVector(dx: 8, dy: startY + (correction > 0 ? -distance : distance))),
+                withVelocity: .slow, thenHoldForDuration: 0.1)
+            waitForStableFrame(estimated)
+            if estimated.frame == frame && clear { break } // the content's scroll limit
         }
-        pause(app)
+        waitForSettledHolidayAudit(app, anchor: estimated)
         XCTAssertGreaterThanOrEqual(estimated.frame.minY, top, "Estimated is clear of navigation glass")
         XCTAssertLessThanOrEqual(estimated.frame.maxY, bottom, "Estimated is clear of tab glass")
         attachScreen(app, screenshot)
         try auditScreen(app)
+    }
+
+    /// Holiday audits change Dynamic Type while sampling. After the previous
+    /// audit and our measured scroll, observe the final layout together instead
+    /// of assuming that a single in-band anchor proves the reflow has finished.
+    /// Saudi actions may be offscreen here; their frames still expose reflow.
+    @MainActor private func waitForSettledHolidayAudit(_ app: XCUIApplication, anchor: XCUIElement) {
+        let saudi = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'inputs.holidays.saudi.'"))
+        var lastFrames: [CGRect] = []
+        var matches = 0
+        let settled = NSPredicate { _, _ in
+            let actions = saudi.allElementsBoundByIndex
+            guard !app.otherElements["inputs.holidays.form"].exists,
+                  !app.keyboards.firstMatch.exists,
+                  actions.count == 2, actions.allSatisfy({ $0.isEnabled }),
+                  anchor.exists, anchor.isHittable else {
+                lastFrames = []
+                matches = 0
+                return false
+            }
+            let nav = app.navigationBars.firstMatch.frame
+            let bar = app.tabBars.firstMatch.frame
+            let frame = anchor.frame
+            let frames = [nav, bar, frame] + actions.map(\.frame)
+            guard frames.allSatisfy({ !$0.isEmpty && !$0.isNull && !$0.isInfinite }),
+                  frame.minY >= nav.maxY + 24, frame.maxY <= bar.minY - 40 else {
+                lastFrames = []
+                matches = 0
+                return false
+            }
+            matches = frames == lastFrames ? matches + 1 : 1
+            lastFrames = frames
+            return matches >= 3
+        }
+        XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: settled, object: nil)], timeout: 10), .completed,
+                       "the Holiday anchor, Saudi actions and chrome must settle together before the audit")
+        print("INPUTS-HOLIDAY-SETTLED \(anchor.identifier) frames \(lastFrames), consecutive polls \(matches)")
+    }
+
+    /// Approval refreshes the stored row asynchronously and independently
+    /// removes the checking hint. Reset's existence alone does not prove that
+    /// both updates and the following scroll have settled. Observe the final
+    /// controls together across three predicate polls, without a blind delay.
+    @MainActor private func waitForSettledApproval(_ app: XCUIApplication, reset: XCUIElement) {
+        let add = app.buttons["inputs.requests.add"]
+        let approved = app.staticTexts["Approved"].firstMatch
+        let approve = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'inputs.requests.approve.'")).firstMatch
+        var lastFrames: [CGRect] = []
+        var matches = 0
+        let settled = NSPredicate { _, _ in
+            guard !app.otherElements["inputs.requests.form"].exists,
+                  !app.otherElements["inputs.requests.dialog"].exists,
+                  !app.staticTexts["inputs.requests.checking"].exists,
+                  !approve.exists,
+                  add.exists, add.isEnabled, add.isHittable,
+                  reset.exists, reset.isEnabled, reset.isHittable,
+                  approved.exists else {
+                lastFrames = []
+                matches = 0
+                return false
+            }
+            let frames = [add.frame, reset.frame, approved.frame]
+            guard frames.allSatisfy({ !$0.isEmpty && !$0.isNull && !$0.isInfinite }) else {
+                lastFrames = []
+                matches = 0
+                return false
+            }
+            matches = frames == lastFrames ? matches + 1 : 1
+            lastFrames = frames
+            return matches >= 3
+        }
+        XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: settled, object: nil)], timeout: 10), .completed,
+                       "approval's final enabled controls and status must settle before the audit")
     }
 
     @MainActor func testWalkTheFiveTabs() throws {
@@ -172,7 +260,7 @@ final class InputsUITests: XCTestCase {
         // Bring the approved row clear of system glass and audit the status
         // token itself, rather than only the earlier pending row.
         for _ in 0..<6 where reset.frame.maxY > app.tabBars.firstMatch.frame.minY - 40 { app.swipeUp() }
-        pause(app)
+        waitForSettledApproval(app, reset: reset)
         attachScreen(app, "inputs-requests-approved")
         for id in ["leave", "requests", "preferences", "holidays", "deadlines"] {
             let navigation = app.buttons["inputs.tab.\(id)"]
@@ -240,7 +328,7 @@ final class InputsUITests: XCTestCase {
             let clear = app.buttons["inputs.deadline.\(field).clear"]
             XCTAssertTrue(clear.isEnabled, "the selected deadline is stored")
             tapVisible(clear, in: app)
-            let cleared = NSPredicate(format: "enabled == false")
+            let cleared = NSPredicate(format: "exists == false")
             XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: cleared, object: clear)], timeout: 5), .completed,
                            "clearing removes the deadline")
         }
@@ -308,6 +396,7 @@ final class InputsUITests: XCTestCase {
         }
         XCTAssertGreaterThanOrEqual(largeDates.frame.minY, visibleTop, "the complete AX5 range is clear of navigation glass")
         XCTAssertLessThanOrEqual(largeDates.frame.maxY, visibleBottom, "the complete AX5 range is clear of tab glass")
+        waitForSettledHolidayAudit(dark, anchor: largeDates)
         attachScreen(dark, "inputs-holidays-dates-dark-ax5")
         print("INPUTS-DATE-SCALING normal \(normalDateHeight), AX5 \(largeDates.frame), label \(largeDates.label)")
         try auditScreen(dark)

@@ -105,10 +105,10 @@ To add a rule:
 npm test                       # full suite, uses the real solver
 npm run typecheck
 npm run bench                  # 60 doctors × 8 Slots: ~4 s
-npx tsx bench/compare-dmc.mts  # side by side with DMC General Surgery's real April–June 2026 rotas
+npx tsx bench/compare-dmc.mts  # side by side with the first department's real April to June 2026 rotas (owner's machine only)
 ```
 
-`test/fixtures/dmc-gs.ts` holds the DMC General Surgery department with invented names (plan 017 F2; the private id → real-name mapping is git-ignored). Its Calls and structure come from the real April–June 2026 rotas. Its OR Days, clinics, Call Hours and Training Levels are **placeholders** until the department supplies the real ones.
+`test/fixtures/dmc-gs.ts` holds a full-size invented department modelled on a real one, with invented names (plan 017 F2; the private id to real-name mapping is git-ignored and must never be committed). The `dmc-gs` name is historical: never rename it casually, and never copy real data into it (see `CONTRIBUTING.md`). Its Calls and structure come from the real April to June 2026 rotas. Its OR Days, clinics, Call Hours and Training Levels are **placeholders** until the department supplies the real ones.
 
 ## Running it in a browser
 

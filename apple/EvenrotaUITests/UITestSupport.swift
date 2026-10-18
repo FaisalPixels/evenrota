@@ -222,6 +222,15 @@ extension XCTestCase {
         label == "Grade" || label == "Balance group" || label.hasPrefix("Training Level for ")
     }
 
+    /// Each attempt is one sample: an unlocatable issue invalidates that sample
+    /// and triggers the existing bounded retry. Buffer otherwise-strict issues
+    /// on attempts 1/2 until all callbacks have run: returning false immediately
+    /// records an irreversible XCTest failure before a later callback can ask
+    /// for a retry (221b r9: Add request failed only in the discarded SE sample).
+    /// A completed sample records every buffered issue strictly. A retried
+    /// sample logs but discards them; any recurring issue must pass the exact
+    /// same eligibility rules on the next sample. Attempt 3 uses native strict
+    /// recording, including unlocatable issues. No thresholds/excuses change.
     @MainActor private func runAudit(_ app: XCUIApplication) throws {
         var gradeContrast: String?
         for attempt in 1...3 {
@@ -251,6 +260,7 @@ extension XCTestCase {
             let navGlass = navs.map { CGRect(x: $0.minX, y: $0.maxY, width: $0.width, height: 24) }
             let windowFrame = app.windows.firstMatch.frame
             var unlocatable = 0
+            var pendingFailures: [XCTIssue] = []
             try app.performAccessibilityAudit { issue in
                 let frame = issue.element?.frame ?? .null
                 // Fully off-viewport content has no pixels to sample: the
@@ -311,14 +321,29 @@ extension XCTestCase {
                     // pixels can be found by difference.
                     print("AUDIT-PHANTOM tree: \(app.debugDescription.prefix(3000))")
                 }
-                let verdict = offscreen ? "ignored (off viewport)" : inTopEdge ? "ignored (top edge)" : underChrome ? "ignored (under the tab bar)" : inTabGlass ? "ignored (in the tab bar glass)" : inNavGlass ? "ignored (in the nav bar glass)" : lost ? "unlocatable (audit run again)" : "FAILED"
+                let ignored = offscreen || inTopEdge || underChrome || inTabGlass || inNavGlass || lost
+                let buffered = !ignored && attempt < 3
+                let verdict = offscreen ? "ignored (off viewport)" : inTopEdge ? "ignored (top edge)" : underChrome ? "ignored (under the tab bar)" : inTabGlass ? "ignored (in the tab bar glass)" : inNavGlass ? "ignored (in the nav bar glass)" : lost ? "unlocatable (audit run again)" : buffered ? "pending (attempt must complete)" : "FAILED"
                 print("AUDIT-ISSUE \(verdict): \(issue.compactDescription); "
                     + "element \(issue.element?.label ?? "?") frame \(frame); \(issue.detailedDescription)"
                     + (issue.element == nil ? "" : "; \(issue.element!.debugDescription.prefix(300))"))
-                return offscreen || inTopEdge || underChrome || inTabGlass || inNavGlass || lost
+                if buffered {
+                    pendingFailures.append(XCTIssue(type: .assertionFailure,
+                        compactDescription: issue.compactDescription,
+                        detailedDescription: "element \(issue.element?.label ?? "?") frame \(frame); \(issue.detailedDescription)",
+                        sourceCodeContext: XCTSourceCodeContext(), associatedError: nil, attachments: []))
+                }
+                return ignored || buffered
             }
-            if unlocatable == 0 { break }
-            print("AUDIT-RETRY attempt \(attempt + 1) after \(unlocatable) unlocatable issue(s)")
+            if unlocatable == 0 {
+                for issue in pendingFailures {
+                    print("AUDIT-ISSUE FAILED: \(issue.compactDescription); \(issue.detailedDescription ?? "")")
+                    record(issue)
+                }
+                break
+            }
+            print("AUDIT-RETRY attempt \(attempt + 1) after \(unlocatable) unlocatable issue(s); "
+                + "discarding \(pendingFailures.count) located candidate(s) from this sample")
         }
         if let detail = gradeContrast {
             // With continueAfterFailure=false, even this already-expected

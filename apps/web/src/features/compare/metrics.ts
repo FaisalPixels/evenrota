@@ -23,6 +23,22 @@ export interface RotaMetrics {
   callsRange: Record<string, [number, number]>;
   /** The same spread over weekend Calls. */
   weekendsRange: Record<string, [number, number]>;
+  /**
+   * The 221 measures, per Grade: the min–max counted nights, late finishes,
+   * home and backup Calls among eligible Doctors whose rows carry them. A
+   * department without 221 configuration has no entries: the page shows a
+   * dash, never an invented 0–0 range.
+   */
+  nightsRange: Record<string, [number, number]>;
+  lateFinishRange: Record<string, [number, number]>;
+  homeRange: Record<string, [number, number]>;
+  backupRange: Record<string, [number, number]>;
+  /**
+   * Per burden class, the min–max counted Calls among eligible Doctors whose
+   * rows carry `byBurden` (a Doctor who worked none counts 0). Classes are
+   * the department's Slot tags plus any class the rows record, in order.
+   */
+  burdenRanges: Record<string, [number, number]>;
   /** Per balance-group name, the widest per-Doctor spread across the group's Slots. */
   balanceGap: Record<string, number>;
   /**
@@ -79,11 +95,40 @@ export function rotaMetrics(dept: Department, v: ValidationResult, calls: Call[]
   // all ineligible gets no entry, which the page renders as a dash.
   const callsRange: Record<string, [number, number]> = {};
   const weekendsRange: Record<string, [number, number]> = {};
+  const measureRange = (measure: 'night' | 'lateFinish' | 'home' | 'backup'): Record<string, [number, number]> => {
+    const out: Record<string, [number, number]> = {};
+    for (const grade of dept.grades) {
+      const rows = v.fairness.filter((f) => f.gradeId === grade.id && f.availableDays > 0 && f[measure] !== undefined);
+      if (rows.length === 0) continue;
+      out[grade.id] = [Math.min(...rows.map((f) => f[measure]!)), Math.max(...rows.map((f) => f[measure]!))];
+    }
+    return out;
+  };
+  const nightsRange = measureRange('night');
+  const lateFinishRange = measureRange('lateFinish');
+  const homeRange = measureRange('home');
+  const backupRange = measureRange('backup');
   for (const grade of dept.grades) {
     const rows = v.fairness.filter((f) => f.gradeId === grade.id && f.availableDays > 0);
     if (rows.length === 0) continue;
     callsRange[grade.id] = [Math.min(...rows.map((f) => f.total)), Math.max(...rows.map((f) => f.total))];
     weekendsRange[grade.id] = [Math.min(...rows.map((f) => f.weekend)), Math.max(...rows.map((f) => f.weekend))];
+  }
+
+  // Burden classes: the Slots' tags in department order, then any class the
+  // rows record whose Slot is gone. Only rows carrying `byBurden` enter a
+  // range; within it, a Doctor who worked none of the class counts 0.
+  const burdenRanges: Record<string, [number, number]> = {};
+  const classes = [
+    ...new Set([...dept.slots.map((s) => s.burdenClass?.trim()).filter((c): c is string => !!c), ...v.fairness.flatMap((f) => Object.keys(f.byBurden ?? {}))]),
+  ];
+  const burdenRows = v.fairness.filter((f) => f.availableDays > 0 && f.byBurden !== undefined);
+  for (const name of classes) {
+    if (burdenRows.length === 0) continue;
+    burdenRanges[name] = [
+      Math.min(...burdenRows.map((f) => f.byBurden![name] ?? 0)),
+      Math.max(...burdenRows.map((f) => f.byBurden![name] ?? 0)),
+    ];
   }
 
   // Balance: for each Doctor, the spread between their highest and lowest
@@ -131,5 +176,5 @@ export function rotaMetrics(dept: Department, v: ValidationResult, calls: Call[]
     }
   }
 
-  return { empty: v.empty.reduce((n, e) => n + (e.missing ?? 1), 0), strictCost: v.strictCost, breaksByRule, callsRange, weekendsRange, balanceGap, shortestGapDays };
+  return { empty: v.empty.reduce((n, e) => n + (e.missing ?? 1), 0), strictCost: v.strictCost, breaksByRule, callsRange, weekendsRange, nightsRange, lateFinishRange, homeRange, backupRange, burdenRanges, balanceGap, shortestGapDays };
 }

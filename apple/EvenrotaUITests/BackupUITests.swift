@@ -69,7 +69,7 @@ final class BackupUITests: XCTestCase {
         let exported = try XCTUnwrap(try LocalFiles.backups(in: storage).first, "the exported file is in Files")
         XCTAssertTrue(exported.lastPathComponent.hasPrefix("rota-backup-"))
         let text = try String(contentsOf: exported, encoding: .utf8)
-        XCTAssertTrue(text.hasPrefix("{\n  \"app\": \"rota\",\n  \"schemaVersion\": 9,\n  \"exportedAt\": \""), "the web's envelope")
+        XCTAssertTrue(text.hasPrefix("{\n  \"app\": \"rota\",\n  \"schemaVersion\": 11,\n  \"exportedAt\": \""), "the web's envelope")
         XCTAssertTrue(text.contains(Self.departmentName))
 
         // Persisted: a relaunch shows the same last backup, and the dark AX5 Settings passes the audit.

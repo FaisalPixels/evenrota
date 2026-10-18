@@ -66,6 +66,7 @@ function fakeRota(parts: Partial<RotaMonthState> = {}): RotaMonthState {
     kindOverrides: new Map(),
     commitSwap: vi.fn(),
     markCover: vi.fn(),
+    recordCallBack: vi.fn(),
     ...parts,
   };
 }
@@ -323,5 +324,48 @@ describe('SlotPanel', () => {
     expect(screen.queryByRole('button', { name: 'What would it take?' })).toBeNull();
     // Breaks stay visible.
     expect(screen.getByText('Holder Doctor has Calls on Thu 9 Apr and Fri 10 Apr, 1 day apart (minimum 3)')).not.toBeNull();
+  });
+});
+
+describe('call-type identity and call-back recording (plan 220b)', () => {
+  function homeRecord(): DepartmentRecord {
+    const base = newDepartmentRecord('D', 'saudi-scfhs');
+    return { ...base, department: { ...department(), slots: [
+      { id: 'day', name: 'Day Ward', gradeIds: ['junior'], hours: { weekday: { start: '07:00', hours: 12 } } },
+      { id: 'jr', name: 'Junior Ward', gradeIds: ['junior'], hours: { weekday: { start: '07:00', hours: 24 } }, presence: 'home', tier: 'backup', primarySlotId: 'day' },
+    ] } } as DepartmentRecord;
+  }
+  function heldRota(overrides: Partial<RotaMonthState> = {}): RotaMonthState {
+    const call: Call = { date: CELL.date, slotId: 'jr', doctorId: 'dr-old' };
+    return { ...fakeRota(), monthRecord: { month: MONTH, draft: [call], pinned: [call], revisions: [] }, calls: [call], pinned: [call], ...overrides };
+  }
+
+  it('shows the plain-text identity line for a home backup cell', async () => {
+    const record = homeRecord();
+    render(<SlotPanel record={record} month={MONTH} rota={heldRota()} selected={CELL} onClose={vi.fn()} />);
+    expect(screen.getByTestId('slot-identity').textContent).toBe('home · backup for Day Ward');
+    expect(screen.getByText('Call-back hours')).not.toBeNull();
+  });
+
+  it('records call-back hours, and an invalid draft writes nothing and restores the stored value', async () => {
+    const record = homeRecord();
+    const rota = heldRota();
+    render(<SlotPanel record={record} month={MONTH} rota={rota} selected={CELL} onClose={vi.fn()} />);
+    const field = screen.getByLabelText('Call-back hours, Holder Doctor') as HTMLInputElement;
+    fireEvent.change(field, { target: { value: '3.5' } });
+    fireEvent.blur(field);
+    expect(rota.recordCallBack).toHaveBeenCalledWith('2026-04-10', 'jr', 3.5, undefined);
+    // Over the 24 h availability: refused, nothing recorded, the stored value returns.
+    fireEvent.change(field, { target: { value: '30' } });
+    fireEvent.blur(field);
+    expect(rota.recordCallBack).toHaveBeenCalledTimes(1);
+    expect(await screen.findByText('Enter a number from 0 to 24, or leave it empty to clear.')).not.toBeNull();
+    expect((screen.getByLabelText('Call-back hours, Holder Doctor') as HTMLInputElement).value).toBe('');
+  });
+
+  it('shows no identity line or call-back field for an in-house primary cell', () => {
+    render(<SlotPanel record={{ ...newDepartmentRecord('D', 'saudi-scfhs'), department: department() } as DepartmentRecord} month={MONTH} rota={heldRota()} selected={CELL} onClose={vi.fn()} />);
+    expect(screen.queryByTestId('slot-identity')).toBeNull();
+    expect(screen.queryByText('Call-back hours')).toBeNull();
   });
 });

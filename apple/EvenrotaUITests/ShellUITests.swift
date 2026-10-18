@@ -126,6 +126,8 @@ final class ShellUITests: XCTestCase {
         let link = app.buttons["settings.engineCheck"]
         guard link.waitForExistence(timeout: 2) else { return } // Release builds have no engine check
         link.tap()
+        attachScreenshot(app, "\(label)-engine-check-top")
+        try audit(app)
         app.buttons["engineCheck.run"].tap()
         let status = app.staticTexts["engineCheck.status"]
         // At the largest text sizes the results are below the fold, and a List only builds visible rows.
@@ -135,12 +137,53 @@ final class ShellUITests: XCTestCase {
         let passed = NSPredicate(format: "label == %@", "Passed")
         expectation(for: passed, evaluatedWith: status)
         waitForExpectations(timeout: 60)
-        // Back to the top, where nothing sits under the navigation bar; then let it settle.
-        for _ in 0..<6 { app.swipeDown() }
-        _ = app.staticTexts["engineCheck.status"].waitForNonExistence(timeout: 3)
-        attachScreenshot(app, "\(label)-engine-check")
-        try audit(app)
+        // A List recycles the partially visible duration under the floating
+        // bar during the audit's size probe (r9 phantom .422 was the warmup
+        // value at y=924.7...993.7). Six top flings do not establish safe
+        // placement. Audit the real result rows wholly inside the clear band.
+        for id in ["engineCheck.warmup", "engineCheck.calls"] {
+            positionEngineResult(id, in: app)
+            let tree = XCTAttachment(string: app.debugDescription)
+            tree.name = "\(id)-before-audit-hierarchy"
+            tree.lifetime = .keepAlways
+            add(tree)
+            attachScreenshot(app, "\(label)-engine-check-\(id)")
+            try audit(app)
+        }
         app.navigationBars.buttons.firstMatch.tap()
+    }
+
+    @MainActor private func positionEngineResult(_ identifier: String, in app: XCUIApplication) {
+        let value = app.staticTexts[identifier]
+        // Scrolling first creates the lazy row on smaller phones.
+        for _ in 0..<6 where !value.exists { app.swipeUp() }
+        XCTAssertTrue(value.waitForExistence(timeout: 5), "the engine result exists: \(identifier)")
+        let row = app.cells.containing(.staticText, identifier: identifier).firstMatch
+        XCTAssertTrue(row.exists, "the engine result has its native List row")
+        for _ in 0..<8 {
+            let window = app.windows.firstMatch.frame
+            let top = (app.navigationBars.allElementsBoundByIndex.map { $0.frame.maxY }.max() ?? window.minY) + 24
+            let bottom = app.tabBars.firstMatch.exists ? app.tabBars.firstMatch.frame.minY - 40 : window.maxY - 65
+            let band = CGRect(x: window.minX, y: top, width: window.width, height: bottom - top)
+            let frame = row.frame
+            print("ENGINE-RESULT-PLACE \(identifier): row \(frame), value \(value.frame), band \(band)")
+            if band.contains(frame) && value.isHittable {
+                waitForStableFrame(value)
+                XCTAssertTrue(band.contains(row.frame), "the whole result row stays clear of chrome")
+                return
+            }
+            XCTAssertLessThanOrEqual(frame.height, band.height, "the result row fits the clear band")
+            let correction = frame.minY < top ? frame.minY - top - 8 : frame.maxY - bottom + 8
+            let distance = min(max(abs(correction) + 10, 44), band.height - 32)
+            let startY = correction > 0 ? bottom - 16 : top + 16
+            let origin = app.coordinate(withNormalizedOffset: .zero)
+            // Inside the List cell, outside its text at x=40. No action here.
+            let x = frame.minX + 8
+            origin.withOffset(CGVector(dx: x, dy: startY)).press(forDuration: 0.1,
+                thenDragTo: origin.withOffset(CGVector(dx: x, dy: startY + (correction > 0 ? -distance : distance))),
+                withVelocity: .slow, thenHoldForDuration: 0.1)
+        }
+        XCTFail("the engine result row never cleared chrome: \(identifier), \(row.frame)")
     }
 
     /// The shared audit (UITestSupport.swift): issues under the floating tab bar are

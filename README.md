@@ -1,38 +1,167 @@
-# Rota
+# Evenrota
 
-Rota is a monthly on-call scheduling tool for hospital departments: the Scheduler enters
-the department's people, Slots and rules once, then generates and publishes fair monthly
-rotas with the engine explaining every decision. DMC General Surgery is the worked
-example, but nothing is hard-coded to it — every value comes from an editable Preset.
+Evenrota builds the monthly on-call rota for a hospital department. You
+enter the department once: its doctors and Grades, its Slots and Call
+Hours, its clinics and operating days, and the rules it works to. Each
+month you add Leave, approved days off and Preferences, and Evenrota
+generates a rota that fills every Slot it can, shares the Calls fairly,
+and explains every rule it had to bend and why. Nothing is tied to one
+specialty or country: every value starts from an editable Preset.
 
-**Phase 1 is a local-only web app.** There is no sign-in and no server: all data lives in
-this browser (IndexedDB on this computer) and never leaves it. **Backups are the only
-copy** — export a backup file from Settings (and one is downloaded automatically on every
-publish); if you clear this browser's site data without a backup, the data is gone. The
-app makes no network requests at runtime (no CDN, no uploads, no AI services).
+> Clinical safety: Evenrota is a planning aid, not a medical device. A
+> human must review every rota before it is published or worked. Fatigue
+> limits ship **Off** by default, and rules set to Strict can still be
+> relaxed by the solver to avoid an empty Slot. Read [`SAFETY.md`](SAFETY.md)
+> before using a generated rota for real cover.
 
-## Running it
+## What works today
+
+The web app is the complete product today. The Apple app (iPhone, iPad
+and Mac) shares the same scheduling engine and backup files, with two of
+its sections built so far.
+
+| Capability | Web | Apple |
+|---|---|---|
+| Setup: department, people, Slots, rules, imports | Done | Done |
+| Monthly inputs: Leave, requests, Preferences, Holidays | Done | Done |
+| Generate, edit, pin, check and explain a Rota | Done | Not yet (placeholder, planned) |
+| Publish, Revisions, Swaps, Find cover | Done | Not yet |
+| Exports: PDF, Excel, page file | Done | Not yet |
+| Fairness view | Done | Not yet (placeholder, planned) |
+| Compare with an imported or published Rota | Done | Not yet (placeholder, planned) |
+| Backups: file export and restore, web and Apple compatible | Done | Done |
+| Import an existing rota (Excel, text PDF) | Done | Done |
+| Hospital phone directory (Extensions): add, search, edit | Done | Not yet (planned) |
+| Import from a photo or scan, on device | Never (by design) | Done, in Setup import |
+| Accounts, server sync, sharing links, notifications | Not yet (needs a server) | Not yet |
+
+On Apple, Home, Rota, Fairness and Compare currently show a placeholder
+card. Settings holds working backup controls and rota import. When a
+placeholder is replaced, this table changes in the same change.
+
+## Quick start (web)
+
+You need Node 22. There is no `.nvmrc` file; 22 is the version CI uses.
 
 ```sh
-npm install                        # once, at the repo root
-npm run web                        # dev server (Vite)
-npm run build -w @rota/web         # production build (recorded chunk sizes in plans/reports)
-npm test                           # engine + web unit tests
-npm run e2e -w @rota/web           # Playwright end-to-end (builds, serves on port 4173, Chromium + WebKit)
-npm run lint:rtl -w @rota/web      # logical-CSS/right-to-left readiness lint
-npm run check:privacy              # privacy gate (see note)
+npm install                      # once, at the repo root
+npm run web                      # Vite dev server
+npm run web:build                # production build
+npm run typecheck                # all workspaces
+npm run check:schema             # schema version pins agree
+npm test                         # engine and web unit tests
+npm run e2e -w @rota/web         # Playwright, Chromium and WebKit; port 4173 must be free
+npm run lint:rtl -w @rota/web    # logical CSS and right-to-left readiness
+npm run check:privacy            # owner machine only, see below
 ```
 
-All of the above were the commands actually used to finish phase 1; see
-`docs/phase1-checklist.md` for what each test proves and `plans/reports/015.md` for the
-recorded outputs. E2E needs port 4173 free. `check:privacy` reads the product owner's
-local rota files (never committed) to build its dictionary; without them it skips
-explicitly — test data in the repo is invented (`05000000xx` numbers), never real.
+On a small Mac, run only the test file or spec you touched and let CI run
+the full suites. `check:privacy` builds its dictionary from local files
+that are never committed. Without them it skips and says so. All test
+data in this repo is invented.
 
-## Documents
+## Quick start (Apple)
 
-- `CONTEXT.md` — the product's vocabulary; use these words exactly.
-- `docs/spec.md` — the agreed product (§10 lists what is deliberately later).
-- `docs/adr/` — decision records (start with `0001-optimiser-engine-with-rule-tiers.md`).
-- `packages/engine/README.md` — the scheduling engine's API.
-- `docs/phase1-checklist.md` — every spec bullet mapped to code and test, with gaps.
+You need Xcode 27, the iOS 26.0 and 27.0 simulator runtimes, and Node 22
+with `npm install` done at the repo root. Full detail:
+[`apple/README.md`](apple/README.md).
+
+```sh
+npm run apple:core                   # build the engine core bundle
+apple/scripts/test.sh --preflight    # host checks only, no simulator
+npm run apple:build                  # clean Debug simulator build; warnings must be 0
+```
+
+The full Apple test run (`npm run apple:test`) boots simulators one at a
+time. Run it deliberately, not as a casual check.
+
+## Try it without typing real data
+
+Open the web app and choose **Try a sample department**, then choose
+Generate on the Rota screen. The sample is fully set up with invented
+doctors, so you can see a generated month, its explanations and its
+exports without entering anyone real. A hosted demo for doctors uses the
+same shape with invented full names: open the demo link with `?demo=1`
+and choose **Open the demo department**. Never enter real staff details
+into a hosted demo.
+
+## Repository map
+
+- [`apps/web`](apps/web): the web app. The complete product today.
+- [`packages/engine`](packages/engine): the TypeScript scheduling engine
+  (HiGHS solver via WebAssembly). Start at its README before changing it.
+- [`packages/highs-wasm`](packages/highs-wasm): the patched solver build.
+- [`apple/`](apple): the native SwiftUI app hosting the same engine.
+- [`design/`](design): design tokens and brand sources. Generated files
+  under `design/generated/` are committed on purpose; both apps consume
+  them and checks keep them current.
+- [`docs/`](docs): the product spec, decision records and checklists.
+  Start at [`docs/README.md`](docs/README.md).
+- [`plans/`](plans): build plans, reports and owner decisions. This is
+  history and the agent pipeline's paperwork. Start at
+  [`plans/README.md`](plans/README.md).
+- [`spikes/`](spikes): throwaway experiments behind the Apple
+  architecture decision. Not product code; do not maintain it.
+- [`scripts/`](scripts): the schema check and the worktree bootstrap.
+- [`CONTEXT.md`](CONTEXT.md): the product's vocabulary. Use these words
+  exactly in the interface, in code and in docs.
+
+Internal package names (`rota`, `@rota/web`, `@rota/engine`) predate the
+Evenrota name. They are never user-visible. Do not rename them casually;
+see [`CONTRIBUTING.md`](CONTRIBUTING.md).
+
+## Privacy model: local-first, no server
+
+There is no sign-in and no server. The app makes no network requests at
+runtime: no uploads, no content delivery network, no AI services.
+
+On the web, all data lives in one browser on one computer (IndexedDB).
+In the Apple app, it lives in the app's document on the device. **Backups
+are the only copy.** Export a backup file from Settings; one is also
+downloaded on every publish. If browser site data is cleared without a
+backup, the data is gone. A backup file holds doctors' names and phone
+numbers, so handle it like a staff list.
+
+Evenrota stores doctors' names, Grades, phone numbers and schedules only.
+It never stores patient data.
+
+## Safety and limits
+
+[`SAFETY.md`](SAFETY.md) is the full statement. The points that matter
+most:
+
+- Hard rules are never broken by generated Calls. **Pinned Calls are the
+  exception:** a Scheduler's Pin is kept even when it breaks a rule, and
+  the break is reported.
+- Strict rules are broken only to avoid an empty Slot. Soft rules trade
+  against fairness. Off rules are not checked.
+- Eight fatigue rules default to Off, including consecutive nights,
+  quick returns and post-call rest. Switch on the limits your department
+  enforces before real use.
+- The engine does not certify legal or contractual compliance, and it
+  cannot judge whether your Slot configuration is clinically adequate.
+
+## Status and roadmap
+
+Phase 1 (the local web app) is complete. Phase 2 (the Evenrota brand and
+design system) is applied. Phase 3 (the Apple app) is in progress:
+Setup and Monthly Inputs are built; the Rota editor, Fairness and
+Compare are planned. Accounts, online sharing, Arabic interface text and
+payments are deliberately later.
+
+The agreed product lives in [`docs/spec.md`](docs/spec.md). Settled
+decisions are in its section 9; deferred scope is in section 10. Live
+build status is in [`plans/README.md`](plans/README.md) and owner
+decisions in [`plans/DECISIONS.md`](plans/DECISIONS.md). This README does
+not keep a second roadmap.
+
+## Contributing
+
+Read [`CONTRIBUTING.md`](CONTRIBUTING.md) before changing anything. In
+short: branch from `phase-2`, never push to it directly, never touch
+`main` or `phase-1`, use invented data only, and pass the gates listed
+there before opening a pull request.
+
+## Licence
+
+Evenrota is not open source. See [`LICENSE`](LICENSE).

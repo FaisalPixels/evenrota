@@ -61,6 +61,49 @@ export function setWeekendDays(record: DepartmentRecord, input: { weekendDays: W
   return withDepartment(record, (d) => ({ ...d, weekendDays: input.weekendDays }));
 }
 
+/**
+ * The department's late-finish clock threshold (plan 221). Empty removes
+ * the key (the late-finish weight then prices nothing); anything else must
+ * be a real HH:MM time, and a malformed draft is refused with no write.
+ */
+export function setLateFinishAfter(record: DepartmentRecord, input: { value: string | undefined }, _deps: OpDeps): DepartmentRecord {
+  const value = input.value?.trim();
+  if (value === undefined || value === '') {
+    const { lateFinishAfter, ...rest } = record.department;
+    return lateFinishAfter === undefined ? record : withDepartment(record, () => rest);
+  }
+  if (!validTime(value)) return record;
+  return withDepartment(record, (d) => ({ ...d, lateFinishAfter: value }));
+}
+
+/**
+ * One burden-class weight (plan 221, Q3): the class's Soft-stage price. A
+ * blank name is refused; `value: undefined` removes the class, and an emptied
+ * map removes the key, so a default department's JSON stays byte-identical.
+ * Both platforms edit through this one operation, so the stored key order is
+ * the same everywhere: stored order first, a new class appended.
+ */
+export function setBurdenWeight(record: DepartmentRecord, input: { name: string; value: number | undefined }, _deps: OpDeps): DepartmentRecord {
+  const name = input.name.trim();
+  if (!name) return record;
+  const weights = record.department.rules.fairness.burdenWeights;
+  if (input.value === undefined) {
+    if (weights === undefined || !(name in weights)) return record;
+    const rest = Object.fromEntries(Object.entries(weights).filter(([key]) => key !== name));
+    return setRule(record, { id: 'fairness', value: fairnessWithBurden(record, rest) }, _deps);
+  }
+  if (!Number.isFinite(input.value) || input.value < 0) return record;
+  return setRule(record, { id: 'fairness', value: fairnessWithBurden(record, { ...(weights ?? {}), [name]: input.value }) }, _deps);
+}
+
+/** The fairness settings with `burdenWeights` replaced; an empty map omits the key. */
+function fairnessWithBurden(record: DepartmentRecord, weights: Record<string, number>): RuleSettings['fairness'] {
+  const fairness = ruleSetting(record.department.rules, 'fairness');
+  const next: RuleSettings['fairness'] = { ...fairness, burdenWeights: Object.keys(weights).length ? weights : undefined };
+  if (next.burdenWeights === undefined) delete next.burdenWeights;
+  return next;
+}
+
 /** Accepts either Arabic digit family and decimal separator. */
 export function dutyNumber(raw: string): number {
   const decimal = asciiDigits(raw.trim()).replace(/\u066b/g, '.');
@@ -475,6 +518,8 @@ export interface SlotFormInput {
   holidayHours: HoursDraft;
   runsOn: number[];
   balanceGroup: string;
+  /** Omitted preserves the stored burden class; an empty draft removes it. */
+  burdenClass?: string;
   weekendBlock: boolean;
   nightFloat: boolean;
   blockLength: string;
@@ -482,6 +527,11 @@ export interface SlotFormInput {
   restDaysAfter: string;
   releasedFromDayWork: boolean;
   countsAsCall: boolean;
+  /** Call-type identity (plan 220b): omitted drafts preserve the stored keys; the defaults (in-house, primary, no link) omit them. */
+  presence?: 'inHouse' | 'home';
+  tier?: 'primary' | 'backup' | 'escalation';
+  /** The primary Slot a backup or escalation Slot names; null removes the link. */
+  primarySlotId?: string | null;
   /** Omitted drafts preserve stored overrides; disabled removes them. */
   callGapOverride?: boolean;
   callGapMinDays?: string;
@@ -507,7 +557,7 @@ export interface SlotFormInput {
 
 export type SlotFormResult =
   | { ok: true; slot: Slot }
-  | { ok: false; error: 'nameRequired' | 'nameTaken' | 'gradesRequired' | 'code' }
+  | { ok: false; error: 'nameRequired' | 'nameTaken' | 'gradesRequired' | 'code' | 'link' }
   | { ok: false; error: 'hours'; badHours: Record<'weekday' | 'weekend' | 'holiday', boolean> }
   | { ok: false; error: 'counts'; badCounts: Record<'weekday' | 'weekend' | 'holiday', boolean> }
   | { ok: false; error: 'rules-override'; badOverrides: { callGapMinDays: boolean; maxConsecutiveNights: boolean } }
@@ -589,6 +639,29 @@ export function slotFromForm(input: SlotFormInput, deps: OpDeps): SlotFormResult
   if (input.codeEnabled === true && code === undefined) return {ok:false,error:'code'};
   if (input.gradeIds.length === 0) return { ok: false, error: 'gradesRequired' };
 
+  // Call-type identity (plan 220b): omitted drafts preserve the stored keys;
+  // an empty link draft removes the link. A link must name another,
+  // primary-tier Slot and never sits on a primary-tier Slot itself.
+  const identity: Pick<Slot, 'presence' | 'tier' | 'primarySlotId'> = {};
+  if (input.presence !== undefined) {
+    if (input.presence !== 'inHouse' && input.presence !== 'home') return { ok: false, error: 'link' };
+    if (input.presence === 'home') identity.presence = 'home';
+  } else if (initial?.presence === 'home') identity.presence = 'home';
+  if (input.tier !== undefined) {
+    if (input.tier !== 'primary' && input.tier !== 'backup' && input.tier !== 'escalation') return { ok: false, error: 'link' };
+    if (input.tier !== 'primary') identity.tier = input.tier;
+  } else if (initial?.tier !== undefined && initial.tier !== 'primary') identity.tier = initial.tier;
+  const linkDraft = input.primarySlotId === undefined ? initial?.primarySlotId : input.primarySlotId === null || input.primarySlotId === '' ? undefined : input.primarySlotId;
+  if (linkDraft !== undefined) {
+    if (identity.tier !== undefined) {
+      const primary = input.otherSlots.find((s) => s.id === linkDraft);
+      if (!primary || primary.tier !== undefined && primary.tier !== 'primary') return { ok: false, error: 'link' };
+      identity.primarySlotId = linkDraft;
+    } else {
+      return { ok: false, error: 'link' };
+    }
+  }
+
   // An empty start still falls back to 07:00 below; anything else must be a
   // real HH:MM time (plan 206y step 6).
   const badTimes: Record<'weekday' | 'weekend' | 'holiday', boolean> = {
@@ -645,6 +718,8 @@ export function slotFromForm(input: SlotFormInput, deps: OpDeps): SlotFormResult
   if (countResult.count) slot.count = countResult.count;
   if (input.runsOn.length !== ALL_WEEKDAYS.length) slot.weekdays = [...input.runsOn].sort((a, b) => a - b) as Slot['weekdays'];
   if (input.balanceGroup.trim()) slot.balanceGroup = input.balanceGroup.trim();
+  const burdenClass = input.burdenClass === undefined ? initial?.burdenClass : input.burdenClass.trim();
+  if (burdenClass) slot.burdenClass = burdenClass;
   if (input.weekendBlock) slot.weekendBlock = true;
   if (input.nightFloat) {
     slot.nightFloat = {
@@ -656,6 +731,7 @@ export function slotFromForm(input: SlotFormInput, deps: OpDeps): SlotFormResult
   }
   if (input.countsAsCall !== !input.nightFloat) slot.countsAsCall = input.countsAsCall;
   if (code !== undefined) slot.code = code;
+  Object.assign(slot, identity);
   Object.assign(slot, overrides);
   return { ok: true, slot };
 }

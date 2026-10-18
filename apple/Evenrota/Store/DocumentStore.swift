@@ -37,7 +37,7 @@ nonisolated enum StoreError: Error, Equatable, Sendable {
 
 actor DocumentStore {
     /// The schema this build understands (the web's SCHEMA_VERSION).
-    static let schemaVersion = 9
+    static let schemaVersion = 11
     static let fileName = "state.json"
     /// The web's migrate() message for a document that is not an app state.
     static let notADocument = "Not a Rota app-state document."

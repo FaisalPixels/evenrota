@@ -1,5 +1,5 @@
 /** Pure individual-Call edits, shared with the Apple editor. No store or rules copy. */
-import { callsForSlotDate } from '@rota/engine';
+import { callsForSlotDate, callBackHoursProblem } from '@rota/engine';
 import type { Call, ISODate } from '@rota/engine';
 import type { MonthRecord } from '../../state/types';
 
@@ -39,6 +39,35 @@ export function toggleCallPin(m: MonthRecord, cell: CellIdentity): MonthRecord {
   if (!source) return m;
   const key = callKey(source);
   return { ...m, pinned: m.pinned.some(p => callKey(p) === key) ? m.pinned.filter(p => callKey(p) !== key) : [...m.pinned, source] };
+}
+
+/** A refused call-back recording: the engine's own problem text, nothing written. */
+export class CallBackError extends Error {
+  constructor(public readonly problem: string) { super(problem); }
+}
+
+/**
+ * Records (or, with null, removes) the actual work done during one home
+ * Call (plan 220b, Contract 4): data and display only. The engine's own
+ * shape check refuses negative, non-finite and over-availability values, so
+ * nothing invalid is ever written; rest and hours never read the field.
+ */
+export function setCallBackHours(m: MonthRecord, cell: CellIdentity, hours: number | null, shiftHours?: number): MonthRecord {
+  if (hours !== null) {
+    const problem = callBackHoursProblem(hours, shiftHours);
+    if (problem) throw new CallBackError(problem);
+  }
+  const source = sourceCall(m.draft, cell);
+  if (!source) throw new CallEditError('missing');
+  const key = callKey(source);
+  const rewrite = (list: Call[]) => list.map(c => {
+    if (callKey(c) !== key) return c;
+    const next = { ...c };
+    if (hours === null) delete next.callBackHours;
+    else next.callBackHours = hours;
+    return next;
+  });
+  return { ...m, draft: rewrite(m.draft), pinned: rewrite(m.pinned) };
 }
 
 export function applyDraftCalls(m: MonthRecord, calls: Call[]): MonthRecord {

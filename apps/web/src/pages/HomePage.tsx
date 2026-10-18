@@ -2,15 +2,15 @@ import type { PresetId } from '@rota/engine';
 import { presetName } from '../features/setup/DepartmentStep';
 import { useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
-import { useNavigate } from 'react-router';
-import { ArrowRight, Building2, CalendarDays, Check, Plus, Scale, ShieldCheck, SlidersHorizontal, Sparkles, Trash2 } from 'lucide-react';
+import { useNavigate, useSearchParams } from 'react-router';
+import { ArrowRight, CalendarDays, Check, Plus, Scale, ShieldCheck, SlidersHorizontal, Sparkles, Trash2 } from 'lucide-react';
 import { t } from '../i18n';
 import { currentMonth } from '../lib/month';
-import { sampleDepartmentRecord } from '../state/factory';
+import { demoDepartmentRecord, sampleDepartmentRecord } from '../state/factory';
 import { webOpDeps } from '../features/setup/opDeps';
 import { useAppStore } from '../state/store';
 import type { DepartmentRecord } from '../state/types';
-import { Badge, Button, Card, Dialog, EmptyState, Field, Select } from '../ui';
+import { Badge, Button, Card, Dialog, Field, Select } from '../ui';
 import { identityColor } from '../components/doctorColor';
 import { IDENTITY } from '../styles/tokens.generated';
 import { OnCallToday } from '../components/OnCallToday';
@@ -30,6 +30,7 @@ function presetLabel(presetId: string): string {
 
 export function HomePage() {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const state = useAppStore((s) => s.state);
   const addDepartment = useAppStore((s) => s.addDepartment);
   const setActiveDepartment = useAppStore((s) => s.setActiveDepartment);
@@ -44,6 +45,16 @@ export function HomePage() {
 
   function trySample() {
     addDepartment(sampleDepartmentRecord(webOpDeps));
+    navigate('/rota/2026-04');
+  }
+
+  // Hosted demos link here with ?demo=1. The demo department is offered
+  // only on an empty Home, and only on a click: landing never creates
+  // data, and a repeat visit meets the department list, not a duplicate.
+  const showDemo = searchParams.get('demo') === '1' && state.departments.length === 0;
+
+  function tryDemo() {
+    addDepartment(demoDepartmentRecord(webOpDeps));
     navigate('/rota/2026-04');
   }
 
@@ -73,6 +84,19 @@ export function HomePage() {
     setConfirmName('');
   }
 
+  const firstVisit = state.departments.length === 0;
+  // One "try" button on the page at a time: in the hero on a first visit,
+  // beside "New department" once a department exists.
+  const tryButton = showDemo ? (
+    <Button onClick={tryDemo} icon={<CalendarDays />}>
+      {t('home.tryDemo')}
+    </Button>
+  ) : (
+    <Button variant={firstVisit ? 'primary' : 'secondary'} onClick={trySample} icon={<CalendarDays />}>
+      {t('home.trySample')}
+    </Button>
+  );
+
   return (
     <div className="flex flex-col gap-10">
       <section className="relative overflow-hidden rounded-3xl border border-line bg-surface shadow-[var(--shadow-card)]">
@@ -82,12 +106,28 @@ export function HomePage() {
         />
         <div className="relative grid gap-8 p-6 sm:p-8 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)] lg:p-10">
           <div className="flex flex-col gap-5">
-            <h2 className="text-xs font-semibold tracking-[0.12em] text-accent uppercase">{t('page.home.title')}</h2>
-            <p className="-mt-3 text-sm font-medium text-muted">{t('design.home.eyebrow')}</p>
-            <p className="font-display text-3xl leading-tight font-semibold tracking-tight text-balance sm:text-4xl">
+            <h2 className="sr-only">{t('page.home.title')}</h2>
+            <p className="text-sm font-medium text-accent">{t('design.home.eyebrow')}</p>
+            <p className="-mt-2 font-display text-3xl leading-tight font-semibold tracking-tight text-balance sm:text-4xl">
               {t('design.home.title')}
             </p>
             <p className="max-w-xl text-[15px] leading-relaxed text-muted">{t('design.home.lead')}</p>
+            {/*
+              A first visit has nothing to open yet: the way in is the demo or
+              sample department, right under the promise, not two screens down.
+            */}
+            {firstVisit && (
+              <div className="flex flex-wrap items-center gap-3">
+                {tryButton}
+                <a
+                  href="#new-department"
+                  className="inline-flex min-h-9 items-center rounded-lg text-sm font-medium text-accent underline-offset-4 hover:underline pointer-coarse:min-h-11"
+                >
+                  {t('design.home.setUpOwn')}
+                </a>
+                <p className="basis-full text-xs text-muted">{t(showDemo ? 'design.home.demoHint' : 'design.home.sampleHint')}</p>
+              </div>
+            )}
             <ul className="flex flex-col gap-2.5 text-sm">
               <HeroPoint icon={<Scale />} text={t('design.home.point.fair')} />
               <HeroPoint icon={<SlidersHorizontal />} text={t('design.home.point.rules')} />
@@ -100,13 +140,9 @@ export function HomePage() {
 
       {activeRecord && <OnCallToday record={activeRecord} />}
 
-      <section className="flex flex-col gap-4">
-        <div className="flex flex-wrap items-end justify-between gap-3">
+      {!firstVisit && (
+        <section className="flex flex-col gap-4">
           <h3 className="font-display text-xl font-semibold tracking-tight">{t('home.departments.heading')}</h3>
-        </div>
-        {state.departments.length === 0 ? (
-          <EmptyState icon={<Building2 />} title={t('home.departments.empty')} />
-        ) : (
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
             {state.departments.map((record) => (
               <DepartmentCard
@@ -118,11 +154,11 @@ export function HomePage() {
               />
             ))}
           </div>
-        )}
-      </section>
+        </section>
+      )}
 
-      <section className="grid gap-4 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
-        <Card className="flex flex-col gap-4 p-6">
+      <section className={`grid gap-4 ${firstVisit ? '' : 'lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]'}`}>
+        <Card id="new-department" className="flex scroll-mt-6 flex-col gap-4 p-6">
           <div className="flex items-start gap-3">
             <span aria-hidden="true" className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-accent-soft text-accent [&>svg]:h-5 [&>svg]:w-5">
               <Plus />
@@ -153,22 +189,20 @@ export function HomePage() {
           </form>
         </Card>
 
-        <div className="flex flex-col justify-between gap-4 rounded-xl border border-dashed border-accent/40 bg-accent-soft/40 p-6">
-          <div className="flex items-start gap-3">
-            <span aria-hidden="true" className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-accent text-on-accent [&>svg]:h-5 [&>svg]:w-5">
-              <Sparkles />
-            </span>
-            <div>
-              <p className="text-base font-semibold">{t('design.home.sampleTitle')}</p>
-              <p className="text-sm text-muted">{t('design.home.sampleHint')}</p>
+        {!firstVisit && (
+          <div className="flex flex-col justify-between gap-4 rounded-xl border border-dashed border-accent/40 bg-accent-soft/40 p-6">
+            <div className="flex items-start gap-3">
+              <span aria-hidden="true" className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-accent text-on-accent [&>svg]:h-5 [&>svg]:w-5">
+                <Sparkles />
+              </span>
+              <div>
+                <p className="text-base font-semibold">{t('design.home.sampleTitle')}</p>
+                <p className="text-sm text-muted">{t('design.home.sampleHint')}</p>
+              </div>
             </div>
+            <div>{tryButton}</div>
           </div>
-          <div>
-            <Button variant="secondary" onClick={trySample} icon={<CalendarDays />}>
-              {t('home.trySample')}
-            </Button>
-          </div>
-        </div>
+        )}
       </section>
 
       <Dialog open={!!deleteTarget} onClose={() => setDeleteTarget(null)}>

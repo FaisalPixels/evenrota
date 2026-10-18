@@ -52,6 +52,7 @@ function rotaWith(calls: Call[], breaks: RuleBreak[]): RotaMonthState {
     kindOverrides: new Map(),
     commitSwap: vi.fn(),
     markCover: vi.fn(),
+    recordCallBack: vi.fn(),
   };
 }
 

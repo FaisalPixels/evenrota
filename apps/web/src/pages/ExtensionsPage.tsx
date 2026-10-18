@@ -18,6 +18,7 @@ import type { ContactType, DirectoryEntry, EntryStatus, HospitalRecord } from '.
 import { addEntry, createHospital, deleteEntry, isReviewOverdue, markChecked, normaliseEntryNumber, renameHospital, reopenEntry, retireEntry, updateEntry } from '../features/directory/ops';
 import type { DirectoryOpDeps, EntryDraft, EntryPatch } from '../features/directory/ops';
 import { displayName, searchEntries } from '../features/directory/search';
+import { ImportDirectoryDialog } from '../features/directory/ImportDirectoryDialog';
 import { useAppStore } from '../state/store';
 
 /** The directory's injectable ids/today, like the setup ops' OpDeps. */
@@ -259,6 +260,7 @@ export function ExtensionsPage() {
   const [query, setQuery] = useState('');
   const [showRetired, setShowRetired] = useState(false);
   const [dialog, setDialog] = useState<DialogState>({ kind: 'none' });
+  const [importing, setImporting] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const today = localDate();
 
@@ -301,9 +303,9 @@ export function ExtensionsPage() {
 
   if (!hospital) {
     return (
-      <main className="mx-auto flex w-full max-w-3xl flex-col gap-4 px-4 py-6" data-testid="extensions-empty">
+      <div className="flex w-full max-w-3xl flex-col gap-4" data-testid="extensions-empty">
         <div className="flex min-w-0 flex-col gap-1">
-          <h2 className="text-xl font-semibold text-text">{t('page.extensions.title')}</h2>
+          <h2 className="font-display text-2xl leading-tight font-semibold tracking-tight text-text">{t('page.extensions.title')}</h2>
         </div>
         <EmptyState
           title={t('dir.empty.title')}
@@ -327,15 +329,15 @@ export function ExtensionsPage() {
             onClose={(saved) => setDialog(saved && dialog.continueToEntry ? { kind: 'entry', entry: null, presetType: 'extension' } : { kind: 'none' })}
           />
         )}
-      </main>
+      </div>
     );
   }
 
   return (
-    <main className="mx-auto flex w-full max-w-4xl flex-col gap-4 px-4 py-6">
+    <div className="flex w-full max-w-4xl flex-col gap-4">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="flex min-w-0 flex-col gap-1">
-          <h2 className="text-xl font-semibold text-text">{t('page.extensions.title')}</h2>
+          <h2 className="font-display text-2xl leading-tight font-semibold tracking-tight text-text">{t('page.extensions.title')}</h2>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <Select
@@ -379,6 +381,9 @@ export function ExtensionsPage() {
           <input type="checkbox" checked={showRetired} onChange={(e) => setShowRetired(e.target.checked)} />
           {t('dir.history.show')}
         </label>
+        <Button variant="secondary" onClick={() => setImporting(true)}>
+          {t('dir.importList')}
+        </Button>
         <Button variant="primary" onClick={() => setDialog({ kind: 'entry', entry: null, presetType: 'extension' })}>
           {t('dir.entry.add')}
         </Button>
@@ -448,6 +453,7 @@ export function ExtensionsPage() {
         </Table>
       )}
 
+      {importing && <ImportDirectoryDialog hospital={hospital} onClose={() => setImporting(false)} />}
       {dialog.kind === 'hospital' && (
         <HospitalDialog
           hospital={dialog.hospital}
@@ -483,6 +489,6 @@ export function ExtensionsPage() {
           onClose={() => setDialog({ kind: 'none' })}
         />
       )}
-    </main>
+    </div>
   );
 }

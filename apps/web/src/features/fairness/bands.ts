@@ -100,12 +100,41 @@ export interface Ytd {
   weekend: number;
   holiday: number;
   hours?: number;
+  /** The 221 measures: present only when a month's row carried them. */
+  night?: number;
+  lateFinish?: number;
+  home?: number;
+  backup?: number;
+  byBurden?: Record<string, number>;
 }
 
 /** One month's current counts from that month's row, or null when the doctor has no row that month. */
 export function currentCounts(row: FairnessRow | undefined): Ytd | null {
   if (!row) return null;
-  return { total: row.total, weekend: row.weekend, holiday: row.holiday, ...(row.hours === undefined ? {} : {hours: row.hours}) };
+  return {
+    total: row.total,
+    weekend: row.weekend,
+    holiday: row.holiday,
+    ...(row.hours === undefined ? {} : { hours: row.hours }),
+    ...(row.night === undefined
+      ? {}
+      : {
+          night: row.night,
+          lateFinish: row.lateFinish ?? 0,
+          home: row.home ?? 0,
+          backup: row.backup ?? 0,
+          ...(row.byBurden === undefined ? {} : { byBurden: row.byBurden }),
+        }),
+  };
+}
+
+/** The union of the prior and current per-class counts, never their sum per source. */
+function burdensOf(prior: Record<string, number> | undefined, current: Record<string, number> | undefined): Record<string, number> | undefined {
+  if (prior === undefined && current === undefined) return undefined;
+  const out: Record<string, number> = {};
+  for (const [name, count] of Object.entries(prior ?? {})) out[name] = (out[name] ?? 0) + count;
+  for (const [name, count] of Object.entries(current ?? {})) out[name] = (out[name] ?? 0) + count;
+  return out;
 }
 
 /**
@@ -126,7 +155,18 @@ export function ytdWithCarryOver(rows: readonly (FairnessRow | undefined)[]): Yt
     total: latest.priorTotal + latest.total,
     weekend: latest.priorWeekend + latest.weekend,
     holiday: latest.priorHoliday + latest.holiday,
-    ...(rows.some(r => r?.hours !== undefined) ? {hours: rows.reduce((sum, r) => sum + (r?.hours ?? 0), 0)} : {}),
+    ...(rows.some((r) => r?.hours !== undefined) ? { hours: rows.reduce((sum, r) => sum + (r?.hours ?? 0), 0) } : {}),
+    ...(latest.night === undefined
+      ? {}
+      : {
+          night: (latest.priorNight ?? 0) + latest.night,
+          lateFinish: (latest.priorLateFinish ?? 0) + (latest.lateFinish ?? 0),
+          home: (latest.priorHome ?? 0) + (latest.home ?? 0),
+          backup: (latest.priorBackup ?? 0) + (latest.backup ?? 0),
+          ...(burdensOf(latest.priorByBurden, latest.byBurden) === undefined
+            ? {}
+            : { byBurden: burdensOf(latest.priorByBurden, latest.byBurden) }),
+        }),
   };
 }
 
@@ -143,6 +183,13 @@ export function ytdWithoutCarryOver(months: readonly (Ytd | null)[]): Ytd {
     sum.weekend += month.weekend;
     sum.holiday += month.holiday;
     if (month.hours !== undefined) sum.hours = (sum.hours ?? 0) + month.hours;
+    if (month.night !== undefined) {
+      sum.night = (sum.night ?? 0) + month.night;
+      sum.lateFinish = (sum.lateFinish ?? 0) + (month.lateFinish ?? 0);
+      sum.home = (sum.home ?? 0) + (month.home ?? 0);
+      sum.backup = (sum.backup ?? 0) + (month.backup ?? 0);
+    }
+    if (month.byBurden !== undefined) sum.byBurden = burdensOf(sum.byBurden, month.byBurden);
   }
   return sum;
 }

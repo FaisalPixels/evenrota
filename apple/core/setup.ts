@@ -104,6 +104,10 @@ function withRandomUUID<T>(next: () => string, body: () => T): T {
 const RECORD_OPS = {
   setDepartmentName: ops.setDepartmentName,
   setWeekendDays: ops.setWeekendDays,
+  setLateFinishAfter: (record: DepartmentRecord, input: { value: string | null }, deps: OpDeps) =>
+    ops.setLateFinishAfter(record, { value: input.value ?? undefined }, deps),
+  setBurdenWeight: (record: DepartmentRecord, input: { name: string; value: number | null }, deps: OpDeps) =>
+    ops.setBurdenWeight(record, { name: input.name, value: input.value ?? undefined }, deps),
   setSessionHours: ops.setSessionHours,
   setTrainingYearStartMonth: ops.setTrainingYearStartMonth,
   setUnitLabel: ops.setUnitLabel,

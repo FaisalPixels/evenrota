@@ -51,6 +51,253 @@ enum HolidayCaptionAuditPlacement {
     }
 }
 
+/// 220b rounds 4-5: pick a Slot-form scroll offset with no visible
+/// text in the navigation sampling band, anchored on the weekday
+/// count field alone (round 5: the 137 pt "Doctors required" heading
+/// at AX5 is not what the staffing audit measures, and requiring it
+/// in content made the dark-AX5 SE site unsatisfiable). Pure
+/// geometry, so the search failures are pinned by unit checks.
+enum SlotFormAuditPlacement {
+    struct Run: Equatable {
+        let start: CGFloat
+        let width: CGFloat
+        var midpoint: CGFloat { start + width / 2 }
+    }
+
+    private static func finitePositive(_ frame: CGRect) -> Bool {
+        [frame.minX, frame.minY, frame.maxX, frame.maxY, frame.width, frame.height].allSatisfy(\.isFinite)
+            && frame.size.width > 0 && frame.size.height > 0
+    }
+
+    /// s moves the content up by s (negative s moves it down).
+    private static func clears(_ frames: [CGRect], at s: CGFloat, navigationBottom: CGFloat, contentBand: CGRect, clearance: CGFloat) -> Bool {
+        frames.allSatisfy {
+            $0.maxY - s <= navigationBottom - clearance || $0.minY - s >= contentBand.minY + clearance
+        }
+    }
+
+    /// Valid scroll positions, sampled every 2 pt over -320...960,
+    /// grouped into runs exactly as the round-3 search sampled them.
+    static func validRuns(frames: [CGRect], navigationBottom: CGFloat, contentBand: CGRect, clearance: CGFloat = 8) -> [Run] {
+        guard !frames.isEmpty, frames.allSatisfy(finitePositive), navigationBottom.isFinite,
+              finitePositive(contentBand) else { return [] }
+        var runs: [Run] = []
+        var runStart: CGFloat?
+        var s: CGFloat = -320
+        while s <= 960 {
+            let ok = clears(frames, at: s, navigationBottom: navigationBottom, contentBand: contentBand, clearance: clearance)
+            if ok {
+                if runStart == nil { runStart = s }
+            } else if let start = runStart {
+                runs.append(Run(start: start, width: s - start))
+                runStart = nil
+            }
+            s += 2
+        }
+        if let start = runStart { runs.append(Run(start: start, width: 962 - start)) }
+        return runs
+    }
+
+    /// The round-3 policy, kept so its failure stays pinned: the
+    /// smallest move with a run at least 16 pt wide, either direction.
+    /// On the measured SE entry that rejected every nearby 12-14 pt
+    /// window and chose -234, down toward the scroll top, where the
+    /// resting layout itself violates the clearance.
+    static func legacyTarget(in runs: [Run]) -> CGFloat? {
+        let wide = runs.filter { $0.width >= 16 }
+        let pool = wide.isEmpty ? runs : wide
+        return pool.min { abs($0.midpoint) < abs($1.midpoint) }?.midpoint
+    }
+
+    /// The fallback floor (round 5): at least this much of the
+    /// weekday field inside the content band. 44 is the field's full
+    /// height at the default text size (and the minimum tap target),
+    /// so an audit at this placement still samples a complete,
+    /// hittable field in content while no text crosses the band.
+    static let minimumWeekdayVisible: CGFloat = 44
+
+    /// After moving up by s, the weekday count field is wholly in
+    /// the content band, below the clearance at its top.
+    static func weekdayInContent(at s: CGFloat, weekday: CGRect?, contentBand: CGRect, clearance: CGFloat = 8) -> Bool {
+        guard let weekday else { return false }
+        return finitePositive(weekday) && weekday.minY - s >= contentBand.minY + clearance
+            && weekday.maxY - s <= contentBand.maxY
+    }
+
+    /// How much of the weekday field lies inside the content band
+    /// after moving up by s (0 when the field is missing).
+    static func weekdayVisibleHeight(at s: CGFloat, weekday: CGRect?, contentBand: CGRect) -> CGFloat {
+        guard let weekday, finitePositive(weekday), finitePositive(contentBand) else { return 0 }
+        return max(0, min(weekday.maxY - s, contentBand.maxY) - max(weekday.minY - s, contentBand.minY))
+    }
+
+    /// The acceptance the caller asserts: the weekday field wholly
+    /// in content, or - only where no clearing window achieves
+    /// that - at least the fallback floor of it in content.
+    static func weekdayAnchorSatisfied(at s: CGFloat, weekday: CGRect?, contentBand: CGRect, clearance: CGFloat = 8) -> Bool {
+        weekdayInContent(at: s, weekday: weekday, contentBand: contentBand, clearance: clearance)
+            || weekdayVisibleHeight(at: s, weekday: weekday, contentBand: contentBand) >= minimumWeekdayVisible
+    }
+
+    /// Candidate offsets for one anchor stage: the s interval the
+    /// stage allows, intersected with each wide clearing run.
+    /// Forward candidates centre on their run (a 12 pt card-gap
+    /// window is used from its middle, as round 4 proved on the
+    /// SE light frames), clamped into the stage interval and inset
+    /// 4 pt when an anchor edge binds; backward candidates are the
+    /// smallest return (the feasible offset nearest zero, inset
+    /// 4 pt), as round 4's return did. Each candidate is verified
+    /// against the actual clearing and stage predicates.
+    private static func candidates(in runs: [Run], frames: [CGRect], navigationBottom: CGFloat, contentBand: CGRect,
+                                   clearance: CGFloat, stageLow: CGFloat, stageHigh: CGFloat,
+                                   stageOK: (CGFloat) -> Bool) -> [CGFloat] {
+        var out: [CGFloat] = []
+        for run in runs {
+            let runLast = run.start + run.width - 2
+            let low = max(run.start, stageLow)
+            let high = min(runLast, stageHigh)
+            guard low <= high else { continue }
+            func verified(_ s: CGFloat) -> CGFloat? {
+                clears(frames, at: s, navigationBottom: navigationBottom, contentBand: contentBand, clearance: clearance)
+                    && stageOK(s) ? s : nil
+            }
+            if high > 0 {
+                var s = min(max(run.midpoint, max(low, 0)), high)
+                if s == high, high < runLast, s - 4 >= low { s -= 4 }
+                if s == low, low > run.start, s > 0, s + 4 <= high { s += 4 }
+                if s > 0, let s = verified(s) { out.append(s) }
+            }
+            if low < 0 {
+                var s = min(high, -2)
+                if s - 4 >= low, verified(s - 4) != nil { s -= 4 }
+                if let s = verified(s) { out.append(s) }
+            }
+            if low <= 0, high >= 0, let s = verified(0) { out.append(s) }
+        }
+        return out
+    }
+
+    /// Pick from one stage: forward windows first - a forward move
+    /// only reveals new text deep in content, while a backward move
+    /// reveals unmeasured text above and can hit the scroll top
+    /// (round 4) - ranked by distance from the current offset in
+    /// either direction within that order. Where forward still
+    /// picks round 4's window (the SE light frames) the pick is
+    /// unchanged; a backward return is taken only when no forward
+    /// window satisfies the stage.
+    private static func pick(_ candidates: [CGFloat]) -> CGFloat? {
+        if candidates.contains(0) { return 0 }
+        if let nearest = candidates.filter({ $0 > 0 }).min() { return nearest }
+        return candidates.filter { $0 < 0 }.max()
+    }
+
+    /// The offset to drag to, or nil when no clearing window keeps
+    /// the weekday field: stage 1 keeps it wholly in content;
+    /// stage 2 (the round-5 AX5 case, where stage 1 is disjoint
+    /// from every clearing run) keeps at least
+    /// `minimumWeekdayVisible` of it in content. Never an
+    /// unanchored window: round 4's final fallback returned the
+    /// nearest forward run whatever it did to the field and the
+    /// staffing section scrolled 1000 pt away. Nil means the
+    /// caller fails at once with the frames. Offsets model only
+    /// the measured frames, so the caller re-measures after a drag.
+    static func target(frames: [CGRect], navigationBottom: CGFloat, contentBand: CGRect, window: CGRect,
+                       weekday: CGRect?, clearance: CGFloat = 8, minimumRunWidth: CGFloat = 12) -> CGFloat? {
+        guard finitePositive(window) else { return nil }
+        let wide = validRuns(frames: frames, navigationBottom: navigationBottom, contentBand: contentBand, clearance: clearance)
+            .filter { $0.width >= minimumRunWidth }
+        guard !wide.isEmpty else { return nil }
+        guard let weekday else {
+            // No anchor frame imposes no constraint (pure-geometry
+            // callers only; the staffing helper fails on a missing
+            // field before consulting this).
+            return pick(candidates(in: wide, frames: frames, navigationBottom: navigationBottom, contentBand: contentBand,
+                                   clearance: clearance, stageLow: -.infinity, stageHigh: .infinity) { _ in true })
+        }
+        guard finitePositive(weekday) else { return nil }
+        let wholly = candidates(in: wide, frames: frames, navigationBottom: navigationBottom, contentBand: contentBand,
+                                clearance: clearance, stageLow: weekday.maxY - contentBand.maxY,
+                                stageHigh: weekday.minY - (contentBand.minY + clearance)) {
+            weekdayInContent(at: $0, weekday: weekday, contentBand: contentBand, clearance: clearance)
+        }
+        if let picked = pick(wholly) { return picked }
+        guard weekday.height >= minimumWeekdayVisible else { return nil }
+        let visible = candidates(in: wide, frames: frames, navigationBottom: navigationBottom, contentBand: contentBand,
+                                 clearance: clearance, stageLow: weekday.minY - (contentBand.maxY - minimumWeekdayVisible),
+                                 stageHigh: weekday.maxY - (contentBand.minY + minimumWeekdayVisible)) {
+            weekdayVisibleHeight(at: $0, weekday: weekday, contentBand: contentBand) >= minimumWeekdayVisible
+        }
+        return pick(visible)
+    }
+}
+
+/// Keep live captions out of the status strip before the burden audit.
+/// H1 deliberately does not excuse a wholly positive-y caption there.
+/// This chooses a scroll position; it changes no audit eligibility.
+enum BurdenAuditPlacement {
+    static func hasStatusText(_ frames: [CGRect], statusBottom: CGFloat) -> Bool {
+        frames.contains { $0.minY >= 0 && $0.maxY <= statusBottom }
+    }
+
+    static func target(frames: [CGRect], anchor: CGRect, band: CGRect, statusBottom: CGFloat) -> CGFloat? {
+        guard !frames.isEmpty, !anchor.isEmpty, !band.isEmpty,
+              ([anchor, band] + frames).allSatisfy({ frame in
+                  !frame.isNull && !frame.isInfinite && !frame.isEmpty
+                      && [frame.minX, frame.minY, frame.maxX, frame.maxY].allSatisfy(\.isFinite)
+              }), statusBottom.isFinite else { return nil }
+        func valid(_ offset: CGFloat) -> Bool {
+            band.contains(anchor.offsetBy(dx: 0, dy: -offset))
+                && !hasStatusText(frames.map { $0.offsetBy(dx: 0, dy: -offset) }, statusBottom: statusBottom)
+        }
+        if valid(0) { return 0 }
+        // A 34 pt content move plus the pan's 10 pt dead zone crosses the
+        // gesture threshold. Prefer forward, then the nearest safe return.
+        for direction in [CGFloat(1), CGFloat(-1)] {
+            for distance in stride(from: CGFloat(34), through: 320, by: 2) {
+                let offset = direction * distance
+                if valid(offset) { return offset }
+            }
+        }
+        return nil
+    }
+}
+
+/// A retry is permitted only for an unchanged, coherent local draft switch.
+/// It cannot recover a changed value, native/row disagreement, movement,
+/// occlusion, disabled input, or a missing/invalid accessibility snapshot.
+enum DraftSwitchRetryProof {
+    struct Snapshot: Equatable {
+        var rowValue: String?
+        var nativeValue: String?
+        var rowFrame: CGRect = .null
+        var nativeFrame: CGRect = .null
+        var clearBand: CGRect = .null
+        var enabled = false
+        var hittable = false
+        var unobstructed = false
+
+        var ready: Bool {
+            (rowValue == "0" || rowValue == "1") && nativeValue == rowValue
+                && [rowFrame, nativeFrame, clearBand].allSatisfy {
+                    !$0.isEmpty && !$0.isNull && !$0.isInfinite
+                        && [$0.minX, $0.minY, $0.maxX, $0.maxY].allSatisfy(\.isFinite)
+                }
+                && clearBand.contains(rowFrame) && clearBand.contains(nativeFrame)
+                && enabled && hittable && unobstructed
+        }
+    }
+
+    static func allowsRetry(before: Snapshot, after: Snapshot) -> Bool {
+        before.ready && before == after
+    }
+
+    static func boolean(_ raw: Any?) -> String? {
+        if let value = raw as? String, value == "0" || value == "1" { return value }
+        if let value = raw as? NSNumber, value == 0 || value == 1 { return value == 0 ? "0" : "1" }
+        return nil
+    }
+}
+
 final class SetupUITests: XCTestCase {
     override func setUp() {
         continueAfterFailure = false
@@ -61,6 +308,21 @@ final class SetupUITests: XCTestCase {
             XCUIDevice.shared.orientation = .portrait
             XCUIDevice.shared.appearance = .light
         }
+    }
+
+    func testBurdenAuditPlacementClearsThePositiveStatusCaption() throws {
+        let weekend = CGRect(x: 44, y: 0.6691579633170477, width: 102.3333, height: 17.6667)
+        let holiday = CGRect(x: 44, y: 82.6692, width: 100, height: 17.6667)
+        let anchor = CGRect(x: 44, y: 748, width: 350, height: 61)
+        let band = CGRect(x: 0, y: 140, width: 440, height: 693)
+        let frames = [weekend, holiday, anchor]
+        XCTAssertTrue(BurdenAuditPlacement.hasStatusText(frames, statusBottom: 62))
+        let offset = try XCTUnwrap(BurdenAuditPlacement.target(frames: frames, anchor: anchor, band: band, statusBottom: 62))
+        XCTAssertEqual(offset, 34)
+        XCTAssertFalse(BurdenAuditPlacement.hasStatusText(frames.map { $0.offsetBy(dx: 0, dy: -offset) }, statusBottom: 62))
+        XCTAssertTrue(band.contains(anchor.offsetBy(dx: 0, dy: -offset)))
+        XCTAssertNil(BurdenAuditPlacement.target(frames: frames, anchor: anchor,
+                                                band: CGRect(x: 0, y: 140, width: 440, height: 20), statusBottom: 62))
     }
 
     /// H1 is a measured Contrast boundary, never a general clipping excuse.
@@ -120,6 +382,135 @@ final class SetupUITests: XCTestCase {
         XCTAssertNil(HolidayCaptionAuditPlacement.targetY(caption: holiday, captions: [.null], window: window, navigationBottom: 74, contentBand: band))
         XCTAssertNil(HolidayCaptionAuditPlacement.targetY(caption: holiday, captions: [holiday], window: window, navigationBottom: 74,
                                                          contentBand: CGRect(x: 0, y: 106, width: 375, height: 60)))
+    }
+
+    /// 220b rounds 4-5: the Slot-form search must take the forward
+    /// 12 pt card-gap window over the round-3 policy's -234, which
+    /// dragged toward the scroll top (SE log 20261016-160545:1293).
+    /// Round 5 anchors on the weekday row alone; on these SE light
+    /// frames every pick below is round 4's pick, unchanged.
+    func testSlotFormPlacementPicksForwardAnchorWindow() throws {
+        let window = CGRect(x: 0, y: 0, width: 375, height: 667)
+        let band = CGRect(x: 0, y: 132, width: 375, height: 404)
+        // The measured SE entry frames, iteration 1 of the round-3 run:
+        // "Call type" 72, "Presence"/"Call tier" 106.5, their values
+        // 139.5, "Doctors required" 220.5, "Weekday doctors" 255, the
+        // staffing rows below, and -9 above the window.
+        let entry = [CGRect(x: 32, y: 72, width: 70, height: 22.5), CGRect(x: 32, y: 106.5, width: 58, height: 18),
+                     CGRect(x: 191.5, y: 106.5, width: 48, height: 18), CGRect(x: 32, y: 220.5, width: 134.5, height: 22.5),
+                     CGRect(x: 32, y: 255, width: 107.5, height: 18), CGRect(x: 32, y: 373, width: 108.5, height: 18),
+                     CGRect(x: 32, y: 491, width: 98, height: 18), CGRect(x: 32, y: 569, width: 289, height: 58),
+                     CGRect(x: 32, y: 335.75, width: 228.5, height: 22.5), CGRect(x: 32, y: 453.75, width: 221.5, height: 22.5),
+                     CGRect(x: 32, y: -9, width: 215, height: 22.5), CGRect(x: 32, y: 139.5, width: 127.5, height: 22.5),
+                     CGRect(x: 191.5, y: 139.5, width: 127.5, height: 22.5)]
+        let runs = SlotFormAuditPlacement.validRuns(frames: entry, navigationBottom: 100, contentBand: band)
+        XCTAssertEqual(runs, [SlotFormAuditPlacement.Run(start: -320, width: 172), SlotFormAuditPlacement.Run(start: -78, width: 12),
+                              SlotFormAuditPlacement.Run(start: 70, width: 12), SlotFormAuditPlacement.Run(start: 182, width: 14),
+                              SlotFormAuditPlacement.Run(start: 300, width: 14), SlotFormAuditPlacement.Run(start: 418, width: 12),
+                              SlotFormAuditPlacement.Run(start: 536, width: 426)],
+                       "the runs the failing run logged")
+        XCTAssertEqual(try XCTUnwrap(SlotFormAuditPlacement.legacyTarget(in: runs)), -234,
+                       "the round-3 policy chose -234, down toward the scroll top")
+        let weekday = CGRect(x: 32, y: 255, width: 107.5, height: 18)
+        let target = try XCTUnwrap(SlotFormAuditPlacement.target(frames: entry, navigationBottom: 100, contentBand: band,
+                                                                 window: window, weekday: weekday))
+        XCTAssertEqual(target, 76, "the centre of the 12 pt forward window between the Call-type values and the heading")
+        XCTAssertGreaterThan(target, 0, "the content moves up, never toward the scroll top")
+        let moved = entry.map { $0.offsetBy(dx: 0, dy: -target) }
+        XCTAssertTrue(HolidayCaptionAuditPlacement.clearsNavigation(moved, navigationBottom: 100, contentBand: band),
+                      "every moved text is wholly under the band or wholly in content")
+        XCTAssertTrue(SlotFormAuditPlacement.weekdayInContent(at: target, weekday: weekday, contentBand: band),
+                      "the weekday row stays wholly in content for the audit")
+        XCTAssertEqual(try XCTUnwrap(SlotFormAuditPlacement.target(frames: entry, navigationBottom: 100, contentBand: band,
+                                                                   window: window, weekday: nil)), 76,
+                       "unanchored, the nearest forward window is still the same card gap")
+
+        // The measured scroll-top resting frames (iterations 3-4):
+        // "Name" rests at 132, exactly band.minY, so no backward move
+        // can clear it. The old policy repeated -163 there.
+        let top = [CGRect(x: 32, y: 132, width: 36, height: 18), CGRect(x: 32, y: 210, width: 97, height: 18),
+                   CGRect(x: 32, y: 240, width: 310, height: 58), CGRect(x: 32, y: 320.75, width: 85.5, height: 22.5),
+                   CGRect(x: 32, y: 366, width: 77, height: 18), CGRect(x: 32, y: 480, width: 70, height: 22.5),
+                   CGRect(x: 32, y: 514.5, width: 58, height: 18), CGRect(x: 191.5, y: 514.5, width: 48, height: 18),
+                   CGRect(x: 32, y: 628.5, width: 134.5, height: 22.5), CGRect(x: 32, y: 663, width: 107.5, height: 18),
+                   CGRect(x: 32, y: 399, width: 215, height: 22.5), CGRect(x: 32, y: 547.5, width: 127.5, height: 22.5),
+                   CGRect(x: 191.5, y: 547.5, width: 127.5, height: 22.5)]
+        let topRuns = SlotFormAuditPlacement.validRuns(frames: top, navigationBottom: 100, contentBand: band)
+        XCTAssertEqual(try XCTUnwrap(SlotFormAuditPlacement.legacyTarget(in: topRuns)), -163,
+                       "the old policy repeated -163 against the scroll bound")
+        let topTarget = try XCTUnwrap(SlotFormAuditPlacement.target(frames: top, navigationBottom: 100, contentBand: band, window: window,
+                                                                    weekday: CGRect(x: 32, y: 663, width: 107.5, height: 18)))
+        XCTAssertEqual(topTarget, 336, "forward from the top, the first window that also lifts the staffing rows into the band")
+        XCTAssertTrue(HolidayCaptionAuditPlacement.clearsNavigation(top.map { $0.offsetBy(dx: 0, dy: -topTarget) },
+                                                                    navigationBottom: 100, contentBand: band))
+
+        // Already overshot (the weekday row under the band): only
+        // the smallest backward move returns it, 4 pt inside the
+        // clearance, and the heading above it clears with it.
+        let overshot = [CGRect(x: 32, y: 40, width: 134.5, height: 22.5), CGRect(x: 32, y: 110, width: 107.5, height: 18),
+                        CGRect(x: 32, y: 300, width: 100, height: 18)]
+        let back = try XCTUnwrap(SlotFormAuditPlacement.target(frames: overshot, navigationBottom: 100, contentBand: band, window: window,
+                                                               weekday: overshot[1]))
+        XCTAssertEqual(back, -104, "the heading comes back to 144, just inside the content clearance, not to the scroll top")
+        XCTAssertEqual(overshot[0].minY - back, 144, accuracy: 0.001)
+        XCTAssertTrue(SlotFormAuditPlacement.weekdayInContent(at: back, weekday: overshot[1], contentBand: band))
+        XCTAssertTrue(HolidayCaptionAuditPlacement.clearsNavigation(overshot.map { $0.offsetBy(dx: 0, dy: -back) },
+                                                                    navigationBottom: 100, contentBand: band))
+        XCTAssertEqual(SlotFormAuditPlacement.validRuns(frames: [.null], navigationBottom: 100, contentBand: band), [])
+        XCTAssertNil(SlotFormAuditPlacement.target(frames: [], navigationBottom: 100, contentBand: band, window: window,
+                                                   weekday: nil))
+    }
+
+    /// 220b round 5: the measured dark-AX5 SE frames at iteration 2
+    /// of the round-4 run (SE log 20261016-183817:4219). The heading
+    /// (145-282) and the weekday field (414.5-505) both sit in the
+    /// band, but a text at 28-97 crosses the clearance. Wholly
+    /// keeping the weekday field needs s in [-31, 274.5]
+    /// (414.5 - s >= 140 and 505 - s <= 536), which is disjoint from
+    /// every clearing run - the only exact solution, s = 5, balances
+    /// the 28-97 text's bottom on 92 and the heading's top on 140
+    /// across their 48 pt gap, the width of the forbidden zone
+    /// itself, a zero-width window no drag can hold. Round 4
+    /// returned the unanchored run centre +349 and walked the
+    /// staffing section 1000 pt away; round 5 takes the fallback
+    /// window: no crossing, at least 44 pt of the field in content.
+    func testSlotFormPlacementAX5FallsBackToVisibleWeekday() throws {
+        let window = CGRect(x: 0, y: 0, width: 375, height: 667)
+        let band = CGRect(x: 0, y: 132, width: 375, height: 404)
+        let frames = [CGRect(x: 32, y: -34.5, width: 146.5, height: 58.5), CGRect(x: 32, y: 145, width: 199, height: 137),
+                      CGRect(x: 32, y: 294, width: 188.5, height: 116.5), CGRect(x: 32, y: 517, width: 235, height: 204.5),
+                      CGRect(x: 32, y: 28, width: 252.5, height: 69)]
+        let weekdayField = CGRect(x: 32, y: 414.5, width: 311, height: 90.5)
+        let runs = SlotFormAuditPlacement.validRuns(frames: frames, navigationBottom: 100, contentBand: band)
+        XCTAssertEqual(runs, [SlotFormAuditPlacement.Run(start: -320, width: 146), SlotFormAuditPlacement.Run(start: 320, width: 58),
+                              SlotFormAuditPlacement.Run(start: 630, width: 332)],
+                       "the clearing runs the failing run logged")
+        for run in runs {
+            XCTAssertTrue(run.start + run.width <= -31 || run.start >= 274.5,
+                          "wholly in content (-31...274.5) is disjoint from every clearing run: \(run)")
+        }
+        let target = try XCTUnwrap(SlotFormAuditPlacement.target(frames: frames, navigationBottom: 100, contentBand: band,
+                                                                 window: window, weekday: weekdayField))
+        XCTAssertEqual(target, 325,
+                       "inside the 58 pt forward run, inset from the 44 pt edge (329) so the field keeps 48 pt in content")
+        XCTAssertTrue(HolidayCaptionAuditPlacement.clearsNavigation(frames.map { $0.offsetBy(dx: 0, dy: -target) },
+                                                                    navigationBottom: 100, contentBand: band),
+                      "every moved text is wholly under the band or wholly in content")
+        XCTAssertFalse(SlotFormAuditPlacement.weekdayInContent(at: target, weekday: weekdayField, contentBand: band),
+                       "wholly is the unsatisfiable stage here, by the arithmetic above")
+        XCTAssertEqual(SlotFormAuditPlacement.weekdayVisibleHeight(at: target, weekday: weekdayField, contentBand: band), 48,
+                       accuracy: 0.001, "at least the 44 pt fallback floor of the field sits in content")
+        XCTAssertTrue(SlotFormAuditPlacement.weekdayAnchorSatisfied(at: target, weekday: weekdayField, contentBand: band))
+
+        // A field far below every clearing run: no window keeps
+        // it, so nil and the caller fails at once instead of
+        // wandering forward.
+        let stranded = CGRect(x: 32, y: 414.5 + 1200, width: 311, height: 90.5)
+        XCTAssertNil(SlotFormAuditPlacement.target(frames: frames, navigationBottom: 100, contentBand: band,
+                                                   window: window, weekday: stranded),
+                     "never an unanchored forward window")
+        XCTAssertNil(SlotFormAuditPlacement.target(frames: frames, navigationBottom: 100, contentBand: band,
+                                                   window: window, weekday: .null))
     }
 
     /// Audit the exact S1 caption from round 3 after all its pixels are in
@@ -246,6 +637,7 @@ final class SetupUITests: XCTestCase {
                 ("setup.slot.gap", "textField", "Call Gap for this Slot"),
                 ("setup.slot.nightCap", "textField", "Maximum consecutive nights in this Slot"),
             ])
+            positionOverrideFieldsForAudit(app)
             attachScreen(app, "216b-\(nightId)-overrides")
             try auditScreen(app)
             tapSettled(app.buttons["setup.slot.save"], in: app)
@@ -397,6 +789,13 @@ final class SetupUITests: XCTestCase {
         let top = app.navigationBars.allElementsBoundByIndex.map { $0.frame.maxY }.max() ?? window.minY
         let visible = CGRect(x: window.minX, y: top + 12, width: window.width,
                              height: window.maxY - top - 36)
+        // The failed r9/r10 override touches were near the bottom edge
+        // (native y=825 / 805.333). Keep iOS 27 in the central half of the
+        // already-clear viewport; frame stability alone does not prove
+        // in-content placement. Preserve the SE's existing placement.
+        let tapBand: CGRect
+        if #available(iOS 27, *) { tapBand = visible.insetBy(dx: 0, dy: visible.height / 4) }
+        else { tapBand = visible }
         for _ in 0..<12 {
             // A drag that starts on a field focuses it, and its keyboard then
             // covers the switch (216b round 13, SE): close it, and drag from
@@ -405,30 +804,39 @@ final class SetupUITests: XCTestCase {
                 app.buttons["Done"].firstMatch.tap()
                 pause(app)
             }
-            if control.isHittable && visible.contains(control.frame) { break }
+            if control.isHittable && tapBand.contains(control.frame) { break }
             // Short drags avoid moving a lower row straight behind the nav bar.
-            let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0.55)).withOffset(CGVector(dx: 12, dy: 0))
             let distance = min(180, visible.height / 3)
-            let direction: CGFloat = control.frame.minY < visible.minY ? 1 : -1
-            start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: direction * distance)))
+            let direction: CGFloat = control.frame.minY < tapBand.minY ? 1 : -1
+            if #available(iOS 27, *) {
+                let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0.55))
+                    .withOffset(CGVector(dx: 24, dy: 0))
+                start.press(forDuration: 0.1, thenDragTo: start.withOffset(CGVector(dx: 0, dy: direction * distance)),
+                            withVelocity: .slow, thenHoldForDuration: 0.1)
+            } else {
+                let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0.55))
+                    .withOffset(CGVector(dx: 12, dy: 0))
+                start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: direction * distance)))
+            }
         }
         pause(app)
         attachOverride(row, phase: "before-tap", in: app)
         XCTAssertTrue(control.isHittable, "the native switch is hittable")
         XCTAssertTrue(visible.contains(control.frame), "the switch is fully clear of sheet chrome: \(control.frame)")
+        XCTAssertTrue(tapBand.contains(control.frame), "the switch is inside its settled tap band: \(control.frame)")
         let before = row.value as? String
         XCTAssertTrue(before == "0" || before == "1", "the switch exposes a Boolean value")
         let expected = before == "1" ? "0" : "1"
         if #available(iOS 27, *) {
             // The Medicine clear trace has an enabled native switch whose
-            // center-track tap (378.5, 663) leaves it on. Target the current
-            // thumb, not the center of the entire track. Keep iOS 26's
+            // center-track tap (378.5, 663) leaves it on. Target the unoccupied
+            // end of the native track, clear of its thumb. Keep iOS 26's
             // proven native tap and placement path unchanged.
             waitForStableFrame(control)
             XCTAssertTrue(control.isEnabled, "the native switch is enabled")
             XCTAssertEqual(row.value as? String, before, "placement preserves the override value")
-            let thumbX: CGFloat = before == "1" ? 0.75 : 0.25
-            control.coordinate(withNormalizedOffset: CGVector(dx: thumbX, dy: 0.5)).tap()
+            XCTAssertTrue(nativeSwitch.waitForExistence(timeout: 5), "the placed override exposes its native switch")
+            tapDraftSwitchTrack(nativeSwitch, row: row)
         } else {
             control.tap()
         }
@@ -439,6 +847,63 @@ final class SetupUITests: XCTestCase {
                        "\(identifier) changes from \(before ?? "nil") to \(expected) after one switch tap")
     }
 
+    /// The label-clearance check can succeed with both fields offscreen.
+    /// Place the real labels and stored values in content before auditing.
+    @MainActor private func positionOverrideFieldsForAudit(_ app: XCUIApplication) {
+        let targets = [
+            (app.textFields["setup.slot.gap"], "Call Gap for this Slot"),
+            (app.textFields["setup.slot.nightCap"], "Maximum consecutive nights in this Slot"),
+        ]
+        for (field, _) in targets { XCTAssertTrue(field.waitForExistence(timeout: 10)) }
+        guard let scroll = app.scrollViews.containing(.any, identifier: "setup.slot.gap").allElementsBoundByIndex.last else {
+            XCTFail("the override fields have an owning scroll view"); return
+        }
+        func anchor() -> CGRect? {
+            var bounds = CGRect.null
+            for (field, text) in targets {
+                let frame = field.frame
+                let labels = scroll.staticTexts.matching(NSPredicate(format: "label == %@", text)).allElementsBoundByIndex
+                guard let label = labels.filter({ $0.frame.maxY <= frame.minY + 8 })
+                    .max(by: { $0.frame.maxY < $1.frame.maxY }) else {
+                    XCTFail("the override field has its preceding visible caption: \(text)"); return nil
+                }
+                bounds = bounds.union(frame).union(label.frame)
+            }
+            guard !bounds.isEmpty && !bounds.isNull && !bounds.isInfinite else {
+                XCTFail("the override labels and fields have finite bounds"); return nil
+            }
+            return bounds
+        }
+        for _ in 0..<8 {
+            guard let bounds = anchor() else { return }
+            let window = app.windows.firstMatch.frame
+            let top = (app.navigationBars.allElementsBoundByIndex.map { $0.frame.maxY }.max() ?? window.minY) + 24
+            let bar = app.tabBars.firstMatch
+            let bottom = bar.exists ? bar.frame.minY - 40 : window.maxY - 65
+            let band = CGRect(x: window.minX, y: top, width: window.width, height: bottom - top)
+            print("OVERRIDE-AUDIT-PLACE labels+fields \(bounds), band \(band)")
+            guard bounds.height <= band.height else {
+                XCTFail("the complete override labels and fields fit the clear band"); return
+            }
+            if band.contains(bounds) && targets.allSatisfy({ $0.0.isHittable }) {
+                for (field, _) in targets { waitForStableFrame(field) }
+                guard let settled = anchor() else { return }
+                XCTAssertTrue(band.contains(settled), "the complete override labels and values stay clear of chrome")
+                return
+            }
+            let offset = bounds.midY - band.midY
+            let distance = min(max(abs(offset) + 10, 44), band.height - 32)
+            let startY = offset > 0 ? band.maxY - 16 : band.minY + 16
+            let origin = app.coordinate(withNormalizedOffset: .zero)
+            let x = scroll.frame.minX - window.minX + 24
+            origin.withOffset(CGVector(dx: x, dy: startY - window.minY)).press(forDuration: 0.1,
+                thenDragTo: origin.withOffset(CGVector(dx: x, dy: startY - window.minY + (offset > 0 ? -distance : distance))),
+                withVelocity: .slow, thenHoldForDuration: 0.1)
+            waitForStableFrame(targets[0].0)
+        }
+        XCTFail("the complete override labels and values never reached the clear band")
+    }
+
     @MainActor private func attachOverride(_ control: XCUIElement, phase: String, in app: XCUIApplication) {
         let detail = XCTAttachment(string: control.debugDescription + "\nNavigation bars:\n" + app.navigationBars.debugDescription)
         detail.name = "\(control.identifier)-\(phase)-hierarchy"
@@ -447,17 +912,112 @@ final class SetupUITests: XCTestCase {
         attachScreen(app, "\(control.identifier)-\(phase)")
     }
 
-    /// iOS 27 can swallow a synthesized tap at a switch track's centre whole
-    /// (218b's 2dd35a1 Medicine trace: (378.5, 663) left the override on;
-    /// this plan's r3 Pro Max run tapped the Academic Day switch dead-centre
-    /// (378.5, 762) and its value never moved). Target the current thumb
-    /// instead. iOS 26 keeps the proven centre tap.
+    /// Preserve Cycle's r9-verified touch path outside the r10 failures.
     @MainActor private func tapSwitchThumb(_ nativeSwitch: XCUIElement, row: XCUIElement) {
         if #available(iOS 27, *) {
             waitForStableFrame(nativeSwitch)
             XCTAssertTrue(nativeSwitch.isEnabled, "the native switch is enabled")
             let thumbX: CGFloat = (row.value as? String) == "1" ? 0.75 : 0.25
             nativeSwitch.coordinate(withNormalizedOffset: CGVector(dx: thumbX, dy: 0.5)).tap()
+        } else {
+            nativeSwitch.tap()
+        }
+    }
+
+    /// R10 invocation 6 passes the complete Academic Day journey with
+    /// this one 200 ms thumb touch. Keep that proven path separate from
+    /// the override's failed near-edge thumb interaction.
+    @MainActor private func tapAcademicSwitchThumb(_ nativeSwitch: XCUIElement, row: XCUIElement) {
+        if #available(iOS 27, *) {
+            waitForStableFrame(nativeSwitch)
+            XCTAssertTrue(nativeSwitch.isEnabled, "the native switch is enabled")
+            let thumbX: CGFloat = (row.value as? String) == "1" ? 0.75 : 0.25
+            print("SWITCH-TOUCH \(row.identifier): row \(row.frame), native \(nativeSwitch.frame), value \(String(describing: row.value)); hold 0.2")
+            nativeSwitch.coordinate(withNormalizedOffset: CGVector(dx: thumbX, dy: 0.5)).press(forDuration: 0.2)
+        } else {
+            nativeSwitch.tap()
+        }
+    }
+
+    /// These Slot-form draft flags have synchronous local setters and seed
+    /// once; cyclePreview only updates preview, never the flags. A stable
+    /// row AND native value unchanged for the full original 10 s therefore
+    /// proves no activation was delivered. Do not use this recovery for an
+    /// asynchronous model operation (Academic Day keeps its separate path).
+    @MainActor private func tapDraftSwitchTrack(_ nativeSwitch: XCUIElement, row: XCUIElement) {
+        if #available(iOS 27, *) {
+            let app = XCUIApplication()
+            let systemUI = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+            func snapshot() -> DraftSwitchRetryProof.Snapshot {
+                guard row.exists && nativeSwitch.exists else { return .init() }
+                let window = app.windows.firstMatch.frame
+                let top = (app.navigationBars.allElementsBoundByIndex.map { $0.frame.maxY }.max() ?? window.minY) + 24
+                let bar = app.tabBars.firstMatch
+                let bottom = bar.exists ? bar.frame.minY - 40 : window.maxY - 65
+                return .init(rowValue: row.value as? String,
+                    nativeValue: DraftSwitchRetryProof.boolean(nativeSwitch.value),
+                    rowFrame: row.frame, nativeFrame: nativeSwitch.frame,
+                    clearBand: CGRect(x: window.minX, y: top, width: window.width, height: bottom - top),
+                    enabled: nativeSwitch.isEnabled, hittable: nativeSwitch.isHittable,
+                    unobstructed: app.state == .runningForeground && !app.keyboards.firstMatch.exists
+                        && !app.alerts.firstMatch.exists && !app.menus.firstMatch.exists
+                        && !systemUI.alerts.firstMatch.exists)
+            }
+            waitForStableFrame(nativeSwitch)
+            let before = snapshot()
+            guard before.ready else { XCTFail("the draft switch starts coherent, enabled and clear: \(before)"); return }
+            let beforeScreen = app.screenshot()
+            let beforeTree = row.debugDescription
+            guard snapshot() == before else { XCTFail("capturing evidence preserves the switch state and frame"); return }
+            let expected = before.rowValue == "1" ? "0" : "1"
+            let trackX: CGFloat = before.rowValue == "1" ? 0.25 : 0.75
+            let point = CGPoint(x: before.nativeFrame.minX + before.nativeFrame.width * trackX,
+                                y: before.nativeFrame.midY)
+            func touch() {
+                // Fix the measured screen point before injection. Anchoring
+                // on the child makes XCTest resolve that AX node again while
+                // synthesizing the event; the app/window origin is stable.
+                let frame = app.frame
+                app.coordinate(withNormalizedOffset: .zero)
+                    .withOffset(CGVector(dx: point.x - frame.minX, dy: point.y - frame.minY))
+                    .press(forDuration: 0.2)
+            }
+            func waitForChange() -> XCTWaiter.Result {
+                XCTWaiter.wait(for: [XCTNSPredicateExpectation(
+                    predicate: NSPredicate(format: "value == %@", expected), object: row)], timeout: 10)
+            }
+            print("DRAFT-SWITCH-TOUCH \(row.identifier): before \(before); screen point \(point); hold 0.2")
+            touch()
+            let result = waitForChange()
+            print("DRAFT-SWITCH-RESULT \(row.identifier): \(String(describing: before.rowValue)) -> \(String(describing: row.value)); expected \(expected); result \(result.rawValue)")
+            if result == .completed { return }
+
+            let after = snapshot()
+            let afterScreen = app.screenshot()
+            let afterTree = row.debugDescription
+            if DraftSwitchRetryProof.allowsRetry(before: before, after: after) {
+                waitForStableFrame(nativeSwitch)
+            }
+            let final = snapshot()
+            let permitted = result == .timedOut
+                && DraftSwitchRetryProof.allowsRetry(before: before, after: after)
+                && DraftSwitchRetryProof.allowsRetry(before: before, after: final)
+            let name = "switch-no-activation-\(row.identifier)-\(UUID().uuidString)"
+            let proof = XCTAttachment(string: "First wait: \(result.rawValue), 10 s\nBefore: \(before)\nAfter: \(after)\nRechecked: \(final)\nRetry permitted: \(permitted)\nBEFORE\n\(beforeTree)\nAFTER\n\(afterTree)")
+            proof.name = name + "-proof"; proof.lifetime = .keepAlways; add(proof)
+            for (phase, screen) in [("before", beforeScreen), ("after", afterScreen)] {
+                let image = XCTAttachment(screenshot: screen)
+                image.name = name + "-" + phase; image.lifetime = .keepAlways; add(image)
+            }
+            guard permitted else {
+                XCTFail("one draft-switch touch did not change the value; a re-tap is forbidden without unchanged-state proof: \(name)")
+                return
+            }
+            print("DRAFT-SWITCH-UNDELIVERED \(row.identifier): unchanged row/native values and frames through 10 s; rechecked enabled, hittable, no overlay; proof \(name); one re-tap")
+            touch()
+            let retried = waitForChange()
+            print("DRAFT-SWITCH-RETRY-RESULT \(row.identifier): value \(String(describing: row.value)); expected \(expected); result \(retried.rawValue)")
+            XCTAssertEqual(retried, .completed, "one activation follows the proved undelivered touch; no further re-tap")
         } else {
             nativeSwitch.tap()
         }
@@ -1117,7 +1677,7 @@ final class SetupUITests: XCTestCase {
         XCTAssertTrue(nativeSwitch.isHittable, "the settled Academic Day switch is hittable")
         XCTAssertEqual(toggle.value as? String, "0", "Academic Day starts off")
         attachScreen(app, "setup-academic-before-toggle")
-        tapSwitchThumb(nativeSwitch, row: toggle)
+        tapAcademicSwitchThumb(nativeSwitch, row: toggle)
         XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == '1'"), object: toggle)], timeout: 10),
                        .completed, "the Academic Day switch turns on")
         XCTAssertTrue(app.buttons["setup.academic.weekday"].waitForExistence(timeout: 10), "the Academic Day opens")
@@ -1130,7 +1690,7 @@ final class SetupUITests: XCTestCase {
             XCTAssertTrue(nativeGrade.waitForExistence(timeout: 5), "the native senior Grade switch")
             waitForStableFrame(nativeGrade)
             XCTAssertTrue(nativeGrade.isHittable, "the settled senior Grade switch is hittable")
-            tapSwitchThumb(nativeGrade, row: grade)
+            tapAcademicSwitchThumb(nativeGrade, row: grade)
             pause(app)
         }
         settle(app)
@@ -1330,6 +1890,197 @@ final class SetupUITests: XCTestCase {
         ], file: file, line: line)
     }
 
+    /// 220b rounds 3-5: audit the Slot form with no visible text in the
+    /// navigation sampling band. The staffing audits land with the 220b
+    /// Call-type card at the form's top: its "Call type" heading inside the
+    /// navigation bars and "Presence"/"Call tier" crossing the blur ramp
+    /// below them (measured SE frames 72–94.5 and 106.5–124.5 against bars
+    /// 20–74 and 46–100), and the audit's text detection then reported
+    /// rendered text with no accessibility element — element ?, frame
+    /// infinite — on both iPhones, unlocatable across all three audit runs.
+    /// That is a scroll position, not a product fault, so the Holiday
+    /// caption rule is applied to every visible form text: scroll until
+    /// each frame is wholly under the band or wholly in content, then
+    /// assert that placement, so a regression fails here with frames
+    /// instead of as an unlocatable audit issue. Round 3 searched either
+    /// direction for the smallest move at least 16 pt wide; on the SE that
+    /// rejected the nearby 12-14 pt card-gap windows and dragged down to
+    /// the scroll top, whose resting first text sits exactly at band.minY
+    /// and can never clear. Round 4 anchored on the "Doctors required"
+    /// heading too; at dark AX5 on the SE that heading is 137 pt tall and
+    /// heading-plus-field in content is disjoint from every clearing
+    /// window, so round 5 anchors on the weekday count field alone -
+    /// wholly in content where a window allows it, otherwise at least
+    /// 44 pt of it in content (its full default-size height, so the audit
+    /// still samples a complete field) with the no-crossing rule
+    /// unweakened - and fails at once when no window satisfies either,
+    /// instead of wandering (see SlotFormAuditPlacement, pinned with the
+    /// measured light and AX5 frames). Placement only: the r4t Pro Max
+    /// leg converged here and its light audit still reported the phantom,
+    /// which is investigated separately (testSlotFormCallTypeCardAudit).
+    @MainActor func positionSlotFormTextsClearOfNavigation(_ app: XCUIApplication,
+                                                           file: StaticString = #filePath, line: UInt = #line) {
+        let clearance: CGFloat = 8
+        let scrollView = app.scrollViews.containing(.any, identifier: "setup.slot.form").allElementsBoundByIndex.last
+        func visibleFormTextFrames(_ window: CGRect) -> [CGRect] {
+            (scrollView ?? app).staticTexts.allElementsBoundByIndex.map(\.frame).filter {
+                [$0.minX, $0.minY, $0.maxX, $0.maxY, $0.width, $0.height].allSatisfy(\.isFinite)
+                    && $0.width > 0 && $0.height > 0 && window.intersects($0)
+            }
+        }
+        func finiteFrame(of element: XCUIElement) -> CGRect? {
+            guard element.exists else { return nil }
+            let frame = element.frame
+            let finite = [frame.minX, frame.minY, frame.maxX, frame.maxY, frame.width, frame.height].allSatisfy(\.isFinite)
+            return finite && frame.width > 0 && frame.height > 0 ? frame : nil
+        }
+        func measure() -> (navBottom: CGFloat, band: CGRect, window: CGRect, frames: [CGRect], weekday: CGRect?) {
+            let window = app.windows.firstMatch.frame
+            let navBottom = navigationBottom(in: app)
+            let bars = app.tabBars.allElementsBoundByIndex.map(\.frame)
+            let top = navBottom + 24 + 8
+            let bottom = (bars.map(\.minY).min() ?? window.maxY - 25) - 40 - 8
+            return (navBottom, CGRect(x: window.minX, y: top, width: window.width, height: bottom - top), window,
+                    visibleFormTextFrames(window),
+                    finiteFrame(of: app.textFields["setup.slot.count.weekday"]))
+        }
+        func crossingFrames(_ measured: (navBottom: CGFloat, band: CGRect, window: CGRect, frames: [CGRect], weekday: CGRect?)) -> [CGRect] {
+            measured.frames.filter {
+                !($0.maxY <= measured.navBottom - clearance || $0.minY >= measured.band.minY + clearance)
+            }
+        }
+        if app.keyboards.firstMatch.exists {
+            let done = app.buttons["Done"].firstMatch
+            XCTAssertTrue(done.exists && done.isHittable, "dismiss an unexpected keyboard before Slot-form audit scrolling")
+            done.tap()
+            XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 3))
+        }
+        var satisfied = false
+        var moves = 0
+        var nonImprovingMoves = 0
+        var previousCrossingCount: Int?
+        var previousWeekdayVisible: CGFloat?
+        for _ in 0..<6 where !satisfied {
+            let current = measure()
+            let crossing = crossingFrames(current)
+            let weekdayVisible = SlotFormAuditPlacement.weekdayVisibleHeight(at: 0, weekday: current.weekday,
+                                                                             contentBand: current.band)
+            print("SLOT-FORM-PLACE navBottom \(current.navBottom); band \(current.band); "
+                + "weekday \(String(describing: current.weekday)); weekdayVisible \(weekdayVisible); "
+                + "crossing \(crossing); frames \(current.frames)")
+            guard current.weekday != nil else {
+                XCTFail("the weekday count field (setup.slot.count.weekday) has no finite frame, so the staffing "
+                    + "audit placement has no anchor; frames \(current.frames); navBottom \(current.navBottom); "
+                    + "band \(current.band)", file: file, line: line)
+                return
+            }
+            let clears = !current.frames.isEmpty && crossing.isEmpty
+            let anchored = SlotFormAuditPlacement.weekdayAnchorSatisfied(at: 0, weekday: current.weekday,
+                                                                         contentBand: current.band)
+            if clears && anchored { satisfied = true; break }
+            // Never wander: a move that improves neither the crossing
+            // count nor the weekday field's visible height may happen
+            // once (a backward return can reveal an unmeasured text
+            // above, as at AX5 iteration 2, and the next measured
+            // target recovers); a second such move fails here, located.
+            if moves > 0, let previousCrossingCount, let previousWeekdayVisible {
+                let improved = crossing.count < previousCrossingCount || weekdayVisible > previousWeekdayVisible
+                nonImprovingMoves = improved ? 0 : nonImprovingMoves + 1
+                if nonImprovingMoves > 1 {
+                    XCTFail("Slot-form placement is not converging: \(moves) moves without the weekday anchor or the "
+                        + "crossing count improving; crossing \(crossing); weekday \(String(describing: current.weekday)); "
+                        + "weekdayVisible \(weekdayVisible); frames \(current.frames); navBottom \(current.navBottom); "
+                        + "band \(current.band)", file: file, line: line)
+                    return
+                }
+            }
+            previousCrossingCount = crossing.count
+            previousWeekdayVisible = weekdayVisible
+            // Offsets model only the measured frames: moving up can
+            // only bring new text in at the bottom, deep in content,
+            // and the loop re-measures and corrects any miss. The drag
+            // adds back the ~10 pt a press loses before scrolling, so
+            // a held Slow drag lands within a point or two of the
+            // 12 pt window's centre.
+            let runs = SlotFormAuditPlacement.validRuns(frames: current.frames, navigationBottom: current.navBottom,
+                                                        contentBand: current.band)
+            guard let target = SlotFormAuditPlacement.target(frames: current.frames, navigationBottom: current.navBottom,
+                                                             contentBand: current.band, window: current.window,
+                                                             weekday: current.weekday) else {
+                XCTFail("no clearing Slot-form window keeps the weekday count field wholly in content or at least "
+                    + "\(SlotFormAuditPlacement.minimumWeekdayVisible) pt of it in content; runs \(runs); "
+                    + "crossing \(crossing); weekday \(String(describing: current.weekday)); "
+                    + "weekdayVisible \(weekdayVisible); frames \(current.frames); navBottom \(current.navBottom); "
+                    + "band \(current.band)", file: file, line: line)
+                return
+            }
+            // Drag from the far band edge so even a large forward move
+            // stays inside the window in one gesture; a move longer
+            // than the band is capped and the loop re-measures.
+            let travel = (current.band.maxY - 16) - (current.band.minY + 16)
+            guard travel > 20, target != 0 else {
+                XCTFail("Slot-form placement cannot drag to target \(target) within band \(current.band); "
+                    + "frames \(current.frames)", file: file, line: line)
+                return
+            }
+            // R10's 38 pt correction at x=24 produced identical frames.
+            // Cross the same 44 pt pan floor as scrollClearForTap, then
+            // remeasure under the original crossing/anchor assertions.
+            let distance: CGFloat
+            let gutterInset: CGFloat
+            if #available(iOS 27, *) {
+                distance = min(max(abs(target) + 10, 44), travel)
+                gutterInset = 24
+            } else {
+                // Preserve the SE's already-passing placement gesture.
+                distance = min(abs(target) + 10, travel)
+                gutterInset = 8
+            }
+            let origin = app.coordinate(withNormalizedOffset: .zero)
+            // x=8 is outside the padded form's painted cards. R9's 186/76 pt
+            // gestures there moved the measured content only +1.33/-3 pt.
+            // Use the card's 16...32 pt inner gutter: inside its hit surface,
+            // still outside the fields and expanded action bounds at x=32.
+            let gutterX = (scrollView?.frame.minX ?? current.window.minX) - current.window.minX + gutterInset
+            let startY = target > 0 ? current.band.maxY - 16 : current.band.minY + 16
+            let endY = startY + (target > 0 ? -distance : distance)
+            let dragStart = origin.withOffset(CGVector(dx: gutterX, dy: startY - current.window.minY))
+            let dragEnd = origin.withOffset(CGVector(dx: gutterX, dy: endY - current.window.minY))
+            print("SLOT-FORM-SCROLL target \(target); runs \(runs); distance \(distance)")
+            dragStart.press(forDuration: 0.1, thenDragTo: dragEnd, withVelocity: .slow, thenHoldForDuration: 0.1)
+            var previous = visibleFormTextFrames(app.windows.firstMatch.frame)
+            var settled = 0
+            for _ in 0..<20 {
+                Thread.sleep(forTimeInterval: 0.15)
+                let frames = visibleFormTextFrames(app.windows.firstMatch.frame)
+                settled = frames == previous ? settled + 1 : 0
+                if settled >= 2 { break }
+                previous = frames
+            }
+            moves += 1
+            if previous == current.frames {
+                XCTFail("Slot-form placement drag to target \(target) made no progress; frames unchanged: "
+                    + "\(current.frames)", file: file, line: line)
+                return
+            }
+        }
+        if satisfied { return }
+        let final = measure()
+        let finalCrossing = crossingFrames(final)
+        let finalVisible = SlotFormAuditPlacement.weekdayVisibleHeight(at: 0, weekday: final.weekday,
+                                                                       contentBand: final.band)
+        let anchoredFinal = SlotFormAuditPlacement.weekdayAnchorSatisfied(at: 0, weekday: final.weekday,
+                                                                          contentBand: final.band)
+        XCTAssertTrue(!final.frames.isEmpty && finalCrossing.isEmpty && anchoredFinal,
+                      "every visible Slot-form text is wholly under the navigation band or wholly in content "
+                          + "before its audit (220b rounds 3-5), with the weekday count field in content or at least "
+                          + "\(SlotFormAuditPlacement.minimumWeekdayVisible) pt of it visible there; "
+                          + "crossing \(finalCrossing); weekday \(String(describing: final.weekday)); "
+                          + "weekdayVisible \(finalVisible); frames \(final.frames); navBottom \(final.navBottom); "
+                          + "band \(final.band)",
+                      file: file, line: line)
+    }
+
     /// The Rules step's new controls: the Strength picker, the Weight field
     /// and the per-Grade limit fields.
     @MainActor func assertRulesLabelsClear(_ app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
@@ -1446,7 +2197,15 @@ final class SetupUITests: XCTestCase {
         // that can overrun a control that does not grow with it.
         try chooseMenuOption(pickerId: "setup.slot.grades.add", option: "Junior Resident", in: app)
         assertSlotFormClear(app)
-        tapVisible(app.buttons["setup.slot.cancel"], in: app)
+        // This is the long Slot sheet, not the underlying tab's scroll
+        // view. Its measured reveal handles the AX5 form's full length.
+        let cancel = app.buttons["setup.slot.cancel"]
+        cycleReveal(cancel, in: app, measuredPan: true)
+        XCTAssertTrue(cancel.isHittable, "Cancel is clear of the sheet chrome")
+        attachScreen(app, "setup-slot-cancel-dark-AX5")
+        cancel.tap()
+        XCTAssertTrue(app.otherElements["setup.slot.form"].waitForNonExistence(timeout: 15),
+                      "Cancel closes the Slot sheet before returning to the stepper")
 
         goToStep(app, "rules")
         settle(app)
@@ -1896,6 +2655,9 @@ extension SetupUITests {
         tapVisible(app.buttons["newDepartment.sample"], in: app)
         XCTAssertTrue(app.staticTexts["setup.departmentName"].waitForExistence(timeout: 15))
         goToStep(app, "slots")
+        // Only the iOS 27 audit reproduced Code -56. The SE keeps its
+        // original sample; r10's new delete confirmation was unreliable there.
+        if #available(iOS 27, *) { isolateStaffingSlot(in: app) }
         tapVisible(app.buttons["setup.slot.cons.edit"], in: app)
         clearAndType(app.textFields["setup.slot.count.weekday"], "2", in: app)
         tapVisible(app.buttons["setup.keyboard.done"], in: app)
@@ -1904,13 +2666,13 @@ extension SetupUITests {
         pause(app)
         attachScreen(app, "staffing-switch-before")
         print("STAFFING-SWITCH \(weekend.frame) value \(String(describing: weekend.value))")
-        weekend.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
+        tapStaffingSwitchOn(weekend)
         clearAndType(app.textFields["setup.slot.count.weekend"], "3", in: app)
         tapVisible(app.buttons["setup.keyboard.done"], in: app)
         let holiday = app.switches["setup.slot.count.holidayDifferent"].firstMatch
         for _ in 0..<12 where !holiday.isHittable { app.swipeUp() }
         pause(app)
-        holiday.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
+        tapStaffingSwitchOn(holiday)
         clearAndType(app.textFields["setup.slot.count.holiday"], "1", in: app)
         if app.buttons["setup.keyboard.done"].exists { tapVisible(app.buttons["setup.keyboard.done"], in: app) }
         tapSettled(app.buttons["setup.slot.save"], in: app)
@@ -1923,6 +2685,7 @@ extension SetupUITests {
         }
         tapVisible(app.textFields["setup.slot.count.weekday"], in: app)
         if app.buttons["setup.keyboard.done"].exists { tapVisible(app.buttons["setup.keyboard.done"], in: app) }
+        positionSlotFormTextsClearOfNavigation(app)
         attachScreen(app, "staffing-count-form")
         try auditScreen(app)
         tapVisible(app.buttons["setup.slot.cancel"], in: app)
@@ -1968,10 +2731,118 @@ extension SetupUITests {
         tapVisible(dark.textFields["setup.slot.count.weekday"], in: dark)
         if dark.buttons["setup.keyboard.done"].exists { tapVisible(dark.buttons["setup.keyboard.done"], in: dark) }
         XCTAssertEqual(dark.textFields["setup.slot.count.weekday"].value as? String, "2")
+        positionSlotFormTextsClearOfNavigation(dark)
         attachScreen(dark, "staffing-count-dark-AX5")
         try auditScreen(dark)
         tapVisible(dark.buttons["setup.slot.cancel"], in: dark)
         XCUIDevice.shared.appearance = .light
+    }
+
+    /// Keep the audit fixture to the one Slot this journey measures.
+    /// Preserve the sample's C1/C2/C3 holders and every Opening assertion.
+    /// R10's full-sample audit times out with Code -56 before callbacks;
+    /// no audit type, finding, threshold or eligibility rule is changed.
+    @MainActor private func isolateStaffingSlot(in app: XCUIApplication) {
+        XCTAssertTrue(app.buttons["setup.slot.cons.edit"].waitForExistence(timeout: 10),
+                      "the sample Slot list is ready before focusing the fixture")
+        let deletes = app.buttons.matching(NSPredicate(
+            format: "identifier BEGINSWITH 'setup.slot.' AND identifier ENDSWITH '.delete'"))
+        let otherIds = Set(deletes.allElementsBoundByIndex.map(\.identifier)
+            .filter { $0 != "setup.slot.cons.delete" }).sorted()
+        for id in otherIds {
+            let remove = app.buttons[id]
+            tapVisible(remove, in: app)
+            tapVisible(app.alerts.buttons["setup.slot.remove.confirm"].firstMatch, in: app)
+            XCTAssertTrue(remove.waitForNonExistence(timeout: 10), "the irrelevant invented Slot is removed: \(id)")
+        }
+        XCTAssertEqual(deletes.count, 1, "the focused staffing fixture has one Slot")
+        XCTAssertTrue(app.buttons["setup.slot.cons.edit"].exists, "the tested Consultant Slot is retained")
+        print("STAFFING-FIXTURE removed \(otherIds.count) unrelated invented Slots; Consultant and C1/C2/C3 retained")
+    }
+
+    @MainActor private func tapStaffingSwitchOn(_ row: XCUIElement) {
+        XCTAssertEqual(row.value as? String, "0", "the staffing override starts off")
+        if #available(iOS 27, *) {
+            let native = row.switches.firstMatch
+            XCTAssertTrue(native.waitForExistence(timeout: 5), "the native staffing switch exists")
+            XCTAssertTrue(native.isHittable, "the native staffing switch is hittable")
+            // Retain the single native-track touch that passed Staffing in
+            // r10 invocation 8. Override recovery is a separate local path.
+            waitForStableFrame(native)
+            XCTAssertTrue(native.isEnabled, "the native staffing switch is enabled")
+            native.coordinate(withNormalizedOffset: CGVector(dx: 0.75, dy: 0.5)).press(forDuration: 0.2)
+        } else {
+            // Preserve the SE's existing row-coordinate tap.
+            row.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
+        }
+        XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(
+            predicate: NSPredicate(format: "value == '1'"), object: row)], timeout: 10), .completed,
+            "\(row.identifier) turns on after one switch touch")
+    }
+}
+
+extension SetupUITests {
+    /// 220b round 5 diagnostic (bisectable; no product change rides
+    /// with it): is the staffing audit's unlocatable "Potentially
+    /// inaccessible text" caused by text crossing the navigation
+    /// band, or by the Call-type card itself? Open the sample
+    /// department's Consultant Slot form fresh, at the scroll top,
+    /// light at the default size, edit nothing, prove from the
+    /// logged frames that the Call-type card is wholly in content
+    /// and no visible form text straddles the navigation band or
+    /// its 24 pt blur ramp, then audit once. If the phantom still
+    /// fires, band crossing is not the cause: the prime suspect is
+    /// then SetupPicker's accessibility-hidden visible label with
+    /// the label carried by its Menu, laid out side by side for
+    /// Presence and Call tier - the only side-by-side SetupPickers
+    /// in the app at this commit (their frames are logged). The
+    /// r4t Pro Max leg converged its placement and still failed
+    /// this way with only a faint "Name" wholly under the bar.
+    @MainActor func testSlotFormCallTypeCardAudit() throws {
+        XCUIDevice.shared.orientation = .portrait
+        XCUIDevice.shared.appearance = .light
+        let app = XCUIApplication()
+        app.launchArguments += ["-EvenrotaResetStore", "YES"]
+        app.launch()
+        openSetup(app)
+        tapVisible(app.buttons["newDepartment.sample"], in: app)
+        XCTAssertTrue(app.staticTexts["setup.departmentName"].waitForExistence(timeout: 15))
+        goToStep(app, "slots")
+        tapVisible(app.buttons["setup.slot.cons.edit"], in: app)
+        XCTAssertTrue(app.otherElements["setup.slot.form"].waitForExistence(timeout: 10), "the Slot form sheet")
+        pause(app)
+
+        // Fresh sheet, scroll top, no editing: measure only.
+        let window = app.windows.firstMatch.frame
+        let navBottom = navigationBottom(in: app)
+        let bandTop = navBottom + 24 + 8
+        let scrollView = app.scrollViews.containing(.any, identifier: "setup.slot.form").allElementsBoundByIndex.last
+        let frames = (scrollView ?? app).staticTexts.allElementsBoundByIndex.map(\.frame).filter {
+            [$0.minX, $0.minY, $0.maxX, $0.maxY, $0.width, $0.height].allSatisfy(\.isFinite)
+                && $0.width > 0 && $0.height > 0 && window.intersects($0)
+        }
+        let heading = (scrollView ?? app).staticTexts
+            .matching(NSPredicate(format: "label == %@", "Call type")).firstMatch
+        let presence = app.buttons["setup.slot.presence"].firstMatch
+        let tier = app.buttons["setup.slot.tier"].firstMatch
+        XCTAssertTrue(heading.exists, "the Call type heading")
+        XCTAssertTrue(presence.exists && tier.exists, "the Presence and Call tier pickers")
+        print("CALLTYPE-DIAG window \(window); navBottom \(navBottom); bandTop \(bandTop); "
+            + "heading \(heading.frame) label '\(heading.label)'; "
+            + "presence \(presence.frame) label '\(presence.label)'; tier \(tier.frame) label '\(tier.label)'; "
+            + "sideBySide \(presence.frame.minY == tier.frame.minY); frames \(frames)")
+        for (name, frame) in [("Call type heading", heading.frame), ("Presence picker", presence.frame),
+                              ("Call tier picker", tier.frame)] {
+            XCTAssertTrue(frame.minY >= bandTop && frame.maxY <= window.maxY && window.contains(frame),
+                          "\(name) is wholly in content at the scroll top: \(frame)")
+        }
+        let straddling = frames.filter { !($0.maxY <= navBottom || $0.minY >= navBottom + 24) }
+        XCTAssertTrue(straddling.isEmpty,
+                      "diagnostic precondition: no visible Slot-form text straddles the navigation band "
+                          + "or its blur ramp; straddling \(straddling); frames \(frames)")
+        attachScreen(app, "slot-form-calltype-diag")
+        try auditScreen(app)
+        tapVisible(app.buttons["setup.slot.cancel"], in: app)
     }
 }
 
@@ -2090,25 +2961,48 @@ extension SetupUITests {
         XCTFail("cycle control frame never stopped moving: \(element.identifier)")
     }
 
-    @MainActor private func cycleReveal(_ element: XCUIElement, in app: XCUIApplication) {
+    @MainActor private func cycleReveal(_ element: XCUIElement, in app: XCUIApplication, measuredPan: Bool = false) {
         XCTAssertTrue(element.waitForExistence(timeout: 10))
-        for _ in 0..<30 {
+        // 221b's burden card lengthened the AX5 RTL form past thirty
+        // half-screen drags: the pre-audit name reveal landed one drag
+        // short of clear of the sheet's chrome line.
+        for _ in 0..<40 {
             cycleStable(element)
             let window = app.windows.firstMatch.frame
             let top = app.navigationBars.allElementsBoundByIndex.map { $0.frame.maxY }.max() ?? window.minY
             let visible = CGRect(x: window.minX + 8, y: top + 12, width: window.width - 16, height: window.maxY - top - 44)
             if element.isHittable && visible.contains(element.frame) { return }
-            let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0.58)).withOffset(CGVector(dx: 12, dy: 0))
             let direction: CGFloat = element.frame.minY < visible.minY ? 1 : -1
             let before = element.frame
-            // Reaching the phase rows from the top of the AX5 form takes more
-            // third-of-visible drags than the loop has iterations, so drag by
-            // nearly half the visible area. The end point is clamped to stay
-            // below the nav bar and inside the window, and the loop re-checks
-            // the frame after every drag, so nothing is tapped in the reserves.
-            let startY = window.minY + window.height * 0.58
-            let travel = max(120, min(visible.height * 0.6, startY - top - 24, window.maxY - 8 - startY))
-            start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: direction * travel)))
+            if measuredPan {
+                // Start at the opposite clear edge, so a distant control can
+                // traverse almost the whole viewport. For a nearby control,
+                // move only its measured correction instead of overshooting
+                // into the navigation band with a fixed half-screen drag.
+                let correction = direction > 0
+                    ? visible.minY - before.minY : before.maxY - visible.maxY
+                let travel = min(max(correction + 10, 44), visible.height - 32)
+                let startY = direction > 0 ? visible.minY + 16 : visible.maxY - 16
+                let origin = app.coordinate(withNormalizedOffset: .zero)
+                // Match the shared helper's outer gutter. At x=12 an AX5
+                // Remove button's expanded hit region can consume the press.
+                let start = origin.withOffset(CGVector(dx: window.minX + 8, dy: startY))
+                print("CYCLE-REVEAL \(element.identifier): \(before), band \(visible), travel \(direction * travel)")
+                start.press(forDuration: 0.1,
+                            thenDragTo: start.withOffset(CGVector(dx: 0, dy: direction * travel)),
+                            withVelocity: .slow, thenHoldForDuration: 0.1)
+            } else {
+                // Preserve the existing cycle journey's mid-viewport pan.
+                // The measured edge pan is only needed by the long Cancel
+                // reveal; beside an AX5 Remove action it can hit the action.
+                let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0.58))
+                    .withOffset(CGVector(dx: 12, dy: 0))
+                let startY = window.minY + window.height * 0.58
+                let travel = max(120, min(visible.height * 0.6, startY - top - 24, window.maxY - 8 - startY))
+                start.press(forDuration: 0.05,
+                            thenDragTo: start.withOffset(CGVector(dx: 0, dy: direction * travel)))
+            }
+            XCTAssertTrue(element.exists, "a reveal pan keeps its target present: \(element.identifier)")
             cycleStable(element)
             // At the end of the scroll the form's last row cannot rise further. A sheet has no tab bar,
             // and a home-button phone has no home indicator, so the bottom reserve holds no chrome there.
@@ -2125,9 +3019,144 @@ extension SetupUITests {
         cycleReveal(control, in: app)
         let before = row.value as? String
         XCTAssertTrue(before == "0" || before == "1")
-        control.tap()
+        // iOS 27 can swallow a tap at the middle of the track, just as
+        // for the override and Academic Day switches. Use the same real
+        // thumb target; keep the value-change assertion after one tap.
+        tapSwitchThumb(control, row: row)
         let expected = before == "1" ? "0" : "1"
         let changed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", expected), object: row)
         XCTAssertEqual(XCTWaiter.wait(for: [changed], timeout: 10), .completed)
+    }
+
+    @MainActor private func positionBurdenForAudit(_ app: XCUIApplication, row: XCUIElement, weight: XCUIElement) {
+        for _ in 0..<4 {
+            let window = app.windows.firstMatch.frame
+            let nav = app.navigationBars.firstMatch.frame
+            let tabBar = app.tabBars.firstMatch
+            let bottom = tabBar.exists ? tabBar.frame.minY - 40 : window.maxY - 65
+            let band = CGRect(x: window.minX, y: nav.maxY + 24, width: window.width,
+                              height: bottom - nav.maxY - 24)
+            let scroll = app.scrollViews.firstMatch
+            let frames = (scroll.staticTexts.allElementsBoundByIndex + scroll.buttons.allElementsBoundByIndex)
+                .map(\.frame).filter {
+                    !$0.isNull && !$0.isInfinite && !$0.isEmpty
+                        && [$0.minX, $0.minY, $0.maxX, $0.maxY].allSatisfy(\.isFinite)
+                }
+            let anchor = row.frame.union(weight.frame)
+            guard let offset = BurdenAuditPlacement.target(frames: frames, anchor: anchor, band: band,
+                                                           statusBottom: nav.minY) else {
+                XCTFail("No burden audit placement clears the status captions with name and price whole: \(anchor); frames \(frames)")
+                return
+            }
+            if offset == 0 { return }
+            let startY = offset > 0 ? band.maxY - 16 : band.minY + 16
+            let distance = min(abs(offset) + 10, band.height - 32)
+            let origin = app.coordinate(withNormalizedOffset: .zero)
+            print("BURDEN-AUDIT-PLACEMENT anchor \(anchor); statusBottom \(nav.minY); offset \(offset); frames \(frames)")
+            origin.withOffset(CGVector(dx: window.minX + 8, dy: startY)).press(
+                forDuration: 0.1,
+                thenDragTo: origin.withOffset(CGVector(dx: window.minX + 8, dy: startY + (offset > 0 ? -distance : distance))),
+                withVelocity: .slow, thenHoldForDuration: 0.1)
+            waitForStableFrame(weight)
+        }
+        XCTFail("Burden audit placement did not clear the status strip with name and price whole")
+    }
+
+    /// Plan 221b's burden-class list (the fairness row of the Rules step):
+    /// add a class under an invented Arabic name, price it through the
+    /// shared operation, relaunch and read both back. The row keeps one
+    /// hittable, unclipped element at both text sizes (the class rows stack
+    /// at accessibility sizes, DECISIONS §82), and the Rules screen's
+    /// accessibility audit runs with the class present, probe included.
+    @MainActor func testFairnessBurdenClassSavesAndReopens() throws {
+        let className = "فئة عبء تجريبية ٤"
+        let rowName = "setup.rule.fairness.burden.\(className)"
+        let weightId = "setup.rule.fairness.burden.\(className).weight"
+        for dark in [false, true] {
+            let app = XCUIApplication()
+            app.launchArguments = ["-EvenrotaResetStore", "YES"]
+            if dark {
+                app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL", "-EvenrotaAppearance", "dark", "-EvenrotaForceRTL", "YES"]
+            }
+            XCUIDevice.shared.appearance = dark ? .dark : .light
+            app.launch(); openSetup(app)
+            // Keep this focused on the burden controls. The populated sample
+            // reproducibly times out iOS 27's audit before any finding; the
+            // session-hours journey uses the same small-fixture mitigation.
+            // This still creates, edits and persists through the real UI.
+            focusAndType(app.textFields["newDepartment.name"], "Burden Audit", in: app)
+            if app.keyboards.buttons["Return"].exists {
+                app.keyboards.buttons["Return"].tap()
+            } else {
+                tapVisible(app.buttons["setup.keyboard.done"], in: app)
+            }
+            XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 5))
+            tapVisible(app.buttons["newDepartment.create"], in: app)
+            XCTAssertTrue(app.staticTexts["setup.departmentName"].waitForExistence(timeout: 15))
+            goToStep(app, "rules"); settle(app)
+
+            // Add the class: the form refuses blanks and duplicates, so a
+            // landed name and a fresh row prove the add went through.
+            focusAndType(app.textFields["setup.rule.fairness.burden.name"], className, in: app)
+            XCTAssertEqual(app.textFields["setup.rule.fairness.burden.name"].value as? String, className, "the class name lands")
+            // At AX5/RTL the Add row sits partly under the open pad, and a
+            // correction drag that starts over the name field selects text
+            // instead of scrolling, so the tap landed on the pad itself. Put
+            // the pad down first, as the weight step below already does.
+            let done = app.buttons["setup.keyboard.done"].firstMatch
+            if app.keyboards.firstMatch.exists {
+                XCTAssertTrue(done.waitForExistence(timeout: 5), "the pad's Done button")
+                done.tap()
+                XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 5), "the pad puts down")
+            }
+            tapVisible(app.buttons["setup.rule.fairness.burden.add"], in: app)
+            let row = app.staticTexts[rowName]
+            XCTAssertTrue(row.waitForExistence(timeout: 10), "the burden-class row appears")
+
+            // Price it; the weight commits through setBurdenWeight, not a local draft.
+            clearAndType(app.textFields[weightId], "2.5", in: app)
+            XCTAssertEqual(app.textFields[weightId].value as? String, "2.5", "the weight lands")
+            revealAndDismiss(app, "setup.rule.fairness.burden.add")
+            settle(app)
+
+            // The row reads as a single element, hittable and wholly in-window
+            // (the Arabic name wraps and the row stacks, never clips).
+            XCTAssertEqual(app.staticTexts.matching(identifier: rowName).count, 1, "one element for the class row")
+            let weight = app.textFields[weightId]
+            // The name alone can clear while its field remains under the
+            // floating tab bar (r6's light capture). Audit the actual price
+            // as well, with both controls settled clear of the glass.
+            scrollClearForTap(weight, in: app, clearance: 40)
+            scrollClearForTap(row, in: app, clearance: 40)
+            positionBurdenForAudit(app, row: row, weight: weight)
+            waitForStableFrame(row)
+            waitForStableFrame(weight)
+            XCTAssertTrue(row.isHittable, "the class row is hittable")
+            XCTAssertTrue(app.windows.firstMatch.frame.contains(row.frame), "the whole class row is in-window")
+            XCTAssertTrue(weight.isHittable, "the priced field is hittable for its audit")
+            XCTAssertEqual(weight.value as? String, "2.5", "the audited field still carries its price")
+            XCTAssertGreaterThanOrEqual(weight.frame.minY, app.navigationBars.firstMatch.frame.maxY + 24,
+                                        "the burden price is clear of navigation glass")
+            let tabBar = app.tabBars.firstMatch
+            let bottom = tabBar.exists ? tabBar.frame.minY - 40 : app.windows.firstMatch.frame.maxY - 65
+            XCTAssertLessThanOrEqual(weight.frame.maxY, bottom,
+                                     "the burden price is clear of bottom chrome")
+            attachScreen(app, "221b-burden-\(dark ? "dark-AX5-rtl" : "light")")
+            try auditScreen(app)
+
+            // Relaunch without the reset flag: the class and its price persist.
+            app.terminate(); app.launchArguments.removeFirst(2); app.launch(); openSetup(app)
+            XCTAssertTrue(app.staticTexts["setup.departmentName"].waitForExistence(timeout: 15))
+            goToStep(app, "rules"); settle(app)
+            XCTAssertTrue(app.staticTexts[rowName].waitForExistence(timeout: 10), "the burden class persisted")
+            scrollClearForTap(app.textFields[weightId], in: app)
+            XCTAssertEqual(app.textFields[weightId].value as? String, "2.5", "the weight persisted")
+
+            // Remove the class; the row and its field go with it.
+            tapVisible(app.buttons["setup.rule.fairness.burden.\(className).remove"], in: app)
+            XCTAssertTrue(row.waitForNonExistence(timeout: 5), "the removed class is gone")
+            app.terminate()
+            XCUIDevice.shared.appearance = .light
+        }
     }
 }

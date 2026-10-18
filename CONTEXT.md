@@ -5,7 +5,7 @@ Monthly on-call scheduling for hospital departments: who from each grade is on c
 ## Organisation
 
 **Department**:
-A clinical department that owns its rotas, people and rules, e.g. General Surgery at DMC.
+A clinical department that owns its rotas, people and rules, e.g. General Surgery at Example General Hospital (invented).
 _Avoid_: Specialty, service
 
 **Unit**:
