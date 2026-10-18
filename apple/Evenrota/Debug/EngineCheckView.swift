@@ -39,13 +39,17 @@ struct EngineCheckView: View {
                 } label: {
                     Text(.engineCheckStatus)
                 }
-                if let warmupMs { LabeledContent { duration(warmupMs).foregroundStyle(Color("Muted")) } label: { Text(.engineCheckWarmup) } }
-                if let generateMs { LabeledContent { duration(generateMs).foregroundStyle(Color("Muted")) } label: { Text(.engineCheckGenerate) } }
-                if let calls { LabeledContent { Text(calls, format: .number).foregroundStyle(Color("Muted")) } label: { Text(.engineCheckCalls) } }
+                if let warmupMs { LabeledContent { duration(warmupMs).foregroundStyle(Color("Muted")).accessibilityIdentifier("engineCheck.warmup") } label: { Text(.engineCheckWarmup) } }
+                if let generateMs { LabeledContent { duration(generateMs).foregroundStyle(Color("Muted")).accessibilityIdentifier("engineCheck.generate") } label: { Text(.engineCheckGenerate) } }
+                if let calls { LabeledContent { Text(calls, format: .number).foregroundStyle(Color("Muted")).accessibilityIdentifier("engineCheck.calls") } label: { Text(.engineCheckCalls) } }
                 if let errorText { Text(verbatim: errorText).foregroundStyle(Color("Hard")) }
             }
             .listRowBackground(Color("Surface"))
         }
+        // Let the final result scroll above the floating tab bar's glass
+        // ramp, including at accessibility sizes. Native List's resting
+        // bottom margin alone leaves the last value in that wash.
+        .safeAreaPadding(.bottom, 40)
         .scrollContentBackground(.hidden)
         .background(Color("Canvas"))
         .navigationTitle(Text(.engineCheck))

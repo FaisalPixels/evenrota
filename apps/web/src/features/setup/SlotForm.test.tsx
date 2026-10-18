@@ -133,6 +133,28 @@ it('edits an anchored cycle, previews its lines and removes it without changing 
   expect(onSave.mock.calls[0]![0]).not.toHaveProperty('cycle');
 });
 
+it('saves a burden class, suggests the department\'s classes, and clears it back to absent (221b)', () => {
+  const tagged: Slot = { id: 'hot-1', name: 'Interventional', gradeIds: ['senior'], hours: { weekday: { start: '08:00', hours: 10 } }, burdenClass: 'IR' };
+  const onSave = vi.fn();
+  const first = render(<SlotForm initial={null} grades={GRADES} slots={[tagged]} maxContinuousHours={30} onSave={onSave} onCancel={() => {}} />);
+  // The department's existing class is offered as a suggestion.
+  expect(document.querySelector('#burden-class-suggestions option')!.getAttribute('value')).toBe('IR');
+  fillAndAddGrade();
+  fireEvent.change(screen.getByLabelText('Burden class'), { target: { value: ' hot ' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+  expect(onSave.mock.calls[0]![0].burdenClass).toBe('hot');
+
+  // Re-editing the saved Slot seeds the field; clearing it removes the key.
+  const saved = onSave.mock.calls[0]![0] as Slot;
+  first.unmount();
+  const reEdit = vi.fn();
+  render(<SlotForm initial={saved} grades={GRADES} slots={[]} maxContinuousHours={30} onSave={reEdit} onCancel={() => {}} />);
+  expect((screen.getByLabelText('Burden class') as HTMLInputElement).value).toBe('hot');
+  fireEvent.change(screen.getByLabelText('Burden class'), { target: { value: '' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+  expect(reEdit.mock.calls[0]![0]).not.toHaveProperty('burdenClass');
+});
+
 it('saves presence, tier and the backup link, and clears them back to defaults (plan 220b)', () => {
   const day: Slot = { id: 'day', name: 'Day', gradeIds: ['junior'], hours: { weekday: { start: '08:00', hours: 12 } } };
   const onSave = vi.fn();

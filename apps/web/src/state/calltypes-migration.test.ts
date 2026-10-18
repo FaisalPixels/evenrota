@@ -42,16 +42,16 @@ const HOME_BACKUP = { presence: 'home', tier: 'backup', primarySlotId: 'night-2'
 
 describe('schema 10: call types (plan 220b)', () => {
   it('web and Apple bump together, and the version is 10', () => {
-    expect(SCHEMA_VERSION).toBe(10);
+    expect(SCHEMA_VERSION).toBe(11);
     const swift = readFileSync('../../apple/Evenrota/Store/DocumentStore.swift', 'utf8');
-    expect(swift).toContain('static let schemaVersion = 10');
+    expect(swift).toContain('static let schemaVersion = 11');
   });
 
-  it('documents 1-9 load with the department JSON unchanged and no call-type keys inserted', () => {
-    for (const version of [1, 2, 3, 4, 5, 6, 7, 8, 9]) {
+  it('documents 1-10 load with the department JSON unchanged and no call-type keys inserted', () => {
+    for (const version of [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]) {
       const before = JSON.stringify(callTypesState(version));
       const state = migrate(JSON.parse(before)) as AppState;
-      expect(state.schemaVersion).toBe(10);
+      expect(state.schemaVersion).toBe(11);
       const slots = state.departments[0]!.department.slots;
       expect(slots.every((slot) => slot.presence === undefined && slot.tier === undefined && slot.primarySlotId === undefined)).toBe(true);
     }
@@ -122,11 +122,11 @@ describe('schema 10: call types (plan 220b)', () => {
     }
   });
 
-  it('rejects future schema 11 in either envelope or state', () => {
-    for (const [outer, inner] of [[11, 10], [10, 11], [11, 11]]) {
+  it('rejects future schema 12 in either envelope or state', () => {
+    for (const [outer, inner] of [[12, 11], [11, 12], [12, 12]]) {
       expect(() => parseBackup(JSON.stringify({ app: 'rota', schemaVersion: outer, state: callTypesState(inner, { ...HOME_BACKUP }) }))).toThrow(/version/);
     }
-    expect(() => migrate(callTypesState(11))).toThrow(/version/);
+    expect(() => migrate(callTypesState(12))).toThrow(/version/);
   });
 });
 

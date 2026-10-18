@@ -278,4 +278,71 @@ final class SetupCoreTests: XCTestCase {
         dept = try XCTUnwrap(DepartmentSnapshot.active(in: state))
         XCTAssertNil(dept.rulePack, "reset clears the provenance")
     }
+    /// Plan 221b: the fairness-measure controls write through the shared
+    /// operations, so the stored bytes match the web's exactly — keys absent
+    /// at defaults, presence kept at an explicit zero, one burden-class key
+    /// order, and malformed thresholds refused with no write.
+    @MainActor func testFairnessMeasureControlsWriteThroughTheSharedOperations() async throws {
+        let core = core()
+        var state = try await core.createDepartment(DocumentSession.emptyState, name: "Fairness measures", presetId: "generic")
+        var dept = try XCTUnwrap(DepartmentSnapshot.active(in: state))
+        XCTAssertNil(dept.rules["fairness"]?.night, "a default department stores no measure keys")
+        XCTAssertNil(dept.lateFinishAfter)
+
+        // The late-finish threshold: written, malformed refused, cleared to absent.
+        state = try await core.setLateFinishAfter(state, dept.id, value: "18:30")
+        XCTAssertEqual(DepartmentSnapshot.active(in: state)?.lateFinishAfter, "18:30")
+        state = try await core.setLateFinishAfter(state, dept.id, value: "25:99")
+        XCTAssertEqual(DepartmentSnapshot.active(in: state)?.lateFinishAfter, "18:30", "a malformed threshold writes nothing")
+        state = try await core.setLateFinishAfter(state, dept.id, value: nil)
+        XCTAssertNil(DepartmentSnapshot.active(in: state)?.lateFinishAfter)
+
+        // The measure weights and the weekend unit, through the shared patchRule.
+        state = try await core.patchRule(state, dept.id, id: "fairness", change: .object([("night", SetupNumber.json(10)), ("weekendUnit", .string("days"))]))
+        var fairness = DepartmentSnapshot.active(in: state)?.rules["fairness"]
+        XCTAssertEqual(fairness?.night, 10)
+        XCTAssertEqual(fairness?.weekendUnit, "days")
+        state = try await core.patchRule(state, dept.id, id: "fairness", change: .object([("night", SetupNumber.json(0))]))
+        fairness = DepartmentSnapshot.active(in: state)?.rules["fairness"]
+        XCTAssertEqual(fairness?.night, 0, "an explicit zero is presence, not absence")
+        state = try await core.patchRule(state, dept.id, id: "fairness", change: .object([("night", .null), ("weekendUnit", .null)]))
+        fairness = DepartmentSnapshot.active(in: state)?.rules["fairness"]
+        XCTAssertNil(fairness?.night)
+        XCTAssertNil(fairness?.weekendUnit, "episodes is the absent default")
+
+        // The burden-class weights: stored order first, new classes appended,
+        // the key removed when the last class goes, and a blank name refused.
+        state = try await core.setBurdenWeight(state, dept.id, name: " hot ", value: 5)
+        state = try await core.setBurdenWeight(state, dept.id, name: "take", value: 2)
+        XCTAssertTrue(String(decoding: state, as: UTF8.self).contains("\"burdenWeights\":{\"hot\":5,\"take\":2}"), "the shared operation alone fixes the key order")
+        state = try await core.setBurdenWeight(state, dept.id, name: "  ", value: 1)
+        XCTAssertEqual(DepartmentSnapshot.active(in: state)?.rules["fairness"]?.burdenWeights, ["hot": 5, "take": 2], "a blank name writes nothing")
+        state = try await core.setBurdenWeight(state, dept.id, name: "take", value: nil)
+        state = try await core.setBurdenWeight(state, dept.id, name: "hot", value: nil)
+        XCTAssertFalse(String(decoding: state, as: UTF8.self).contains("burdenWeights"), "an emptied map removes the key")
+
+        // The Slot form's burden class rides the shared slotFromForm: trimmed
+        // on save, seeded on re-edit, and cleared back to absent. The generic
+        // preset ships grades but no Slots, so the Slot is made here through
+        // the shared saveSlot and its grades come from the department.
+        dept = try XCTUnwrap(DepartmentSnapshot.active(in: state))
+        XCTAssertTrue(dept.slots.isEmpty, "the generic preset starts with no Slots")
+        var form = SlotFormFields()
+        form.name = "Measure duty"; form.gradeIds = dept.grades.map(\.id)
+        form.weekdayHours = .init(start: "08:00", hours: "12")
+        form.runsOn = [0, 1, 2, 3, 4, 5, 6]; form.restDaysBefore = "0"; form.restDaysAfter = "2"
+        form.burdenClass = " hot "
+        switch try await core.saveSlot(state, dept.id, slotId: nil, form: form) {
+        case .success(let next): state = next
+        case .failure(let error): XCTFail("\(error)"); return
+        }
+        XCTAssertEqual(DepartmentSnapshot.active(in: state)?.slots.last?.burdenClass, "hot")
+        form.burdenClass = ""
+        switch try await core.saveSlot(state, dept.id, slotId: DepartmentSnapshot.active(in: state)?.slots.last?.id, form: form) {
+        case .success(let next): state = next
+        case .failure(let error): XCTFail("\(error)"); return
+        }
+        XCTAssertNil(DepartmentSnapshot.active(in: state)?.slots.last?.burdenClass)
+    }
+
 }

@@ -208,3 +208,44 @@ describe('rotaMetrics', () => {
     expect(rotaMetrics(d, result(), split).shortestGapDays).toBe(1);
   });
 });
+
+describe('rotaMetrics 221 measure ranges', () => {
+  it('gives night, late-finish, home and backup ranges per Grade over eligible extended rows only', () => {
+    const v = result({
+      fairness: [
+        row({ doctorId: 'c1', gradeId: 'consultant', night: 3, lateFinish: 5, home: 0, backup: 2 }),
+        // Chris is on leave all month: his counts never enter any range.
+        row({ doctorId: 'c2', gradeId: 'consultant', night: 9, lateFinish: 9, home: 9, backup: 9, availableDays: 0 }),
+        row({ doctorId: 'j1', night: 6, lateFinish: 0, home: 2, backup: 0 }),
+      ],
+    });
+    const m = rotaMetrics(dept(), v, []);
+    expect(m.nightsRange).toEqual({ consultant: [3, 3], junior: [6, 6] });
+    expect(m.lateFinishRange).toEqual({ consultant: [5, 5], junior: [0, 0] });
+    expect(m.homeRange).toEqual({ consultant: [0, 0], junior: [2, 2] });
+    expect(m.backupRange).toEqual({ consultant: [2, 2], junior: [0, 0] });
+  });
+
+  it('legacy rows without the extended fields get no measure ranges at all: a dash, never an invented 0–0', () => {
+    const m = rotaMetrics(dept(), result({ fairness: [row({ doctorId: 'j1', total: 5, weekend: 1 })] }), []);
+    expect(m.nightsRange).toEqual({});
+    expect(m.lateFinishRange).toEqual({});
+    expect(m.homeRange).toEqual({});
+    expect(m.backupRange).toEqual({});
+    expect(m.burdenRanges).toEqual({});
+  });
+
+  it('gives one min–max range per burden class across eligible rows carrying byBurden', () => {
+    const tagged = dept({ slots: [...SLOTS, { id: 'ir', name: 'IR', gradeIds: ['junior'], hours: { weekday: { start: '08:00', hours: 10 } }, burdenClass: 'IR' }] });
+    const v = result({
+      fairness: [
+        row({ doctorId: 'c1', gradeId: 'consultant', byBurden: { hot: 1 } }),
+        row({ doctorId: 'j1', byBurden: { hot: 4, take: 2 } }),
+        row({ doctorId: 'j2', byBurden: {} }), // worked no tagged Slot: 0 everywhere
+        row({ doctorId: 'j3', byBurden: { hot: 9 }, availableDays: 0 }), // ineligible
+      ],
+    });
+    const m = rotaMetrics(tagged, v, []);
+    expect(m.burdenRanges).toEqual({ IR: [0, 0], hot: [0, 4], take: [0, 2] });
+  });
+});

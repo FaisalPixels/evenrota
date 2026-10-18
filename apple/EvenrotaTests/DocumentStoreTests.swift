@@ -109,20 +109,20 @@ final class DocumentStoreTests: XCTestCase {
     @MainActor func testANewerSchemaIsRefusedAndNeverOverwritten() async throws {
         let folder = try StoreFolder.make()
         let store = DocumentStore(directory: folder)
-        let backup = try Fixture.data("backup-v11.json")
+        let backup = try Fixture.data("backup-v12.json")
         let future = try XCTUnwrap(try JSONText.settingMember("saveVersion", to: Data("6".utf8), in: XCTUnwrap(JSONText.member("state", of: backup))))
         try future.write(to: store.fileURL)
         do {
             _ = try await store.load(using: await SharedEngine.get())
-            XCTFail("a schema 11 document loaded")
+            XCTFail("a schema 12 document loaded")
         } catch let error as StoreError {
-            XCTAssertEqual(error, .versionTooNew(stored: 11))
+            XCTAssertEqual(error, .versionTooNew(stored: 12))
         }
         XCTAssertEqual(try Data(contentsOf: store.fileURL), future)
         // A window that failed to load never autosaves over it.
         let session = DocumentSession(store: store, engine: { await SharedEngine.get() })
         await session.load()
-        XCTAssertEqual(session.status, .failed(.versionTooNew(stored: 11)))
+        XCTAssertEqual(session.status, .failed(.versionTooNew(stored: 12)))
         session.markBackup(at: "2026-10-02T10:00:00.000Z")
         await session.flush()
         try await Task.sleep(for: DocumentSession.autosaveDelay * 2)

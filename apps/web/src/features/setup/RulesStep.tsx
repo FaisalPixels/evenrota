@@ -2,10 +2,10 @@ import { Fragment, useId, useState } from 'react';
 import type { Grade, Id, RuleSettings, Strength } from '@rota/engine';
 import { RULES, ruleSetting } from '@rota/engine';
 import { t } from '../../i18n';
-import { Badge, Button, Card, Dialog, Table } from '../../ui';
+import { Badge, Button, Card, Dialog, Field, Select, Table } from '../../ui';
 import { useDepartmentEditor } from './useDepartment';
 import { Checkbox } from './WeekdayPicker';
-import { gradeSelection, patchRule, presetFor, resetRulesToPreset, setClinicPostCallPart, setRuleGradeLimit, setTrainingLevelLimit } from './ops';
+import { gradeSelection, patchRule, presetFor, resetRulesToPreset, setBurdenWeight, setClinicPostCallPart, setLateFinishAfter, setRuleGradeLimit, setTrainingLevelLimit } from './ops';
 import { webOpDeps } from './opDeps';
 import { RulePacksPanel } from './RulePacksPanel';
 
@@ -398,15 +398,49 @@ export function RulesStep() {
         );
       case 'fairness':
         return (
-          <div className="flex flex-wrap items-end gap-3">
-            <Checkbox
-              label={t('setup.rules.fairness.carryOver')}
-              checked={rules.fairness.carryOver}
-              onChange={(on) => patch('fairness', { carryOver: on })}
+          <div className="flex flex-col gap-3">
+            <div className="flex flex-wrap items-end gap-3">
+              <Checkbox
+                label={t('setup.rules.fairness.carryOver')}
+                checked={rules.fairness.carryOver}
+                onChange={(on) => patch('fairness', { carryOver: on })}
+              />
+              <NumberInput label={t('setup.rules.fairness.total')} value={rules.fairness.total} min={0} onChange={(n) => patch('fairness', { total: n ?? 0 })} />
+              <NumberInput label={t('setup.rules.fairness.weekend')} value={rules.fairness.weekend} min={0} onChange={(n) => patch('fairness', { weekend: n ?? 0 })} />
+              <NumberInput label={t('setup.rules.fairness.holiday')} value={rules.fairness.holiday} min={0} onChange={(n) => patch('fairness', { holiday: n ?? 0 })} />
+              <NumberInput label={t('setup.rules.fairness.night')} value={rules.fairness.night} min={0} optional onChange={(n) => patch('fairness', { night: n })} />
+              <NumberInput label={t('setup.rules.fairness.lateFinish')} value={rules.fairness.lateFinish} min={0} optional onChange={(n) => patch('fairness', { lateFinish: n })} />
+              <NumberInput label={t('setup.rules.fairness.home')} value={rules.fairness.home} min={0} optional onChange={(n) => patch('fairness', { home: n })} />
+              <NumberInput label={t('setup.rules.fairness.backup')} value={rules.fairness.backup} min={0} optional onChange={(n) => patch('fairness', { backup: n })} />
+            </div>
+            <div className="flex flex-wrap items-end gap-3">
+              <Field
+                label={t('setup.rules.fairness.lateFinishAfter')}
+                type="time"
+                value={dept!.lateFinishAfter ?? ''}
+                onChange={(e) => updateRecord((r) => setLateFinishAfter(r, { value: e.target.value }, webOpDeps))}
+                hint={t('setup.rules.fairness.lateFinishAfter.hint')}
+              />
+              <Select
+                label={t('setup.rules.fairness.weekendUnit')}
+                value={rules.fairness.weekendUnit ?? 'episodes'}
+                onChange={(e) => {
+                  const unit = e.target.value as 'episodes' | 'days' | 'hours';
+                  patch('fairness', { weekendUnit: unit === 'episodes' ? undefined : unit });
+                }}
+                options={[
+                  { value: 'episodes', label: t('setup.rules.fairness.weekendUnit.episodes') },
+                  { value: 'days', label: t('setup.rules.fairness.weekendUnit.days') },
+                  { value: 'hours', label: t('setup.rules.fairness.weekendUnit.hours') },
+                ]}
+              />
+            </div>
+            <p className="text-xs text-muted">{t('setup.rules.fairness.weekendUnit.hint')}</p>
+            <BurdenWeightList
+              weights={rules.fairness.burdenWeights}
+              classes={[...new Set(dept!.slots.map((s) => s.burdenClass?.trim()).filter((c): c is string => !!c))]}
+              onSet={(name, value) => updateRecord((r) => setBurdenWeight(r, { name, value }, webOpDeps))}
             />
-            <NumberInput label={t('setup.rules.fairness.total')} value={rules.fairness.total} min={0} onChange={(n) => patch('fairness', { total: n ?? 0 })} />
-            <NumberInput label={t('setup.rules.fairness.weekend')} value={rules.fairness.weekend} min={0} onChange={(n) => patch('fairness', { weekend: n ?? 0 })} />
-            <NumberInput label={t('setup.rules.fairness.holiday')} value={rules.fairness.holiday} min={0} onChange={(n) => patch('fairness', { holiday: n ?? 0 })} />
           </div>
         );
       case 'maxContinuousHours':
@@ -542,5 +576,81 @@ export function RulesStep() {
     </Card>
     <RulePacksPanel />
     </>
+  );
+}
+
+/**
+ * The fairness group's burden-class weight list (plan 221, Q3): one row per
+ * priced class, each with its own Soft-stage weight, plus an add row. Class
+ * names match the Slots' burden-class tags exactly; a refusal (blank or
+ * duplicate name) writes nothing.
+ */
+function BurdenWeightList({
+  weights,
+  classes,
+  onSet,
+}: {
+  weights: Record<string, number> | undefined;
+  /** The department's tagged burden classes, for the add row's suggestions. */
+  classes: string[];
+  /** One class's price, through the shared operation (undefined removes the class). */
+  onSet(name: string, value: number | undefined): void;
+}) {
+  const [name, setName] = useState('');
+  const [error, setError] = useState(false);
+  const entries = Object.entries(weights ?? {});
+
+  function add() {
+    const trimmed = name.trim();
+    if (!trimmed || trimmed in (weights ?? {})) {
+      setError(true);
+      return;
+    }
+    setError(false);
+    setName('');
+    onSet(trimmed, 0);
+  }
+
+  return (
+    <div className="flex flex-col gap-2" data-testid="setup-fairness-burden-weights">
+      <span className="text-sm font-medium text-text">{t('setup.rules.fairness.burden.heading')}</span>
+      <p className="text-xs text-muted">{t('setup.rules.fairness.burden.hint')}</p>
+      {entries.map(([className, weight]) => (
+        <div key={className} className="flex flex-wrap items-end gap-2">
+          <span className="w-40 py-2 text-sm" data-testid={`setup-fairness-burden-${className}`}>
+            {className}
+          </span>
+          <NumberInput
+            label={t('setup.rules.fairness.burden.weight')}
+            value={weight}
+            min={0}
+            onChange={(n) => onSet(className, n ?? 0)}
+          />
+          <Button variant="secondary" onClick={() => onSet(className, undefined)}>
+            {t('setup.rules.fairness.burden.remove')}
+          </Button>
+        </div>
+      ))}
+      <div className="flex flex-wrap items-end gap-2">
+        <Field
+          label={t('setup.rules.fairness.burden.class')}
+          value={name}
+          list="burden-class-weight-suggestions"
+          error={error ? t('setup.rules.fairness.burden.refused') : undefined}
+          onChange={(e) => {
+            setName(e.target.value);
+            setError(false);
+          }}
+        />
+        <datalist id="burden-class-weight-suggestions">
+          {classes.map((c) => (
+            <option key={c} value={c} />
+          ))}
+        </datalist>
+        <Button variant="secondary" onClick={add}>
+          {t('setup.rules.fairness.burden.add')}
+        </Button>
+      </div>
+    </div>
   );
 }

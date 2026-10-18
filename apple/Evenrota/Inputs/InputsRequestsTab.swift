@@ -37,14 +37,21 @@ struct InputsDeadlineEditor: View {
                     InputsBadge(text: Text(verbatim: InputsWords.countdown(countdown)),
                                 kind: countdown.variant == "hard" ? .hard : countdown.variant == "strict" ? .strict : .muted)
                 }
-                Button {
-                    set(nil)
-                } label: {
-                    Text(.inputsDeadlinesClear)
+                // Keep the action row's space when there is nothing to clear,
+                // without leaving a disabled control in the accessibility tree.
+                HStack {
+                    if value != nil {
+                        Button {
+                            set(nil)
+                        } label: {
+                            Text(.inputsDeadlinesClear)
+                        }
+                        .buttonStyle(SetupButtonStyle())
+                        .accessibilityIdentifier("inputs.deadline.\(field).clear")
+                    }
+                    Spacer(minLength: 0)
                 }
-                .buttonStyle(SetupButtonStyle())
-                .disabled(value == nil)
-                .accessibilityIdentifier("inputs.deadline.\(field).clear")
+                .frame(minHeight: 44, alignment: .leading)
             }
             SetupHint(field == "requestDeadline" ? Text(.inputsDeadlinesRequestDeadlineHint) : Text(.inputsDeadlinesDueDateHint))
         }

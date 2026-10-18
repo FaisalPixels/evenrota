@@ -255,6 +255,7 @@ nonisolated struct SlotFormFields: Equatable, Sendable {
     var holidayHours = HoursDraft()
     var runsOn: [Int] = []
     var balanceGroup = ""
+    var burdenClass = ""
     var weekendBlock = false
     var nightFloat = false
     var blockLength = ""
@@ -327,6 +328,7 @@ nonisolated struct SlotFormFields: Equatable, Sendable {
             ("holidayHours", holidayHours.json),
             ("runsOn", .ints(runsOn)),
             ("balanceGroup", .string(balanceGroup)),
+            ("burdenClass", .string(burdenClass)),
             ("weekendBlock", .bool(weekendBlock)),
             ("nightFloat", .bool(nightFloat)),
             ("blockLength", .string(blockLength)),
@@ -550,6 +552,16 @@ final class SetupCore {
 
     func setWeekendDays(_ state: Data, _ dept: String, weekendDays: [Int]) async throws -> Data {
         try await recordOp(.setWeekendDays, state, dept, .object([("weekendDays", .ints(weekendDays))]))
+    }
+
+    /// The department's late-finish clock threshold (plan 221); nil clears it.
+    func setLateFinishAfter(_ state: Data, _ dept: String, value: String?) async throws -> Data {
+        try await recordOp(.setLateFinishAfter, state, dept, .object([("value", value.map(JSONInput.string) ?? .null)]))
+    }
+
+    /// One burden-class weight (plan 221); nil removes the class.
+    func setBurdenWeight(_ state: Data, _ dept: String, name: String, value: Double?) async throws -> Data {
+        try await recordOp(.setBurdenWeight, state, dept, .object([("name", .string(name)), ("value", value.map(SetupNumber.json) ?? .null)]))
     }
 
     func sessionHoursInputProblem(_ raw: String) async throws -> String? {

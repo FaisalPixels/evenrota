@@ -146,8 +146,21 @@ function repairOpeningTotals(r: DepartmentRecord): DepartmentRecord {
     total: repairTotal(row.total),
     weekend: repairTotal(row.weekend),
     holiday: repairTotal(row.holiday),
+    // The 221 counts (plan 221b) ride along exactly when stored; absence
+    // stays absent so a legacy row's JSON never grows keys.
+    ...(row.night !== undefined ? { night: repairTotal(row.night) } : {}),
+    ...(row.lateFinish !== undefined ? { lateFinish: repairTotal(row.lateFinish) } : {}),
+    ...(row.home !== undefined ? { home: repairTotal(row.home) } : {}),
+    ...(row.backup !== undefined ? { backup: repairTotal(row.backup) } : {}),
+    ...(row.byBurden !== undefined
+      ? { byBurden: Object.fromEntries(Object.entries(row.byBurden ?? {}).map(([name, count]) => [name, repairTotal(count)])) }
+      : {}),
   }));
-  const kept = repaired.filter((row) => row.total !== 0 || row.weekend !== 0 || row.holiday !== 0);
+  const hasCount = (n: number | undefined): boolean => n !== undefined && n !== 0;
+  const kept = repaired.filter((row) =>
+    row.total !== 0 || row.weekend !== 0 || row.holiday !== 0
+    || hasCount(row.night) || hasCount(row.lateFinish) || hasCount(row.home) || hasCount(row.backup)
+    || Object.values(row.byBurden ?? {}).some(n => n !== 0));
   return kept.length === r.openingTotals.length && kept.every((row, i) => row === r.openingTotals[i]) ? r : { ...r, openingTotals: kept };
 }
 
@@ -301,6 +314,74 @@ function validateDirectoryFields(raw: Record<string, unknown>): void {
 function migrate9To10(raw: Record<string, unknown>): Record<string, unknown> {
   validateCallTypeFields(raw);
   return { ...raw, schemaVersion: 10 };
+}
+
+const FAIRNESS_WEIGHTS = ['night', 'lateFinish', 'home', 'backup'] as const;
+
+/** A 24-hour HH:MM clock time, the shape `Department.lateFinishAfter` stores. */
+function isClockTime(value: unknown): value is string {
+  return typeof value === 'string' && /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(value);
+}
+
+/**
+ * Schema 10→11 (plan 221b) validates the fairness-measure fields and never
+ * inserts or repairs anything: the four static weights and the per-class
+ * burden weights (finite, not negative), the weekend unit, the department's
+ * late-finish clock threshold, Slot burden-class tags, and the extended
+ * Opening Balance counts. Malformed values refuse the load with nothing
+ * written. An empty `burdenWeights` map is valid (F5: presence, not
+ * positivity), and an unknown burden-class weight key loads — the engine's
+ * own setup checks name it as a hint, never data loss.
+ */
+function migrate10To11(raw: Record<string, unknown>): Record<string, unknown> {
+  validateFairnessFields(raw);
+  return { ...raw, schemaVersion: 11 };
+}
+
+function validateFairnessFields(raw: Record<string, unknown>): void {
+  for (const record of raw.departments as unknown[]) {
+    if (!isRecord(record) || !isRecord(record.department)) throw new Error('Missing department.');
+    const dept = record.department;
+    if (dept.lateFinishAfter !== undefined && !isClockTime(dept.lateFinishAfter)) throw new Error('Invalid late-finish threshold.');
+    if (Array.isArray(dept.slots)) {
+      for (const slot of dept.slots) {
+        if (isRecord(slot) && slot.burdenClass !== undefined && typeof slot.burdenClass !== 'string') throw new Error('Invalid Slot burden class.');
+      }
+    }
+    if (isRecord(dept.rules) && isRecord(dept.rules.fairness)) {
+      const fairness = dept.rules.fairness;
+      for (const key of FAIRNESS_WEIGHTS) {
+        const weight = fairness[key];
+        if (weight === undefined) continue;
+        if (typeof weight !== 'number' || !Number.isFinite(weight) || weight < 0) throw new Error(`Invalid fairness weight: ${key}.`);
+      }
+      if (fairness.weekendUnit !== undefined && !['episodes', 'days', 'hours'].includes(fairness.weekendUnit as string)) {
+        throw new Error('Invalid weekend fairness unit.');
+      }
+      if (fairness.burdenWeights !== undefined) {
+        if (!isRecord(fairness.burdenWeights)) throw new Error('Invalid burden weights.');
+        for (const [name, weight] of Object.entries(fairness.burdenWeights)) {
+          if (typeof weight !== 'number' || !Number.isFinite(weight) || weight < 0) throw new Error(`Invalid burden weight: ${name}.`);
+        }
+      }
+    }
+    if (Array.isArray(record.openingTotals)) {
+      for (const totals of record.openingTotals) {
+        if (!isRecord(totals)) continue;
+        for (const key of FAIRNESS_WEIGHTS) {
+          const count = totals[key];
+          if (count === undefined) continue;
+          if (typeof count !== 'number' || !Number.isFinite(count) || count < 0) throw new Error(`Invalid Opening Balance count: ${key}.`);
+        }
+        if (totals.byBurden !== undefined) {
+          if (!isRecord(totals.byBurden)) throw new Error('Invalid Opening Balance burden counts.');
+          for (const [name, count] of Object.entries(totals.byBurden)) {
+            if (typeof count !== 'number' || !Number.isFinite(count) || count < 0) throw new Error(`Invalid Opening Balance burden count: ${name}.`);
+          }
+        }
+      }
+    }
+  }
 }
 
 const CALL_TYPE_RULES = ['minRest', 'noQuickReturn', 'maxConsecutiveNights', 'maxConsecutiveLongShifts', 'maxConsecutiveDays', 'rollingHours', 'weeklyHours'] as const;
@@ -469,6 +550,8 @@ export function migrate(raw: unknown): AppState {
   else validateDirectoryFields(versioned);
   if (versioned.schemaVersion === 9) versioned = migrate9To10(versioned);
   else validateCallTypeFields(versioned);
+  if (versioned.schemaVersion === 10) versioned = migrate10To11(versioned);
+  else validateFairnessFields(versioned);
   return {
     schemaVersion: SCHEMA_VERSION,
     departments: (versioned.departments as unknown[]).map(migrateDepartmentRecord),
