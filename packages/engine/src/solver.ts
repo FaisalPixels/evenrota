@@ -31,9 +31,16 @@ export interface HighsInit {
   wasmBinary?: ArrayBuffer;
 }
 
-export function createHighsSolver(init?: HighsInit): Solver {
+export function createHighsSolver(init?: HighsInit): Solver & { wasmMemoryBytes(): Promise<number | null> } {
   let loaded: ReturnType<typeof highsLoader> | undefined;
   return {
+    // Measurement-only read. The pinned loader's memoryBytes getter reads
+    // HEAPU8.buffer.byteLength, the view over wasmMemory.buffer. Reading the
+    // getter again after each solve follows memory.grow / replaced buffers.
+    // Never load a second runtime just to measure an unavailable/failed one.
+    async wasmMemoryBytes() {
+      return loaded ? (await loaded).memoryBytes : null;
+    },
     async solve(model, objective, extraRows, options) {
       loaded ??= highsLoader(init as Parameters<typeof highsLoader>[0]);
       const highs = await loaded;

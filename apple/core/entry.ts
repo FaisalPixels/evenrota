@@ -31,12 +31,14 @@ import { CORE_KINDS, type CoreReply, type CoreRequest, type EngineKind } from '.
 import { isInputsKind, runInputs } from './inputs';
 import { isImportKind, runImport } from './import';
 import { isSetupKind, runSetup } from './setup';
+import { generateWithSolverMemory } from './solverMemory';
 
 declare const self: DedicatedWorkerGlobalScope;
 
 // One solver per worker, loaded by 'warmup' and replaced if loading fails
 // (the web worker's own wrapper). highs.wasm is served next to this script.
-const solver = warmSolver(() => createHighsSolver({ locateFile: () => new URL('highs.wasm', self.location.href).href }));
+let currentHighs: ReturnType<typeof createHighsSolver>;
+const solver = warmSolver(() => (currentHighs = createHighsSolver({ locateFile: () => new URL('highs.wasm', self.location.href).href })));
 
 async function run(kind: string, input: unknown): Promise<unknown> {
   if (isInputsKind(kind)) return runInputs(kind, input);
@@ -47,6 +49,10 @@ async function run(kind: string, input: unknown): Promise<unknown> {
       await solver.warm();
       return true;
     case 'generate':
+      if ((input as { measureSolverMemory?: boolean } | null)?.measureSolverMemory === true) {
+        await solver.warm();
+        return generateWithSolverMemory(input as GenerateInput, solver, () => currentHighs.wasmMemoryBytes());
+      }
       return generate(input as GenerateInput, solver);
     case 'validateRota':
       return validateRota(input as ValidateInput);
