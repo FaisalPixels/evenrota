@@ -33,7 +33,7 @@
  *                                 threshold and extended Opening Balance counts
  *   backup-v12.json               a backup from a future schema (outer and inner 12)
  *   backup-parsed-<name>.json     JSON.stringify(parseBackup(file)): the web's import,
- *                                 for every golden above except the future v11, and
+ *                                 for every golden above except the future v12, and
  *                                 for plan 203's golden-backup.json (a real browser
  *                                 publish backup)
  *   backup-export-<name>.json     serialiseBackup(parseBackup(file)) with the clock fixed
