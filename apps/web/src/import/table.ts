@@ -55,13 +55,25 @@ function sheetGrid(sheet: ExcelJSTypes.Worksheet): Grid {
     row.eachCell({ includeEmpty: true }, (cell, column) => {
       // A merged slave would repeat the master's value; only the master keeps it.
       const mergedSlave = cell.isMerged && cell.master.address !== cell.address;
-      cells[column - 1] = mergedSlave ? '' : cellText(cell.value);
+      cells[column - 1] = mergedSlave ? '' : zeroPadded(cell.value, cell.numFmt) ?? cellText(cell.value);
     });
     // eachCell skips holes; fill them so the grid stays rectangular.
     rows.push(Array.from({ length: cells.length }, (_, i) => cells[i] ?? ''));
   });
   const width = Math.max(0, ...rows.map((row) => row.length));
   return rows.map((row) => (row.length === width ? row : [...row, ...Array.from({ length: width - row.length }, () => '')]));
+}
+
+/**
+ * A whole number shown through a zero-padding format ("0000", or Excel's
+ * quoted '"0"000') as the sheet shows it: extension 0123 stored as the
+ * number 123 reads "0123", never "123". Any other format reads as before.
+ */
+function zeroPadded(value: unknown, numFmt: string | undefined): string | undefined {
+  if (typeof value !== 'number' || !Number.isInteger(value) || value < 0 || numFmt === undefined) return undefined;
+  const format = numFmt.replaceAll('"0"', '0').replaceAll('\\0', '0');
+  if (!/^0{2,}$/.test(format)) return undefined;
+  return String(value).padStart(format.length, '0');
 }
 
 /** ExcelJS cell values come in several shapes; reduce each to trimmed text. */

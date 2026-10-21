@@ -4,7 +4,7 @@ import { localDate } from '../../lib/month';
 import { Button, Dialog, Select } from '../../ui';
 import { readPastedText, readTableFile, type Grid } from '../../import/table';
 import { asciiDigits } from '../../import/names';
-import { detectDirectoryColumns, type DetectedDirectoryColumns } from '../../import/directory/detect';
+import { detectDirectoryColumnsInGrid, type DetectedDirectoryColumns } from '../../import/directory/detect';
 import { buildDirectoryRows, type DirectoryImportRow } from '../../import/directory/rows';
 import { applyDirectoryImport } from './ops';
 import type { DirectoryOpDeps } from './ops';
@@ -36,6 +36,9 @@ export function ImportDirectoryDialog({ hospital, onClose }: { hospital: Hospita
   const [markerSkips, setMarkerSkips] = useState(0);
   const [addedCount, setAddedCount] = useState<number | null>(null);
   const [reviewError, setReviewError] = useState<string | null>(null);
+  // The grid the column mapping was detected for: Back then Continue on the
+  // same sheet keeps the user's mapping instead of re-detecting it.
+  const [detectedFor, setDetectedFor] = useState<Grid | null>(null);
 
   const grid = sheets.length > 0 ? sheets[Math.min(sheetIndex, sheets.length - 1)]!.grid : [];
 
@@ -61,7 +64,8 @@ export function ImportDirectoryDialog({ hospital, onClose }: { hospital: Hospita
   }
 
   function prepareColumns(grid_: Grid) {
-    const detected = detectDirectoryColumns(grid_[0] ?? []);
+    const detected = detectDirectoryColumnsInGrid(grid_);
+    setDetectedFor(grid_);
     setColumns(detected);
     setHeaderRow(detected.headerRow);
     setError(null);
@@ -117,7 +121,7 @@ export function ImportDirectoryDialog({ hospital, onClose }: { hospital: Hospita
 
         {addedCount !== null ? (
           <>
-            <p className="text-sm">{doneText()}</p>
+            <p role="status" className="text-sm">{doneText()}</p>
             <div className="flex justify-end">
               <Button onClick={onClose}>{t('dirImport.close')}</Button>
             </div>
@@ -177,7 +181,7 @@ export function ImportDirectoryDialog({ hospital, onClose }: { hospital: Hospita
                     setStage('columns');
                     return;
                   }
-                  prepareColumns(grid);
+                  if (detectedFor !== grid) prepareColumns(grid);
                   setStage('columns');
                 }}
               >
@@ -268,7 +272,7 @@ export function ImportDirectoryDialog({ hospital, onClose }: { hospital: Hospita
                 </thead>
                 <tbody>
                   {rows.map((row, index) => (
-                    <tr key={`${row.service}-${index}`} className="border-b border-surface-2 align-top">
+                    <tr key={index} className="border-b border-surface-2 align-top">
                       <td className="p-2">
                         <input
                           type="checkbox"

@@ -1353,4 +1353,8 @@ export const en = {
   'dirImport.problem.sameServiceDifferentNumber': 'Same service, different number — kept for you to decide',
   'dirImport.problem.alreadyExists': 'Already in the directory',
   'dirImport.problem.existingNumber': 'The existing entry has {number}',
+  'dirImport.problem.matchesRetired': 'Matches a retired entry — tick to add it again',
+  'dirImport.problem.sharedNumber': 'Shares its number with {names}, kept as another name for this entry',
+  'dirImport.problem.severalNumbers': 'The cell "{cell}" held several numbers; check this one before adding it',
+  'dirImport.problem.carriedService': 'Service taken from the row above (a merged cell)',
 } as const;
