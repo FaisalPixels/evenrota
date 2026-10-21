@@ -16,7 +16,7 @@ import { Logo } from './components/Logo';
  * both keeps every landmark, label and test id unique.
  */
 /** The monthly sections, whose second path segment is the month being viewed. */
-const MONTH_PATH = /^\/(?:inputs|rota|fairness|compare)\/(\d{4}-\d{2})(?:\/|$)/;
+const MONTH_PATH = /^\/(?:inputs|rota|fairness|compare)\/(\d{4}-(?:0[1-9]|1[0-2]))(?:\/|$)/;
 
 export function App() {
   const status = useAppStore((s) => s.status);
@@ -33,10 +33,15 @@ export function App() {
   // The monthly links follow the month being viewed, so moving from the Rota
   // for April to Fairness shows April's Fairness, not this calendar month's.
   const pathname = useLocation().pathname;
+  // Only a real month is remembered: a stale "/rota/2026-13" must not trap
+  // every monthly link on the error page. The ref is written after commit,
+  // never during a render React may throw away.
   const lastMonth = useRef(currentMonth());
   const viewedMonth = MONTH_PATH.exec(pathname)?.[1];
-  if (viewedMonth) lastMonth.current = viewedMonth;
-  const month = lastMonth.current;
+  const month = viewedMonth ?? lastMonth.current;
+  useEffect(() => {
+    if (viewedMonth) lastMonth.current = viewedMonth;
+  }, [viewedMonth]);
 
   const navItems: { to: string; label: string; end: boolean; icon: ReactNode }[] = [
     { to: '/', label: t('nav.home'), end: true, icon: <House /> },

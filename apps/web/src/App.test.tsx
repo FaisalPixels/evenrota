@@ -4,6 +4,7 @@ import { clear } from 'idb-keyval';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { routes } from './routes';
 import { useAppStore } from './state/store';
+import { sampleDepartmentRecord } from './state/factory';
 
 describe('the app shell', () => {
   // App.tsx (plan 002) renders a loading line instead of the routed page
@@ -58,5 +59,24 @@ describe('the app shell', () => {
     act(() => useAppStore.getState().markBackup(at));
     expect(await banner.findByText(`Last backup: ${new Date(at).toLocaleString()}`)).not.toBeNull();
     expect(banner.queryByText('No backup taken yet')).toBeNull();
+  });
+
+  it('the monthly links follow the viewed month, keep it off the monthly pages, and never remember an invalid month', async () => {
+    const record = sampleDepartmentRecord({ newId: () => `id-${Math.random()}` });
+    useAppStore.setState((s) => ({ state: { ...s.state, departments: [record], activeDepartmentId: record.department.id } }));
+    const router = createMemoryRouter(routes, { initialEntries: ['/fairness/2026-04'] });
+    render(<RouterProvider router={router} />);
+    const nav = within(screen.getByRole('banner'));
+    const href = (name: string) => nav.getByRole('link', { name }).getAttribute('href');
+    expect(href('Rota')).toBe('/rota/2026-04');
+
+    await act(() => router.navigate('/setup'));
+    expect(href('Rota')).toBe('/rota/2026-04');
+
+    // A stale or typed bad month is not remembered: the links still lead out.
+    await act(() => router.navigate('/rota/2026-13'));
+    expect(href('Fairness')).toBe('/fairness/2026-04');
+    await act(() => router.navigate('/settings'));
+    expect(href('Fairness')).toBe('/fairness/2026-04');
   });
 });
