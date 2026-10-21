@@ -60,6 +60,11 @@ const MARKER_WORDS = new Set([
   'off', 'n/a', 'na', 'nil', 'none', 'tbd', 'tba', 'vacant', 'empty', 'leave', 'holiday', 'standby', 'لا يوجد',
 ]);
 
+/** Whether a cell is one of the marker words ("OFF", "n/a", "لا يوجد"), whatever its case. */
+export function isMarkerWord(raw: string): boolean {
+  return MARKER_WORDS.has(asciiDigits(cleanName(raw)).toLowerCase());
+}
+
 /**
  * Whether a Slot cell holds a marker ("OFF", "-", "لا يوجد", a stray digit
  * run) instead of a person: read as empty, counted in a warning, never a

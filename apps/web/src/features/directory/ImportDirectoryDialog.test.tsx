@@ -73,6 +73,38 @@ describe('ImportDirectoryDialog: paste journey', () => {
     ]);
   });
 
+  it('keeps focus in a Service field while the user types (the row is not rebuilt per keystroke)', async () => {
+    seedHospital();
+    const dialog = await pasteToColumns('Department\tExt\nKitchen\t0123');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Continue' }));
+    const field = within(dialog).getByDisplayValue('Kitchen');
+    field.focus();
+    fireEvent.change(field, { target: { value: 'Kitchens' } });
+    expect(document.activeElement).toBe(field);
+    expect(within(dialog).getByDisplayValue('Kitchens')).toBe(field);
+  });
+
+  it('keeps the column mapping when the user goes Back to the source and Continues', async () => {
+    seedHospital();
+    const workbook = new ExcelJS.Workbook();
+    const sheet = workbook.addWorksheet('Directory');
+    sheet.addRow(['Department', 'Ext']);
+    sheet.addRow(['Kitchen', '0123']);
+    const file = new File([await workbook.xlsx.writeBuffer()], 'directory.xlsx');
+    render(<ImportDirectoryDialog hospital={hospitals()[0]!} onClose={() => {}} />);
+    const dialog = screen.getByRole('dialog');
+    const input = dialog.querySelector('input[type="file"]') as HTMLInputElement;
+    fireEvent.change(input, { target: { files: [file] } });
+    await waitFor(() => expect((within(dialog).getByRole('button', { name: 'Continue' }) as HTMLButtonElement).disabled).toBe(false));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Continue' }));
+    const header = within(dialog).getByRole('checkbox', { name: /header/i }) as HTMLInputElement;
+    fireEvent.click(header);
+    expect(header.checked).toBe(false);
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Back' }));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Continue' }));
+    expect((within(dialog).getByRole('checkbox', { name: /header/i }) as HTMLInputElement).checked).toBe(false);
+  });
+
   it('saves nothing before Confirm: cancelling at review leaves the directory empty', async () => {
     seedHospital();
     const dialog = await pasteToColumns('Department\tExt\nKitchen\t0123');

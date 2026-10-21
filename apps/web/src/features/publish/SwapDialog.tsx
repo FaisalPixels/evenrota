@@ -167,7 +167,7 @@ export function SwapDialog({ record, month, rota, first, onClose }: SwapDialogPr
           />
         </label>
 
-        <div className="flex max-h-48 flex-col gap-0.5 overflow-y-auto">
+        <div role="group" aria-label={t('publish.swap.options')} className="flex max-h-48 flex-col gap-0.5 overflow-y-auto">
           {options.length === 0 && <p className="text-muted">{t('publish.swap.emptyCell')}</p>}
           {options.map((c) => {
             const slotName = record.department.slots.find((s) => s.id === c.slotId)?.name ?? c.slotId;

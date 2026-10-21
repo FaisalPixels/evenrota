@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import ExcelJS from 'exceljs';
 import { readPastedText, readTableFile } from '../table';
-import { detectDirectoryColumns } from './detect';
+import { detectDirectoryColumns, detectDirectoryColumnsInGrid } from './detect';
 import { buildDirectoryRows, type DirectoryImportRow } from './rows';
 import type { DirectoryEntry } from '../../features/directory/types';
 
@@ -282,6 +282,35 @@ describe('directory import rows: real file round trips (invented data)', () => {
     ]);
   });
 
+  it('keeps the leading zeros of number cells shown through a zero-padding format', async () => {
+    const workbook = new ExcelJS.Workbook();
+    const sheet = workbook.addWorksheet('Directory');
+    sheet.addRow(['Department', 'Ext']);
+    sheet.addRow(['Kitchen', 123]).getCell(2).numFmt = '0000';
+    sheet.addRow(['Lab', 456]).getCell(2).numFmt = '"0"000';
+    sheet.addRow(['Stores', 1111]); // General format: as typed
+    const file = new File([await workbook.xlsx.writeBuffer()], 'directory.xlsx');
+
+    const sheets = await readTableFile(file);
+    const { rows } = buildDirectoryRows(sheets[0]!.grid, detectDirectoryColumns(sheets[0]!.grid[0]!));
+    expect(rows.map((r) => r.number)).toEqual(['0123', '0456', '1111']);
+  });
+
+  it('carries a merged Excel service cell to every number under it', async () => {
+    const workbook = new ExcelJS.Workbook();
+    const sheet = workbook.addWorksheet('Directory');
+    sheet.addRow(['Department', 'Ext']);
+    sheet.addRow(['Cardiology', '123']);
+    sheet.addRow(['', '124']);
+    sheet.addRow(['', '125']);
+    sheet.mergeCells('A2:A4');
+    const file = new File([await workbook.xlsx.writeBuffer()], 'directory.xlsx');
+
+    const sheets = await readTableFile(file);
+    const { rows } = buildDirectoryRows(sheets[0]!.grid, detectDirectoryColumns(sheets[0]!.grid[0]!));
+    expect(rows.map((r) => [r.service, r.number])).toEqual([['Cardiology', '123'], ['Cardiology', '124'], ['Cardiology', '125']]);
+  });
+
   it('round-trips a pasted CSV through detection and extraction', async () => {
     const grid = await readPastedText('القسم,التحويلة\nالمطبخ,٠١٢٣\nالمختبر,0456');
     const columns = detectDirectoryColumns(grid[0]!);
@@ -300,5 +329,91 @@ describe('directory import rows: real file round trips (invented data)', () => {
     const sheets = await readTableFile(file);
     const { rows } = buildDirectoryRows(sheets[0]!.grid, detectDirectoryColumns(sheets[0]!.grid[0]!));
     expect(rows.map((r) => [r.service, r.number])).toEqual([['Kitchen', '0123']]);
+  });
+});
+
+describe('directory import rows: real-world layouts (review 2026-10-21)', () => {
+  it('never glues two numbers in one cell into one: each is its own unticked row', () => {
+    const { rows } = extract(
+      [
+        ['Department', 'Ext'],
+        ['Radiology', '2345 / 2346'],
+        ['Admissions', '0114670000 ext 210'],
+        ['Switchboard', '011-467 0000'],
+      ],
+      ['Department', 'Ext'],
+    );
+    expect(rows.map((r) => [r.service, r.number, r.include])).toEqual([
+      ['Radiology', '2345', false],
+      ['Radiology', '2346', false],
+      ['Admissions', '0114670000', false],
+      ['Admissions', '210', false],
+      ['Switchboard', '0114670000', true],
+    ]);
+    expect(rows[0]!.problems).toContain('The cell "2345 / 2346" held several numbers; check this one before adding it');
+  });
+
+  it('carries a merged service cell down an unbroken run of numbers', () => {
+    const { rows, markerSkips } = extract(
+      [
+        ['Department', 'Ext'],
+        ['Cardiology', '123'],
+        ['', '124'],
+        ['', '125'],
+        ['Stores', 'n/a'],
+        ['', '0456'], // the run broke: no service to carry
+      ],
+      ['Department', 'Ext'],
+    );
+    expect(rows.map((r) => [r.service, r.number, r.include])).toEqual([
+      ['Cardiology', '123', true],
+      ['Cardiology', '124', true],
+      ['Cardiology', '125', true],
+    ]);
+    expect(rows[1]!.problems).toContain('Service taken from the row above (a merged cell)');
+    expect(markerSkips).toBe(2);
+  });
+
+  it('keeps short ward codes as services', () => {
+    const { rows } = extract(
+      [
+        ['Department', 'Ext'],
+        ['5A', '201'],
+        ['B2', '202'],
+        ['ER', '203'],
+        ['x', '204'],
+      ],
+      ['Department', 'Ext'],
+    );
+    expect(rows.map((r) => r.service)).toEqual(['5A', 'B2', 'ER']);
+  });
+
+  it('merges an EN | Ext | AR row into one bilingual entry', () => {
+    const { rows } = extract([['Department', 'Ext', 'القسم'], ['Kitchen', '0123', 'المطبخ']], ['Department', 'Ext', 'القسم']);
+    expect(rows).toEqual([{ include: true, service: 'Kitchen', serviceAr: 'المطبخ', contactType: 'extension', number: '0123', problems: [] }]);
+  });
+
+  it('says so when two services sharing a number become one entry', () => {
+    const { rows } = extract([['Department', 'Ext', 'Department', 'Ext'], ['Radiology', '2345', 'CT Scan', '2345']], ['Department', 'Ext', 'Department', 'Ext']);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]!.problems).toEqual(['Shares its number with CT Scan, kept as another name for this entry']);
+  });
+
+  it('skips title rows above the header', () => {
+    const grid = [['Hospital directory 2026'], ['Department', 'Ext'], ['Kitchen', '0123']];
+    const { rows } = buildDirectoryRows(grid, detectDirectoryColumnsInGrid(grid));
+    expect(rows.map((r) => r.service)).toEqual(['Kitchen']);
+  });
+
+  it('matches any of a service\'s existing numbers, so a re-import never duplicates', () => {
+    const existing = [entry({ service: 'ER', number: '1234' }), entry({ id: 'e-2', service: 'ER', number: '5678', contactType: 'pager' })];
+    const { rows } = extract([['Department', 'Ext'], ['ER', '1234'], ['ER', '9999']], ['Department', 'Ext'], existing);
+    expect(rows[0]).toMatchObject({ include: false, problems: ['Already in the directory'] });
+    expect(rows[1]!.problems).toContain('The existing entry has 1234, 5678');
+  });
+
+  it('names a match with a retired entry as such', () => {
+    const { rows } = extract([['Department', 'Ext'], ['Kitchen', '0123']], ['Department', 'Ext'], [entry({ service: 'Kitchen', number: '0123', status: 'retired' })]);
+    expect(rows[0]).toMatchObject({ include: false, problems: ['Matches a retired entry — tick to add it again'] });
   });
 });

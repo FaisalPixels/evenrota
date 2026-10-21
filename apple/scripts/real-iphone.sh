@@ -4,6 +4,7 @@ set -eu
 here=$(cd "$(dirname "$0")" && pwd)
 apple=$(cd "$here/.." && pwd)
 root=$(cd "$apple/.." && pwd)
+mkdir -p "$apple/.build-out/real-iphone"
 run=$(mktemp -d "$apple/.build-out/real-iphone/$(date +%Y%m%d-%H%M%S)-XXXXXX")
 echo "real iPhone results: $run"
 
@@ -25,7 +26,9 @@ fi
 # Read the app target's effective team, including Signing.local.xcconfig or
 # the team the owner selected in Xcode. Pass it to the hosted test target too.
 xcodebuild -project "$apple/Evenrota.xcodeproj" -target Evenrota \
-  -configuration Debug -showBuildSettings -json > "$run/build-settings.json" 2> "$run/build-settings.log"
+  -configuration Debug -showBuildSettings -json > "$run/build-settings.json" 2> "$run/build-settings.log" || {
+    cat "$run/build-settings.log" >&2; echo "Could not read the app's build settings; results: $run" >&2; exit 1;
+  }
 team=$(python3 - "$run/build-settings.json" <<'PY'
 import json, sys
 settings = json.load(open(sys.argv[1]))
@@ -37,6 +40,10 @@ PY
 )
 revision=$(git -C "$root" rev-parse HEAD)
 git -C "$root" status --porcelain > "$run/worktree-status.txt"
+if [ -s "$run/worktree-status.txt" ]; then
+  # The revision label below would not describe what is measured.
+  echo "WARNING: uncommitted changes; this run is NOT the code at $revision (see $run/worktree-status.txt)" >&2
+fi
 xcodebuild -version > "$run/xcode-version.txt"
 printf '%s\n' "$revision" > "$run/revision.txt"
 # A run owns its derived data. Never reuse an xctestrun from another plan.
@@ -55,11 +62,14 @@ python3 "$here/sim.py" warnings "$run/build.xcresult" > "$run/warnings.txt"
 # Explicitly write the opt-in into the xctestrun. Mac environment variables
 # alone are not a reliable transport to a physical iPhone's test process.
 xctestrun=$(python3 "$here/real-iphone.py" configure-xctestrun "$dd/Build/Products" "$revision")
+# The 30-minute allowance is a hang guard only (a locked phone suspends the
+# app): 10 seeds x 3 stages at the unchanged 20 s limit is at most 10 minutes.
 status=0
 xcodebuild test-without-building -xctestrun "$xctestrun" \
   -destination "platform=iOS,id=$udid" -destination-timeout 60 \
   -only-testing:"$measurement" -parallel-testing-enabled NO -test-iterations 1 \
   -collect-test-diagnostics never -resultBundlePath "$run/measurement.xcresult" \
+  -test-timeouts-enabled YES -maximum-test-execution-time-allowance 1800 \
   > "$run/measurement.log" 2>&1 || status=$?
 # Export even when tests fail: the seed/stage and partial JSON must survive.
 python3 "$here/real-iphone.py" export "$run/measurement.xcresult" "$run" || status=1

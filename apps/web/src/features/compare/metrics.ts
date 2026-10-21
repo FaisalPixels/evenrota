@@ -98,7 +98,9 @@ export function rotaMetrics(dept: Department, v: ValidationResult, calls: Call[]
   const measureRange = (measure: 'night' | 'lateFinish' | 'home' | 'backup'): Record<string, [number, number]> => {
     const out: Record<string, [number, number]> = {};
     for (const grade of dept.grades) {
-      const rows = v.fairness.filter((f) => f.gradeId === grade.id && f.availableDays > 0 && f[measure] !== undefined);
+      // A Doctor the engine says cannot do the measure (zero eligible
+      // exposure) is not "fairly low": leaving them in pins the minimum at 0.
+      const rows = v.fairness.filter((f) => f.gradeId === grade.id && f.availableDays > 0 && f[measure] !== undefined && f.eligibleExposure?.[measure] !== 0);
       if (rows.length === 0) continue;
       out[grade.id] = [Math.min(...rows.map((f) => f[measure]!)), Math.max(...rows.map((f) => f[measure]!))];
     }
@@ -116,14 +118,19 @@ export function rotaMetrics(dept: Department, v: ValidationResult, calls: Call[]
   }
 
   // Burden classes: the Slots' tags in department order, then any class the
-  // rows record whose Slot is gone. Only rows carrying `byBurden` enter a
-  // range; within it, a Doctor who worked none of the class counts 0.
+  // rows record whose Slot is gone. Only rows carrying `byBurden` from a
+  // Grade that can fill the class's Slots enter a range (and none the engine
+  // gives zero eligible exposure); within it, a Doctor who worked none of
+  // the class counts 0. Names match the engine's: exactly as tagged.
   const burdenRanges: Record<string, [number, number]> = {};
   const classes = [
-    ...new Set([...dept.slots.map((s) => s.burdenClass?.trim()).filter((c): c is string => !!c), ...v.fairness.flatMap((f) => Object.keys(f.byBurden ?? {}))]),
+    ...new Set([...dept.slots.map((s) => s.burdenClass).filter((c): c is string => c !== undefined && c.trim() !== ''), ...v.fairness.flatMap((f) => Object.keys(f.byBurden ?? {}))]),
   ];
-  const burdenRows = v.fairness.filter((f) => f.availableDays > 0 && f.byBurden !== undefined);
   for (const name of classes) {
+    const classGrades = new Set(dept.slots.filter((s) => s.burdenClass === name).flatMap((s) => s.gradeIds));
+    const burdenRows = v.fairness.filter(
+      (f) => f.availableDays > 0 && f.byBurden !== undefined && (classGrades.size === 0 || classGrades.has(f.gradeId)) && f.eligibleExposure?.[`burden:${name}`] !== 0,
+    );
     if (burdenRows.length === 0) continue;
     burdenRanges[name] = [
       Math.min(...burdenRows.map((f) => f.byBurden![name] ?? 0)),

@@ -14,6 +14,11 @@ final class WorstSeedTests: XCTestCase {
         guard ProcessInfo.processInfo.environment["EVENROTA_IPHONE_MEASURE"] == "1" else {
             throw XCTSkip("opt-in: apple/scripts/test.sh --real-device (or --measure for a queued simulator smoke)")
         }
+        // Ten seeds take minutes: an auto-locking phone would suspend the app
+        // and its solve worker mid-run. Keep it awake, and restore it after.
+        let wasIdleTimerDisabled = UIApplication.shared.isIdleTimerDisabled
+        UIApplication.shared.isIdleTimerDisabled = true
+        defer { UIApplication.shared.isIdleTimerDisabled = wasIdleTimerDisabled }
         let seeds = Array(1...10) // plan 204, including historical worst seed 9
         let expectedStages = ["cover", "strict", "soft"]
         var rows: [[String: Any]] = []

@@ -33,16 +33,22 @@ export interface HighsInit {
 
 export function createHighsSolver(init?: HighsInit): Solver & { wasmMemoryBytes(): Promise<number | null> } {
   let loaded: ReturnType<typeof highsLoader> | undefined;
+  // The size a failed instance had reached, read before it is dropped: on a
+  // phone that runs out of memory this is the reading that matters most.
+  let failedBytes: number | null = null;
   return {
     // Measurement-only read. The pinned loader's memoryBytes getter reads
     // HEAPU8.buffer.byteLength, the view over wasmMemory.buffer. Reading the
     // getter again after each solve follows memory.grow / replaced buffers.
     // Never load a second runtime just to measure an unavailable/failed one.
     async wasmMemoryBytes() {
-      return loaded ? (await loaded).memoryBytes : null;
+      return loaded ? (await loaded).memoryBytes : failedBytes;
     },
     async solve(model, objective, extraRows, options) {
-      loaded ??= highsLoader(init as Parameters<typeof highsLoader>[0]);
+      if (loaded === undefined) {
+        loaded = highsLoader(init as Parameters<typeof highsLoader>[0]);
+        failedBytes = null;
+      }
       const highs = await loaded;
       const lp = writeLP(model, objective, extraRows);
       const t0 = performance.now();
@@ -56,6 +62,11 @@ export function createHighsSolver(init?: HighsInit): Solver & { wasmMemoryBytes(
         result = highs.solve(lp, opts as Parameters<typeof highs.solve>[1]);
       } catch (err) {
         // A native failure can leave the instance unusable; load a fresh one next time.
+        try {
+          failedBytes = highs.memoryBytes;
+        } catch {
+          failedBytes = null;
+        }
         loaded = undefined;
         return { status: 'error', values: null, detail: String(err), seconds: (performance.now() - t0) / 1000 };
       }

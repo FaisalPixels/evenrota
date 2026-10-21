@@ -787,6 +787,30 @@ describe('Rules operations', () => {
     }
   });
 
+  it('221b fairness weights refuse invalid edits before persistence (a saved -2 would refuse to load)', () => {
+    const before = frozen(generic());
+    const deps = fakeDeps();
+    for (const key of ['total', 'weekend', 'holiday', 'night', 'lateFinish', 'home', 'backup'] as const) {
+      for (const weight of [-2, NaN, Infinity]) {
+        expect(patchRule(before, { id: 'fairness', change: { [key]: weight } }, deps)).toBe(before);
+      }
+      expect(patchRule(before, { id: 'fairness', change: { [key]: 0 } }, deps).department.rules.fairness[key]).toBe(0);
+    }
+    // The required weights cannot be cleared; the optional ones can.
+    expect(patchRule(before, { id: 'fairness', change: { total: undefined } }, deps)).toBe(before);
+    const priced = patchRule(before, { id: 'fairness', change: { night: 2 } }, deps);
+    expect(priced.department.rules.fairness.night).toBe(2);
+  });
+
+  it('221b a cleared rule field is deleted, not kept as an undefined key (the engine reads key presence)', () => {
+    const deps = fakeDeps();
+    const priced = patchRule(frozen(generic()), { id: 'fairness', change: { night: 2, weekendUnit: 'days' } }, deps);
+    const cleared = patchRule(priced, { id: 'fairness', change: { night: undefined, weekendUnit: undefined } }, deps);
+    expect(Object.hasOwn(cleared.department.rules.fairness, 'night')).toBe(false);
+    expect(Object.hasOwn(cleared.department.rules.fairness, 'weekendUnit')).toBe(false);
+    expect(structuredClone(cleared.department.rules.fairness)).toEqual(JSON.parse(JSON.stringify(cleared.department.rules.fairness)));
+  });
+
   it('setRule replaces one rule in place; patchRule changes some fields', () => {
     const deps = fakeDeps();
     const before = frozen(generic());

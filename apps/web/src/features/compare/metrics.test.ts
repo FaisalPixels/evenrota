@@ -248,4 +248,26 @@ describe('rotaMetrics 221 measure ranges', () => {
     const m = rotaMetrics(tagged, v, []);
     expect(m.burdenRanges).toEqual({ IR: [0, 0], hot: [0, 4], take: [0, 2] });
   });
+
+  it('ranges a burden class only over Grades that can fill its Slots, so another Grade never pins the minimum at 0', () => {
+    const tagged = dept({ slots: [...SLOTS, { id: 'take', name: 'Take', gradeIds: ['junior'], hours: { weekday: { start: '08:00', hours: 10 } }, burdenClass: 'take' }] });
+    const v = result({
+      fairness: [
+        row({ doctorId: 'c1', gradeId: 'consultant', byBurden: {} }),
+        row({ doctorId: 'j1', byBurden: { take: 2 } }),
+        row({ doctorId: 'j2', byBurden: { take: 2 } }),
+      ],
+    });
+    expect(rotaMetrics(tagged, v, []).burdenRanges).toEqual({ take: [2, 2] });
+  });
+
+  it('leaves out a Doctor the engine gives zero eligible exposure for a measure', () => {
+    const v = result({
+      fairness: [
+        row({ doctorId: 'j1', night: 4, eligibleExposure: { night: 20 } }),
+        row({ doctorId: 'j2', night: 0, eligibleExposure: { night: 0 } }), // cannot do nights
+      ],
+    });
+    expect(rotaMetrics(dept(), v, []).nightsRange).toEqual({ junior: [4, 4] });
+  });
 });

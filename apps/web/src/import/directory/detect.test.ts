@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { contactTypeFromValue, detectDirectoryColumns } from './detect';
+import { contactTypeFromValue, detectDirectoryColumns, detectDirectoryColumnsInGrid } from './detect';
 
 describe('directory import detection: repeated pairs', () => {
   it('finds two side-by-side pairs', () => {
@@ -37,10 +37,38 @@ describe('directory import detection: repeated pairs', () => {
   });
 
   it('does not pair a number column with the next pair\'s service column', () => {
-    // Ext before its Department is not a pair the user would expect; only
-    // service-then-number order pairs, and the rest is re-assignable by hand.
-    const detected = detectDirectoryColumns(['Ext', 'Department']);
-    expect(detected.pairs).toEqual([]);
+    // In a service-first sheet, pair 1's Ext never pairs with pair 2's Department.
+    const detected = detectDirectoryColumns(['Department', 'Ext', 'Department', 'Ext']);
+    expect(detected.pairs).toEqual([
+      { service: 0, number: 1, contactType: 'extension' },
+      { service: 2, number: 3, contactType: 'extension' },
+    ]);
+  });
+
+  it('pairs a number-first sheet ("Ext | Department") number to the left', () => {
+    expect(detectDirectoryColumns(['Ext', 'Department']).pairs).toEqual([{ service: 1, number: 0, contactType: 'extension' }]);
+    expect(detectDirectoryColumns(['Ext', 'Department', 'Pager', 'Service']).pairs).toEqual([
+      { service: 1, number: 0, contactType: 'extension' },
+      { service: 3, number: 2, contactType: 'pager' },
+    ]);
+  });
+
+  it('reads punctuated and phone-style headers', () => {
+    for (const header of ['Ext.', 'Ext No', 'Ext. No.', 'Tel', 'Tel:', 'Phone', 'Telephone', 'هاتف']) {
+      expect(detectDirectoryColumns(['Department', header]).pairs, header).toEqual([{ service: 0, number: 1, contactType: 'extension' }]);
+    }
+  });
+
+  it('pairs a twin Arabic service column with the number column on its left', () => {
+    expect(detectDirectoryColumns(['Department', 'Ext', 'القسم']).pairs).toEqual([
+      { service: 0, number: 1, contactType: 'extension' },
+      { service: 2, number: 1, contactType: 'extension' },
+    ]);
+  });
+
+  it('finds the header under title rows', () => {
+    const detected = detectDirectoryColumnsInGrid([['Hospital directory 2026'], [''], ['Department', 'Ext'], ['Kitchen', '0123']]);
+    expect(detected).toMatchObject({ headerRow: true, headerRowIndex: 2, pairs: [{ service: 0, number: 1 }] });
   });
 });
 
@@ -90,6 +118,13 @@ describe('directory import detection: no header and refusals', () => {
     const detected = detectDirectoryColumns(['Name', 'Grade', 'Level', 'Mobile', 'Unit']);
     expect(detected.pairs).toEqual([]);
     expect(detected.headerRow).toBe(true);
+  });
+
+  it('proposes zero pairs for a staff sheet with Unit/Ward and Phone/Tel columns (never a doctor\'s number as a service)', () => {
+    for (const header of [['Name', 'Unit', 'Phone'], ['Name', 'Ward', 'Tel'], ['Doctor', 'Unit', 'Mobile']]) {
+      expect(detectDirectoryColumns(header).pairs, header.join('|')).toEqual([]);
+      expect(detectDirectoryColumnsInGrid([header, ['Test Resident A', 'Ward 5', '0500000001']]).pairs, header.join('|')).toEqual([]);
+    }
   });
 
   it('proposes zero pairs for an empty header', () => {

@@ -71,8 +71,12 @@ export default function RotaScreen({ month }: { month: MonthKey }) {
   const strictCount = validation?.breaks.filter((b) => b.strength === 'strict').length ?? 0;
   const softCount = validation?.breaks.filter((b) => b.strength === 'soft').length ?? 0;
 
-  /** No Calls at all yet: the month has never been generated (or was cleared). */
-  const noDraft = rota.calls.length === 0;
+  /**
+   * No Draft yet: no Calls and never generated. A generated month that came
+   * back empty, or a Draft cleared by hand, keeps the full toolbar instead
+   * of flipping back to the introduction.
+   */
+  const noDraft = rota.calls.length === 0 && rota.monthRecord.lastGeneration === undefined;
 
   /** The Revision being viewed read-only, whose Calls the grid shows instead of the working view. */
   const viewed = viewingRevision !== null ? (rota.monthRecord.revisions.find((r) => r.number === viewingRevision) ?? null) : null;
@@ -153,24 +157,45 @@ export default function RotaScreen({ month }: { month: MonthKey }) {
         does; the variations (Regenerate from…, Another version) appear once
         there is a Draft to vary.
       */}
-      {!rota.published && !viewed && noDraft && (
+      {!rota.published && !viewed && (
         <section
-          aria-labelledby="first-draft-title"
-          data-testid="first-draft"
-          className="flex flex-col gap-4 rounded-2xl border border-accent/30 bg-accent-soft/40 p-5 sm:p-6"
+          aria-labelledby={noDraft ? 'first-draft-title' : undefined}
+          data-testid={noDraft ? 'first-draft' : undefined}
+          className={
+            noDraft
+              ? 'flex flex-col gap-4 rounded-2xl border border-accent/30 bg-accent-soft/40 p-5 sm:p-6'
+              : 'flex flex-col rounded-xl border border-line bg-surface p-2 shadow-[var(--shadow-card)]'
+          }
         >
-          <div className="flex max-w-2xl flex-col gap-1.5">
-            <h3 id="first-draft-title" className="font-display text-lg font-semibold tracking-tight">
-              {t('rota.firstDraft.title', { month: monthTitle(month) })}
-            </h3>
-            <p className="text-sm leading-relaxed text-muted">{t('rota.firstDraft.body')}</p>
-          </div>
+          {noDraft && (
+            <div className="flex max-w-2xl flex-col gap-1.5">
+              <h3 id="first-draft-title" className="font-display text-lg font-semibold tracking-tight">
+                {t('rota.firstDraft.title', { month: monthTitle(month) })}
+              </h3>
+              <p className="text-sm leading-relaxed text-muted">{t('rota.firstDraft.body')}</p>
+            </div>
+          )}
+          {/*
+            One button row for both states, so Generate is the same element
+            before and after the first Draft: keyboard focus stays on it and
+            the grid below does not jump when the variations appear.
+          */}
           <div className="flex flex-wrap items-center gap-2">
             <Button onClick={askGenerate} disabled={generating || busyElsewhere} data-testid="generate" icon={<WandSparkles />}>
               {t('rota.generate')}
             </Button>
-            {rota.canUndo && !generating && (
-              <Button variant="ghost" onClick={rota.undo} data-testid="undo" icon={<Undo2 className="rtl:-scale-x-100" />}>
+            {!noDraft && (
+              <>
+                <Button variant="secondary" onClick={() => setRegenerateOpen(true)} disabled={generating || busyElsewhere} data-testid="regenerate" icon={<RotateCcw />}>
+                  {t('rota.regenerate')}
+                </Button>
+                <Button variant="secondary" onClick={() => void rota.generate()} disabled={generating || busyElsewhere} data-testid="another-version" icon={<Sparkles />}>
+                  {t('rota.anotherVersion')}
+                </Button>
+              </>
+            )}
+            {(!noDraft || (rota.canUndo && !generating)) && (
+              <Button variant="ghost" onClick={rota.undo} disabled={!rota.canUndo || generating} data-testid="undo" icon={<Undo2 className="rtl:-scale-x-100" />}>
                 {t('rota.undo')}
               </Button>
             )}
@@ -178,25 +203,6 @@ export default function RotaScreen({ month }: { month: MonthKey }) {
             {busyElsewhereNote(runningJob, month)}
           </div>
         </section>
-      )}
-
-      {!rota.published && !viewed && !noDraft && (
-        <div className="flex flex-wrap items-center gap-2 rounded-xl border border-line bg-surface p-2 shadow-[var(--shadow-card)]">
-          <Button onClick={askGenerate} disabled={generating || busyElsewhere} data-testid="generate" icon={<WandSparkles />}>
-            {t('rota.generate')}
-          </Button>
-          <Button variant="secondary" onClick={() => setRegenerateOpen(true)} disabled={generating || busyElsewhere} data-testid="regenerate" icon={<RotateCcw />}>
-            {t('rota.regenerate')}
-          </Button>
-          <Button variant="secondary" onClick={() => void rota.generate()} disabled={generating || busyElsewhere} data-testid="another-version" icon={<Sparkles />}>
-            {t('rota.anotherVersion')}
-          </Button>
-          <Button variant="ghost" onClick={rota.undo} disabled={!rota.canUndo || generating} data-testid="undo" icon={<Undo2 className="rtl:-scale-x-100" />}>
-            {t('rota.undo')}
-          </Button>
-          {generatingIndicator}
-          {busyElsewhereNote(runningJob, month)}
-        </div>
       )}
 
       {/*
