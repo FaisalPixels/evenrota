@@ -808,7 +808,23 @@ export function patchRule<K extends keyof RuleSettings>(
     const weight = (input.change as { weight?: number }).weight;
     if (typeof weight !== 'number' || !Number.isFinite(weight) || weight < 0) return record;
   }
-  return setRule(record, { id: input.id, value: { ...ruleSetting(record.department.rules, input.id), ...input.change } }, deps);
+  // Schema 11 refuses a negative or non-finite fairness weight on load, so a
+  // typed "-2" must never reach the store. An optional weight may be cleared.
+  if (input.id === 'fairness') {
+    const change = input.change as Record<string, unknown>;
+    for (const key of ['total', 'weekend', 'holiday', 'night', 'lateFinish', 'home', 'backup']) {
+      if (!(key in change)) continue;
+      const weight = change[key];
+      if (weight === undefined && !['total', 'weekend', 'holiday'].includes(key)) continue;
+      if (typeof weight !== 'number' || !Number.isFinite(weight) || weight < 0) return record;
+    }
+  }
+  const value: Record<string, unknown> = { ...ruleSetting(record.department.rules, input.id), ...input.change };
+  // Delete cleared fields rather than keep them as undefined: structured clone
+  // (IndexedDB, the worker) keeps an undefined key and the engine reads key
+  // presence (Object.hasOwn), while JSON (backups, Apple) drops it.
+  for (const key of Object.keys(value)) if (value[key] === undefined) delete value[key];
+  return setRule(record, { id: input.id, value: value as RuleSettings[K] }, deps);
 }
 
 /** Sets or clears (undefined) one Grade's monthly limit; an empty map becomes undefined. */
