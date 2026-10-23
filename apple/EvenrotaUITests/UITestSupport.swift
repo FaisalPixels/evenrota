@@ -237,8 +237,8 @@ extension XCTestCase {
     ///     glass, so the pixels sampled there are the glass;
     ///   - an issue whose element no longer exists by the time it is reported (a List row
     ///     recycled while the audit scrolled) cannot be located, so the whole audit is run
-    ///     again, up to three times. On the last run nothing is excused: a real issue
-    ///     recurs on a located element, and an unlocatable one still fails.
+    ///     again, up to three times. On the last run nothing is excused: an unlocatable
+    ///     issue still fails. Located failures from every run are kept and recorded.
     ///
     /// On an iPad simulator the audit's sampling is a known-bad measurer
     /// (DECISIONS §52): the audit runs inside a non-strict expected failure,
@@ -280,17 +280,20 @@ extension XCTestCase {
         label == "Grade" || label == "Balance group" || label.hasPrefix("Training Level for ")
     }
 
-    /// Each attempt is one sample: an unlocatable issue invalidates that sample
-    /// and triggers the existing bounded retry. Buffer otherwise-strict issues
-    /// on attempts 1/2 until all callbacks have run: returning false immediately
-    /// records an irreversible XCTest failure before a later callback can ask
-    /// for a retry (221b r9: Add request failed only in the discarded SE sample).
-    /// A completed sample records every buffered issue strictly. A retried
-    /// sample logs but discards them; any recurring issue must pass the exact
-    /// same eligibility rules on the next sample. Attempt 3 uses native strict
-    /// recording, including unlocatable issues. No thresholds/excuses change.
+    /// Each attempt is one sample: an unlocatable issue triggers the bounded
+    /// retry, which re-samples only what could not be located. Every located,
+    /// unexcused issue from every attempt is carried forward (review
+    /// 2026-10-21: a retry used to discard them; 221b r9's Add request failure
+    /// passed that way) and recorded once, by element and issue, after the
+    /// last attempt, with the attempt that saw it. An issue still unlocatable
+    /// on attempt 3 is recorded too. No thresholds or excuses change.
     @MainActor private func runAudit(_ app: XCUIApplication) throws {
         var gradeContrast: String?
+        var carried: [String: XCTIssue] = [:]
+        var carriedOrder: [String] = []
+        func carry(_ key: String, _ issue: XCTIssue) {
+            if carried[key] == nil { carriedOrder.append(key); carried[key] = issue }
+        }
         for attempt in 1...3 {
             // System translucent chrome: content scrolls beneath the floating
             // tab bar and the navigation bars, so pixels sampled there are glass.
@@ -320,7 +323,6 @@ extension XCTestCase {
             let navGlass = navs.map { CGRect(x: $0.minX, y: $0.maxY, width: $0.width, height: AuditChrome.navigationRamp) }
             let windowFrame = app.windows.firstMatch.frame
             var unlocatable = 0
-            var pendingFailures: [XCTIssue] = []
             try app.performAccessibilityAudit { issue in
                 let frame = issue.element?.frame ?? .null
                 // Fully off-viewport content has no pixels to sample: the
@@ -373,37 +375,36 @@ extension XCTestCase {
                     print("AUDIT-H2 stays strict: \(ratio.map { String(format: "%.4f", $0) } ?? "unmeasurable"); "
                         + "\(issue.compactDescription); element \(element.label) frame \(frame)")
                 }
-                let lost = (frame.isNull || frame.isInfinite) && attempt < 3
+                let lost = frame.isNull || frame.isInfinite
                 if lost { unlocatable += 1 }
-                if (frame.isNull || frame.isInfinite) && attempt == 3 {
+                if lost && attempt == 3 {
                     // The tree around a persistent phantom, bounded: the
                     // element list names what IS represented, so the missing
                     // pixels can be found by difference.
                     print("AUDIT-PHANTOM tree: \(app.debugDescription.prefix(3000))")
                 }
-                let ignored = offscreen || inTopEdge || underChrome || inTabGlass || inNavGlass || lost
-                let buffered = !ignored && attempt < 3
-                let verdict = offscreen ? "ignored (off viewport)" : inTopEdge ? "ignored (top edge)" : underChrome ? "ignored (under the tab bar)" : inTabGlass ? "ignored (in the tab bar glass)" : inNavGlass ? "ignored (in the nav bar glass)" : lost ? "unlocatable (audit run again)" : buffered ? "pending (attempt must complete)" : "FAILED"
+                let ignored = offscreen || inTopEdge || underChrome || inTabGlass || inNavGlass
+                let verdict = offscreen ? "ignored (off viewport)" : inTopEdge ? "ignored (top edge)" : underChrome ? "ignored (under the tab bar)" : inTabGlass ? "ignored (in the tab bar glass)" : inNavGlass ? "ignored (in the nav bar glass)" : lost && attempt < 3 ? "unlocatable (audit run again)" : "FAILED"
                 print("AUDIT-ISSUE \(verdict): \(issue.compactDescription); "
                     + "element \(issue.element?.label ?? "?") frame \(frame); \(issue.detailedDescription)"
                     + (issue.element == nil ? "" : "; \(issue.element!.debugDescription.prefix(300))"))
-                if buffered {
-                    pendingFailures.append(XCTIssue(type: .assertionFailure,
+                if !ignored && (!lost || attempt == 3) {
+                    let element = issue.element
+                    let key = lost ? "unlocatable|\(issue.auditType.rawValue)|\(issue.compactDescription)|\(issue.detailedDescription)"
+                        : "\(issue.auditType.rawValue)|\(element?.identifier ?? "")|\(element?.label ?? "")|\(issue.compactDescription)"
+                    carry(key, XCTIssue(type: .assertionFailure,
                         compactDescription: issue.compactDescription,
-                        detailedDescription: "element \(issue.element?.label ?? "?") frame \(frame); \(issue.detailedDescription)",
+                        detailedDescription: "attempt \(attempt): element \(element?.label ?? "?") "
+                            + "(\(element?.identifier ?? "")) frame \(frame); \(issue.detailedDescription)",
                         sourceCodeContext: XCTSourceCodeContext(), associatedError: nil, attachments: []))
                 }
-                return ignored || buffered
+                // Every issue is recorded below, after all callbacks, never
+                // by XCTest mid-audit.
+                return true
             }
-            if unlocatable == 0 {
-                for issue in pendingFailures {
-                    print("AUDIT-ISSUE FAILED: \(issue.compactDescription); \(issue.detailedDescription ?? "")")
-                    record(issue)
-                }
-                break
-            }
+            if unlocatable == 0 || attempt == 3 { break }
             print("AUDIT-RETRY attempt \(attempt + 1) after \(unlocatable) unlocatable issue(s); "
-                + "discarding \(pendingFailures.count) located candidate(s) from this sample")
+                + "carrying \(carried.count) located failure(s) forward")
         }
         if let detail = gradeContrast {
             // With continueAfterFailure=false, even this already-expected
@@ -417,6 +418,19 @@ extension XCTestCase {
             ) {
                 XCTFail(detail)
             }
+        }
+        if !carriedOrder.isEmpty {
+            // Record every carried failure, then stop the test as any strict
+            // failure would.
+            let previous = continueAfterFailure
+            continueAfterFailure = true
+            for key in carriedOrder {
+                let issue = carried[key]!
+                print("AUDIT-ISSUE FAILED (recorded): \(issue.compactDescription); \(issue.detailedDescription ?? "")")
+                record(issue)
+            }
+            continueAfterFailure = previous
+            XCTFail("the accessibility audit recorded \(carriedOrder.count) failure(s)")
         }
     }
 
