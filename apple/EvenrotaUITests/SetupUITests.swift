@@ -2556,9 +2556,9 @@ extension SetupUITests {
         tapVisible(app.buttons["newDepartment.sample"], in: app)
         XCTAssertTrue(app.staticTexts["setup.departmentName"].waitForExistence(timeout: 15))
         goToStep(app, "slots")
-        // Only the iOS 27 audit reproduced Code -56. The SE keeps its
-        // original sample; r10's new delete confirmation was unreliable there.
-        if #available(iOS 27, *) { isolateStaffingSlot(in: app) }
+        // The populated sample on every device (review 2026-10-21): this is
+        // the audit of the full sample. iOS 27's Code -56 here was XCTest's
+        // 15 s audit limit, now AuditBudget; AUDIT-TIME logs each audit.
         tapVisible(app.buttons["setup.slot.cons.edit"], in: app)
         clearAndType(app.textFields["setup.slot.count.weekday"], "2", in: app)
         tapVisible(app.buttons["setup.keyboard.done"], in: app)
@@ -2637,28 +2637,6 @@ extension SetupUITests {
         try auditScreen(dark)
         tapVisible(dark.buttons["setup.slot.cancel"], in: dark)
         XCUIDevice.shared.appearance = .light
-    }
-
-    /// Keep the audit fixture to the one Slot this journey measures.
-    /// Preserve the sample's C1/C2/C3 holders and every Opening assertion.
-    /// R10's full-sample audit times out with Code -56 before callbacks;
-    /// no audit type, finding, threshold or eligibility rule is changed.
-    @MainActor private func isolateStaffingSlot(in app: XCUIApplication) {
-        XCTAssertTrue(app.buttons["setup.slot.cons.edit"].waitForExistence(timeout: 10),
-                      "the sample Slot list is ready before focusing the fixture")
-        let deletes = app.buttons.matching(NSPredicate(
-            format: "identifier BEGINSWITH 'setup.slot.' AND identifier ENDSWITH '.delete'"))
-        let otherIds = Set(deletes.allElementsBoundByIndex.map(\.identifier)
-            .filter { $0 != "setup.slot.cons.delete" }).sorted()
-        for id in otherIds {
-            let remove = app.buttons[id]
-            tapVisible(remove, in: app)
-            tapVisible(app.alerts.buttons["setup.slot.remove.confirm"].firstMatch, in: app)
-            XCTAssertTrue(remove.waitForNonExistence(timeout: 10), "the irrelevant invented Slot is removed: \(id)")
-        }
-        XCTAssertEqual(deletes.count, 1, "the focused staffing fixture has one Slot")
-        XCTAssertTrue(app.buttons["setup.slot.cons.edit"].exists, "the tested Consultant Slot is retained")
-        print("STAFFING-FIXTURE removed \(otherIds.count) unrelated invented Slots; Consultant and C1/C2/C3 retained")
     }
 
     @MainActor private func tapStaffingSwitchOn(_ row: XCUIElement, in app: XCUIApplication) {
@@ -2962,10 +2940,11 @@ extension SetupUITests {
             }
             XCUIDevice.shared.appearance = dark ? .dark : .light
             app.launch(); openSetup(app)
-            // Keep this focused on the burden controls. The populated sample
-            // reproducibly times out iOS 27's audit before any finding; the
-            // session-hours journey uses the same small-fixture mitigation.
-            // This still creates, edits and persists through the real UI.
+            // Keep this focused on the burden controls, in a new department.
+            // The populated sample's audit is testStaffingCountsAndOpeningLists;
+            // the Code -56 that first motivated this fixture was XCTest's 15 s
+            // audit limit (AuditBudget). This still creates, edits and persists
+            // through the real UI.
             focusAndType(app.textFields["newDepartment.name"], "Burden Audit", in: app)
             if app.keyboards.buttons["Return"].exists {
                 app.keyboards.buttons["Return"].tap()

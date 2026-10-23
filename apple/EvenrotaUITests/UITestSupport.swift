@@ -39,6 +39,17 @@ enum AuditChrome {
     }
 }
 
+/// The audit's time budget. XCTest gives an audit 15 s (the default of its
+/// private XCAXAuditConfiguration) unless test timeouts are on; then it gives
+/// the test's effective executionTimeAllowance (whole minutes, at least 60 s).
+/// Setting the allowance also restarts the test's watchdog. test.sh turns
+/// test timeouts on with a one-hour allowance; each audit runs with this
+/// budget and the previous allowance (and a fresh watchdog) is restored.
+/// 221b's Code -56 ("Audit failed to complete in time") was the 15 s limit.
+enum AuditBudget {
+    static let seconds: TimeInterval = 180
+}
+
 /// One content pan. The finger first travels a dead zone before content
 /// moves, and a finger travel under the pan threshold can land as a tap
 /// (r4: a 10 pt correction opened Residents). A small correction is
@@ -323,85 +334,103 @@ extension XCTestCase {
             let navGlass = navs.map { CGRect(x: $0.minX, y: $0.maxY, width: $0.width, height: AuditChrome.navigationRamp) }
             let windowFrame = app.windows.firstMatch.frame
             var unlocatable = 0
-            try app.performAccessibilityAudit { issue in
-                let frame = issue.element?.frame ?? .null
-                // Fully off-viewport content has no pixels to sample: the
-                // same element passes where a taller viewport shows it (the
-                // four-device matrix covers every part somewhere). Layout
-                // correctness itself is proven by the geometry assertions,
-                // not by sampling here. A partly visible element intersects
-                // the window and is audited as before.
-                let offscreen = !frame.isNull && !frame.isInfinite && !windowFrame.isEmpty && !windowFrame.intersects(frame)
-                let underChrome = issue.auditType == .contrast && chrome.contains { $0.intersects(frame) }
-                let inTabGlass = issue.auditType == .contrast && !underChrome && glass.contains { $0.intersects(frame) }
-                let inNavGlass = issue.auditType == .contrast && !underChrome && !inTabGlass && navGlass.contains { $0.intersects(frame) }
-                // H1: only the visible sliver wholly above a measured nav bar.
-                // Reaching below its top, invalid frames and other issue types
-                // do not qualify. No label-specific excuse is added.
-                let inTopEdge = TopEdgeAuditBand.contains(frame, contrast: issue.auditType == .contrast,
-                                                         window: windowFrame, navigationBars: navs)
-                // The planner-verified Grade false positive (round 3): matched
-                // by element label AND issue type only, and only where the
-                // measured-chrome excuses above do not already cover it (a
-                // Grade label in the tab-bar glass is glass wash, excused as
-                // such). Recorded, not failed; re-raised as expected below.
-                if !offscreen && !underChrome && !inTabGlass && !inNavGlass && !inTopEdge
-                    && issue.auditType == .contrast, let label = issue.element?.label,
-                    Self.isVerifiedContrastFalsePositive(label) {
-                    print("AUDIT-ISSUE expected (planner-verified false positive): \(issue.compactDescription); "
-                        + "element \(label) frame \(frame); \(issue.detailedDescription)")
-                    gradeContrast = "\(label) frame \(frame): \(issue.detailedDescription)"
-                    return true
-                }
-                // H2 is a pixel measurement, never a label/device whitelist.
-                // Existing chrome, H1 and expected-failure rules above remain
-                // unchanged. Every new excuse requires the reported text's
-                // own finite, non-empty, fully in-window screenshot.
-                if let element = issue.element,
-                   AuditContrast.canMeasure(contrast: issue.auditType == .contrast,
-                                            staticText: element.elementType == .staticText,
-                                            frame: frame, window: windowFrame) {
-                    let screenshot = element.screenshot()
-                    let ratio = AuditContrast.ratio(in: screenshot.image.cgImage)
-                    if AuditContrast.qualifies(ratio), let ratio {
-                        let attachment = XCTAttachment(screenshot: screenshot)
-                        attachment.name = "H2 contrast: \(element.label)"
-                        attachment.lifetime = .keepAlways
-                        self.add(attachment)
-                        print("AUDIT-ISSUE measured \(String(format: "%.4f", ratio)):1 (H2/H3): \(issue.compactDescription); "
-                            + "element \(element.label) frame \(frame); \(issue.detailedDescription)")
+            // Tree size and audit time for every attempt, so a slow audit is
+            // measured, never guessed (review 2026-10-21, Code -56).
+            let elements = app.descendants(matching: .any).count
+            let allowance = executionTimeAllowance
+            executionTimeAllowance = AuditBudget.seconds
+            let started = Date()
+            var firstCallback: Date?
+            func elapsed(_ end: Date?) -> String { end.map { String(format: "%.2f", $0.timeIntervalSince(started)) } ?? "-" }
+            defer { executionTimeAllowance = allowance }
+            do {
+                try app.performAccessibilityAudit { issue in
+                    if firstCallback == nil { firstCallback = Date() }
+                    let frame = issue.element?.frame ?? .null
+                    // Fully off-viewport content has no pixels to sample: the
+                    // same element passes where a taller viewport shows it (the
+                    // four-device matrix covers every part somewhere). Layout
+                    // correctness itself is proven by the geometry assertions,
+                    // not by sampling here. A partly visible element intersects
+                    // the window and is audited as before.
+                    let offscreen = !frame.isNull && !frame.isInfinite && !windowFrame.isEmpty && !windowFrame.intersects(frame)
+                    let underChrome = issue.auditType == .contrast && chrome.contains { $0.intersects(frame) }
+                    let inTabGlass = issue.auditType == .contrast && !underChrome && glass.contains { $0.intersects(frame) }
+                    let inNavGlass = issue.auditType == .contrast && !underChrome && !inTabGlass && navGlass.contains { $0.intersects(frame) }
+                    // H1: only the visible sliver wholly above a measured nav bar.
+                    // Reaching below its top, invalid frames and other issue types
+                    // do not qualify. No label-specific excuse is added.
+                    let inTopEdge = TopEdgeAuditBand.contains(frame, contrast: issue.auditType == .contrast,
+                                                             window: windowFrame, navigationBars: navs)
+                    // The planner-verified Grade false positive (round 3): matched
+                    // by element label AND issue type only, and only where the
+                    // measured-chrome excuses above do not already cover it (a
+                    // Grade label in the tab-bar glass is glass wash, excused as
+                    // such). Recorded, not failed; re-raised as expected below.
+                    if !offscreen && !underChrome && !inTabGlass && !inNavGlass && !inTopEdge
+                        && issue.auditType == .contrast, let label = issue.element?.label,
+                        Self.isVerifiedContrastFalsePositive(label) {
+                        print("AUDIT-ISSUE expected (planner-verified false positive): \(issue.compactDescription); "
+                            + "element \(label) frame \(frame); \(issue.detailedDescription)")
+                        gradeContrast = "\(label) frame \(frame): \(issue.detailedDescription)"
                         return true
                     }
-                    print("AUDIT-H2 stays strict: \(ratio.map { String(format: "%.4f", $0) } ?? "unmeasurable"); "
-                        + "\(issue.compactDescription); element \(element.label) frame \(frame)")
+                    // H2 is a pixel measurement, never a label/device whitelist.
+                    // Existing chrome, H1 and expected-failure rules above remain
+                    // unchanged. Every new excuse requires the reported text's
+                    // own finite, non-empty, fully in-window screenshot.
+                    if let element = issue.element,
+                       AuditContrast.canMeasure(contrast: issue.auditType == .contrast,
+                                                staticText: element.elementType == .staticText,
+                                                frame: frame, window: windowFrame) {
+                        let screenshot = element.screenshot()
+                        let ratio = AuditContrast.ratio(in: screenshot.image.cgImage)
+                        if AuditContrast.qualifies(ratio), let ratio {
+                            let attachment = XCTAttachment(screenshot: screenshot)
+                            attachment.name = "H2 contrast: \(element.label)"
+                            attachment.lifetime = .keepAlways
+                            self.add(attachment)
+                            print("AUDIT-ISSUE measured \(String(format: "%.4f", ratio)):1 (H2/H3): \(issue.compactDescription); "
+                                + "element \(element.label) frame \(frame); \(issue.detailedDescription)")
+                            return true
+                        }
+                        print("AUDIT-H2 stays strict: \(ratio.map { String(format: "%.4f", $0) } ?? "unmeasurable"); "
+                            + "\(issue.compactDescription); element \(element.label) frame \(frame)")
+                    }
+                    let lost = frame.isNull || frame.isInfinite
+                    if lost { unlocatable += 1 }
+                    if lost && attempt == 3 {
+                        // The tree around a persistent phantom, bounded: the
+                        // element list names what IS represented, so the missing
+                        // pixels can be found by difference.
+                        print("AUDIT-PHANTOM tree: \(app.debugDescription.prefix(3000))")
+                    }
+                    let ignored = offscreen || inTopEdge || underChrome || inTabGlass || inNavGlass
+                    let verdict = offscreen ? "ignored (off viewport)" : inTopEdge ? "ignored (top edge)" : underChrome ? "ignored (under the tab bar)" : inTabGlass ? "ignored (in the tab bar glass)" : inNavGlass ? "ignored (in the nav bar glass)" : lost && attempt < 3 ? "unlocatable (audit run again)" : "FAILED"
+                    print("AUDIT-ISSUE \(verdict): \(issue.compactDescription); "
+                        + "element \(issue.element?.label ?? "?") frame \(frame); \(issue.detailedDescription)"
+                        + (issue.element == nil ? "" : "; \(issue.element!.debugDescription.prefix(300))"))
+                    if !ignored && (!lost || attempt == 3) {
+                        let element = issue.element
+                        let key = lost ? "unlocatable|\(issue.auditType.rawValue)|\(issue.compactDescription)|\(issue.detailedDescription)"
+                            : "\(issue.auditType.rawValue)|\(element?.identifier ?? "")|\(element?.label ?? "")|\(issue.compactDescription)"
+                        carry(key, XCTIssue(type: .assertionFailure,
+                            compactDescription: issue.compactDescription,
+                            detailedDescription: "attempt \(attempt): element \(element?.label ?? "?") "
+                                + "(\(element?.identifier ?? "")) frame \(frame); \(issue.detailedDescription)",
+                            sourceCodeContext: XCTSourceCodeContext(), associatedError: nil, attachments: []))
+                    }
+                    // Every issue is recorded below, after all callbacks, never
+                    // by XCTest mid-audit.
+                    return true
                 }
-                let lost = frame.isNull || frame.isInfinite
-                if lost { unlocatable += 1 }
-                if lost && attempt == 3 {
-                    // The tree around a persistent phantom, bounded: the
-                    // element list names what IS represented, so the missing
-                    // pixels can be found by difference.
-                    print("AUDIT-PHANTOM tree: \(app.debugDescription.prefix(3000))")
-                }
-                let ignored = offscreen || inTopEdge || underChrome || inTabGlass || inNavGlass
-                let verdict = offscreen ? "ignored (off viewport)" : inTopEdge ? "ignored (top edge)" : underChrome ? "ignored (under the tab bar)" : inTabGlass ? "ignored (in the tab bar glass)" : inNavGlass ? "ignored (in the nav bar glass)" : lost && attempt < 3 ? "unlocatable (audit run again)" : "FAILED"
-                print("AUDIT-ISSUE \(verdict): \(issue.compactDescription); "
-                    + "element \(issue.element?.label ?? "?") frame \(frame); \(issue.detailedDescription)"
-                    + (issue.element == nil ? "" : "; \(issue.element!.debugDescription.prefix(300))"))
-                if !ignored && (!lost || attempt == 3) {
-                    let element = issue.element
-                    let key = lost ? "unlocatable|\(issue.auditType.rawValue)|\(issue.compactDescription)|\(issue.detailedDescription)"
-                        : "\(issue.auditType.rawValue)|\(element?.identifier ?? "")|\(element?.label ?? "")|\(issue.compactDescription)"
-                    carry(key, XCTIssue(type: .assertionFailure,
-                        compactDescription: issue.compactDescription,
-                        detailedDescription: "attempt \(attempt): element \(element?.label ?? "?") "
-                            + "(\(element?.identifier ?? "")) frame \(frame); \(issue.detailedDescription)",
-                        sourceCodeContext: XCTSourceCodeContext(), associatedError: nil, attachments: []))
-                }
-                // Every issue is recorded below, after all callbacks, never
-                // by XCTest mid-audit.
-                return true
+            } catch {
+                print("AUDIT-TIME attempt \(attempt): threw after \(elapsed(Date())) s; \(elements) elements; "
+                    + "budget \(Int(AuditBudget.seconds)) s; \(error)")
+                throw error
             }
+            print("AUDIT-TIME attempt \(attempt): audit \(elapsed(firstCallback ?? Date())) s, with callbacks "
+                + "\(elapsed(Date())) s; \(elements) elements; budget \(Int(AuditBudget.seconds)) s")
             if unlocatable == 0 || attempt == 3 { break }
             print("AUDIT-RETRY attempt \(attempt + 1) after \(unlocatable) unlocatable issue(s); "
                 + "carrying \(carried.count) located failure(s) forward")

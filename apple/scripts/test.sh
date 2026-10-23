@@ -8,7 +8,10 @@
 #      check-test-classes.sh: the canonical --only list is current (issue 12);
 #   5. test-scan-host.sh --check: the host scan parity check;
 #   6. one build for testing, with its warning count;
-#   7. unit and UI tests on each device, one simulator booted at a time;
+#   7. unit and UI tests on each device, one simulator booted at a time,
+#      with test timeouts on: a one-hour hang guard per test, which is also
+#      what lets an accessibility audit run longer than XCTest's 15 s
+#      default (AuditBudget in UITestSupport.swift);
 #      each missing simulator is created by name. Screenshots and results go
 #      to apple/.build-out/results/<run>/ (git-ignored).
 #      After each device, the web checks every backup that device's tests
@@ -134,6 +137,7 @@ echo "$devices" | while IFS= read -r spec; do
   TEST_RUNNER_EVENROTA_IPHONE_MEASURE=$measure TEST_RUNNER_EVENROTA_MEASURE_REVISION="$(git -C "$root" rev-parse HEAD)" TEST_RUNNER_EVENROTA_RESULTS_DIR="$run/json" TEST_RUNNER_EVENROTA_PROBE=$probe TEST_RUNNER_EVENROTA_SCAN_MEDIA="${EVENROTA_SCAN_MEDIA:-}" \
     xcodebuild test-without-building -project "$apple/Evenrota.xcodeproj" -scheme Evenrota \
     -destination "platform=iOS Simulator,id=$udid" -derivedDataPath "$dd" $only \
+    -test-timeouts-enabled YES -default-test-execution-time-allowance 3600 \
     -collect-test-diagnostics never -resultBundlePath "$run/$label.xcresult" > "$run/$label.log" 2>&1 || true
   if [ -n "$scan_probe" ]; then
     touch "$run/$label.scan-sockets.stop"
