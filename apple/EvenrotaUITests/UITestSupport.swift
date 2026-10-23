@@ -20,6 +20,64 @@ enum TopEdgeAuditBand {
     }
 }
 
+/// The audit's own chrome reserves (runAudit), shared with placement code so
+/// a placed element is measured against the same bands the audit excuses.
+enum AuditChrome {
+    /// The home-indicator strip, treated as chrome on every device.
+    static let homeIndicator: CGFloat = 25
+    /// Liquid Glass washes content this far above a bottom bar (plan 206).
+    static let barGlass: CGFloat = 40
+    /// The navigation bar's blur ramp below its frame (plan 206).
+    static let navigationRamp: CGFloat = 24
+
+    /// Below the lowest navigation bar's ramp; above the tab bar's glass, or
+    /// above the home-indicator strip's glass where there is no tab bar.
+    static func clearBand(window: CGRect, navigationBottom: CGFloat, tabBarTop: CGFloat?) -> CGRect {
+        let top = navigationBottom + navigationRamp
+        let bottom = (tabBarTop ?? window.maxY - homeIndicator) - barGlass
+        return CGRect(x: window.minX, y: top, width: window.width, height: bottom - top)
+    }
+}
+
+/// One content pan. The finger first travels a dead zone before content
+/// moves, and a finger travel under the pan threshold can land as a tap
+/// (r4: a 10 pt correction opened Residents). A small correction is
+/// therefore split into two legs that each cross the threshold and sum to
+/// the correction. The same rule on every device: no OS branch.
+enum ContentPan {
+    static let deadZone: CGFloat = 10
+    static let minimumTravel: CGFloat = 44
+
+    /// Content moves (positive moves content up) that sum to `offset`,
+    /// each needing at least `minimumTravel` of finger travel.
+    static func legs(for offset: CGFloat) -> [CGFloat] {
+        guard offset.isFinite, offset != 0 else { return [] }
+        let floor = minimumTravel - deadZone
+        if abs(offset) >= floor { return [offset] }
+        let sign: CGFloat = offset > 0 ? 1 : -1
+        return [offset + sign * floor, -sign * floor]
+    }
+
+    static func fingerTravel(for leg: CGFloat) -> CGFloat { abs(leg) + deadZone }
+}
+
+/// Where one switch touch goes (review 2026-10-21: one rule for every
+/// Setup switch on every device, from measured geometry, not the OS).
+enum SwitchTouch {
+    /// The middle half of the clear band: the r9/r10 touches that were
+    /// not delivered sat in its outer quarters, near the sheet's bottom.
+    static func band(clear: CGRect) -> CGRect { clear.insetBy(dx: 0, dy: clear.height / 4) }
+
+    /// The unoccupied end of the track. The thumb rests at the trailing end
+    /// when on; trailing is right unless the switch sits in the left half
+    /// of its row (a right-to-left layout).
+    static func point(native: CGRect, row: CGRect, isOn: Bool) -> CGPoint {
+        let rightToLeft = native.midX < row.midX
+        let thumbOnRight = isOn != rightToLeft
+        return CGPoint(x: native.minX + native.width * (thumbOnRight ? 0.25 : 0.75), y: native.midY)
+    }
+}
+
 extension XCTestCase {
 
     @MainActor func openSettings(_ app: XCUIApplication) {
@@ -243,7 +301,8 @@ extension XCTestCase {
             // The home indicator lives over the bottom edge on every device.
             let window = app.windows.firstMatch.frame
             if !window.isEmpty {
-                chrome.append(CGRect(x: window.minX, y: window.maxY - 25, width: window.width, height: 25))
+                chrome.append(CGRect(x: window.minX, y: window.maxY - AuditChrome.homeIndicator,
+                                     width: window.width, height: AuditChrome.homeIndicator))
             }
             // Liquid Glass refracts content just above the floating tab bar:
             // thin light text there samples washed out even when its own pair
@@ -253,11 +312,12 @@ extension XCTestCase {
             // the bar in the same run). The wash reaches about 35pt above the
             // bar's reported frame on the SE; 40pt covers it with a margin.
             // Elements there are excused like under-bar content, and printed.
-            let glass = chrome.map { CGRect(x: $0.minX, y: $0.minY - 40, width: $0.width, height: $0.height + 40) }
+            let glass = chrome.map { CGRect(x: $0.minX, y: $0.minY - AuditChrome.barGlass, width: $0.width,
+                                            height: $0.height + AuditChrome.barGlass) }
             // The navigation bar's blur ramps below its reported frame; top
             // content sampled there reads washed out (plan 206: marginal
             // pairs fail at 18.5pt below the bar while strong pairs survive).
-            let navGlass = navs.map { CGRect(x: $0.minX, y: $0.maxY, width: $0.width, height: 24) }
+            let navGlass = navs.map { CGRect(x: $0.minX, y: $0.maxY, width: $0.width, height: AuditChrome.navigationRamp) }
             let windowFrame = app.windows.firstMatch.frame
             var unlocatable = 0
             var pendingFailures: [XCTIssue] = []
