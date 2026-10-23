@@ -262,9 +262,9 @@ enum BurdenAuditPlacement {
     }
 }
 
-/// A retry is permitted only for an unchanged, coherent local draft switch.
-/// It cannot recover a changed value, native/row disagreement, movement,
-/// occlusion, disabled input, or a missing/invalid accessibility snapshot.
+/// The measured state of a draft switch before its one touch: coherent
+/// Boolean values, finite frames inside the clear band, enabled, hittable
+/// and unobstructed. The touch is refused unless this is ready.
 enum DraftSwitchRetryProof {
     struct Snapshot: Equatable {
         var rowValue: String?
@@ -285,10 +285,6 @@ enum DraftSwitchRetryProof {
                 && clearBand.contains(rowFrame) && clearBand.contains(nativeFrame)
                 && enabled && hittable && unobstructed
         }
-    }
-
-    static func allowsRetry(before: Snapshot, after: Snapshot) -> Bool {
-        before.ready && before == after
     }
 
     static func boolean(_ raw: Any?) -> String? {
@@ -939,11 +935,9 @@ final class SetupUITests: XCTestCase {
         }
     }
 
-    /// These Slot-form draft flags have synchronous local setters and seed
-    /// once; cyclePreview only updates preview, never the flags. A stable
-    /// row AND native value unchanged for the full original 10 s therefore
-    /// proves no activation was delivered. Do not use this recovery for an
-    /// asynchronous model operation (Academic Day keeps its separate path).
+    /// These Slot-form draft flags have synchronous local setters, so one
+    /// touch must change the value within 10 s. A value still unchanged
+    /// then fails, with before/after evidence attached; there is no re-tap.
     @MainActor private func tapDraftSwitchTrack(_ nativeSwitch: XCUIElement, row: XCUIElement) {
         if #available(iOS 27, *) {
             let app = XCUIApplication()
@@ -992,32 +986,17 @@ final class SetupUITests: XCTestCase {
             print("DRAFT-SWITCH-RESULT \(row.identifier): \(String(describing: before.rowValue)) -> \(String(describing: row.value)); expected \(expected); result \(result.rawValue)")
             if result == .completed { return }
 
+            // No re-tap: a touch that does not change the value is the
+            // regression this test exists to catch (review 2026-10-21).
             let after = snapshot()
-            let afterScreen = app.screenshot()
-            let afterTree = row.debugDescription
-            if DraftSwitchRetryProof.allowsRetry(before: before, after: after) {
-                waitForStableFrame(nativeSwitch)
-            }
-            let final = snapshot()
-            let permitted = result == .timedOut
-                && DraftSwitchRetryProof.allowsRetry(before: before, after: after)
-                && DraftSwitchRetryProof.allowsRetry(before: before, after: final)
             let name = "switch-no-activation-\(row.identifier)-\(UUID().uuidString)"
-            let proof = XCTAttachment(string: "First wait: \(result.rawValue), 10 s\nBefore: \(before)\nAfter: \(after)\nRechecked: \(final)\nRetry permitted: \(permitted)\nBEFORE\n\(beforeTree)\nAFTER\n\(afterTree)")
+            let proof = XCTAttachment(string: "First wait: \(result.rawValue), 10 s\nBefore: \(before)\nAfter: \(after)\nBEFORE\n\(beforeTree)\nAFTER\n\(row.debugDescription)")
             proof.name = name + "-proof"; proof.lifetime = .keepAlways; add(proof)
-            for (phase, screen) in [("before", beforeScreen), ("after", afterScreen)] {
+            for (phase, screen) in [("before", beforeScreen), ("after", app.screenshot())] {
                 let image = XCTAttachment(screenshot: screen)
                 image.name = name + "-" + phase; image.lifetime = .keepAlways; add(image)
             }
-            guard permitted else {
-                XCTFail("one draft-switch touch did not change the value; a re-tap is forbidden without unchanged-state proof: \(name)")
-                return
-            }
-            print("DRAFT-SWITCH-UNDELIVERED \(row.identifier): unchanged row/native values and frames through 10 s; rechecked enabled, hittable, no overlay; proof \(name); one re-tap")
-            touch()
-            let retried = waitForChange()
-            print("DRAFT-SWITCH-RETRY-RESULT \(row.identifier): value \(String(describing: row.value)); expected \(expected); result \(retried.rawValue)")
-            XCTAssertEqual(retried, .completed, "one activation follows the proved undelivered touch; no further re-tap")
+            XCTFail("one draft-switch touch did not change \(row.identifier) to \(expected) within 10 s: \(name)")
         } else {
             nativeSwitch.tap()
         }
