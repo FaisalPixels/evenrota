@@ -67,8 +67,8 @@ export function SetupWizard() {
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-col gap-1">
-        <h2 className="text-xs font-semibold tracking-[0.12em] text-accent uppercase">{t('page.setup.title')}</h2>
-        <p className="font-display text-2xl font-semibold tracking-tight">{dept.name}</p>
+        <h2 className="font-display text-2xl font-semibold tracking-tight">{t('page.setup.title')}</h2>
+        <p className="text-sm text-muted">{dept.name}</p>
       </div>
       <div className="flex flex-col gap-6 md:flex-row md:items-start">
         <nav
@@ -84,7 +84,7 @@ export function SetupWizard() {
                 type="button"
                 aria-current={current ? 'step' : undefined}
                 onClick={() => goTo(id)}
-                className={`group flex items-center gap-3 rounded-xl px-2.5 py-2 text-start text-sm font-medium whitespace-nowrap transition-colors ${
+                className={`group flex items-center gap-3 rounded-xl px-2.5 py-2 text-start text-sm font-medium whitespace-nowrap transition-colors pointer-coarse:min-h-11 ${
                   current ? 'bg-accent-soft text-accent-strong' : 'text-muted hover:bg-surface-2 hover:text-text'
                 }`}
               >

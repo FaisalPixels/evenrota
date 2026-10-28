@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { GitCompareArrows } from 'lucide-react';
+import { Check, GitCompareArrows } from 'lucide-react';
 import { MonthArrow, MONTH_TITLE_CLASSES } from '../../components/MonthNav';
 import type { Call, Department, GenerateResult, ISODate, MonthKey, RuleId, ValidationResult } from '@rota/engine';
 import { monthOf, RULES } from '@rota/engine';
@@ -348,8 +348,16 @@ function MetricCell({ testid, value, better }: { testid: string; value: CellValu
             : String(value.n)
           : '—';
   return (
-    <td data-testid={testid} data-better={better ? 'true' : undefined} className={`py-1 pe-3 tabular-nums ${better ? 'font-semibold text-ok' : ''}`}>
-      {text}
+    <td
+      data-testid={testid}
+      data-better={better ? 'true' : undefined}
+      aria-label={better ? `${text} — ${t('compare.better')}` : undefined}
+      className={`py-1 pe-3 tabular-nums ${better ? 'font-semibold text-ok' : ''}`}
+    >
+      <span className="inline-flex items-center gap-1">
+        {better && <Check aria-hidden="true" className="h-3.5 w-3.5" />}
+        {text}
+      </span>
     </td>
   );
 }

@@ -955,6 +955,7 @@ export const en = {
   'rota.publishedPartialOnly': 'A published month regenerates only from a date, never the whole month.',
   'rota.goToInputs': 'Monthly Inputs',
   'rota.goToFairness': 'Fairness',
+  'rota.skipToShare': 'Skip to Share',
 
   'rota.generate': 'Generate Draft',
   'rota.generate.confirmTitle': 'Replace the Draft?',
@@ -1177,6 +1178,7 @@ export const en = {
   'compare.col.metric': 'Metric',
   'compare.col.real': 'Real',
   'compare.col.engine': 'Engine',
+  'compare.better': 'Better',
   'compare.row.emptySlots': 'Empty Slots',
   'compare.row.strictCost': 'Strict cost',
   'compare.row.calls': 'Calls per month',
