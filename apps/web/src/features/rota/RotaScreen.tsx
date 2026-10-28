@@ -225,8 +225,6 @@ export default function RotaScreen({ month }: { month: MonthKey }) {
 
       <PublishControls record={record} month={month} rota={rota} viewingRevision={viewingRevision} onViewRevision={setViewingRevision} />
 
-      <ShareButtons month={month} />
-
       {viewed && (
         <div role="note" className="rounded-md border border-surface-2 bg-surface-2/50 p-3 text-sm" data-testid="viewing-banner">
           {t('publish.history.viewing', { label: revisionLabel(viewed.number) })}{' '}
@@ -299,6 +297,8 @@ export default function RotaScreen({ month }: { month: MonthKey }) {
         </div>
         {!viewed && selected && <SlotPanel record={record} month={month} rota={rota} selected={selected} onClose={() => setSelected(null)} />}
       </div>
+
+      <ShareButtons month={month} />
 
       {!viewed && <BreaksPanel validation={validation} onSelect={setSelected} />}
 

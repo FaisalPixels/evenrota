@@ -10,6 +10,11 @@ test('an ungenerated month explains the next step without an alarming validation
   await expect(page.getByTestId('rota-status')).toHaveCount(0);
   await expect(page.getByTestId('status-counts')).toHaveCount(0);
   await expect(page.getByTestId('generate')).toBeVisible();
+  const shareFollowsGrid = await page.getByTestId('rota-grid').evaluate((grid) => {
+    const share = document.querySelector('[data-testid="share"]');
+    return share !== null && (grid.compareDocumentPosition(share) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
+  });
+  expect(shareFollowsGrid).toBe(true);
 });
 
 test('Rota header links meet the 44 px touch target', async ({ page }) => {
