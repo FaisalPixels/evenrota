@@ -29,7 +29,7 @@ export function OnCallToday({ record, date = today() }: { record: DepartmentReco
       <div className="flex flex-wrap items-center gap-3 rounded-xl border border-dashed border-line bg-surface/60 px-4 py-3 text-sm" data-testid="on-call-today">
         <CalendarDays aria-hidden="true" className="h-4 w-4 text-muted" />
         <span className="text-muted">{t('design.today.none', { date: formatDate(date) })}</span>
-        <Link to={`/rota/${month}`} className="ms-auto font-medium text-accent hover:underline">
+        <Link to={`/rota/${month}`} className="ms-auto inline-flex items-center font-medium text-accent hover:underline pointer-coarse:min-h-11">
           {t('design.today.open')}
         </Link>
       </div>
@@ -49,7 +49,7 @@ export function OnCallToday({ record, date = today() }: { record: DepartmentReco
         <span className="text-sm text-muted">
           {formatDate(date)} · {dept.name}
         </span>
-        <Link to={`/rota/${month}`} className="ms-auto text-sm font-medium text-accent hover:underline">
+        <Link to={`/rota/${month}`} className="ms-auto inline-flex items-center text-sm font-medium text-accent hover:underline pointer-coarse:min-h-11">
           {t('design.today.open')}
         </Link>
       </div>

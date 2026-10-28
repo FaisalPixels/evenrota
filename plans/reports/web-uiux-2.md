@@ -20,6 +20,7 @@ Walk the first visit/demo, Home, Setup, all Monthly Inputs tabs, Rota states and
 | 6 | Compare marks the better metric only with green text, bold weight and a `data-better` attribute, so the distinction is not announced and is weak without colour. | Compare results | Medium (a11y) | Add a visible check plus an accessible “Better” label while retaining the numeric cell text and `data-better` contract. |
 | 7 | Publish and export controls precede the Rota grid on phones, pushing the month’s primary content below several control rows. | Rota, Draft and Published, 390 px | Medium | Keep generation and publication close to the status, but move Share below the grid in reading and focus order so the Rota remains the hero. |
 | 8 | The previous pass left behaviour/state items open: publishing an empty Rota and loss of “Best possible” after reload. | Rota | Not UI-only | Do not change behaviour or persisted/engine state in this pass; record them for their owning plans. |
+| 9 | The 209-state visual audit found raw inputs, Rota cells, Swap options and several action links below 44 px on coarse pointers; small checkbox boxes did have labels, but those labels were also too short. | Global, especially Rota, Setup Rules and Settings | Medium (a11y) | Add a global coarse-pointer floor for buttons and form controls, make checkbox/radio labels 44 px high, and give action links inline-flex 44 px targets. Preserve the denser fine-pointer layout. |
 
 ## Accessible-name/test-id changes
 

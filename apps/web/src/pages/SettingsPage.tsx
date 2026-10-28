@@ -142,10 +142,10 @@ export function SettingsPage() {
 
       <div className="flex flex-col gap-2">
         <ImportRotaLink />
-        <Link to="/setup?step=opening" className="text-sm font-medium text-accent underline">
+        <Link to="/setup?step=opening" className="inline-flex items-center text-sm font-medium text-accent underline pointer-coarse:min-h-11">
           {t('opening.settingsLink')}
         </Link>
-        <Link to="/settings/diagnostics" className="text-sm font-medium text-accent underline">
+        <Link to="/settings/diagnostics" className="inline-flex items-center text-sm font-medium text-accent underline pointer-coarse:min-h-11">
           {t('settings.diagnosticsLink')}
         </Link>
       </div>

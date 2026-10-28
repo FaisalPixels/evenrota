@@ -28,4 +28,9 @@ test('Rota header links meet the 44 px touch target', async ({ page }) => {
     expect(box).not.toBeNull();
     expect(box!.height).toBeGreaterThanOrEqual(44);
   }
+  for (const target of [page.getByTestId('generate'), page.getByTestId('cell-2026-04-01-cons')]) {
+    const box = await target.boundingBox();
+    expect(box).not.toBeNull();
+    expect(box!.height).toBeGreaterThanOrEqual(44);
+  }
 });
