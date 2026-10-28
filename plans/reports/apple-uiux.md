@@ -71,7 +71,7 @@ No token is needed for this pass. If A2 is adopted with a tinted fill rather tha
 - `apple/scripts/build-core.sh`, then `xcodebuild build-for-testing … -derivedDataPath apple/.build-out/dd-uiux`.
 - Run outside the command sandbox, which refuses `nice`'s `setpriority`. The 1-minute load was ≤ 13 before each build.
 - **Build 1** at `e2a38dc` (findings 1–10): **TEST BUILD SUCCEEDED, 0 warnings.**
-- **Build 2** at the final code commit: see the last section.
+- **Build 2** at `5322ada`, which holds every code change (findings 1–10 and 16–18): **TEST BUILD SUCCEEDED, 0 warnings** (18:54, load 5). Later commits touch only this report.
 - Neither build booted a simulator.
 
 ## Screens touched (for the simulator re-run)
