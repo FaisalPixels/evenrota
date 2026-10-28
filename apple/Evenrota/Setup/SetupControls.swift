@@ -732,6 +732,7 @@ struct SetupDisclosure<Content: View>: View {
     var identifier: String
     @ViewBuilder let content: () -> Content
     @State private var open = false
+    @Environment(\.layoutDirection) private var layoutDirection
 
     var body: some View {
         VStack(alignment: .leading, spacing: Tokens.Spacing.base * 3) {
@@ -739,8 +740,10 @@ struct SetupDisclosure<Content: View>: View {
                 withAnimation { open.toggle() }
             } label: {
                 HStack(spacing: Tokens.Spacing.base * 2) {
+                    // chevron.forward mirrors right to left but a rotation does
+                    // not: turn it the other way there, so open points down.
                     Image(systemName: "chevron.forward")
-                        .rotationEffect(.degrees(open ? 90 : 0))
+                        .rotationEffect(.degrees(open ? (layoutDirection == .rightToLeft ? -90 : 90) : 0))
                         .accessibilityHidden(true)
                     Text(verbatim: title)
                         .font(.system(Tokens.TextStyle.base, weight: .medium))
