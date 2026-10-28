@@ -74,6 +74,12 @@ if [ "$measure" = 1 ] && { [ "$device_count" -ne 1 ] || [ "$only" != " -only-tes
   exit 2
 fi
 [ -n "$devices" ] || devices=$DEFAULT_DEVICES
+# Plan 208's opt-in scan image: when set, it must be a readable file. Unset,
+# it reaches the runner as "" and the scan tests name it (scanMediaPath).
+if [ -n "${EVENROTA_SCAN_MEDIA+set}" ] && { [ ! -f "$EVENROTA_SCAN_MEDIA" ] || [ ! -r "$EVENROTA_SCAN_MEDIA" ]; }; then
+  echo "EVENROTA_SCAN_MEDIA must name a readable image file (make one with apple/scripts/invented-scan-ui.swift): '$EVENROTA_SCAN_MEDIA'" >&2
+  exit 2
+fi
 
 # Preflight (R0/P2): the host-only steps, in order, stopping at the first
 # failure (set -e). Builders run this before any simulator queue is written
