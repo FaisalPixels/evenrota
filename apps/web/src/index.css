@@ -53,6 +53,32 @@ body {
   border-radius: 6px;
 }
 
+/* Coarse pointers get one consistent target floor, including raw controls and grid cells. */
+@media (pointer: coarse) {
+  button,
+  input:not([type='checkbox']):not([type='radio']),
+  select,
+  textarea {
+    min-height: 44px;
+  }
+  /* WebKit's native select ignores min-height and vertical padding, so a
+     one-line select gets a height: 44px at default text, growing with the
+     root font size so enlarged text is never clipped. Listboxes keep theirs. */
+  select:not([multiple]):not([size]) {
+    height: max(44px, 2.75rem);
+  }
+  input[type='checkbox'],
+  input[type='radio'] {
+    min-width: 20px;
+    min-height: 20px;
+  }
+  label:has(> input[type='checkbox']),
+  label:has(> input[type='radio']) {
+    min-height: 44px;
+    align-items: center;
+  }
+}
+
 /* Dates, counts and times line up in columns. */
 .tabular {
   font-variant-numeric: tabular-nums;

@@ -21,7 +21,7 @@ export function RotaPage() {
       <div className="flex flex-col gap-4">
         <h2 className="text-xl font-semibold">{t('page.rota.title')}</h2>
         <p className="text-sm text-muted">{t('setup.noDepartment.description')}</p>
-        <Link to="/" className="text-sm font-medium text-accent underline">
+        <Link to="/" className="inline-flex items-center text-sm font-medium text-accent underline pointer-coarse:min-h-11">
           {t('setup.noDepartment.goHome')}
         </Link>
       </div>
@@ -36,7 +36,7 @@ export function RotaPage() {
     <div className="flex flex-col gap-4">
       {comparable && (
         <div>
-          <Link to={`/compare/${month}`} data-testid="compare-link" className="text-sm font-medium text-accent underline">
+          <Link to={`/compare/${month}`} data-testid="compare-link" className="inline-flex items-center text-sm font-medium text-accent underline pointer-coarse:min-h-11">
             {t('compare.link')}
           </Link>
         </div>

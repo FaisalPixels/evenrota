@@ -33,7 +33,7 @@ export function ShareButtons({ month }: { month: MonthKey }) {
   }
 
   return (
-    <Card className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3" data-testid="share">
+    <Card id="rota-share" tabIndex={-1} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3" data-testid="share">
       <div className="flex min-w-0 flex-1 flex-col">
         <h3 className="text-sm font-semibold">{t('export.heading')}</h3>
         {!published && (

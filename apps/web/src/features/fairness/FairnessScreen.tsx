@@ -351,7 +351,7 @@ function MonthTab({
         return (
           <Card key={grade.id} data-testid={`fairness-grade-${grade.id}`}>
             <h3 className="mb-3 text-base font-semibold">{grade.name}</h3>
-            <Table data-testid={`fairness-table-${grade.id}`}>
+            <Table framed={false} data-testid={`fairness-table-${grade.id}`}>
               <thead>
                 <tr>
                   <th scope="col" className="pb-2 text-start text-xs font-medium text-muted">{t('fairness.col.doctor')}</th>

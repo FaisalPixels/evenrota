@@ -204,6 +204,8 @@ describe('ComparePage', () => {
     // Lower is better: the engine's 0 empty Slots and 2 Strict cost win.
     expect(screen.getByTestId('compare-engine-empty').textContent).toBe('0');
     expect(screen.getByTestId('compare-engine-empty').getAttribute('data-better')).toBe('true');
+    expect(screen.getByTestId('compare-engine-empty').getAttribute('aria-label')).toBe('0 — Better');
+    expect(screen.getByTestId('compare-engine-empty').querySelector('svg')).not.toBeNull();
     expect(screen.getByTestId('compare-real-empty').getAttribute('data-better')).toBeNull();
     expect(screen.getByTestId('compare-engine-strictCost').getAttribute('data-better')).toBe('true');
     // Narrower ranges are better; the real rule row is not highlighted against 0 breaks…

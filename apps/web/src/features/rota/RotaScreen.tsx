@@ -77,6 +77,8 @@ export default function RotaScreen({ month }: { month: MonthKey }) {
    * of flipping back to the introduction.
    */
   const noDraft = rota.calls.length === 0 && rota.monthRecord.lastGeneration === undefined;
+  /** The first-Draft introduction is showing, which explains the empty month itself. */
+  const firstDraftIntro = noDraft && !rota.published;
 
   /** The Revision being viewed read-only, whose Calls the grid shows instead of the working view. */
   const viewed = viewingRevision !== null ? (rota.monthRecord.revisions.find((r) => r.number === viewingRevision) ?? null) : null;
@@ -135,14 +137,14 @@ export default function RotaScreen({ month }: { month: MonthKey }) {
         <span className="flex-1" />
         <Link
           to={`/inputs/${month}`}
-          className="inline-flex h-9 items-center gap-2 rounded-lg px-3 text-sm font-medium text-muted hover:bg-surface-2 hover:text-text"
+          className="inline-flex h-9 items-center gap-2 rounded-lg px-3 text-sm font-medium text-muted hover:bg-surface-2 hover:text-text pointer-coarse:min-h-11"
         >
           <ClipboardList aria-hidden="true" className="h-4 w-4" />
           {t('rota.goToInputs')}
         </Link>
         <Link
           to={`/fairness/${month}`}
-          className="inline-flex h-9 items-center gap-2 rounded-lg px-3 text-sm font-medium text-muted hover:bg-surface-2 hover:text-text"
+          className="inline-flex h-9 items-center gap-2 rounded-lg px-3 text-sm font-medium text-muted hover:bg-surface-2 hover:text-text pointer-coarse:min-h-11"
         >
           <Scale aria-hidden="true" className="h-4 w-4" />
           {t('rota.goToFairness')}
@@ -225,8 +227,6 @@ export default function RotaScreen({ month }: { month: MonthKey }) {
 
       <PublishControls record={record} month={month} rota={rota} viewingRevision={viewingRevision} onViewRevision={setViewingRevision} />
 
-      <ShareButtons month={month} />
-
       {viewed && (
         <div role="note" className="rounded-md border border-surface-2 bg-surface-2/50 p-3 text-sm" data-testid="viewing-banner">
           {t('publish.history.viewing', { label: revisionLabel(viewed.number) })}{' '}
@@ -236,7 +236,7 @@ export default function RotaScreen({ month }: { month: MonthKey }) {
         </div>
       )}
 
-      {!viewed && (
+      {!viewed && !firstDraftIntro && (
         <div className="flex flex-wrap items-center gap-2 text-sm" data-testid="rota-status">
           <span data-testid="status-counts" className="tabular rounded-full border border-line bg-surface px-3 py-1 text-xs font-medium shadow-[var(--shadow-card)]">
             {validation?.empty.some(e => e.required !== undefined) ? t('staffing.status', { places: validation.empty.reduce((n, e) => n + (e.missing ?? 1), 0), cells: validation.empty.length, s: strictCount, f: softCount, h: hardCount }) : t('rota.status', { n: validation?.empty.reduce((n, e) => n + (e.missing ?? 1), 0) ?? 0, s: strictCount, f: softCount, h: hardCount })}
@@ -285,6 +285,19 @@ export default function RotaScreen({ month }: { month: MonthKey }) {
         </Card>
       )}
 
+      {/* Share sits below the grid; keyboard users skip its cells to reach it. */}
+      <a
+        href="#rota-share"
+        data-testid="skip-to-share"
+        onClick={(e) => {
+          e.preventDefault();
+          document.getElementById('rota-share')?.focus();
+        }}
+        className="sr-only focus:not-sr-only focus:self-start focus:rounded-md focus:bg-surface focus:px-3 focus:py-2 focus:text-sm focus:font-medium focus:text-accent"
+      >
+        {t('rota.skipToShare')}
+      </a>
+
       <div className="flex flex-col gap-4 lg:flex-row lg:items-start">
         <div className="min-w-0 flex-1">
           <RotaGrid
@@ -299,6 +312,8 @@ export default function RotaScreen({ month }: { month: MonthKey }) {
         </div>
         {!viewed && selected && <SlotPanel record={record} month={month} rota={rota} selected={selected} onClose={() => setSelected(null)} />}
       </div>
+
+      <ShareButtons month={month} />
 
       {!viewed && <BreaksPanel validation={validation} onSelect={setSelected} />}
 

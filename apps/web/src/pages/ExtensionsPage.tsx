@@ -57,7 +57,7 @@ function NumberCell({ entry, copied, onCopy }: { entry: DirectoryEntry; copied: 
     );
   }
   return (
-    <a className="underline underline-offset-2" href={`tel:${entry.number}`} aria-label={t('dir.entry.call', { service: entry.service })}>
+    <a className="inline-flex items-center underline underline-offset-2 pointer-coarse:min-h-11" href={`tel:${entry.number}`} aria-label={t('dir.entry.call', { service: entry.service })}>
       <Digits value={entry.number} />
     </a>
   );
