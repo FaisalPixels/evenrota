@@ -135,14 +135,14 @@ export default function RotaScreen({ month }: { month: MonthKey }) {
         <span className="flex-1" />
         <Link
           to={`/inputs/${month}`}
-          className="inline-flex h-9 items-center gap-2 rounded-lg px-3 text-sm font-medium text-muted hover:bg-surface-2 hover:text-text"
+          className="inline-flex h-9 items-center gap-2 rounded-lg px-3 text-sm font-medium text-muted hover:bg-surface-2 hover:text-text pointer-coarse:min-h-11"
         >
           <ClipboardList aria-hidden="true" className="h-4 w-4" />
           {t('rota.goToInputs')}
         </Link>
         <Link
           to={`/fairness/${month}`}
-          className="inline-flex h-9 items-center gap-2 rounded-lg px-3 text-sm font-medium text-muted hover:bg-surface-2 hover:text-text"
+          className="inline-flex h-9 items-center gap-2 rounded-lg px-3 text-sm font-medium text-muted hover:bg-surface-2 hover:text-text pointer-coarse:min-h-11"
         >
           <Scale aria-hidden="true" className="h-4 w-4" />
           {t('rota.goToFairness')}
