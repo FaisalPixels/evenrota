@@ -380,26 +380,46 @@ final class SetupUITests: XCTestCase {
         // Warmup: the calls cell crosses the bottom edge with no text in the
         // window, so the rows rest as they are (that audit passed).
         let engineBand = CGRect(x: 0, y: 98, width: 375, height: 446)
-        func cell(_ minY: CGFloat, _ height: CGFloat, _ texts: [(CGFloat, CGFloat)]) -> (cell: CGRect, texts: [CGRect]) {
+        func cell(_ minY: CGFloat, _ height: CGFloat, _ texts: [(CGFloat, CGFloat)]) -> ListEdge.Cell {
             (CGRect(x: 16, y: minY, width: 343, height: height),
              texts.map { CGRect(x: 32, y: $0.0, width: 100, height: $0.1) })
         }
         let warmupPlace = [cell(5.5, 172, [(20.5, 69), (93.5, 69)]), cell(177.5, 240, [(192.5, 137), (333.5, 69)]),
                            cell(417.5, 240, [(432.5, 137), (573.5, 69)]), cell(657.5, 172, [(672.5, 69), (745.5, 69)])]
-        XCTAssertEqual(ListEdge.offset(target: warmupPlace[1].cell, band: engineBand, window: window,
-                                       cells: warmupPlace), 0)
+        XCTAssertEqual(ListEdge.shownTexts(window: window, cells: warmupPlace), 0)
+        XCTAssertEqual(ListEdge.moves(target: warmupPlace[1].cell, band: engineBand, window: window,
+                                      cells: warmupPlace).first, 0)
         // Calls: the warmup cell crosses the top edge with both texts shown
         // (the two phantoms). The nearest clean place moves content up 111.
         let callsPlace = [cell(-116, 240, [(-101, 137), (40, 69)]), cell(124, 240, [(139, 137), (280, 69)]),
                           cell(364, 172, [(379, 69), (452, 69)])]
-        XCTAssertEqual(ListEdge.offset(target: callsPlace[2].cell, band: engineBand, window: window,
-                                       cells: callsPlace), 111)
+        XCTAssertEqual(ListEdge.shownTexts(window: window, cells: callsPlace), 2)
+        XCTAssertEqual(ListEdge.moves(target: callsPlace[2].cell, band: engineBand, window: window,
+                                      cells: callsPlace).first, 111)
+        // Review 2026-10-28: the nearest move each way is offered, so a
+        // blocked direction still leaves the other.
+        let reviewBand = CGRect(x: 0, y: 100, width: 375, height: 400)
+        let both = ListEdge.moves(target: CGRect(x: 16, y: 300, width: 343, height: 100), band: reviewBand,
+                                  window: window, cells: [cell(-30, 50, [(-20, 30)])])
+        XCTAssertEqual(both.first, 12)
+        XCTAssertEqual(both.first { $0 < 0 }, -32)
+        // A tall cell across both edges whose texts are both outside the
+        // window is harmless: the gap between them is not text.
+        let gap = [cell(-100, 900, [(-90, 10), (780, 10)])]
+        XCTAssertEqual(ListEdge.shownTexts(window: window, cells: gap), 0)
+        XCTAssertEqual(ListEdge.moves(target: CGRect(x: 16, y: 200, width: 343, height: 100), band: engineBand,
+                                      window: window, cells: gap).first, 0)
+        // A place 1 pt wide is found at its exact limits when the 2 pt
+        // margins would rule it out.
+        let narrow = ListEdge.moves(target: CGRect(x: 16, y: 300, width: 343, height: 100), band: reviewBand,
+                                    window: window, cells: [cell(-150, 200, [(-140, 190)]), cell(51, 249, [(60, 230)])])
+        XCTAssertEqual(narrow.first, 50)
         // A row taller than the band, or a crossing cell shown wherever the
         // row fits, has no clean place.
-        XCTAssertNil(ListEdge.offset(target: CGRect(x: 16, y: 0, width: 343, height: 600), band: engineBand,
-                                     window: window, cells: []))
-        XCTAssertNil(ListEdge.offset(target: CGRect(x: 16, y: 300, width: 343, height: 100), band: engineBand,
-                                     window: window, cells: [cell(-400, 700, [(-390, 680)])]))
+        XCTAssertEqual(ListEdge.moves(target: CGRect(x: 16, y: 0, width: 343, height: 600), band: engineBand,
+                                      window: window, cells: []), [])
+        XCTAssertEqual(ListEdge.moves(target: CGRect(x: 16, y: 300, width: 343, height: 100), band: engineBand,
+                                      window: window, cells: [cell(-400, 700, [(-390, 680)])]), [])
     }
 
     func testHolidayCaptionPlacementClearsNavigationBand() throws {
