@@ -1,43 +1,95 @@
 # Web UI/UX pass 2: findings and report
 
-**Branch:** `plan/web-uiux-2`, based on `phase-2` at `67dde8ab2393bc6fe427a6a336d088197b48aead`.
+**Branch:** `plan/web-uiux-2`  
+**Base:** `phase-2` at `67dde8ab2393bc6fe427a6a336d088197b48aead`  
+**Head at gate completion:** `15f9dbfea1cefaf7736292ab4ba01c5f93ec2558` (this report is the following documentation commit)
 
-**Scope:** `apps/web` UI and end-to-end tests only. No engine, schema, backup-format, shared-token, dependency, font, Apple or script changes. Existing labels, roles and test ids remain stable unless explicitly logged below.
+**Scope:** `apps/web` UI and end-to-end tests only. No engine, schema, backup-format, shared-token, dependency, font, Apple or script changes. Existing labels, roles and test ids remain stable except for the intentional Compare accessible-name addition logged below.
 
-## Audit plan
+## Audit coverage
 
-Walk the first visit/demo, Home, Setup, all Monthly Inputs tabs, Rota states and editing, exports, Fairness, Compare, Extensions, and Settings/backups at 390, 820 and 1280 px, in light and dark, and with `?dir=rtl`. Check phone ergonomics, hierarchy, empty states, focus, touch targets, non-colour cues and logical layout. Use only the invented sample/demo department. Screenshots and temporary Playwright configuration live under `$TMPDIR`; the server and tests use port 4191 only.
+- Walked first visit/demo, Home, Setup, every Monthly Inputs tab, ungenerated/generating/Draft/Published Rota, cover and Swap, exports, Fairness, Compare, Extensions, and Settings/backups.
+- Covered 390, 820 and 1280 px, light and dark, and `?dir=rtl`, using only the invented sample/demo department.
+- The automated visual pass captured **209 states and 203 screenshots**. It found **0 horizontal page overflows, 0 direction failures and 0 console errors**. Phone headers measured **120–136 px**, down from roughly 180 px.
+- Coarse-pointer targets were checked against 44 px; checkbox/radio targets were measured by their labels. The final WebKit-only native-select sizing patch is covered by the two-engine Playwright gate below.
+- All screenshots and temporary Playwright configs are under `$TMPDIR`. The dev/preview servers used port 4191 only and were stopped.
 
 ## Findings
 
-| # | Issue | Where | Severity | Fix planned |
-|---|---|---|---|---|
-| 1 | The phone header stacks brand, department, navigation and save status into roughly 180 px, leaving little room for the task; the sideways nav also has no visual overflow hint. | App shell, 390 px | High | Combine brand and department on one phone row, tighten only narrow-screen spacing, and add a non-interactive inline-end overflow fade. Keep the desktop sidebar and all names/test ids unchanged. |
-| 2 | Before the first generation, validation reports every uncovered cell as “120 empty Slots”, which reads like a failure before the Scheduler has asked for a Draft. | Rota, ungenerated | High | Suppress the validation summary only in the genuine no-Draft state; the first-Draft panel already explains the next step. Preserve `rota-status` and `status-counts` once generation has been attempted. |
-| 3 | Setup’s page heading is a small uppercase accent label while the department name looks like the page title; step buttons also miss the 44 px coarse-pointer target. | Setup | Medium | Make “Setup” the display heading, the department name secondary text, and step buttons at least 44 px high on coarse pointers. Keep heading level and accessible text stable. |
-| 4 | Rota’s “Monthly Inputs” and “Fairness” links remain 36 px high on touch screens, unlike the shared month arrows and buttons. | Rota header | Medium (a11y) | Apply the shared coarse-pointer minimum target without changing desktop density or link names. |
-| 5 | Fairness places a bordered, shadowed table directly inside another bordered, shadowed card, adding visual noise and reducing usable width. | Fairness month tables | Low | Support an unframed Table presentation and use it inside the existing Grade card; preserve the table element, headers and test ids. |
-| 6 | Compare marks the better metric only with green text, bold weight and a `data-better` attribute, so the distinction is not announced and is weak without colour. | Compare results | Medium (a11y) | Add a visible check plus an accessible “Better” label while retaining the numeric cell text and `data-better` contract. |
-| 7 | Publish and export controls precede the Rota grid on phones, pushing the month’s primary content below several control rows. | Rota, Draft and Published, 390 px | Medium | Keep generation and publication close to the status, but move Share below the grid in reading and focus order so the Rota remains the hero. |
-| 8 | The previous pass left behaviour/state items open: publishing an empty Rota and loss of “Best possible” after reload. | Rota | Not UI-only | Do not change behaviour or persisted/engine state in this pass; record them for their owning plans. |
-| 9 | The 209-state visual audit found raw inputs, Rota cells, Swap options and several action links below 44 px on coarse pointers; small checkbox boxes did have labels, but those labels were also too short. | Global, especially Rota, Setup Rules and Settings | Medium (a11y) | Add a global coarse-pointer floor for buttons and form controls, make checkbox/radio labels 44 px high, and give action links inline-flex 44 px targets. Preserve the denser fine-pointer layout. |
+| # | Issue | Where | Severity | Fixed | Result |
+|---|---|---|---|---|---|
+| 1 | The phone header consumed roughly 180 px and the sideways nav had no overflow hint. | App shell, 390 px | High | Yes | Brand and department share one narrow-screen row; spacing is tighter only below `lg`. An overflow-aware chevron appears at the inline end and disappears at the scroll end in LTR and RTL. |
+| 2 | Before first generation, “120 empty Slots” read like a failure before the Scheduler had acted. | Rota, ungenerated | High | Yes | The genuine no-Draft state now shows only the first-Draft explanation, not a validation summary. Status returns after a generation attempt, including a generated-but-empty month. |
+| 3 | Setup’s small uppercase accent heading and large department name reversed the page hierarchy; step targets were short. | Setup | Medium | Yes | “Setup” is the display h2 and the department is secondary text. Step buttons meet 44 px on coarse pointers. |
+| 4 | Rota’s Monthly Inputs and Fairness links were 36 px high on touch screens. | Rota header | Medium (a11y) | Yes | Both links use the shared 44 px coarse-pointer minimum without changing desktop density. |
+| 5 | A bordered table sat inside another bordered, shadowed Grade card. | Fairness month tables | Low | Yes | `Table` supports an unframed presentation inside an existing card. Grade grouping and all table semantics/test ids remain. |
+| 6 | Compare’s better metric was distinguished by green/bold text and `data-better` only. | Compare results | Medium (a11y) | Yes | Better cells now include a visible check and an accessible “Better” suffix. Numeric text and `data-better` remain unchanged. |
+| 7 | Export controls preceded the grid and pushed the Rota below several phone control rows. | Rota, 390 px | Medium | Yes | Share follows the grid in DOM, visual and focus order. Generation and publication remain near the month status. |
+| 8 | Publishing an empty Rota and loss of “Best possible” after reload were left open by pass 1. | Rota | Behaviour/state | **No — out of scope** | These need behaviour/persisted-state decisions, not styling. No engine or stored-state change was made. |
+| 9 | The 209-state audit found raw controls, Rota cells, Swap options, action links and checkbox labels below 44 px on coarse pointers. | Global, especially Rota, Setup Rules and Settings | Medium (a11y) | Yes | Buttons/controls and Rota cells have a coarse-pointer floor; checkbox labels are 44 px; action/citation links are enlarged. WebKit native selects use an explicit 44 px height because they ignore `min-height`. Fine-pointer density is unchanged. |
 
-## Accessible-name/test-id changes
+## Fix commits
 
-None planned or made at findings commit.
+| Commit | Finding |
+|---|---|
+| `28d47c4` | 1 — compact phone shell and overflow-aware nav hint |
+| `768f7e1` | 2 — calm ungenerated Rota |
+| `cc70f68` | 3 — Setup hierarchy and step targets |
+| `b16ffb0` | 4 — Rota header touch targets |
+| `eea2ef5` | 5 — single Fairness frames |
+| `771221e` | 6 — non-colour Compare distinction |
+| `dd9a0e6` | 7 — Rota grid before Share |
+| `68dbeed` | 9 — global coarse-pointer target floor |
+| `916088a` | 9 — Rule Pack citation targets |
+| `15f9dbf` | 9 — WebKit native-select sizing |
 
-## Fix log
+## Accessible-name/test-id log
 
-Pending.
+- **Compare:** a better metric cell’s accessible name changed from just its value (for example `0`) to value plus ` — Better`. `ComparePage.test.tsx` pins the new name and visible check in the same commit. This is required by finding 6; no role or test id changed.
+- **Rota:** `rota-status` / `status-counts` are intentionally absent only in the genuine no-Draft state. Their names and test ids are unchanged once status is relevant. `a11y.spec.ts` now audits the no-Draft state without expecting that summary.
+- Added `data-testid="mobile-nav-hint"` for the new decorative, `aria-hidden` overflow cue.
+- No existing navigation label, button label, heading level, role or test id was renamed.
 
 ## Token proposals
 
-Pending audit. Shared token files have not been edited.
+No colour, type, radius, shadow or spacing token change is needed; the existing “theatre calm” tokens were sufficient and shared token files were not edited.
+
+Optional cross-platform follow-up: expose the established **44 px / 44 pt** coarse-pointer target as a shared `control.touchTarget` token. This would document the existing web and Apple convention rather than introduce a new visual value. It is not required for this UI-only pass.
 
 ## Gate results
 
-Pending.
+| Gate | Result |
+|---|---|
+| `npm run typecheck` | Passed — engine and web |
+| `npm run check:schema` | Passed at schema **11** |
+| `npm run lint:rtl -w @rota/web` | Passed — no physical-direction classes/properties |
+| `TZ=UTC npm test -- -- --maxWorkers=2` | **18/18 engine files, 359/359 tests; 128/128 web files, 1,339/1,339 tests** (1,698 total) |
+| `TZ=Asia/Riyadh npm test -- -- --maxWorkers=2` | **18/18 engine files, 359/359 tests; 128/128 web files, 1,339/1,339 tests** (1,698 total) |
+| Affected Playwright specs, production build, port 4191, `--workers=2` | **90 passed, 4 intentionally skipped, 0 failed** across Chromium and WebKit |
+| Axe | **0 violations**: 13 screens in light and dark on Chromium, plus Extensions and Rule Pack accessibility journeys. The 4 skips are the existing Chromium-only axe tests skipped on WebKit. |
+
+The final Playwright run covered the five new `uiux-*` specs plus `a11y`, `today`, `opening-balance`, `rota-editor`, `publish`, `exports`, `fairness`, `compare`, `extensions`, `persistence`, `setup-slots-rules` and `rule-packs`.
 
 ## Screenshots
 
-Pending; all captures will be outside tracked paths under `$TMPDIR`.
+All captures are outside tracked paths in:
+
+`/private/var/folders/jq/xcfjf1wn53lgwvrqthb6f2vh0000gn/T/opencode/uiux2/`
+
+Representative images:
+
+- `first-visit-demo-390-light-ltr.png`
+- `home-820-dark-rtl.png`
+- `setup-rules-390-light-rtl.png`
+- `inputs-leave-820-dark-ltr.png`
+- `rota-ungenerated-390-dark-rtl.png`
+- `rota-generating-390-light-ltr.png`
+- `rota-draft-1280-dark-rtl.png`
+- `rota-published-390-light-ltr.png`
+- `rota-swap-dialog-390-light-ltr.png`
+- `fairness-1280-light-ltr.png`
+- `compare-published-820-dark-rtl.png`
+- `extensions-390-dark-rtl.png`
+- `settings-backups-390-light-ltr.png`
+
+The audit measurements and full state list are in `results.json` beside them.
