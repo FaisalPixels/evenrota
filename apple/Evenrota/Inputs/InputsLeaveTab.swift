@@ -262,7 +262,12 @@ struct InputsLeaveTab: View {
         }
         .padding(.vertical, Tokens.Spacing.base)
         .accessibilityElement(children: .contain)
-        .accessibilityLabel(Text(verbatim: "\(row.doctorName), \(InputsWords.leaveType(row.type)), \(row.from) \(SetupWords.dash) \(row.to)"))
+        // The dates as the row shows them, never the stored ISO text.
+        .accessibilityLabel(Text(verbatim: "\(row.doctorName), \(InputsWords.leaveType(row.type)), \(spokenDate(row.from)) \(SetupWords.dash) \(spokenDate(row.to))"))
+    }
+
+    private func spokenDate(_ iso: String) -> String {
+        InputsWords.shortDate(iso) ?? String(localized: .inputsInvalidDate)
     }
 
     @ViewBuilder private func dateText(_ iso: String) -> some View {
