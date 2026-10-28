@@ -33,7 +33,7 @@ function KindBadge({ kind }: { kind: PackDiffRow['kind'] }) {
 
 function Citation({ row }: { row: Pick<PackDiffRow, 'citation'> }) {
   return (
-    <a href={row.citation.url} target="_blank" rel="noreferrer" className="text-accent underline">
+    <a href={row.citation.url} target="_blank" rel="noreferrer" className="inline-flex items-center text-accent underline pointer-coarse:min-h-11">
       {row.citation.locator ? `${row.citation.title} (${row.citation.locator})` : row.citation.title}
     </a>
   );
@@ -180,7 +180,7 @@ export function RulePacksPanel() {
           </span>
           {pack.base && <span className="text-xs text-muted">{t('setup.rules.pack.base', { base: packName(pack.base) })}</span>}
           <span className="text-xs">
-            <a href={pack.source.url} target="_blank" rel="noreferrer" className="text-accent underline">
+            <a href={pack.source.url} target="_blank" rel="noreferrer" className="inline-flex items-center text-accent underline pointer-coarse:min-h-11">
               {t('setup.rules.pack.source', { title: pack.source.title })}
             </a>
           </span>

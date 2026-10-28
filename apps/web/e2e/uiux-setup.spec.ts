@@ -22,7 +22,7 @@ test('Setup has a clear page heading and 44 px step targets on touch screens', a
 
   await page.goto('/setup?step=rules');
   await expect(page.getByRole('heading', { level: 3, name: 'Rules', exact: true })).toBeVisible();
-  for (const target of [page.getByLabel('OR Day — Strength'), page.locator('main input[type="number"]').first()]) {
+  for (const target of [page.getByLabel('OR Day — Strength'), page.locator('main input[type="number"]').first(), page.getByRole('link', { name: /^Source:/ }).first()]) {
     const controlBox = await target.boundingBox();
     expect(controlBox).not.toBeNull();
     expect(controlBox!.height).toBeGreaterThanOrEqual(43.99);
