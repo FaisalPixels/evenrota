@@ -8669,6 +8669,30 @@
           }
         }
       }
+    },
+    "setupFirstDepartmentTitle": {
+      "comment": "Setup with no departments at all (first launch): the heading above the new-department form.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Set up your first department"
+          }
+        }
+      }
+    },
+    "setupSampleHint": {
+      "comment": "Setup with no active department: the line above Try a sample department.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Just looking around? Try a sample department with invented doctors, Slots and rules."
+          }
+        }
+      }
     }
   }
 }

@@ -142,7 +142,7 @@ struct SetupScreen: View {
                     }
                 }
             } else {
-                NewDepartmentCard(model: model)
+                NewDepartmentCard(model: model, firstDepartment: DepartmentSnapshot.departmentCount(in: session.state ?? Data()) == 0)
             }
         }
     }
@@ -310,8 +310,12 @@ struct TrailingIconLabelStyle: LabelStyle {
 }
 
 /// No department yet: create one from a Preset, or try the sample (the web's Home cards).
+/// On first launch there is nothing to choose, so the card says so plainly;
+/// the sample sits in its own group, with what it is.
 struct NewDepartmentCard: View {
     let model: SetupModel
+    /// No department exists at all (rather than none being active).
+    var firstDepartment = false
     @State private var name = ""
     @State private var presetId = "generic"
     @State private var working = false
@@ -319,10 +323,14 @@ struct NewDepartmentCard: View {
 
     var body: some View {
         SetupCard(identifier: "section.card") {
-            SetupHeading(Text(.setupNoDepartmentTitle))
-            SetupHint(Text(.setupNoDepartmentDescription))
-            Divider().overlay(Color("Line"))
-            SetupHeading(Text(.homeNewDepartmentHeading))
+            if firstDepartment {
+                SetupHeading(Text(.setupFirstDepartmentTitle))
+            } else {
+                SetupHeading(Text(.setupNoDepartmentTitle))
+                SetupHint(Text(.setupNoDepartmentDescription))
+                Divider().overlay(Color("Line"))
+                SetupHeading(Text(.homeNewDepartmentHeading))
+            }
             SetupHint(Text(.homeNewDepartmentHint))
             SetupFormField(label: String(localized: .homeNewDepartmentName), text: $name, identifier: "newDepartment.name",
                            error: nameError ? String(localized: .setupDepartmentNameRequired) : nil)
@@ -330,11 +338,14 @@ struct NewDepartmentCard: View {
             SetupPicker(label: String(localized: .homeNewDepartmentPreset), selection: $presetId,
                         options: [("saudi-scfhs", SetupWords.preset("saudi-scfhs")), ("generic", SetupWords.preset("generic")), ("emergency-3x8h", String(localized: .presetEmergencyStarting)), ("medicine-2x12h", String(localized: .presetMedicineStarting))],
                         identifier: "newDepartment.preset")
-            VStack(alignment: .leading, spacing: Tokens.Spacing.base * 3) { buttons }
+            createButton
+            Divider().overlay(Color("Line"))
+            SetupHint(Text(.setupSampleHint))
+            sampleButton
         }
     }
 
-    @ViewBuilder private var buttons: some View {
+    private var createButton: some View {
         Button {
             let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
             guard !trimmed.isEmpty else {
@@ -360,6 +371,9 @@ struct NewDepartmentCard: View {
         .buttonStyle(SetupButtonStyle(kind: .primary))
         .disabled(working)
         .accessibilityIdentifier("newDepartment.create")
+    }
+
+    private var sampleButton: some View {
         Button {
             working = true
             let core = model.core
