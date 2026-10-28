@@ -25,6 +25,10 @@ struct BackupSettings: View {
                 .font(.system(Tokens.TextStyle.lg, weight: .semibold))
                 .foregroundStyle(Color("Text"))
                 .accessibilityAddTraits(.isHeader)
+            Text(.backupsHint)
+                .font(.system(Tokens.TextStyle.sm))
+                .foregroundStyle(Color("Muted"))
+                .fixedSize(horizontal: false, vertical: true)
             SaveStatusLabel()
             LastBackupLabel()
             Button {
