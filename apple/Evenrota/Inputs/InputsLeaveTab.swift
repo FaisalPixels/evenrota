@@ -210,7 +210,7 @@ struct InputsLeaveTab: View {
     @ViewBuilder private var leavesList: some View {
         let rows = view?.leaves ?? []
         if rows.isEmpty {
-            SetupHint(Text(.inputsLeaveNone(model.month)))
+            SetupHint(Text(.inputsLeaveNone(InputsWords.monthTitle(model.month))))
         } else {
             SetupCard(identifier: "inputs.leave.rows") {
                 ForEach(rows) { row in
@@ -426,7 +426,7 @@ struct InputsLeaveTab: View {
 
     @ViewBuilder private var balancesCard: some View {
         SetupCard(identifier: "inputs.balances") {
-            SetupHeading(Text(.inputsLeaveBalancesHeading(model.trainingYearText ?? model.month)))
+            SetupHeading(Text(.inputsLeaveBalancesHeading(model.trainingYearText ?? InputsWords.monthTitle(model.month))))
             let rows = view?.balances ?? []
             if rows.isEmpty {
                 SetupHint(Text(.inputsLeaveBalancesNone))
