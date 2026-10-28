@@ -1177,6 +1177,7 @@ export const en = {
   'compare.col.metric': 'Metric',
   'compare.col.real': 'Real',
   'compare.col.engine': 'Engine',
+  'compare.better': 'Better',
   'compare.row.emptySlots': 'Empty Slots',
   'compare.row.strictCost': 'Strict cost',
   'compare.row.calls': 'Calls per month',
