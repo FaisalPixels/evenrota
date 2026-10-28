@@ -955,6 +955,7 @@ export const en = {
   'rota.publishedPartialOnly': 'A published month regenerates only from a date, never the whole month.',
   'rota.goToInputs': 'Monthly Inputs',
   'rota.goToFairness': 'Fairness',
+  'rota.skipToShare': 'Skip to Share',
 
   'rota.generate': 'Generate Draft',
   'rota.generate.confirmTitle': 'Replace the Draft?',

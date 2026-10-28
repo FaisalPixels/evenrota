@@ -34,3 +34,25 @@ test('Rota header links meet the 44 px touch target', async ({ page }) => {
     expect(box!.height).toBeGreaterThanOrEqual(44);
   }
 });
+
+test('a keyboard user skips the grid to reach Share', async ({ page }) => {
+  await seedSample(page);
+  const skip = page.getByTestId('skip-to-share');
+  await skip.focus();
+  await expect(skip).toBeVisible();
+  await page.keyboard.press('Enter');
+  await expect(page.getByTestId('share')).toBeFocused();
+});
+
+test('a published empty month keeps its validation summary', async ({ page }) => {
+  await seedSample(page);
+  await expect(page.getByTestId('first-draft')).toBeVisible();
+  await page.getByTestId('publish').click();
+  const download = page.waitForEvent('download');
+  await page.getByTestId('publish-confirm').click();
+  await download;
+  await expect(page.getByTestId('published-badge')).toBeVisible();
+  await expect(page.getByTestId('first-draft')).toHaveCount(0);
+  await expect(page.getByTestId('rota-status')).toBeVisible();
+  await expect(page.getByTestId('status-counts')).toBeVisible();
+});

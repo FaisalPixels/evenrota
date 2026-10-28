@@ -98,7 +98,7 @@ export function App() {
         data-print="hide"
         className="z-30 flex flex-col gap-2 bg-sidebar px-4 py-2 text-sidebar-text lg:sticky lg:top-0 lg:h-screen lg:gap-6 lg:px-4 lg:py-6"
       >
-        <div className="flex items-center gap-3 lg:contents">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2 lg:contents">
           <div className="flex shrink-0 items-center gap-3 lg:px-2">
             <Logo className="h-8 w-8 shrink-0" onDark />
             <div className="flex min-w-0 flex-col leading-tight">
@@ -107,7 +107,7 @@ export function App() {
             </div>
           </div>
 
-          <div className="flex min-w-0 flex-1 flex-col gap-1.5 lg:flex-none lg:px-2">
+          <div className="flex min-w-0 flex-1 basis-44 flex-col gap-1.5 lg:flex-none lg:basis-auto lg:px-2">
             <span className="hidden text-[11px] font-semibold tracking-[0.08em] text-sidebar-muted uppercase lg:block">
               {t('nav.department')}
             </span>

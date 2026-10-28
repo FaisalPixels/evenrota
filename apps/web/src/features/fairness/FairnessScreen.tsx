@@ -349,8 +349,8 @@ function MonthTab({
           Math.max(1, ...gradeRows.map((r) => Math.max(c.value(r), band(c.target(r) ?? 0).hi))),
         ]));
         return (
-          <Card key={grade.id} className="overflow-hidden p-0" data-testid={`fairness-grade-${grade.id}`}>
-            <h3 className="px-4 py-4 text-base font-semibold">{grade.name}</h3>
+          <Card key={grade.id} data-testid={`fairness-grade-${grade.id}`}>
+            <h3 className="mb-3 text-base font-semibold">{grade.name}</h3>
             <Table framed={false} data-testid={`fairness-table-${grade.id}`}>
               <thead>
                 <tr>

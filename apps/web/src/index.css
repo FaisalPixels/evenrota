@@ -61,9 +61,11 @@ body {
   textarea {
     min-height: 44px;
   }
-  /* WebKit's native select ignores min-height and vertical padding. */
-  select {
-    height: 44px;
+  /* WebKit's native select ignores min-height and vertical padding, so a
+     one-line select gets a height: 44px at default text, growing with the
+     root font size so enlarged text is never clipped. Listboxes keep theirs. */
+  select:not([multiple]):not([size]) {
+    height: max(44px, 2.75rem);
   }
   input[type='checkbox'],
   input[type='radio'] {

@@ -77,6 +77,8 @@ export default function RotaScreen({ month }: { month: MonthKey }) {
    * of flipping back to the introduction.
    */
   const noDraft = rota.calls.length === 0 && rota.monthRecord.lastGeneration === undefined;
+  /** The first-Draft introduction is showing, which explains the empty month itself. */
+  const firstDraftIntro = noDraft && !rota.published;
 
   /** The Revision being viewed read-only, whose Calls the grid shows instead of the working view. */
   const viewed = viewingRevision !== null ? (rota.monthRecord.revisions.find((r) => r.number === viewingRevision) ?? null) : null;
@@ -234,7 +236,7 @@ export default function RotaScreen({ month }: { month: MonthKey }) {
         </div>
       )}
 
-      {!viewed && !noDraft && (
+      {!viewed && !firstDraftIntro && (
         <div className="flex flex-wrap items-center gap-2 text-sm" data-testid="rota-status">
           <span data-testid="status-counts" className="tabular rounded-full border border-line bg-surface px-3 py-1 text-xs font-medium shadow-[var(--shadow-card)]">
             {validation?.empty.some(e => e.required !== undefined) ? t('staffing.status', { places: validation.empty.reduce((n, e) => n + (e.missing ?? 1), 0), cells: validation.empty.length, s: strictCount, f: softCount, h: hardCount }) : t('rota.status', { n: validation?.empty.reduce((n, e) => n + (e.missing ?? 1), 0) ?? 0, s: strictCount, f: softCount, h: hardCount })}
@@ -282,6 +284,19 @@ export default function RotaScreen({ month }: { month: MonthKey }) {
           ))}
         </Card>
       )}
+
+      {/* Share sits below the grid; keyboard users skip its cells to reach it. */}
+      <a
+        href="#rota-share"
+        data-testid="skip-to-share"
+        onClick={(e) => {
+          e.preventDefault();
+          document.getElementById('rota-share')?.focus();
+        }}
+        className="sr-only focus:not-sr-only focus:self-start focus:rounded-md focus:bg-surface focus:px-3 focus:py-2 focus:text-sm focus:font-medium focus:text-accent"
+      >
+        {t('rota.skipToShare')}
+      </a>
 
       <div className="flex flex-col gap-4 lg:flex-row lg:items-start">
         <div className="min-w-0 flex-1">
