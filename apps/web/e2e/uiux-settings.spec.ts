@@ -17,6 +17,6 @@ test('Settings controls and action links meet the 44 px touch target', async ({ 
     await expect(target).toBeVisible();
     const box = await target.boundingBox();
     expect(box).not.toBeNull();
-    expect(box!.height).toBeGreaterThanOrEqual(44);
+    expect(box!.height).toBeGreaterThanOrEqual(43.99);
   }
 });

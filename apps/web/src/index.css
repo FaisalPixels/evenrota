@@ -61,6 +61,10 @@ body {
   textarea {
     min-height: 44px;
   }
+  /* WebKit's native select ignores min-height and vertical padding. */
+  select {
+    height: 44px;
+  }
   input[type='checkbox'],
   input[type='radio'] {
     min-width: 20px;
