@@ -338,6 +338,20 @@ final class SetupUITests: XCTestCase {
         XCTAssertEqual(ContentPan.legs(for: 0), [])
         XCTAssertEqual(ContentPan.legs(for: .nan), [])
 
+        // A leg that moved nothing is tried once more further in; every try
+        // stays 16 pt inside the band (the SE Slot-form band, matrix 2026-10-28).
+        let slotBand = CGRect(x: 0, y: 132, width: 375, height: 404)
+        XCTAssertEqual(ContentPan.starts(leg: -136, band: slotBand, travel: 146), [148, 249])
+        XCTAssertEqual(ContentPan.starts(leg: 76, band: slotBand, travel: 86), [520, 419])
+        XCTAssertEqual(ContentPan.starts(leg: 400, band: slotBand, travel: 372), [520, 520], "no room: the same start again")
+        for (leg, travel) in [(-136, 146), (76, 86), (-24, 44), (362, 372)] as [(CGFloat, CGFloat)] {
+            for start in ContentPan.starts(leg: leg, band: slotBand, travel: travel) {
+                let end = start + (leg > 0 ? -travel : travel)
+                XCTAssertTrue([start, end].allSatisfy { $0 >= slotBand.minY + 16 && $0 <= slotBand.maxY - 16 },
+                              "leg \(leg) from \(start) to \(end) stays inside the band")
+            }
+        }
+
         // Left-to-right: the switch is trailing (right); off rests left.
         let ltrRow = CGRect(x: 16, y: 300, width: 400, height: 44)
         let ltr = CGRect(x: 349, y: 306, width: 51, height: 31)
@@ -2458,7 +2472,9 @@ extension XCTestCase {
     /// fails rather than risk a tap. Each next leg comes from how far
     /// `element`, which sits in the panned content, actually moved, so a leg
     /// capped by the band or clamped at a scroll boundary never sends the
-    /// planned return leg the wrong way. Callers re-measure and repeat.
+    /// planned return leg the wrong way. A leg that moves nothing is tried
+    /// once more further in (ContentPan.starts), since a dropped drag and a
+    /// scroll boundary look the same. Callers re-measure and repeat.
     /// Returns how far `element` moved in all (0 at a scroll boundary), or
     /// nil when that could not be measured.
     @discardableResult
@@ -2501,18 +2517,21 @@ extension XCTestCase {
         for _ in 0..<3 {
             guard let leg = ContentPan.legs(for: remaining).first else { return total }
             let travel = min(ContentPan.fingerTravel(for: leg), room)
-            let startY = leg > 0 ? band.maxY - 16 : band.minY + 16
-            let endY = startY + (leg > 0 ? -travel : travel)
-            let before = element.exists ? element.frame : .null
-            print("PAN leg \(leg) of \(remaining): x \(x), y \(startY) -> \(endY)")
-            origin.withOffset(CGVector(dx: x - window.minX, dy: startY - window.minY)).press(forDuration: 0.1,
-                thenDragTo: origin.withOffset(CGVector(dx: x - window.minX, dy: endY - window.minY)),
-                withVelocity: .slow, thenHoldForDuration: 0.1)
-            // Unmeasured movement: the caller re-measures before any return leg.
-            guard let after = settledFrame(), measurable(before), measurable(after) else { return nil }
-            let moved = before.midY - after.midY
-            print("PAN moved \(moved)")
-            // No movement: a scroll boundary, or a drag that did not pan.
+            var moved: CGFloat = 0
+            for startY in ContentPan.starts(leg: leg, band: band, travel: travel) {
+                let endY = startY + (leg > 0 ? -travel : travel)
+                let before = element.exists ? element.frame : .null
+                print("PAN leg \(leg) of \(remaining): x \(x), y \(startY) -> \(endY)")
+                origin.withOffset(CGVector(dx: x - window.minX, dy: startY - window.minY)).press(forDuration: 0.1,
+                    thenDragTo: origin.withOffset(CGVector(dx: x - window.minX, dy: endY - window.minY)),
+                    withVelocity: .slow, thenHoldForDuration: 0.1)
+                // Unmeasured movement: the caller re-measures before any return leg.
+                guard let after = settledFrame(), measurable(before), measurable(after) else { return nil }
+                moved = before.midY - after.midY
+                print("PAN moved \(moved)")
+                if abs(moved) >= 1 { break }
+            }
+            // No movement from either start: a scroll boundary.
             guard abs(moved) >= 1 else { return total }
             total += moved
             remaining -= moved
