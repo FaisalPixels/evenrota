@@ -155,10 +155,12 @@ final class ShellUITests: XCTestCase {
 
     /// Places the result row wholly inside the clear band, then (ListEdge)
     /// where no List cell crossing a window edge shows text, trying the
-    /// nearest safe move each way. Returns how many such texts still show
-    /// where the rows finally rest (0 when a clean place was reached); the
-    /// audit always runs and expects at most that many unlocatable contrast
-    /// issues (DECISIONS §88).
+    /// nearest move the content can still make. Returns how many such texts
+    /// still show where the rows finally rest, from a settled observation (0
+    /// when a clean place was reached); the audit always runs and expects at
+    /// most that many unlocatable contrast issues (DECISIONS §88). Band
+    /// placement and the edge search have separate budgets, and every pan is
+    /// observed again before anything is decided.
     @MainActor private func positionEngineResult(_ identifier: String, in app: XCUIApplication) -> Int {
         let value = app.staticTexts[identifier]
         // Scrolling first creates the lazy row on smaller phones.
@@ -166,9 +168,14 @@ final class ShellUITests: XCTestCase {
         XCTAssertTrue(value.waitForExistence(timeout: 5), "the engine result exists: \(identifier)")
         let row = app.cells.containing(.staticText, identifier: identifier).firstMatch
         XCTAssertTrue(row.exists, "the engine result has its native List row")
+        var placements = 0
         var edgePans = 0
-        var stuck: Set<FloatingPointSign> = []
-        for _ in 0..<12 {
+        // Where the row's top rested when content would not move further
+        // (a scroll boundary). In window coordinates, so it still holds
+        // after the content moves the other way (review 2026-10-28).
+        var lowestTop = -CGFloat.infinity
+        var highestTop = CGFloat.infinity
+        while true {
             let window = app.windows.firstMatch.frame
             let top = (app.navigationBars.allElementsBoundByIndex.map { $0.frame.maxY }.max() ?? window.minY) + 24
             let bottom = app.tabBars.firstMatch.exists ? app.tabBars.firstMatch.frame.minY - 40 : window.maxY - 65
@@ -180,16 +187,20 @@ final class ShellUITests: XCTestCase {
                     (cell: cell.frame, texts: cell.staticTexts.allElementsBoundByIndex.map(\.frame))
                 }
                 let shown = ListEdge.shownTexts(window: window, cells: cells)
-                let moves = ListEdge.moves(target: frame, band: band, window: window, cells: cells)
-                print("ENGINE-RESULT-EDGE \(identifier): \(shown) edge text(s) shown, moves \(moves), cells \(cells)")
-                if shown > 0, edgePans < 4, let move = moves.first(where: { abs($0) >= 1 && !stuck.contains($0.sign) }) {
+                let moves = ListEdge.moves(target: frame, band: band, window: window, cells: cells).filter {
+                    abs($0) >= 1 && frame.minY - $0 >= lowestTop - 0.5 && frame.minY - $0 <= highestTop + 0.5
+                }
+                print("ENGINE-RESULT-EDGE \(identifier): \(shown) edge text(s) shown, reachable moves \(moves), "
+                    + "row top limits \(lowestTop)...\(highestTop), cells \(cells)")
+                if shown > 0, edgePans < 4, let move = moves.first {
                     edgePans += 1
                     // Inside the List cell, outside its text at x=40, as below.
                     let moved = panContent(app, by: move, within: band, atX: frame.minX + 8, settling: value)
-                    // No movement: that way is blocked (a scroll boundary), so
-                    // the next pass tries the nearest move the other way. Nil
-                    // was not measured: place again.
-                    if moved == 0 { stuck.insert(move.sign) }
+                    // No movement: the content stops here that way. Nil was
+                    // not measured. Either way the next pass observes again.
+                    if moved == 0 {
+                        if move > 0 { lowestTop = max(lowestTop, frame.minY) } else { highestTop = min(highestTop, frame.minY) }
+                    }
                     continue
                 }
                 waitForStableFrame(value)
@@ -204,6 +215,11 @@ final class ShellUITests: XCTestCase {
                 }
                 return left
             }
+            guard placements < 8 else {
+                XCTFail("the engine result row never cleared chrome: \(identifier), \(row.frame)")
+                return 0
+            }
+            placements += 1
             XCTAssertLessThanOrEqual(frame.height, band.height, "the result row fits the clear band")
             let correction = frame.minY < top ? frame.minY - top - 8 : frame.maxY - bottom + 8
             let distance = min(max(abs(correction) + 10, 44), band.height - 32)
@@ -215,8 +231,6 @@ final class ShellUITests: XCTestCase {
                 thenDragTo: origin.withOffset(CGVector(dx: x, dy: startY + (correction > 0 ? -distance : distance))),
                 withVelocity: .slow, thenHoldForDuration: 0.1)
         }
-        XCTFail("the engine result row never cleared chrome: \(identifier), \(row.frame)")
-        return 0
     }
 
     /// The shared audit (UITestSupport.swift): issues under the floating tab bar are
