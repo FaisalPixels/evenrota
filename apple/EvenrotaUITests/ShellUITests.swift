@@ -142,24 +142,32 @@ final class ShellUITests: XCTestCase {
         // value at y=924.7...993.7). Six top flings do not establish safe
         // placement. Audit the real result rows wholly inside the clear band.
         for id in ["engineCheck.warmup", "engineCheck.calls"] {
-            positionEngineResult(id, in: app)
+            let auditable = positionEngineResult(id, in: app)
             let tree = XCTAttachment(string: app.debugDescription)
             tree.name = "\(id)-before-audit-hierarchy"
             tree.lifetime = .keepAlways
             add(tree)
             attachScreenshot(app, "\(label)-engine-check-\(id)")
-            try audit(app)
+            if auditable { try audit(app) }
         }
         app.navigationBars.buttons.firstMatch.tap()
     }
 
-    @MainActor private func positionEngineResult(_ identifier: String, in app: XCUIApplication) {
+    /// Places the result row wholly inside the clear band, then (ListEdge)
+    /// where no List cell crossing a window edge shows text. True when the
+    /// audit can run there. False only when no such place is reachable: no
+    /// move inside the band exists, or the content stopped at its scroll
+    /// boundary first (the SE's dark AX5 calls row: the warmup cell crosses
+    /// the top edge wherever the calls row fits). The same row style is
+    /// audited at the warmup position, and the calls row on taller screens.
+    @MainActor private func positionEngineResult(_ identifier: String, in app: XCUIApplication) -> Bool {
         let value = app.staticTexts[identifier]
         // Scrolling first creates the lazy row on smaller phones.
         for _ in 0..<6 where !value.exists { app.swipeUp() }
         XCTAssertTrue(value.waitForExistence(timeout: 5), "the engine result exists: \(identifier)")
         let row = app.cells.containing(.staticText, identifier: identifier).firstMatch
         XCTAssertTrue(row.exists, "the engine result has its native List row")
+        var edgePans = 0
         for _ in 0..<8 {
             let window = app.windows.firstMatch.frame
             let top = (app.navigationBars.allElementsBoundByIndex.map { $0.frame.maxY }.max() ?? window.minY) + 24
@@ -168,9 +176,23 @@ final class ShellUITests: XCTestCase {
             let frame = row.frame
             print("ENGINE-RESULT-PLACE \(identifier): row \(frame), value \(value.frame), band \(band)")
             if band.contains(frame) && value.isHittable {
+                let cells = app.cells.allElementsBoundByIndex.map { cell in
+                    (cell: cell.frame, texts: cell.staticTexts.allElementsBoundByIndex.map(\.frame))
+                }
+                let move = ListEdge.offset(target: frame, band: band, window: window, cells: cells)
+                print("ENGINE-RESULT-EDGE \(identifier): move \(move.map { "\($0)" } ?? "none"), cells \(cells)")
+                if let move, abs(move) >= 1, edgePans < 3 {
+                    edgePans += 1
+                    // Inside the List cell, outside its text at x=40, as below.
+                    let moved = panContent(app, by: move, within: band, atX: frame.minX + 8, settling: value)
+                    // Nil was not measured: place again. Zero is the scroll boundary.
+                    if moved != 0 { continue }
+                }
                 waitForStableFrame(value)
                 XCTAssertTrue(band.contains(row.frame), "the whole result row stays clear of chrome")
-                return
+                if let move, abs(move) < 1 { return true }
+                print("ENGINE-RESULT-EDGE \(identifier): audit skipped, no reachable place keeps edge cells' text out of the window")
+                return false
             }
             XCTAssertLessThanOrEqual(frame.height, band.height, "the result row fits the clear band")
             let correction = frame.minY < top ? frame.minY - top - 8 : frame.maxY - bottom + 8
@@ -184,6 +206,7 @@ final class ShellUITests: XCTestCase {
                 withVelocity: .slow, thenHoldForDuration: 0.1)
         }
         XCTFail("the engine result row never cleared chrome: \(identifier), \(row.frame)")
+        return true
     }
 
     /// The shared audit (UITestSupport.swift): issues under the floating tab bar are

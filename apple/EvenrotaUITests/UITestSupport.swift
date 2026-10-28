@@ -39,13 +39,18 @@ enum AuditChrome {
     }
 }
 
-/// The audit's time budget. XCTest gives an audit 15 s (the default of its
-/// private XCAXAuditConfiguration) unless test timeouts are on; then it gives
-/// the test's effective executionTimeAllowance (whole minutes, at least 60 s).
-/// Setting the allowance also restarts the test's watchdog. test.sh turns
-/// test timeouts on with a one-hour allowance; each audit runs with this
-/// budget and the previous allowance (and a fresh watchdog) is restored.
-/// 221b's Code -56 ("Audit failed to complete in time") was the 15 s limit.
+/// The audit's time budget. Private XCTest behaviour, read from the Xcode 27.0
+/// (27A266a) framework binaries on 2026-10-23, not documented by Apple and
+/// liable to change: XCAXAuditConfiguration's init stores a 15 s timeout;
+/// XCUIAccessibilityAudit replaces it with the test's effective
+/// executionTimeAllowance (whole minutes, at least 60 s) only when test
+/// timeouts are on; setting the allowance resets the test's timer. test.sh
+/// turns test timeouts on with a one-hour allowance. Each audit runs with
+/// this budget, and the previous allowance is restored after it, which
+/// restarts the timer: the hang guard is an hour from the last audit, not
+/// from the test's start. 221b's Code -56 ("Audit failed to complete in
+/// time") was an audit over the 15 s limit; a larger tree takes longer, so
+/// AUDIT-TIME records each audit's element count and duration.
 enum AuditBudget {
     static let seconds: TimeInterval = 180
 }
@@ -79,6 +84,14 @@ enum SwitchTouch {
     /// not delivered sat in its outer quarters, near the sheet's bottom.
     static func band(clear: CGRect) -> CGRect { clear.insetBy(dx: 0, dy: clear.height / 4) }
 
+    /// Where a touch is still safe when content cannot scroll further: 12 pt
+    /// below the lowest navigation bar to 36 pt above the window's bottom,
+    /// phase-2's SE override band (the last card of a form ends there).
+    static func safeBand(window: CGRect, navigationBottom: CGFloat) -> CGRect {
+        CGRect(x: window.minX, y: navigationBottom + 12, width: window.width,
+               height: window.maxY - 36 - (navigationBottom + 12))
+    }
+
     /// The unoccupied end of the track. The thumb rests at the trailing end
     /// when on; trailing is right unless the switch sits in the left half
     /// of its row (a right-to-left layout).
@@ -86,6 +99,63 @@ enum SwitchTouch {
         let rightToLeft = native.midX < row.midX
         let thumbOnRight = isOn != rightToLeft
         return CGPoint(x: native.minX + native.width * (thumbOnRight ? 0.25 : 0.75), y: native.midY)
+    }
+
+    /// The content move (positive moves content up) that puts the native
+    /// switch in the middle half of `clear` AND its whole row inside
+    /// `clear`: the switch centred when both allow it, else the nearest
+    /// move that keeps both, aimed up to 4 pt inside the limit because a
+    /// pan lands within a point or two. Nil when no vertical move satisfies
+    /// both (a row taller than the band allows, with its switch at one end).
+    static func offset(native: CGRect, row: CGRect, clear: CGRect) -> CGFloat? {
+        let middle = band(clear: clear)
+        let low = max(native.maxY - middle.maxY, row.maxY - clear.maxY)
+        let high = min(native.minY - middle.minY, row.minY - clear.minY)
+        guard low <= high else { return nil }
+        let margin = min(4, (high - low) / 2)
+        return min(max(native.midY - clear.midY, low + margin), high - margin)
+    }
+}
+
+/// Where an audited List row may rest (221b, 2026-10-28). The audit's size
+/// probe recycles a List cell that crosses the window's top or bottom edge,
+/// so an issue on a text of that cell that shows in the window has no
+/// element: r9's phantom was the warmup value across the Pro Max's bottom
+/// edge, and the SE's dark AX5 calls audit reported exactly the two texts of
+/// the warmup cell across the top edge (cell -116...124, all three attempts).
+/// The warmup audit in the same run had a cell across the bottom edge with
+/// no text in the window, and passed. A crossing cell is harmless when none
+/// of its text is inside the window.
+enum ListEdge {
+    /// The smallest content move (positive moves content up) that keeps
+    /// `target` inside `band` and leaves no cell crossing a window edge with
+    /// text inside the window. 0 when the rows already rest so. A move aims
+    /// 2 pt clear of each limit (the band's too, where it has room) because a
+    /// pan lands within a point or two. Nil when no move inside the band does.
+    static func offset(target: CGRect, band: CGRect, window: CGRect,
+                       cells: [(cell: CGRect, texts: [CGRect])]) -> CGFloat? {
+        func finite(_ rect: CGRect) -> Bool { !rect.isNull && !rect.isInfinite && rect.minY.isFinite && rect.maxY.isFinite }
+        // Moves strictly inside one of these leave a crossing cell's text in the window.
+        func unsafe(_ margin: CGFloat) -> [(CGFloat, CGFloat)] {
+            cells.filter { finite($0.cell) }.flatMap { cell, texts -> [(CGFloat, CGFloat)] in
+                let shown = texts.filter(finite)
+                guard let top = shown.map(\.maxY).max(), let bottom = shown.map(\.minY).min() else { return [] }
+                return [(cell.minY - window.minY, top - window.minY), (bottom - window.maxY, cell.maxY - window.maxY)]
+                    .filter { $0.0 < $0.1 }
+                    .map { ($0.0 - margin, $0.1 + margin) }
+            }
+        }
+        func safe(_ move: CGFloat, low: CGFloat, high: CGFloat, margin: CGFloat) -> Bool {
+            move >= low && move <= high && !unsafe(margin).contains { $0.0 < move && move < $0.1 }
+        }
+        let fullLow = target.maxY - band.maxY, fullHigh = target.minY - band.minY
+        guard fullLow <= fullHigh else { return nil }
+        if safe(0, low: fullLow, high: fullHigh, margin: 0) { return 0 }
+        let margin: CGFloat = 2
+        let room = min(margin, (fullHigh - fullLow) / 2)
+        let low = fullLow + room, high = fullHigh - room
+        let candidates = [min(max(0, low), high), low, high] + unsafe(margin).flatMap { [$0.0, $0.1] }
+        return candidates.filter { safe($0, low: low, high: high, margin: margin) }.min { abs($0) < abs($1) }
     }
 }
 
@@ -277,27 +347,32 @@ extension XCTestCase {
     }
 
     /// The audit itself: three attempts, excusing measured system chrome,
-    /// fully off-viewport elements, issues that vanish between runs, and H2's
-    /// fully in-window StaticText whose own pixels measure at least 4.5:1.
-    /// One more case is not excused but expected: a contrast issue on the
-    /// element labelled exactly "Grade" is the planner-verified sampling
-    /// false positive (plan 206 round 3: near-white pixels on dark, far above
-    /// 4.5:1). Plan 216b round 7 adds two more, pixel-verified the same way:
-    /// "Balance group" (16.7:1) and the "Training Level for …" picker heading
-    /// (15:1). They are matched by element label AND issue type only, and
+    /// fully off-viewport elements, unlocatable issues that vanish between
+    /// runs, and H2's fully in-window StaticText whose own pixels measure at
+    /// least 4.5:1. One more case is not excused but expected: a contrast
+    /// issue on the element labelled exactly "Grade" is the planner-verified
+    /// sampling false positive (plan 206 round 3: near-white pixels on dark,
+    /// far above 4.5:1). Plan 216b round 7 adds two more, pixel-verified the
+    /// same way: "Balance group" (16.7:1) and the "Training Level for …"
+    /// picker heading (15:1); DECISIONS §88 adds the "Add request" button
+    /// (7.90:1). They are matched by element label AND issue type only, and
     /// re-raised after the audit as a non-strict expected failure, so every
     /// other issue stays strict.
     nonisolated static func isVerifiedContrastFalsePositive(_ label: String) -> Bool {
         label == "Grade" || label == "Balance group" || label.hasPrefix("Training Level for ")
+            || label == "Add request"
     }
 
     /// Each attempt is one sample: an unlocatable issue triggers the bounded
     /// retry, which re-samples only what could not be located. Every located,
     /// unexcused issue from every attempt is carried forward (review
     /// 2026-10-21: a retry used to discard them; 221b r9's Add request failure
-    /// passed that way) and recorded once, by element and issue, after the
-    /// last attempt, with the attempt that saw it. An issue still unlocatable
-    /// on attempt 3 is recorded too. No thresholds or excuses change.
+    /// passed that way) and recorded after the last attempt, with the attempt
+    /// that saw it. The same element and issue in the same place on a later
+    /// attempt is recorded once; any other look-alike is recorded on its own.
+    /// An issue still unlocatable on attempt 3 is recorded too, and an audit
+    /// that throws records what it carried before its error is rethrown.
+    /// No thresholds or excuses change.
     @MainActor private func runAudit(_ app: XCUIApplication) throws {
         var gradeContrast: String?
         var carried: [String: XCTIssue] = [:]
@@ -305,7 +380,23 @@ extension XCTestCase {
         func carry(_ key: String, _ issue: XCTIssue) {
             if carried[key] == nil { carriedOrder.append(key); carried[key] = issue }
         }
+        // Records every carried issue exactly once. With `stopping`, the
+        // last one is recorded under the caller's continueAfterFailure, so
+        // it stops the test as any strict failure would, with no extra issue.
+        func recordCarried(stopping: Bool) {
+            let previous = continueAfterFailure
+            continueAfterFailure = true
+            for (index, key) in carriedOrder.enumerated() {
+                let issue = carried[key]!
+                print("AUDIT-ISSUE FAILED (recorded): \(issue.compactDescription); \(issue.detailedDescription ?? "")")
+                if stopping && index == carriedOrder.count - 1 { continueAfterFailure = previous }
+                record(issue)
+            }
+            continueAfterFailure = previous
+            carriedOrder = []
+        }
         for attempt in 1...3 {
+            var occurrences: [String: Int] = [:]
             // System translucent chrome: content scrolls beneath the floating
             // tab bar and the navigation bars, so pixels sampled there are glass.
             let bars = app.tabBars.allElementsBoundByIndex.map(\.frame)
@@ -412,9 +503,18 @@ extension XCTestCase {
                         + (issue.element == nil ? "" : "; \(issue.element!.debugDescription.prefix(300))"))
                     if !ignored && (!lost || attempt == 3) {
                         let element = issue.element
-                        let key = lost ? "unlocatable|\(issue.auditType.rawValue)|\(issue.compactDescription)|\(issue.detailedDescription)"
-                            : "\(issue.auditType.rawValue)|\(element?.identifier ?? "")|\(element?.label ?? "")|\(issue.compactDescription)"
-                        carry(key, XCTIssue(type: .assertionFailure,
+                        // Located: the element's type, identity, text and place, so
+                        // look-alikes elsewhere never merge; the same element in
+                        // the same place on a retry does. Moved, it counts again
+                        // (over-reporting, never under-reporting).
+                        let base = lost ? "unlocatable|\(issue.auditType.rawValue)|\(issue.compactDescription)|\(issue.detailedDescription)"
+                            : "\(issue.auditType.rawValue)|\(element?.elementType.rawValue ?? 0)|\(element?.identifier ?? "")|"
+                                + "\(element?.label ?? "")|\(issue.compactDescription)|\(frame.integral)"
+                        // The nth exact repeat in this attempt stays distinct; a
+                        // later attempt's nth matches this one's.
+                        let occurrence = occurrences[base, default: 0]
+                        occurrences[base] = occurrence + 1
+                        carry("\(base)#\(occurrence)", XCTIssue(type: .assertionFailure,
                             compactDescription: issue.compactDescription,
                             detailedDescription: "attempt \(attempt): element \(element?.label ?? "?") "
                                 + "(\(element?.identifier ?? "")) frame \(frame); \(issue.detailedDescription)",
@@ -427,6 +527,7 @@ extension XCTestCase {
             } catch {
                 print("AUDIT-TIME attempt \(attempt): threw after \(elapsed(Date())) s; \(elements) elements; "
                     + "budget \(Int(AuditBudget.seconds)) s; \(error)")
+                recordCarried(stopping: false)
                 throw error
             }
             print("AUDIT-TIME attempt \(attempt): audit \(elapsed(firstCallback ?? Date())) s, with callbacks "
@@ -448,19 +549,7 @@ extension XCTestCase {
                 XCTFail(detail)
             }
         }
-        if !carriedOrder.isEmpty {
-            // Record every carried failure, then stop the test as any strict
-            // failure would.
-            let previous = continueAfterFailure
-            continueAfterFailure = true
-            for key in carriedOrder {
-                let issue = carried[key]!
-                print("AUDIT-ISSUE FAILED (recorded): \(issue.compactDescription); \(issue.detailedDescription ?? "")")
-                record(issue)
-            }
-            continueAfterFailure = previous
-            XCTFail("the accessibility audit recorded \(carriedOrder.count) failure(s)")
-        }
+        recordCarried(stopping: true)
     }
 
     @MainActor func attachScreen(_ app: XCUIApplication, _ name: String) {
