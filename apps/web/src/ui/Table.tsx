@@ -3,6 +3,8 @@ import type { HTMLAttributes, ReactNode } from 'react';
 
 export interface TableProps extends HTMLAttributes<HTMLTableElement> {
   children: ReactNode;
+  /** Set false when a surrounding card already supplies the border and shadow. */
+  framed?: boolean;
 }
 
 /**
@@ -15,7 +17,7 @@ export interface TableProps extends HTMLAttributes<HTMLTableElement> {
  * scroll it (axe scrollable-region-focusable, WCAG 2.1.1). A table that fits
  * adds no extra tab stop.
  */
-export function Table({ className = '', children, ...rest }: TableProps) {
+export function Table({ className = '', children, framed = true, ...rest }: TableProps) {
   const box = useRef<HTMLDivElement>(null);
   const [scrolls, setScrolls] = useState(false);
 
@@ -35,7 +37,7 @@ export function Table({ className = '', children, ...rest }: TableProps) {
   return (
     <div
       ref={box}
-      className="w-full overflow-x-auto rounded-lg border border-line bg-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+      className={`w-full overflow-x-auto bg-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${framed ? 'rounded-lg border border-line' : ''}`}
       {...(scrolls ? { tabIndex: 0, ...(label ? { role: 'region', 'aria-label': label } : {}) } : {})}
     >
       <table
