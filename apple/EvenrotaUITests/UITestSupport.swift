@@ -125,37 +125,60 @@ enum SwitchTouch {
 /// the warmup cell across the top edge (cell -116...124, all three attempts).
 /// The warmup audit in the same run had a cell across the bottom edge with
 /// no text in the window, and passed. A crossing cell is harmless when none
-/// of its text is inside the window.
+/// of its text is inside the window. Moves are content moves; positive
+/// moves content up.
 enum ListEdge {
-    /// The smallest content move (positive moves content up) that keeps
-    /// `target` inside `band` and leaves no cell crossing a window edge with
-    /// text inside the window. 0 when the rows already rest so. A move aims
-    /// 2 pt clear of each limit (the band's too, where it has room) because a
-    /// pan lands within a point or two. Nil when no move inside the band does.
-    static func offset(target: CGRect, band: CGRect, window: CGRect,
-                       cells: [(cell: CGRect, texts: [CGRect])]) -> CGFloat? {
-        func finite(_ rect: CGRect) -> Bool { !rect.isNull && !rect.isInfinite && rect.minY.isFinite && rect.maxY.isFinite }
-        // Moves strictly inside one of these leave a crossing cell's text in the window.
-        func unsafe(_ margin: CGFloat) -> [(CGFloat, CGFloat)] {
-            cells.filter { finite($0.cell) }.flatMap { cell, texts -> [(CGFloat, CGFloat)] in
-                let shown = texts.filter(finite)
-                guard let top = shown.map(\.maxY).max(), let bottom = shown.map(\.minY).min() else { return [] }
-                return [(cell.minY - window.minY, top - window.minY), (bottom - window.maxY, cell.maxY - window.maxY)]
-                    .filter { $0.0 < $0.1 }
-                    .map { ($0.0 - margin, $0.1 + margin) }
+    typealias Cell = (cell: CGRect, texts: [CGRect])
+
+    private static func finite(_ rect: CGRect) -> Bool {
+        !rect.isNull && !rect.isInfinite && rect.minY.isFinite && rect.maxY.isFinite
+    }
+
+    /// Open intervals of moves after which a text shows in the window while
+    /// its cell crosses a window edge: per text and per edge.
+    static func unsafeMoves(window: CGRect, cells: [Cell]) -> [(CGFloat, CGFloat)] {
+        cells.filter { finite($0.cell) }.flatMap { cell, texts in
+            let crossings = [(cell.minY - window.minY, cell.maxY - window.minY),
+                             (cell.minY - window.maxY, cell.maxY - window.maxY)]
+            return texts.filter(finite).flatMap { text in
+                let shown = (text.minY - window.maxY, text.maxY - window.minY)
+                return crossings.map { (max($0.0, shown.0), min($0.1, shown.1)) }.filter { $0.0 < $0.1 }
             }
         }
-        func safe(_ move: CGFloat, low: CGFloat, high: CGFloat, margin: CGFloat) -> Bool {
-            move >= low && move <= high && !unsafe(margin).contains { $0.0 < move && move < $0.1 }
+    }
+
+    /// How many texts of edge-crossing cells show in the window as the rows rest.
+    static func shownTexts(window: CGRect, cells: [Cell]) -> Int {
+        cells.filter { finite($0.cell) }.reduce(0) { count, cell in
+            count + cell.texts.filter { text in
+                unsafeMoves(window: window, cells: [(cell.cell, [text])]).contains { $0.0 < 0 && 0 < $0.1 }
+            }.count
         }
+    }
+
+    /// Every move that keeps `target` inside `band` and shows no text of an
+    /// edge-crossing cell. Moves 2 pt clear of each limit (the band's too,
+    /// where it has room) come first, nearest first, because a pan lands
+    /// within a point or two; exact limits follow, so a narrow place is
+    /// still found. Empty when no move inside the band does.
+    static func moves(target: CGRect, band: CGRect, window: CGRect, cells: [Cell]) -> [CGFloat] {
         let fullLow = target.maxY - band.maxY, fullHigh = target.minY - band.minY
-        guard fullLow <= fullHigh else { return nil }
-        if safe(0, low: fullLow, high: fullHigh, margin: 0) { return 0 }
-        let margin: CGFloat = 2
-        let room = min(margin, (fullHigh - fullLow) / 2)
-        let low = fullLow + room, high = fullHigh - room
-        let candidates = [min(max(0, low), high), low, high] + unsafe(margin).flatMap { [$0.0, $0.1] }
-        return candidates.filter { safe($0, low: low, high: high, margin: margin) }.min { abs($0) < abs($1) }
+        guard fullLow <= fullHigh else { return [] }
+        let unsafe = unsafeMoves(window: window, cells: cells)
+        var found: [CGFloat] = []
+        for margin: CGFloat in [2, 0] {
+            let room = min(margin, (fullHigh - fullLow) / 2)
+            let low = fullLow + room, high = fullHigh - room
+            let widened = unsafe.map { ($0.0 - margin, $0.1 + margin) }
+            let candidates = [min(max(0, low), high), low, high] + widened.flatMap { [$0.0, $0.1] }
+            let safe = candidates.filter { move in
+                move >= low && move <= high && !widened.contains { $0.0 < move && move < $0.1 }
+            }
+            for move in safe.sorted(by: { abs($0) < abs($1) }) where !found.contains(where: { abs($0 - move) < 0.5 }) {
+                found.append(move)
+            }
+        }
+        return found
     }
 }
 
@@ -326,7 +349,13 @@ extension XCTestCase {
     /// so its issues still print and record, but the walk continues to its
     /// final assertion. iPhones stay strict; a real iPad recompiles without
     /// targetEnvironment(simulator), so it is strict there too.
-    @MainActor func auditScreen(_ app: XCUIApplication) throws {
+    ///
+    /// `edgeTexts` (DECISIONS §88) is how many texts of List cells crossing a
+    /// window edge show in the window, measured by the caller (ListEdge)
+    /// where no reachable place avoids them. Up to that many contrast issues
+    /// still unlocatable on the last attempt are expected, not failed.
+    /// Located and non-contrast issues, and any more phantoms, stay strict.
+    @MainActor func auditScreen(_ app: XCUIApplication, edgeTexts: Int = 0) throws {
         #if targetEnvironment(simulator)
         if UIDevice.current.userInterfaceIdiom == .pad {
             // Expected audit findings must not abort the rest of the walk.
@@ -338,12 +367,12 @@ extension XCTestCase {
                 "iPad simulator audit sampling — DECISIONS §52; recheck on a real iPad",
                 options: .nonStrict()
             ) {
-                try runAudit(app)
+                try runAudit(app, edgeTexts: edgeTexts)
             }
             return
         }
         #endif
-        try runAudit(app)
+        try runAudit(app, edgeTexts: edgeTexts)
     }
 
     /// The audit itself: three attempts, excusing measured system chrome,
@@ -354,13 +383,15 @@ extension XCTestCase {
     /// sampling false positive (plan 206 round 3: near-white pixels on dark,
     /// far above 4.5:1). Plan 216b round 7 adds two more, pixel-verified the
     /// same way: "Balance group" (16.7:1) and the "Training Level for …"
-    /// picker heading (15:1); DECISIONS §88 adds the "Add request" button
-    /// (7.90:1). They are matched by element label AND issue type only, and
+    /// picker heading (15:1). They are matched by element label AND issue
+    /// type only. DECISIONS §88 adds the "Add request" button (7.90:1),
+    /// matched by its label, identifier and Button type too. All are
     /// re-raised after the audit as a non-strict expected failure, so every
     /// other issue stays strict.
-    nonisolated static func isVerifiedContrastFalsePositive(_ label: String) -> Bool {
+    nonisolated static func isVerifiedContrastFalsePositive(_ label: String, identifier: String = "",
+                                                            type: XCUIElement.ElementType = .any) -> Bool {
         label == "Grade" || label == "Balance group" || label.hasPrefix("Training Level for ")
-            || label == "Add request"
+            || (label == "Add request" && identifier == "inputs.requests.add" && type == .button)
     }
 
     /// Each attempt is one sample: an unlocatable issue triggers the bounded
@@ -371,10 +402,11 @@ extension XCTestCase {
     /// that saw it. The same element and issue in the same place on a later
     /// attempt is recorded once; any other look-alike is recorded on its own.
     /// An issue still unlocatable on attempt 3 is recorded too, and an audit
-    /// that throws records what it carried before its error is rethrown.
-    /// No thresholds or excuses change.
-    @MainActor private func runAudit(_ app: XCUIApplication) throws {
+    /// that throws records what it carried before its error is rethrown,
+    /// except up to `edgeTexts` contrast phantoms (auditScreen).
+    @MainActor private func runAudit(_ app: XCUIApplication, edgeTexts: Int) throws {
         var gradeContrast: String?
+        var edgePhantoms: [String] = []
         var carried: [String: XCTIssue] = [:]
         var carriedOrder: [String] = []
         func carry(_ key: String, _ issue: XCTIssue) {
@@ -459,8 +491,10 @@ extension XCTestCase {
                     // Grade label in the tab-bar glass is glass wash, excused as
                     // such). Recorded, not failed; re-raised as expected below.
                     if !offscreen && !underChrome && !inTabGlass && !inNavGlass && !inTopEdge
-                        && issue.auditType == .contrast, let label = issue.element?.label,
-                        Self.isVerifiedContrastFalsePositive(label) {
+                        && issue.auditType == .contrast, let element = issue.element,
+                        Self.isVerifiedContrastFalsePositive(element.label, identifier: element.identifier,
+                                                             type: element.elementType) {
+                        let label = element.label
                         print("AUDIT-ISSUE expected (planner-verified false positive): \(issue.compactDescription); "
                             + "element \(label) frame \(frame); \(issue.detailedDescription)")
                         gradeContrast = "\(label) frame \(frame): \(issue.detailedDescription)"
@@ -495,6 +529,12 @@ extension XCTestCase {
                         // element list names what IS represented, so the missing
                         // pixels can be found by difference.
                         print("AUDIT-PHANTOM tree: \(app.debugDescription.prefix(3000))")
+                    }
+                    if lost && attempt == 3 && issue.auditType == .contrast && edgePhantoms.count < edgeTexts {
+                        print("AUDIT-ISSUE expected (List edge cell, DECISIONS §88): \(issue.compactDescription); "
+                            + "\(issue.detailedDescription)")
+                        edgePhantoms.append("\(issue.compactDescription): \(issue.detailedDescription)")
+                        return true
                     }
                     let ignored = offscreen || inTopEdge || underChrome || inTabGlass || inNavGlass
                     let verdict = offscreen ? "ignored (off viewport)" : inTopEdge ? "ignored (top edge)" : underChrome ? "ignored (under the tab bar)" : inTabGlass ? "ignored (in the tab bar glass)" : inNavGlass ? "ignored (in the nav bar glass)" : lost && attempt < 3 ? "unlocatable (audit run again)" : "FAILED"
@@ -547,6 +587,15 @@ extension XCTestCase {
                 options: .nonStrict()
             ) {
                 XCTFail(detail)
+            }
+        }
+        if !edgePhantoms.isEmpty {
+            let previous = continueAfterFailure
+            continueAfterFailure = true
+            defer { continueAfterFailure = previous }
+            XCTExpectFailure("Unlocatable contrast issue in a List cell across a window edge — DECISIONS §88",
+                             options: .nonStrict()) {
+                edgePhantoms.forEach { XCTFail($0) }
             }
         }
         recordCarried(stopping: true)
