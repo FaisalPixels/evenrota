@@ -674,7 +674,9 @@ struct SlotFormSheet: View {
                             .foregroundStyle(Color("AccentStrong"))
                             .padding(.vertical, Tokens.Spacing.base * 1.5)
                             .padding(.horizontal, Tokens.Spacing.base * 3)
+                            .frame(minHeight: 44)
                             .overlay(Capsule().strokeBorder(Color("Line")))
+                            .contentShape(Capsule())
                     }
                     .buttonStyle(.plain)
                     .accessibilityIdentifier("setup.slot.burdenClass.suggestion")
@@ -697,7 +699,9 @@ struct SlotFormSheet: View {
                             .foregroundStyle(Color("AccentStrong"))
                             .padding(.vertical, Tokens.Spacing.base * 1.5)
                             .padding(.horizontal, Tokens.Spacing.base * 3)
+                            .frame(minHeight: 44)
                             .overlay(Capsule().strokeBorder(Color("Line")))
+                            .contentShape(Capsule())
                     }
                     .buttonStyle(.plain)
                     .accessibilityIdentifier("setup.slot.balanceGroup.suggestion")

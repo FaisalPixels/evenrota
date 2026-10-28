@@ -855,6 +855,8 @@ private struct FairnessBurdenWeightsSection: View {
                     }
                     Button(role: .destructive) { commit(entry.name, nil) } label: {
                         Text(.setupRulesFairnessBurdenRemove)
+                            .frame(minHeight: 44)
+                            .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
                     .foregroundStyle(Color("Hard"))
