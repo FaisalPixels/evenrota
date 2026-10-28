@@ -75,6 +75,17 @@ enum ContentPan {
     }
 
     static func fingerTravel(for leg: CGFloat) -> CGFloat { abs(leg) + deadZone }
+
+    /// Where each try of one leg starts: at the band's far edge, so the
+    /// longest move fits, then once more further in when that try moved
+    /// nothing. A drag the simulator drops looks exactly like a scroll
+    /// boundary (SE matrix 2026-10-28: the same -136 pt leg from the same
+    /// state moved 136 pt in one run and 0 in the next), so a boundary is
+    /// believed only after both. Every try stays 16 pt inside the band.
+    static func starts(leg: CGFloat, band: CGRect, travel: CGFloat) -> [CGFloat] {
+        let shift = min(max(0, band.height - 32 - travel), band.height / 4)
+        return leg > 0 ? [band.maxY - 16, band.maxY - 16 - shift] : [band.minY + 16, band.minY + 16 + shift]
+    }
 }
 
 /// Where one switch touch goes (review 2026-10-21: one rule for every
