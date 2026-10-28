@@ -803,9 +803,7 @@ struct RotaImportReview: View {
         let key = [attachment.residentKey, attachment.consultantKey, attachment.from ?? ""].joined(separator: "|")
         let notes = review.files.flatMap(\.rota.units).filter { $0.unit == (helpers?.units.first(where: { $0.attachments.contains(attachment) })?.name ?? "") }.flatMap(\.notes)
         VStack(alignment: .leading) {
-            Text(verbatim: "\(resident?.name ?? attachment.residentKey) → \(consultant?.name ?? attachment.consultantKey)")
-                .font(.system(Tokens.TextStyle.base))
-                .foregroundStyle(Color("Text"))
+            AttachmentPair(resident: resident?.name ?? attachment.residentKey, consultant: consultant?.name ?? attachment.consultantKey)
             HStack {
                 Text(.importRotaAttachmentFrom(attachment.from ?? ""))
                     .font(.system(Tokens.TextStyle.sm))
@@ -1022,4 +1020,40 @@ struct RotaImportReview: View {
     }
 }
 
+/// "Resident → consultant", laid out rather than typed: a text arrow keeps
+/// pointing right in right-to-left layouts and between Arabic names, while
+/// the stack's order and arrow.forward both follow the layout direction.
+private struct AttachmentPair: View {
+    let resident: String
+    let consultant: String
 
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: Tokens.Spacing.base * 2) {
+                name(resident)
+                arrow
+                name(consultant)
+            }
+            VStack(alignment: .leading, spacing: Tokens.Spacing.base) {
+                name(resident)
+                HStack(spacing: Tokens.Spacing.base * 2) {
+                    arrow
+                    name(consultant)
+                }
+            }
+        }
+        .font(.system(Tokens.TextStyle.base))
+        .foregroundStyle(Color("Text"))
+        .accessibilityElement(children: .combine)
+    }
+
+    private var arrow: some View {
+        Image(systemName: "arrow.forward")
+            .foregroundStyle(Color("Muted"))
+            .accessibilityHidden(true)
+    }
+
+    private func name(_ text: String) -> some View {
+        Text(verbatim: text).fixedSize(horizontal: false, vertical: true)
+    }
+}

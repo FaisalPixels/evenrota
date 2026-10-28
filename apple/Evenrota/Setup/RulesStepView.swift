@@ -676,9 +676,14 @@ struct PackPreviewSheet: View {
                 .font(.system(Tokens.TextStyle.sm))
                 .foregroundStyle(Color("Text"))
                 .fixedSize(horizontal: false, vertical: true)
-            Text(verbatim: "\(String(localized: .setupRulesPackCurrent)): \(row.currentText) → \(String(localized: .setupRulesPackPackValue)): \(row.packText)")
+            // Two lines rather than a text arrow, which never mirrors right to left.
+            Text(verbatim: "\(String(localized: .setupRulesPackCurrent)): \(row.currentText)")
                 .font(.system(Tokens.TextStyle.sm))
                 .foregroundStyle(Color("Muted"))
+                .fixedSize(horizontal: false, vertical: true)
+            Text(verbatim: "\(String(localized: .setupRulesPackPackValue)): \(row.packText)")
+                .font(.system(Tokens.TextStyle.sm))
+                .foregroundStyle(Color("Text"))
                 .fixedSize(horizontal: false, vertical: true)
             if let note = row.note, !note.isEmpty {
                 SetupHint(Text(verbatim: note))
@@ -850,6 +855,8 @@ private struct FairnessBurdenWeightsSection: View {
                     }
                     Button(role: .destructive) { commit(entry.name, nil) } label: {
                         Text(.setupRulesFairnessBurdenRemove)
+                            .frame(minHeight: 44)
+                            .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
                     .foregroundStyle(Color("Hard"))
