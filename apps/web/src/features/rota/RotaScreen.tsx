@@ -236,7 +236,7 @@ export default function RotaScreen({ month }: { month: MonthKey }) {
         </div>
       )}
 
-      {!viewed && (
+      {!viewed && !noDraft && (
         <div className="flex flex-wrap items-center gap-2 text-sm" data-testid="rota-status">
           <span data-testid="status-counts" className="tabular rounded-full border border-line bg-surface px-3 py-1 text-xs font-medium shadow-[var(--shadow-card)]">
             {validation?.empty.some(e => e.required !== undefined) ? t('staffing.status', { places: validation.empty.reduce((n, e) => n + (e.missing ?? 1), 0), cells: validation.empty.length, s: strictCount, f: softCount, h: hardCount }) : t('rota.status', { n: validation?.empty.reduce((n, e) => n + (e.missing ?? 1), 0) ?? 0, s: strictCount, f: softCount, h: hardCount })}

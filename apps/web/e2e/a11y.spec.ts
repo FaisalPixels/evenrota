@@ -44,7 +44,6 @@ const SCREENS: Screen[] = [
     open: async (page) => {
       await openMonth(page, '/rota/2026-04', ['generating-indicator']);
       await expect(page.getByTestId('rota-grid')).toBeVisible();
-      await expect(page.getByTestId('status-counts')).toBeVisible();
       await expect(page.getByText('Checking rules…')).toHaveCount(0);
     },
   },
