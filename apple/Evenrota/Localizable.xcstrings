@@ -8695,13 +8695,13 @@
       }
     },
     "backupsHint": {
-      "comment": "Settings → Backups: what a backup holds and why to take one, under the heading.",
+      "comment": "Settings → Backups: what a backup holds and where to keep it, below the buttons.",
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "A backup file holds every department on this device. Keep one somewhere safe, such as Files or iCloud Drive."
+            "value": "A backup file holds every department on this device. Keep a copy in Files or iCloud Drive."
           }
         }
       }

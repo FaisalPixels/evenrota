@@ -25,10 +25,6 @@ struct BackupSettings: View {
                 .font(.system(Tokens.TextStyle.lg, weight: .semibold))
                 .foregroundStyle(Color("Text"))
                 .accessibilityAddTraits(.isHeader)
-            Text(.backupsHint)
-                .font(.system(Tokens.TextStyle.sm))
-                .foregroundStyle(Color("Muted"))
-                .fixedSize(horizontal: false, vertical: true)
             SaveStatusLabel()
             LastBackupLabel()
             Button {
@@ -58,6 +54,11 @@ struct BackupSettings: View {
                     .foregroundStyle(Color("Hard"))
                     .accessibilityIdentifier("restore.error")
             }
+            // A footer, as iOS settings groups have: the buttons keep their place.
+            Text(.backupsHint)
+                .font(.system(Tokens.TextStyle.sm))
+                .foregroundStyle(Color("Muted"))
+                .fixedSize(horizontal: false, vertical: true)
         }
         .backupExporter(item: $exporting) { exportedAt in
             session.markBackup(at: exportedAt)
