@@ -5001,7 +5001,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The Call Gap and fairness will start from zero in %@. You can fill this in later from Settings."
+            "value": "The Call Gap and fairness will start from zero in %@. You can fill this in later in Setup."
           }
         }
       }
