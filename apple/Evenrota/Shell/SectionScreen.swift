@@ -40,9 +40,13 @@ struct SectionScreen: View {
                     Text(section.summary)
                         .font(.system(Tokens.TextStyle.base))
                         .foregroundStyle(Color("Text"))
-                    Text(.comingLater)
-                        .font(.system(Tokens.TextStyle.sm))
-                        .foregroundStyle(Color("Muted"))
+                    // Settings already works (backups, the rota import): only
+                    // the true placeholders say they arrive later.
+                    if section != .settings {
+                        Text(.comingLater)
+                            .font(.system(Tokens.TextStyle.sm))
+                            .foregroundStyle(Color("Muted"))
+                    }
                 }
                 // The section's main card, for the layout test (plan 205 step 0).
                 .accessibilityElement(children: .contain)
