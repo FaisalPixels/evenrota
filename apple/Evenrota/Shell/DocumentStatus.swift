@@ -20,8 +20,9 @@ struct SaveStatusLabel: View {
             Label {
                 Text(session.pendingSave ? .saveSaving : .saveSaved)
             } icon: {
+                // Muted while saving: the status colours mean Rule Strength only (plan 019).
                 Circle()
-                    .fill(Color(session.pendingSave ? "Soft" : "AccentStrong"))
+                    .fill(Color(session.pendingSave ? "Muted" : "AccentStrong"))
                     .frame(width: 6, height: 6)
             }
             .font(.system(Tokens.TextStyle.sm))
