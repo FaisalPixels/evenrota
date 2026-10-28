@@ -247,6 +247,8 @@ struct InputsScreen: View {
                         .accessibilityIdentifier("inputs.card")
                 } else if session.status == .loading {
                     ProgressView()
+                } else if session.status == .ready {
+                    noDepartment
                 }
             }
             .frame(maxWidth: 640, alignment: .leading)
@@ -278,6 +280,21 @@ struct InputsScreen: View {
         .task(id: session.state) { await model.refreshView(session.state) }
         .onChange(of: model.month) { _, _ in
             Task { await model.refreshView(session.state) }
+        }
+    }
+
+    /// No department yet: say why the screen is empty and where to go.
+    private var noDepartment: some View {
+        SetupCard(identifier: "inputs.noDepartment") {
+            SetupHeading(Text(.inputsNoDepartmentTitle))
+            SetupHint(Text(.inputsNoDepartmentHint))
+            Button {
+                router.switchTo = .setup
+            } label: {
+                Text(.goToSetup)
+            }
+            .buttonStyle(SetupButtonStyle(kind: .primary))
+            .accessibilityIdentifier("inputs.goToSetup")
         }
     }
 
