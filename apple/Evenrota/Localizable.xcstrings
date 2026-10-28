@@ -8629,19 +8629,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Set up your Department: its doctors, Slots and rules. Or try a sample department with invented doctors first."
+            "value": "Set up your department: its doctors, Slots and rules. Or try a sample department with invented doctors first."
           }
         }
       }
     },
     "homeContinueHint": {
-      "comment": "Home with a department: the next-step card under the department’s name.",
+      "comment": "Home with a department: the next-step card under the department's name.",
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Enter this month’s Leave and Day-off Requests, or change the department’s set-up."
+            "value": "Enter this month's Leave and Day-off Requests, or change the department's set-up."
           }
         }
       }
@@ -8665,7 +8665,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Leave, Day-off Requests, Preferences and Holidays belong to a department. Set one up first, or try the sample department."
+            "value": "Leave, Day-off Requests, Preferences and Holidays belong to a department. Set one up first, or try a sample department."
           }
         }
       }
