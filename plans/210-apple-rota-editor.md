@@ -1,7 +1,7 @@
 # Plan 210: Apple Rota generation, Draft month view and Call editing
 
-**STATUS:** DRAFT FOR REVIEW. Planning authorised by the owner on 2026-10-28; implementation unbuilt. Step 0 gates 210a onward; early 210w remains an owner question.
-**Branch:** `plan/210-draft`, from `phase-2` at `98b2cf75c37f7b9192f365aca3253ef34cd62b75`. No push.
+**STATUS:** PLANNED. Adopted by the planner on 2026-10-29 after two independent reviews (DECISIONS §90); implementation unbuilt. Step 0 gates 210a onward; early 210w remains an owner question.
+**Branch:** written on `plan/210-draft` from `phase-2` at `98b2cf75c37f7b9192f365aca3253ef34cd62b75`; merged into `phase-2` on 2026-10-29.
 **Dependencies:** 204/205, 206/206b, 207/208, 209/209w, 215a/215b and the merged 216–222 app/core contracts. **210a onward:** accepted 210w, `integration/20261028` merged into `phase-2` with its four-device matrix receipt, and Step 0's real-iPhone pass. Pure web/shared 210w may precede integration and hardware acceptance only after drift review and the owner's early-start decision.
 **Build branches proposed:** `plan/210w-rota-ops` from the planner-approved drift-checked `phase-2`; then `plan/210a-rota-generation`, `plan/210b-rota-month`, `plan/210c-call-editor`, `plan/210d-rota-explanations`, each from the preceding accepted merge into `phase-2`. Recheck integration drift before 210a.
 
