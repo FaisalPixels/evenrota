@@ -262,42 +262,6 @@ enum BurdenAuditPlacement {
     }
 }
 
-/// A retry is permitted only for an unchanged, coherent local draft switch.
-/// It cannot recover a changed value, native/row disagreement, movement,
-/// occlusion, disabled input, or a missing/invalid accessibility snapshot.
-enum DraftSwitchRetryProof {
-    struct Snapshot: Equatable {
-        var rowValue: String?
-        var nativeValue: String?
-        var rowFrame: CGRect = .null
-        var nativeFrame: CGRect = .null
-        var clearBand: CGRect = .null
-        var enabled = false
-        var hittable = false
-        var unobstructed = false
-
-        var ready: Bool {
-            (rowValue == "0" || rowValue == "1") && nativeValue == rowValue
-                && [rowFrame, nativeFrame, clearBand].allSatisfy {
-                    !$0.isEmpty && !$0.isNull && !$0.isInfinite
-                        && [$0.minX, $0.minY, $0.maxX, $0.maxY].allSatisfy(\.isFinite)
-                }
-                && clearBand.contains(rowFrame) && clearBand.contains(nativeFrame)
-                && enabled && hittable && unobstructed
-        }
-    }
-
-    static func allowsRetry(before: Snapshot, after: Snapshot) -> Bool {
-        before.ready && before == after
-    }
-
-    static func boolean(_ raw: Any?) -> String? {
-        if let value = raw as? String, value == "0" || value == "1" { return value }
-        if let value = raw as? NSNumber, value == 0 || value == 1 { return value == 0 ? "0" : "1" }
-        return nil
-    }
-}
-
 final class SetupUITests: XCTestCase {
     override func setUp() {
         continueAfterFailure = false
@@ -359,6 +323,117 @@ final class SetupUITests: XCTestCase {
         XCTAssertTrue(TopEdgeAuditBand.contains(caption.offsetBy(dx: 10, dy: 20), contrast: true,
                                               window: shiftedWindow, navigationBars: [nav.offsetBy(dx: 10, dy: 20)]),
                       "uses measured window origin")
+    }
+
+    /// Review 2026-10-21: one pan rule, one switch-touch rule and one clear
+    /// band on every device, from measured geometry only.
+    func testSharedGestureGeometryHasNoDeviceBranch() {
+        for offset: CGFloat in [-300, -34, -12, -1, 1, 5, 33, 34, 120] {
+            let legs = ContentPan.legs(for: offset)
+            XCTAssertEqual(legs.reduce(0, +), offset, accuracy: 0.001, "the legs sum to the correction \(offset)")
+            XCTAssertTrue(legs.allSatisfy { ContentPan.fingerTravel(for: $0) >= ContentPan.minimumTravel },
+                          "every leg crosses the pan threshold: \(legs)")
+        }
+        XCTAssertEqual(ContentPan.legs(for: 12), [46, -34])
+        XCTAssertEqual(ContentPan.legs(for: 0), [])
+        XCTAssertEqual(ContentPan.legs(for: .nan), [])
+
+        // A leg that moved nothing is tried once more further in; every try
+        // stays 16 pt inside the band (the SE Slot-form band, matrix 2026-10-28).
+        let slotBand = CGRect(x: 0, y: 132, width: 375, height: 404)
+        XCTAssertEqual(ContentPan.starts(leg: -136, band: slotBand, travel: 146), [148, 249])
+        XCTAssertEqual(ContentPan.starts(leg: 76, band: slotBand, travel: 86), [520, 419])
+        XCTAssertEqual(ContentPan.starts(leg: 400, band: slotBand, travel: 372), [520, 520], "no room: the same start again")
+        for (leg, travel) in [(-136, 146), (76, 86), (-24, 44), (362, 372)] as [(CGFloat, CGFloat)] {
+            for start in ContentPan.starts(leg: leg, band: slotBand, travel: travel) {
+                let end = start + (leg > 0 ? -travel : travel)
+                XCTAssertTrue([start, end].allSatisfy { $0 >= slotBand.minY + 16 && $0 <= slotBand.maxY - 16 },
+                              "leg \(leg) from \(start) to \(end) stays inside the band")
+            }
+        }
+
+        // Left-to-right: the switch is trailing (right); off rests left.
+        let ltrRow = CGRect(x: 16, y: 300, width: 400, height: 44)
+        let ltr = CGRect(x: 349, y: 306, width: 51, height: 31)
+        XCTAssertEqual(SwitchTouch.point(native: ltr, row: ltrRow, isOn: false).x, 349 + 51 * 0.75, accuracy: 0.001)
+        XCTAssertEqual(SwitchTouch.point(native: ltr, row: ltrRow, isOn: true).x, 349 + 51 * 0.25, accuracy: 0.001)
+        // Right-to-left mirrors both the switch's place and its thumb.
+        let rtl = CGRect(x: 32, y: 306, width: 51, height: 31)
+        XCTAssertEqual(SwitchTouch.point(native: rtl, row: ltrRow, isOn: false).x, 32 + 51 * 0.25, accuracy: 0.001)
+        XCTAssertEqual(SwitchTouch.point(native: rtl, row: ltrRow, isOn: true).x, 32 + 51 * 0.75, accuracy: 0.001)
+        XCTAssertEqual(SwitchTouch.point(native: ltr, row: ltrRow, isOn: false).y, ltr.midY)
+
+        // The audit's own reserves: tab bar glass, else home-indicator glass.
+        let window = CGRect(x: 0, y: 0, width: 375, height: 667)
+        XCTAssertEqual(AuditChrome.clearBand(window: window, navigationBottom: 96, tabBarTop: 618),
+                       CGRect(x: 0, y: 120, width: 375, height: 458))
+        XCTAssertEqual(AuditChrome.clearBand(window: window, navigationBottom: 56, tabBarTop: nil).maxY, 667 - 65)
+        XCTAssertEqual(SwitchTouch.band(clear: CGRect(x: 0, y: 100, width: 375, height: 400)),
+                       CGRect(x: 0, y: 200, width: 375, height: 200))
+
+        // A tall row with its switch at the bottom (AX5): centring the switch
+        // alone leaves the row's top under chrome, so the move is clamped to
+        // keep both, 4 pt inside the limit (review 2026-10-28).
+        let clear = CGRect(x: 0, y: 100, width: 375, height: 400)
+        let tallRow = CGRect(x: 16, y: 60, width: 343, height: 260)
+        let bottomSwitch = CGRect(x: 300, y: 289, width: 51, height: 31)
+        XCTAssertEqual(SwitchTouch.offset(native: bottomSwitch, row: tallRow, clear: clear), -44)
+        // A row that already fits takes the plain centring move.
+        let shortRow = CGRect(x: 16, y: 280, width: 343, height: 50)
+        XCTAssertEqual(SwitchTouch.offset(native: bottomSwitch, row: shortRow, clear: clear), 4.5)
+        // A row taller than the band, its switch at one end, cannot satisfy both.
+        XCTAssertNil(SwitchTouch.offset(native: CGRect(x: 300, y: 560, width: 51, height: 31),
+                                        row: CGRect(x: 16, y: 0, width: 343, height: 600), clear: clear))
+        // The SE's last Slot-form card (2026-10-28 run): its switch at 547...575
+        // cannot reach the middle half, but sits in the touch-safe band.
+        let safe = SwitchTouch.safeBand(window: window, navigationBottom: 100)
+        XCTAssertEqual(safe, CGRect(x: 0, y: 112, width: 375, height: 519))
+        XCTAssertTrue(safe.contains(CGRect(x: 282, y: 547, width: 63, height: 28)))
+
+        // ListEdge, from the SE's dark AX5 Engine check trees (2026-10-28).
+        // Warmup: the calls cell crosses the bottom edge with no text in the
+        // window, so the rows rest as they are (that audit passed).
+        let engineBand = CGRect(x: 0, y: 98, width: 375, height: 446)
+        func cell(_ minY: CGFloat, _ height: CGFloat, _ texts: [(CGFloat, CGFloat)]) -> ListEdge.Cell {
+            (CGRect(x: 16, y: minY, width: 343, height: height),
+             texts.map { CGRect(x: 32, y: $0.0, width: 100, height: $0.1) })
+        }
+        let warmupPlace = [cell(5.5, 172, [(20.5, 69), (93.5, 69)]), cell(177.5, 240, [(192.5, 137), (333.5, 69)]),
+                           cell(417.5, 240, [(432.5, 137), (573.5, 69)]), cell(657.5, 172, [(672.5, 69), (745.5, 69)])]
+        XCTAssertEqual(ListEdge.shownTexts(window: window, cells: warmupPlace), 0)
+        XCTAssertEqual(ListEdge.moves(target: warmupPlace[1].cell, band: engineBand, window: window,
+                                      cells: warmupPlace).first, 0)
+        // Calls: the warmup cell crosses the top edge with both texts shown
+        // (the two phantoms). The nearest clean place moves content up 111.
+        let callsPlace = [cell(-116, 240, [(-101, 137), (40, 69)]), cell(124, 240, [(139, 137), (280, 69)]),
+                          cell(364, 172, [(379, 69), (452, 69)])]
+        XCTAssertEqual(ListEdge.shownTexts(window: window, cells: callsPlace), 2)
+        XCTAssertEqual(ListEdge.moves(target: callsPlace[2].cell, band: engineBand, window: window,
+                                      cells: callsPlace).first, 111)
+        // Review 2026-10-28: the nearest move each way is offered, so a
+        // blocked direction still leaves the other.
+        let reviewBand = CGRect(x: 0, y: 100, width: 375, height: 400)
+        let both = ListEdge.moves(target: CGRect(x: 16, y: 300, width: 343, height: 100), band: reviewBand,
+                                  window: window, cells: [cell(-30, 50, [(-20, 30)])])
+        XCTAssertEqual(both.first, 12)
+        XCTAssertEqual(both.first { $0 < 0 }, -32)
+        // A tall cell across both edges whose texts are both outside the
+        // window is harmless: the gap between them is not text.
+        let gap = [cell(-100, 900, [(-90, 10), (780, 10)])]
+        XCTAssertEqual(ListEdge.shownTexts(window: window, cells: gap), 0)
+        XCTAssertEqual(ListEdge.moves(target: CGRect(x: 16, y: 200, width: 343, height: 100), band: engineBand,
+                                      window: window, cells: gap).first, 0)
+        // A place 1 pt wide is found at its exact limits when the 2 pt
+        // margins would rule it out.
+        let narrow = ListEdge.moves(target: CGRect(x: 16, y: 300, width: 343, height: 100), band: reviewBand,
+                                    window: window, cells: [cell(-150, 200, [(-140, 190)]), cell(51, 249, [(60, 230)])])
+        XCTAssertEqual(narrow.first, 50)
+        // A row taller than the band, or a crossing cell shown wherever the
+        // row fits, has no clean place.
+        XCTAssertEqual(ListEdge.moves(target: CGRect(x: 16, y: 0, width: 343, height: 600), band: engineBand,
+                                      window: window, cells: []), [])
+        XCTAssertEqual(ListEdge.moves(target: CGRect(x: 16, y: 300, width: 343, height: 100), band: engineBand,
+                                      window: window, cells: [cell(-400, 700, [(-390, 680)])]), [])
     }
 
     func testHolidayCaptionPlacementClearsNavigationBand() throws {
@@ -779,72 +854,13 @@ final class SetupUITests: XCTestCase {
     }
 
     @MainActor private func tapOverride(_ identifier: String, in app: XCUIApplication) {
+        // SwiftUI exposes the labelled row and the smaller native switch;
+        // the shared helper places and touches the native one, once.
         let row = app.switches[identifier].firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 10))
-        // SwiftUI exposes the labelled row and the smaller native switch.
-        // A hittable row can still place its coordinate tap beneath sheet chrome.
-        let nativeSwitch = row.descendants(matching: .switch).firstMatch
-        let control = nativeSwitch.exists ? nativeSwitch : row
-        let window = app.windows.firstMatch.frame
-        let top = app.navigationBars.allElementsBoundByIndex.map { $0.frame.maxY }.max() ?? window.minY
-        let visible = CGRect(x: window.minX, y: top + 12, width: window.width,
-                             height: window.maxY - top - 36)
-        // The failed r9/r10 override touches were near the bottom edge
-        // (native y=825 / 805.333). Keep iOS 27 in the central half of the
-        // already-clear viewport; frame stability alone does not prove
-        // in-content placement. Preserve the SE's existing placement.
-        let tapBand: CGRect
-        if #available(iOS 27, *) { tapBand = visible.insetBy(dx: 0, dy: visible.height / 4) }
-        else { tapBand = visible }
-        for _ in 0..<12 {
-            // A drag that starts on a field focuses it, and its keyboard then
-            // covers the switch (216b round 13, SE): close it, and drag from
-            // the sheet's left margin, where no control sits.
-            if app.keyboards.firstMatch.exists, app.buttons["Done"].firstMatch.exists {
-                app.buttons["Done"].firstMatch.tap()
-                pause(app)
-            }
-            if control.isHittable && tapBand.contains(control.frame) { break }
-            // Short drags avoid moving a lower row straight behind the nav bar.
-            let distance = min(180, visible.height / 3)
-            let direction: CGFloat = control.frame.minY < tapBand.minY ? 1 : -1
-            if #available(iOS 27, *) {
-                let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0.55))
-                    .withOffset(CGVector(dx: 24, dy: 0))
-                start.press(forDuration: 0.1, thenDragTo: start.withOffset(CGVector(dx: 0, dy: direction * distance)),
-                            withVelocity: .slow, thenHoldForDuration: 0.1)
-            } else {
-                let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0.55))
-                    .withOffset(CGVector(dx: 12, dy: 0))
-                start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: direction * distance)))
-            }
-        }
-        pause(app)
         attachOverride(row, phase: "before-tap", in: app)
-        XCTAssertTrue(control.isHittable, "the native switch is hittable")
-        XCTAssertTrue(visible.contains(control.frame), "the switch is fully clear of sheet chrome: \(control.frame)")
-        XCTAssertTrue(tapBand.contains(control.frame), "the switch is inside its settled tap band: \(control.frame)")
-        let before = row.value as? String
-        XCTAssertTrue(before == "0" || before == "1", "the switch exposes a Boolean value")
-        let expected = before == "1" ? "0" : "1"
-        if #available(iOS 27, *) {
-            // The Medicine clear trace has an enabled native switch whose
-            // center-track tap (378.5, 663) leaves it on. Target the unoccupied
-            // end of the native track, clear of its thumb. Keep iOS 26's
-            // proven native tap and placement path unchanged.
-            waitForStableFrame(control)
-            XCTAssertTrue(control.isEnabled, "the native switch is enabled")
-            XCTAssertEqual(row.value as? String, before, "placement preserves the override value")
-            XCTAssertTrue(nativeSwitch.waitForExistence(timeout: 5), "the placed override exposes its native switch")
-            tapDraftSwitchTrack(nativeSwitch, row: row)
-        } else {
-            control.tap()
-        }
-        let changed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", expected), object: row)
-        let result = XCTWaiter.wait(for: [changed], timeout: 10)
+        toggleSwitch(row, in: app)
         attachOverride(row, phase: "after-tap", in: app)
-        XCTAssertEqual(result, .completed,
-                       "\(identifier) changes from \(before ?? "nil") to \(expected) after one switch tap")
     }
 
     /// The label-clearance check can succeed with both fields offscreen.
@@ -876,11 +892,7 @@ final class SetupUITests: XCTestCase {
         }
         for _ in 0..<8 {
             guard let bounds = anchor() else { return }
-            let window = app.windows.firstMatch.frame
-            let top = (app.navigationBars.allElementsBoundByIndex.map { $0.frame.maxY }.max() ?? window.minY) + 24
-            let bar = app.tabBars.firstMatch
-            let bottom = bar.exists ? bar.frame.minY - 40 : window.maxY - 65
-            let band = CGRect(x: window.minX, y: top, width: window.width, height: bottom - top)
+            let band = auditClearBand(app)
             print("OVERRIDE-AUDIT-PLACE labels+fields \(bounds), band \(band)")
             guard bounds.height <= band.height else {
                 XCTFail("the complete override labels and fields fit the clear band"); return
@@ -891,15 +903,8 @@ final class SetupUITests: XCTestCase {
                 XCTAssertTrue(band.contains(settled), "the complete override labels and values stay clear of chrome")
                 return
             }
-            let offset = bounds.midY - band.midY
-            let distance = min(max(abs(offset) + 10, 44), band.height - 32)
-            let startY = offset > 0 ? band.maxY - 16 : band.minY + 16
-            let origin = app.coordinate(withNormalizedOffset: .zero)
-            let x = scroll.frame.minX - window.minX + 24
-            origin.withOffset(CGVector(dx: x, dy: startY - window.minY)).press(forDuration: 0.1,
-                thenDragTo: origin.withOffset(CGVector(dx: x, dy: startY - window.minY + (offset > 0 ? -distance : distance))),
-                withVelocity: .slow, thenHoldForDuration: 0.1)
-            waitForStableFrame(targets[0].0)
+            panContent(app, by: bounds.midY - band.midY, within: band, atX: scroll.frame.minX + 24,
+                       settling: targets[0].0)
         }
         XCTFail("the complete override labels and values never reached the clear band")
     }
@@ -910,117 +915,6 @@ final class SetupUITests: XCTestCase {
         detail.lifetime = .keepAlways
         add(detail)
         attachScreen(app, "\(control.identifier)-\(phase)")
-    }
-
-    /// Preserve Cycle's r9-verified touch path outside the r10 failures.
-    @MainActor private func tapSwitchThumb(_ nativeSwitch: XCUIElement, row: XCUIElement) {
-        if #available(iOS 27, *) {
-            waitForStableFrame(nativeSwitch)
-            XCTAssertTrue(nativeSwitch.isEnabled, "the native switch is enabled")
-            let thumbX: CGFloat = (row.value as? String) == "1" ? 0.75 : 0.25
-            nativeSwitch.coordinate(withNormalizedOffset: CGVector(dx: thumbX, dy: 0.5)).tap()
-        } else {
-            nativeSwitch.tap()
-        }
-    }
-
-    /// R10 invocation 6 passes the complete Academic Day journey with
-    /// this one 200 ms thumb touch. Keep that proven path separate from
-    /// the override's failed near-edge thumb interaction.
-    @MainActor private func tapAcademicSwitchThumb(_ nativeSwitch: XCUIElement, row: XCUIElement) {
-        if #available(iOS 27, *) {
-            waitForStableFrame(nativeSwitch)
-            XCTAssertTrue(nativeSwitch.isEnabled, "the native switch is enabled")
-            let thumbX: CGFloat = (row.value as? String) == "1" ? 0.75 : 0.25
-            print("SWITCH-TOUCH \(row.identifier): row \(row.frame), native \(nativeSwitch.frame), value \(String(describing: row.value)); hold 0.2")
-            nativeSwitch.coordinate(withNormalizedOffset: CGVector(dx: thumbX, dy: 0.5)).press(forDuration: 0.2)
-        } else {
-            nativeSwitch.tap()
-        }
-    }
-
-    /// These Slot-form draft flags have synchronous local setters and seed
-    /// once; cyclePreview only updates preview, never the flags. A stable
-    /// row AND native value unchanged for the full original 10 s therefore
-    /// proves no activation was delivered. Do not use this recovery for an
-    /// asynchronous model operation (Academic Day keeps its separate path).
-    @MainActor private func tapDraftSwitchTrack(_ nativeSwitch: XCUIElement, row: XCUIElement) {
-        if #available(iOS 27, *) {
-            let app = XCUIApplication()
-            let systemUI = XCUIApplication(bundleIdentifier: "com.apple.springboard")
-            func snapshot() -> DraftSwitchRetryProof.Snapshot {
-                guard row.exists && nativeSwitch.exists else { return .init() }
-                let window = app.windows.firstMatch.frame
-                let top = (app.navigationBars.allElementsBoundByIndex.map { $0.frame.maxY }.max() ?? window.minY) + 24
-                let bar = app.tabBars.firstMatch
-                let bottom = bar.exists ? bar.frame.minY - 40 : window.maxY - 65
-                return .init(rowValue: row.value as? String,
-                    nativeValue: DraftSwitchRetryProof.boolean(nativeSwitch.value),
-                    rowFrame: row.frame, nativeFrame: nativeSwitch.frame,
-                    clearBand: CGRect(x: window.minX, y: top, width: window.width, height: bottom - top),
-                    enabled: nativeSwitch.isEnabled, hittable: nativeSwitch.isHittable,
-                    unobstructed: app.state == .runningForeground && !app.keyboards.firstMatch.exists
-                        && !app.alerts.firstMatch.exists && !app.menus.firstMatch.exists
-                        && !systemUI.alerts.firstMatch.exists)
-            }
-            waitForStableFrame(nativeSwitch)
-            let before = snapshot()
-            guard before.ready else { XCTFail("the draft switch starts coherent, enabled and clear: \(before)"); return }
-            let beforeScreen = app.screenshot()
-            let beforeTree = row.debugDescription
-            guard snapshot() == before else { XCTFail("capturing evidence preserves the switch state and frame"); return }
-            let expected = before.rowValue == "1" ? "0" : "1"
-            let trackX: CGFloat = before.rowValue == "1" ? 0.25 : 0.75
-            let point = CGPoint(x: before.nativeFrame.minX + before.nativeFrame.width * trackX,
-                                y: before.nativeFrame.midY)
-            func touch() {
-                // Fix the measured screen point before injection. Anchoring
-                // on the child makes XCTest resolve that AX node again while
-                // synthesizing the event; the app/window origin is stable.
-                let frame = app.frame
-                app.coordinate(withNormalizedOffset: .zero)
-                    .withOffset(CGVector(dx: point.x - frame.minX, dy: point.y - frame.minY))
-                    .press(forDuration: 0.2)
-            }
-            func waitForChange() -> XCTWaiter.Result {
-                XCTWaiter.wait(for: [XCTNSPredicateExpectation(
-                    predicate: NSPredicate(format: "value == %@", expected), object: row)], timeout: 10)
-            }
-            print("DRAFT-SWITCH-TOUCH \(row.identifier): before \(before); screen point \(point); hold 0.2")
-            touch()
-            let result = waitForChange()
-            print("DRAFT-SWITCH-RESULT \(row.identifier): \(String(describing: before.rowValue)) -> \(String(describing: row.value)); expected \(expected); result \(result.rawValue)")
-            if result == .completed { return }
-
-            let after = snapshot()
-            let afterScreen = app.screenshot()
-            let afterTree = row.debugDescription
-            if DraftSwitchRetryProof.allowsRetry(before: before, after: after) {
-                waitForStableFrame(nativeSwitch)
-            }
-            let final = snapshot()
-            let permitted = result == .timedOut
-                && DraftSwitchRetryProof.allowsRetry(before: before, after: after)
-                && DraftSwitchRetryProof.allowsRetry(before: before, after: final)
-            let name = "switch-no-activation-\(row.identifier)-\(UUID().uuidString)"
-            let proof = XCTAttachment(string: "First wait: \(result.rawValue), 10 s\nBefore: \(before)\nAfter: \(after)\nRechecked: \(final)\nRetry permitted: \(permitted)\nBEFORE\n\(beforeTree)\nAFTER\n\(afterTree)")
-            proof.name = name + "-proof"; proof.lifetime = .keepAlways; add(proof)
-            for (phase, screen) in [("before", beforeScreen), ("after", afterScreen)] {
-                let image = XCTAttachment(screenshot: screen)
-                image.name = name + "-" + phase; image.lifetime = .keepAlways; add(image)
-            }
-            guard permitted else {
-                XCTFail("one draft-switch touch did not change the value; a re-tap is forbidden without unchanged-state proof: \(name)")
-                return
-            }
-            print("DRAFT-SWITCH-UNDELIVERED \(row.identifier): unchanged row/native values and frames through 10 s; rechecked enabled, hittable, no overlay; proof \(name); one re-tap")
-            touch()
-            let retried = waitForChange()
-            print("DRAFT-SWITCH-RETRY-RESULT \(row.identifier): value \(String(describing: row.value)); expected \(expected); result \(retried.rawValue)")
-            XCTAssertEqual(retried, .completed, "one activation follows the proved undelivered touch; no further re-tap")
-        } else {
-            nativeSwitch.tap()
-        }
     }
 
     @MainActor private func assertStoredSlot(_ slotId: String, phase: String, gap: Int?, nightCap: Int?) throws {
@@ -1677,7 +1571,7 @@ final class SetupUITests: XCTestCase {
         XCTAssertTrue(nativeSwitch.isHittable, "the settled Academic Day switch is hittable")
         XCTAssertEqual(toggle.value as? String, "0", "Academic Day starts off")
         attachScreen(app, "setup-academic-before-toggle")
-        tapAcademicSwitchThumb(nativeSwitch, row: toggle)
+        toggleSwitch(toggle, in: app)
         XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == '1'"), object: toggle)], timeout: 10),
                        .completed, "the Academic Day switch turns on")
         XCTAssertTrue(app.buttons["setup.academic.weekday"].waitForExistence(timeout: 10), "the Academic Day opens")
@@ -1690,7 +1584,9 @@ final class SetupUITests: XCTestCase {
             XCTAssertTrue(nativeGrade.waitForExistence(timeout: 5), "the native senior Grade switch")
             waitForStableFrame(nativeGrade)
             XCTAssertTrue(nativeGrade.isHittable, "the settled senior Grade switch is hittable")
-            tapAcademicSwitchThumb(nativeGrade, row: grade)
+            // Each untick and retick must itself flip the value (the helper
+            // fails otherwise); before, only the final audit followed.
+            toggleSwitch(grade, in: app)
             pause(app)
         }
         settle(app)
@@ -2023,31 +1919,17 @@ final class SetupUITests: XCTestCase {
                     + "frames \(current.frames)", file: file, line: line)
                 return
             }
-            // R10's 38 pt correction at x=24 produced identical frames.
-            // Cross the same 44 pt pan floor as scrollClearForTap, then
-            // remeasure under the original crossing/anchor assertions.
-            let distance: CGFloat
-            let gutterInset: CGFloat
-            if #available(iOS 27, *) {
-                distance = min(max(abs(target) + 10, 44), travel)
-                gutterInset = 24
-            } else {
-                // Preserve the SE's already-passing placement gesture.
-                distance = min(abs(target) + 10, travel)
-                gutterInset = 8
-            }
-            let origin = app.coordinate(withNormalizedOffset: .zero)
-            // x=8 is outside the padded form's painted cards. R9's 186/76 pt
-            // gestures there moved the measured content only +1.33/-3 pt.
-            // Use the card's 16...32 pt inner gutter: inside its hit surface,
-            // still outside the fields and expanded action bounds at x=32.
-            let gutterX = (scrollView?.frame.minX ?? current.window.minX) - current.window.minX + gutterInset
-            let startY = target > 0 ? current.band.maxY - 16 : current.band.minY + 16
-            let endY = startY + (target > 0 ? -distance : distance)
-            let dragStart = origin.withOffset(CGVector(dx: gutterX, dy: startY - current.window.minY))
-            let dragEnd = origin.withOffset(CGVector(dx: gutterX, dy: endY - current.window.minY))
-            print("SLOT-FORM-SCROLL target \(target); runs \(runs); distance \(distance)")
-            dragStart.press(forDuration: 0.1, thenDragTo: dragEnd, withVelocity: .slow, thenHoldForDuration: 0.1)
+            // One gesture on every device (review 2026-10-21: no OS branch).
+            // x=8 is outside the padded form's painted cards; R9's 186/76 pt
+            // gestures there moved the measured content only +1.33/-3 pt on
+            // iOS 27. Use the card's 16...32 pt inner gutter: inside its hit
+            // surface, still outside the fields and expanded action bounds at
+            // x=32. A correction under the pan threshold goes as two legs
+            // (ContentPan), so it never lands as a tap or a no-op.
+            let gutterX = (scrollView?.frame.minX ?? current.window.minX) + 24
+            print("SLOT-FORM-SCROLL target \(target); runs \(runs)")
+            panContent(app, by: target, within: current.band, atX: gutterX,
+                       settling: app.textFields["setup.slot.count.weekday"])
             var previous = visibleFormTextFrames(app.windows.firstMatch.frame)
             var settled = 0
             for _ in 0..<20 {
@@ -2575,6 +2457,209 @@ extension XCTestCase {
         }
     }
 
+    /// The measured band clear of the audit's chrome on this screen.
+    @MainActor func auditClearBand(_ app: XCUIApplication) -> CGRect {
+        let window = app.windows.firstMatch.frame
+        let navigationBottom = app.navigationBars.allElementsBoundByIndex.map(\.frame.maxY).max() ?? window.minY
+        let bar = app.tabBars.firstMatch
+        return AuditChrome.clearBand(window: window, navigationBottom: navigationBottom,
+                                     tabBarTop: bar.exists ? bar.frame.minY : nil)
+    }
+
+    /// Moves content by `offset` (positive moves it up) with held, slow
+    /// drags at `x`, starting inside `band` and never leaving it. Every drag
+    /// crosses the pan threshold (ContentPan); a band too short for that
+    /// fails rather than risk a tap. Each next leg comes from how far
+    /// `element`, which sits in the panned content, actually moved, so a leg
+    /// capped by the band or clamped at a scroll boundary never sends the
+    /// planned return leg the wrong way. A leg that moves nothing is tried
+    /// once more further in (ContentPan.starts), since a dropped drag and a
+    /// scroll boundary look the same. Callers re-measure and repeat.
+    /// Returns how far `element` moved in all (0 at a scroll boundary), or
+    /// nil when that could not be measured.
+    @discardableResult
+    @MainActor func panContent(_ app: XCUIApplication, by offset: CGFloat, within band: CGRect, atX x: CGFloat,
+                               settling element: XCUIElement, file: StaticString = #filePath,
+                               line: UInt = #line) -> CGFloat? {
+        let room = band.height - 32
+        guard room >= ContentPan.minimumTravel else {
+            XCTFail("band \(band) leaves \(room) pt to drag, under the \(ContentPan.minimumTravel) pt pan threshold",
+                    file: file, line: line)
+            return nil
+        }
+        let window = app.windows.firstMatch.frame
+        let origin = app.coordinate(withNormalizedOffset: .zero)
+        func measurable(_ rect: CGRect) -> Bool { !rect.isNull && !rect.isInfinite && !rect.isEmpty }
+        // waitForStableFrame, but an element that leaves the tree while the
+        // content moves is "unmeasured" (nil), never a failed frame query.
+        func settledFrame() -> CGRect? {
+            var last: CGRect?
+            var matches = 0
+            for _ in 0..<12 {
+                Thread.sleep(forTimeInterval: 0.15)
+                guard element.exists else { return nil }
+                let now = element.frame
+                if now == last {
+                    matches += 1
+                    if matches == 3 { return now }
+                } else {
+                    matches = 0
+                }
+                last = now
+            }
+            XCTFail("the element frame must stop moving after a pan: \(element.identifier) \(String(describing: last))",
+                    file: file, line: line)
+            return nil
+        }
+        var remaining = offset
+        var total: CGFloat = 0
+        // The planned pair, plus one more leg when the band capped one.
+        for _ in 0..<3 {
+            guard let leg = ContentPan.legs(for: remaining).first else { return total }
+            let travel = min(ContentPan.fingerTravel(for: leg), room)
+            var moved: CGFloat = 0
+            for startY in ContentPan.starts(leg: leg, band: band, travel: travel) {
+                let endY = startY + (leg > 0 ? -travel : travel)
+                let before = element.exists ? element.frame : .null
+                print("PAN leg \(leg) of \(remaining): x \(x), y \(startY) -> \(endY)")
+                origin.withOffset(CGVector(dx: x - window.minX, dy: startY - window.minY)).press(forDuration: 0.1,
+                    thenDragTo: origin.withOffset(CGVector(dx: x - window.minX, dy: endY - window.minY)),
+                    withVelocity: .slow, thenHoldForDuration: 0.1)
+                // Unmeasured movement: the caller re-measures before any return leg.
+                guard let after = settledFrame(), measurable(before), measurable(after) else { return nil }
+                moved = before.midY - after.midY
+                print("PAN moved \(moved)")
+                if abs(moved) >= 1 { break }
+            }
+            // No movement from either start: a scroll boundary.
+            guard abs(moved) >= 1 else { return total }
+            total += moved
+            remaining -= moved
+            guard abs(remaining) >= 1 else { return total }
+        }
+        return total
+    }
+
+    /// A native switch's value as the row reports it: "0" or "1", else nil.
+    func switchBoolean(_ raw: Any?) -> String? {
+        if let value = raw as? String, value == "0" || value == "1" { return value }
+        if let value = raw as? NSNumber, value == 0 || value == 1 { return value == 0 ? "0" : "1" }
+        return nil
+    }
+
+    /// The one switch activation for every Setup toggle (review 2026-10-21):
+    /// put the native switch in the middle half of the measured clear band,
+    /// touch the unoccupied end of its track once, and wait for the row's
+    /// value to flip; otherwise fail, with before/after evidence. There is
+    /// no re-touch and no OS branch: the band comes from measured chrome, the
+    /// touch side from the measured layout direction and value.
+    @MainActor func toggleSwitch(_ row: XCUIElement, in app: XCUIApplication,
+                                 file: StaticString = #filePath, line: UInt = #line) {
+        XCTAssertTrue(row.waitForExistence(timeout: 10), "\(row.identifier) exists", file: file, line: line)
+        let native = row.descendants(matching: .switch).firstMatch
+        XCTAssertTrue(native.waitForExistence(timeout: 5), "\(row.identifier) exposes its native switch", file: file, line: line)
+        if app.keyboards.firstMatch.exists {
+            let done = app.buttons["Done"].firstMatch
+            XCTAssertTrue(done.exists && done.isHittable, "dismiss the keyboard before a switch touch", file: file, line: line)
+            done.tap()
+            XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 5), "the keyboard closes", file: file, line: line)
+        }
+        let scroll = app.scrollViews.containing(.any, identifier: row.identifier).allElementsBoundByIndex.last
+        // Two pans in a row that move nothing: the content is at its end
+        // (the last card of a form), so the middle-half rule cannot hold.
+        var stillPans = 0
+        var atBoundary = false
+        for _ in 0..<8 {
+            waitForStableFrame(native)
+            let clear = auditClearBand(app)
+            let frame = native.frame
+            let rowFrame = row.frame
+            if native.isHittable && SwitchTouch.band(clear: clear).contains(frame) && clear.contains(rowFrame) { break }
+            // Both the touch rule (switch in the middle half) and the
+            // pre-touch proof (whole row clear) must hold; a row that cannot
+            // fit both fails here, measured, rather than at the assertion.
+            guard let offset = SwitchTouch.offset(native: frame, row: rowFrame, clear: clear) else {
+                XCTFail("no scroll puts \(row.identifier)'s switch in the middle of the clear band with its whole row "
+                    + "clear: row \(rowFrame), switch \(frame), clear \(clear)", file: file, line: line)
+                return
+            }
+            // Pan from the gutter on the side away from the switch, just
+            // inside the scroll view (the sheet cards' 16...32 pt gutter).
+            let viewport = scroll?.frame ?? app.windows.firstMatch.frame
+            let x = frame.midX > viewport.midX ? viewport.minX + 24 : viewport.maxX - 24
+            let moved = panContent(app, by: offset, within: clear, atX: x, settling: native)
+            if let moved, abs(moved) < 1 { stillPans += 1 } else { stillPans = 0 }
+            if stillPans >= 2 { atBoundary = true; break }
+        }
+        waitForStableFrame(native)
+        let window = app.windows.firstMatch.frame
+        let navigationBottom = app.navigationBars.allElementsBoundByIndex.map(\.frame.maxY).max() ?? window.minY
+        // At the content's end the switch and its row must still sit wholly
+        // in the touch-safe band phase-2's SE override path required; off
+        // the end, the middle half of the clear band and the row clear of
+        // chrome, as above.
+        let clear = atBoundary ? SwitchTouch.safeBand(window: window, navigationBottom: navigationBottom)
+            : auditClearBand(app)
+        let band = atBoundary ? clear : SwitchTouch.band(clear: clear)
+        if atBoundary {
+            print("SWITCH-BOUNDARY \(row.identifier): content at its end; switch \(native.frame), row \(row.frame), "
+                + "touch-safe band \(clear)")
+        }
+        let systemUI = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        XCTAssertTrue(native.isEnabled, "\(row.identifier)'s switch is enabled", file: file, line: line)
+        XCTAssertTrue(native.isHittable, "\(row.identifier)'s switch is hittable", file: file, line: line)
+        XCTAssertTrue(band.contains(native.frame), atBoundary
+                      ? "\(row.identifier)'s switch is in the touch-safe band at the content's end: \(native.frame) in \(band)"
+                      : "\(row.identifier)'s switch is in the middle of the clear band: \(native.frame) in \(band)",
+                      file: file, line: line)
+        XCTAssertFalse(app.keyboards.firstMatch.exists || app.alerts.firstMatch.exists || app.menus.firstMatch.exists
+                       || systemUI.alerts.firstMatch.exists, "nothing covers \(row.identifier)", file: file, line: line)
+        XCTAssertEqual(app.state, .runningForeground, "the app is in front for \(row.identifier)", file: file, line: line)
+        // The old draft path's pre-touch proof, kept for the one touch: the
+        // row and its native switch agree, both frames are finite and clear
+        // of chrome, and capturing the evidence changes none of it (so a
+        // value that flips on its own cannot pass as a delivered touch).
+        func snapshot() -> (row: String?, native: String?, rowFrame: CGRect, nativeFrame: CGRect) {
+            (row.value as? String, switchBoolean(native.value), row.frame, native.frame)
+        }
+        let state = snapshot()
+        let before = state.row
+        XCTAssertTrue(before == "0" || before == "1", "\(row.identifier) exposes a Boolean value", file: file, line: line)
+        XCTAssertEqual(state.native, before, "\(row.identifier)'s native switch agrees with its row", file: file, line: line)
+        XCTAssertTrue([state.rowFrame, state.nativeFrame].allSatisfy {
+            !$0.isNull && !$0.isInfinite && !$0.isEmpty && [$0.minX, $0.minY, $0.maxX, $0.maxY].allSatisfy(\.isFinite)
+        }, "\(row.identifier)'s row and switch have finite frames", file: file, line: line)
+        XCTAssertTrue(clear.contains(state.rowFrame),
+                      "\(row.identifier)'s row is clear of chrome: \(state.rowFrame) in \(clear)", file: file, line: line)
+        let expected = before == "1" ? "0" : "1"
+        let point = SwitchTouch.point(native: state.nativeFrame, row: state.rowFrame, isOn: before == "1")
+        let beforeScreen = app.screenshot()
+        let beforeTree = row.debugDescription
+        XCTAssertTrue(snapshot() == state, "capturing the evidence leaves \(row.identifier) unchanged", file: file, line: line)
+        print("SWITCH-TOUCH \(row.identifier): value \(before ?? "nil"); row \(state.rowFrame); native \(state.nativeFrame); "
+            + "clear \(clear); band \(band); point \(point); hold 0.2")
+        // Fix the measured screen point before injection: anchoring on the
+        // child makes XCTest resolve that node again while synthesizing.
+        let appFrame = app.frame
+        app.coordinate(withNormalizedOffset: .zero)
+            .withOffset(CGVector(dx: point.x - appFrame.minX, dy: point.y - appFrame.minY))
+            .press(forDuration: 0.2)
+        let result = XCTWaiter.wait(for: [XCTNSPredicateExpectation(
+            predicate: NSPredicate(format: "value == %@", expected), object: row)], timeout: 10)
+        print("SWITCH-RESULT \(row.identifier): \(before ?? "nil") -> \(String(describing: row.value)); expected \(expected); result \(result.rawValue)")
+        if result == .completed { return }
+        let name = "switch-no-activation-\(row.identifier)-\(UUID().uuidString)"
+        let proof = XCTAttachment(string: "Wait: \(result.rawValue), 10 s; point \(point); band \(band)\n"
+            + "BEFORE\n\(beforeTree)\nAFTER\n\(row.debugDescription)")
+        proof.name = name + "-proof"; proof.lifetime = .keepAlways; add(proof)
+        for (phase, screen) in [("before", beforeScreen), ("after", app.screenshot())] {
+            let image = XCTAttachment(screenshot: screen)
+            image.name = name + "-" + phase; image.lifetime = .keepAlways; add(image)
+        }
+        XCTFail("\(row.identifier) changes from \(before ?? "nil") to \(expected) after one switch touch: \(name)",
+                file: file, line: line)
+    }
+
     @MainActor func usesTabBar(_ app: XCUIApplication) -> Bool {
         app.tabBars.firstMatch.waitForExistence(timeout: 3)
     }
@@ -2655,9 +2740,9 @@ extension SetupUITests {
         tapVisible(app.buttons["newDepartment.sample"], in: app)
         XCTAssertTrue(app.staticTexts["setup.departmentName"].waitForExistence(timeout: 15))
         goToStep(app, "slots")
-        // Only the iOS 27 audit reproduced Code -56. The SE keeps its
-        // original sample; r10's new delete confirmation was unreliable there.
-        if #available(iOS 27, *) { isolateStaffingSlot(in: app) }
+        // The populated sample on every device (review 2026-10-21): this is
+        // the audit of the full sample. iOS 27's Code -56 here was XCTest's
+        // 15 s audit limit, now AuditBudget; AUDIT-TIME logs each audit.
         tapVisible(app.buttons["setup.slot.cons.edit"], in: app)
         clearAndType(app.textFields["setup.slot.count.weekday"], "2", in: app)
         tapVisible(app.buttons["setup.keyboard.done"], in: app)
@@ -2666,13 +2751,13 @@ extension SetupUITests {
         pause(app)
         attachScreen(app, "staffing-switch-before")
         print("STAFFING-SWITCH \(weekend.frame) value \(String(describing: weekend.value))")
-        tapStaffingSwitchOn(weekend)
+        tapStaffingSwitchOn(weekend, in: app)
         clearAndType(app.textFields["setup.slot.count.weekend"], "3", in: app)
         tapVisible(app.buttons["setup.keyboard.done"], in: app)
         let holiday = app.switches["setup.slot.count.holidayDifferent"].firstMatch
         for _ in 0..<12 where !holiday.isHittable { app.swipeUp() }
         pause(app)
-        tapStaffingSwitchOn(holiday)
+        tapStaffingSwitchOn(holiday, in: app)
         clearAndType(app.textFields["setup.slot.count.holiday"], "1", in: app)
         if app.buttons["setup.keyboard.done"].exists { tapVisible(app.buttons["setup.keyboard.done"], in: app) }
         tapSettled(app.buttons["setup.slot.save"], in: app)
@@ -2738,46 +2823,10 @@ extension SetupUITests {
         XCUIDevice.shared.appearance = .light
     }
 
-    /// Keep the audit fixture to the one Slot this journey measures.
-    /// Preserve the sample's C1/C2/C3 holders and every Opening assertion.
-    /// R10's full-sample audit times out with Code -56 before callbacks;
-    /// no audit type, finding, threshold or eligibility rule is changed.
-    @MainActor private func isolateStaffingSlot(in app: XCUIApplication) {
-        XCTAssertTrue(app.buttons["setup.slot.cons.edit"].waitForExistence(timeout: 10),
-                      "the sample Slot list is ready before focusing the fixture")
-        let deletes = app.buttons.matching(NSPredicate(
-            format: "identifier BEGINSWITH 'setup.slot.' AND identifier ENDSWITH '.delete'"))
-        let otherIds = Set(deletes.allElementsBoundByIndex.map(\.identifier)
-            .filter { $0 != "setup.slot.cons.delete" }).sorted()
-        for id in otherIds {
-            let remove = app.buttons[id]
-            tapVisible(remove, in: app)
-            tapVisible(app.alerts.buttons["setup.slot.remove.confirm"].firstMatch, in: app)
-            XCTAssertTrue(remove.waitForNonExistence(timeout: 10), "the irrelevant invented Slot is removed: \(id)")
-        }
-        XCTAssertEqual(deletes.count, 1, "the focused staffing fixture has one Slot")
-        XCTAssertTrue(app.buttons["setup.slot.cons.edit"].exists, "the tested Consultant Slot is retained")
-        print("STAFFING-FIXTURE removed \(otherIds.count) unrelated invented Slots; Consultant and C1/C2/C3 retained")
-    }
-
-    @MainActor private func tapStaffingSwitchOn(_ row: XCUIElement) {
+    @MainActor private func tapStaffingSwitchOn(_ row: XCUIElement, in app: XCUIApplication) {
         XCTAssertEqual(row.value as? String, "0", "the staffing override starts off")
-        if #available(iOS 27, *) {
-            let native = row.switches.firstMatch
-            XCTAssertTrue(native.waitForExistence(timeout: 5), "the native staffing switch exists")
-            XCTAssertTrue(native.isHittable, "the native staffing switch is hittable")
-            // Retain the single native-track touch that passed Staffing in
-            // r10 invocation 8. Override recovery is a separate local path.
-            waitForStableFrame(native)
-            XCTAssertTrue(native.isEnabled, "the native staffing switch is enabled")
-            native.coordinate(withNormalizedOffset: CGVector(dx: 0.75, dy: 0.5)).press(forDuration: 0.2)
-        } else {
-            // Preserve the SE's existing row-coordinate tap.
-            row.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
-        }
-        XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(
-            predicate: NSPredicate(format: "value == '1'"), object: row)], timeout: 10), .completed,
-            "\(row.identifier) turns on after one switch touch")
+        toggleSwitch(row, in: app)
+        XCTAssertEqual(row.value as? String, "1", "\(row.identifier) turns on after one switch touch")
     }
 }
 
@@ -3019,10 +3068,8 @@ extension SetupUITests {
         cycleReveal(control, in: app)
         let before = row.value as? String
         XCTAssertTrue(before == "0" || before == "1")
-        // iOS 27 can swallow a tap at the middle of the track, just as
-        // for the override and Academic Day switches. Use the same real
-        // thumb target; keep the value-change assertion after one tap.
-        tapSwitchThumb(control, row: row)
+        // The shared one-touch helper asserts the value flips after one touch.
+        toggleSwitch(row, in: app)
         let expected = before == "1" ? "0" : "1"
         let changed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", expected), object: row)
         XCTAssertEqual(XCTWaiter.wait(for: [changed], timeout: 10), .completed)
@@ -3032,10 +3079,7 @@ extension SetupUITests {
         for _ in 0..<4 {
             let window = app.windows.firstMatch.frame
             let nav = app.navigationBars.firstMatch.frame
-            let tabBar = app.tabBars.firstMatch
-            let bottom = tabBar.exists ? tabBar.frame.minY - 40 : window.maxY - 65
-            let band = CGRect(x: window.minX, y: nav.maxY + 24, width: window.width,
-                              height: bottom - nav.maxY - 24)
+            let band = auditClearBand(app)
             let scroll = app.scrollViews.firstMatch
             let frames = (scroll.staticTexts.allElementsBoundByIndex + scroll.buttons.allElementsBoundByIndex)
                 .map(\.frame).filter {
@@ -3080,10 +3124,11 @@ extension SetupUITests {
             }
             XCUIDevice.shared.appearance = dark ? .dark : .light
             app.launch(); openSetup(app)
-            // Keep this focused on the burden controls. The populated sample
-            // reproducibly times out iOS 27's audit before any finding; the
-            // session-hours journey uses the same small-fixture mitigation.
-            // This still creates, edits and persists through the real UI.
+            // Keep this focused on the burden controls, in a new department.
+            // The populated sample's audit is testStaffingCountsAndOpeningLists;
+            // the Code -56 that first motivated this fixture was XCTest's 15 s
+            // audit limit (AuditBudget). This still creates, edits and persists
+            // through the real UI.
             focusAndType(app.textFields["newDepartment.name"], "Burden Audit", in: app)
             if app.keyboards.buttons["Return"].exists {
                 app.keyboards.buttons["Return"].tap()
@@ -3137,9 +3182,7 @@ extension SetupUITests {
             XCTAssertEqual(weight.value as? String, "2.5", "the audited field still carries its price")
             XCTAssertGreaterThanOrEqual(weight.frame.minY, app.navigationBars.firstMatch.frame.maxY + 24,
                                         "the burden price is clear of navigation glass")
-            let tabBar = app.tabBars.firstMatch
-            let bottom = tabBar.exists ? tabBar.frame.minY - 40 : app.windows.firstMatch.frame.maxY - 65
-            XCTAssertLessThanOrEqual(weight.frame.maxY, bottom,
+            XCTAssertLessThanOrEqual(weight.frame.maxY, auditClearBand(app).maxY,
                                      "the burden price is clear of bottom chrome")
             attachScreen(app, "221b-burden-\(dark ? "dark-AX5-rtl" : "light")")
             try auditScreen(app)

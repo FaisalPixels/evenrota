@@ -107,8 +107,15 @@ final class ScanImportUITests: XCTestCase {
         // import.file.Photo - IMG_0001 assertion.
         XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: cell)], timeout: 10), .completed, "the picker closes after its selection is confirmed")
     }
+    /// The queue's invented scan image. test.sh passes an unset variable
+    /// through as "", which names no file.
+    private func scanMediaPath() throws -> String {
+        try XCTUnwrap(ProcessInfo.processInfo.environment["EVENROTA_SCAN_MEDIA"].flatMap { $0.isEmpty ? nil : $0 },
+                      "EVENROTA_SCAN_MEDIA names the invented scan image (apple/scripts/invented-scan-ui.swift)")
+    }
+
     @MainActor private func scannedPDF() throws -> URL {
-        let path = try XCTUnwrap(ProcessInfo.processInfo.environment["EVENROTA_SCAN_MEDIA"])
+        let path = try scanMediaPath()
         let image = try XCTUnwrap(UIImage(data: Data(contentsOf: URL(fileURLWithPath: path))))
         let bytes = UIGraphicsPDFRenderer(bounds: CGRect(origin: .zero, size: image.size)).pdfData {
             $0.beginPage(); image.draw(in: CGRect(origin: .zero, size: image.size))
@@ -148,7 +155,7 @@ final class ScanImportUITests: XCTestCase {
     /// V6: the injected pick's PNG lives in the app's own tmp, so the app
     /// never reads a host path. The queue's EVENROTA_SCAN_MEDIA is the source.
     @MainActor private func stageInjectedPhoto(as name: String) throws {
-        let path = try XCTUnwrap(ProcessInfo.processInfo.environment["EVENROTA_SCAN_MEDIA"])
+        let path = try scanMediaPath()
         let tmp = try AppStoreFile.container().appending(path: "tmp")
         try FileManager.default.createDirectory(at: tmp, withIntermediateDirectories: true)
         try Data(contentsOf: URL(fileURLWithPath: path)).write(to: tmp.appending(path: name))
@@ -163,7 +170,7 @@ final class ScanImportUITests: XCTestCase {
         // printed for every zone.
         let injected = ProcessInfo.processInfo.operatingSystemVersion.majorVersion >= 27
         let injectedName: String? = injected
-            ? (try XCTUnwrap(ProcessInfo.processInfo.environment["EVENROTA_SCAN_MEDIA"]) as NSString).lastPathComponent
+            ? (try scanMediaPath() as NSString).lastPathComponent
             : nil
         for zone in ["Asia/Riyadh", "America/New_York"] {
             let app = launch(["-EvenrotaScanRecordedObservations", "invented-april-ui"]
