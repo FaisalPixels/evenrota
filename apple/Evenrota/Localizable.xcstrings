@@ -2889,7 +2889,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Backups and preferences."
+            "value": "Back up and restore your data, and import an existing rota."
           }
         }
       }
@@ -5001,7 +5001,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The Call Gap and fairness will start from zero in %@. You can fill this in later from Settings."
+            "value": "The Call Gap and fairness will start from zero in %@. You can fill this in later in Setup."
           }
         }
       }
@@ -8582,6 +8582,126 @@
           "stringUnit": {
             "state": "translated",
             "value": "Enter hours from 0 to 24, or clear to remove the default."
+          }
+        }
+      }
+    },
+    "goToSetup": {
+      "comment": "A button that opens the Setup section (Home, and Monthly Inputs with no department).",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Go to Setup"
+          }
+        }
+      }
+    },
+    "goToMonthlyInputs": {
+      "comment": "A button on Home that opens the Monthly Inputs section.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Go to Monthly Inputs"
+          }
+        }
+      }
+    },
+    "homeGetStartedTitle": {
+      "comment": "Home with no department yet: the heading of the next-step card.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Get started"
+          }
+        }
+      }
+    },
+    "homeGetStartedHint": {
+      "comment": "Home with no department yet: what to do first.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Set up your department: its doctors, Slots and rules. Or try a sample department with invented doctors first."
+          }
+        }
+      }
+    },
+    "homeContinueHint": {
+      "comment": "Home with a department: the next-step card under the department's name.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enter this month's Leave and Day-off Requests, or change the department's set-up."
+          }
+        }
+      }
+    },
+    "inputsNoDepartmentTitle": {
+      "comment": "Monthly Inputs with no department: the heading.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No department yet"
+          }
+        }
+      }
+    },
+    "inputsNoDepartmentHint": {
+      "comment": "Monthly Inputs with no department: why the screen is empty and what to do.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Leave, Day-off Requests, Preferences and Holidays belong to a department. Set one up first, or try a sample department."
+          }
+        }
+      }
+    },
+    "setupFirstDepartmentTitle": {
+      "comment": "Setup with no departments at all (first launch): the heading above the new-department form.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Set up your first department"
+          }
+        }
+      }
+    },
+    "setupSampleHint": {
+      "comment": "Setup with no active department: the line above Try a sample department.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Just looking around? Try a sample department with invented doctors, Slots and rules."
+          }
+        }
+      }
+    },
+    "backupsHint": {
+      "comment": "Settings → Backups: what a backup holds and where to keep it, below the buttons.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A backup file holds every department on this device. Keep a copy in Files or iCloud Drive."
           }
         }
       }

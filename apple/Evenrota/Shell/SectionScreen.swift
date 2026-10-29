@@ -1,11 +1,14 @@
 // A section's placeholder screen (plan 204): the Evenrota branding, the
 // section's purpose, and, in Settings, where the data lives. Each section is
 // built by its own later plan (205–213); Setup is plan 206's SetupScreen.
+// Home also offers the one next step (Setup, or Monthly Inputs once a
+// department exists), so the first screen is never a dead end.
 import SwiftUI
 
 struct SectionScreen: View {
     let section: AppSection
     @Environment(DocumentSession.self) private var session
+    @Environment(SectionRouter.self) private var router
     @State private var importModel = SetupModel()
     @State private var importOpen = false
     #if DEBUG
@@ -37,13 +40,20 @@ struct SectionScreen: View {
                     Text(section.summary)
                         .font(.system(Tokens.TextStyle.base))
                         .foregroundStyle(Color("Text"))
-                    Text(.comingLater)
-                        .font(.system(Tokens.TextStyle.sm))
-                        .foregroundStyle(Color("Muted"))
+                    // Settings already works (backups, the rota import): only
+                    // the true placeholders say they arrive later.
+                    if section != .settings {
+                        Text(.comingLater)
+                            .font(.system(Tokens.TextStyle.sm))
+                            .foregroundStyle(Color("Muted"))
+                    }
                 }
                 // The section's main card, for the layout test (plan 205 step 0).
                 .accessibilityElement(children: .contain)
                 .accessibilityIdentifier("section.card")
+                if section == .home, session.status == .ready {
+                    nextStep
+                }
                 if section == .settings {
                     settings
                 }
@@ -127,6 +137,59 @@ struct SectionScreen: View {
         }
     }
 
+    /// Home's next step: Setup until a department exists, then Monthly Inputs
+    /// (with Setup beside it), one primary action either way.
+    @ViewBuilder
+    private var nextStep: some View {
+        let dept = session.state.flatMap(DepartmentSnapshot.active(in:))
+        card {
+            if let dept {
+                Text(verbatim: dept.name)
+                    .font(.system(Tokens.TextStyle.lg, weight: .semibold))
+                    .foregroundStyle(Color("Text"))
+                    .accessibilityAddTraits(.isHeader)
+                Text(.homeContinueHint)
+                    .font(.system(Tokens.TextStyle.sm))
+                    .foregroundStyle(Color("Muted"))
+                    .fixedSize(horizontal: false, vertical: true)
+                VStack(alignment: .leading, spacing: Tokens.Spacing.base * 3) {
+                    Button {
+                        router.switchTo = .monthlyInputs
+                    } label: {
+                        Text(.goToMonthlyInputs)
+                    }
+                    .buttonStyle(SetupButtonStyle(kind: .primary))
+                    .accessibilityIdentifier("home.goToInputs")
+                    Button {
+                        router.switchTo = .setup
+                    } label: {
+                        Text(.goToSetup)
+                    }
+                    .buttonStyle(SetupButtonStyle())
+                    .accessibilityIdentifier("home.goToSetup")
+                }
+            } else {
+                Text(.homeGetStartedTitle)
+                    .font(.system(Tokens.TextStyle.lg, weight: .semibold))
+                    .foregroundStyle(Color("Text"))
+                    .accessibilityAddTraits(.isHeader)
+                Text(.homeGetStartedHint)
+                    .font(.system(Tokens.TextStyle.sm))
+                    .foregroundStyle(Color("Muted"))
+                    .fixedSize(horizontal: false, vertical: true)
+                Button {
+                    router.switchTo = .setup
+                } label: {
+                    Text(.goToSetup)
+                }
+                .buttonStyle(SetupButtonStyle(kind: .primary))
+                .accessibilityIdentifier("home.goToSetup")
+            }
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("home.nextStep")
+    }
+
     private func card<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
         VStack(alignment: .leading, spacing: Tokens.Spacing.base * 2) {
             content()
@@ -139,5 +202,7 @@ struct SectionScreen: View {
 }
 
 #Preview {
-    NavigationStack { SectionScreen(section: .settings) }.environment(DocumentSession())
+    NavigationStack { SectionScreen(section: .settings) }
+        .environment(DocumentSession())
+        .environment(SectionRouter())
 }

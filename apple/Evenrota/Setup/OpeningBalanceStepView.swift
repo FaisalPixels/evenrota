@@ -208,7 +208,7 @@ struct OpeningBalanceStepView: View {
         SetupCard(identifier: "setup.opening.previous") {
             SetupHeading(Text(.openingPreviousMonth))
             SetupHint(Text(.openingPreviousMonthWhy))
-            SetupHint(Text(.openingFromRota(view.previousMonth ?? "")))
+            SetupHint(Text(.openingFromRota(monthWords(view.previousMonth))))
             ForEach(view.dates, id: \.self) { date in
                 VStack(alignment: .leading, spacing: Tokens.Spacing.base) {
                     Text(verbatim: weekdayDate(date))
@@ -331,12 +331,17 @@ struct OpeningBalanceStepView: View {
         model.send { state in try await core.setHolidayWorked(state, dept.id, holidayName: holidayName, doctorId: doctorId, on: on) }
     }
 
+    /// "April 2026", never the stored month key (the web pass's finding 7).
+    private func monthWords(_ month: String?) -> String {
+        month.map(InputsWords.monthTitle) ?? ""
+    }
+
     @ViewBuilder private func skippedWarning(_ view: OpeningBalanceView) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: Tokens.Spacing.base * 2) {
             Image(systemName: "exclamationmark.triangle")
                 .foregroundStyle(Color("Hard"))
                 .accessibilityHidden(true)
-            Text(.openingSkippedWarning(view.firstMonth ?? ""))
+            Text(.openingSkippedWarning(monthWords(view.firstMonth)))
                 .font(.system(Tokens.TextStyle.sm))
                 .foregroundStyle(Color("Text"))
                 .fixedSize(horizontal: false, vertical: true)
