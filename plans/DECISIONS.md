@@ -1043,3 +1043,46 @@ The exact lock-free core + build-for-testing command exits **0**, TEST BUILD SUC
 
 - **Contrast (extends §52/§77).** On iPhone SE iOS 26.0 (run `20261028-171934`, `InputsUITests.testWalkTheFiveTabs`, light, default size) the strict audit's first attempt reported a contrast issue on the "Add request" button (`inputs.requests.add`, frame 16,382.5 129.5×44). The planner measured the pre-audit screenshot of the same screen: the button's text is exactly AccentStrong `#095c50` on Surface `#ffffff`, 7.90:1 by the H3 method (white 75.7 %, text 5.9 %, border `#e2e0d8` 3.5 %). The audit itself had scrolled the content 23.5 pt (frame 359 in the tree 2 s before, 382.5 in the issue), and attempt 2 of the same audit, 1.8 s later, did not report it. The same button is flagged only under the tab bar elsewhere (excused as glass). **Decision:** the §52 expected-failure match also covers a contrast issue on the Button whose label is exactly "Add request" and whose identifier is `inputs.requests.add`, with the same guards (contrast type only; not offscreen, under chrome or in either glass band); it is re-raised as a non-strict expected failure. Every other issue stays strict, and located failures are still carried across attempts.
 - **List rows at a window edge (`ListEdge`).** In the same run `ShellUITests.testLargestTextSizeInDarkModePassesTheAccessibilityAudit` failed on two contrast issues with no element on all three attempts, at the dark AX5 Engine check with the calls row placed in the clear band. The tree shows the warmup cell crossing the window's top edge (-116…124) with both of its texts in the window; the two phantoms match those two texts. The warmup audit in the same run had the calls cell crossing the bottom edge with no text in the window, and passed; r9's phantom was the warmup value across the Pro Max's bottom edge. This audit position is new in this branch (`71f71db`); the 12 Oct runs audited only the top of the screen at AX5. **Decision:** before an Engine check result audit, the row is also placed, from measured frames, so that no List cell crossing a window edge shows text in the window, trying the nearest such move each way (a direction that does not move is treated as blocked). The audit always runs. Where no reachable place avoids such texts, the caller passes their count, and on the last attempt at most that many *unlocatable contrast* issues are re-raised as a non-strict expected failure (`AUDIT-ISSUE expected (List edge cell, DECISIONS §88)`). Located issues, every other issue type, and any further phantoms stay strict. Astra's review (2026-10-28) replaced a first version that skipped the whole audit there; it also narrowed the "Add request" match to that label, identifier `inputs.requests.add` and Button type, and asked `test.sh` to refuse an `EVENROTA_SCAN_MEDIA` that is not a readable file.
+
+## 89. UI-test hardening and the Apple UI pass merged on iPhone evidence; the iPad simulator failures are pre-existing (planner decision, 2026-10-29)
+
+- **Merged:** `claude/dreamy-shtern-57df0a` (UI-test hardening, §88, plus the pan retry `1a90e14`) and `plan/apple-uiux` (`7aa169f`, Opus). The merged tree equals `integration/20261028` at `74be057`.
+- **Matrix** `20261028-210831` on `71fe00c`, with the invented scan image:
+  - iPhone SE 26.0: 147 passed, 1 failed, 7 skipped;
+  - iPhone 17 Pro Max 27.0: 149, 0, 7;
+  - iPad Air M3 26.0: 127, 19, 2;
+  - iPad Air M4 27.0: 122, 20, 3.
+- **The SE failure was a dropped drag.** In `testStaffingCountsAndOpeningLists` a −136 pt Slot-form leg moved 0 pt. The same leg from the same state moved 136 pt in run `20261028-171934`.
+  - Fix: `panContent` tries a leg that moved nothing once more, further inside the band (`ContentPan.starts`, geometry-tested), before calling it a scroll boundary.
+  - SE rerun `20261029-065342`: that test, the geometry test and the dark AX5 Shell test passed.
+  - The cycle test lost keystrokes once: only "2" of "2026-03-29" arrived, and no pan came before it. It passed alone in `20261029-082825`.
+- **The iPad failures are pre-existing.** Muse Wonder reran the M3 failures at phase-2 `98b2cf7` (`20261029-071739`): 15 fail with the same errors. The other 3 pass alone at both `98b2cf7` and `71fe00c` (`20261029-085440`). The causes:
+  - tests tap a tab bar that the iPad's sidebar does not have;
+  - earlier suites leave the window at 820×486;
+  - drags start at x=8, on the sidebar;
+  - keyboard focus and switch placement fail in form sheets;
+  - the landscape test expects `section.card`, but Monthly Inputs has `inputs.card`;
+  - the M4 adds the iOS 27 Files picker's "View options" step.
+
+  Merges since 208 were checked on the two iPhones only, which is how these went unseen.
+- **Decision:** the merge proceeds on the iPhone legs. iPad UI legs are recorded, not gating, until plan 223 merges. Plan 223 must merge before 210b's native gate, and new 210 UI tests must still pass on both iPads. The real-iPad rechecks (§43, §52) are unchanged.
+- **Affected plans:** 210, 223.
+
+## 90. Plan 210 adopted; building waits for the gates (planner decision on the owner's direction, 2026-10-28/29)
+
+- **Owner direction (2026-10-28):** write plan 210 now. The real-iPhone test comes first, and building waits for it (§38, §47).
+- **Plan:** `plans/210-apple-rota-editor.md`.
+  - Drafted by Astra (xhigh) and reviewed independently by Muse Wonder (xhigh) and the planner. The planner's 15 rulings were applied in `6c21d29`, and the plan was adopted at `47325f2`.
+  - Split:
+    - 210w: shared ops and generation policy;
+    - 210a: bridge and generation lifetime;
+    - 210b: Draft month;
+    - 210c: Call editing, Find cover, Swap, Undo and discard;
+    - 210d: What would it take, integrated evidence and checkpoint 2.
+- **Roadmap changes:**
+  - Find cover moves from 211 into 210c. 211 keeps first Publish, Publish Revision, automatic backup and history.
+  - What would it take stays unpublished-only, as on the web.
+  - Web-first behaviour corrections (C1–C3) are separate, reviewed commits.
+- **Gates:** 210a onward needs the real-iPhone pass. The planner compares each seed's `callsSha256` with the Node baseline. It also needs this merge (§89).
+- **Open owner question:** may 210w, which is pure shared TypeScript, start before the real-iPhone pass? Recommended: yes. Until the owner answers, 210w waits too.
+- **Affected plans:** 210, 211 (the Find cover handoff), 223.
