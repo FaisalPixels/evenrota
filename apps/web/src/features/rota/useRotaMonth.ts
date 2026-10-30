@@ -245,7 +245,6 @@ export function useRotaMonth(month: MonthKey): RotaMonthState {
     // The generated Calls replace the Draft from the boundary (or the whole
     // month) onward, so any session change kinds there are stale.
     kindOverrides.current = clearGeneratedKinds(kindOverrides.current, opts?.from);
-    persistMonth(withKinds);
     setValidation(result);
   }
 

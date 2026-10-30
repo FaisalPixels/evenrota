@@ -395,7 +395,7 @@ describe('useRotaMonth', () => {
     expect(ref.current!.generating).toBeNull();
   });
 
-  it('characterizes route-dependent kind cleanup: a generated result finishing after navigation retains prior kinds', async () => {
+  it('clears stale kinds atomically when generation finishes after navigation', async () => {
     const id = await seedDepartment();
     useAppStore.getState().updateRecord(id, (r) => ({
       ...r,
@@ -416,7 +416,7 @@ describe('useRotaMonth', () => {
     resolveApril(generateResult([call('dr-2', '2026-04-09')]));
     await running;
     expect(monthRecordOf(id, MONTH).draft).toEqual([call('dr-2', '2026-04-09')]);
-    expect(monthRecordOf(id, MONTH).pendingKinds).toEqual({ '2026-04-01|jr': 'cover' });
+    expect(monthRecordOf(id, MONTH).pendingKinds).toBeUndefined();
   });
 
   it('Swap and Cover kinds survive a reload, and the next Revision records them; publish and Discard clear them (plan 206y step 13)', async () => {

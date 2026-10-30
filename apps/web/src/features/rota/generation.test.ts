@@ -30,6 +30,22 @@ describe('generation policy', () => {
     if (decision.outcome === 'applied') expect(decision.month.lastGeneration?.at).toBe('2026-04-01T00:00:00Z');
   });
 
+  it.each([undefined, '2026-04-02'])('atomically clears generated kinds from %s without mutating the source', (from) => {
+    const current = record();
+    const before = JSON.stringify(['2026-04-01', 'jr', 'old', 'new']);
+    const boundary = JSON.stringify(['2026-04-02', 'jr', 'old', 'new']);
+    const pendingKinds = { [before]: 'swap', [boundary]: 'cover', '2026-04-03|jr': 'swap' } as const;
+    current.months['2026-04']!.pendingKinds = pendingKinds;
+    const plan = prepareGeneration({ input, draft: [call('old')], pinned: [], revisions: 0, seed: 7, from });
+    const decision = commitGeneration({ record: current, month: '2026-04', plan, result, now: 'now', currentInputFingerprint: plan.base.inputFingerprint });
+    expect(decision.outcome).toBe('applied');
+    if (decision.outcome === 'applied') {
+      expect(decision.month.draft).toEqual(result.calls);
+      expect(decision.month.pendingKinds).toEqual(from ? { [before]: 'swap' } : undefined);
+    }
+    expect(current.months['2026-04']!.pendingKinds).toEqual(pendingKinds);
+  });
+
   it('characterizes metadata-blind freshness: unchanged triples permit a changed Call payload', () => {
     const original = call('old');
     const plan = prepareGeneration({ input, draft: [original], pinned: [], revisions: 0, seed: 7 });

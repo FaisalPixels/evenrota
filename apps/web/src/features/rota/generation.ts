@@ -3,6 +3,7 @@ import { sameCells } from '../publish/revisions';
 import { emptyMonth } from '../../state/factory';
 import { isPublished } from '../../state/selectors';
 import type { DepartmentRecord, MonthRecord } from '../../state/types';
+import { clearGeneratedKinds, writeKindOverrides } from './editor';
 
 export interface GenerationBase {
   draft: Call[];
@@ -68,8 +69,11 @@ export function commitGeneration(args: {
   if (!sameCells(current.draft, args.plan.base.draft) || !sameCells(current.pinned, args.plan.base.pinned)) return { outcome: 'draft-changed' };
   if (args.currentInputFingerprint !== args.plan.base.inputFingerprint) return { outcome: 'inputs-changed' };
   if (!args.plan.from && isPublished(current)) return { outcome: 'published' };
+  const kinds = clearGeneratedKinds(new Map(Object.entries(current.pendingKinds ?? {})), args.plan.from);
   return {
     outcome: 'applied',
-    month: { ...current, draft: args.result.calls, lastGeneration: { at: args.now, seed: args.plan.seed, status: args.result.status, stages: args.result.stages } },
+    month: writeKindOverrides({
+      ...current, draft: args.result.calls, lastGeneration: { at: args.now, seed: args.plan.seed, status: args.result.status, stages: args.result.stages },
+    }, kinds),
   };
 }
