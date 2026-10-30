@@ -7,13 +7,30 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 // @ts-expect-error: a plain .mjs script without type declarations
-import { generate, renderPng } from './build-icons.mjs';
+import { generate, renderPng, MARK } from './build-icons.mjs';
 
 /** The brand generator (plan 202), run as a process on a temporary copy of the repository's inputs. */
 
 const SCRIPT = fileURLToPath(new URL('./build-icons.mjs', import.meta.url));
 const REPO = fileURLToPath(new URL('../../..', import.meta.url));
 const ICON_SET = 'design/generated/apple/AppIcon.appiconset';
+const NATIVE_GEOMETRY = 'apple/Evenrota/Shell/BrandMarkGeometry.generated.swift';
+
+function expectNativeGeometryMatchesSvg(files: Record<string, string | Buffer>) {
+  const swift = files[NATIVE_GEOMETRY]!.toString();
+  const svg = files['design/brand/mark.svg']!.toString();
+  const points = [...swift.matchAll(/CGPoint\(x: ([\d.]+), y: ([\d.]+)\)/g)].map((match) => match.slice(1).map(Number));
+  const circles = [...svg.matchAll(/<circle cx="([\d.]+)" cy="([\d.]+)" r="([\d.]+)"\/>/g)].map((match) => match.slice(1).map(Number));
+  expect(points).toEqual(circles.map(([x, y]) => [x, y]));
+  const radius = Number(/static let radius: CGFloat = ([\d.]+)/.exec(swift)![1]);
+  expect(circles.map(([, , r]) => r)).toEqual(points.map(() => radius));
+  const tile = /CGRect\(x: ([\d.]+), y: ([\d.]+), width: ([\d.]+), height: ([\d.]+)\)/.exec(swift)!.slice(1).map(Number);
+  const rect = /<rect x="([\d.]+)" y="([\d.]+)" width="([\d.]+)" height="([\d.]+)" rx="([\d.]+)"/.exec(svg)!.slice(1).map(Number);
+  expect(tile).toEqual(rect.slice(0, 4));
+  expect(Number(/static let cornerRadius: CGFloat = ([\d.]+)/.exec(swift)![1])).toBe(rect[4]);
+  const canvas = Number(/static let canvasSize: CGFloat = ([\d.]+)/.exec(swift)![1]);
+  expect(svg).toContain(`viewBox="0 0 ${canvas} ${canvas}"`);
+}
 
 const CENTRE = '<circle cx="16" cy="16" r="2.85"/>';
 const count = (haystack: string, needle: string) => haystack.split(needle).length - 1;
@@ -61,6 +78,35 @@ afterEach(() => {
 });
 
 describe('build-icons', () => {
+  it('generates native geometry matching every SVG coordinate, including after geometry edits', () => {
+    const original = structuredClone(MARK);
+    try {
+      expectNativeGeometryMatchesSvg(generate(REPO));
+      MARK.canvasSize = 34;
+      MARK.radius = 2.5;
+      MARK.tile = { x: 2, y: 3, size: 28, rx: 8 };
+      MARK.ring = [[8, 9], ...MARK.ring.slice(1)];
+      MARK.centre = { x: 17, y: 18 };
+      expectNativeGeometryMatchesSvg(generate(REPO));
+    } finally {
+      Object.assign(MARK, original);
+    }
+  });
+
+  it('--check rejects missing or edited native geometry and regeneration repairs it', () => {
+    expect(run().status).toBe(0);
+    const path = join(root, NATIVE_GEOMETRY);
+    const original = readFileSync(path, 'utf8');
+    rmSync(path);
+    expect(run('--check')).toMatchObject({ status: 1, output: expect.stringContaining(NATIVE_GEOMETRY) });
+    expect(run().status).toBe(0);
+    writeFileSync(path, original.replace('radius: CGFloat = 2.85', 'radius: CGFloat = 3'));
+    expect(run('--check')).toMatchObject({ status: 1, output: expect.stringContaining(NATIVE_GEOMETRY) });
+    expect(run().status).toBe(0);
+    expect(run('--check').status).toBe(0);
+    expect(readFileSync(path, 'utf8')).toBe(original);
+  });
+
   it('renders byte-identical PNGs every time', () => {
     const svg = readFileSync(join(REPO, 'design/brand/app-icon.svg'), 'utf8');
     expect(renderPng(svg, 1024).equals(renderPng(svg, 1024))).toBe(true);
