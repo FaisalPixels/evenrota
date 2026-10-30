@@ -30,7 +30,7 @@ export function editCall(m: MonthRecord, cell: CellIdentity, doctorId: string | 
   if (doctorId && holders.some(c => c.doctorId === doctorId && c !== source)) throw new CallEditError('duplicate');
   if (doctorId && !source && holders.length >= required) throw new CallEditError('capacity');
   const keep = (c: Call): boolean => !source || callKey(c) !== callKey(source);
-  const next: Call | undefined = doctorId ? { doctorId, date: cell.date, slotId: cell.slotId } : undefined;
+  const next: Call | undefined = doctorId ? { ...(source ?? {}), doctorId, date: cell.date, slotId: cell.slotId } : undefined;
   return { ...m, draft: [...m.draft.filter(keep), ...(next ? [next] : [])], pinned: [...m.pinned.filter(keep), ...(next ? [next] : [])] };
 }
 
@@ -73,6 +73,14 @@ export function setCallBackHours(m: MonthRecord, cell: CellIdentity, hours: numb
 export function applyDraftCalls(m: MonthRecord, calls: Call[]): MonthRecord {
   const present = new Set(calls.map(callKey));
   return { ...m, draft: calls, pinned: m.pinned.filter(p => present.has(callKey(p))) };
+}
+
+/** Remove every holder from one cell, including Pins, without touching peers. */
+export function removeSlotCalls(m: MonthRecord, cell: Pick<CellIdentity, 'date' | 'slotId'>): MonthRecord {
+  const draft = m.draft.filter((call) => call.date !== cell.date || call.slotId !== cell.slotId);
+  const pinned = m.pinned.filter((call) => call.date !== cell.date || call.slotId !== cell.slotId);
+  if (draft.length === m.draft.length && pinned.length === m.pinned.length) return m;
+  return { ...m, draft, pinned };
 }
 
 /** Exactly two sources; a same-cell swap is a no-op. Teammates keep order and identity. */

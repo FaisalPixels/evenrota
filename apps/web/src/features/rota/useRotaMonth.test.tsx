@@ -347,6 +347,30 @@ describe('useRotaMonth', () => {
     expect(ref.current!.generating).toBeNull();
   });
 
+  it('characterizes route-dependent kind cleanup: a generated result finishing after navigation retains prior kinds', async () => {
+    const id = await seedDepartment();
+    useAppStore.getState().updateRecord(id, (r) => ({
+      ...r,
+      months: {
+        ...r.months,
+        [MONTH]: { month: MONTH, draft: [], pinned: [], revisions: [], pendingKinds: { '2026-04-01|jr': 'cover' } },
+      },
+    }));
+    const MAY = '2026-05' as MonthKey;
+    let resolveApril!: (result: GenerateResult) => void;
+    setEngineForTests(fakeEngine({ generate: vi.fn(() => new Promise<GenerateResult>((resolve) => (resolveApril = resolve))) }));
+    const { rerender } = render(<Harness month={MONTH} />);
+    await waitFor(() => expect(monthRecordOf(id, MONTH)).toBeDefined());
+    const running = ref.current!.generate();
+    await waitFor(() => expect(ref.current!.generating).not.toBeNull());
+    rerender(<Harness month={MAY} />);
+    await waitFor(() => expect(monthRecordOf(id, MAY)).toBeDefined());
+    resolveApril(generateResult([call('dr-2', '2026-04-09')]));
+    await running;
+    expect(monthRecordOf(id, MONTH).draft).toEqual([call('dr-2', '2026-04-09')]);
+    expect(monthRecordOf(id, MONTH).pendingKinds).toEqual({ '2026-04-01|jr': 'cover' });
+  });
+
   it('Swap and Cover kinds survive a reload, and the next Revision records them; publish and Discard clear them (plan 206y step 13)', async () => {
     const id = await seedDepartment();
     setEngineForTests(fakeEngine());
@@ -716,7 +740,7 @@ describe('useRotaMonth', () => {
       ...r,
       months: {
         ...r.months,
-        [MONTH]: { month: MONTH, draft: [call('dr-1', '2026-04-01'), call('dr-2', '2026-04-02')], pinned: [call('dr-1', '2026-04-01'), call('dr-2', '2026-04-02')], revisions: [] },
+        [MONTH]: { month: MONTH, draft: [call('dr-1', '2026-04-01'), call('dr-2', '2026-04-02')], pinned: [call('dr-1', '2026-04-01'), call('dr-2', '2026-04-02')], revisions: [], pendingKinds: { '2026-04-01|jr': 'cover', unrelated: 'swap' } },
       },
     }));
     setEngineForTests(fakeEngine());
@@ -728,6 +752,7 @@ describe('useRotaMonth', () => {
     await waitFor(() => expect(monthRecordOf(id, MONTH).draft.map((c) => c.date)).toEqual(['2026-04-01', '2026-04-05']));
     // The Pin on the replaced 2 April Call is gone; the 1 April Pin stays.
     expect(monthRecordOf(id, MONTH).pinned.map((c) => c.date)).toEqual(['2026-04-01']);
+    expect(monthRecordOf(id, MONTH).pendingKinds).toBeUndefined();
     expect(rota().canUndo).toBe(true);
   });
 

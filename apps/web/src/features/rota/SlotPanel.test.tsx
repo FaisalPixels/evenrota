@@ -8,6 +8,11 @@ import type { RotaMonthState } from './useRotaMonth';
 import { SlotPanel } from './SlotPanel';
 import type { SelectedCell } from './RotaGrid';
 
+if (typeof HTMLDialogElement !== 'undefined' && !HTMLDialogElement.prototype.showModal) {
+  HTMLDialogElement.prototype.showModal = function showModal() { this.open = true; };
+  HTMLDialogElement.prototype.close = function close() { this.open = false; };
+}
+
 const MONTH = '2026-04' as MonthKey;
 const CELL: SelectedCell = { date: '2026-04-10' as ISODate, slotId: 'jr' };
 
@@ -59,6 +64,7 @@ function fakeRota(parts: Partial<RotaMonthState> = {}): RotaMonthState {
     assign: vi.fn(),
     togglePin: vi.fn(),
     applyCalls: vi.fn(),
+    removeSlotCalls: vi.fn(),
     undo: vi.fn(),
     canUndo: true,
     makeChanges: vi.fn(),
@@ -123,6 +129,18 @@ describe('SlotPanel', () => {
     expect(screen.getByRole<HTMLButtonElement>('button', { name: /^Trade Doctor/ }).disabled).toBe(false);
     expect(screen.getByRole<HTMLButtonElement>('button', { name: /^Busy Doctor/ }).disabled).toBe(true);
     expect(screen.getByRole<HTMLButtonElement>('button', { name: /^Blocked Doctor/ }).disabled).toBe(true);
+  });
+
+  it('removes all holders only after confirmation', async () => {
+    const target: Call = { date: CELL.date, slotId: CELL.slotId, doctorId: 'dr-old' };
+    const rota = fakeRota({ calls: [target], pinned: [target] });
+    setEngineForTests(engineWith([], validateByProposed([], [])));
+    render(<SlotPanel record={{ ...newDepartmentRecord('D', 'saudi-scfhs'), department: department() } as DepartmentRecord} month={MONTH} rota={rota} selected={CELL} onClose={vi.fn()} />);
+
+    fireEvent.click(await screen.findByTestId('remove-slot-calls'));
+    expect(rota.removeSlotCalls).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByTestId('confirmation'));
+    expect(rota.removeSlotCalls).toHaveBeenCalledWith(CELL.date, CELL.slotId);
   });
 
   it('rejects a candidate whose full validation introduces a new Hard break, without committing it', async () => {

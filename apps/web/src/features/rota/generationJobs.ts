@@ -12,13 +12,12 @@
  * so a discard is the rare case, not the normal one.
  */
 import { create } from 'zustand';
-import type { Call, GenerateInput, GenerateResult, ISODate, MonthInput, MonthKey } from '@rota/engine';
+import type { GenerateResult, MonthKey } from '@rota/engine';
 import { getEngine } from '../../engine/client';
 import { t } from '../../i18n';
-import { emptyMonth } from '../../state/factory';
-import { isPublished, monthInput } from '../../state/selectors';
 import { useAppStore } from '../../state/store';
-import { sameCells } from '../publish/revisions';
+import { commitGeneration, inputFingerprint, type GenerationPlan } from './generation';
+import { monthInput } from '../../state/selectors';
 
 /** Why a finished generate was not applied. */
 export type GenerateNotice = 'draftChanged' | 'inputsChanged' | 'notShown' | 'published';
@@ -112,41 +111,11 @@ export function noticeText(notice: GenerateNotice | null): string | null {
   return null;
 }
 
-/** JSON with every object's keys sorted, so equal content always serialises identically. */
-function canonicalJson(value: unknown): string {
-  if (Array.isArray(value)) return `[${value.map(canonicalJson).join(',')}]`;
-  if (value && typeof value === 'object') {
-    const entries = Object.entries(value as Record<string, unknown>).filter(([, v]) => v !== undefined);
-    entries.sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
-    return `{${entries.map(([k, v]) => `${JSON.stringify(k)}:${canonicalJson(v)}`).join(',')}}`;
-  }
-  return JSON.stringify(value) ?? 'null';
-}
-
-/**
- * A stable fingerprint of the month's engine input (plan 206y step 12): the
- * `monthInput` result — department, Leave, Requests, Preferences, history,
- * Opening Balance — without the Draft and Pins, which `base.draft` and
- * `base.pinned` already cover. A result is applied only while the input it
- * was built from is still the input the month has.
- */
-export function inputFingerprint(input: MonthInput): string {
-  return canonicalJson(input);
-}
-
 export type GenerateOutcome = 'applied' | 'failed' | 'cancelled' | 'discarded' | 'error' | 'busy';
 
-export interface GenerateJob {
+export interface GenerateJob extends GenerationPlan {
   recordId: string;
   month: MonthKey;
-  input: GenerateInput;
-  seed: number;
-  /**
-   * The Draft, Pins, Revision count and input fingerprint the job was built
-   * from; the result applies only while they are unchanged.
-   */
-  base: { draft: Call[]; pinned: Call[]; revisions: number; inputFingerprint: string };
-  from?: ISODate;
 }
 
 /**
@@ -167,50 +136,28 @@ export async function runGenerate(job: GenerateJob): Promise<{ outcome: Generate
   try {
     const result = await getEngine().generate(job.input);
     if (!current()) return { outcome: 'cancelled' };
-    // A failed solve returns only the fixed (Pinned or kept) Calls. It is a
-    // failure, not a new Draft: the Draft stays exactly as it was, and the
-    // status marker and the engine's warnings say why.
-    if (result.status === 'failed') {
-      endJob(key, id);
-      patch(key, { lastResult: result, error: t('rota.generate.draftKept') });
-      return { outcome: 'failed', result };
-    }
-    const discard = (notice: GenerateNotice) => {
-      endJob(key, id);
-      patch(key, { notice });
-      return { outcome: 'discarded' as const };
-    };
     const { state } = useAppStore.getState();
     const record = state.departments.find((r) => r.department.id === job.recordId);
     // Leaving the page while a generate runs is normal: the result still
-    // applies when nothing it started from has changed (checked below). It
-    // is discarded only when the department itself is gone.
-    if (!record) return discard('notShown');
-    const m = record.months[job.month] ?? emptyMonth(job.month);
-    // Published (or revised) while the solve ran (review finding 2): the
-    // working state the job started from is gone, and a whole-month result
-    // must never land on a Published Rota.
-    if (m.revisions.length !== job.base.revisions || (!job.from && isPublished(m))) return discard('published');
-    if (!sameCells(m.draft, job.base.draft) || !sameCells(m.pinned, job.base.pinned)) return discard('draftChanged');
-    // The month's inputs (Leave, Requests, Preferences, the department, the
-    // history) changed while the solve ran: the result answers a question
-    // the department is no longer asking (plan 206y step 12).
-    if (inputFingerprint(monthInput(record, job.month)) !== job.base.inputFingerprint) return discard('inputsChanged');
-
-    useAppStore.getState().updateRecord(job.recordId, (r) => {
-      const month = r.months[job.month] ?? emptyMonth(job.month);
-      return {
-        ...r,
-        months: {
-          ...r.months,
-          [job.month]: {
-            ...month,
-            draft: result.calls,
-            lastGeneration: { at: new Date().toISOString(), seed: job.seed, status: result.status, stages: result.stages },
-          },
-        },
-      };
+    // applies when nothing it started from has changed (checked below).
+    const decision = commitGeneration({
+      record,
+      month: job.month,
+      plan: job,
+      result,
+      now: new Date().toISOString(),
+      currentInputFingerprint: record ? inputFingerprint(monthInput(record, job.month)) : '',
     });
+    if (decision.outcome !== 'applied') {
+      endJob(key, id);
+      if (decision.outcome === 'failed') patch(key, { lastResult: result, error: t('rota.generate.draftKept') });
+      else if (decision.outcome === 'draft-changed') patch(key, { notice: 'draftChanged' });
+      else if (decision.outcome === 'inputs-changed') patch(key, { notice: 'inputsChanged' });
+      else if (decision.outcome === 'published') patch(key, { notice: 'published' });
+      else if (decision.outcome === 'not-shown') patch(key, { notice: 'notShown' });
+      return { outcome: decision.outcome === 'failed' ? 'failed' : 'discarded', result };
+    }
+    useAppStore.getState().updateRecord(job.recordId, (r) => ({ ...r, months: { ...r.months, [job.month]: decision.month } }));
     endJob(key, id);
     patch(key, { lastResult: result, error: null, notice: null });
     return { outcome: 'applied', result };

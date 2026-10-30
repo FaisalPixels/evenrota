@@ -1,0 +1,53 @@
+import { describe, expect, it } from 'vitest';
+import type { Call, GenerateResult, MonthInput } from '@rota/engine';
+import type { DepartmentRecord, MonthRecord } from '../../state/types';
+import { commitGeneration, prepareGeneration } from './generation';
+
+const input = { departmentId: 'invented', month: '2026-04', dates: [], slots: [], doctors: [], leaves: [], requests: [], preferences: [], history: [], openingBalance: [] } as unknown as MonthInput;
+const call = (doctorId: string, date = '2026-04-01'): Call => ({ doctorId, date, slotId: 'jr' });
+const result: GenerateResult = { status: 'optimal', calls: [call('new')], breaks: [], empty: [], fairness: [], strictCost: 0, softCost: 0, stages: [], warnings: [] };
+
+function record(draft: Call[] = [call('old')], pinned: Call[] = [], revisions: MonthRecord['revisions'] = []): DepartmentRecord {
+  return {
+    department: { id: 'dept' },
+    months: { '2026-04': { month: '2026-04', draft, pinned, revisions } },
+  } as unknown as DepartmentRecord;
+}
+
+describe('generation policy', () => {
+  it('prepares full and inclusive partial generations with injected seeds', () => {
+    const plan = prepareGeneration({ input, draft: [call('old')], pinned: [call('pin')], revisions: 2, seed: 7, from: '2026-04-02' });
+    expect(plan.input.options?.seed).toBe(7);
+    expect(plan.input.keep).toEqual([call('old')]);
+    expect(plan.input.regenerateFrom).toBe('2026-04-02');
+    expect(plan.base.revisions).toBe(2);
+  });
+
+  it('applies only a current successful result and writes the injected clock', () => {
+    const plan = prepareGeneration({ input, draft: [call('old')], pinned: [], revisions: 0, seed: 7 });
+    const decision = commitGeneration({ record: record(), month: '2026-04', plan, result, now: '2026-04-01T00:00:00Z', currentInputFingerprint: plan.base.inputFingerprint });
+    expect(decision.outcome).toBe('applied');
+    if (decision.outcome === 'applied') expect(decision.month.lastGeneration?.at).toBe('2026-04-01T00:00:00Z');
+  });
+
+  it('characterizes metadata-blind freshness: unchanged triples permit a changed Call payload', () => {
+    const original = call('old');
+    const plan = prepareGeneration({ input, draft: [original], pinned: [], revisions: 0, seed: 7 });
+    const current = record([{ ...original, callBackHours: 9 } as Call]);
+    const decision = commitGeneration({ record: current, month: '2026-04', plan, result, now: 'now', currentInputFingerprint: plan.base.inputFingerprint });
+    expect(decision.outcome).toBe('applied');
+  });
+
+  it.each([
+    ['failed', { result: { ...result, status: 'failed' as const } }],
+    ['cancelled', { cancelled: true }],
+    ['draft-changed', { record: record([call('changed')]) }],
+    ['pin-changed', { record: record([call('old')], [call('pin')]) }],
+    ['revision-changed', { record: record([call('old')], [], [{ number: 0, publishedAt: 'now', calls: [], changes: [] }]) }],
+    ['stale-input', { currentInputFingerprint: 'changed' }],
+  ])('does not write for %s', (_name, overrides) => {
+    const plan = prepareGeneration({ input, draft: [call('old')], pinned: [], revisions: 0, seed: 7 });
+    const decision = commitGeneration({ record: record(), month: '2026-04', plan, result, now: 'now', currentInputFingerprint: plan.base.inputFingerprint, ...overrides } as never);
+    expect(decision.outcome).not.toBe('applied');
+  });
+});

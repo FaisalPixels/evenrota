@@ -8,6 +8,7 @@ import { monthInput } from '../../state/selectors';
 import type { DepartmentRecord } from '../../state/types';
 import type { RotaMonthState } from '../rota/useRotaMonth';
 import type { CellIdentity } from '../rota/ops';
+import { swapNewBreaks } from '../rota/editor';
 import { sameCells, swapCalls } from './revisions';
 
 interface SwapDialogProps {
@@ -29,29 +30,10 @@ interface SwapPreview {
   input: string;
 }
 
-/** Which break a Swap preview compares: rule, doctor, dates and message (plan 011, Step 4). */
-function swapBreakKey(b: RuleBreak): string {
-  return [b.ruleId, b.doctorId ?? '', b.dates.join(','), b.message].join('|');
-}
-
 /** Multiset difference between two validations, both directions: what the swap adds and what it removes. */
 function previewDiff(before: RuleBreak[], after: RuleBreak[]): Omit<SwapPreview, 'swapped' | 'checked' | 'input'> {
-  const beforeCounts = new Map<string, number>();
-  for (const b of before) beforeCounts.set(swapBreakKey(b), (beforeCounts.get(swapBreakKey(b)) ?? 0) + 1);
-  const newBreaks = after.filter((b) => {
-    const key = swapBreakKey(b);
-    const n = beforeCounts.get(key) ?? 0;
-    beforeCounts.set(key, n - 1);
-    return n <= 0;
-  });
-  const afterCounts = new Map<string, number>();
-  for (const b of after) afterCounts.set(swapBreakKey(b), (afterCounts.get(swapBreakKey(b)) ?? 0) + 1);
-  const removedBreaks = before.filter((b) => {
-    const key = swapBreakKey(b);
-    const n = afterCounts.get(key) ?? 0;
-    afterCounts.set(key, n - 1);
-    return n <= 0;
-  });
+  const newBreaks = swapNewBreaks(before, after);
+  const removedBreaks = swapNewBreaks(after, before);
   return { newBreaks, removedBreaks };
 }
 
