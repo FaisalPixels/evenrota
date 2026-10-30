@@ -17,7 +17,9 @@ struct SectionScreen: View {
     #endif
 
     var body: some View {
-        if section == .setup {
+        if section == .home {
+            HomeScreen()
+        } else if section == .setup {
             SetupScreen()
         } else if section == .monthlyInputs {
             InputsScreen()
@@ -51,9 +53,6 @@ struct SectionScreen: View {
                 // The section's main card, for the layout test (plan 205 step 0).
                 .accessibilityElement(children: .contain)
                 .accessibilityIdentifier("section.card")
-                if section == .home, session.status == .ready {
-                    nextStep
-                }
                 if section == .settings {
                     settings
                 }
@@ -135,59 +134,6 @@ struct SectionScreen: View {
             }
             .accessibilityIdentifier("settings.storage")
         }
-    }
-
-    /// Home's next step: Setup until a department exists, then Monthly Inputs
-    /// (with Setup beside it), one primary action either way.
-    @ViewBuilder
-    private var nextStep: some View {
-        let dept = session.state.flatMap(DepartmentSnapshot.active(in:))
-        card {
-            if let dept {
-                Text(verbatim: dept.name)
-                    .font(.system(Tokens.TextStyle.lg, weight: .semibold))
-                    .foregroundStyle(Color("Text"))
-                    .accessibilityAddTraits(.isHeader)
-                Text(.homeContinueHint)
-                    .font(.system(Tokens.TextStyle.sm))
-                    .foregroundStyle(Color("Muted"))
-                    .fixedSize(horizontal: false, vertical: true)
-                VStack(alignment: .leading, spacing: Tokens.Spacing.base * 3) {
-                    Button {
-                        router.switchTo = .monthlyInputs
-                    } label: {
-                        Text(.goToMonthlyInputs)
-                    }
-                    .buttonStyle(SetupButtonStyle(kind: .primary))
-                    .accessibilityIdentifier("home.goToInputs")
-                    Button {
-                        router.switchTo = .setup
-                    } label: {
-                        Text(.goToSetup)
-                    }
-                    .buttonStyle(SetupButtonStyle())
-                    .accessibilityIdentifier("home.goToSetup")
-                }
-            } else {
-                Text(.homeGetStartedTitle)
-                    .font(.system(Tokens.TextStyle.lg, weight: .semibold))
-                    .foregroundStyle(Color("Text"))
-                    .accessibilityAddTraits(.isHeader)
-                Text(.homeGetStartedHint)
-                    .font(.system(Tokens.TextStyle.sm))
-                    .foregroundStyle(Color("Muted"))
-                    .fixedSize(horizontal: false, vertical: true)
-                Button {
-                    router.switchTo = .setup
-                } label: {
-                    Text(.goToSetup)
-                }
-                .buttonStyle(SetupButtonStyle(kind: .primary))
-                .accessibilityIdentifier("home.goToSetup")
-            }
-        }
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("home.nextStep")
     }
 
     private func card<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {

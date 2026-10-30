@@ -16,12 +16,12 @@ specialty or country: every value starts from an editable Preset.
 
 ## What works today
 
-The web app is the complete product today. The Apple app (iPhone, iPad
-and Mac) shares the same scheduling engine and backup files, with two of
-its sections built so far.
+The web app is the complete product today. The Apple app shares the same
+scheduling engine and backup files. Active release work targets iPhone only.
 
 | Capability | Web | Apple |
 |---|---|---|
+| Home: department summary, input/setup shortcuts and backup status | Done | Built; final workflow bindings pending |
 | Setup: department, people, Slots, rules, imports | Done | Done |
 | Monthly inputs: Leave, requests, Preferences, Holidays | Done | Done |
 | Generate, edit, pin, check and explain a Rota | Done | Not yet (placeholder, planned) |
@@ -35,9 +35,11 @@ its sections built so far.
 | Import from a photo or scan, on device | Never (by design) | Done, in Setup import |
 | Accounts, server sync, sharing links, notifications | Not yet (needs a server) | Not yet |
 
-On Apple, Home, Rota, Fairness and Compare currently show a placeholder
-card. Settings holds working backup controls and rota import. When a
-placeholder is replaced, this table changes in the same change.
+On Apple, Home shows the active department, Doctor and Slot counts, save
+and backup status, and links to Setup, Monthly Inputs and Settings. Rota,
+Fairness and Compare still show placeholder cards. Settings holds working
+backup controls and rota import. When a placeholder is replaced, this table
+changes in the same change.
 
 ## Quick start (web)
 
