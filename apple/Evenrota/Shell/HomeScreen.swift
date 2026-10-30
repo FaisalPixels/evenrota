@@ -12,9 +12,10 @@ struct HomeScreen: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Tokens.Spacing.base * 5) {
+                Wordmark(foreground: Color("HomeOnCanvas"))
                 DocumentBanners()
                 Text(.homePlanHeading)
-                    .font(.system(Tokens.TextStyle.xl4, design: .rounded, weight: .bold))
+                    .font(.system(Tokens.TextStyle.xl3, design: .rounded, weight: .bold))
                     .foregroundStyle(Color("HomeOnCanvas"))
                     .accessibilityAddTraits(.isHeader)
                     .accessibilityIdentifier("screen.home")
@@ -37,13 +38,8 @@ struct HomeScreen: View {
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .background(Color("HomeCanvas"))
-        .navigationTitle(Text(.appName))
+        .navigationTitle(Text(.sectionHome))
         .navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            ToolbarItem(placement: .topBarLeading) {
-                BrandMark(size: 28)
-            }
-        }
         .toolbarBackground(Color("HomeCanvas"), for: .navigationBar)
         .toolbarBackground(.visible, for: .navigationBar)
         .toolbarColorScheme(.dark, for: .navigationBar)
@@ -71,7 +67,6 @@ struct HomeScreen: View {
                         count(department.doctors.count, title: .homeDoctors, symbol: "person.2", id: "home.doctorCount")
                         count(department.slots.count, title: .homeSlots, symbol: "calendar", id: "home.slotCount")
                     }
-                    .accessibilityIdentifier("home.departmentCounts")
                     Text(.homeContinueHint)
                         .font(.system(Tokens.TextStyle.sm))
                         .foregroundStyle(Color("Muted"))
@@ -79,20 +74,23 @@ struct HomeScreen: View {
                     primaryAction(.goToMonthlyInputs, symbol: "calendar.badge.plus", target: .monthlyInputs)
                         .accessibilityIdentifier("home.goToInputs")
                 } else {
-                    Image(systemName: "calendar.badge.plus")
-                        .font(.system(Tokens.TextStyle.xl4, weight: .medium))
-                        .foregroundStyle(Color("HomeOnHighlight"))
-                        .padding(Tokens.Spacing.base * 4)
-                        .background(Color("HomeHighlight"), in: RoundedRectangle(cornerRadius: Tokens.Radius.xl2, style: .continuous))
-                        .accessibilityHidden(true)
+                    if !dynamicTypeSize.isAccessibilitySize {
+                        Image(systemName: "calendar.badge.plus")
+                            .font(.system(Tokens.TextStyle.xl4, weight: .medium))
+                            .foregroundStyle(Color("HomeOnHighlight"))
+                            .padding(Tokens.Spacing.base * 4)
+                            .background(Color("HomeHighlight"), in: RoundedRectangle(cornerRadius: Tokens.Radius.xl2, style: .continuous))
+                            .accessibilityHidden(true)
+                    }
                     Text(.homeGetStartedTitle)
                         .font(.system(Tokens.TextStyle.xl2, design: .rounded, weight: .semibold))
                         .accessibilityAddTraits(.isHeader)
-                    Text(.homeGetStartedHint)
-                        .font(.system(Tokens.TextStyle.base))
                         .fixedSize(horizontal: false, vertical: true)
                     primaryAction(.goToSetup, symbol: "plus", target: .setup)
                         .accessibilityIdentifier("home.goToSetup")
+                    Text(.homeGetStartedHint)
+                        .font(.system(Tokens.TextStyle.sm))
+                        .fixedSize(horizontal: false, vertical: true)
                 }
             }
             .accessibilityElement(children: .contain)
@@ -172,10 +170,14 @@ struct HomeScreen: View {
             .padding(.vertical, Tokens.Spacing.base * 3)
             .frame(maxWidth: .infinity, minHeight: 56, alignment: .leading)
             .foregroundStyle(Color("HomeOnHighlight"))
-            .background(Color("HomeHighlight"), in: Capsule())
-            .contentShape(Capsule())
+            .background(Color("HomeHighlight"), in: RoundedRectangle(cornerRadius: actionRadius, style: .continuous))
+            .contentShape(RoundedRectangle(cornerRadius: actionRadius, style: .continuous))
         }
         .buttonStyle(HomePressStyle())
+    }
+
+    private var actionRadius: CGFloat {
+        dynamicTypeSize.isAccessibilitySize ? Tokens.Radius.xl2 : Tokens.Radius.xl4
     }
 
     private func shortcut(_ title: LocalizedStringResource, symbol: String, target: AppSection) -> some View {
