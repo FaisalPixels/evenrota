@@ -158,12 +158,21 @@ struct HomeScreen: View {
         Button {
             router.switchTo = target
         } label: {
-            HStack(spacing: Tokens.Spacing.base * 3) {
-                Label { Text(title) } icon: { Image(systemName: symbol) }
+            Group {
+                if dynamicTypeSize.isAccessibilitySize {
+                    Text(title)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .fixedSize(horizontal: false, vertical: true)
+                } else {
+                    HStack(spacing: Tokens.Spacing.base * 3) {
+                        Label { Text(title) } icon: { Image(systemName: symbol) }
+                            .fixedSize(horizontal: false, vertical: true)
+                        Spacer(minLength: 0)
+                        Image(systemName: "arrow.forward")
+                            .accessibilityHidden(true)
+                    }
                     .fixedSize(horizontal: false, vertical: true)
-                Spacer(minLength: 0)
-                Image(systemName: "arrow.forward")
-                    .accessibilityHidden(true)
+                }
             }
             .font(.system(Tokens.TextStyle.base, weight: .semibold))
             .padding(.horizontal, Tokens.Spacing.base * 4)
