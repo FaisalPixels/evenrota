@@ -77,12 +77,20 @@ describe('shared editor operations', () => {
     expect(clearGeneratedKinds(kinds, '2026-04-02')).toEqual(new Map([[before, 'swap']]));
   });
 
-  it('runs the parity scenarios with the web adapter and preserves peer data', () => {
-    const result = runEditorParityScenarios(editCall);
-    expect(result.removed.draft).toEqual([]);
-    expect(result.removed.extra).toBe('kept');
-    expect(result.edited.draft.map((item) => item.doctorId)).toEqual(['peer', 'new']);
-    expect(result.edited.draft.find((item) => item.doctorId === 'new')).toMatchObject({ callback: { source: 'invented' } });
+  it('runs the reusable two-holder replacement and remove-all scenario through pure web operations', () => {
+    const result = runEditorParityScenarios(editCall, removeSlotCalls);
+    expect(result.states[1]!.draft.map((item) => item.doctorId)).toEqual(['dr-first', 'dr-peer', 'dr-replacement']);
+    expect(result.states[1]!.draft[2]).toMatchObject({
+      callBackHours: 3,
+      callbackPayload: { actualHours: 2, source: 'invented-callback' },
+      opaquePayload: { owner: 'fixture', revision: 7 },
+    });
+    expect(result.states[2]!.draft).toEqual([result.initial.draft[2]]);
+    expect(result.states[2]!.pinned).toEqual([result.initial.pinned[2]]);
+    expect(result.states[2]!.pendingKinds).toEqual({
+      [JSON.stringify(['2026-04-02', 'jr', 'peer-source', 'peer-target'])]: 'cover',
+    });
+    expect(result.states[2]!.extra).toEqual(result.initial.extra);
   });
 
   it('pins both resulting team Swap Calls while retaining an unpinned peer and call order', () => {

@@ -311,12 +311,12 @@ export function SlotPanel({ record, month, rota, selected, onClose }: SlotPanelP
       )}
 
       <Dialog open={removeOpen} onClose={() => setRemoveOpen(false)}>
-        <div className="flex w-96 flex-col gap-3" data-testid="remove-slot-calls-confirmation">
+        <div className="flex w-full max-w-96 flex-col gap-3" data-testid="remove-slot-calls-confirmation">
           <h3 className="text-lg font-medium">{t('rota.panel.removeSlotCallsTitle')}</h3>
           <p className="text-sm text-muted">{t('rota.panel.removeSlotCallsPrompt')}</p>
           <div className="flex justify-end gap-2">
             <Button variant="secondary" onClick={() => setRemoveOpen(false)}>{t('setup.doctor.cancel')}</Button>
-            <Button variant="danger" data-testid="confirmation" onClick={() => { setRemoveOpen(false); rota.removeSlotCalls(date, selected.slotId); }}>
+            <Button variant="danger" disabled={locked} data-testid="confirmation" onClick={() => { setRemoveOpen(false); rota.removeSlotCalls(date, selected.slotId); }}>
               {t('rota.panel.removeSlotCallsConfirm')}
             </Button>
           </div>

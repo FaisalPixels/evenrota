@@ -143,6 +143,25 @@ describe('SlotPanel', () => {
     expect(rota.removeSlotCalls).toHaveBeenCalledWith(CELL.date, CELL.slotId);
   });
 
+  it('keeps the remove-all confirmation responsive and disabled while locked', async () => {
+    const target: Call = { date: CELL.date, slotId: CELL.slotId, doctorId: 'dr-old' };
+    const rota = fakeRota({ calls: [target], pinned: [target] });
+    setEngineForTests(engineWith([], validateByProposed([], [])));
+    const props = {
+      record: { ...newDepartmentRecord('D', 'saudi-scfhs'), department: department() } as DepartmentRecord,
+      month: MONTH,
+      selected: CELL,
+      onClose: vi.fn(),
+    };
+    const view = render(<SlotPanel {...props} rota={rota} />);
+    fireEvent.click(await screen.findByTestId('remove-slot-calls'));
+    expect(screen.getByTestId('remove-slot-calls-confirmation').classList.contains('w-full')).toBe(true);
+    expect(screen.getByTestId('remove-slot-calls-confirmation').classList.contains('max-w-96')).toBe(true);
+    view.rerender(<SlotPanel {...props} rota={{ ...rota, generating: { startedAt: 1 } }} />);
+    expect((screen.getByTestId('confirmation') as HTMLButtonElement).disabled).toBe(true);
+    expect(rota.removeSlotCalls).not.toHaveBeenCalled();
+  });
+
   it('rejects a candidate whose full validation introduces a new Hard break, without committing it', async () => {
     setEngineForTests(
       engineWith([note('dr-free', 'free', [], 'Free Doctor')], validateByProposed([strict('pre-existing Strict break')], [strict('pre-existing Strict break'), hard('Free Doctor is on call but on annual leave')])),
