@@ -11,6 +11,8 @@ export async function seedSample(page: Page): Promise<void> {
   await page.goto('/');
   await page.getByRole('button', { name: 'Try a sample department' }).click();
   await expect(page).toHaveURL(/\/rota\/2026-04$/);
+  // The URL changes before the lazy editor mounts and creates its MonthRecord.
+  await expect(page.getByTestId('generate')).toBeVisible();
   await waitForSaved(page);
 }
 
