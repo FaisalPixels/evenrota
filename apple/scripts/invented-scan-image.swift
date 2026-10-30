@@ -33,6 +33,15 @@ nonisolated enum InventedScanImage {
         text("Consultant", 1070, 293)
         text("NAME", 1400, 265)
         text("MOBILE", 1630, 265)
+        // Row rules keep repeated columns from being read as vertical text.
+        context.setStrokeColor(CGColor(gray: 0.55, alpha: 1))
+        context.setLineWidth(1)
+        for i in 0...30 {
+            let y = size.height - CGFloat(349 + i * 42)
+            context.move(to: CGPoint(x: 75, y: y))
+            context.addLine(to: CGPoint(x: 1200, y: y))
+        }
+        context.strokePath()
         let days = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
         for i in 0..<30 {
             let y = CGFloat(355 + i * 42)
