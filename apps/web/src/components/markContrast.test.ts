@@ -3,8 +3,8 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
 /**
- * The brand mark (plan 202c, DECISIONS §54) is a graphical object: the six
- * white loop pieces and the mint centre must each stand off the tile at
+ * The brand mark is a graphical object: the six light dots and the
+ * apricot centre must each stand off the tile at
  * WCAG 1.4.11's 3:1 for non-text contrast, in both schemes. Like
  * onHardContrast.test.ts, the ratios here are computed from the generated
  * CSS, never from a hand-copied value, so a future token edit that breaks a
@@ -46,16 +46,16 @@ const tile = themedVar(css, '--color-mark-tile');
 const ring = themedVar(css, '--color-mark-ring');
 const centre = themedVar(css, '--color-mark-centre');
 
-describe('the brand mark: non-text contrast on its tile (plan 202c)', () => {
+describe('the brand mark: non-text contrast on its tile', () => {
   it('keeps the three token pairs the mark needs', () => {
-    expect(tile).toEqual({ light: '#0a6c5d', dark: '#052520' });
-    expect(ring).toEqual({ light: '#ffffff', dark: '#ffffff' });
-    expect(centre).toEqual({ light: '#8fe3d1', dark: '#3cc7ae' });
+    expect(tile).toEqual({ light: '#12333e', dark: '#0a2028' });
+    expect(ring).toEqual({ light: '#e7eeea', dark: '#e7eeea' });
+    expect(centre).toEqual({ light: '#eeac78', dark: '#eeac78' });
   });
 
   it.each([
-    ['light', ring.light, '6.33'],
-    ['dark', ring.dark, '16.25'],
+    ['light', ring.light, '11.36'],
+    ['dark', ring.dark, '14.25'],
   ] as const)('the %s ring stands off the %s tile at ≥ 3:1 (%s:1)', (mode, colour, expected) => {
     const ratio = contrast(colour, tile[mode]);
     expect(ratio.toFixed(2)).toBe(expected);
@@ -63,8 +63,8 @@ describe('the brand mark: non-text contrast on its tile (plan 202c)', () => {
   });
 
   it.each([
-    ['light', centre.light, '4.24'],
-    ['dark', centre.dark, '7.72'],
+    ['light', centre.light, '6.89'],
+    ['dark', centre.dark, '8.65'],
   ] as const)('the %s centre stands off the %s tile at ≥ 3:1 (%s:1)', (mode, colour, expected) => {
     const ratio = contrast(colour, tile[mode]);
     expect(ratio.toFixed(2)).toBe(expected);

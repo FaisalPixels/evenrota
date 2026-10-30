@@ -20,27 +20,28 @@ describe('Logo', () => {
     expect(rects(container)).toEqual(rects(mark));
   });
 
-  it('draws the corner pieces and group transforms of design/brand/mark.svg too', () => {
+  it('draws the same dots and group transforms as design/brand/mark.svg', () => {
     const { container } = render(<Logo />);
-    // The rects alone (above) cannot see the three corner paths; compare them
-    // and every group transform, so the whole geometry agrees, not just the rects.
-    const paths = (root: ParentNode) => [...root.querySelectorAll('path')].map((p) => `${p.getAttribute('d')}|${p.getAttribute('transform')}`);
-    expect(paths(container)).toEqual(paths(mark));
+    const circles = (root: ParentNode) => [...root.querySelectorAll('circle')]
+      .map((circle) => ['cx', 'cy', 'r'].map((key) => circle.getAttribute(key)).join(','));
+    expect(circles(container)).toEqual(circles(mark));
     const groups = (root: ParentNode) => [...root.querySelectorAll('g')].map((g) => g.getAttribute('transform') ?? '');
     expect(groups(container)).toEqual(groups(mark));
   });
 
-  it('draws the owner’s loop: six ring pieces — four corners and two side bars — around one centre (plan 202c)', () => {
+  it('draws the supplied staggered grid: six outer dots and one central dot', () => {
     const { container } = render(<Logo />);
     const svg = container.querySelector('svg')!;
     const [ring, centre] = [...svg.querySelectorAll(':scope > g')];
-    const pieces = [...ring!.querySelectorAll(':scope > path')];
+    const pieces = [...ring!.querySelectorAll(':scope > circle')];
     expect(pieces).toHaveLength(6);
-    // The four corner pieces carry the loop's big outer radius; the two side bars carry only the gap-end radius.
-    expect(pieces.filter((piece) => piece.getAttribute('d')!.includes('A5.359 5.359'))).toHaveLength(4);
-    expect(pieces.filter((piece) => !piece.getAttribute('d')!.includes('A5.359 5.359'))).toHaveLength(2);
-    // One mint centre square, the only rect directly inside a group; no margin group, no rotate wrappers.
-    expect([...centre!.querySelectorAll(':scope > rect')]).toHaveLength(1);
+    expect(pieces.map((piece) => [piece.getAttribute('cx'), piece.getAttribute('cy')])).toEqual([
+      ['9.5', '9.5'], ['16', '9.5'], ['9.5', '16'], ['22.5', '16'], ['16', '22.5'], ['22.5', '22.5'],
+    ]);
+    expect(centre!.querySelectorAll(':scope > circle')).toHaveLength(1);
+    expect(centre!.querySelector('circle')!.getAttribute('cx')).toBe('16');
+    expect(centre!.querySelector('circle')!.getAttribute('cy')).toBe('16');
+    expect([...svg.querySelectorAll('circle')].every((circle) => circle.getAttribute('r') === '2.85')).toBe(true);
     expect(svg.querySelectorAll('[transform]')).toHaveLength(0);
   });
 

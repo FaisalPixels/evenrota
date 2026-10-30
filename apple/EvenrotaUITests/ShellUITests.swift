@@ -72,6 +72,54 @@ final class ShellUITests: XCTestCase {
         try audit(app)
     }
 
+    @MainActor func testHomeRoutesFromEmptyAndPopulatedDepartment() throws {
+        try walkHome()
+    }
+
+    @MainActor func testHomeRoutesAtLargestTextInLightMode() throws {
+        try walkHome(["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])
+    }
+
+    @MainActor func testHomeRoutesInDarkMode() throws {
+        XCUIDevice.shared.appearance = .dark
+        try walkHome(["-EvenrotaAppearance", "dark"])
+    }
+
+    @MainActor func testHomeRoutesAtLargestTextInDarkRTL() throws {
+        XCUIDevice.shared.appearance = .dark
+        try walkHome([
+            "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL",
+            "-EvenrotaAppearance", "dark", "-EvenrotaForceRTL", "YES",
+        ])
+    }
+
+    @MainActor private func walkHome(_ arguments: [String] = []) throws {
+        let app = launch(["-EvenrotaResetStore", "YES"] + arguments)
+        XCTAssertTrue(app.staticTexts["screen.home"].waitForExistence(timeout: 15))
+        XCTAssertFalse(app.buttons["home.goToInputs"].exists, "no Monthly Inputs shortcut without a department")
+        attachScreenshot(app, "home-empty")
+        try audit(app)
+        tapVisible(app.buttons["home.goToSetup"], in: app)
+        XCTAssertTrue(app.descendants(matching: .any)["screen.setup"].waitForExistence(timeout: 5))
+        tapVisible(app.buttons["newDepartment.sample"], in: app)
+        XCTAssertTrue(app.staticTexts["setup.departmentName"].waitForExistence(timeout: 15))
+        let departmentName = app.staticTexts["setup.departmentName"].label
+        app.tabBars.buttons["Home"].tap()
+        XCTAssertTrue(app.staticTexts["home.departmentName"].waitForExistence(timeout: 5))
+        XCTAssertEqual(app.staticTexts["home.departmentName"].label, departmentName)
+        attachScreenshot(app, "home-populated")
+        try audit(app)
+        tapVisible(app.buttons["home.goToInputs"], in: app)
+        XCTAssertTrue(app.descendants(matching: .any)["screen.monthlyInputs"].waitForExistence(timeout: 5))
+        app.tabBars.buttons["Home"].tap()
+        let backups = app.buttons["home.goToBackups"]
+        scrollClearForTap(backups, in: app)
+        attachScreenshot(app, "home-storage")
+        tapVisible(backups, in: app)
+        XCTAssertTrue(app.descendants(matching: .any)["screen.settings"].waitForExistence(timeout: 5))
+        app.terminate()
+    }
+
     // MARK: Helpers
 
     @MainActor private func launch(_ arguments: [String] = []) -> XCUIApplication {

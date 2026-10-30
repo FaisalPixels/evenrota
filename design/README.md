@@ -33,7 +33,7 @@ The file follows the W3C design-tokens format (every token has a `$value` and a 
 
 ## Apple naming
 
-- **Colour sets:** one per themed colour, 23 in all (the 20 theme colours of plan 019 plus the mark's three, plans 202b and 202c), named in UpperCamelCase (`accent-strong` becomes `AccentStrong.colorset`). Each has a universal entry and a `luminosity: dark` appearance, as sRGB floats with 3 decimals and alpha `1.000`. `backdrop` (alpha 0.45) and `themeColor` (web chrome) have no colour set.
+- **Colour sets:** one per themed colour, 28 in all (20 theme colours, three mark colours and five Home colours), named in UpperCamelCase (`accent-strong` becomes `AccentStrong.colorset`). Each has a universal entry and a `luminosity: dark` appearance, as sRGB floats with 3 decimals and alpha `1.000`. `backdrop` (alpha 0.45) and `themeColor` (web chrome) have no colour set.
 - **The "do not edit" header:** JSON cannot hold a comment, so each `Contents.json` carries it in `info.author`. `Tokens.swift` has it as a comment.
 - **`Tokens.swift`:** Swift identifiers cannot start with a digit, so `2xl`, `3xl` and `4xl` become `xl2`, `xl3` and `xl4` in `Tokens.Radius` and `Tokens.TextStyle`. Sizes are points at 1 rem = 16 pt.
 
@@ -60,9 +60,9 @@ On Apple, the name is the bundle display name (plan 204).
 
 ## The mark
 
-The owner's symmetric loop (DECISIONS §54, owner decision 2026-10-12 — it supersedes plan 202b's seven-day mark, which superseded plan 202's month grid): six white pieces around a mint centre. The geometry was measured from the owner's image and is ported into the generator exactly: on a 32-unit canvas the ring's outer edge runs 5.627..26.373 at thickness 3.649, with a vertical gap at the top and bottom centres and a horizontal gap on each side level with the centre's edges; the mint centre is a 7.6-unit rounded square. There is no margin group — the measured outer edge already carries the owner's margin. Colours, the same values in the icons and in the app: the three mark tokens — `mark-tile` background (light `accent`'s value, dark `on-accent`'s dark value), the white `mark-ring` pieces and the mint `mark-centre` — with the tinted icon keeping a white ring and the grey centre iOS expects. Every piece clears WCAG 1.4.11's 3:1 against the tile in both schemes. At 16 px the gaps close and the loop reads as a solid ring: accepted (§54).
+The owner's supplied seven-dot grid supersedes the symmetric loop described in DECISIONS §54. Six warm-white dots surround an apricot centre on deep teal. On a 32-unit canvas all dots have radius 2.85; the three grid coordinates are 9.5, 16 and 22.5, with the top-right and bottom-left positions absent. The grid has half-turn symmetry, not horizontal or vertical mirror symmetry. These clean vector circles reproduce the reference's arrangement without embedding its raster texture. Colours come only from `mark-tile`, `mark-ring` and `mark-centre`, independently of control accent colours. The tinted icon retains white outer dots and a grey centre. Each dot must clear WCAG 1.4.11's 3:1 against the tile in both schemes.
 
-`apps/web/src/components/Logo.tsx` draws the same geometry, its pieces keyed by position (four corners, two side bars): the scheme-following logo uses the `fill-mark-*` classes (what the favicon's `prefers-color-scheme` rule does), and `onDark` (the sidebar) pins the DARK values from `MARK_COLOURS` in `tokens.generated.ts`, which the scheme-swapping classes cannot express. `Logo.test.tsx` checks the geometry and the values against `design/brand/mark.svg`; `markContrast.test.ts` holds every piece at WCAG 1.4.11's 3:1 against the tile in both schemes.
+`apps/web/src/components/Logo.tsx` and `apple/Evenrota/Shell/BrandMark.swift` draw the same grid. The scheme-following web logo uses `fill-mark-*` classes (as the favicon's `prefers-color-scheme` rule does); `onDark` pins DARK values from generated `MARK_COLOURS`. `Logo.test.tsx` checks geometry and values against `design/brand/mark.svg`; `markContrast.test.ts` holds every dot at WCAG 1.4.11's 3:1 against its tile.
 
 ## The wordmark
 
@@ -76,7 +76,7 @@ The owner's symmetric loop (DECISIONS §54, owner decision 2026-10-12 — it sup
 |---|---|
 | `design/brand/mark.svg` | the mark, light and dark (`prefers-color-scheme`) |
 | `design/brand/wordmark.svg`, `lockup.svg` | documentation only (live text in the app) |
-| `design/brand/app-icon.svg`, `-dark.svg`, `-tinted.svg` | the app icon at full bleed on 1024×1024, no text: the light colours on `accent`; the dark colours on `on-accent`'s dark value; the greyscale tinted mark on transparent |
+| `design/brand/app-icon.svg`, `-dark.svg`, `-tinted.svg` | the app icon at full bleed on 1024×1024, no text: the light/dark mark colours on their `mark-tile`; the greyscale tinted mark on transparent |
 | `design/brand/app-icon-layer-background.svg`, `-layer-mark.svg` | the two layers, for Icon Composer in plan 204 |
 | `design/generated/apple/AppIcon.appiconset/` | `AppIcon-1024.png`, `-dark.png`, `-tinted.png`, Xcode's single-size `Contents.json` and `CHECKSUMS.txt` |
 | `apps/web/public/apple-touch-icon.png` | 180×180, light, with `CHECKSUMS.txt` beside it |

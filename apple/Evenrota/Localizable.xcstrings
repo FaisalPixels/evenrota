@@ -8610,6 +8610,48 @@
         }
       }
     },
+    "homePlanHeading": {
+      "comment": "Home's main heading, not a status or readiness claim.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Plan your next rota" } }
+      }
+    },
+    "homeYourDepartment": {
+      "comment": "Home: label above the active department name.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Your department" } }
+      }
+    },
+    "homeDoctors": {
+      "comment": "Home: label under the total number of configured doctors, not availability.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Doctors" } }
+      }
+    },
+    "homeSlots": {
+      "comment": "Home: label under the number of configured Slots, not required or covered Calls.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Slots" } }
+      }
+    },
+    "homeManageBackups": {
+      "comment": "Home: opens Settings, where backups can be exported or restored.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Manage backups" } }
+      }
+    },
+    "homeReviewReminder": {
+      "comment": "Home: human review is required before operational use.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Review every rota before publishing or using it. Evenrota is a planning aid, not a compliance certificate." } }
+      }
+    },
     "homeGetStartedTitle": {
       "comment": "Home with no department yet: the heading of the next-step card.",
       "extractionState": "manual",

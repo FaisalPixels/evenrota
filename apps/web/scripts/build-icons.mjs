@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 /**
- * The brand generator (plan 202; the mark from plan 202c). Draws the Evenrota
- * mark — the owner's symmetric loop: six white pieces around a mint
- * centre — from one geometry and the colours in design/tokens.json, and
+ * The brand generator. Draws the owner's seven-dot Evenrota mark —
+ * six warm-white circles and an apricot centre — from one geometry
+ * and the colours in design/tokens.json, and
  * writes:
  *
  * - design/brand/*.svg: the mark, the wordmark and lockup (documentation
@@ -36,105 +36,13 @@ const PUBLIC_DIR = 'apps/web/public';
 const HTML_MARKER_START = '<!-- icons:favicon -->';
 const HTML_MARKER_END = '<!-- /icons:favicon -->';
 
-/**
- * The owner's "symmetric loop" mark on a 32-unit canvas (plan 202c, DECISIONS
- * §54), rebuilt as flat geometry from the owner's image: six white pieces
- * around a mint centre. The geometry was measured in source pixels on a
- * 1254 px canvas and is converted about the centre with K = 32/1254; the
- * outer edge (5.627..26.373 units) already carries the owner's margin, so
- * there is no margin group (plan 202b's 0.84 scale is gone). The numbers
- * below are source pixels: H the ring's outer half-extent, T the ring's
- * thickness, h = H − T its inner half-extent, g the gap width, s1 the side
- * bar's half-height, s2 the corner piece's inner edge, e the radius at every
- * gap end, R the outer corner radius and r the inner one.
- */
-const K = 32 / 1254;
-const C = 16;
-const H = 406.5;
-const T = 143;
-const h = H - T;
-const g = 28;
-const s1 = 135;
-const s2 = 163;
-const e = 24;
-const R = 210;
-const r = 78;
-const Q = 149; // the centre square's half-size
-const Qr = 52; // the centre square's corner radius
-
-/** A point in source px → the 32-unit canvas, about the centre. */
-const f = (n) => +(C + n * K).toFixed(3);
-/** A length in source px → 32-unit units. */
-const fr = (n) => +(n * K).toFixed(3);
-
-/**
- * The closed path of a polygon with every corner rounded: each vertex is
- * [x, y, fillet radius] in source px relative to the centre, and each corner
- * becomes an arc of its own radius. Ported unchanged from the reference
- * build.cjs in .claude/worktrees/_icon-explorations/2026-10-12-owner/.
- */
-function rounded(pts) {
-  const n = pts.length;
-  let d = '';
-  for (let i = 0; i < n; i++) {
-    const [px, py] = pts[(i - 1 + n) % n];
-    const [x, y, rad] = pts[i];
-    const [nx, ny] = pts[(i + 1) % n];
-    const d1 = [Math.sign(x - px), Math.sign(y - py)];
-    const d2 = [Math.sign(nx - x), Math.sign(ny - y)];
-    const sweep = d1[0] * d2[1] - d1[1] * d2[0] > 0 ? 1 : 0;
-    const a = [x - d1[0] * rad, y - d1[1] * rad];
-    const b = [x + d2[0] * rad, y + d2[1] * rad];
-    d += `${i ? 'L' : 'M'}${f(a[0])} ${f(a[1])}A${fr(rad)} ${fr(rad)} 0 0 ${sweep} ${f(b[0])} ${f(b[1])}`;
-  }
-  return d + 'Z';
-}
-
-/** The top-left corner piece and the left side bar, in source px; the other pieces are their mirrors. */
-const TOP_LEFT = [
-  [-H, -H, R],
-  [-g / 2, -H, e],
-  [-g / 2, -h, e],
-  [-h, -h, r],
-  [-h, -s2, e],
-  [-H, -s2, e],
-];
-const LEFT_BAR = [
-  [-H, -s1, e],
-  [-h, -s1, e],
-  [-h, s1, e],
-  [-H, s1, e],
-];
-// The right bar is the left bar's mirror, spelled from its own inner-top corner
-// (as the reference does), so its path runs the same way round as the others.
-const RIGHT_BAR = [
-  [h, -s1, e],
-  [H, -s1, e],
-  [H, s1, e],
-  [h, s1, e],
-];
-const mirror = (pts, sx, sy) => pts.map(([x, y, rad]) => [x * sx, y * sy, rad]);
-
-/**
- * The six loop pieces' path data: the four corners (the top-left piece,
- * mirrored to the other three) and the two side bars. The gaps: a vertical
- * one at the top and bottom centres, and a horizontal one on each side,
- * level with the centre square's edges.
- */
-const RING_PATHS = [
-  rounded(TOP_LEFT),
-  rounded(mirror(TOP_LEFT, -1, 1)),
-  rounded(mirror(TOP_LEFT, 1, -1)),
-  rounded(mirror(TOP_LEFT, -1, -1)),
-  rounded(LEFT_BAR),
-  rounded(RIGHT_BAR),
-];
-
 export const MARK = {
   /** The rounded tile behind the mark (the favicon; the app icons bleed full size). */
   tile: { x: 1, y: 1, size: 30, rx: 9 },
-  /** The mint centre square inside the loop. */
-  centre: { x: f(-Q), y: f(-Q), size: fr(2 * Q), rx: fr(Qr) },
+  radius: 2.85,
+  /** The supplied staggered 2–3–2 grid, not a hexagonal ring. */
+  ring: [[9.5, 9.5], [16, 9.5], [9.5, 16], [22.5, 16], [16, 22.5], [22.5, 22.5]],
+  centre: { x: 16, y: 16 },
 };
 
 /** The tinted centre keeps the grey ramp iOS expects for a single-colour icon. */
@@ -167,29 +75,24 @@ function font(tokens, name) {
 
 /** The brand palette, every value from a token (the tinted grey is a constant). */
 function palette(tokens) {
-  const accent = colour(tokens, 'accent');
-  const onAccent = colour(tokens, 'on-accent');
+  const markTile = colour(tokens, 'mark-tile');
   const markRing = colour(tokens, 'mark-ring');
   const markCentre = colour(tokens, 'mark-centre');
   const text = colour(tokens, 'text');
   return {
-    // The ring is white in every appearance (plan 202c), so the tinted ring needs no constant of its own.
-    light: { tile: accent.light, ring: markRing.light, centre: markCentre.light },
-    dark: { tile: onAccent.dark, ring: markRing.dark, centre: markCentre.dark },
+    light: { tile: markTile.light, ring: markRing.light, centre: markCentre.light },
+    dark: { tile: markTile.dark, ring: markRing.dark, centre: markCentre.dark },
     tinted: { ring: markRing.light, centre: TINTED_CENTRE },
     text,
     display: font(tokens, 'display'),
   };
 }
 
-/**
- * The mark: the six loop pieces in `ringFill`, then the centre square in
- * `centreFill`.
- */
+/** Six light dots, then the central accent dot. */
 function markGroup(ringFill, centreFill) {
-  const ring = RING_PATHS.map((d) => `<path d="${d}"/>`).join('');
-  const { x, y, size, rx } = MARK.centre;
-  const centre = `<rect x="${x}" y="${y}" width="${size}" height="${size}" rx="${rx}"/>`;
+  const dot = (x, y) => `<circle cx="${x}" cy="${y}" r="${MARK.radius}"/>`;
+  const ring = MARK.ring.map(([x, y]) => dot(x, y)).join('');
+  const centre = dot(MARK.centre.x, MARK.centre.y);
   return `<g ${ringFill}>${ring}</g><g ${centreFill}>${centre}</g>`;
 }
 

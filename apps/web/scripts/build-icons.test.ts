@@ -15,23 +15,16 @@ const SCRIPT = fileURLToPath(new URL('./build-icons.mjs', import.meta.url));
 const REPO = fileURLToPath(new URL('../../..', import.meta.url));
 const ICON_SET = 'design/generated/apple/AppIcon.appiconset';
 
-/** The loop's mint centre square, exactly as the generator emits it (plan 202c). */
-const CENTRE = '<rect x="12.198" y="12.198" width="7.604" height="7.604" rx="1.327"/>';
+const CENTRE = '<circle cx="16" cy="16" r="2.85"/>';
 const count = (haystack: string, needle: string) => haystack.split(needle).length - 1;
 
 type Box = [number, number, number, number];
 
-/** The bounding box of one loop piece: every path command's end point (each arc's extremes are its end points). */
-function bbox(path: string): Box {
-  const points: [number, number][] = [];
-  for (const command of path.match(/[MLA][^MLA]*/g) ?? []) {
-    const numbers = (command.slice(1).match(/-?\d+(?:\.\d+)?/g) ?? []).map(Number);
-    const step = command[0] === 'A' ? 7 : 2; // an arc carries 7 numbers, a move or line 2; x and y come last
-    for (let i = step - 2; i + 1 < numbers.length; i += step) points.push([numbers[i]!, numbers[i + 1]!]);
-  }
-  const xs = points.map(([x]) => x);
-  const ys = points.map(([, y]) => y);
-  return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
+function bbox(circle: string): Box {
+  const match = /cx="([\d.]+)" cy="([\d.]+)" r="([\d.]+)"/.exec(circle);
+  if (!match) throw new Error('invalid circle');
+  const [x, y, r] = match.slice(1).map(Number) as [number, number, number];
+  return [x - r, y - r, x + r, y + r];
 }
 
 /** A piece's box mirrored about the mark's vertical (x) or horizontal (y) axis. */
@@ -39,11 +32,10 @@ const mirror = (box: Box, axis: 'x' | 'y'): Box =>
   axis === 'x' ? [32 - box[2], box[1], 32 - box[0], box[3]] : [box[0], 32 - box[3], box[2], 32 - box[1]];
 const asSet = (boxes: Box[]) => boxes.map((box) => box.map((n) => +n.toFixed(3)).join(',')).sort();
 
-/** The six loop pieces' path data, from the ring group of a generated icon SVG. */
-function ringPaths(icon: string): string[] {
-  const ring = /<g fill="#[0-9a-f]{6}">((?:<path d="[^"]+"\/>)+)<\/g>/.exec(icon);
-  if (!ring) throw new Error('no ring group of plain <path> pieces in the icon');
-  return ring[1]!.match(/<path d="[^"]+"\/>/g)!.map((piece) => piece.slice(9, -3));
+function ringDots(icon: string): string[] {
+  const ring = /<g fill="#[0-9a-f]{6}">((?:<circle [^>]+\/>)+)<\/g>/.exec(icon);
+  if (!ring) throw new Error('no outer dot group in the icon');
+  return ring[1]!.match(/<circle [^>]+\/>/g)!;
 }
 
 let root: string;
@@ -108,28 +100,38 @@ describe('build-icons', () => {
     expect(read('apps/web/public/CHECKSUMS.txt').toString('utf8')).toContain(`${sha256(read('apps/web/public/apple-touch-icon.png'))}  apple-touch-icon.png\n`);
   });
 
-  it('draws the owner’s loop: exactly 6 ring pieces and 1 centre (plan 202c)', () => {
+  it('draws exactly six outer dots and one centre in the supplied staggered grid', () => {
     expect(run().status).toBe(0);
     const icon = read('design/brand/app-icon.svg').toString('utf8');
-    expect(ringPaths(icon)).toHaveLength(6);
+    expect(ringDots(icon)).toEqual([
+      '<circle cx="9.5" cy="9.5" r="2.85"/>',
+      '<circle cx="16" cy="9.5" r="2.85"/>',
+      '<circle cx="9.5" cy="16" r="2.85"/>',
+      '<circle cx="22.5" cy="16" r="2.85"/>',
+      '<circle cx="16" cy="22.5" r="2.85"/>',
+      '<circle cx="22.5" cy="22.5" r="2.85"/>',
+    ]);
     expect(count(icon, CENTRE)).toBe(1);
-    // No margin group: the measured outer edge carries the owner's own margin
-    // (plan 202c removed plan 202b's 0.84 scale).
     expect(icon).not.toContain('scale(');
   });
 
-  it('the loop is mirror-symmetric about both axes (plan 202c)', () => {
+  it('the grid has half-turn symmetry and non-overlapping dots', () => {
     expect(run().status).toBe(0);
     const icon = read('design/brand/app-icon.svg').toString('utf8');
-    const boxes = ringPaths(icon).map(bbox);
+    const boxes = ringDots(icon).map(bbox);
     // Every coordinate parses: a NaN here would make the set comparisons vacuous.
     expect(boxes.flat().every((n) => Number.isFinite(n))).toBe(true);
-    // The set of piece bounding boxes maps onto itself under x → 32 − x and under y → 32 − y.
-    expect(asSet(boxes.map((box) => mirror(box, 'x')))).toEqual(asSet(boxes));
-    expect(asSet(boxes.map((box) => mirror(box, 'y')))).toEqual(asSet(boxes));
+    expect(asSet(boxes.map((box) => mirror(mirror(box, 'x'), 'y')))).toEqual(asSet(boxes));
+    const all = [...boxes, bbox(CENTRE)];
+    for (let i = 0; i < all.length; i++) {
+      for (let j = i + 1; j < all.length; j++) {
+        const a = all[i]!, b = all[j]!;
+        expect(a[2] < b[0] || b[2] < a[0] || a[3] < b[1] || b[3] < a[1]).toBe(true);
+      }
+    }
   });
 
-  it('in every variant the ring is the brightest fill, and the centre is not white (plan 202c)', () => {
+  it('in every variant the outer dots are the brightest fill', () => {
     expect(run().status).toBe(0);
     const luminance = (hex: string) => {
       const [red, green, blue] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
@@ -137,7 +139,7 @@ describe('build-icons', () => {
     };
     for (const name of ['app-icon.svg', 'app-icon-dark.svg', 'app-icon-tinted.svg']) {
       const icon = read(`design/brand/${name}`).toString('utf8');
-      const ring = /<g fill="(#[0-9a-f]{6})"><path/.exec(icon);
+      const ring = /<g fill="(#[0-9a-f]{6})"><circle/.exec(icon);
       const centre = new RegExp(`<g fill="(#[0-9a-f]{6})">${CENTRE}`).exec(icon);
       expect(ring, name).not.toBeNull();
       expect(centre, name).not.toBeNull();
@@ -160,8 +162,7 @@ describe('build-icons', () => {
 
   it('takes the mark’s colours from design/tokens.json, and writes the favicon between the markers in index.html', () => {
     const tokens = JSON.parse(read('design/tokens.json').toString('utf8')) as Tokens;
-    tokens.color['accent']!.$value = { light: '#123456', dark: '#654321' };
-    tokens.color['on-accent']!.$value = { light: '#fefefe', dark: '#252525' };
+    tokens.color['mark-tile']!.$value = { light: '#123456', dark: '#252525' };
     tokens.color['mark-ring']!.$value = { light: '#f0f0f0', dark: '#e0e0e0' };
     tokens.color['mark-centre']!.$value = { light: '#abcdef', dark: '#fedcba' };
     writeFileSync(join(root, 'design/tokens.json'), JSON.stringify(tokens));
@@ -198,8 +199,7 @@ describe('build-icons', () => {
   it('--check exits 1 when a token changed but the icons were not regenerated', () => {
     expect(run().status).toBe(0);
     const tokens = JSON.parse(read('design/tokens.json').toString('utf8')) as Tokens;
-    // The dark app icon's tile is on-accent's dark value (plan 202b).
-    tokens.color['on-accent']!.$value.dark = '#050505';
+    tokens.color['mark-tile']!.$value.dark = '#050505';
     writeFileSync(join(root, 'design/tokens.json'), JSON.stringify(tokens));
     const result = run('--check');
     expect(result.status).toBe(1);
@@ -209,11 +209,11 @@ describe('build-icons', () => {
 
   it('a brand colour without a dark value is an error naming the token', () => {
     const tokens = JSON.parse(read('design/tokens.json').toString('utf8')) as { color: Record<string, { $value: Record<string, string> }> };
-    delete tokens.color['accent']!.$value['dark'];
+    delete tokens.color['mark-tile']!.$value['dark'];
     writeFileSync(join(root, 'design/tokens.json'), JSON.stringify(tokens));
     const result = run();
     expect(result.status).toBe(1);
-    expect(result.output).toContain('color.accent');
+    expect(result.output).toContain('color.mark-tile');
     const fresh = JSON.parse(readFileSync(join(REPO, 'design/tokens.json'), 'utf8')) as typeof tokens;
     delete fresh.color['mark-ring']!.$value['dark'];
     writeFileSync(join(root, 'design/tokens.json'), JSON.stringify(fresh));

@@ -57,8 +57,8 @@ describe('build-tokens', () => {
     const css = read(CSS);
     const [light, dark] = [css.slice(0, css.indexOf('@media')), css.slice(css.indexOf('@media'))];
     const themed = Object.entries(tokens().color).filter(([, token]) => typeof token.$value === 'object');
-    // The 20 theme colours of plan 019, plus the brand mark's three colours (plan 202b).
-    expect(themed).toHaveLength(23);
+    // The 20 theme colours, three brand colours, and five Home colours.
+    expect(themed).toHaveLength(28);
     for (const [name, token] of themed) {
       const value = token.$value as { light: string; dark: string };
       expect(light).toContain(`  --color-${name}: ${value.light};\n`);
@@ -165,13 +165,13 @@ describe('build-tokens', () => {
     }
   });
 
-  it('emits the mark’s three colours as MARK_COLOURS for the in-app Logo (plan 202b round 2; the loop’s values from plan 202c)', () => {
+  it('emits the mark’s three colours as MARK_COLOURS for the in-app Logo', () => {
     expect(run().status).toBe(0);
     const ts = read('apps/web/src/styles/tokens.generated.ts');
     expect(ts).toContain("export const MARK_COLOURS: Readonly<Record<'tile' | 'ring' | 'centre', { readonly light: string; readonly dark: string }>> = {");
-    expect(ts).toContain("  tile: { light: '#0a6c5d', dark: '#052520' },");
-    expect(ts).toContain("  ring: { light: '#ffffff', dark: '#ffffff' },");
-    expect(ts).toContain("  centre: { light: '#8fe3d1', dark: '#3cc7ae' },");
+    expect(ts).toContain("  tile: { light: '#12333e', dark: '#0a2028' },");
+    expect(ts).toContain("  ring: { light: '#e7eeea', dark: '#e7eeea' },");
+    expect(ts).toContain("  centre: { light: '#eeac78', dark: '#eeac78' },");
   });
 
   it('a mark colour missing from design/tokens.json is an error naming the token', () => {
