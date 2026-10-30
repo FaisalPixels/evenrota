@@ -163,7 +163,7 @@ work.
   apple/scripts/test.sh --preflight
   ```
 
-- The full run (`npm run apple:test`) boots four simulators one at a
+- The full run (`npm run apple:test`) boots two iPhone simulators one at a
   time and takes a long while. Run it deliberately, never alongside
   Playwright, and shut simulators down afterwards (the script does).
 - Never change the bundle identifier. On-device data depends on it.
