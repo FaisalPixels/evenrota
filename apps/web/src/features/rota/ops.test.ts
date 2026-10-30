@@ -21,6 +21,19 @@ describe('individual Call operations', () => {
     expect(() => editCall(m, { date: a.date, slotId: a.slotId }, null, 3)).toThrow('ambiguous');
     expect(() => editCall(m, { ...a, doctorId: 'gone' }, 'd', 3)).toThrow('missing');
   });
+  it.each([0, 3.5])('does not transfer %s recorded Call-back hours to a replacement Doctor', (hours) => {
+    const recorded = setCallBackHours(m, a, hours, 24);
+    const sameDoctor = editCall(recorded, a, a.doctorId, 3);
+    expect(sameDoctor.draft.at(-1)).toHaveProperty('callBackHours', hours);
+    expect(sameDoctor.pinned.at(-1)).toHaveProperty('callBackHours', hours);
+    const replacement = editCall(recorded, a, 'd', 3);
+    expect(replacement.draft.at(-1)).toEqual({ ...a, doctorId: 'd' });
+    expect(replacement.pinned.at(-1)).toEqual({ ...a, doctorId: 'd' });
+    expect(replacement.draft.slice(0, 2)).toEqual([b, c]);
+    expect(replacement.pinned.slice(0, 2)).toEqual([b, c]);
+    expect(recorded.draft[0]).toHaveProperty('callBackHours', hours);
+    expect(recorded.pinned[0]).toHaveProperty('callBackHours', hours);
+  });
   it('intersects Pins by full identity and toggles only the selected Pin', () => {
     expect(applyDraftCalls(m, [b, c]).pinned).toEqual([b, c]);
     expect(toggleCallPin(m, a).pinned).toEqual([b, c]);

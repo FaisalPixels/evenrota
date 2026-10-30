@@ -21,7 +21,7 @@ describe('shared editor operations', () => {
     expect(removeSlotCalls(next, { date: target.date, slotId: target.slotId })).toBe(next);
   });
 
-  it('preserves full call metadata in unaffected and edited records', () => {
+  it('preserves opaque metadata when replacing a Doctor', () => {
     const old = call('old');
     const next = editCall(month([old], []), { date: old.date, slotId: old.slotId, doctorId: old.doctorId }, 'new');
     expect(next.draft[0]).toMatchObject({ doctorId: 'new' });
@@ -36,7 +36,9 @@ describe('shared editor operations', () => {
     const next = editCall(month([first, second, peer], [first, second]), { date: second.date, slotId: second.slotId, doctorId: second.doctorId }, 'replacement');
     expect(next.draft.map((item) => item.doctorId)).toEqual(['first', 'peer', 'replacement']);
     expect(next.draft[1]).toBe(peer);
-    expect(next.draft[2]).toMatchObject({ callBackHours: 3, metadata: { invented: true } });
+    expect(next.draft[2]).toMatchObject({ metadata: { invented: true } });
+    expect(next.draft[2]).not.toHaveProperty('callBackHours');
+    expect(next.pinned[1]).not.toHaveProperty('callBackHours');
     expect(next.pinned.map((item) => item.doctorId)).toEqual(['first', 'replacement']);
   });
 
@@ -81,10 +83,11 @@ describe('shared editor operations', () => {
     const result = runEditorParityScenarios(editCall, removeSlotCalls);
     expect(result.states[1]!.draft.map((item) => item.doctorId)).toEqual(['dr-first', 'dr-peer', 'dr-replacement']);
     expect(result.states[1]!.draft[2]).toMatchObject({
-      callBackHours: 3,
       callbackPayload: { actualHours: 2, source: 'invented-callback' },
       opaquePayload: { owner: 'fixture', revision: 7 },
     });
+    expect(result.states[1]!.draft[2]).not.toHaveProperty('callBackHours');
+    expect(result.states[1]!.pinned[2]).not.toHaveProperty('callBackHours');
     expect(result.states[2]!.draft).toEqual([result.initial.draft[2]]);
     expect(result.states[2]!.pinned).toEqual([result.initial.pinned[2]]);
     expect(result.states[2]!.pendingKinds).toEqual({
