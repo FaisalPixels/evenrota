@@ -7,6 +7,7 @@ import { useAppStore } from '../../state/store';
 import type { MonthRecord } from '../../state/types';
 import { useRotaMonth, type RotaMonthState } from './useRotaMonth';
 import { useGenerationJobs } from './generationJobs';
+import { createEditorParityScenario, runEditorParityScenarios } from './editor-parity.shared';
 import { publish } from '../publish/revisions';
 
 const MONTH = '2026-04' as MonthKey;
@@ -130,6 +131,53 @@ describe('useRotaMonth', () => {
     rota().undo();
     await waitFor(() => expect(monthRecordOf(id, MONTH).draft).toEqual([call('dr-2', '2026-04-05')]));
     expect(monthRecordOf(id, MONTH).pinned).toEqual([call('dr-2', '2026-04-05')]);
+  });
+
+  it('matches the shared editor scenario through the hook and undoes remove-all exactly once', async () => {
+    const scenario = createEditorParityScenario();
+    const expected = runEditorParityScenarios();
+    const id = await seedDepartment();
+    useAppStore.getState().updateRecord(id, (r) => ({
+      ...r,
+      department: {
+        ...r.department,
+        doctors: ['dr-first', 'dr-second', 'dr-replacement', 'dr-peer'].map((doctorId) => ({
+          id: doctorId,
+          name: doctorId,
+          gradeId: 'junior',
+        })),
+      },
+      months: { ...r.months, [MONTH]: scenario.initial },
+    }));
+    setEngineForTests(fakeEngine());
+    mount();
+    const rota = () => ref.current!;
+    await waitFor(() => expect(monthRecordOf(id, MONTH)).toBeDefined());
+
+    const expectState = (state: MonthRecord) => {
+      const current = monthRecordOf(id, MONTH);
+      expect(current.draft).toEqual(state.draft);
+      expect(current.pinned).toEqual(state.pinned);
+      expect(current.pendingKinds).toEqual(state.pendingKinds);
+      expect(rota().kindOverrides).toEqual(new Map(Object.entries(state.pendingKinds ?? {})));
+    };
+    expectState(expected.states[0]!);
+
+    const replace = scenario.actions[0]!;
+    if (replace.type !== 'replace-holder') throw new Error('expected replace-holder scenario action');
+    rota().assign(replace.date, replace.slotId, replace.replacementDoctorId, replace.sourceDoctorId);
+    await waitFor(() => expectState(expected.states[1]!));
+
+    const remove = scenario.actions[1]!;
+    if (remove.type !== 'remove-all') throw new Error('expected remove-all scenario action');
+    rota().removeSlotCalls(remove.date, remove.slotId);
+    await waitFor(() => expectState(expected.states[2]!));
+    rota().removeSlotCalls(remove.date, remove.slotId);
+    expectState(expected.states[2]!);
+
+    rota().undo();
+    await waitFor(() => expectState(expected.states[1]!));
+    expect(rota().canUndo).toBe(true);
   });
 
   it('partial regeneration passes keep and regenerateFrom, and the engine keeps the earlier cells', async () => {
@@ -345,6 +393,30 @@ describe('useRotaMonth', () => {
     await running;
     expect(monthRecordOf(id, MAY).draft).toEqual([{ doctorId: 'dr-1', date: '2026-05-03', slotId: 'jr' }]);
     expect(ref.current!.generating).toBeNull();
+  });
+
+  it('clears stale kinds atomically when generation finishes after navigation', async () => {
+    const id = await seedDepartment();
+    useAppStore.getState().updateRecord(id, (r) => ({
+      ...r,
+      months: {
+        ...r.months,
+        [MONTH]: { month: MONTH, draft: [], pinned: [], revisions: [], pendingKinds: { '2026-04-01|jr': 'cover' } },
+      },
+    }));
+    const MAY = '2026-05' as MonthKey;
+    let resolveApril!: (result: GenerateResult) => void;
+    setEngineForTests(fakeEngine({ generate: vi.fn(() => new Promise<GenerateResult>((resolve) => (resolveApril = resolve))) }));
+    const { rerender } = render(<Harness month={MONTH} />);
+    await waitFor(() => expect(monthRecordOf(id, MONTH)).toBeDefined());
+    const running = ref.current!.generate();
+    await waitFor(() => expect(ref.current!.generating).not.toBeNull());
+    rerender(<Harness month={MAY} />);
+    await waitFor(() => expect(monthRecordOf(id, MAY)).toBeDefined());
+    resolveApril(generateResult([call('dr-2', '2026-04-09')]));
+    await running;
+    expect(monthRecordOf(id, MONTH).draft).toEqual([call('dr-2', '2026-04-09')]);
+    expect(monthRecordOf(id, MONTH).pendingKinds).toBeUndefined();
   });
 
   it('Swap and Cover kinds survive a reload, and the next Revision records them; publish and Discard clear them (plan 206y step 13)', async () => {
@@ -716,7 +788,7 @@ describe('useRotaMonth', () => {
       ...r,
       months: {
         ...r.months,
-        [MONTH]: { month: MONTH, draft: [call('dr-1', '2026-04-01'), call('dr-2', '2026-04-02')], pinned: [call('dr-1', '2026-04-01'), call('dr-2', '2026-04-02')], revisions: [] },
+        [MONTH]: { month: MONTH, draft: [call('dr-1', '2026-04-01'), call('dr-2', '2026-04-02')], pinned: [call('dr-1', '2026-04-01'), call('dr-2', '2026-04-02')], revisions: [], pendingKinds: { '2026-04-01|jr': 'cover', unrelated: 'swap' } },
       },
     }));
     setEngineForTests(fakeEngine());
@@ -728,6 +800,7 @@ describe('useRotaMonth', () => {
     await waitFor(() => expect(monthRecordOf(id, MONTH).draft.map((c) => c.date)).toEqual(['2026-04-01', '2026-04-05']));
     // The Pin on the replaced 2 April Call is gone; the 1 April Pin stays.
     expect(monthRecordOf(id, MONTH).pinned.map((c) => c.date)).toEqual(['2026-04-01']);
+    expect(monthRecordOf(id, MONTH).pendingKinds).toBeUndefined();
     expect(rota().canUndo).toBe(true);
   });
 

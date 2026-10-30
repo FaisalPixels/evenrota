@@ -1,46 +1,18 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import type { Call, CandidateNote, FairnessRow, RuleBreak, Slot, ValidationResult, WhatWouldItTake } from '@rota/engine';
+import type { Call, CandidateNote, FairnessRow, Slot, ValidationResult, WhatWouldItTake } from '@rota/engine';
 import { formatDate, callsForSlotDate, slotStaffingCount, slotPresence, weekdayOf } from '@rota/engine';
 import { t } from '../../i18n';
-import { Badge, Button, Card, Field } from '../../ui';
+import { Badge, Button, Card, Dialog, Field } from '../../ui';
 import { getEngine } from '../../engine/client';
 import { monthInput } from '../../state/selectors';
 import { slotIdentityParts } from '../../state/selectors';
 import type { DepartmentRecord } from '../../state/types';
 import { SwapDialog } from '../publish/SwapDialog';
 import type { RotaMonthState } from './useRotaMonth';
+import { captureProposalState, callContentFingerprint, ordinaryNewBreaks, sameProposalState, sortForCover } from './editor';
+import type { ProposalState } from './editor';
 import { editCall, CallEditError } from './ops';
 import type { SelectedCell } from './RotaGrid';
-
-function breakKey(b: RuleBreak): string {
-  return [b.ruleId, b.strength, b.cost, b.doctorId ?? '', b.dates.join(','), b.slotIds.join(','), b.message].join('|');
-}
-
-/** Multiset difference: breaks in `after` that `before` does not contain (with multiplicities). */
-function newBreaks(before: RuleBreak[], after: RuleBreak[]): RuleBreak[] {
-  const counts = new Map<string, number>();
-  for (const b of before) counts.set(breakKey(b), (counts.get(breakKey(b)) ?? 0) + 1);
-  return after.filter((b) => {
-    const key = breakKey(b);
-    const n = counts.get(key) ?? 0;
-    counts.set(key, n - 1);
-    return n <= 0;
-  });
-}
-
-/** Same set of (date, Slot, Doctor) cells — order-independent, so a hook that rebuilds the Draft still counts as unchanged. */
-function sameCalls(a: Call[], b: Call[]): boolean {
-  if (a.length !== b.length) return false;
-  const counts = new Map<string, number>();
-  for (const c of b) counts.set(`${c.date}|${c.slotId}|${c.doctorId}`, (counts.get(`${c.date}|${c.slotId}|${c.doctorId}`) ?? 0) + 1);
-  for (const c of a) {
-    const key = `${c.date}|${c.slotId}|${c.doctorId}`;
-    const n = counts.get(key) ?? 0;
-    if (n <= 0) return false;
-    counts.set(key, n - 1);
-  }
-  return true;
-}
 
 /**
  * Find cover's order within a status group: the fairest recipient first —
@@ -48,19 +20,17 @@ function sameCalls(a: Call[], b: Call[]): boolean {
  * Equal totals keep a deterministic name order instead of the engine's
  * internal order.
  */
-function sortForCover(notes: CandidateNote[], fairness: FairnessRow[] | undefined): CandidateNote[] {
+function sortCoverCandidates(notes: CandidateNote[], fairness: FairnessRow[] | undefined): CandidateNote[] {
   const totalOf = (doctorId: string): number => fairness?.find((f) => f.doctorId === doctorId)?.total ?? 0;
-  return [...notes].sort(
-    (a, b) => totalOf(a.doctorId) - totalOf(b.doctorId) || a.doctorName.localeCompare(b.doctorName) || a.doctorId.localeCompare(b.doctorId),
-  );
+  return sortForCover(notes.map((note) => ({ ...note, fairnessTotal: totalOf(note.doctorId) })));
 }
 
 interface GuardOutcome {
   /** 'aborted': the edit was not committed for a reason other than a new Hard break (e.g. a generate started meanwhile). */
   kind: 'rejected' | 'trades' | 'aborted';
   messages: string[];
-  /** The Draft this outcome belongs to; an outcome survives only while that Draft is current. */
-  draft: Call[];
+  /** The Calls this outcome belongs to; Pins do not hide a Strict explanation after auto-pinning. */
+  callsFingerprint: string;
 }
 
 interface SlotPanelProps {
@@ -110,6 +80,7 @@ export function SlotPanel({ record, month, rota, selected, onClose }: SlotPanelP
   const [guard, setGuard] = useState<GuardOutcome | null>(null);
   const [busy, setBusy] = useState(false);
   const [swapOpen, setSwapOpen] = useState(false);
+  const [removeOpen, setRemoveOpen] = useState(false);
 
   /** Find cover: the candidate chooser of an edited, published month. */
   const coverMode = published && rota.editing;
@@ -124,7 +95,7 @@ export function SlotPanel({ record, month, rota, selected, onClose }: SlotPanelP
   // functions, never through the click-time closure (review finding 11).
   const latest = useRef(rota);
   const latestRecord = useRef(record);
-  const whatChecked = useRef<{ calls: Call[]; input: string } | null>(null);
+  const whatChecked = useRef<ProposalState | null>(null);
   useLayoutEffect(() => {
     latest.current = rota;
     latestRecord.current = record;
@@ -167,17 +138,15 @@ export function SlotPanel({ record, month, rota, selected, onClose }: SlotPanelP
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [record, month, rota.calls, date, selected.slotId, candidatesAttempt]);
 
-  /** A guard outcome survives only while the Draft it judged (or produced) is still current. */
-  const activeGuard = guard && sameCalls(guard.draft, rota.calls) ? guard : null;
+  /** A guard outcome survives only while the Calls it judged (or produced) are still current. */
+  const activeGuard = guard && guard.callsFingerprint === callContentFingerprint(rota.calls) ? guard : null;
 
-  // The "before" half of the guard is the full validation of the current Draft,
-  // cached against exactly this Draft and discarded when it changes.
-  const beforeCache = useRef<{ input: string; draft: Call[]; result: ValidationResult } | null>(null);
-  async function beforeValidation(): Promise<ValidationResult> {
-    const input = JSON.stringify(monthInput(record, month));
-    if (beforeCache.current?.draft === rota.calls && beforeCache.current.input === input) return beforeCache.current.result;
-    const result = await getEngine().validate({ ...monthInput(record, month), calls: rota.calls });
-    beforeCache.current = { draft: rota.calls, input, result };
+  // The "before" half of the guard is cached and reused only for the exact proposal state.
+  const beforeCache = useRef<{ state: ProposalState; result: ValidationResult } | null>(null);
+  async function beforeValidation(state: ProposalState, input: ReturnType<typeof monthInput>, calls: Call[]): Promise<ValidationResult> {
+    if (beforeCache.current && sameProposalState(beforeCache.current.state, state)) return beforeCache.current.result;
+    const result = await getEngine().validate({ ...input, calls });
+    beforeCache.current = { state, result };
     return result;
   }
 
@@ -192,25 +161,27 @@ export function SlotPanel({ record, month, rota, selected, onClose }: SlotPanelP
    * change is never committed.
    */
   async function guardedApply(proposed: Call[], commit: (current: RotaMonthState) => void): Promise<boolean> {
-    const checked = rota.calls;
-    const checkedInput = JSON.stringify(monthInput(record, month));
+    const input = monthInput(record, month);
+    const checkedCalls = rota.calls;
+    const checked = captureProposalState(input, checkedCalls, rota.pinned);
+    const proposedFingerprint = callContentFingerprint(proposed);
     setBusy(true);
     try {
       const [before, after] = await Promise.all([
-        beforeValidation(),
-        getEngine().validate({ ...monthInput(record, month), calls: proposed }),
+        beforeValidation(checked, input, checkedCalls),
+        getEngine().validate({ ...input, calls: proposed }),
       ]);
-      const added = newBreaks(before.breaks, after.breaks);
+      const added = ordinaryNewBreaks(before.breaks, after.breaks);
       const newHard = added.filter((b) => b.strength === 'hard');
       const newStrict = added.filter((b) => b.strength === 'strict');
       if (newHard.length > 0) {
         // Not applied: the note stays while the current Draft is still the one that was judged.
-        setGuard({ kind: 'rejected', messages: newHard.map((b) => b.message), draft: rota.calls });
+        setGuard({ kind: 'rejected', messages: newHard.map((b) => b.message), callsFingerprint: checked.calls });
         return false;
       }
       const current = latest.current;
-      if (!sameCalls(checked, current.calls) || JSON.stringify(monthInput(latestRecord.current, month)) !== checkedInput) {
-        setGuard({ kind: 'aborted', messages: [t('rota.panel.staleDraft')], draft: current.calls });
+      if (!sameProposalState(checked, captureProposalState(monthInput(latestRecord.current, month), current.calls, current.pinned))) {
+        setGuard({ kind: 'aborted', messages: [t('rota.panel.staleDraft')], callsFingerprint: callContentFingerprint(current.calls) });
         return false;
       }
       try {
@@ -218,10 +189,10 @@ export function SlotPanel({ record, month, rota, selected, onClose }: SlotPanelP
       } catch (err) {
         // The hook refused the edit (e.g. a generate started while the check
         // ran): nothing changed, and the Scheduler is told why.
-        setGuard({ kind: 'aborted', messages: [err instanceof Error ? err.message : String(err)], draft: current.calls });
+        setGuard({ kind: 'aborted', messages: [err instanceof Error ? err.message : String(err)], callsFingerprint: callContentFingerprint(current.calls) });
         return false;
       }
-      setGuard(newStrict.length > 0 ? { kind: 'trades', messages: newStrict.map((b) => b.message), draft: proposed } : null);
+      setGuard(newStrict.length > 0 ? { kind: 'trades', messages: newStrict.map((b) => b.message), callsFingerprint: proposedFingerprint } : null);
       return true;
     } finally {
       setBusy(false);
@@ -236,7 +207,7 @@ export function SlotPanel({ record, month, rota, selected, onClose }: SlotPanelP
       proposed = editCall({ ...rota.monthRecord, draft: rota.calls }, { date, slotId: selected.slotId, doctorId: holder?.doctorId }, note.doctorId, required, mode).draft;
     } catch (error) {
       const code = error instanceof CallEditError ? error.code : 'missing';
-      setGuard({ kind: 'aborted', messages: [t(code === 'capacity' ? 'staffing.capacity' : code === 'duplicate' ? 'staffing.duplicate' : code === 'ambiguous' ? 'staffing.ambiguous' : 'staffing.missingSource')], draft: rota.calls });
+      setGuard({ kind: 'aborted', messages: [t(code === 'capacity' ? 'staffing.capacity' : code === 'duplicate' ? 'staffing.duplicate' : code === 'ambiguous' ? 'staffing.ambiguous' : 'staffing.missingSource')], callsFingerprint: callContentFingerprint(rota.calls) });
       return;
     }
     await guardedApply(proposed, current => {
@@ -251,8 +222,9 @@ export function SlotPanel({ record, month, rota, selected, onClose }: SlotPanelP
 
   async function applyWhatItTakes(): Promise<void> {
     if (!whatItTakes?.calls) return;
-    if (!whatChecked.current || !sameCalls(whatChecked.current.calls, rota.calls) || whatChecked.current.input !== JSON.stringify(monthInput(record, month))) {
-      setGuard({ kind: 'aborted', messages: [t('rota.panel.staleDraft')], draft: rota.calls });
+    const current = captureProposalState(monthInput(record, month), rota.calls, rota.pinned);
+    if (!whatChecked.current || !sameProposalState(whatChecked.current, current)) {
+      setGuard({ kind: 'aborted', messages: [t('rota.panel.staleDraft')], callsFingerprint: current.calls });
       return;
     }
     const calls = whatItTakes.calls;
@@ -261,12 +233,15 @@ export function SlotPanel({ record, month, rota, selected, onClose }: SlotPanelP
 
   async function askWhatItTakes(): Promise<void> {
     const epoch = ++requestEpoch.current;
-    whatChecked.current = { calls: rota.calls, input: JSON.stringify(monthInput(record, month)) };
+    const input = monthInput(record, month);
+    const checkedCalls = rota.calls;
+    const checkedPins = rota.pinned;
+    whatChecked.current = captureProposalState(input, checkedCalls, checkedPins);
     setWhatItTakes(null);
     setWhatItTakesError(false);
     setGuard(null);
     try {
-      const result = await getEngine().whatWouldItTake({ ...monthInput(record, month), pinned: rota.pinned }, rota.calls, date, selected.slotId);
+      const result = await getEngine().whatWouldItTake({ ...input, pinned: checkedPins }, checkedCalls, date, selected.slotId);
       if (requestEpoch.current === epoch) setWhatItTakes(result);
     } catch (err) {
       // Cancellation is not an error; anything else must be retryable, not silent.
@@ -334,6 +309,25 @@ export function SlotPanel({ record, month, rota, selected, onClose }: SlotPanelP
         </>}
       </div>
 
+      {rota.editing && holders.length > 0 && (
+        <Button variant="danger" disabled={locked} data-testid="remove-slot-calls" onClick={() => setRemoveOpen(true)}>
+          {t('rota.panel.removeSlotCalls')}
+        </Button>
+      )}
+
+      <Dialog open={removeOpen} onClose={() => setRemoveOpen(false)}>
+        <div className="flex w-full max-w-96 flex-col gap-3" data-testid="remove-slot-calls-confirmation">
+          <h3 className="text-lg font-medium">{t('rota.panel.removeSlotCallsTitle')}</h3>
+          <p className="text-sm text-muted">{t('rota.panel.removeSlotCallsPrompt')}</p>
+          <div className="flex justify-end gap-2">
+            <Button variant="secondary" onClick={() => setRemoveOpen(false)}>{t('setup.doctor.cancel')}</Button>
+            <Button variant="danger" disabled={locked} data-testid="confirmation" onClick={() => { setRemoveOpen(false); rota.removeSlotCalls(date, selected.slotId); }}>
+              {t('rota.panel.removeSlotCallsConfirm')}
+            </Button>
+          </div>
+        </div>
+      </Dialog>
+
       {slotPresence(slot) === 'home' && rota.editing && (
         <div className="flex flex-col gap-1">
           <h4 className="text-xs font-semibold text-muted">{t('rota.panel.callBack')}</h4>
@@ -395,7 +389,7 @@ export function SlotPanel({ record, month, rota, selected, onClose }: SlotPanelP
           {groups.map((status) => {
             // Find cover presents the fairest recipient first; an unpublished
             // Draft keeps the engine's own order.
-            const notes = coverMode ? sortForCover(byStatus(status), validation?.fairness) : byStatus(status);
+            const notes = coverMode ? sortCoverCandidates(byStatus(status), validation?.fairness) : byStatus(status);
             if (notes.length === 0) return null;
             const enabled = status === 'free' || status === 'would-break';
             const label = status === 'free' ? t('rota.panel.group.free') : status === 'would-break' ? t('rota.panel.group.wouldBreak') : status === 'busy' ? t('rota.panel.group.busy') : t('rota.panel.group.blocked');

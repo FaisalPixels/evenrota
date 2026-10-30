@@ -80,6 +80,7 @@ function rotaWithChanges(): RotaMonthState {
     assign: vi.fn(),
     togglePin: vi.fn(),
     applyCalls: vi.fn(),
+    removeSlotCalls: vi.fn(),
     undo: vi.fn(),
     canUndo: false,
     makeChanges: vi.fn(),

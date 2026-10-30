@@ -54,6 +54,7 @@ function rotaOf(monthRecord: MonthRecord, parts: Partial<RotaMonthState>): RotaM
     markCover: vi.fn(),
     recordCallBack: vi.fn(),
     ...parts,
+    removeSlotCalls: parts.removeSlotCalls ?? vi.fn(),
   };
 }
 

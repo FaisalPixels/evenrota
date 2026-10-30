@@ -8,6 +8,11 @@ import type { RotaMonthState } from './useRotaMonth';
 import { SlotPanel } from './SlotPanel';
 import type { SelectedCell } from './RotaGrid';
 
+if (typeof HTMLDialogElement !== 'undefined' && !HTMLDialogElement.prototype.showModal) {
+  HTMLDialogElement.prototype.showModal = function showModal() { this.open = true; };
+  HTMLDialogElement.prototype.close = function close() { this.open = false; };
+}
+
 const MONTH = '2026-04' as MonthKey;
 const CELL: SelectedCell = { date: '2026-04-10' as ISODate, slotId: 'jr' };
 
@@ -59,6 +64,7 @@ function fakeRota(parts: Partial<RotaMonthState> = {}): RotaMonthState {
     assign: vi.fn(),
     togglePin: vi.fn(),
     applyCalls: vi.fn(),
+    removeSlotCalls: vi.fn(),
     undo: vi.fn(),
     canUndo: true,
     makeChanges: vi.fn(),
@@ -125,6 +131,37 @@ describe('SlotPanel', () => {
     expect(screen.getByRole<HTMLButtonElement>('button', { name: /^Blocked Doctor/ }).disabled).toBe(true);
   });
 
+  it('removes all holders only after confirmation', async () => {
+    const target: Call = { date: CELL.date, slotId: CELL.slotId, doctorId: 'dr-old' };
+    const rota = fakeRota({ calls: [target], pinned: [target] });
+    setEngineForTests(engineWith([], validateByProposed([], [])));
+    render(<SlotPanel record={{ ...newDepartmentRecord('D', 'saudi-scfhs'), department: department() } as DepartmentRecord} month={MONTH} rota={rota} selected={CELL} onClose={vi.fn()} />);
+
+    fireEvent.click(await screen.findByTestId('remove-slot-calls'));
+    expect(rota.removeSlotCalls).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByTestId('confirmation'));
+    expect(rota.removeSlotCalls).toHaveBeenCalledWith(CELL.date, CELL.slotId);
+  });
+
+  it('keeps the remove-all confirmation responsive and disabled while locked', async () => {
+    const target: Call = { date: CELL.date, slotId: CELL.slotId, doctorId: 'dr-old' };
+    const rota = fakeRota({ calls: [target], pinned: [target] });
+    setEngineForTests(engineWith([], validateByProposed([], [])));
+    const props = {
+      record: { ...newDepartmentRecord('D', 'saudi-scfhs'), department: department() } as DepartmentRecord,
+      month: MONTH,
+      selected: CELL,
+      onClose: vi.fn(),
+    };
+    const view = render(<SlotPanel {...props} rota={rota} />);
+    fireEvent.click(await screen.findByTestId('remove-slot-calls'));
+    expect(screen.getByTestId('remove-slot-calls-confirmation').classList.contains('w-full')).toBe(true);
+    expect(screen.getByTestId('remove-slot-calls-confirmation').classList.contains('max-w-96')).toBe(true);
+    view.rerender(<SlotPanel {...props} rota={{ ...rota, generating: { startedAt: 1 } }} />);
+    expect((screen.getByTestId('confirmation') as HTMLButtonElement).disabled).toBe(true);
+    expect(rota.removeSlotCalls).not.toHaveBeenCalled();
+  });
+
   it('rejects a candidate whose full validation introduces a new Hard break, without committing it', async () => {
     setEngineForTests(
       engineWith([note('dr-free', 'free', [], 'Free Doctor')], validateByProposed([strict('pre-existing Strict break')], [strict('pre-existing Strict break'), hard('Free Doctor is on call but on annual leave')])),
@@ -183,6 +220,36 @@ describe('SlotPanel', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Apply this' }));
     await waitFor(() => expect(rota.applyCalls).toHaveBeenCalledWith(wwtCalls));
     expect(screen.queryByTestId('guard-rejected')).toBeNull();
+  });
+
+  it('refuses What-would-it-take Apply when Pin metadata changes after the request', async () => {
+    const wwtCalls: Call[] = [
+      { date: '2026-04-01', slotId: 'jr', doctorId: 'dr-old' },
+      { date: '2026-04-10', slotId: 'jr', doctorId: 'dr-free' },
+    ];
+    const validate = vi.fn(async () => validation([]));
+    const engine = engineWith(
+      [],
+      validate,
+      { date: CELL.date, slotId: CELL.slotId, possible: true, message: 'Fill Junior Ward with Free Doctor.', addedBreaks: [], newlyEmpty: [], calls: wwtCalls },
+    );
+    setEngineForTests(engine);
+    const applyCalls = vi.fn();
+    const before = fakeRota({ applyCalls });
+    const dept = { ...newDepartmentRecord('D', 'saudi-scfhs'), department: department() } as DepartmentRecord;
+    const view = render(<SlotPanel record={dept} month={MONTH} rota={before} selected={CELL} onClose={vi.fn()} />);
+
+    fireEvent.click(await screen.findByRole('button', { name: 'What would it take?' }));
+    await screen.findByRole('button', { name: 'Apply this' });
+    const changedPinned = before.pinned.map((item) => ({ ...item, pinPayload: { revision: 2 } } as Call));
+    view.rerender(<SlotPanel record={dept} month={MONTH} rota={fakeRota({ applyCalls, calls: before.calls, pinned: changedPinned })} selected={CELL} onClose={vi.fn()} />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Apply this' }));
+    const aborted = await screen.findByTestId('guard-aborted');
+    expect(aborted.textContent).toContain('The Draft changed while this change was being checked');
+    expect(engine.whatWouldItTake).toHaveBeenCalledTimes(1);
+    expect(validate).not.toHaveBeenCalled();
+    expect(applyCalls).not.toHaveBeenCalled();
   });
 
   it('shows the concerning breaks with their message and the why-not-others list', async () => {
@@ -267,6 +334,33 @@ describe('SlotPanel', () => {
     await waitFor(() => expect(screen.queryByText('Checking the whole month…')).toBeNull());
 
     expect(assign).not.toHaveBeenCalled();
+    expect(screen.getByTestId('guard-aborted').textContent).toContain('The Draft changed while this change was being checked');
+  });
+
+  it('refuses delayed Find cover when only Call metadata changes during validation', async () => {
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    const validate = vi.fn(async () => {
+      await gate;
+      return validation([]);
+    });
+    setEngineForTests(engineWith([note('dr-free', 'free', [], 'Free Doctor')], validate));
+    const dept = { ...newDepartmentRecord('D', 'saudi-scfhs'), department: department() } as DepartmentRecord;
+    const assign = vi.fn();
+    const checkedCall = { ...fakeRota().calls[0]!, callBackHours: 2 } as Call;
+    const before = fakeRota({ published: true, editing: true, assign, calls: [checkedCall], pinned: [checkedCall] });
+    const view = render(<SlotPanel record={dept} month={MONTH} rota={before} selected={CELL} onClose={vi.fn()} />);
+
+    fireEvent.click(await screen.findByRole('button', { name: /^Free Doctor/ }));
+    await waitFor(() => expect(validate).toHaveBeenCalledTimes(2));
+
+    const changedCall = { ...checkedCall, callBackHours: 9 } as Call;
+    view.rerender(<SlotPanel record={dept} month={MONTH} rota={fakeRota({ published: true, editing: true, assign, calls: [changedCall], pinned: [checkedCall] })} selected={CELL} onClose={vi.fn()} />);
+    release();
+    await waitFor(() => expect(screen.queryByText('Checking the whole month…')).toBeNull());
+
+    expect(assign).not.toHaveBeenCalled();
+    expect([changedCall.date, changedCall.slotId, changedCall.doctorId]).toEqual([checkedCall.date, checkedCall.slotId, checkedCall.doctorId]);
     expect(screen.getByTestId('guard-aborted').textContent).toContain('The Draft changed while this change was being checked');
   });
 

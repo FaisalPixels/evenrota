@@ -163,6 +163,21 @@ test.describe('manual edits with the aggregate guard', () => {
   });
 });
 
+test('removing all Calls from a cell is confirmed and undoable', async ({ page }) => {
+  await seedSample(page);
+  await page.getByTestId('generate').click();
+  await waitGenerated(page);
+  const target = cell(page, '2026-04-02', 'senior');
+  await target.click();
+  const panel = page.getByTestId('slot-panel');
+  await panel.getByTestId('remove-slot-calls').click();
+  await expect(page.getByTestId('remove-slot-calls-confirmation')).toBeVisible();
+  await page.getByTestId('confirmation').click();
+  await expect(target).toHaveAttribute('aria-label', /: Empty(, selected)?$/);
+  await page.getByTestId('undo').click();
+  await expect(target).not.toHaveAttribute('aria-label', /: Empty(, selected)?$/);
+});
+
 test.describe('partial regeneration', () => {
   test('pins survive and cells before the boundary are unchanged', async ({ page }) => {
     await seedSample(page);

@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
-import type { Call, GenerateResult, ISODate, MonthKey, MonthInput, ValidationResult } from '@rota/engine';
+import type { Call, GenerateResult, ISODate, MonthKey, ValidationResult } from '@rota/engine';
 import { callsForSlotDate, slotStaffingCount, weekdayOf } from '@rota/engine';
-import { editCall, toggleCallPin, setCallBackHours, applyDraftCalls, callKey, sourceCall, transitionKey, type CellIdentity } from './ops';
+import { editCall, toggleCallPin, setCallBackHours, applyDraftCalls, sourceCall, transitionKey, removeSlotCalls as removeSlotCallsFromMonth, type CellIdentity } from './ops';
+import { clearEditorKinds, clearGeneratedKinds, commitSwapEditor, restoreEditorSnapshot, snapshotEditorState, writeKindOverrides, type EditorSnapshot } from './editor';
 import { getEngine } from '../../engine/client';
 import { t } from '../../i18n';
-import { cancelGenerate, generationKey, inputFingerprint, isGenerating, noticeText, runGenerate, showMonth, useGenerationJobs } from './generationJobs';
+import { cancelGenerate, generationKey, isGenerating, noticeText, runGenerate, showMonth, useGenerationJobs } from './generationJobs';
+import { prepareGeneration } from './generation';
 import type { ChangeKind } from '../publish/revisions';
 import { hasUnpublishedChanges } from '../publish/revisions';
 import { emptyMonth } from '../../state/factory';
@@ -15,12 +17,6 @@ import type { DepartmentRecord, MonthRecord } from '../../state/types';
 /** How many previous {draft, pinned} snapshots undo() can restore. */
 const UNDO_LIMIT = 50;
 const VALIDATION_DEBOUNCE_MS = 150;
-
-interface Snapshot {
-  draft: Call[];
-  pinned: Call[];
-  kinds: Map<string, ChangeKind>;
-}
 
 /** The Rota editor's working state and actions for one month. */
 export interface RotaMonthState {
@@ -50,6 +46,7 @@ export interface RotaMonthState {
   recordCallBack(date: ISODate, slotId: string, hours: number | null, doctorId?: string): void;
   /** Replaces the whole Draft, keeping only Pins still present (the "Apply this" action). */
   applyCalls(calls: Call[]): void;
+  removeSlotCalls(date: ISODate, slotId: string): void;
   undo(): void;
   canUndo: boolean;
   /** "Make changes": enables the persisted Draft working copy of a published month. */
@@ -108,7 +105,7 @@ export function useRotaMonth(month: MonthKey): RotaMonthState {
   // Restored from the record's persisted `pendingKinds`, when there are any.
   const kindOverrides = useRef(new Map<string, ChangeKind>(Object.entries(monthRecord.pendingKinds ?? {})));
 
-  const undoStack = useRef<Snapshot[]>([]);
+  const undoStack = useRef<EditorSnapshot[]>([]);
   const validationEpoch = useRef(0);
   const validationTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const alive = useRef(true);
@@ -181,9 +178,9 @@ export function useRotaMonth(month: MonthKey): RotaMonthState {
     if (isGenerating(routeKey)) throw new Error(t('rota.generatingLocked'));
   }
 
-  function pushUndo(): Snapshot {
+  function pushUndo(): EditorSnapshot {
     const stack = undoStack.current;
-    const snapshot = { draft: monthRecord.draft, pinned: monthRecord.pinned, kinds: new Map(kindOverrides.current) };
+    const snapshot = snapshotEditorState(monthRecord, kindOverrides.current);
     stack.push(snapshot);
     if (stack.length > UNDO_LIMIT) stack.shift();
     setUndoDepth(stack.length);
@@ -191,7 +188,7 @@ export function useRotaMonth(month: MonthKey): RotaMonthState {
   }
 
   /** Takes back an undo snapshot that turned out to guard nothing (a generate that did not change the Draft). */
-  function dropUndo(snapshot: Snapshot): void {
+  function dropUndo(snapshot: EditorSnapshot): void {
     const stack = undoStack.current;
     if (stack[stack.length - 1] !== snapshot) return;
     stack.pop();
@@ -214,8 +211,7 @@ export function useRotaMonth(month: MonthKey): RotaMonthState {
       delete without.pendingKinds;
       return without;
     }
-    const pending = Object.fromEntries([...kindOverrides.current].filter(([, kind]) => kind !== 'assign')) as MonthRecord['pendingKinds'];
-    return pending && Object.keys(pending).length ? { ...m, pendingKinds: pending } : m;
+    return writeKindOverrides(m, kindOverrides.current);
   }
 
   /** Full or partial generation. `from` regenerates that date onward (inclusive), keeping the earlier Draft; `seed` replays or varies a version. */
@@ -227,33 +223,20 @@ export function useRotaMonth(month: MonthKey): RotaMonthState {
     // regeneration stays an unpublished-month tool.
     if (published && !opts?.from) throw new Error(t('rota.publishedPartialOnly'));
     const engineInput = monthInput(record, month);
-    const input: MonthInput & { pinned: Call[]; keep?: Call[]; regenerateFrom?: ISODate; options: { seed: number } } = {
-      ...engineInput,
+    const plan = prepareGeneration({
+      input: engineInput,
+      draft: monthRecord.draft,
       pinned: monthRecord.pinned,
-      options: { seed: opts?.seed ?? newSeed() },
-    };
-    if (opts?.from) {
-      input.keep = monthRecord.draft;
-      input.regenerateFrom = opts.from;
-    }
+      revisions: monthRecord.revisions.length,
+      seed: opts?.seed ?? newSeed(),
+      from: opts?.from,
+    });
     const key = routeKey;
     // Every generate — whole month, "Another version" or partial — can be
     // undone (plan 010). The snapshot is taken back if the Draft ends up
     // unchanged (cancelled, failed, discarded), so undo never has a no-op step.
     const snapshot = pushUndo();
-    const { outcome, result } = await runGenerate({
-      recordId,
-      month,
-      input,
-      seed: input.options.seed,
-      base: {
-        draft: monthRecord.draft,
-        pinned: monthRecord.pinned,
-        revisions: monthRecord.revisions.length,
-        inputFingerprint: inputFingerprint(engineInput),
-      },
-      from: opts?.from,
-    });
+    const { outcome, result } = await runGenerate({ ...plan, recordId, month });
     if (outcome !== 'applied' || !result) {
       dropUndo(snapshot);
       return;
@@ -261,11 +244,7 @@ export function useRotaMonth(month: MonthKey): RotaMonthState {
     if (!alive.current || lastRouteKey.current !== key) return;
     // The generated Calls replace the Draft from the boundary (or the whole
     // month) onward, so any session change kinds there are stale.
-    for (const cell of [...kindOverrides.current.keys()]) {
-      const date = cell.startsWith('[') ? (JSON.parse(cell) as string[])[0]! : cell.split('|')[0]!;
-      if (!opts?.from || date >= opts.from) kindOverrides.current.delete(cell);
-    }
-    persistMonth(withKinds);
+    kindOverrides.current = clearGeneratedKinds(kindOverrides.current, opts?.from);
     setValidation(result);
   }
 
@@ -282,12 +261,7 @@ export function useRotaMonth(month: MonthKey): RotaMonthState {
   }
 
   function clearKinds(date: ISODate, slotId: string, source?: string, to?: string): void {
-    kindOverrides.current.delete(`${date}|${slotId}`);
-    for (const key of [...kindOverrides.current.keys()]) {
-      if (!key.startsWith('[')) continue;
-      const [d, s, from, next] = JSON.parse(key) as (string | null)[];
-      if (d === date && s === slotId && (from === source || next === source || from === to || next === to)) kindOverrides.current.delete(key);
-    }
+    kindOverrides.current = clearEditorKinds(kindOverrides.current, { date, slotId }, source, to);
   }
 
   function assign(date: ISODate, slotId: string, doctorId: string | null, replaceDoctorId?: string, mode?: 'add'): void {
@@ -327,30 +301,24 @@ export function useRotaMonth(month: MonthKey): RotaMonthState {
     persistMonth(m => withKinds(applyDraftCalls(m, calls)));
   }
 
+  function removeSlotCalls(date: ISODate, slotId: string): void {
+    assertMutable();
+    const current = useAppStore.getState().state.departments.find(r => r.department.id === recordId)?.months[month] ?? monthRecord;
+    const next = removeSlotCallsFromMonth(current, { date, slotId });
+    if (next === current) return;
+    pushUndo();
+    kindOverrides.current = clearEditorKinds(kindOverrides.current, { date, slotId });
+    persistMonth(() => withKinds(next));
+  }
+
   function commitSwap(calls: Call[], cells: CellIdentity[]): void {
     assertMutable();
-    if (cells.length !== 2 || cells[0]!.date === cells[1]!.date && cells[0]!.slotId === cells[1]!.slotId) return;
-    // Preserve the public count-one preview wrapper and its existing ordering.
-    if (cells.every(c => c.doctorId === undefined && requiredOn(c.date, c.slotId) <= 1 && callsForSlotDate(monthRecord.draft, c.date, c.slotId).length <= 1)) {
-      pushUndo();
-      const keys = new Set(cells.map(c => `${c.date}|${c.slotId}`));
-      const pins = cells.flatMap(c => callsForSlotDate(calls, c.date, c.slotId));
-      for (const c of cells) kindOverrides.current.set(`${c.date}|${c.slotId}`, 'swap');
-      persistMonth(m => withKinds({ ...m, draft: calls, pinned: [...m.pinned.filter(p => !keys.has(`${p.date}|${p.slotId}`)), ...pins] }));
-      return;
-    }
-    const sources = cells.map(c => sourceCall(monthRecord.draft, c));
-    if (sources.some(c => !c)) return;
-    const changed = sources.map((c, i) => ({ ...c!, doctorId: sources[1 - i]!.doctorId }));
-    const sourceKeys = new Set(sources.map(c => callKey(c!)));
+    const current = useAppStore.getState().state.departments.find(r => r.department.id === recordId)?.months[month] ?? monthRecord;
+    const result = commitSwapEditor(current, calls, cells, kindOverrides.current, requiredOn);
+    if (!result) return;
     pushUndo();
-    sources.forEach((source, i) => {
-      const next = changed[i]!;
-      clearKinds(source!.date, source!.slotId, source!.doctorId, next.doctorId);
-      const team = requiredOn(source!.date, source!.slotId) > 1 || callsForSlotDate(monthRecord.draft, source!.date, source!.slotId).length > 1;
-      kindOverrides.current.set(team ? transitionKey({ ...source!, from: source!.doctorId, to: next.doctorId }) : `${source!.date}|${source!.slotId}`, 'swap');
-    });
-    persistMonth(m => withKinds({ ...m, draft: calls, pinned: [...m.pinned.filter(p => !sourceKeys.has(callKey(p))), ...changed] }));
+    kindOverrides.current = result.kinds;
+    persistMonth(() => withKinds(result.month));
   }
 
   function markCover(date: ISODate, slotId: string, from?: string, to?: string): void {
@@ -378,7 +346,7 @@ export function useRotaMonth(month: MonthKey): RotaMonthState {
     // too, so undo cannot restore what was discarded.
     undoStack.current = [];
     setUndoDepth(0);
-    persistMonth((m) => withKinds({ ...m, draft: [...latestCalls(m)], pinned: [] }));
+    persistMonth((m) => restoreEditorSnapshot(m, { draft: [...latestCalls(m)], pinned: [], kinds: new Map() }));
   }
 
   function undo(): void {
@@ -387,7 +355,7 @@ export function useRotaMonth(month: MonthKey): RotaMonthState {
     if (!snapshot) return;
     setUndoDepth(undoStack.current.length);
     kindOverrides.current = new Map(snapshot.kinds);
-    persistMonth((m) => withKinds({ ...m, draft: snapshot.draft, pinned: snapshot.pinned }));
+    persistMonth((m) => restoreEditorSnapshot(m, snapshot));
   }
 
   // Live validation runs on the Calls the editor shows: the Draft while
@@ -456,6 +424,7 @@ export function useRotaMonth(month: MonthKey): RotaMonthState {
     togglePin,
     recordCallBack,
     applyCalls,
+    removeSlotCalls,
     undo,
     canUndo: undoDepth > 0,
     makeChanges,
