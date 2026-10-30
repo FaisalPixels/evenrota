@@ -94,6 +94,31 @@ describe('OpeningBalanceStep', () => {
     expect((screen.getByRole('button', { name: 'Finish setup' }) as HTMLButtonElement).disabled).toBe(false);
   });
 
+  it('keeps invalid text-fallback months out of saved state and allows correction or clearing', () => {
+    renderSetup();
+    fireEvent.click(screen.getByRole('button', { name: 'Skip for now' }));
+    const input = screen.getByLabelText('First month to schedule') as HTMLInputElement;
+    const savedMonth = activeRecord().firstMonth;
+    // WebKit can render type="month" as a text field.
+    for (const value of ['2026-0', '2026-102026-11']) {
+      input.type = 'text';
+      fireEvent.change(input, { target: { value } });
+      expect(input.getAttribute('aria-invalid')).toBe('true');
+      expect(activeRecord().firstMonth).toBe(savedMonth);
+      expect((screen.getByRole('button', { name: 'Finish setup' }) as HTMLButtonElement).disabled).toBe(true);
+      expect(screen.getByText('Enter a valid month in YYYY-MM format.')).not.toBeNull();
+    }
+    fireEvent.change(input, { target: { value: '2026-11' } });
+    expect(activeRecord().firstMonth).toBe('2026-11');
+    expect(input.getAttribute('aria-invalid')).toBeNull();
+    expect((screen.getByRole('button', { name: 'Finish setup' }) as HTMLButtonElement).disabled).toBe(false);
+    fireEvent.change(input, { target: { value: 'bad' } });
+    fireEvent.change(input, { target: { value: '' } });
+    expect(activeRecord().firstMonth).toBeNull();
+    expect(input.value).toBe('');
+    expect(input.getAttribute('aria-invalid')).toBeNull();
+  });
+
   it('editing one doctor\'s total keeps another doctor\'s saved totals', () => {
     useAppStore.getState().updateRecord(useAppStore.getState().state.activeDepartmentId!, (r) => ({
       ...r,

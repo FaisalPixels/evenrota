@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router';
 import type { ISODate, MonthKey } from '@rota/engine';
 import { monthOf, weekdayOf, callsForSlotDate } from '@rota/engine';
@@ -14,6 +14,7 @@ import {
   completeSetup,
   ensureFirstMonth,
   setFirstMonth,
+  validFirstMonth,
   setHolidayWorked,
   setOpeningCell,
   openingCellView,
@@ -56,6 +57,8 @@ export function OpeningBalanceStep() {
   const navigate = useNavigate();
 
   const firstMonth = record?.firstMonth ?? null;
+  const [monthDraft, setMonthDraft] = useState<{ departmentId: string; value: string } | null>(null);
+  const invalidDraft = monthDraft?.departmentId === record?.department.id ? monthDraft : null;
 
   // Only a fresh record gets the default (plan 206y step 9): the effect does
   // not re-run on every record change, so clearing the field keeps it cleared
@@ -105,11 +108,22 @@ export function OpeningBalanceStep() {
         <h4 className="font-medium">{t('opening.firstMonth')}</h4>
         <input
           type="month"
-          value={firstMonth ?? ''}
+          value={invalidDraft?.value ?? firstMonth ?? ''}
           aria-label={t('opening.firstMonth')}
-          onChange={(e) => updateRecord((r) => setFirstMonth(r, { month: (e.target.value || null) as MonthKey | null }, webOpDeps))}
+          aria-invalid={invalidDraft ? true : undefined}
+          aria-describedby={invalidDraft ? 'opening-month-error' : undefined}
+          onChange={(e) => {
+            const value = e.target.value;
+            if (value !== '' && !validFirstMonth(value)) {
+              setMonthDraft({ departmentId: record.department.id, value });
+              return;
+            }
+            setMonthDraft(null);
+            updateRecord((r) => setFirstMonth(r, { month: (value || null) as MonthKey | null }, webOpDeps));
+          }}
           className="w-44 rounded-md border border-surface-2 bg-surface px-3 py-2 text-sm text-text"
         />
+        {invalidDraft && <p id="opening-month-error" className="text-xs text-hard">{t('opening.firstMonth.invalid')}</p>}
         <p className="text-xs text-muted">{t('opening.firstMonth.hint')}</p>
       </Card>
 
@@ -251,7 +265,7 @@ export function OpeningBalanceStep() {
           {t('opening.skip')}
         </Button>
         <Button
-          disabled={!resolved}
+          disabled={!resolved || !!invalidDraft}
           onClick={() => {
             updateRecord((r) => completeSetup(r, {}, webOpDeps));
             if (firstMonth) navigate(`/inputs/${firstMonth}`);

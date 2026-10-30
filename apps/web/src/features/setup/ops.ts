@@ -910,7 +910,16 @@ export function ensureFirstMonth(record: DepartmentRecord, _input: Record<string
   return { ...record, firstMonth: deps.today().slice(0, 7) as MonthKey };
 }
 
+export function validFirstMonth(month: string): month is MonthKey {
+  try {
+    return monthDates(month as MonthKey).length > 0;
+  } catch {
+    return false;
+  }
+}
+
 export function setFirstMonth(record: DepartmentRecord, input: { month: MonthKey | null }, _deps: OpDeps): DepartmentRecord {
+  if (input.month !== null && !validFirstMonth(input.month)) return record;
   return { ...record, firstMonth: input.month };
 }
 
