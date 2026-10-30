@@ -222,6 +222,36 @@ describe('SlotPanel', () => {
     expect(screen.queryByTestId('guard-rejected')).toBeNull();
   });
 
+  it('refuses What-would-it-take Apply when Pin metadata changes after the request', async () => {
+    const wwtCalls: Call[] = [
+      { date: '2026-04-01', slotId: 'jr', doctorId: 'dr-old' },
+      { date: '2026-04-10', slotId: 'jr', doctorId: 'dr-free' },
+    ];
+    const validate = vi.fn(async () => validation([]));
+    const engine = engineWith(
+      [],
+      validate,
+      { date: CELL.date, slotId: CELL.slotId, possible: true, message: 'Fill Junior Ward with Free Doctor.', addedBreaks: [], newlyEmpty: [], calls: wwtCalls },
+    );
+    setEngineForTests(engine);
+    const applyCalls = vi.fn();
+    const before = fakeRota({ applyCalls });
+    const dept = { ...newDepartmentRecord('D', 'saudi-scfhs'), department: department() } as DepartmentRecord;
+    const view = render(<SlotPanel record={dept} month={MONTH} rota={before} selected={CELL} onClose={vi.fn()} />);
+
+    fireEvent.click(await screen.findByRole('button', { name: 'What would it take?' }));
+    await screen.findByRole('button', { name: 'Apply this' });
+    const changedPinned = before.pinned.map((item) => ({ ...item, pinPayload: { revision: 2 } } as Call));
+    view.rerender(<SlotPanel record={dept} month={MONTH} rota={fakeRota({ applyCalls, calls: before.calls, pinned: changedPinned })} selected={CELL} onClose={vi.fn()} />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Apply this' }));
+    const aborted = await screen.findByTestId('guard-aborted');
+    expect(aborted.textContent).toContain('The Draft changed while this change was being checked');
+    expect(engine.whatWouldItTake).toHaveBeenCalledTimes(1);
+    expect(validate).not.toHaveBeenCalled();
+    expect(applyCalls).not.toHaveBeenCalled();
+  });
+
   it('shows the concerning breaks with their message and the why-not-others list', async () => {
     const concerning: RuleBreak = {
       ...strict('Holder Doctor has Calls on Thu 9 Apr and Fri 10 Apr, 1 day apart (minimum 3)'),
@@ -304,6 +334,33 @@ describe('SlotPanel', () => {
     await waitFor(() => expect(screen.queryByText('Checking the whole month…')).toBeNull());
 
     expect(assign).not.toHaveBeenCalled();
+    expect(screen.getByTestId('guard-aborted').textContent).toContain('The Draft changed while this change was being checked');
+  });
+
+  it('refuses delayed Find cover when only Call metadata changes during validation', async () => {
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    const validate = vi.fn(async () => {
+      await gate;
+      return validation([]);
+    });
+    setEngineForTests(engineWith([note('dr-free', 'free', [], 'Free Doctor')], validate));
+    const dept = { ...newDepartmentRecord('D', 'saudi-scfhs'), department: department() } as DepartmentRecord;
+    const assign = vi.fn();
+    const checkedCall = { ...fakeRota().calls[0]!, callBackHours: 2 } as Call;
+    const before = fakeRota({ published: true, editing: true, assign, calls: [checkedCall], pinned: [checkedCall] });
+    const view = render(<SlotPanel record={dept} month={MONTH} rota={before} selected={CELL} onClose={vi.fn()} />);
+
+    fireEvent.click(await screen.findByRole('button', { name: /^Free Doctor/ }));
+    await waitFor(() => expect(validate).toHaveBeenCalledTimes(2));
+
+    const changedCall = { ...checkedCall, callBackHours: 9 } as Call;
+    view.rerender(<SlotPanel record={dept} month={MONTH} rota={fakeRota({ published: true, editing: true, assign, calls: [changedCall], pinned: [checkedCall] })} selected={CELL} onClose={vi.fn()} />);
+    release();
+    await waitFor(() => expect(screen.queryByText('Checking the whole month…')).toBeNull());
+
+    expect(assign).not.toHaveBeenCalled();
+    expect([changedCall.date, changedCall.slotId, changedCall.doctorId]).toEqual([checkedCall.date, checkedCall.slotId, checkedCall.doctorId]);
     expect(screen.getByTestId('guard-aborted').textContent).toContain('The Draft changed while this change was being checked');
   });
 

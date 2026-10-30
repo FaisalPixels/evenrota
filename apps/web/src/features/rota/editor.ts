@@ -5,6 +5,34 @@ import { callKey, sourceCall, transitionKey } from './ops';
 import { sameCells, type ChangeKind } from '../publish/revisions';
 import type { MonthRecord } from '../../state/types';
 
+export function canonicalJson(value: unknown): string {
+  if (value === null) return 'null';
+  if (typeof value !== 'object') return JSON.stringify(value) ?? 'null';
+  if (Array.isArray(value)) return `[${value.map(canonicalJson).join(',')}]`;
+  const entries = Object.entries(value as Record<string, unknown>).filter(([, item]) => item !== undefined);
+  entries.sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0);
+  return `{${entries.map(([key, item]) => `${JSON.stringify(key)}:${canonicalJson(item)}`).join(',')}}`;
+}
+
+/** Order-independent like cell identity, but retains every stored Call field. */
+export function callContentFingerprint(calls: readonly Call[]): string {
+  return canonicalJson(calls.map(canonicalJson).sort());
+}
+
+export interface ProposalState {
+  input: string;
+  calls: string;
+  pinned: string;
+}
+
+export function captureProposalState(input: unknown, calls: readonly Call[], pinned: readonly Call[]): ProposalState {
+  return { input: canonicalJson(input), calls: callContentFingerprint(calls), pinned: callContentFingerprint(pinned) };
+}
+
+export function sameProposalState(checked: ProposalState, current: ProposalState): boolean {
+  return checked.input === current.input && checked.calls === current.calls && checked.pinned === current.pinned;
+}
+
 export interface EditorSnapshot {
   draft: Call[];
   pinned: Call[];
@@ -60,15 +88,6 @@ export function clearGeneratedKinds(kinds: ReadonlyMap<string, ChangeKind>, from
 
 export function sameEditorCells(a: Call[], b: Call[]): boolean {
   return sameCells(a, b);
-}
-
-export function proposalIsCurrent(args: {
-  checked: Call[];
-  current: Call[];
-  checkedInput?: string;
-  currentInput?: string;
-}): boolean {
-  return sameEditorCells(args.checked, args.current) && (args.checkedInput === undefined || args.checkedInput === args.currentInput);
 }
 
 function ordinaryBreakKey(breakItem: RuleBreak): string {

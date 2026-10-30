@@ -221,4 +221,25 @@ describe('SwapDialog', () => {
     await waitFor(() => expect(screen.getByTestId('swap-error').textContent).toContain('The Draft changed while this swap was being checked'));
     expect(onClose).not.toHaveBeenCalled();
   });
+
+  it('refuses a swap preview when only Call metadata changes before Confirm', async () => {
+    setEngineForTests(engine(validateSides([], [])));
+    const commitSwap = vi.fn();
+    const onClose = vi.fn();
+    const dept = department();
+    const checkedCalls = calls().map((item) => item.date === SECOND.date ? { ...item, callBackHours: 2 } as Call : item);
+    const view = render(<SwapDialog record={dept} month={MONTH} rota={rotaWith(checkedCalls, { commitSwap })} first={FIRST} onClose={onClose} />);
+
+    fireEvent.click(screen.getByTestId(`swap-option-${SECOND.date}-jr`));
+    await waitFor(() => expect(screen.getByTestId('swap-preview')).toBeTruthy());
+
+    const changedCalls = checkedCalls.map((item) => item.date === SECOND.date ? { ...item, callBackHours: 9 } as Call : item);
+    view.rerender(<SwapDialog record={dept} month={MONTH} rota={rotaWith(changedCalls, { commitSwap })} first={FIRST} onClose={onClose} />);
+    fireEvent.click(screen.getByTestId('swap-confirm'));
+
+    await waitFor(() => expect(screen.getByTestId('swap-error').textContent).toContain('The Draft changed while this swap was being checked'));
+    expect(commitSwap).not.toHaveBeenCalled();
+    expect(onClose).not.toHaveBeenCalled();
+    expect(changedCalls.map((item) => [item.date, item.slotId, item.doctorId])).toEqual(checkedCalls.map((item) => [item.date, item.slotId, item.doctorId]));
+  });
 });

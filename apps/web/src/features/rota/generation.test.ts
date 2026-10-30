@@ -46,12 +46,32 @@ describe('generation policy', () => {
     expect(current.months['2026-04']!.pendingKinds).toEqual(pendingKinds);
   });
 
-  it('characterizes metadata-blind freshness: unchanged triples permit a changed Call payload', () => {
-    const original = call('old');
-    const plan = prepareGeneration({ input, draft: [original], pinned: [], revisions: 0, seed: 7 });
-    const current = record([{ ...original, callBackHours: 9 } as Call]);
+  it('refuses a result when the same referenced Draft Call changes callback metadata after preparation', () => {
+    const original = { ...call('old'), callBackHours: 2 } as Call;
+    const draft = [original];
+    const pinned = [call('pin')];
+    const current = record(draft, pinned);
+    const plan = prepareGeneration({ input, draft, pinned, revisions: 0, seed: 7 });
+    Object.assign(original, { callBackHours: 9 });
     const decision = commitGeneration({ record: current, month: '2026-04', plan, result, now: 'now', currentInputFingerprint: plan.base.inputFingerprint });
-    expect(decision.outcome).toBe('applied');
+    expect(decision.outcome).toBe('draft-changed');
+    expect([original.date, original.slotId, original.doctorId]).toEqual(['2026-04-01', 'jr', 'old']);
+    expect(current.months['2026-04']!.draft).toBe(draft);
+    expect(current.months['2026-04']!.lastGeneration).toBeUndefined();
+  });
+
+  it('refuses a result when the same referenced Pin changes metadata after preparation', () => {
+    const draft = [call('old')];
+    const pinnedCall = { ...call('pin'), pinPayload: { revision: 1 } } as Call;
+    const pinned = [pinnedCall];
+    const current = record(draft, pinned);
+    const plan = prepareGeneration({ input, draft, pinned, revisions: 0, seed: 7 });
+    Object.assign(pinnedCall, { pinPayload: { revision: 2 } });
+    const decision = commitGeneration({ record: current, month: '2026-04', plan, result, now: 'now', currentInputFingerprint: plan.base.inputFingerprint });
+    expect(decision.outcome).toBe('draft-changed');
+    expect([pinnedCall.date, pinnedCall.slotId, pinnedCall.doctorId]).toEqual(['2026-04-01', 'jr', 'pin']);
+    expect(current.months['2026-04']!.pinned).toBe(pinned);
+    expect(current.months['2026-04']!.lastGeneration).toBeUndefined();
   });
 
   it.each([

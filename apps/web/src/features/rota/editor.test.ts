@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Call, RuleBreak } from '@rota/engine';
 import type { MonthRecord } from '../../state/types';
 import { editCall, removeSlotCalls, swapIndividualCalls } from './ops';
-import { ordinaryNewBreaks, sortForCover, swapNewBreaks, clearEditorKinds, clearGeneratedKinds, snapshotEditorState, restoreEditorSnapshot, commitSwapEditor } from './editor';
+import { ordinaryNewBreaks, sortForCover, swapNewBreaks, clearEditorKinds, clearGeneratedKinds, snapshotEditorState, restoreEditorSnapshot, commitSwapEditor, captureProposalState, sameProposalState } from './editor';
 import { runEditorParityScenarios } from './editor-parity.shared';
 
 const month = (draft: Call[], pinned: Call[] = draft) => ({ month: '2026-04', draft, pinned, revisions: [], unknown: { keep: true } } as MonthRecord & { unknown: { keep: boolean } });
@@ -91,6 +91,31 @@ describe('shared editor operations', () => {
       [JSON.stringify(['2026-04-02', 'jr', 'peer-source', 'peer-target'])]: 'cover',
     });
     expect(result.states[2]!.extra).toEqual(result.initial.extra);
+  });
+
+  it('compares canonical unordered proposal content and detects metadata edits', () => {
+    const first = { ...call('first'), metadata: { z: 2, a: 1 } } as Call;
+    const second = { ...call('second'), metadata: { label: 'second' } } as Call;
+    const checked = captureProposalState({ month: '2026-04', options: { z: 2, a: 1 } }, [first, second], [first]);
+    const equivalent = captureProposalState(
+      { options: { a: 1, z: 2 }, month: '2026-04' },
+      [{ ...second, metadata: { label: 'second' } } as Call, { ...first, metadata: { a: 1, z: 2 } } as Call],
+      [{ ...first, metadata: { z: 2, a: 1 } } as Call],
+    );
+    expect(sameProposalState(checked, equivalent)).toBe(true);
+
+    const changedCall = captureProposalState(
+      { month: '2026-04', options: { z: 2, a: 1 } },
+      [{ ...first, metadata: { z: 9, a: 1 } } as Call, second],
+      [first],
+    );
+    const changedPin = captureProposalState(
+      { month: '2026-04', options: { z: 2, a: 1 } },
+      [first, second],
+      [{ ...first, metadata: { z: 2, a: 9 } } as Call],
+    );
+    expect(sameProposalState(checked, changedCall)).toBe(false);
+    expect(sameProposalState(checked, changedPin)).toBe(false);
   });
 
   it('pins both resulting team Swap Calls while retaining an unpinned peer and call order', () => {

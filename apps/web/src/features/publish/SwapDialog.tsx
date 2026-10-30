@@ -8,8 +8,9 @@ import { monthInput } from '../../state/selectors';
 import type { DepartmentRecord } from '../../state/types';
 import type { RotaMonthState } from '../rota/useRotaMonth';
 import type { CellIdentity } from '../rota/ops';
-import { swapNewBreaks } from '../rota/editor';
-import { sameCells, swapCalls } from './revisions';
+import { captureProposalState, sameProposalState, swapNewBreaks } from '../rota/editor';
+import type { ProposalState } from '../rota/editor';
+import { swapCalls } from './revisions';
 
 interface SwapDialogProps {
   record: DepartmentRecord;
@@ -25,13 +26,12 @@ interface SwapPreview {
   removedBreaks: RuleBreak[];
   /** The Calls the swap produces, kept for the confirmed commit. */
   swapped: Call[];
-  /** The Draft the preview checked; Confirm commits only while it is still the current Draft. */
-  checked: Call[];
-  input: string;
+  /** The exact proposal state the preview checked. */
+  checked: ProposalState;
 }
 
 /** Multiset difference between two validations, both directions: what the swap adds and what it removes. */
-function previewDiff(before: RuleBreak[], after: RuleBreak[]): Omit<SwapPreview, 'swapped' | 'checked' | 'input'> {
+function previewDiff(before: RuleBreak[], after: RuleBreak[]): Omit<SwapPreview, 'swapped' | 'checked'> {
   const newBreaks = swapNewBreaks(before, after);
   const removedBreaks = swapNewBreaks(after, before);
   return { newBreaks, removedBreaks };
@@ -74,9 +74,11 @@ export function SwapDialog({ record, month, rota, first, onClose }: SwapDialogPr
     if (cell.date === first.date && cell.slotId === first.slotId) return; // a same-cell swap is a no-op
     const run = ++epoch.current;
     let swapped: Call[];
-    const checked = rota.calls;
+    const input = monthInput(record, month);
+    const checkedCalls = rota.calls;
+    const checked = captureProposalState(input, checkedCalls, rota.pinned);
     try {
-      swapped = swapCalls(checked, first, cell);
+      swapped = swapCalls(checkedCalls, first, cell);
     } catch {
       // The listed cell holds no Call: nothing to exchange.
       setError(t('publish.swap.emptyCell'));
@@ -85,11 +87,11 @@ export function SwapDialog({ record, month, rota, first, onClose }: SwapDialogPr
     setChecking(true);
     try {
       const [before, after] = await Promise.all([
-        getEngine().validate({ ...monthInput(record, month), calls: checked }),
-        getEngine().validate({ ...monthInput(record, month), calls: swapped }),
+        getEngine().validate({ ...input, calls: checkedCalls }),
+        getEngine().validate({ ...input, calls: swapped }),
       ]);
       if (epoch.current !== run) return; // a newer selection superseded this preview
-      setPreview({ ...previewDiff(before.breaks, after.breaks), swapped, checked, input: JSON.stringify(monthInput(record, month)) });
+      setPreview({ ...previewDiff(before.breaks, after.breaks), swapped, checked });
     } catch {
       // A cancelled generate also rejects these requests; the preview can be asked again.
     } finally {
@@ -105,6 +107,7 @@ export function SwapDialog({ record, month, rota, first, onClose }: SwapDialogPr
    */
   function confirm(): void {
     if (!second || !preview) return;
+    const current = captureProposalState(monthInput(record, month), rota.calls, rota.pinned);
     let swapped: Call[];
     try {
       swapped = swapCalls(rota.calls, first, second);
@@ -114,7 +117,7 @@ export function SwapDialog({ record, month, rota, first, onClose }: SwapDialogPr
       setSecond(null);
       return;
     }
-    if (!sameCells(preview.checked, rota.calls) || preview.input !== JSON.stringify(monthInput(record, month))) {
+    if (!sameProposalState(preview.checked, current)) {
       setError(t('publish.swap.staleDraft'));
       setPreview(null);
       setSecond(null);

@@ -9,7 +9,8 @@ import { slotIdentityParts } from '../../state/selectors';
 import type { DepartmentRecord } from '../../state/types';
 import { SwapDialog } from '../publish/SwapDialog';
 import type { RotaMonthState } from './useRotaMonth';
-import { ordinaryNewBreaks, proposalIsCurrent, sortForCover } from './editor';
+import { captureProposalState, callContentFingerprint, ordinaryNewBreaks, sameProposalState, sortForCover } from './editor';
+import type { ProposalState } from './editor';
 import { editCall, CallEditError } from './ops';
 import type { SelectedCell } from './RotaGrid';
 
@@ -28,8 +29,8 @@ interface GuardOutcome {
   /** 'aborted': the edit was not committed for a reason other than a new Hard break (e.g. a generate started meanwhile). */
   kind: 'rejected' | 'trades' | 'aborted';
   messages: string[];
-  /** The Draft this outcome belongs to; an outcome survives only while that Draft is current. */
-  draft: Call[];
+  /** The Calls this outcome belongs to; Pins do not hide a Strict explanation after auto-pinning. */
+  callsFingerprint: string;
 }
 
 interface SlotPanelProps {
@@ -94,7 +95,7 @@ export function SlotPanel({ record, month, rota, selected, onClose }: SlotPanelP
   // functions, never through the click-time closure (review finding 11).
   const latest = useRef(rota);
   const latestRecord = useRef(record);
-  const whatChecked = useRef<{ calls: Call[]; input: string } | null>(null);
+  const whatChecked = useRef<ProposalState | null>(null);
   useLayoutEffect(() => {
     latest.current = rota;
     latestRecord.current = record;
@@ -137,17 +138,15 @@ export function SlotPanel({ record, month, rota, selected, onClose }: SlotPanelP
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [record, month, rota.calls, date, selected.slotId, candidatesAttempt]);
 
-  /** A guard outcome survives only while the Draft it judged (or produced) is still current. */
-  const activeGuard = guard && proposalIsCurrent({ checked: guard.draft, current: rota.calls }) ? guard : null;
+  /** A guard outcome survives only while the Calls it judged (or produced) are still current. */
+  const activeGuard = guard && guard.callsFingerprint === callContentFingerprint(rota.calls) ? guard : null;
 
-  // The "before" half of the guard is the full validation of the current Draft,
-  // cached against exactly this Draft and discarded when it changes.
-  const beforeCache = useRef<{ input: string; draft: Call[]; result: ValidationResult } | null>(null);
-  async function beforeValidation(): Promise<ValidationResult> {
-    const input = JSON.stringify(monthInput(record, month));
-    if (beforeCache.current?.draft === rota.calls && beforeCache.current.input === input) return beforeCache.current.result;
-    const result = await getEngine().validate({ ...monthInput(record, month), calls: rota.calls });
-    beforeCache.current = { draft: rota.calls, input, result };
+  // The "before" half of the guard is cached and reused only for the exact proposal state.
+  const beforeCache = useRef<{ state: ProposalState; result: ValidationResult } | null>(null);
+  async function beforeValidation(state: ProposalState, input: ReturnType<typeof monthInput>, calls: Call[]): Promise<ValidationResult> {
+    if (beforeCache.current && sameProposalState(beforeCache.current.state, state)) return beforeCache.current.result;
+    const result = await getEngine().validate({ ...input, calls });
+    beforeCache.current = { state, result };
     return result;
   }
 
@@ -162,25 +161,27 @@ export function SlotPanel({ record, month, rota, selected, onClose }: SlotPanelP
    * change is never committed.
    */
   async function guardedApply(proposed: Call[], commit: (current: RotaMonthState) => void): Promise<boolean> {
-    const checked = rota.calls;
-    const checkedInput = JSON.stringify(monthInput(record, month));
+    const input = monthInput(record, month);
+    const checkedCalls = rota.calls;
+    const checked = captureProposalState(input, checkedCalls, rota.pinned);
+    const proposedFingerprint = callContentFingerprint(proposed);
     setBusy(true);
     try {
       const [before, after] = await Promise.all([
-        beforeValidation(),
-        getEngine().validate({ ...monthInput(record, month), calls: proposed }),
+        beforeValidation(checked, input, checkedCalls),
+        getEngine().validate({ ...input, calls: proposed }),
       ]);
       const added = ordinaryNewBreaks(before.breaks, after.breaks);
       const newHard = added.filter((b) => b.strength === 'hard');
       const newStrict = added.filter((b) => b.strength === 'strict');
       if (newHard.length > 0) {
         // Not applied: the note stays while the current Draft is still the one that was judged.
-        setGuard({ kind: 'rejected', messages: newHard.map((b) => b.message), draft: rota.calls });
+        setGuard({ kind: 'rejected', messages: newHard.map((b) => b.message), callsFingerprint: checked.calls });
         return false;
       }
       const current = latest.current;
-      if (!proposalIsCurrent({ checked, current: current.calls, checkedInput, currentInput: JSON.stringify(monthInput(latestRecord.current, month)) })) {
-        setGuard({ kind: 'aborted', messages: [t('rota.panel.staleDraft')], draft: current.calls });
+      if (!sameProposalState(checked, captureProposalState(monthInput(latestRecord.current, month), current.calls, current.pinned))) {
+        setGuard({ kind: 'aborted', messages: [t('rota.panel.staleDraft')], callsFingerprint: callContentFingerprint(current.calls) });
         return false;
       }
       try {
@@ -188,10 +189,10 @@ export function SlotPanel({ record, month, rota, selected, onClose }: SlotPanelP
       } catch (err) {
         // The hook refused the edit (e.g. a generate started while the check
         // ran): nothing changed, and the Scheduler is told why.
-        setGuard({ kind: 'aborted', messages: [err instanceof Error ? err.message : String(err)], draft: current.calls });
+        setGuard({ kind: 'aborted', messages: [err instanceof Error ? err.message : String(err)], callsFingerprint: callContentFingerprint(current.calls) });
         return false;
       }
-      setGuard(newStrict.length > 0 ? { kind: 'trades', messages: newStrict.map((b) => b.message), draft: proposed } : null);
+      setGuard(newStrict.length > 0 ? { kind: 'trades', messages: newStrict.map((b) => b.message), callsFingerprint: proposedFingerprint } : null);
       return true;
     } finally {
       setBusy(false);
@@ -206,7 +207,7 @@ export function SlotPanel({ record, month, rota, selected, onClose }: SlotPanelP
       proposed = editCall({ ...rota.monthRecord, draft: rota.calls }, { date, slotId: selected.slotId, doctorId: holder?.doctorId }, note.doctorId, required, mode).draft;
     } catch (error) {
       const code = error instanceof CallEditError ? error.code : 'missing';
-      setGuard({ kind: 'aborted', messages: [t(code === 'capacity' ? 'staffing.capacity' : code === 'duplicate' ? 'staffing.duplicate' : code === 'ambiguous' ? 'staffing.ambiguous' : 'staffing.missingSource')], draft: rota.calls });
+      setGuard({ kind: 'aborted', messages: [t(code === 'capacity' ? 'staffing.capacity' : code === 'duplicate' ? 'staffing.duplicate' : code === 'ambiguous' ? 'staffing.ambiguous' : 'staffing.missingSource')], callsFingerprint: callContentFingerprint(rota.calls) });
       return;
     }
     await guardedApply(proposed, current => {
@@ -221,8 +222,9 @@ export function SlotPanel({ record, month, rota, selected, onClose }: SlotPanelP
 
   async function applyWhatItTakes(): Promise<void> {
     if (!whatItTakes?.calls) return;
-    if (!whatChecked.current || !proposalIsCurrent({ checked: whatChecked.current.calls, current: rota.calls, checkedInput: whatChecked.current.input, currentInput: JSON.stringify(monthInput(record, month)) })) {
-      setGuard({ kind: 'aborted', messages: [t('rota.panel.staleDraft')], draft: rota.calls });
+    const current = captureProposalState(monthInput(record, month), rota.calls, rota.pinned);
+    if (!whatChecked.current || !sameProposalState(whatChecked.current, current)) {
+      setGuard({ kind: 'aborted', messages: [t('rota.panel.staleDraft')], callsFingerprint: current.calls });
       return;
     }
     const calls = whatItTakes.calls;
@@ -231,12 +233,15 @@ export function SlotPanel({ record, month, rota, selected, onClose }: SlotPanelP
 
   async function askWhatItTakes(): Promise<void> {
     const epoch = ++requestEpoch.current;
-    whatChecked.current = { calls: rota.calls, input: JSON.stringify(monthInput(record, month)) };
+    const input = monthInput(record, month);
+    const checkedCalls = rota.calls;
+    const checkedPins = rota.pinned;
+    whatChecked.current = captureProposalState(input, checkedCalls, checkedPins);
     setWhatItTakes(null);
     setWhatItTakesError(false);
     setGuard(null);
     try {
-      const result = await getEngine().whatWouldItTake({ ...monthInput(record, month), pinned: rota.pinned }, rota.calls, date, selected.slotId);
+      const result = await getEngine().whatWouldItTake({ ...input, pinned: checkedPins }, checkedCalls, date, selected.slotId);
       if (requestEpoch.current === epoch) setWhatItTakes(result);
     } catch (err) {
       // Cancellation is not an error; anything else must be retryable, not silent.
