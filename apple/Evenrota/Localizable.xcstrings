@@ -8614,14 +8614,14 @@
       "comment": "Home's main heading, not a status or readiness claim.",
       "extractionState": "manual",
       "localizations": {
-        "en": { "stringUnit": { "state": "translated", "value": "Plan your next rota" } }
+        "en": { "stringUnit": { "state": "translated", "value": "Plan your next Rota" } }
       }
     },
     "homeYourDepartment": {
       "comment": "Home: label above the active department name.",
       "extractionState": "manual",
       "localizations": {
-        "en": { "stringUnit": { "state": "translated", "value": "Your department" } }
+        "en": { "stringUnit": { "state": "translated", "value": "Your Department" } }
       }
     },
     "homeDoctors": {
@@ -8649,7 +8649,7 @@
       "comment": "Home: human review is required before operational use.",
       "extractionState": "manual",
       "localizations": {
-        "en": { "stringUnit": { "state": "translated", "value": "Review every rota before publishing or using it. Evenrota is a planning aid, not a compliance certificate." } }
+        "en": { "stringUnit": { "state": "translated", "value": "Review every Rota before publishing or using it. Evenrota is a planning aid, not a compliance certificate." } }
       }
     },
     "homeGetStartedTitle": {
