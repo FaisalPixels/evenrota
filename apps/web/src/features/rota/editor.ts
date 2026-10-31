@@ -168,7 +168,11 @@ export function commitSwapEditor(
 
   const sources = cells.map((cell) => sourceCall(m.draft, cell)).filter((call): call is Call => !!call);
   if (sources.length !== cells.length) return null;
-  const changed = sources.map((source, index) => ({ ...source, doctorId: sources[1 - index]!.doctorId }));
+  const changed = sources.map((source, index) => {
+    const next = { ...source, doctorId: sources[1 - index]!.doctorId };
+    if (next.doctorId !== source.doctorId) delete next.callBackHours;
+    return next;
+  });
   const sourceKeys = new Set(sources.map(callKey));
   const pinnedPeers = m.pinned.filter((pin) => !sourceKeys.has(callKey(pin)));
   const nextKinds = new Map(kinds);
