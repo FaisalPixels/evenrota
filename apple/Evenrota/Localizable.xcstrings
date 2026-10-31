@@ -27,13 +27,25 @@
       }
     },
     "backupExportFailed": {
-      "comment": "Settings: the backup was refused or could not be written (the web's settings.download.failed).",
+      "comment": "Settings: the backup could not be created or prepared for export.",
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "No backup file was created. If your data is still loading, wait a moment and try again."
+          }
+        }
+      }
+    },
+    "backupDeliveryFailed": {
+      "comment": "Settings and conflict view: the system could not save the prepared backup to its selected destination.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The backup could not be saved to the selected location. Try again or choose another location."
           }
         }
       }

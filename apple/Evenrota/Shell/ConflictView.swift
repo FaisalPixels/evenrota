@@ -7,7 +7,7 @@ import SwiftUI
 struct ConflictView: View {
     @Environment(DocumentSession.self) private var session
     @State private var exporting: BackupDocument?
-    @State private var exportFailed = false
+    @State private var exportError: LocalizedStringResource?
 
     var body: some View {
         ScrollView {
@@ -32,8 +32,8 @@ struct ConflictView: View {
                 }
                 .buttonStyle(TokenButtonStyle())
                 .accessibilityIdentifier("conflict.saveCopy")
-                if exportFailed {
-                    Text(.backupExportFailed)
+                if let exportError {
+                    Text(exportError)
                         .font(.system(Tokens.TextStyle.sm))
                         .foregroundStyle(Color("Hard"))
                 }
@@ -48,15 +48,17 @@ struct ConflictView: View {
         .background(Color("Canvas"))
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("conflict.view")
-        .backupExporter(item: $exporting) { _ in }
+        .backupExporter(item: $exporting) { outcome in
+            exportError = outcome.deliveryError
+        }
     }
 
     private func exportCopy() {
+        exportError = nil
         do {
             exporting = BackupDocument(try session.makeBackup())
-            exportFailed = false
         } catch {
-            exportFailed = true
+            exportError = .backupExportFailed
         }
     }
 }
