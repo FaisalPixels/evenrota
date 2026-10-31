@@ -14,7 +14,7 @@ import UniformTypeIdentifiers
 struct BackupSettings: View {
     @Environment(DocumentSession.self) private var session
     @State private var exporting: BackupDocument?
-    @State private var exportFailed = false
+    @State private var exportError: LocalizedStringResource?
     @State private var importing = false
     @State private var pending: BackupFile.Pending?
     @State private var restoreError: String?
@@ -34,8 +34,8 @@ struct BackupSettings: View {
             }
             .buttonStyle(TokenButtonStyle(prominent: true))
             .accessibilityIdentifier("backup.export")
-            if exportFailed {
-                Text(.backupExportFailed)
+            if let exportError {
+                Text(exportError)
                     .font(.system(Tokens.TextStyle.sm))
                     .foregroundStyle(Color("Hard"))
                     .accessibilityIdentifier("backup.exportFailed")
@@ -61,7 +61,7 @@ struct BackupSettings: View {
                 .fixedSize(horizontal: false, vertical: true)
         }
         .backupExporter(item: $exporting) { outcome in
-            exportFailed = outcome == .failed
+            exportError = outcome.deliveryError
             if case .saved(let exportedAt) = outcome {
                 session.markBackup(at: exportedAt)
             }
@@ -91,11 +91,11 @@ struct BackupSettings: View {
     }
 
     private func exportNow() {
+        exportError = nil
         do {
             exporting = BackupDocument(try session.makeBackup())
-            exportFailed = false
         } catch {
-            exportFailed = true
+            exportError = .backupExportFailed
         }
     }
 
@@ -162,6 +162,14 @@ nonisolated enum BackupExportOutcome: Equatable {
     case saved(String)
     case failed
     case cancelled
+
+    @MainActor
+    var deliveryError: LocalizedStringResource? {
+        switch self {
+        case .failed: .backupDeliveryFailed
+        case .saved, .cancelled: nil
+        }
+    }
 
     init(result: Result<URL, Error>, exportedAt: String?) {
         switch result {
