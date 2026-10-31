@@ -6,6 +6,7 @@ from pathlib import Path
 import unittest
 import json
 import plistlib
+import shlex
 import tempfile
 from unittest.mock import patch
 
@@ -30,6 +31,17 @@ def passing():
 
 
 class RealIphoneHostTests(unittest.TestCase):
+    def test_device_command_runs_once_without_repetition_options(self):
+        script = Path(__file__).with_name("real-iphone.sh").read_text().replace("\\\n", " ")
+        commands = [shlex.split(line) for line in script.splitlines()
+                    if line.startswith("xcodebuild test-without-building ")]
+        self.assertEqual(len(commands), 1)
+        command = commands[0]
+        for option in ("-test-iterations", "-retry-tests-on-failure", "-run-tests-until-failure"):
+            self.assertNotIn(option, command)
+        self.assertIn("-only-testing:$measurement", command)
+        self.assertEqual(command[command.index("-parallel-testing-enabled") + 1], "NO")
+
     def test_connected_simulator_cannot_satisfy_owner_gate(self):
         doc = {"result": {"devices": [device(reality="simulated")]}}
         for requested in (None, "phone", "core-phone"):
