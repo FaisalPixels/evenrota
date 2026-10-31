@@ -67,7 +67,7 @@ xctestrun=$(python3 "$here/real-iphone.py" configure-xctestrun "$dd/Build/Produc
 status=0
 xcodebuild test-without-building -xctestrun "$xctestrun" \
   -destination "platform=iOS,id=$udid" -destination-timeout 60 \
-  -only-testing:"$measurement" -parallel-testing-enabled NO -test-iterations 1 \
+  -only-testing:"$measurement" -parallel-testing-enabled NO \
   -collect-test-diagnostics never -resultBundlePath "$run/measurement.xcresult" \
   -test-timeouts-enabled YES -maximum-test-execution-time-allowance 1800 \
   > "$run/measurement.log" 2>&1 || status=$?
