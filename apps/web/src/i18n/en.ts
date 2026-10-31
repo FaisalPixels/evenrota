@@ -167,6 +167,7 @@ export const en = {
 
   'opening.firstMonth': 'First month to schedule',
   'opening.firstMonth.hint': 'Months before this come from here or from an imported rota.',
+  'opening.firstMonth.invalid': 'Enter a valid month in YYYY-MM format.',
   'opening.previousMonth': 'End of the previous month (required)',
   'opening.previousMonth.why': 'The first days of the new month are checked against these Calls (Call Gap, Post-call, rest).',
   'opening.fromRota': 'From the {month} rota',

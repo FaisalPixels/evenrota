@@ -887,6 +887,11 @@ describe('Opening Balance operations', () => {
     expect(setFirstMonth(set, { month: null }, deps).firstMonth).toBeNull();
   });
 
+  it.each(['2026-102026-11', '2026-0', '2026-00', '2026-13', ''])('rejects invalid first month %s without changing the record', (month) => {
+    const record = withWindow();
+    expect(setFirstMonth(record, { month }, fakeDeps())).toBe(record);
+  });
+
   it('gate a: setOpeningCell sets, replaces and clears a cell; filling un-skips; history outside the window stays', () => {
     const deps = fakeDeps();
     const outside = { date: '2026-01-10', slotId: 'att', doctorId: 'dr-9' };
