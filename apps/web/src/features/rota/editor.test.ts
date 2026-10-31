@@ -133,4 +133,27 @@ describe('shared editor operations', () => {
     expect(result.month.draft.map((item) => item.doctorId)).toEqual(['b', 'a-peer', 'a']);
     expect(result.month.pinned.map((item) => item.doctorId)).toEqual(['b', 'a']);
   });
+  it.each([1, 2])('clears Swap hours in Calls and Pins and restores them exactly on Undo (count %i)', (count) => {
+    const first = call('a');
+    const second = { ...call('b', '2026-04-02'), callBackHours: 0 };
+    const peer = call('peer', '2026-04-03');
+    const original = month([first, second, peer]);
+    const before = structuredClone(original);
+    const kinds = new Map([['2026-04-03|jr', 'cover']] as const);
+    const snapshot = snapshotEditorState(original, kinds);
+    const cells = [first, second].map(({ date, slotId, doctorId }) => ({
+      date, slotId, ...(count > 1 ? { doctorId } : {}),
+    }));
+    const swapped = swapIndividualCalls(original.draft, cells[0]!, cells[1]!);
+    const result = commitSwapEditor(original, swapped, cells, kinds, () => count)!;
+    for (const records of [result.month.draft, result.month.pinned]) {
+      for (const record of records.filter(item => item.date !== peer.date)) {
+        expect(record).not.toHaveProperty('callBackHours');
+        expect(record).toHaveProperty('metadata', { invented: true });
+      }
+      expect(records.find(item => item.doctorId === 'peer')).toEqual(peer);
+    }
+    expect(restoreEditorSnapshot(result.month, snapshot)).toEqual({ ...before, pendingKinds: Object.fromEntries(kinds) });
+    expect(original).toEqual(before);
+  });
 });

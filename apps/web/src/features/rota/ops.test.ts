@@ -29,6 +29,23 @@ describe('individual Call operations', () => {
     expect(swapIndividualCalls(m.draft, a, c)).toEqual([{ ...a, doctorId: 'c' }, b, { ...c, doctorId: 'a' }]);
     expect(swapIndividualCalls(m.draft, a, b)).toEqual(m.draft);
   });
+  it('clears recorded hours only when Swap changes the Doctor', () => {
+    const first = { ...a, callBackHours: 3, metadata: { source: 'invented-a' } };
+    const second = { ...c, callBackHours: 0, metadata: { source: 'invented-c' } };
+    const calls = [first, b, second];
+    const before = structuredClone(calls);
+    const swapped = swapIndividualCalls(calls, first, second);
+    expect(swapped).toEqual([
+      { ...a, doctorId: c.doctorId, metadata: first.metadata },
+      b,
+      { ...c, doctorId: a.doctorId, metadata: second.metadata },
+    ]);
+    expect(swapped[1]).toBe(b);
+    expect(swapIndividualCalls(calls, first, b)).toEqual(before);
+    const sameDoctor = { ...second, doctorId: first.doctorId };
+    expect(swapIndividualCalls([first, sameDoctor], first, sameDoctor)).toEqual([first, sameDoctor]);
+    expect(calls).toEqual(before);
+  });
   it('encodes transition identity without delimiter collisions', () => {
     expect(transitionKey({ ...a, from: 'a|b', to: 'c' })).not.toBe(transitionKey({ ...a, from: 'a', to: 'b|c' }));
   });

@@ -91,5 +91,11 @@ export function swapIndividualCalls(calls: Call[], a: CellIdentity, b: CellIdent
   if (!first || !second) throw new Error(`Cannot swap an empty cell: ${!first ? `${a.date}|${a.slotId}` : `${b.date}|${b.slotId}`} holds no Call.`);
   if (callsForSlotDate(calls, a.date, a.slotId).some(c => c !== first && c.doctorId === second.doctorId)
     || callsForSlotDate(calls, b.date, b.slotId).some(c => c !== second && c.doctorId === first.doctorId)) throw new CallEditError('duplicate');
-  return calls.map(c => c === first ? { ...c, doctorId: second.doctorId } : c === second ? { ...c, doctorId: first.doctorId } : c);
+  return calls.map(c => {
+    const doctorId = c === first ? second.doctorId : c === second ? first.doctorId : c.doctorId;
+    if (doctorId === c.doctorId) return c;
+    const next = { ...c, doctorId };
+    delete next.callBackHours;
+    return next;
+  });
 }
