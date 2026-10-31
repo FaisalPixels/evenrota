@@ -1,6 +1,8 @@
-# Evenrota for iPhone, iPad and Mac
+# Evenrota for iPhone
 
-The Apple app: native SwiftUI screens around the unchanged TypeScript engine, which runs in a Web Worker inside a hidden `WKWebView` ([ADR 0002](../docs/adr/0002-apple-app-architecture.md), option A). The Mac runs the iPad app ("Designed for iPad", Apple silicon).
+The iPhone app: native SwiftUI screens around the unchanged TypeScript engine, which runs in a Web Worker inside a hidden `WKWebView` ([ADR 0002](../docs/adr/0002-apple-app-architecture.md), option A). macOS is a build/test host, not a supported product platform. iPad and Mac product work is frozen.
+
+Debug and Release target iPhone only and disable Mac Catalyst, Designed for iPhone/iPad on Mac, and Apple Vision compatibility. `check-iphone-targets.py` verifies the resolved settings during preflight. App Store Connect availability and the signed archive still require separate release verification; these settings do not change an existing store listing.
 
 Plan 204 built the scaffold: the project, the engine core, `EngineHost`, the navigation shell, the tests and these scripts. Plan 205 added the document store and web-compatible backups. The product's screens come in plans 206–214.
 
@@ -24,15 +26,13 @@ From the repository root:
 
 `test.sh` runs, in order:
 
-1. `check-assets.sh`: `npm run tokens:check` and `npm run icons:check`, so the app never builds against stale design tokens or icons;
+1. `test-iphone-targets.py` and `check-iphone-targets.py`, then `check-assets.sh`: `npm run tokens:check` and `npm run icons:check`, so the app never builds against stale design tokens or icons;
 2. `build-core.sh`;
 3. `npx tsx apple/scripts/make-reference.mts --check` and `make-backup-goldens.mts --check`: the reference and backup fixtures are current;
 4. one `build-for-testing`, with its warning count;
 5. the unit and UI tests on each simulator, one booted at a time:
    - iPhone SE (3rd generation), iOS 26.0;
-   - iPhone 17 Pro Max, iOS 27.0;
-   - iPad Air 11-inch (M3), iOS 26.0 (the M4 model needs iOS 26.3 or later, which this runtime is not);
-   - iPad Air 11-inch (M4), iOS 27.0.
+   - iPhone 17 Pro Max, iOS 27.0.
 
    A missing simulator is created by name. After each device, `make-backup-goldens.mts --verify` has the web's `parseBackup()` read every backup that device's tests exported (Apple → web).
 6. `xcrun simctl shutdown all`.
@@ -54,7 +54,7 @@ separately. These are not total WebContent physical memory; the guide includes
 an optional Instruments capture for that.
 
 1. Create `apple/Config/Signing.local.xcconfig` (git-ignored) with your personal team: `DEVELOPMENT_TEAM = ABCDE12345`. `Signing.xcconfig` includes it.
-2. Run `npm run apple:core` once, then open `apple/Evenrota.xcodeproj`, choose your iPhone or iPad, and Run.
+2. Run `npm run apple:core` once, then open `apple/Evenrota.xcodeproj`, choose your iPhone, and Run.
 
 The app needs no capability that requires the paid Apple Developer Program (DECISIONS §23): no push, no iCloud containers, no App Groups. Free-provisioning installs expire after 7 days. Simulator builds need no signing set-up.
 

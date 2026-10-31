@@ -31,13 +31,9 @@ apple=$(cd "$here/.." && pwd)
 root=$(cd "$apple/.." && pwd)
 out="$apple/.build-out"
 
-# iOS 26.0 is the minimum (DECISIONS §24). The iPad Air 11-inch (M4) needs
-# iOS 26.3 or later, and this Mac has the 26.0 runtime, so iOS 26 uses the
-# iPad Air 11-inch (M3): the same 11-inch screen.
+# iPhone-only acceptance; iOS 26.0 is the minimum (DECISIONS §24).
 DEFAULT_DEVICES="iPhone SE (3rd generation)@26.0
-iPhone 17 Pro Max@27.0
-iPad Air 11-inch (M3)@26.0
-iPad Air 11-inch (M4)@27.0"
+iPhone 17 Pro Max@27.0"
 
 devices=""
 device_count=0
@@ -86,6 +82,8 @@ fi
 # and paste its output into the report; a stale golden or schema pin then
 # costs seconds here instead of a refused phone run.
 preflight() {
+  python3 "$here/test-iphone-targets.py"
+  python3 "$here/check-iphone-targets.py"
   "$here/check-assets.sh"
   "$here/build-core.sh"
   (cd "$root" && npx tsx apple/scripts/make-reference.mts --check)
@@ -101,7 +99,7 @@ preflight() {
 
 if [ "$preflight" = 1 ]; then
   preflight
-  echo "preflight passed (assets, core, six goldens, check:schema, scan-host; no simulator)"
+  echo "preflight passed (iPhone targets, assets, core, six goldens, check:schema, scan-host; no simulator)"
   exit 0
 fi
 
