@@ -31,6 +31,7 @@ export function editCall(m: MonthRecord, cell: CellIdentity, doctorId: string | 
   if (doctorId && !source && holders.length >= required) throw new CallEditError('capacity');
   const keep = (c: Call): boolean => !source || callKey(c) !== callKey(source);
   const next: Call | undefined = doctorId ? { ...(source ?? {}), doctorId, date: cell.date, slotId: cell.slotId } : undefined;
+  if (next && source && source.doctorId !== doctorId) delete next.callBackHours;
   return { ...m, draft: [...m.draft.filter(keep), ...(next ? [next] : [])], pinned: [...m.pinned.filter(keep), ...(next ? [next] : [])] };
 }
 
