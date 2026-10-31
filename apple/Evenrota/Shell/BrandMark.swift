@@ -7,29 +7,24 @@ struct BrandMark: View {
 
     var body: some View {
         Canvas { context, canvasSize in
-            let scale = CGAffineTransform(scaleX: canvasSize.width / 32, y: canvasSize.height / 32)
-            let tile = Path(roundedRect: CGRect(x: 1, y: 1, width: 30, height: 30), cornerRadius: 9)
+            let scale = CGAffineTransform(
+                scaleX: canvasSize.width / BrandMarkGeometry.canvasSize,
+                y: canvasSize.height / BrandMarkGeometry.canvasSize
+            )
+            let tile = Path(roundedRect: BrandMarkGeometry.tile, cornerRadius: BrandMarkGeometry.cornerRadius)
             context.fill(tile.applying(scale), with: .color(Color("MarkTile")))
-            for centre in MarkGeometry.ring {
-                context.fill(MarkGeometry.dot(at: centre).applying(scale), with: .color(Color("MarkRing")))
+            for centre in BrandMarkGeometry.ring {
+                context.fill(dot(at: centre).applying(scale), with: .color(Color("MarkRing")))
             }
-            context.fill(MarkGeometry.dot(at: CGPoint(x: 16, y: 16)).applying(scale), with: .color(Color("MarkCentre")))
+            context.fill(dot(at: BrandMarkGeometry.centre).applying(scale), with: .color(Color("MarkCentre")))
         }
         .frame(width: size, height: size)
         .accessibilityHidden(true)
     }
-}
 
-nonisolated private enum MarkGeometry {
-    static let radius: CGFloat = 2.85
-    static let ring: [CGPoint] = [
-        CGPoint(x: 9.5, y: 9.5), CGPoint(x: 16, y: 9.5),
-        CGPoint(x: 9.5, y: 16), CGPoint(x: 22.5, y: 16),
-        CGPoint(x: 16, y: 22.5), CGPoint(x: 22.5, y: 22.5),
-    ]
-
-    static func dot(at centre: CGPoint) -> Path {
-        Path(ellipseIn: CGRect(x: centre.x - radius, y: centre.y - radius, width: radius * 2, height: radius * 2))
+    private func dot(at centre: CGPoint) -> Path {
+        let radius = BrandMarkGeometry.radius
+        return Path(ellipseIn: CGRect(x: centre.x - radius, y: centre.y - radius, width: radius * 2, height: radius * 2))
     }
 }
 
