@@ -8683,7 +8683,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Set up your department: its doctors, Slots and rules. Or try a sample department with invented doctors first."
+            "value": "Add your Doctors, Slots and rules, or explore a sample Department with invented Doctors."
           }
         }
       }
@@ -8695,7 +8695,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Enter this month's Leave and Day-off Requests, or change the department's set-up."
+            "value": "Enter Leave and Day-off Requests for your next Rota."
           }
         }
       }
