@@ -48,7 +48,9 @@ struct ConflictView: View {
         .background(Color("Canvas"))
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("conflict.view")
-        .backupExporter(item: $exporting) { _ in }
+        .backupExporter(item: $exporting) { outcome in
+            exportFailed = outcome == .failed
+        }
     }
 
     private func exportCopy() {

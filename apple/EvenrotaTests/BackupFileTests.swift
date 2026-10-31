@@ -8,6 +8,19 @@ import XCTest
 @testable import Evenrota
 
 final class BackupFileTests: XCTestCase {
+    func testBackupDeliveryOnlyReportsSavedAfterSuccessfulExport() {
+        let timestamp = "2026-04-01T10:00:00.000Z"
+        let destination = URL(fileURLWithPath: "/invented/backup.json")
+        XCTAssertEqual(BackupExportOutcome(result: .success(destination), exportedAt: timestamp), .saved(timestamp))
+        XCTAssertEqual(BackupExportOutcome(result: .success(destination), exportedAt: nil), .failed)
+        let failure = NSError(domain: NSCocoaErrorDomain, code: NSFileWriteNoPermissionError)
+        XCTAssertEqual(BackupExportOutcome(result: .failure(failure), exportedAt: timestamp), .failed)
+        let cancellation = NSError(domain: NSCocoaErrorDomain, code: NSUserCancelledError)
+        XCTAssertEqual(BackupExportOutcome(result: .failure(cancellation), exportedAt: timestamp), .cancelled)
+        let providerFailure = NSError(domain: "invented.file-provider", code: NSUserCancelledError)
+        XCTAssertEqual(BackupExportOutcome(result: .failure(providerFailure), exportedAt: timestamp), .failed)
+    }
+
     static let goldens = ["v1", "v2-sample", "unknown-fields", "golden", "v3-staffing", "v4-rules", "v5-duty-hours", "v6-cycles", "v7-packs", "v8-codes", "v9-directory", "v10-calltypes", "v11-fairness"]
 
     /// The web's fixed export time for every backup-export-*.json golden.
