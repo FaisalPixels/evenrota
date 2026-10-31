@@ -3,6 +3,7 @@ import { emptyMonth } from '../../state/factory';
 import { isPublished } from '../../state/selectors';
 import type { DepartmentRecord, MonthRecord } from '../../state/types';
 import { canonicalJson, callContentFingerprint, clearGeneratedKinds, writeKindOverrides } from './editor';
+import { callKey } from './ops';
 
 export { canonicalJson };
 
@@ -79,10 +80,12 @@ export function commitGeneration(args: {
   if (args.currentInputFingerprint !== args.plan.base.inputFingerprint) return { outcome: 'inputs-changed' };
   if (!args.plan.from && isPublished(current)) return { outcome: 'published' };
   const kinds = clearGeneratedKinds(new Map(Object.entries(current.pendingKinds ?? {})), args.plan.from);
+  const previousCalls = new Map([...current.pinned, ...current.draft].map(call => [callKey(call), call]));
+  const calls = args.result.calls.map(call => ({ ...previousCalls.get(callKey(call)), ...call }));
   return {
     outcome: 'applied',
     month: writeKindOverrides({
-      ...current, draft: args.result.calls, lastGeneration: { at: args.now, seed: args.plan.seed, status: args.result.status, stages: args.result.stages },
+      ...current, draft: calls, lastGeneration: { at: args.now, seed: args.plan.seed, status: args.result.status, stages: args.result.stages },
     }, kinds),
   };
 }

@@ -30,6 +30,44 @@ describe('generation policy', () => {
     if (decision.outcome === 'applied') expect(decision.month.lastGeneration?.at).toBe('2026-04-01T00:00:00Z');
   });
 
+  it.each([undefined, '2026-04-02'])('retains exact-identity Call metadata during generation from %s', from => {
+    const kept = { ...call('old'), callBackHours: 3, metadata: { nested: ['keep', 42] } };
+    const zero = { ...call('peer', '2026-04-02'), callBackHours: 0, note: 'keep zero' };
+    const pinOnly = { ...call('pin', '2026-04-03'), callBackHours: 1, note: 'only in Pins' };
+    const current = record([kept, zero], [kept, pinOnly]);
+    const original = structuredClone(current);
+    const output = { ...result, calls: [call('peer', '2026-04-02'), call('old'), call('pin', '2026-04-03')] };
+    const originalOutput = structuredClone(output);
+    const plan = prepareGeneration({ input, draft: current.months['2026-04']!.draft,
+      pinned: current.months['2026-04']!.pinned, revisions: 0, seed: 7, from });
+    const decision = commitGeneration({ record: current, month: '2026-04', plan, result: output,
+      now: '2026-04-15T10:00:00Z', currentInputFingerprint: plan.base.inputFingerprint });
+    expect(decision.outcome).toBe('applied');
+    if (decision.outcome !== 'applied') throw new Error('Expected generation commit');
+    expect(decision.month.draft).toEqual([zero, kept, pinOnly]);
+    expect(decision.month.pinned).toEqual([kept, pinOnly]);
+    expect(current).toEqual(original);
+    expect(output).toEqual(originalOutput);
+  });
+
+  it.each([
+    call('replacement'),
+    call('old', '2026-04-02'),
+    { ...call('old'), slotId: 'other' },
+  ])('never transfers actual-work metadata to a different Call identity %j', replacement => {
+    const prior = { ...call('old'), callBackHours: 3, metadata: { owner: 'old' } };
+    const current = record([prior], [prior]);
+    const plan = prepareGeneration({ input, draft: [prior], pinned: [prior], revisions: 0, seed: 7 });
+    const output = { ...result, calls: [replacement] };
+    const decision = commitGeneration({ record: current, month: '2026-04', plan, result: output, now: 'now',
+      currentInputFingerprint: plan.base.inputFingerprint });
+    expect(decision.outcome).toBe('applied');
+    if (decision.outcome !== 'applied') throw new Error('Expected generation commit');
+    expect(decision.month.draft).toEqual([replacement]);
+    expect(decision.month.draft[0]).not.toHaveProperty('callBackHours');
+    expect(decision.month.draft[0]).not.toHaveProperty('metadata');
+  });
+
   it.each([undefined, '2026-04-02'])('atomically clears generated kinds from %s without mutating the source', (from) => {
     const current = record();
     const before = JSON.stringify(['2026-04-01', 'jr', 'old', 'new']);
