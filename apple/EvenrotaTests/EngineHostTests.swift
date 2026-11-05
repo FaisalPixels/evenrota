@@ -197,7 +197,11 @@ final class EngineHostTests: XCTestCase {
     @MainActor func testANonSolveRequestThatNeverAnswersTimesOut() async throws {
         let host = await EngineHost.make()
         try await host.warmup()
-        let stubbed = try await host.evaluateInHostPage("window.core.call = () => new Promise(() => {}); return 'stubbed';")
+        let stubbed = try await host.evaluateInHostPage("""
+            window.__evenrotaOriginalCoreCall = window.core.call;
+            window.core.call = () => new Promise(() => {});
+            return 'stubbed';
+            """)
         XCTAssertEqual(stubbed, "stubbed")
         EngineHost.nonSolveTimeout = .milliseconds(500)
         defer { EngineHost.nonSolveTimeout = .seconds(30) }
@@ -221,6 +225,58 @@ final class EngineHostTests: XCTestCase {
         XCTAssertEqual(outcome, .failed(.timedOut), "a wedged core fails fast with .timedOut")
         XCTAssertTrue(EngineKind.generate.solves && EngineKind.whatWouldItTake.solves, "solves are excluded")
         XCTAssertFalse(EngineKind.migrate.solves || EngineKind.readTableFile.solves, "table reading and setup ops time out")
+        let restored = try await host.evaluateInHostPage("""
+            window.core.call = window.__evenrotaOriginalCoreCall;
+            return typeof window.core.call;
+            """)
+        XCTAssertEqual(restored, "function")
+        let utility = try await host.checkDepartment(EngineCheckSample.department)
+        XCTAssertEqual(String(decoding: utility.json, as: UTF8.self), "[]")
+    }
+
+    @MainActor func testGenerateWithExplicitBudgetTimesOutWhenTheCoreNeverAnswers() async throws {
+        let host = await EngineHost.make()
+        try await host.warmup()
+        let stubbed = try await host.evaluateInHostPage("""
+            window.__evenrotaOriginalCoreCall = window.core.call;
+            window.core.call = () => new Promise(() => {});
+            return 'stubbed';
+            """)
+        XCTAssertEqual(stubbed, "stubbed")
+        let outcome: TimedOutcome
+        do {
+            outcome = try await withThrowingTaskGroup(of: TimedOutcome.self) { group in
+                group.addTask {
+                    do {
+                        _ = try await host.generate(EngineCheckSample.generateInput, timeout: .milliseconds(500))
+                        return .answered
+                    } catch let error as EngineError {
+                        return .failed(error)
+                    }
+                }
+                group.addTask {
+                    try await Task.sleep(for: .seconds(5))
+                    return .gaveUp
+                }
+                let first = try await group.next() ?? .gaveUp
+                group.cancelAll()
+                return first
+            }
+        } catch {
+            _ = try? await host.evaluateInHostPage("""
+                window.core.call = window.__evenrotaOriginalCoreCall;
+                return typeof window.core.call;
+                """)
+            throw error
+        }
+        XCTAssertEqual(outcome, .failed(.timedOut))
+        let restored = try await host.evaluateInHostPage("""
+            window.core.call = window.__evenrotaOriginalCoreCall;
+            return typeof window.core.call;
+            """)
+        XCTAssertEqual(restored, "function")
+        let utility = try await host.checkDepartment(EngineCheckSample.department)
+        XCTAssertEqual(String(decoding: utility.json, as: UTF8.self), "[]")
     }
 
     /// JSON with sorted keys, so two documents compare as values (types included), not as text.

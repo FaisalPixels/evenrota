@@ -15,13 +15,10 @@ import Observation
 /// The engine the whole app shares, created on first use.
 @MainActor
 enum AppEngine {
-    private static var host: EngineHost?
+    private static let provider = EngineProvider()
 
     static func get() async -> EngineHost {
-        if let host { return host }
-        let made = await EngineHost.make()
-        host = made
-        return made
+        await provider.get()
     }
 }
 
@@ -69,6 +66,7 @@ final class DocumentSession {
 
     @ObservationIgnored let store: DocumentStore
     @ObservationIgnored let engine: @MainActor () async -> EngineHost
+    @ObservationIgnored private let makeGeneration: @MainActor (DocumentSession) -> GenerationCoordinator
     @ObservationIgnored private var saveTimer: Task<Void, Never>?
     /// This window's reads and writes, one at a time, so its own saves never race each other.
     @ObservationIgnored private var io: Task<Void, Never>?
@@ -80,10 +78,33 @@ final class DocumentSession {
     /// Bumped whenever the document is reloaded or replaced, so an edit that
     /// started on the old document never lands on the new one.
     @ObservationIgnored private var loadGeneration = 0
+    @ObservationIgnored private var generationCoordinator: GenerationCoordinator?
 
-    init(store: DocumentStore = .shared, engine: @escaping @MainActor () async -> EngineHost = { await AppEngine.get() }) {
+    /// Stable identity for this window for the lifetime of the session.
+    let id = UUID()
+
+    /// The document load/restore generation, for dropping work from an older
+    /// copy without exposing a way to change it.
+    var loadEpoch: Int { loadGeneration }
+
+    /// Lazily attached so screens that never Generate do not allocate a coordinator.
+    var generation: GenerationCoordinator {
+        if let generationCoordinator { return generationCoordinator }
+        let made = makeGeneration(self)
+        generationCoordinator = made
+        return made
+    }
+
+    init(store: DocumentStore = .shared,
+         engine: @escaping @MainActor () async -> EngineHost = { await AppEngine.get() },
+         generationFactory: @escaping @MainActor (DocumentSession) -> GenerationCoordinator = { GenerationCoordinator(session: $0) }) {
         self.store = store
         self.engine = engine
+        self.makeGeneration = generationFactory
+    }
+
+    isolated deinit {
+        generationCoordinator?.cancel()
     }
 
     /// Listens for other windows' saves, once (the web's BroadcastChannel; storage decides).
@@ -106,10 +127,15 @@ final class DocumentSession {
         saveTimer?.cancel()
         saveTimer = nil
         loadGeneration += 1
+        let generation = loadGeneration
         status = .loading
+        generationCoordinator?.cancel()
+        await generationCoordinator?.settle()
         await queued { [self] in
+            guard generation == loadGeneration else { return }
             do {
                 let document = try await store.load(using: engine())
+                guard generation == loadGeneration else { return }
                 let loaded = document.state ?? Self.emptyState
                 saveVersion = document.saveVersion
                 persisted = loaded
@@ -120,7 +146,9 @@ final class DocumentSession {
             } catch {
                 // Settings stays usable to restore a backup over what is stored;
                 // that restore builds on the stored version, a deliberate replacement.
-                saveVersion = (try? await store.readSaveVersion()) ?? saveVersion
+                let storedVersion = try? await store.readSaveVersion()
+                guard generation == loadGeneration else { return }
+                saveVersion = storedVersion ?? saveVersion
                 switch error {
                 case StoreError.versionTooNew(let stored): status = .failed(.versionTooNew(stored: stored))
                 case StoreError.unreadable(let message): status = .failed(.unreadable(message))
@@ -154,7 +182,8 @@ final class DocumentSession {
     /// A synchronous `update` that lands meanwhile (the backup time) is kept:
     /// the operation runs again on the newer copy.
     @discardableResult
-    func edit(_ transform: @escaping @MainActor (Data) async throws -> Data) async throws -> Bool {
+    func edit(allowApply: @escaping @MainActor () -> Bool = { true },
+              _ transform: @escaping @MainActor (Data) async throws -> Data) async throws -> Bool {
         let previous = edits
         let job = Task { @MainActor () -> Result<Bool, any Error> in
             await previous?.value
@@ -165,6 +194,7 @@ final class DocumentSession {
                 do { next = try await transform(base) } catch { return .failure(error) }
                 guard generation == loadGeneration, status == .ready, !conflict else { return .failure(EditDropped()) }
                 guard state == base else { continue }
+                guard allowApply() else { return .failure(EditDropped()) }
                 if next != base {
                     setState(next)
                     scheduleSave()
@@ -189,6 +219,11 @@ final class DocumentSession {
         saveTimer?.cancel()
         saveTimer = nil
         loadGeneration += 1
+        let generation = loadGeneration
+        let previousState = state
+        generationCoordinator?.cancel()
+        await generationCoordinator?.settle()
+        guard generation == loadGeneration, state == previousState, !conflict else { return }
         setState(next)
         status = .ready
         pendingSave = true
@@ -198,6 +233,17 @@ final class DocumentSession {
     /// Records when the last backup was taken (the web's markBackup).
     func markBackup(at isoTime: String) {
         try? update { try JSONText.settingMember("lastBackupAt", to: JSONText.quoted(isoTime), in: $0) }
+    }
+
+    /// Requests cancellation without creating a coordinator for windows that
+    /// never used Generate.
+    func cancelGeneration() {
+        generationCoordinator?.cancel()
+    }
+
+    /// Waits for its engine cleanup and lease release.
+    func settleGeneration() async {
+        await generationCoordinator?.settle()
     }
 
     /// Saves now, skipping the debounce: the window is going to the background or closing.
@@ -255,6 +301,7 @@ final class DocumentSession {
         saveTimer?.cancel()
         saveTimer = nil
         conflict = true
+        generationCoordinator?.cancel()
     }
 
     private func setState(_ next: Data) {

@@ -1,7 +1,8 @@
 /** Pure individual-Call edits, shared with the Apple editor. No store or rules copy. */
-import { callsForSlotDate, callBackHoursProblem } from '@rota/engine';
-import type { Call, ISODate } from '@rota/engine';
+import { callsForSlotDate, callBackHoursProblem, weekdayOf } from '@rota/engine';
+import type { Call, Department, ISODate, Slot } from '@rota/engine';
 import type { MonthRecord } from '../../state/types';
+import { asciiDigits } from '../../import/names';
 
 export interface CellIdentity { date: ISODate; slotId: string; doctorId?: string }
 export const callKey = (c: Call): string => JSON.stringify([c.date, c.slotId, c.doctorId]);
@@ -47,6 +48,24 @@ export class CallBackError extends Error {
   constructor(public readonly problem: string) { super(problem); }
 }
 
+export function callBackMax(slot: Slot, date: ISODate, dept: Department): number {
+  const holiday = dept.holidays.some(h => h.from <= date && date <= h.to);
+  const group = holiday ? slot.hours.holiday : dept.weekendDays.includes(weekdayOf(date)) ? slot.hours.weekend : undefined;
+  return (group ?? slot.hours.weekday).hours;
+}
+
+export function parseCallBackHours(raw: string, max: number): number | null {
+  const text = asciiDigits(raw.trim()).replace(/\u066b/g, '.');
+  if (text === '') return null;
+  if (!/^(?:\d+(?:\.\d*)?|\.\d+)$/.test(text)) {
+    throw new CallBackError('Enter a non-negative number of Call-back hours, or leave it blank to clear.');
+  }
+  const hours = Number(text);
+  const problem = callBackHoursProblem(hours, max);
+  if (problem) throw new CallBackError(problem);
+  return hours;
+}
+
 /**
  * Records (or, with null, removes) the actual work done during one home
  * Call (plan 220b, Contract 4): data and display only. The engine's own
@@ -73,7 +92,9 @@ export function setCallBackHours(m: MonthRecord, cell: CellIdentity, hours: numb
 
 export function applyDraftCalls(m: MonthRecord, calls: Call[]): MonthRecord {
   const present = new Set(calls.map(callKey));
-  return { ...m, draft: calls, pinned: m.pinned.filter(p => present.has(callKey(p))) };
+  const previous = new Map([...m.pinned, ...m.draft].map(call => [callKey(call), call]));
+  return { ...m, draft: calls.map(call => ({ ...previous.get(callKey(call)), ...call })),
+    pinned: m.pinned.filter(p => present.has(callKey(p))) };
 }
 
 /** Remove every holder from one cell, including Pins, without touching peers. */

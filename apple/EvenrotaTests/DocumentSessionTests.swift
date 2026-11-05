@@ -153,6 +153,31 @@ final class DocumentSessionTests: XCTestCase {
         XCTAssertEqual(runs, 3, "the edit ran again on each newer copy, then gave up")
     }
 
+    @MainActor func testEditApplyPermissionIsCheckedAfterTheAsyncTransform() async throws {
+        let folder = try StoreFolder.make()
+        let window = await session(folder)
+        await window.load()
+        let gate = TestGate()
+        var allowApply = true
+        let job = Task {
+            try await window.edit(allowApply: { allowApply }) { state in
+                await gate.enter()
+                await gate.waitForRelease()
+                return state + Data(" ".utf8)
+            }
+        }
+        await gate.waitForEnter()
+        allowApply = false
+        await gate.release()
+        do {
+            _ = try await job.value
+            XCTFail("an edit without final apply permission landed")
+        } catch {
+            XCTAssertTrue(error is DocumentSession.EditDropped, "got \(error)")
+        }
+        XCTAssertEqual(window.state, DocumentSession.emptyState, "the denied result never lands")
+    }
+
     /// A restore replaces the whole document through the compare-and-swap, and a stale window cannot restore over a newer save.
     @MainActor func testARestoreIsWrittenThroughTheCompareAndSwap() async throws {
         let folder = try StoreFolder.make()

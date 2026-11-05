@@ -13,6 +13,8 @@
 import { INPUTS_KINDS } from './inputs';
 import { IMPORT_KINDS } from './import';
 import { SETUP_KINDS } from './setup';
+import { ROTA_KINDS } from './rota';
+import { COMPARE_KINDS } from './compare';
 
 export const ENGINE_KINDS = [
   'warmup',
@@ -24,9 +26,12 @@ export const ENGINE_KINDS = [
   'migrate',
   'parseRotaGrid',
   'canonicalResult',
+  'solveBudget',
+  'rotaExport',
+  'fairnessView',
 ] as const;
 
-export const CORE_KINDS: readonly string[] = [...ENGINE_KINDS, ...SETUP_KINDS, ...INPUTS_KINDS, ...IMPORT_KINDS];
+export const CORE_KINDS: readonly string[] = [...ENGINE_KINDS, ...SETUP_KINDS, ...INPUTS_KINDS, ...IMPORT_KINDS, ...ROTA_KINDS, ...COMPARE_KINDS];
 
 export type EngineKind = (typeof ENGINE_KINDS)[number];
 

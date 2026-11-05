@@ -46,10 +46,19 @@ struct WindowRoot: View {
             }
             .onChange(of: scenePhase) { _, phase in
                 switch phase {
-                case .background, .inactive: Task { await session.flush() }
+                case .background:
+                    session.cancelGeneration()
+                    Task {
+                        await session.settleGeneration()
+                        await session.flush()
+                    }
+                case .inactive: Task { await session.flush() }
                 case .active: session.checkStorage()
                 @unknown default: break
                 }
+            }
+            .onDisappear {
+                session.cancelGeneration()
             }
     }
 }

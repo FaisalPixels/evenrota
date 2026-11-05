@@ -38,6 +38,7 @@ enum SetupStep: Int, CaseIterable, Identifiable, Hashable {
 
 struct SetupScreen: View {
     @Environment(DocumentSession.self) private var session
+    @Environment(SectionRouter.self) private var router
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @State private var model = SetupModel()
     /// The step on screen (iPad and the Mac).
@@ -88,11 +89,22 @@ struct SetupScreen: View {
         .background(Color("Canvas"))
         .navigationTitle(Text(.sectionSetup))
         .navigationBarTitleDisplayMode(.inline)
-        .onAppear { model.attach(session) }
+        .onAppear {
+            model.attach(session)
+            adoptTarget()
+        }
+        .onChange(of: router.setupStep) { _, _ in adoptTarget() }
         .task(id: session.state) { await model.refreshView(session.state) }
         .navigationDestination(item: $pushed) { step in
             SetupPhoneStepView(step: step, model: model) { pushed = $0 }
         }
+    }
+
+    private func adoptTarget() {
+        guard let step = router.setupStep else { return }
+        router.setupStep = nil
+        current = step
+        pushed = step
     }
 
     private func header(_ dept: DepartmentSnapshot?) -> some View {

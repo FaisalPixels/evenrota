@@ -24,19 +24,23 @@ scheduling engine and backup files. Active release work targets iPhone only.
 | Home: department summary, input/setup shortcuts and backup status | Done | Built; final workflow bindings pending |
 | Setup: department, people, Slots, rules, imports | Done | Done |
 | Monthly inputs: Leave, requests, Preferences, Holidays | Done | Done |
-| Generate, edit, pin, check and explain a Rota | Done | Not yet (placeholder, planned) |
-| Publish, Revisions, Swaps, Find cover | Done | Not yet |
-| Exports: PDF, Excel, page file | Done | Not yet |
-| Fairness view | Done | Not yet (placeholder, planned) |
-| Compare with an imported or published Rota | Done | Not yet (placeholder, planned) |
-| Backups: file export and restore, web and Apple compatible | Done | Done |
+| Generate, edit, pin, check and explain a Rota | Done | Built locally; generate/edit/save/reopen verified; expanded scheduling acceptance pending |
+| Publish, Revisions, Swaps, Find cover | Done | Built locally; focused native core/model checks passed; UI acceptance and integration pending |
+| Exports: PDF, Excel, page file | Done | Built locally; focused shared/native core and model checks passed; file delivery, UI acceptance and integration pending |
+| Fairness view | Done | Built locally with monthly/Training Year shared results; native compilation, UI acceptance and integration pending |
+| Compare with an imported or published Rota | Done | Built locally with explicit Use as Draft confirmation; native compilation, UI acceptance and integration pending |
+| Backups: file export and restore, web and Apple compatible | Done | Existing flow built; new recovery-race guards passed focused native checks; integrated recovery acceptance pending |
 | Import an existing rota (Excel, text PDF) | Done | Done |
 | Hospital phone directory (Extensions): add, search, edit | Done | Not yet (planned) |
 | Import from a photo or scan, on device | Never (by design) | Done, in Setup import |
 | Accounts, server sync, sharing links, notifications | Not yet (needs a server) | Not yet |
 
 On Apple, Home shows the active department, Doctor and Slot counts, save
-and backup status, and links to Setup, Monthly Inputs and Settings. Rota,
+and backup status, and links to Setup, Monthly Inputs and Settings. Rota now
+has native generation, review and editing screens, plus Publish review and
+Revision history with a backup handoff, and an export sheet using the shared
+PDF, Excel and HTML renderers (native export acceptance pending). Export uses
+the latest Published Revision when one exists, otherwise a marked Draft.
 Fairness and Compare still show placeholder cards. Settings holds working
 backup controls and rota import. When a placeholder is replaced, this table
 changes in the same change.

@@ -971,9 +971,7 @@ final class SetupUITests: XCTestCase {
         // also keeps the field's value inside the audit's single-line width.
         goToStep(app, "department")
         let nameField = app.textFields["setup.department.name"]
-        tapVisible(nameField, in: app)
-        nameField.tap(withNumberOfTaps: 3, numberOfTouches: 1)
-        nameField.typeText("Test Dept")
+        clearAndType(nameField, "Test Dept", in: app)
         XCTAssertEqual(nameField.value as? String, "Test Dept", "the field takes the new name")
         app.navigationBars.buttons.firstMatch.tap()
         XCTAssertTrue(waitForLabel(app.staticTexts["setup.departmentName"].firstMatch, "Test Dept"), "the renamed department autosaves")
@@ -2156,11 +2154,14 @@ final class SetupUITests: XCTestCase {
         XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 5), "the pad puts down", file: file, line: line)
     }
 
-    /// Taps after sheet/audit transitions finish, with the whole button
+    /// Taps after sheet/audit transitions finish, with the tap point
     /// clear of chrome and a measured stable frame. One tap only.
     @MainActor func tapSettled(_ element: XCUIElement, in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
         XCTAssertTrue(element.waitForExistence(timeout: 10), "\(element) exists", file: file, line: line)
-        scrollClearForTap(element, in: app)
+        guard scrollClearForTap(element, in: app) else {
+            XCTFail("Could not safely reach \(element); no tap sent", file: file, line: line)
+            return
+        }
         pause(app)
         waitForStableFrame(element)
         if !element.isHittable {
@@ -2169,36 +2170,6 @@ final class SetupUITests: XCTestCase {
         }
         XCTAssertTrue(element.isHittable, "\(element) is hittable after settling", file: file, line: line)
         element.tap()
-    }
-
-    /// Clears a field and types, proving the result: select-all can miss
-    /// (a keyboard switch drops it), so every existing character is also
-    /// deleted one by one, then the landed value must read exactly as typed.
-    @MainActor func clearAndType(_ element: XCUIElement, _ text: String, in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
-        tapUntilKeyboard(element, in: app, file: file, line: line)
-        deleteContents(element, in: app, file: file, line: line)
-        element.typeText(text)
-        var landed = false
-        for _ in 0..<25 {
-            if (element.value as? String) == text { landed = true; break }
-            Thread.sleep(forTimeInterval: 0.2)
-        }
-        XCTAssertTrue(landed, "the field reads \(text.debugDescription)", file: file, line: line)
-    }
-
-    /// Selects all text and deletes it with the keyboard's own delete key
-    /// (typing XCUIKeyboardKey.delete's raw value writes text, it does not
-    /// delete). One tap per character, so a missed select-all still clears.
-    @MainActor func deleteContents(_ element: XCUIElement, in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
-        let current = element.value as? String ?? ""
-        element.tap(withNumberOfTaps: 3, numberOfTouches: 1)
-        // Keyboard keys carry labels, not identifiers, and the case differs
-        // by keyboard ("delete" vs "Delete"): match either.
-        let delete = app.keyboards.keys.matching(NSPredicate(format: "label ==[c] %@", "delete")).firstMatch
-        XCTAssertTrue(delete.waitForExistence(timeout: 5), "the delete key", file: file, line: line)
-        for _ in current {
-            delete.tap()
-        }
     }
 
     /// Clears a field, proving the old text is gone: an empty field reports
@@ -2405,18 +2376,33 @@ extension XCTestCase {
     /// Scrolls clear of both bars before tapping. A field under a sheet's
     /// navigation bar can report hittable while its tap never reaches it.
     @MainActor func tapVisible(_ element: XCUIElement, in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
-        XCTAssertTrue(element.waitForExistence(timeout: 10), "\(element) exists", file: file, line: line)
-        scrollClearForTap(element, in: app)
+        guard element.waitForExistence(timeout: 10) else {
+            XCTFail("\(element) exists", file: file, line: line)
+            return
+        }
+        guard scrollClearForTap(element, in: app) else {
+            attachScreen(app, "tap-target-not-reachable")
+            XCTFail("Could not safely reach \(element); no tap sent", file: file, line: line)
+            return
+        }
         waitForStableFrame(element)
+        guard element.exists && element.isHittable && element.isEnabled else {
+            XCTFail("Tap target changed or is disabled: \(element)", file: file, line: line)
+            return
+        }
         element.tap()
     }
 
-    @MainActor func scrollClearForTap(_ element: XCUIElement, in app: XCUIApplication, clearance: CGFloat = 8) {
-        let scrollView = app.scrollViews.containing(.any, identifier: element.identifier).allElementsBoundByIndex.last
+    @discardableResult
+    @MainActor func scrollClearForTap(_ element: XCUIElement, in app: XCUIApplication, clearance: CGFloat = 8) -> Bool {
+        let scrollView = element.identifier.isEmpty ? nil
+            : app.scrollViews.containing(.any, identifier: element.identifier).allElementsBoundByIndex.last
         for _ in 0..<12 {
+            guard element.exists else { return false }
             let window = app.windows.firstMatch.frame
-            let viewport = scrollView?.frame ?? window
+            let viewport = (scrollView?.frame ?? window).intersection(window)
             let frame = element.frame
+            guard !frame.isEmpty && !frame.isInfinite && !frame.isNull else { return false }
             let navigationFrames = app.navigationBars.allElementsBoundByIndex.map(\.frame)
                 .filter { !$0.isEmpty }
             // Membership, not geometric containment: scrolled content can
@@ -2426,35 +2412,33 @@ extension XCTestCase {
             let isBarControl = !element.identifier.isEmpty && barControls.contains {
                 $0.descendants(matching: .any).matching(identifier: element.identifier).firstMatch.exists
             }
-            if isBarControl && element.isHittable { return }
+            if isBarControl && element.isHittable { return true }
             let top = max(viewport.minY, navigationFrames
                 .filter { $0.maxX > frame.minX && $0.minX < frame.maxX }
                 .map(\.maxY).max() ?? viewport.minY) + clearance
             var bottom = viewport.maxY - clearance
-            let bar = app.tabBars.firstMatch
-            if bar.exists { bottom = min(bottom, bar.frame.minY - clearance) }
+            // A sheet may cover a tab bar that remains in the accessibility tree.
+            let visibleTabBars = app.tabBars.allElementsBoundByIndex.filter {
+                $0.buttons.allElementsBoundByIndex.contains { $0.isHittable }
+            }
+            for bar in visibleTabBars { bottom = min(bottom, bar.frame.minY - clearance) }
             let keyboard = app.keyboards.firstMatch
             if keyboard.exists { bottom = min(bottom, keyboard.frame.minY - clearance) }
-            if frame.minY >= top && frame.maxY <= bottom && element.isHittable { break }
-            guard bottom > top + 32 else { break }
-
-            // A 10 pt correction in r4 became a tap and opened Residents.
-            // Cross the pan threshold even for a small correction, starting
-            // in the outer gutter beyond the row's expanded touch target.
-            let correction: CGFloat
-            if frame.minY < top { correction = frame.minY - top }
-            else if frame.maxY > bottom { correction = frame.maxY - bottom }
-            else { correction = frame.midY > (top + bottom) / 2 ? 80 : -80 }
-            let distance = min(max(abs(correction), 44), (bottom - top) / 2)
-            let startY = correction > 0 ? bottom - 16 : top + 16
-            let endY = startY + (correction > 0 ? -distance : distance)
-            let origin = app.coordinate(withNormalizedOffset: .zero)
-            let start = origin.withOffset(CGVector(dx: viewport.minX - window.minX + 8, dy: startY - window.minY))
-            let end = origin.withOffset(CGVector(dx: viewport.minX - window.minX + 8, dy: endY - window.minY))
-            print("SCROLL-CLEAR \(element.identifier): \(frame), viewport \(top)...\(bottom), correction \(correction)")
-            start.press(forDuration: 0.1, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.1)
-            waitForStableFrame(element)
+            // A clipped edge does not require a drag when the actual tap
+            // point is already clear of chrome.
+            if frame.midY >= top && frame.midY <= bottom &&
+                frame.midX >= viewport.minX && frame.midX <= viewport.maxX && element.isHittable {
+                return true
+            }
+            guard let scrollView, scrollView.exists, bottom - top >= 160 else { return false }
+            let band = CGRect(x: viewport.minX, y: top, width: viewport.width, height: bottom - top)
+            let offset = frame.midY - band.midY
+            print("SCROLL-CLEAR \(element.identifier): \(frame), viewport \(band), offset \(offset)")
+            guard let moved = panContent(app, by: offset, within: band,
+                                         atX: band.minX + 24, settling: element, singleStep: true),
+                  abs(moved) >= 1 else { return false }
         }
+        return false
     }
 
     /// The measured band clear of the audit's chrome on this screen.
@@ -2479,7 +2463,7 @@ extension XCTestCase {
     /// nil when that could not be measured.
     @discardableResult
     @MainActor func panContent(_ app: XCUIApplication, by offset: CGFloat, within band: CGRect, atX x: CGFloat,
-                               settling element: XCUIElement, file: StaticString = #filePath,
+                               settling element: XCUIElement, singleStep: Bool = false, file: StaticString = #filePath,
                                line: UInt = #line) -> CGFloat? {
         let room = band.height - 32
         guard room >= ContentPan.minimumTravel else {
@@ -2534,6 +2518,7 @@ extension XCTestCase {
             // No movement from either start: a scroll boundary.
             guard abs(moved) >= 1 else { return total }
             total += moved
+            if singleStep { return total }
             remaining -= moved
             guard abs(remaining) >= 1 else { return total }
         }

@@ -14,7 +14,7 @@ import UniformTypeIdentifiers
 struct BackupSettings: View {
     @Environment(DocumentSession.self) private var session
     @State private var exporting: BackupDocument?
-    @State private var exportError: LocalizedStringResource?
+    @State private var exportFailed = false
     @State private var importing = false
     @State private var pending: BackupFile.Pending?
     @State private var restoreError: String?
@@ -34,8 +34,8 @@ struct BackupSettings: View {
             }
             .buttonStyle(TokenButtonStyle(prominent: true))
             .accessibilityIdentifier("backup.export")
-            if let exportError {
-                Text(exportError)
+            if exportFailed {
+                Text(.backupExportFailed)
                     .font(.system(Tokens.TextStyle.sm))
                     .foregroundStyle(Color("Hard"))
                     .accessibilityIdentifier("backup.exportFailed")
@@ -60,11 +60,8 @@ struct BackupSettings: View {
                 .foregroundStyle(Color("Muted"))
                 .fixedSize(horizontal: false, vertical: true)
         }
-        .backupExporter(item: $exporting) { outcome in
-            exportError = outcome.deliveryError
-            if case .saved(let exportedAt) = outcome {
-                session.markBackup(at: exportedAt)
-            }
+        .backupExporter(item: $exporting) { exportedAt in
+            session.markBackup(at: exportedAt)
         }
         .fileImporter(isPresented: $importing, allowedContentTypes: [.json]) { result in
             switch result {
@@ -91,11 +88,11 @@ struct BackupSettings: View {
     }
 
     private func exportNow() {
-        exportError = nil
         do {
             exporting = BackupDocument(try session.makeBackup())
+            exportFailed = false
         } catch {
-            exportError = .backupExportFailed
+            exportFailed = true
         }
     }
 
@@ -158,42 +155,13 @@ nonisolated struct BackupDocument: FileDocument, Identifiable {
     }
 }
 
-nonisolated enum BackupExportOutcome: Equatable {
-    case saved(String)
-    case failed
-    case cancelled
-
-    @MainActor
-    var deliveryError: LocalizedStringResource? {
-        switch self {
-        case .failed: .backupDeliveryFailed
-        case .saved, .cancelled: nil
-        }
-    }
-
-    init(result: Result<URL, Error>, exportedAt: String?) {
-        switch result {
-        case .success:
-            if let exportedAt {
-                self = .saved(exportedAt)
-            } else {
-                self = .failed
-            }
-        case .failure(let error):
-            let cocoaError = error as NSError
-            self = cocoaError.domain == NSCocoaErrorDomain && cocoaError.code == NSUserCancelledError
-                ? .cancelled : .failed
-        }
-    }
-}
-
 extension View {
-    /// Reports delivery separately from creating the backup or dismissing the exporter.
-    func backupExporter(item: Binding<BackupDocument?>, completion: @escaping (BackupExportOutcome) -> Void) -> some View {
+    /// Presents the system exporter for `item`; `completion` gets the export time when the file was saved.
+    func backupExporter(item: Binding<BackupDocument?>, completion: @escaping (String) -> Void) -> some View {
         let presented = Binding(get: { item.wrappedValue != nil }, set: { if !$0 { item.wrappedValue = nil } })
         let document = item.wrappedValue
         return fileExporter(isPresented: presented, document: document, contentType: .json, defaultFilename: document?.fileName) { result in
-            completion(BackupExportOutcome(result: result, exportedAt: document?.exportedAt))
+            if case .success = result, let document { completion(document.exportedAt) }
             item.wrappedValue = nil
         }
     }

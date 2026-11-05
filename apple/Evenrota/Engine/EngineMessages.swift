@@ -15,6 +15,7 @@ nonisolated enum EngineKind: String, Codable, Sendable, CaseIterable {
     case migrate
     case parseRotaGrid
     case canonicalResult
+    case solveBudget
 
     // Plan 207 (apple/core/import.ts): the rota-import readers. They take
     // file bytes plus review input as JSON and return the web functions' own
@@ -54,6 +55,16 @@ nonisolated enum EngineKind: String, Codable, Sendable, CaseIterable {
     // deadlines and the cap), read-only helpers, the aggregate inputsView,
     // and the two Umm al-Qura kinds.
     case inputsView, previewLeaveBalances, canApprove, dayOffUnfillable
+    case rotaView, rotaCandidates, rotaPreviewEdit, rotaCommitEdit, rotaRestoreSnapshot, rotaDiscardChanges
+    case rotaPrepareGeneration, rotaCommitGeneration
+    case rotaPrepareExplanation, rotaPreviewExplanation, rotaCommitExplanation
+    case rotaPreviewPublish, rotaCommitPublish, rotaRevisionHistory
+    case rotaExport
+    case fairnessView
+    case compareView
+    case comparePrepare
+    case compareReview
+    case compareUseDraft
     case applyLeaveFrom, emptyLeaveDraft
     case upsertLeave, removeLeave, setLeaveEntitlement
     case addDayOffRequest, setRequestStatus, removeDayOffRequest

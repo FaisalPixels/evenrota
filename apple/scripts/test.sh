@@ -2,8 +2,8 @@
 # Plan 204: the Apple test run (gates g, h, i, j).
 #   1. check-assets.sh: design tokens and icons are current;
 #   2. build-core.sh: the engine core, deterministic;
-#   3. the six make-*.mts --check (reference, backup, setup, inputs, import,
-#      scan): the parity fixtures are current;
+#   3. the nine make-*.mts --check (reference, backup, setup, inputs, import,
+#      scan, Rota, generation and acceptance): the fixtures are current;
 #   4. check:schema: every schema-bump pin agrees (R0, issue 3), and
 #      check-test-classes.sh: the canonical --only list is current (issue 12);
 #   5. test-scan-host.sh --check: the host scan parity check;
@@ -92,6 +92,9 @@ preflight() {
   (cd "$root" && npx tsx apple/scripts/make-inputs-goldens.mts --check)
   (cd "$root" && npx tsx apple/scripts/make-import-goldens.mts --check)
   (cd "$root" && npx tsx apple/scripts/make-scan-goldens.mts --check)
+  (cd "$root" && npx tsx apple/scripts/make-rota-goldens.mts --check)
+  (cd "$root" && npx tsx apple/scripts/make-rota-generation-goldens.mts --check)
+  (cd "$root" && npx tsx apple/scripts/make-acceptance-fixture.mts --check)
   (cd "$root" && npm run --silent check:schema)
   "$here/check-test-classes.sh"
   "$here/test-scan-host.sh" --check
@@ -99,7 +102,7 @@ preflight() {
 
 if [ "$preflight" = 1 ]; then
   preflight
-  echo "preflight passed (iPhone targets, assets, core, six goldens, check:schema, scan-host; no simulator)"
+  echo "preflight passed (iPhone targets, assets, core, nine fixtures, check:schema, scan-host; no simulator)"
   exit 0
 fi
 
@@ -114,9 +117,15 @@ preflight
 echo "building for testing"
 dd="$out/dd-test"
 rm -rf "$run/build.xcresult"
+build_status=0
 xcodebuild build-for-testing -project "$apple/Evenrota.xcodeproj" -scheme Evenrota \
   -destination 'generic/platform=iOS Simulator' -derivedDataPath "$dd" \
-  -resultBundlePath "$run/build.xcresult" > "$run/build.log" 2>&1 || { grep -E "error: " "$run/build.log" | sort -u | head -20; exit 1; }
+  -resultBundlePath "$run/build.xcresult" > "$run/build.log" 2>&1 || build_status=$?
+printf '%s\n' "$build_status" > "$run/build.exit-code.txt"
+if [ "$build_status" -ne 0 ]; then
+  grep -E "error: " "$run/build.log" | sort -u | head -20
+  exit 1
+fi
 python3 "$here/sim.py" warnings "$run/build.xcresult" > "$run/warnings.txt"
 echo "build for testing: $(head -n 1 "$run/warnings.txt") warnings"
 
@@ -138,11 +147,13 @@ echo "$devices" | while IFS= read -r spec; do
     python3 "$here/scan-socket-probe.py" "$udid" "$run/$label.scan-sockets.json" > "$run/$label.scan-sockets.log" 2>&1 &
     scan_probe=$!
   fi
+  test_status=0
   TEST_RUNNER_EVENROTA_IPHONE_MEASURE=$measure TEST_RUNNER_EVENROTA_MEASURE_REVISION="$(git -C "$root" rev-parse HEAD)" TEST_RUNNER_EVENROTA_RESULTS_DIR="$run/json" TEST_RUNNER_EVENROTA_PROBE=$probe TEST_RUNNER_EVENROTA_SCAN_MEDIA="${EVENROTA_SCAN_MEDIA:-}" \
     xcodebuild test-without-building -project "$apple/Evenrota.xcodeproj" -scheme Evenrota \
     -destination "platform=iOS Simulator,id=$udid" -derivedDataPath "$dd" $only \
     -test-timeouts-enabled YES -default-test-execution-time-allowance 3600 \
-    -collect-test-diagnostics never -resultBundlePath "$run/$label.xcresult" > "$run/$label.log" 2>&1 || true
+    -collect-test-diagnostics never -resultBundlePath "$run/$label.xcresult" > "$run/$label.log" 2>&1 || test_status=$?
+  printf '%s\n' "$test_status" > "$run/$label.exit-code.txt"
   if [ -n "$scan_probe" ]; then
     touch "$run/$label.scan-sockets.stop"
     if wait "$scan_probe"; then :; else echo "$label (scan sockets)" >> "$run/failed.txt"; fi

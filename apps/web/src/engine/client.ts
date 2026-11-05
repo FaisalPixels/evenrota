@@ -1,5 +1,6 @@
 import type { Call, CandidateNote, GenerateInput, GenerateResult, ISODate, ValidateInput, ValidationResult, WhatWouldItTake } from '@rota/engine';
 import type { EngineRequest, EngineResponse } from './protocol';
+import { solveTimeoutMs } from './solveBudget';
 
 /**
  * The only way the UI reaches the scheduling engine. Every later plan calls
@@ -32,8 +33,6 @@ interface Pending {
   request: EngineRequest;
 }
 
-/** Must match the engine's own default stage limit (packages/engine/src/generate.ts). */
-const DEFAULT_STAGE_SECONDS = 20;
 /** Timeouts for requests that do not solve: validation, candidates, warmup. */
 const QUICK_TIMEOUT_MS = 30_000;
 
@@ -43,8 +42,7 @@ const QUICK_TIMEOUT_MS = 30_000;
  */
 function timeoutMs(req: EngineRequest): number {
   if (req.kind === 'generate' || req.kind === 'whatWouldItTake') {
-    const stage = req.input.options?.stageTimeLimitSeconds ?? DEFAULT_STAGE_SECONDS;
-    return (3 * stage + 30) * 1000;
+    return solveTimeoutMs(req.input.options);
   }
   return QUICK_TIMEOUT_MS;
 }
