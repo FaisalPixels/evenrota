@@ -1,4 +1,100 @@
-## Authorized PR #16 review-fix addendum — current branch HEAD
+## Integrated checkpoint addendum — five passed, release gates remain open
+
+The unchanged
+[`2fb6e25`](https://github.com/FaisalPixels/evenrota/commit/2fb6e25541f127fe93beb88acb1a37d3d0ae30b9)
+candidate completed one additional iPhone SE (3rd generation), iOS 26.0
+checkpoint using its verified existing build:
+
+| `ProductAcceptanceUITests` selector | Result |
+|---|---|
+| `testInvalidBackupLeavesAcceptanceStateUnchanged` | Passed |
+| `testPublishAppendsRevisionAndDeliveredBackupRestoresIt` | Passed |
+| `testFairnessMonthlyAndTrainingYearAreReadOnly` | Passed |
+| `testPDFExcelAndHTMLDeliverNamesAndCodesWithoutChangingCalls` | Passed |
+| `testProductScreensAtLargestTextDarkAndRTL` | Passed |
+
+Five executed and passed; none failed, skipped or not run. No required
+assertions were unreached. Preflight and test-without-building exited 0;
+there was no rebuild or retry. Existing build products, all 915 source
+hashes/modes, the lockfile and prior evidence remained unchanged.
+
+Publication appended a Revision without changing the original; the delivered
+backup restored the published state, including after relaunch. Fairness
+monthly/year filtering and return navigation preserved the saved month.
+All six export format/name-mode combinations delivered files and preserved
+Calls: PDF parsing/page count, XLSX ZIP signature and HTML table checks passed.
+These are the existing tests' checks, not complete exported-content validation.
+
+The dark/largest-text/forced-RTL test audited Fairness, pre-generation Compare,
+export and publication review. Screenshots show enlarged, right-aligned text
+and the separate Rota footer; some content is outside the scroll viewport.
+The run recorded three contrast findings ignored by the unchanged
+scroll-clipping rule, zero strict failures and no AUDIT-H2 measurements.
+This is not a global contrast or usability sign-off.
+
+The two authorized non-target simulator shutdowns and normal SE shutdown
+exited 0; all simulators were Shutdown at completion, with no data erased.
+The preceding blocked attempt ran zero tests and remains preserved separately.
+All 22 original screenshots, test activities, logs, provenance and XCResult
+are retained in the
+[native verifier session](https://app.devin.ai/sessions/53a5b520a3ca40828b41b2ea2626cf2f).
+
+Hosted checks for `2fb6e25` also settled: Web & engine gates and Playwright e2e
+passed, Devin Review completed and CodeRabbit skipped. Those results belong
+to that revision; a later documentation commit does not change their provenance.
+
+**The strict generated-proposal Compare journey below still fails.**
+Its confirmation/application assertions remain unreached; this checkpoint
+did not rerun or resolve it. Broader scheduling/integrated acceptance,
+physical-device and offline/privacy validation, signed Release archive,
+independent release review and Store materials remain separate gates.
+TestFlight upload and submission require explicit authorization.
+**Not merge-ready or release-ready; App Store NO-GO.**
+
+## Native verification addendum — strict Compare still blocked
+
+The reconciled backup/publication candidate
+[`f9d7d74`](https://github.com/FaisalPixels/evenrota/commit/f9d7d743320cbbefe9b99909bc6aa08d865e6521)
+completed four focused native regressions on iPhone SE (3rd generation), iOS 26.0:
+
+- `BackupFileTests/testBackupDeliveryOnlyReportsSavedAfterSuccessfulExport`
+- `BackupFileTests/testBackupExportOutcomeSeparatesDeliveryAndPreparationGuidance`
+- `RotaCoreTests/testCallBackOnlyEditsPublishAndRemainInRevisionHistory`
+- `RotaModelTests/testPublicationRequiresReviewAndReturnsExactPublishedBackup`
+
+All four passed, with no skips or retries. Preflight, build-for-testing and
+test-without-building exited 0. The repository warning counter reported 0.
+These results precede the subsequent clipping-helper change.
+
+The clipping-helper candidate
+[`2fb6e25`](https://github.com/FaisalPixels/evenrota/commit/2fb6e25541f127fe93beb88acb1a37d3d0ae30b9)
+then completed a separate three-test checkpoint:
+
+| Test | Result |
+|---|---|
+| `AuditContrastTests/testOnlyContentWhollyBeyondItsScrollViewIsClippedOut` | Passed |
+| `ProductAcceptanceUITests/testCompareProposalContrastDiagnostic` | Passed, diagnostic only |
+| `ProductAcceptanceUITests/testCompareOnlyChangesDraftAfterConfirmation` | Failed at strict contrast audit |
+
+Preflight and build exited 0; the repository warning counter reported 0,
+with three AppIntents metadata notices in the raw build output.
+The test command exited 65: 3 executed, 2 passed, 1 failed, none skipped.
+The failed test reported Weekend, Specialist, 7–8 and Consultant on screen.
+All four crop measurements were 21:1, but measurements remain diagnostic and
+the findings remain strict. Confirmation/application assertions were not
+reached. The diagnostic selector ignored its findings under existing
+chrome/top-edge rules; it did not establish strict acceptance. No
+"clipped by its scroll view" verdict occurred in this UI run, so the new
+clipping rule has unit coverage but no observed integration hit here.
+
+Both runs preserved all 915 candidate source hashes/modes and previous
+evidence, passed the safety gates unchanged, and shut down only the SE
+normally without erasing it. Full reports and XCResults are retained in the
+[native verifier session](https://app.devin.ai/sessions/53a5b520a3ca40828b41b2ea2626cf2f).
+These bounded results do not establish integrated iPhone or release acceptance.
+**App Store readiness remains NO-GO; strict Compare remains unresolved.**
+
+## Authorized PR #16 review-fix addendum — before native verification
 
 This branch now includes the authorized review fixes. The historical report
 below and its 912-file manifest describe the frozen V19 archive, not current
