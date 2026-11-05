@@ -196,16 +196,48 @@ enum ListEdge {
 extension XCTestCase {
 
     @MainActor func openSettings(_ app: XCUIApplication) {
+        let settingsScreen = app.staticTexts["screen.settings"]
         if app.tabBars.firstMatch.waitForExistence(timeout: 3) {
-            app.tabBars.buttons["More"].tap()
-            app.buttons["Settings"].firstMatch.tap()
+            let more = app.tabBars.buttons["More"]
+            guard more.waitForExistence(timeout: 5), more.isHittable, more.isEnabled else {
+                XCTFail("More must be available before opening Settings")
+                return
+            }
+            more.tap()
+            guard waitUntil({
+                settingsScreen.exists || app.navigationBars["More"].exists
+            }) else {
+                XCTFail("More must show its list or the retained Settings destination")
+                return
+            }
+            if !settingsScreen.exists {
+                let settings = app.collectionViews.buttons["Settings"].firstMatch
+                guard settings.waitForExistence(timeout: 5), settings.isHittable, settings.isEnabled else {
+                    XCTFail("Settings must be available in the More list")
+                    return
+                }
+                settings.tap()
+            }
         } else {
-            app.collectionViews.firstMatch.buttons["Settings"].firstMatch.tap()
+            let settings = app.collectionViews.firstMatch.buttons["Settings"].firstMatch
+            guard settings.waitForExistence(timeout: 5), settings.isHittable, settings.isEnabled else {
+                XCTFail("Settings must be available in navigation")
+                return
+            }
+            settings.tap()
         }
-        XCTAssertTrue(app.staticTexts["screen.settings"].waitForExistence(timeout: 5))
+        guard settingsScreen.waitForExistence(timeout: 5) else {
+            XCTFail("Settings did not open")
+            return
+        }
         let restore = app.buttons["backup.restore"]
+        let surface = app.scrollViews.containing(.staticText, identifier: "screen.settings").firstMatch
         for _ in 0..<6 where !restore.isHittable {
-            app.swipeUp()
+            guard surface.exists else {
+                XCTFail("Settings scroll surface is unavailable")
+                return
+            }
+            surface.swipeUp()
         }
         XCTAssertTrue(restore.isHittable, "the backup buttons are on screen")
     }
@@ -275,6 +307,18 @@ extension XCTestCase {
             // name can start renaming it). Icon thumbnails are images above their
             // names (the name wraps without its extension there).
             let cell = app.descendants(matching: .cell).matching(NSPredicate(format: "label CONTAINS %@", name)).firstMatch
+            let stem = ((name as NSString).deletingPathExtension as NSString).lastPathComponent
+            let label = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", stem)).firstMatch
+            let fileView = app.collectionViews["File View"].firstMatch
+            for _ in 0..<12 {
+                if cell.exists || label.exists { break }
+                guard fileView.exists else { break }
+                let before = fileView.cells.allElementsBoundByIndex.map { "\($0.identifier):\($0.frame)" }
+                fileView.swipeUp()
+                if cell.exists || label.exists { break }
+                let after = fileView.cells.allElementsBoundByIndex.map { "\($0.identifier):\($0.frame)" }
+                if !before.isEmpty && before == after { break }
+            }
             if cell.waitForExistence(timeout: 5) {
                 // Preserve the iOS 26 opening target used by the SE runs.
                 let thumbnail = cell.images.firstMatch
@@ -283,8 +327,6 @@ extension XCTestCase {
                 XCTAssertTrue(target.isHittable, "the file opening target is hittable")
                 target.tap()
             } else {
-                let stem = ((name as NSString).deletingPathExtension as NSString).lastPathComponent
-                let label = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", stem)).firstMatch
                 if !label.waitForExistence(timeout: 5) {
                     print("PICKER-TREE \(app.debugDescription)")
                     attachScreen(app, "picker-missing")
@@ -316,6 +358,42 @@ extension XCTestCase {
         }
         XCTAssertTrue(save.exists, "the exporter's Save button")
         save.tap()
+    }
+
+    @MainActor func waitUntil(_ condition: @escaping () -> Bool) -> Bool {
+        let predicate = NSPredicate { _, _ in MainActor.assumeIsolated { condition() } }
+        return XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: predicate, object: nil)],
+                             timeout: 15) == .completed
+    }
+
+    /// Clears a field and types, proving the result: select-all can miss
+    /// (a keyboard switch drops it), so every existing character is also
+    /// deleted one by one, then the landed value must read exactly as typed.
+    @MainActor func clearAndType(_ element: XCUIElement, _ text: String, in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
+        tapUntilKeyboard(element, in: app, file: file, line: line)
+        deleteContents(element, in: app, file: file, line: line)
+        element.typeText(text)
+        var landed = false
+        for _ in 0..<25 {
+            if (element.value as? String) == text { landed = true; break }
+            Thread.sleep(forTimeInterval: 0.2)
+        }
+        XCTAssertTrue(landed, "the field reads \(text.debugDescription)", file: file, line: line)
+    }
+
+    /// Selects all text and deletes it with the keyboard's own delete key
+    /// (typing XCUIKeyboardKey.delete's raw value writes text, it does not
+    /// delete). One tap per character, so a missed select-all still clears.
+    @MainActor func deleteContents(_ element: XCUIElement, in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
+        let current = element.value as? String ?? ""
+        element.tap(withNumberOfTaps: 3, numberOfTouches: 1)
+        // Keyboard keys carry labels, not identifiers, and the case differs
+        // by keyboard ("delete" vs "Delete"): match either.
+        let delete = app.keyboards.keys.matching(NSPredicate(format: "label ==[c] %@", "delete")).firstMatch
+        XCTAssertTrue(delete.waitForExistence(timeout: 5), "the delete key", file: file, line: line)
+        for _ in current {
+            delete.tap()
+        }
     }
 
     @MainActor func waitForLabel(_ element: XCUIElement, _ label: String) -> Bool {
@@ -366,7 +444,8 @@ extension XCTestCase {
     /// where no reachable place avoids them. Up to that many contrast issues
     /// still unlocatable on the last attempt are expected, not failed.
     /// Located and non-contrast issues, and any more phantoms, stay strict.
-    @MainActor func auditScreen(_ app: XCUIApplication, edgeTexts: Int = 0) throws {
+    @MainActor func auditScreen(_ app: XCUIApplication, edgeTexts: Int = 0,
+                               auditTypes: XCUIAccessibilityAuditType = .all) throws {
         #if targetEnvironment(simulator)
         if UIDevice.current.userInterfaceIdiom == .pad {
             // Expected audit findings must not abort the rest of the walk.
@@ -378,18 +457,18 @@ extension XCTestCase {
                 "iPad simulator audit sampling — DECISIONS §52; recheck on a real iPad",
                 options: .nonStrict()
             ) {
-                try runAudit(app, edgeTexts: edgeTexts)
+                try runAudit(app, edgeTexts: edgeTexts, auditTypes: auditTypes)
             }
             return
         }
         #endif
-        try runAudit(app, edgeTexts: edgeTexts)
+        try runAudit(app, edgeTexts: edgeTexts, auditTypes: auditTypes)
     }
 
     /// The audit itself: three attempts, excusing measured system chrome,
-    /// fully off-viewport elements, unlocatable issues that vanish between
-    /// runs, and H2's fully in-window StaticText whose own pixels measure at
-    /// least 4.5:1. One more case is not excused but expected: a contrast
+    /// fully off-viewport elements and unlocatable issues that vanish between
+    /// runs. Pixel ratios are diagnostic only: an element crop can contain
+    /// another control's pixels. One more case is not excused but expected: a contrast
     /// issue on the element labelled exactly "Grade" is the planner-verified
     /// sampling false positive (plan 206 round 3: near-white pixels on dark,
     /// far above 4.5:1). Plan 216b round 7 adds two more, pixel-verified the
@@ -415,7 +494,8 @@ extension XCTestCase {
     /// An issue still unlocatable on attempt 3 is recorded too, and an audit
     /// that throws records what it carried before its error is rethrown,
     /// except up to `edgeTexts` contrast phantoms (auditScreen).
-    @MainActor private func runAudit(_ app: XCUIApplication, edgeTexts: Int) throws {
+    @MainActor private func runAudit(_ app: XCUIApplication, edgeTexts: Int,
+                                    auditTypes: XCUIAccessibilityAuditType) throws {
         var gradeContrast: String?
         var edgePhantoms: [String] = []
         var carried: [String: XCTIssue] = [:]
@@ -467,6 +547,7 @@ extension XCTestCase {
             // pairs fail at 18.5pt below the bar while strong pairs survive).
             let navGlass = navs.map { CGRect(x: $0.minX, y: $0.maxY, width: $0.width, height: AuditChrome.navigationRamp) }
             let windowFrame = app.windows.firstMatch.frame
+            let scrollViews = app.scrollViews.allElementsBoundByIndex
             var unlocatable = 0
             // Tree size and audit time for every attempt, so a slow audit is
             // measured, never guessed (review 2026-10-21, Code -56).
@@ -475,10 +556,11 @@ extension XCTestCase {
             executionTimeAllowance = AuditBudget.seconds
             let started = Date()
             var firstCallback: Date?
+            var capturedFailureTypes = Set<String>()
             func elapsed(_ end: Date?) -> String { end.map { String(format: "%.2f", $0.timeIntervalSince(started)) } ?? "-" }
             defer { executionTimeAllowance = allowance }
             do {
-                try app.performAccessibilityAudit { issue in
+                try app.performAccessibilityAudit(for: auditTypes) { issue in
                     if firstCallback == nil { firstCallback = Date() }
                     let frame = issue.element?.frame ?? .null
                     // Fully off-viewport content has no pixels to sample: the
@@ -487,7 +569,19 @@ extension XCTestCase {
                     // correctness itself is proven by the geometry assertions,
                     // not by sampling here. A partly visible element intersects
                     // the window and is audited as before.
-                    let offscreen = !frame.isNull && !frame.isInfinite && !windowFrame.isEmpty && !windowFrame.intersects(frame)
+                    let outsideWindow = !frame.isNull && !frame.isInfinite && !windowFrame.isEmpty && !windowFrame.intersects(frame)
+                    // Contrast on text laid out wholly beyond the scroll view
+                    // that contains it (same type, label and frame inside that
+                    // scroll view) samples other pixels; it has none of its own.
+                    let clipped = !outsideWindow && issue.auditType == .contrast && issue.element.map { element in
+                        scrollViews.contains { scroll in
+                            AuditContrast.isClippedOut(frame, by: scroll.frame)
+                                && scroll.descendants(matching: element.elementType)
+                                    .matching(NSPredicate(format: "label == %@", element.label))
+                                    .allElementsBoundByIndex.contains { $0.frame == frame }
+                        }
+                    } ?? false
+                    let offscreen = outsideWindow || clipped
                     let underChrome = issue.auditType == .contrast && chrome.contains { $0.intersects(frame) }
                     let inTabGlass = issue.auditType == .contrast && !underChrome && glass.contains { $0.intersects(frame) }
                     let inNavGlass = issue.auditType == .contrast && !underChrome && !inTabGlass && navGlass.contains { $0.intersects(frame) }
@@ -511,27 +605,26 @@ extension XCTestCase {
                         gradeContrast = "\(label) frame \(frame): \(issue.detailedDescription)"
                         return true
                     }
-                    // H2 is a pixel measurement, never a label/device whitelist.
-                    // Existing chrome, H1 and expected-failure rules above remain
-                    // unchanged. Every new excuse requires the reported text's
-                    // own finite, non-empty, fully in-window screenshot.
-                    if let element = issue.element,
+                    // A crop alone cannot establish target identity or occlusion.
+                    // Retain measurements as evidence, never as a waiver.
+                    if !offscreen && !underChrome && !inTabGlass && !inNavGlass && !inTopEdge,
+                       let element = issue.element,
                        AuditContrast.canMeasure(contrast: issue.auditType == .contrast,
                                                 staticText: element.elementType == .staticText,
                                                 frame: frame, window: windowFrame) {
+                        let context = XCTAttachment(screenshot: app.screenshot())
+                        context.name = "Contrast context (unverified target): \(element.label)"
+                        context.lifetime = .keepAlways
+                        self.add(context)
                         let screenshot = element.screenshot()
+                        let attachment = XCTAttachment(screenshot: screenshot)
+                        attachment.name = "Contrast crop (unverified target): \(element.label)"
+                        attachment.lifetime = .keepAlways
+                        self.add(attachment)
                         let ratio = AuditContrast.ratio(in: screenshot.image.cgImage)
-                        if AuditContrast.qualifies(ratio), let ratio {
-                            let attachment = XCTAttachment(screenshot: screenshot)
-                            attachment.name = "H2 contrast: \(element.label)"
-                            attachment.lifetime = .keepAlways
-                            self.add(attachment)
-                            print("AUDIT-ISSUE measured \(String(format: "%.4f", ratio)):1 (H2/H3): \(issue.compactDescription); "
-                                + "element \(element.label) frame \(frame); \(issue.detailedDescription)")
-                            return true
-                        }
-                        print("AUDIT-H2 stays strict: \(ratio.map { String(format: "%.4f", $0) } ?? "unmeasurable"); "
-                            + "\(issue.compactDescription); element \(element.label) frame \(frame)")
+                        print("AUDIT-H2 diagnostic only; finding stays strict: "
+                            + "\(ratio.map { String(format: "%.4f", $0) } ?? "unmeasurable"); "
+                            + "\(issue.compactDescription); element \(element.label) frame \(frame); target identity unverified")
                     }
                     let lost = frame.isNull || frame.isInfinite
                     if lost { unlocatable += 1 }
@@ -548,11 +641,19 @@ extension XCTestCase {
                         return true
                     }
                     let ignored = offscreen || inTopEdge || underChrome || inTabGlass || inNavGlass
-                    let verdict = offscreen ? "ignored (off viewport)" : inTopEdge ? "ignored (top edge)" : underChrome ? "ignored (under the tab bar)" : inTabGlass ? "ignored (in the tab bar glass)" : inNavGlass ? "ignored (in the nav bar glass)" : lost && attempt < 3 ? "unlocatable (audit run again)" : "FAILED"
+                    let verdict = clipped ? "ignored (clipped by its scroll view)" : offscreen ? "ignored (off viewport)" : inTopEdge ? "ignored (top edge)" : underChrome ? "ignored (under the tab bar)" : inTabGlass ? "ignored (in the tab bar glass)" : inNavGlass ? "ignored (in the nav bar glass)" : lost && attempt < 3 ? "unlocatable (audit run again)" : "FAILED"
                     print("AUDIT-ISSUE \(verdict): \(issue.compactDescription); "
                         + "element \(issue.element?.label ?? "?") frame \(frame); \(issue.detailedDescription)"
                         + (issue.element == nil ? "" : "; \(issue.element!.debugDescription.prefix(300))"))
                     if !ignored && (!lost || attempt == 3) {
+                        let category = String(describing: issue.auditType.rawValue)
+                        if capturedFailureTypes.insert(category).inserted {
+                            let hierarchy = XCTAttachment(string: app.debugDescription)
+                            hierarchy.name = "Strict audit failure hierarchy, category \(category), attempt \(attempt)"
+                            hierarchy.lifetime = .keepAlways
+                            self.add(hierarchy)
+                            self.attachScreen(app, "strict-audit-failure-category-\(category)-attempt-\(attempt)")
+                        }
                         let element = issue.element
                         // Located: the element's type, identity, text and place, so
                         // look-alikes elsewhere never merge; the same element in

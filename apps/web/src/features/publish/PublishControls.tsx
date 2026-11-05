@@ -53,10 +53,12 @@ export function PublishControls({ record, month, rota, viewingRevision, onViewRe
     <>
       {published && changed && (
         <div role="note" className="rounded-xl border border-strict/30 bg-strict/10 px-4 py-3 text-sm" data-testid="unpublished-banner">
-          {t('publish.unpublishedBanner', {
-            n: changes.length,
-            names: affectedDoctors(changes).map(doctorName).join(', ') || '—',
-          })}
+          {changes.length === 0
+            ? t('publish.hoursOnlyChanges')
+            : t('publish.unpublishedBanner', {
+              n: changes.length,
+              names: affectedDoctors(changes).map(doctorName).join(', ') || '—',
+            })}
         </div>
       )}
       <div className="flex flex-wrap items-center gap-2">

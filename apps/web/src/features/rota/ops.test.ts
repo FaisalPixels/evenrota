@@ -38,6 +38,15 @@ describe('individual Call operations', () => {
     expect(applyDraftCalls(m, [b, c]).pinned).toEqual([b, c]);
     expect(toggleCallPin(m, a).pinned).toEqual([b, c]);
   });
+  it('keeps exact-identity recorded data when applying an explanation, never transferring it to a replacement', () => {
+    const retained = { ...a, callBackHours: 2, metadata: { source: 'invented' } };
+    const current = { ...m, draft: [retained, c], pinned: [retained, c] };
+    const before = structuredClone(current);
+    expect(applyDraftCalls(current, [a, b]).draft).toEqual([retained, b]);
+    expect(applyDraftCalls(current, [b]).draft).toEqual([b]);
+    expect(applyDraftCalls(current, [{ ...a, callBackHours: 0 }]).draft).toEqual([{ ...retained, callBackHours: 0 }]);
+    expect(current).toEqual(before);
+  });
   it('swaps exactly two Calls, preserving teammates', () => {
     expect(swapIndividualCalls(m.draft, a, c)).toEqual([{ ...a, doctorId: 'c' }, b, { ...c, doctorId: 'a' }]);
     expect(swapIndividualCalls(m.draft, a, b)).toEqual(m.draft);

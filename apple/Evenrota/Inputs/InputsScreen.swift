@@ -6,7 +6,7 @@
 //
 // The section opens on today's month; "Finish setup" sends it the first
 // month instead, through SectionRouter (206b note 6's promised landing).
-// "Go to the Rota" stays hidden until plan 210 gives it somewhere to land.
+// Explicit cross-section navigation carries the selected month.
 import SwiftUI
 
 /// Cross-section navigation: Setup's "Finish setup" asks the shell to show
@@ -17,6 +17,10 @@ final class SectionRouter {
     var switchTo: AppSection?
     /// A month Monthly Inputs should adopt on first appear (nil: today's).
     var inputsMonth: String?
+    var rotaMonth: String?
+    var fairnessMonth: String?
+    var compareMonth: String?
+    var setupStep: SetupStep?
 }
 
 /// One window's monthly-inputs screens: the current month, the web
@@ -228,7 +232,6 @@ struct InputsScreen: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var model = InputsModel()
     @State private var tab: InputsTab = .leave
-    @State private var opened = false
 
     var body: some View {
         let dept = model.snapshot(of: session.state)
@@ -238,6 +241,14 @@ struct InputsScreen: View {
                 DocumentBanners()
                 if session.status == .ready, dept != nil {
                     monthHeader
+                    Button {
+                        router.rotaMonth = model.month
+                        router.switchTo = .rota
+                    } label: {
+                        Text(.inputsGoToRota)
+                    }
+                    .buttonStyle(SetupButtonStyle())
+                    .accessibilityIdentifier("inputs.goToRota")
                     if let error = model.editError {
                         SetupError(text: Text(verbatim: error)).accessibilityIdentifier("inputs.editError")
                     }
@@ -268,13 +279,17 @@ struct InputsScreen: View {
         .navigationBarTitleDisplayMode(.inline)
         .onAppear {
             model.attach(session)
-            guard !opened else { return }
-            opened = true
             // "Finish setup" sends the record's first month; otherwise the
             // section opens on today's month, as the web's currentMonth does.
             if let pending = router.inputsMonth {
                 router.inputsMonth = nil
                 model.adopt(month: pending)
+            }
+        }
+        .onChange(of: router.inputsMonth) { _, month in
+            if let month {
+                model.adopt(month: month)
+                router.inputsMonth = nil
             }
         }
         .task(id: session.state) { await model.refreshView(session.state) }

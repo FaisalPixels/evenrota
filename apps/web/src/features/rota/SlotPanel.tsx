@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import type { Call, CandidateNote, FairnessRow, Slot, ValidationResult, WhatWouldItTake } from '@rota/engine';
-import { formatDate, callsForSlotDate, slotStaffingCount, slotPresence, weekdayOf } from '@rota/engine';
+import type { Call, CandidateNote, FairnessRow, ValidationResult, WhatWouldItTake } from '@rota/engine';
+import { formatDate, callsForSlotDate, slotStaffingCount, slotPresence } from '@rota/engine';
 import { t } from '../../i18n';
 import { Badge, Button, Card, Dialog, Field } from '../../ui';
 import { getEngine } from '../../engine/client';
@@ -11,7 +11,7 @@ import { SwapDialog } from '../publish/SwapDialog';
 import type { RotaMonthState } from './useRotaMonth';
 import { captureProposalState, callContentFingerprint, ordinaryNewBreaks, sameProposalState, sortForCover } from './editor';
 import type { ProposalState } from './editor';
-import { editCall, CallEditError } from './ops';
+import { editCall, CallEditError, callBackMax, parseCallBackHours } from './ops';
 import type { SelectedCell } from './RotaGrid';
 
 /**
@@ -495,13 +495,6 @@ export function SlotPanel({ record, month, rota, selected, onClose }: SlotPanelP
   );
 }
 
-/** The Slot's Call Hours on a date: holiday, then weekend, then weekday (the engine's own shift order). */
-function callBackMax(slot: Slot, date: string, dept: DepartmentRecord['department']): number {
-  const holiday = dept.holidays.some(h => h.from <= date && date <= h.to);
-  const group = holiday ? slot.hours.holiday : dept.weekendDays.includes(weekdayOf(date)) ? slot.hours.weekend : undefined;
-  return (group ?? slot.hours.weekday).hours;
-}
-
 /**
  * Records the actual work done during one home Call (plan 220b, Contract
  * 4): a number from 0 to the Slot's availability hours, empty to clear.
@@ -523,11 +516,10 @@ function CallBackField({ doctorName, value, max, onCommit }: { doctorName: strin
         onChange={(e) => { setDraft(e.target.value); setError(false); }}
         onBlur={() => {
           if (draft === null) return;
-          const trimmed = draft.trim();
-          const n = Number(trimmed);
-          if (trimmed === '') { onCommit(null); setDraft(null); return; }
-          if (!Number.isFinite(n) || n < 0 || n > max) { setError(true); setDraft(null); return; }
-          onCommit(n);
+          let hours: number | null;
+          try { hours = parseCallBackHours(draft, max); }
+          catch { setError(true); setDraft(null); return; }
+          onCommit(hours);
           setDraft(null);
         }}
         error={error ? t('rota.panel.callBack.error', { max }) : undefined}

@@ -1,0 +1,873 @@
+import { describe, expect, it } from 'vitest';
+import { readFileSync } from 'node:fs';
+import type { Call, GenerateResult, Slot } from '@rota/engine';
+import { newDepartmentRecord } from '../../state/factory';
+import type { AppState, DepartmentRecord, MonthRecord } from '../../state/types';
+import { transitionKey } from './ops';
+import { monthInput } from '../../state/selectors';
+import { prepareGeneration, commitGeneration, inputFingerprint } from './generation';
+import { ROTA_KINDS, runRota } from '../../../../../apple/core/rota';
+
+const MONTH = '2026-04';
+const DATE = '2026-04-01';
+const cell = (date: string, slotId = 'day', doctorId?: string) => ({
+  date,
+  slotId,
+  ...(doctorId === undefined ? {} : { doctorId }),
+});
+const call = (doctorId: string, date: string, slotId = 'day', extra: Record<string, unknown> = {}) =>
+  ({ doctorId, date, slotId, ...extra }) as Call;
+
+interface FixtureOptions {
+  count?: number;
+  slots?: Slot[];
+  draft?: Call[];
+  pinned?: Call[];
+  revisions?: MonthRecord['revisions'];
+  pendingKinds?: MonthRecord['pendingKinds'];
+}
+
+function fixture(options: FixtureOptions = {}) {
+  const record = newDepartmentRecord('Invented Rota Department', 'generic');
+  const gradeId = 'grade-invented';
+  const doctors = [
+    { id: 'dr-a', name: 'Amina Example', gradeId },
+    { id: 'dr-b', name: 'Bashir Example', gradeId },
+    { id: 'dr-c', name: 'Celine Example', gradeId },
+    { id: 'dr-d', name: 'Dawud Example', gradeId },
+  ];
+  const slot = (id: string, count = 1): Slot => ({
+    id,
+    name: id === 'day' ? 'Day' : 'Night',
+    gradeIds: [gradeId],
+    count: { weekday: count, weekend: count },
+    hours: { weekday: { start: '08:00', hours: 8 } },
+  });
+  const slots = options.slots ?? [slot('day', options.count ?? 1)];
+  const sourceMonth: MonthRecord = {
+    month: MONTH,
+    draft: options.draft ?? [],
+    pinned: options.pinned ?? [],
+    revisions: options.revisions ?? [],
+    ...(options.pendingKinds === undefined ? {} : { pendingKinds: options.pendingKinds }),
+    monthMetadata: { keep: true },
+  } as MonthRecord;
+  const recordWithOpaqueData = {
+    ...record,
+    recordMetadata: { keep: true },
+    department: {
+      ...record.department,
+      id: 'dept-invented',
+      grades: [{ id: gradeId, name: 'Resident', isResident: true }],
+      doctors,
+      slots,
+      weekendDays: [0, 6],
+      holidays: [],
+    },
+    firstMonth: MONTH,
+    openingBalanceSkipped: true,
+    months: { [MONTH]: sourceMonth },
+  } as DepartmentRecord & { recordMetadata: { keep: boolean } };
+  const state = {
+    schemaVersion: 11,
+    departments: [recordWithOpaqueData],
+    hospitals: [],
+    activeDepartmentId: 'dept-invented',
+    lastBackupAt: null,
+    documentMetadata: { keep: true },
+  } as AppState & { documentMetadata: { keep: boolean } };
+  return { state, record: recordWithOpaqueData, month: sourceMonth, slot };
+}
+
+const request = (state: AppState, editing = true) => ({
+  state,
+  departmentId: 'dept-invented',
+  month: MONTH,
+  editing,
+  today: '2026-04-15',
+});
+
+async function value(kind: (typeof ROTA_KINDS)[number], payload: unknown) {
+  const reply = await runRota(kind, payload);
+  return reply.value as Record<string, any>;
+}
+
+describe('210a Rota bridge protocol', () => {
+  it('publishes the reviewed Draft once, preserving opaque data and clearing Pins and pending kinds', async () => {
+    const source = call('dr-a', DATE, 'day', { callBackHours: 2, opaque: { keep: true } });
+    const f = fixture({ draft: [source], pinned: [source], pendingKinds: { [`${DATE}|day`]: 'cover' } });
+    const original = structuredClone(f.state);
+    const review = await value('rotaPreviewPublish', request(f.state));
+    expect(review).toMatchObject({ accepted: true, first: true, number: 0, changes: [], missingPlaces: 29 });
+    const payload = { ...request(f.state), token: review.token, now: '2026-04-15T12:00:00Z', note: '  Reviewed  ' };
+    const committed = await value('rotaCommitPublish', payload);
+    expect(committed.ok).toBe(true);
+    const month = committed.state.departments[0].months[MONTH];
+    expect(month.revisions).toEqual([{
+      number: 0, publishedAt: payload.now, note: 'Reviewed', calls: [source], changes: [],
+    }]);
+    expect(month.draft).toEqual([source]);
+    expect(month.pinned).toEqual([]);
+    expect(month.pendingKinds).toBeUndefined();
+    expect(month.monthMetadata).toEqual({ keep: true });
+    expect(committed.state.documentMetadata).toEqual({ keep: true });
+    expect(f.state).toEqual(original);
+    expect(await value('rotaCommitPublish', { ...payload, state: committed.state }))
+      .toMatchObject({ ok: false, refusal: { code: 'stale' } });
+    expect(await value('rotaPreviewPublish', request(committed.state)))
+      .toMatchObject({ accepted: false, refusal: { code: 'unchanged' } });
+  });
+
+  it('appends a team Revision with transition-specific attribution and read-only history', async () => {
+    const before = [call('dr-a', DATE), call('dr-b', DATE)];
+    const revisions = [{ number: 0, publishedAt: '2026-04-01T00:00:00Z', calls: before, changes: [], importedFrom: 'Invented source' }];
+    const key = transitionKey({ date: DATE, slotId: 'day', from: 'dr-a', to: 'dr-c' });
+    const f = fixture({ count: 2, draft: [call('dr-c', DATE), before[1]!], revisions, pendingKinds: { [key]: 'cover' } });
+    const review = await value('rotaPreviewPublish', request(f.state));
+    expect(review).toMatchObject({ accepted: true, first: false, number: 1 });
+    expect(review.changes).toEqual([expect.objectContaining({ from: 'dr-a', to: 'dr-c', kind: 'cover', slotName: 'Day' })]);
+    expect(review.affectedDoctors.map((doctor: { id: string }) => doctor.id)).toEqual(['dr-a', 'dr-c']);
+    const published = await value('rotaCommitPublish', { ...request(f.state), token: review.token, now: '2026-04-15T12:00:00Z' });
+    expect(published.state.departments[0].months[MONTH].revisions[0]).toEqual(revisions[0]);
+    const frozen = structuredClone(published.state);
+    const history = await value('rotaRevisionHistory', request(published.state, false));
+    expect(history.revisions.map((revision: { number: number }) => revision.number)).toEqual([1, 0]);
+    expect(history.revisions[0].holders.map((holder: { doctorId: string }) => holder.doctorId)).toEqual(['dr-c', 'dr-b']);
+    expect(history.revisions[1].importedFrom).toBe('Invented source');
+    expect(published.state).toEqual(frozen);
+    expect(await value('rotaPreviewPublish', request(f.state, false)))
+      .toMatchObject({ accepted: false, refusal: { code: 'read-only' } });
+  });
+
+  it('refuses stale publication after rule changes or route changes and malformed publication details', async () => {
+    const f = fixture({ draft: [call('dr-a', DATE)] });
+    const review = await value('rotaPreviewPublish', request(f.state));
+    const payload = { ...request(f.state), token: review.token, now: '2026-04-15T12:00:00Z' };
+    const changed = structuredClone(f.state);
+    changed.departments[0]!.department.doctors[0]!.gradeId = 'other';
+    expect(await value('rotaCommitPublish', { ...payload, state: changed }))
+      .toMatchObject({ ok: false, refusal: { code: 'stale' } });
+    expect(await value('rotaCommitPublish', { ...payload, month: '2026-05' }))
+      .toMatchObject({ ok: false, refusal: { code: 'stale' } });
+    expect(await value('rotaCommitPublish', { ...payload, now: 'invalid' }))
+      .toMatchObject({ ok: false, refusal: { code: 'invalid-publication' } });
+    expect(await value('rotaCommitPublish', { ...payload, note: 1 }))
+      .toMatchObject({ ok: false, refusal: { code: 'invalid-publication' } });
+    expect(f.month.revisions).toEqual([]);
+  });
+
+  it('reviews existing Hard breaks without silently changing the shared publish policy', async () => {
+    const f = fixture({ draft: [call('dr-a', DATE), call('dr-a', DATE)] });
+    const review = await value('rotaPreviewPublish', request(f.state));
+    expect(review.accepted).toBe(true);
+    expect(review.hardCount).toBeGreaterThan(0);
+    expect(review.breaks.some((item: { strength: string }) => item.strength === 'hard')).toBe(true);
+  });
+
+  it.each([['', undefined], ['٠', 0], ['۲٫۵', 2.5], ['2.5', 2.5]] as const)(
+    'records home Call-back input %s on only the selected Call and Pin, with exact Undo', async (raw, hours) => {
+      const source = call('dr-a', DATE, 'day', { callBackHours: 1, metadata: { keep: true } });
+      const peer = call('dr-b', DATE, 'day', { callBackHours: 4 });
+      const base = fixture();
+      const f = fixture({ slots: [{ ...base.slot('day', 2), presence: 'home' }], draft: [source, peer], pinned: [source] });
+      const original = structuredClone(f.state);
+      const action = { type: 'set-call-back', cell: cell(DATE, 'day', 'dr-a'), raw };
+      const proposed = await value('rotaPreviewEdit', { ...request(f.state), action });
+      expect(proposed.accepted).toBe(true);
+      const changed = await value('rotaCommitEdit', { ...request(f.state), action, token: proposed.token });
+      expect(changed.ok).toBe(true);
+      const expected = call('dr-a', DATE, 'day', { metadata: { keep: true }, ...(hours === undefined ? {} : { callBackHours: hours }) });
+      expect(changed.state.departments[0].months[MONTH].draft).toEqual([expected, peer]);
+      expect(changed.state.departments[0].months[MONTH].pinned).toEqual([expected]);
+      const restored = await value('rotaRestoreSnapshot', { ...request(changed.state), snapshot: changed.snapshot });
+      expect(restored.ok).toBe(true);
+      expect(restored.state).toEqual(original);
+      expect(f.state).toEqual(original);
+    });
+
+  it('publishes callback-hours-only edits to later Revisions', async () => {
+    const source = call('dr-a', DATE, 'day', { opaqueCallData: { keep: true } });
+    const firstRevision = {
+      number: 0,
+      publishedAt: '2026-04-01T00:00:00Z',
+      calls: [source],
+      changes: [],
+      importedFrom: 'Invented source',
+    };
+    const base = fixture();
+    const f = fixture({
+      slots: [{ ...base.slot('day'), presence: 'home' }],
+      draft: [source],
+      revisions: [firstRevision],
+    });
+
+    const editHours = async (state: AppState, raw: string): Promise<AppState> => {
+      const action = { type: 'set-call-back', cell: cell(DATE, 'day', 'dr-a'), raw };
+      const preview = await value('rotaPreviewEdit', { ...request(state), action });
+      expect(preview.accepted).toBe(true);
+      const committed = await value('rotaCommitEdit', { ...request(state), action, token: preview.token });
+      expect(committed.ok).toBe(true);
+      return committed.state as AppState;
+    };
+
+    let revisionNumber = 1;
+    const publishHours = async (state: AppState, expected: Call): Promise<AppState> => {
+      const view = await value('rotaView', request(state));
+      expect(view.dirty).toBe(true);
+      expect(view.actions.canPublish).toBe(true);
+
+      const review = await value('rotaPreviewPublish', request(state));
+      expect(review.accepted).toBe(true);
+      expect(review.first).toBe(false);
+      expect(review.changes).toEqual([]);
+
+      const before = structuredClone(state.departments[0]!.months[MONTH]!.revisions);
+      const committed = await value('rotaCommitPublish', {
+        ...request(state),
+        token: review.token,
+        now: `2026-04-0${revisionNumber + 1}T12:00:00Z`,
+      });
+      expect(committed.ok).toBe(true);
+      const publishedMonth = committed.state.departments[0].months[MONTH];
+      expect(publishedMonth.revisions.slice(0, -1)).toEqual(before);
+      expect(publishedMonth.revisions.at(-1)!.calls).toEqual([expected]);
+      expect((publishedMonth as MonthRecord & { monthMetadata: { keep: boolean } }).monthMetadata).toEqual({ keep: true });
+      revisionNumber++;
+      return committed.state as AppState;
+    };
+
+    let state = await editHours(f.state, '2');
+    state = await publishHours(state, { ...source, callBackHours: 2 });
+    state = await editHours(state, '4');
+    state = await publishHours(state, { ...source, callBackHours: 4 });
+    state = await editHours(state, '');
+    state = await publishHours(state, source);
+
+    const month = state.departments[0]!.months[MONTH]!;
+    expect(month.revisions).toHaveLength(4);
+    expect(month.revisions[0]).toEqual(firstRevision);
+    expect(month.revisions[1]!.calls).toEqual([{ ...source, callBackHours: 2 }]);
+    expect(month.revisions[2]!.calls).toEqual([{ ...source, callBackHours: 4 }]);
+    expect(month.revisions[3]!.calls).toEqual([source]);
+    expect(month.draft).toEqual([source]);
+    expect(await value('rotaPreviewPublish', request(state)))
+      .toMatchObject({ accepted: false, refusal: { code: 'unchanged' } });
+    expect((f.month as MonthRecord & { monthMetadata: { keep: boolean } }).monthMetadata).toEqual({ keep: true });
+    expect(f.month.revisions).toEqual([firstRevision]);
+  });
+
+  it.each(['-1', '9', 'NaN', 'Infinity', '0x2', '2,5'])('refuses invalid home Call-back input %s without writing', async raw => {
+    const base = fixture();
+    const f = fixture({ slots: [{ ...base.slot('day'), presence: 'home' }], draft: [call('dr-a', DATE)] });
+    const original = structuredClone(f.state);
+    const action = { type: 'set-call-back', cell: cell(DATE, 'day', 'dr-a'), raw };
+    const proposed = await value('rotaPreviewEdit', { ...request(f.state), action });
+    expect(proposed.accepted).toBe(false);
+    const changed = await value('rotaCommitEdit', { ...request(f.state), action, token: proposed.token });
+    expect(changed.ok).toBe(false);
+    expect(changed.state).toBeUndefined();
+    expect(f.state).toEqual(original);
+  });
+
+  it('guards Call-back entry against non-home Slots, read-only Revisions and changed availability hours', async () => {
+    const source = call('dr-a', DATE);
+    const f = fixture({ draft: [source] });
+    const action = { type: 'set-call-back', cell: cell(DATE, 'day', 'dr-a'), raw: '2' };
+    expect((await value('rotaPreviewEdit', { ...request(f.state), action })).refusal.code).toBe('not-home-call');
+    f.record.department.slots[0]!.presence = 'home';
+    const proposed = await value('rotaPreviewEdit', { ...request(f.state), action });
+    expect(proposed.accepted).toBe(true);
+    f.record.department.slots[0]!.hours.weekday.hours = 1;
+    expect((await value('rotaCommitEdit', { ...request(f.state), action, token: proposed.token })).refusal.code).toBe('stale');
+    expect((await value('rotaPreviewEdit', { ...request(f.state), action })).accepted).toBe(false);
+    f.month.revisions.push({ number: 0, publishedAt: '2026-04-01T00:00:00Z', calls: [source], changes: [] });
+    expect((await value('rotaPreviewEdit', { ...request(f.state, false), action })).refusal.code).toBe('read-only');
+  });
+
+  it('replays the independent native parity scripts with full state and view data', () => {
+    const fixtureJSON = (name: string) => JSON.parse(readFileSync(
+      `../../apple/EvenrotaTests/Fixtures/${name}.json`, 'utf8'));
+    const script = fixtureJSON('rota-script');
+    const goldens = fixtureJSON('rota-goldens');
+    expect(script.scenarios).toHaveLength(goldens.scenarios.length);
+    for (const [scenarioIndex, scenario] of script.scenarios.entries()) {
+      let state = JSON.parse(scenario.initialState);
+      let snapshot: unknown;
+      const expectedScenario = goldens.scenarios[scenarioIndex];
+      expect(scenario.name).toBe(expectedScenario.name);
+      expect(scenario.steps).toHaveLength(expectedScenario.steps.length);
+      for (const [stepIndex, step] of scenario.steps.entries()) {
+        const label = `${scenario.name} step ${stepIndex}`;
+        const payload = { ...request(state, step.editing ?? true), action: step.action };
+        const invoke = (kind: (typeof ROTA_KINDS)[number], extra = {}) => {
+          const reply = runRota(kind, { ...payload, ...extra });
+          expect(reply.idsUsed, label).toBe(0);
+          return reply.value as Record<string, any>;
+        };
+        let result: Record<string, any> | undefined;
+        switch (step.kind) {
+          case 'edit':
+          case 'refuse':
+          case 'stale': {
+            const preview = invoke('rotaPreviewEdit');
+            expect(preview.accepted, label).toBe(step.kind !== 'refuse');
+            if (step.kind === 'refuse') expect(preview.refusal?.code, label).toBe(step.refusal);
+            result = invoke('rotaCommitEdit', { token: step.kind === 'stale' ? 'deliberately-stale' : preview.token });
+            break;
+          }
+          case 'restore':
+            result = invoke('rotaRestoreSnapshot', { snapshot });
+            break;
+          case 'stale-restore':
+            result = invoke('rotaRestoreSnapshot', { snapshot: { ...(snapshot as object), expectedToken: 'stale' } });
+            break;
+          case 'wrong-context':
+            result = invoke('rotaRestoreSnapshot', { snapshot: { ...(snapshot as object), month: '2026-05' } });
+            break;
+          case 'discard':
+            result = invoke('rotaDiscardChanges');
+            break;
+          case 'reload':
+            state = JSON.parse(JSON.stringify(state));
+            break;
+          case 'view':
+            break;
+          default:
+            throw new Error(`Unknown step ${step.kind}`);
+        }
+        if (result) {
+          expect(result.ok, label).toBe(!step.refusal);
+          expect(result.refusal?.code, label).toBe(step.refusal);
+          if (result.ok) {
+            state = result.state;
+            snapshot = result.snapshot;
+          } else {
+            expect(result.state, label).toBeUndefined();
+            expect(result.snapshot, label).toBeUndefined();
+          }
+        }
+        const expected = expectedScenario.steps[stepIndex];
+        expect(state, label).toEqual(JSON.parse(expected.state));
+        const view = invoke('rotaView', { state });
+        expect(view.validation, label).toEqual(expected.validation);
+        expect(view.capacity, label).toEqual(expected.capacity);
+        expect(view.slots[0].holders, label).toEqual(expected.holders);
+        expect(new Set(view.breaks.map((item: { id: string }) => item.id)).size, label).toBe(view.breaks.length);
+        expect(view.token, label).toEqual(expect.any(String));
+        const { token: _token, ...viewFields } = view;
+        expect(viewFields, label).toEqual(expected.view);
+      }
+    }
+  });
+
+  it('keeps the existing-Draft toolbar for manually assigned Calls', async () => {
+    const empty = fixture();
+    expect((await value('rotaView', request(empty.state))).neverGenerated).toBe(true);
+    const assigned = fixture({ draft: [call('dr-a', DATE)] });
+    expect((await value('rotaView', request(assigned.state))).neverGenerated).toBe(false);
+  });
+
+  it('hides working-copy Pins in a read-only Published Rota without erasing them', async () => {
+    const source = call('dr-a', DATE);
+    const f = fixture({ draft: [source], pinned: [source],
+      revisions: [{ number: 0, publishedAt: '2026-04-01T00:00:00Z', calls: [source], changes: [] }] });
+    const readonly = await value('rotaView', { ...request(f.state), editing: false });
+    expect(readonly.slots[0].holders[0].pinned).toBe(false);
+    expect(readonly.slots[0].cells[0].holders[0].pinned).toBe(false);
+    expect(readonly.actions.canDiscardChanges).toBe(false);
+    expect((await value('rotaView', request(f.state))).actions.canDiscardChanges).toBe(true);
+    expect((await value('rotaView', request(f.state))).slots[0].holders[0].pinned).toBe(true);
+    expect(f.state.departments[0]!.months[MONTH]!.pinned).toEqual([source]);
+  });
+
+  it('registers the non-solving Rota bridge kinds', () => {
+    expect(ROTA_KINDS).toEqual([
+      'rotaView',
+      'rotaCandidates',
+      'rotaPreviewEdit',
+      'rotaCommitEdit',
+      'rotaRestoreSnapshot',
+      'rotaDiscardChanges',
+      'rotaPrepareGeneration',
+      'rotaCommitGeneration',
+      'rotaPrepareExplanation',
+      'rotaPreviewExplanation',
+      'rotaCommitExplanation',
+      'rotaPreviewPublish',
+      'rotaCommitPublish',
+      'rotaRevisionHistory',
+    ]);
+  });
+
+  it('views ordered dates, every individual holder, Pins, shortages and stable duplicate-break ids', async () => {
+    const first = call('dr-a', DATE, 'day', { opaqueCallData: { keep: 'first' } });
+    const second = call('dr-b', DATE, 'day', { callBackHours: 2.5, opaqueCallData: { keep: 'second' } });
+    const overCapacity = call('dr-c', DATE, 'day');
+    const f = fixture({ count: 2, draft: [first, second, overCapacity], pinned: [second] });
+
+    const view = await value('rotaView', { ...request(f.state), editing: false });
+    expect(view.dates[0].date).toBe('2026-04-01');
+    expect(view.dates.at(-1).date).toBe('2026-04-30');
+    expect(view.slots[0]).toMatchObject({ id: 'day', presence: 'inHouse', identityParts: [] });
+    expect(view.slots[0].holders).toEqual([
+      expect.objectContaining({ date: DATE, slotId: 'day', doctorId: 'dr-a', doctorName: 'Amina Example', pinned: false, opaqueCallData: { keep: 'first' } }),
+      expect.objectContaining({ date: DATE, slotId: 'day', doctorId: 'dr-b', doctorName: 'Bashir Example', pinned: true, callBackHours: 2.5 }),
+      expect.objectContaining({ date: DATE, slotId: 'day', doctorId: 'dr-c' }),
+    ]);
+    expect(view.capacity.affectedCells).toBe(29);
+    expect(view.capacity.missingPlaces).toBeGreaterThanOrEqual(1);
+    expect(new Set(view.breaks.map((item: { id: string }) => item.id).filter(Boolean)).size).toBe(view.breaks.length);
+  });
+
+  it('supplies the shared home and backup Slot identity to native readers', async () => {
+    const base = fixture();
+    const primary = base.state.departments[0]!.department.slots[0]!;
+    const backup: Slot = { ...primary, id: 'backup', name: 'Backup', presence: 'home',
+      tier: 'backup', primarySlotId: primary.id };
+    const f = fixture({ slots: [primary, backup] });
+    const view = await value('rotaView', request(f.state));
+    expect(view.slots[1].identityParts).toEqual(['home', `backup for ${primary.name}`]);
+  });
+
+  it('prepares and guards a whole-Draft explanation, preserving retained hours, Pins and exact Undo', async () => {
+    const base = fixture();
+    const retained = call('dr-a', DATE, 'day', { callBackHours: 2, metadata: { keep: true } });
+    const f = fixture({ slots: [{ ...base.slot('day', 2), presence: 'home' }], draft: [retained], pinned: [retained],
+      pendingKinds: { 'unrelated|legacy': 'cover' } });
+    const original = structuredClone(f.state);
+    const target = { date: DATE, slotId: 'day' };
+    const prepared = await value('rotaPrepareExplanation', { ...request(f.state), target });
+    expect(prepared.ok).toBe(true);
+    expect(prepared.input.current).toEqual([retained]);
+    expect(prepared.input.input.pinned).toEqual([retained]);
+    const explanation = { ...target, possible: true, calls: [call('dr-a', DATE), call('dr-b', DATE)],
+      message: 'Invented proposal', addedBreaks: [], newlyEmpty: [] };
+    const payload = { ...request(f.state), target, token: prepared.token, explanation };
+    const proposed = await value('rotaPreviewExplanation', payload);
+    expect(proposed.accepted).toBe(true);
+    expect(proposed.message).toBe('Invented proposal');
+    expect(proposed.newlyEmpty).toEqual([]);
+    expect(proposed.changes).toEqual([expect.objectContaining({ date: DATE, slotId: 'day', to: 'dr-b', toName: 'Bashir Example' })]);
+    const committed = await value('rotaCommitExplanation', payload);
+    const action = { type: 'apply-explanation', target, token: prepared.token, explanation };
+    const editorPreview = await value('rotaPreviewEdit', { ...request(f.state), action });
+    expect(editorPreview.accepted).toBe(true);
+    const editorCommit = await value('rotaCommitEdit', { ...request(f.state), action, token: editorPreview.token });
+    expect(editorCommit).toEqual(committed);
+    const droppedPin = { ...action, explanation: { ...explanation, calls: [call('dr-c', DATE), call('dr-b', DATE)] } };
+    expect((await value('rotaPreviewEdit', { ...request(f.state), action: droppedPin })).refusal.code).toBe('pinned');
+    expect(committed.ok).toBe(true);
+    expect(committed.state.departments[0].months[MONTH].draft).toEqual([retained, call('dr-b', DATE)]);
+    expect(committed.state.departments[0].months[MONTH].pinned).toEqual([retained]);
+    expect(committed.state.departments[0].months[MONTH].pendingKinds).toBeUndefined();
+    const restored = await value('rotaRestoreSnapshot', { ...request(committed.state), snapshot: committed.snapshot });
+    expect(restored.ok).toBe(true);
+    expect(restored.state).toEqual(original);
+    f.record.department.slots[0]!.count = { weekday: 3 };
+    expect((await value('rotaCommitExplanation', payload)).refusal.code).toBe('stale');
+    expect((await value('rotaCommitEdit', { ...request(f.state), action, token: editorPreview.token })).refusal.code).toBe('stale');
+  });
+
+  it('derives new and worsened shortages from the whole Draft rather than trusting the explanation summary', async () => {
+    const otherDate = '2026-04-15';
+    const partialDate = '2026-04-20';
+    const f = fixture({ count: 2, draft: [
+      call('dr-a', otherDate), call('dr-b', otherDate), call('dr-c', partialDate),
+    ] });
+    const original = structuredClone(f.state);
+    const target = { date: DATE, slotId: 'day' };
+    const prepared = await value('rotaPrepareExplanation', { ...request(f.state), target });
+    const explanation = { ...target, possible: true,
+      calls: [call('dr-a', DATE), call('dr-c', DATE), call('dr-b', otherDate)],
+      message: 'Moves Calls to fill the selected Slot.', addedBreaks: [], newlyEmpty: [] };
+    const preview = await value('rotaPreviewExplanation', {
+      ...request(f.state), target, token: prepared.token, explanation,
+    });
+    expect(preview.accepted).toBe(true);
+    expect(preview.newlyEmpty).toEqual([
+      { date: otherDate, slotId: 'day', slotName: 'Day', missing: 1, additionalMissing: 1 },
+      { date: partialDate, slotId: 'day', slotName: 'Day', missing: 2, additionalMissing: 1 },
+    ]);
+    expect(f.state).toEqual(original);
+  });
+
+  it('preserves an impossible explanation reason without offering changes or saving', async () => {
+    const f = fixture();
+    const target = { date: DATE, slotId: 'day' };
+    const prepared = await value('rotaPrepareExplanation', { ...request(f.state), target });
+    const preview = await value('rotaPreviewExplanation', {
+      ...request(f.state), target, token: prepared.token,
+      explanation: { ...target, possible: false, message: 'No eligible Doctor is available.',
+        addedBreaks: [], newlyEmpty: [] },
+    });
+    expect(preview).toMatchObject({ accepted: false, refusal: { code: 'impossible' },
+      message: 'No eligible Doctor is available.', changes: [], newlyEmpty: [] });
+  });
+
+  it('refuses impossible, wrong-target, incomplete, newly Hard and Published explanation proposals', async () => {
+    const f = fixture();
+    const target = { date: DATE, slotId: 'day' };
+    const prepared = await value('rotaPrepareExplanation', { ...request(f.state), target });
+    expect(prepared.ok).toBe(true);
+    const explanation = { ...target, possible: true, calls: [call('dr-a', DATE)],
+      message: 'Invented proposal', addedBreaks: [], newlyEmpty: [] };
+    const payload = { ...request(f.state), target, token: prepared.token, explanation };
+    for (const [replacement, code] of [
+      [{ ...explanation, possible: false }, 'impossible'],
+      [{ ...explanation, slotId: 'elsewhere' }, 'invalid-result'],
+      [{ ...explanation, calls: [] }, 'not-filled'],
+      [{ ...explanation, calls: [call('missing-doctor', DATE)] }, 'new-hard'],
+    ] as const) {
+      const result = await value('rotaCommitExplanation', { ...payload, explanation: replacement });
+      expect(result.ok).toBe(false);
+      expect(result.refusal.code).toBe(code);
+      expect(result.state).toBeUndefined();
+    }
+    f.month.revisions.push({ number: 0, publishedAt: '2026-04-01T00:00:00Z', calls: [], changes: [] });
+    expect((await value('rotaPrepareExplanation', { ...request(f.state), target })).refusal.code).toBe('published');
+  });
+
+  it('commits an ordinary edit and restores one token-bound Undo snapshot', async () => {
+    const old = call('dr-a', DATE, 'day', { callBackHours: 2, opaqueCallData: { keep: true } });
+    const f = fixture({ draft: [old], pinned: [old], pendingKinds: { 'legacy|kind': 'cover' } });
+    const action = { type: 'replace', cell: cell(DATE, 'day', 'dr-a'), doctorId: 'dr-b' };
+    const preview = await value('rotaPreviewEdit', { ...request(f.state), action });
+    expect(preview.accepted).toBe(true);
+    const committed = await value('rotaCommitEdit', { ...request(f.state), action, token: preview.token });
+    expect(committed.ok).toBe(true);
+    const changed = committed.state.departments[0].months[MONTH];
+    expect(changed.draft).toEqual([{ doctorId: 'dr-b', date: DATE, slotId: 'day', opaqueCallData: { keep: true } }]);
+    expect(changed.pinned).toEqual(changed.draft);
+    expect(committed.snapshot).toMatchObject({ departmentId: 'dept-invented', month: MONTH, expectedToken: expect.any(String) });
+    const restored = await value('rotaRestoreSnapshot', {
+      ...request(committed.state),
+      snapshot: committed.snapshot,
+    });
+    expect(restored.ok).toBe(true);
+    expect(restored.state.departments[0].months[MONTH]).toMatchObject({
+      draft: [old],
+      pinned: [old],
+      pendingKinds: { 'legacy|kind': 'cover' },
+      monthMetadata: { keep: true },
+    });
+  });
+
+  it('preserves peer cover transitions when adding to a published team cell', async () => {
+    const first = call('dr-a', DATE);
+    const second = call('dr-b', DATE);
+    const peerTransition = transitionKey({ date: DATE, slotId: 'day', from: 'dr-a', to: 'dr-b' });
+    const f = fixture({
+      count: 3,
+      draft: [first, second],
+      revisions: [{ number: 0, publishedAt: '2026-04-01T00:00:00Z', calls: [first, second], changes: [] }],
+      pendingKinds: { [peerTransition]: 'cover' },
+    });
+    const before = structuredClone(f.state);
+    const action = { type: 'add', cell: cell(DATE), doctorId: 'dr-c' };
+    const preview = await value('rotaPreviewEdit', { ...request(f.state), action });
+    expect(preview.accepted).toBe(true);
+    const committed = await value('rotaCommitEdit', { ...request(f.state), action, token: preview.token });
+    expect(committed.ok).toBe(true);
+    expect(committed.state.departments[0].months[MONTH].pendingKinds).toEqual({
+      [peerTransition]: 'cover',
+      [transitionKey({ date: DATE, slotId: 'day', to: 'dr-c' })]: 'cover',
+    });
+    expect(f.state).toEqual(before);
+  });
+
+  it('removes and undoes an excess Call on a Slot that no longer runs', async () => {
+    const holder = call('dr-a', DATE);
+    const offDaySlot = { ...fSlot(), weekdays: [1, 2, 4, 5, 6] as Slot['weekdays'] };
+    const f = fixture({ slots: [offDaySlot], draft: [holder], pinned: [holder] });
+    const view = await value('rotaView', request(f.state));
+    expect(view.slots[0].cells.find((item: { date: string }) => item.date === DATE)).toMatchObject({
+      required: 0,
+      holders: [expect.objectContaining({ doctorId: 'dr-a', pinned: true })],
+    });
+    const action = { type: 'remove-one', cell: cell(DATE, 'day', 'dr-a') };
+    const preview = await value('rotaPreviewEdit', { ...request(f.state), action });
+    expect(preview.accepted).toBe(true);
+    const committed = await value('rotaCommitEdit', { ...request(f.state), action, token: preview.token });
+    expect(committed.ok).toBe(true);
+    expect(committed.state.departments[0].months[MONTH].draft).toEqual([]);
+    expect(committed.state.departments[0].months[MONTH].pinned).toEqual([]);
+    const restored = await value('rotaRestoreSnapshot', {
+      ...request(committed.state),
+      snapshot: committed.snapshot,
+    });
+    expect(restored.ok).toBe(true);
+    expect(restored.state.departments[0].months[MONTH].draft).toEqual([holder]);
+    expect(restored.state.departments[0].months[MONTH].pinned).toEqual([holder]);
+  });
+
+  it('refuses malformed action discriminators explicitly', async () => {
+    const f = fixture();
+    const malformed = { type: 'not-a-rota-action', cell: cell(DATE), doctorId: 'dr-b' };
+    const preview = await value('rotaPreviewEdit', { ...request(f.state), action: malformed });
+    expect(preview.accepted).toBe(false);
+    expect(preview.refusal.code).toBe('invalid-action');
+    const committed = await value('rotaCommitEdit', { ...request(f.state), action: malformed, token: preview.token });
+    expect(committed.ok).toBe(false);
+    expect(committed.refusal.code).toBe('invalid-action');
+  });
+
+  it('discards only a published working copy and preserves revision history', async () => {
+    const official = call('dr-a', DATE);
+    const revision = { number: 0, publishedAt: '2026-04-01T00:00:00Z', calls: [official], changes: [] };
+    const working = call('dr-b', DATE);
+    const f = fixture({ draft: [working], pinned: [working], revisions: [revision], pendingKinds: { [`${DATE}|day`]: 'cover' } });
+    const discarded = await value('rotaDiscardChanges', request(f.state));
+    expect(discarded.ok).toBe(true);
+    expect(discarded.state.departments[0].months[MONTH]).toMatchObject({
+      draft: [official],
+      pinned: [],
+      revisions: [revision],
+    });
+    expect(discarded.state.departments[0].months[MONTH]).not.toHaveProperty('pendingKinds');
+    expect(discarded.state.departments[0].recordMetadata).toEqual({ keep: true });
+    expect((await value('rotaDiscardChanges', request(fixture().state))).refusal.code).toBe('unpublished');
+  });
+
+  it.each([
+    ['Call metadata', (state: AppState) => {
+      const target = state.departments[0]!.months[MONTH]!.draft[0] as Call & { opaqueCallData: unknown };
+      target.opaqueCallData = { version: 2 };
+    }],
+    ['Slot count', (state: AppState) => {
+      (state.departments[0]!.department.slots[0]!.count as { weekday: number }).weekday = 2;
+    }],
+    ['month input', (state: AppState) => { state.departments[0]!.leaves.push({ id: 'leave', doctorId: 'dr-c', from: DATE, to: DATE, type: 'annual' }); }],
+    ['Pin content', (state: AppState) => {
+      const target = state.departments[0]!.months[MONTH]!.pinned[0] as Call & { pinMetadata: string };
+      target.pinMetadata = 'changed';
+    }],
+    ['Revision content', (state: AppState) => {
+      state.departments[0]!.months[MONTH]!.revisions[0]!.note = 'changed';
+    }],
+  ])('rejects a stale preview after %s changes', async (_label, mutate) => {
+    const old = call('dr-a', DATE, 'day', { opaqueCallData: { version: 1 } });
+    const revision = { number: 0, publishedAt: '2026-04-01T00:00:00Z', calls: [old], changes: [] };
+    const f = fixture({ draft: [old], pinned: [old], revisions: [revision] });
+    const action = { type: 'replace', cell: cell(DATE, 'day', 'dr-a'), doctorId: 'dr-b' };
+    const tokenized = await value('rotaPreviewEdit', { ...request(f.state), action });
+    expect(tokenized.token).toEqual(expect.any(String));
+    const changed = structuredClone(f.state);
+    mutate(changed);
+    const refusal = await value('rotaCommitEdit', {
+      ...request(changed),
+      action,
+      token: tokenized.token,
+    });
+    expect(refusal.ok).toBe(false);
+    expect(refusal.refusal.code).toBe('stale');
+    expect(refusal.state).toBeUndefined();
+    expect(changed.departments[0]!.months[MONTH]!.draft[0]!.doctorId).toBe('dr-a');
+  });
+
+  it('swaps the selected team holders only and retains peer Pins', async () => {
+    const a = call('dr-a', '2026-04-01');
+    const peerA = call('dr-c', '2026-04-01');
+    const b = call('dr-b', '2026-04-02');
+    const peerB = call('dr-d', '2026-04-02');
+    const f = fixture({ count: 2, draft: [a, peerA, b, peerB], pinned: [peerA, peerB] });
+    const action = {
+      type: 'swap',
+      a: cell('2026-04-01', 'day', 'dr-a'),
+      b: cell('2026-04-02', 'day', 'dr-b'),
+    };
+    const preview = await value('rotaPreviewEdit', { ...request(f.state), action });
+    const committed = await value('rotaCommitEdit', { ...request(f.state), action, token: preview.token });
+    expect(committed.ok).toBe(true);
+    const next = committed.state.departments[0].months[MONTH];
+    expect(next.draft.map((item: Call) => item.doctorId)).toEqual(['dr-b', 'dr-c', 'dr-a', 'dr-d']);
+    expect(next.pinned.map((item: Call) => item.doctorId)).toEqual(['dr-c', 'dr-d', 'dr-b', 'dr-a']);
+  });
+
+  it('does not accept client-injected Calls as a commit proposal', async () => {
+    const f = fixture({ draft: [call('dr-a', DATE)] });
+    const action = { type: 'replace', cell: cell(DATE, 'day', 'dr-a'), doctorId: 'dr-b' };
+    const preview = await value('rotaPreviewEdit', { ...request(f.state), action });
+    const injected = call('dr-d', DATE, 'day', { injected: true });
+    const committed = await value('rotaCommitEdit', {
+      ...request(f.state),
+      action,
+      token: preview.token,
+      proposedCalls: [injected],
+      previewSucceeded: true,
+    });
+    expect(committed.ok).toBe(true);
+    expect(committed.state.departments[0].months[MONTH].draft).toEqual([call('dr-b', DATE)]);
+    expect(committed.state.departments[0].months[MONTH].draft).not.toContainEqual(injected);
+  });
+
+  it('rejects a newly introduced Hard break and leaves the full state unchanged', async () => {
+    const first = call('dr-a', DATE, 'day');
+    const secondSlot = { id: 'night', name: 'Night', gradeIds: ['grade-invented'], hours: { weekday: { start: '18:00', hours: 8 } } } as Slot;
+    const f = fixture({ slots: [fSlot(), secondSlot], draft: [first] });
+    const action = { type: 'add', cell: cell(DATE, 'night'), doctorId: 'dr-a' };
+    const before = structuredClone(f.state);
+    const preview = await value('rotaPreviewEdit', { ...request(f.state), action });
+    expect(preview.accepted).toBe(false);
+    expect(preview.refusal.code).toBe('new-hard');
+    const committed = await value('rotaCommitEdit', { ...request(f.state), action, token: preview.token });
+    expect(committed.ok).toBe(false);
+    expect(committed.refusal.code).toBe('new-hard');
+    expect(committed.state).toBeUndefined();
+    expect(f.state).toEqual(before);
+  });
+
+  it('preserves full state metadata and reports partial shortage places separately from affected cells', async () => {
+    const only = call('dr-a', DATE, 'day', { opaqueCallData: { preserve: [1, 2] } });
+    const f = fixture({ count: 3, draft: [only], pinned: [only] });
+    const view = await value('rotaView', request(f.state));
+    expect(view.capacity.affectedCells).toBe(30);
+    expect(view.capacity.missingPlaces).toBeGreaterThan(view.capacity.affectedCells);
+
+    const action = { type: 'replace', cell: cell(DATE, 'day', 'dr-a'), doctorId: 'dr-b' };
+    const preview = await value('rotaPreviewEdit', { ...request(f.state), action });
+    const committed = await value('rotaCommitEdit', { ...request(f.state), action, token: preview.token });
+    expect(committed.ok).toBe(true);
+    expect(committed.state.documentMetadata).toEqual({ keep: true });
+    expect(committed.state.departments[0].recordMetadata).toEqual({ keep: true });
+    expect(committed.state.departments[0].months[MONTH].monthMetadata).toEqual({ keep: true });
+    expect(committed.state.departments[0].months[MONTH].draft[0].opaqueCallData).toEqual({ preserve: [1, 2] });
+  });
+});
+
+function fSlot(): Slot {
+  return {
+    id: 'day',
+    name: 'Day',
+    gradeIds: ['grade-invented'],
+    count: { weekday: 1, weekend: 1 },
+    hours: { weekday: { start: '08:00', hours: 8 } },
+  };
+}
+
+describe('native generation preparation and commit', () => {
+  const now = '2026-04-15T10:00:00.000Z';
+  const generation = { mode: 'full', seed: 7 } as const;
+  const result: GenerateResult = {
+    status: 'optimal', calls: [call('dr-b', DATE)], breaks: [], empty: [], fairness: [],
+    strictCost: 0, softCost: 0, stages: [], warnings: [],
+  };
+
+  it.each(['full', 'partial'] as const)('matches shared %s preparation and commit without mutating source state', async mode => {
+    const before = transitionKey({ date: '2026-04-01', slotId: 'day', from: 'dr-a', to: 'dr-b' });
+    const after = transitionKey({ date: '2026-04-03', slotId: 'day', from: 'dr-a', to: 'dr-b' });
+    const f = fixture({
+      draft: [call('dr-a', DATE, 'day', { metadata: { keep: true } })],
+      pinned: [call('dr-a', DATE)], pendingKinds: { [before]: 'swap', [after]: 'cover' },
+    });
+    const source = structuredClone(f.state);
+    const from = mode === 'partial' ? '2026-04-02' : undefined;
+    const options = { stageTimeLimitSeconds: 20, softGap: 0.001 };
+    const args = { input: monthInput(f.record, MONTH), draft: f.month.draft, pinned: f.month.pinned,
+      revisions: 0, seed: 7, from, options };
+    const shared = prepareGeneration(args);
+    const prepared = await value('rotaPrepareGeneration', { ...request(f.state), generation: { mode, seed: 7, from, options } });
+    expect(prepared.ok).toBe(true);
+    expect(prepared.input).toEqual(shared.input);
+    expect(prepared.budgetMilliseconds).toBe(90_000);
+    expect(prepared.snapshot.editor).toEqual({ draft: f.month.draft, pinned: f.month.pinned, kinds: f.month.pendingKinds });
+    const committed = await value('rotaCommitGeneration', { ...request(f.state), preparation: prepared.preparation, result, now });
+    const expected = commitGeneration({ record: f.record, month: MONTH, plan: shared, result, now,
+      currentInputFingerprint: inputFingerprint(args.input) });
+    expect(expected.outcome).toBe('applied');
+    if (expected.outcome !== 'applied') throw new Error('Expected shared commit to apply');
+    const expectedState = structuredClone(source);
+    expectedState.departments[0]!.months[MONTH] = expected.month;
+    expect(committed.ok).toBe(true);
+    expect(committed.state).toEqual(expectedState);
+    const restored = await value('rotaRestoreSnapshot', { ...request(committed.state), snapshot: committed.snapshot });
+    expect(restored.ok).toBe(true);
+    expect(restored.state.departments[0].months[MONTH]).toEqual({ ...f.month, lastGeneration: expected.month.lastGeneration });
+    expect(f.state).toEqual(source);
+  });
+
+  it.each([
+    { mode: 'partial', seed: 7 },
+    { mode: 'partial', seed: 7, from: '2026-05-01' },
+    { mode: 'partial', seed: 7, from: '2026-04-31' },
+    { mode: 'full', seed: 7, from: DATE },
+    { mode: 'unknown', seed: 7 },
+    { mode: 'full', seed: 1.5 },
+    { mode: 'full', seed: 7, options: { seed: 8 } },
+    { mode: 'full', seed: 7, options: { stageTimeLimitSeconds: 0 } },
+  ])('refuses malformed generation configuration %j without state output', async invalid => {
+    const f = fixture();
+    const prepared = await value('rotaPrepareGeneration', { ...request(f.state), generation: invalid });
+    expect(prepared.ok).toBe(false);
+    expect(prepared.state).toBeUndefined();
+    expect(prepared.input).toBeUndefined();
+  });
+
+  it('allows only editable partial regeneration of a Published Rota', async () => {
+    const official = call('dr-a', DATE);
+    const f = fixture({ draft: [official], revisions: [{ number: 0, publishedAt: now, calls: [official], changes: [] }] });
+    expect((await value('rotaPrepareGeneration', { ...request(f.state, false), generation })).refusal.code).toBe('read-only');
+    expect((await value('rotaPrepareGeneration', { ...request(f.state), generation })).refusal.code).toBe('published');
+    const prepared = await value('rotaPrepareGeneration', { ...request(f.state), generation: { mode: 'partial', seed: 7, from: DATE } });
+    expect(prepared.ok).toBe(true);
+    expect(prepared.input.keep).toEqual([official]);
+    expect(prepared.input.regenerateFrom).toBe(DATE);
+  });
+
+  it('binds preparation to full Call content, input, Revision contents and seed', async () => {
+    const f = fixture({ draft: [call('dr-a', DATE, 'day', { callBackHours: 2 })] });
+    const prepared = await value('rotaPrepareGeneration', { ...request(f.state), generation });
+    const changes = [
+      (s: AppState) => { s.departments[0]!.months[MONTH]!.draft[0]!.callBackHours = 3; },
+      (s: AppState) => { s.departments[0]!.department.slots[0]!.name = 'Changed'; },
+      (s: AppState) => { s.departments[0]!.months[MONTH]!.pendingKinds = { [`${DATE}|day`]: 'swap' }; },
+    ];
+    for (const change of changes) {
+      const changed = structuredClone(f.state);
+      change(changed);
+      const refused = await value('rotaCommitGeneration', { ...request(changed), preparation: prepared.preparation, result, now });
+      expect(refused.refusal.code).toBe('stale');
+      expect(refused.state).toBeUndefined();
+    }
+    const changedSeed = await value('rotaCommitGeneration', { ...request(f.state),
+      preparation: { ...prepared.preparation, seed: 8 }, result, now });
+    expect(changedSeed.refusal.code).toBe('stale');
+
+    const official = call('dr-a', DATE);
+    const published = fixture({ draft: [official], revisions: [{ number: 0, publishedAt: now, calls: [official], changes: [] }] });
+    const partial = await value('rotaPrepareGeneration', { ...request(published.state),
+      generation: { mode: 'partial', seed: 7, from: DATE } });
+    published.month.revisions[0]!.note = 'Updated without changing Revision count';
+    expect((await value('rotaCommitGeneration', { ...request(published.state),
+      preparation: partial.preparation, result, now })).refusal.code).toBe('stale');
+  });
+
+  it('keeps cancelled, failed, wrong-context and removed-Department results unwritten', async () => {
+    const f = fixture();
+    const prepared = await value('rotaPrepareGeneration', { ...request(f.state), generation });
+    const args = { ...request(f.state), preparation: prepared.preparation, result, now };
+    for (const [extra, code] of [
+      [{ cancelled: true }, 'cancelled'],
+      [{ result: { ...result, status: 'failed' } }, 'failed'],
+      [{ preparation: { ...prepared.preparation, month: '2026-05' } }, 'wrong-context'],
+      [{ state: { ...f.state, departments: [] } }, 'not-shown'],
+      [{ now: 'not-a-time' }, 'invalid-time'],
+      [{ result: { ...result, calls: null } }, 'invalid-result'],
+    ] as const) {
+      const refused = await value('rotaCommitGeneration', { ...args, ...extra });
+      expect(refused.refusal.code).toBe(code);
+      expect(refused.state).toBeUndefined();
+      expect(refused.snapshot).toBeUndefined();
+    }
+  });
+
+  it('retains a time-limit status and preserves unrelated changes made while solving', async () => {
+    const f = fixture();
+    const prepared = await value('rotaPrepareGeneration', { ...request(f.state), generation });
+    f.state.lastBackupAt = now;
+    const committed = await value('rotaCommitGeneration', { ...request(f.state), preparation: prepared.preparation,
+      result: { ...result, status: 'time-limit' }, now });
+    expect(committed.ok).toBe(true);
+    expect(committed.state.lastBackupAt).toBe(now);
+    expect(committed.state.departments[0].months[MONTH].lastGeneration).toEqual({ at: now, seed: 7, status: 'time-limit', stages: [] });
+  });
+});

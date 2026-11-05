@@ -23,7 +23,7 @@ build() {
   # injects its own pdf.js, so the lazy branch that loads it never runs
   # here and stays an unloaded external import.
   "$esbuild" "$apple/core/entry.ts" --bundle --format=esm --platform=browser \
-    --target=safari26 --external:'node:*' --external:./pdfjsBrowser --minify --legal-comments=eof \
+    --target=safari26 --external:'node:*' --external:./pdfjsBrowser --loader:.ttf=dataurl --minify --legal-comments=eof \
     --outfile="$dest/core.js" --log-level=warning
   cp "$root/packages/highs-wasm/wasm/highs.wasm" "$dest/highs.wasm"
   # Plan 207 step 1: pdf.js reads text PDFs inside the core. The nested worker

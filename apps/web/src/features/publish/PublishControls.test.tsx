@@ -105,3 +105,44 @@ describe('PublishControls while a generate runs', () => {
     expect(screen.getByTestId<HTMLButtonElement>('publish-next').disabled).toBe(true);
   });
 });
+
+describe('PublishControls for callback-hours-only revisions', () => {
+  it('offers publish and discard with an explanation when only callback hours changed', () => {
+    const hoursOnly = {
+      month: MONTH,
+      draft: [{ ...OFFICIAL[0]!, callBackHours: 3 }],
+      pinned: [],
+      revisions: [{ number: 0, publishedAt: '2026-04-01T00:00:00Z', calls: OFFICIAL, changes: [] }],
+    } satisfies MonthRecord;
+
+    render(
+      <PublishControls
+        record={record()}
+        month={MONTH}
+        rota={rotaOf(hoursOnly, {})}
+        viewingRevision={null}
+        onViewRevision={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByTestId<HTMLButtonElement>('publish-next').disabled).toBe(false);
+    expect(screen.getByTestId<HTMLButtonElement>('discard').disabled).toBe(false);
+    expect(screen.getByText('Recorded Call-back hours have changed. Call assignments are unchanged.')).toBeTruthy();
+  });
+
+  it('does not offer publish-next when callback hours are unchanged', () => {
+    const unchanged = published(OFFICIAL);
+
+    render(
+      <PublishControls
+        record={record()}
+        month={MONTH}
+        rota={rotaOf(unchanged, {})}
+        viewingRevision={null}
+        onViewRevision={vi.fn()}
+      />,
+    );
+
+    expect(screen.queryByTestId('publish-next')).toBeNull();
+  });
+});

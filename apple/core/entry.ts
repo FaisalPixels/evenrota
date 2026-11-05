@@ -31,7 +31,12 @@ import { CORE_KINDS, type CoreReply, type CoreRequest, type EngineKind } from '.
 import { isInputsKind, runInputs } from './inputs';
 import { isImportKind, runImport } from './import';
 import { isSetupKind, runSetup } from './setup';
+import { isRotaKind, runRota } from './rota';
 import { generateWithSolverMemory } from './solverMemory';
+import { solveTimeoutMs } from '../../apps/web/src/engine/solveBudget';
+import { runRotaExport } from './export';
+import { runFairnessView } from './fairness';
+import { isCompareKind, runCompare } from './compare';
 
 declare const self: DedicatedWorkerGlobalScope;
 
@@ -41,6 +46,8 @@ let currentHighs: ReturnType<typeof createHighsSolver>;
 const solver = warmSolver(() => (currentHighs = createHighsSolver({ locateFile: () => new URL('highs.wasm', self.location.href).href })));
 
 async function run(kind: string, input: unknown): Promise<unknown> {
+  if (isCompareKind(kind)) return runCompare(kind, input);
+  if (isRotaKind(kind)) return runRota(kind, input);
   if (isInputsKind(kind)) return runInputs(kind, input);
   if (isSetupKind(kind)) return runSetup(kind, input);
   if (isImportKind(kind)) return runImport(kind, input);
@@ -82,6 +89,12 @@ async function run(kind: string, input: unknown): Promise<unknown> {
     case 'canonicalResult':
       // Already text: returned as a JSON string so every reply has one shape.
       return canonicalResult(input as GenerateResult);
+    case 'solveBudget':
+      return solveTimeoutMs((input as GenerateInput).options);
+    case 'rotaExport':
+      return runRotaExport(input);
+    case 'fairnessView':
+      return runFairnessView(input);
   }
 }
 

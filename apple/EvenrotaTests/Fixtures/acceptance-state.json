@@ -1,0 +1,909 @@
+{
+  "schemaVersion": 11,
+  "departments": [
+    {
+      "unitLabel": "Unit",
+      "setupComplete": true,
+      "firstMonth": "2026-04",
+      "leaves": [],
+      "dayOffRequests": [],
+      "requestCapPerMonth": 2,
+      "preferences": [],
+      "history": [],
+      "openingTotals": [],
+      "openingBalanceSkipped": true,
+      "holidayHistory": [],
+      "estimatedHolidays": {},
+      "months": {
+        "2026-04": {
+          "month": "2026-04",
+          "draft": [
+            {
+              "date": "2026-04-01",
+              "slotId": "junior",
+              "doctorId": "junior-1"
+            },
+            {
+              "date": "2026-04-01",
+              "slotId": "senior",
+              "doctorId": "senior-1"
+            },
+            {
+              "date": "2026-04-01",
+              "slotId": "consultant",
+              "doctorId": "consultant-1",
+              "callBackHours": 1.5
+            },
+            {
+              "date": "2026-04-02",
+              "slotId": "junior",
+              "doctorId": "junior-2"
+            },
+            {
+              "date": "2026-04-02",
+              "slotId": "consultant",
+              "doctorId": "consultant-2",
+              "callBackHours": 2
+            }
+          ],
+          "pinned": [
+            {
+              "date": "2026-04-01",
+              "slotId": "junior",
+              "doctorId": "junior-1"
+            }
+          ],
+          "revisions": []
+        },
+        "2026-05": {
+          "month": "2026-05",
+          "draft": [
+            {
+              "date": "2026-05-01",
+              "slotId": "junior",
+              "doctorId": "junior-1"
+            },
+            {
+              "date": "2026-05-01",
+              "slotId": "senior",
+              "doctorId": "senior-1"
+            },
+            {
+              "date": "2026-05-01",
+              "slotId": "consultant",
+              "doctorId": "consultant-1",
+              "callBackHours": 1.5
+            },
+            {
+              "date": "2026-05-02",
+              "slotId": "junior",
+              "doctorId": "junior-2"
+            },
+            {
+              "date": "2026-05-02",
+              "slotId": "consultant",
+              "doctorId": "consultant-2",
+              "callBackHours": 2
+            }
+          ],
+          "pinned": [],
+          "revisions": [
+            {
+              "number": 0,
+              "publishedAt": "2026-05-01T00:00:00.000Z",
+              "changes": [],
+              "calls": [
+                {
+                  "date": "2026-05-01",
+                  "slotId": "junior",
+                  "doctorId": "junior-1"
+                },
+                {
+                  "date": "2026-05-01",
+                  "slotId": "senior",
+                  "doctorId": "senior-1"
+                },
+                {
+                  "date": "2026-05-01",
+                  "slotId": "consultant",
+                  "doctorId": "consultant-1",
+                  "callBackHours": 1.5
+                },
+                {
+                  "date": "2026-05-02",
+                  "slotId": "junior",
+                  "doctorId": "junior-2"
+                },
+                {
+                  "date": "2026-05-02",
+                  "slotId": "consultant",
+                  "doctorId": "consultant-2",
+                  "callBackHours": 2
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "exportLayout": {
+        "organisation": "",
+        "title": "EXAMPLE GENERAL HOSPITAL: GENERAL SURGERY (INVENTED) ROTA",
+        "signatures": [],
+        "includePhonesInHtml": false
+      },
+      "department": {
+        "id": "acceptance-separate",
+        "name": "Example General Hospital: General Surgery (invented)",
+        "grades": [
+          {
+            "id": "junior",
+            "name": "Junior Resident",
+            "isResident": true
+          },
+          {
+            "id": "senior",
+            "name": "Senior Resident",
+            "isResident": true
+          },
+          {
+            "id": "specialist",
+            "name": "Specialist",
+            "isResident": false
+          },
+          {
+            "id": "consultant",
+            "name": "Consultant",
+            "isResident": false
+          }
+        ],
+        "doctors": [
+          {
+            "id": "junior-1",
+            "name": "طبيب تجريبي Junior Resident",
+            "gradeId": "junior",
+            "trainingLevel": 1
+          },
+          {
+            "id": "junior-2",
+            "name": "Invented Junior Resident With A Deliberately Long Name",
+            "gradeId": "junior",
+            "trainingLevel": 1
+          },
+          {
+            "id": "junior-3",
+            "name": "Invented Junior Resident 3",
+            "gradeId": "junior",
+            "trainingLevel": 1
+          },
+          {
+            "id": "junior-4",
+            "name": "Invented Junior Resident 4",
+            "gradeId": "junior",
+            "trainingLevel": 1
+          },
+          {
+            "id": "senior-1",
+            "name": "طبيب تجريبي Senior Resident",
+            "gradeId": "senior",
+            "trainingLevel": 4
+          },
+          {
+            "id": "senior-2",
+            "name": "Invented Senior Resident With A Deliberately Long Name",
+            "gradeId": "senior",
+            "trainingLevel": 4
+          },
+          {
+            "id": "senior-3",
+            "name": "Invented Senior Resident 3",
+            "gradeId": "senior",
+            "trainingLevel": 4
+          },
+          {
+            "id": "senior-4",
+            "name": "Invented Senior Resident 4",
+            "gradeId": "senior",
+            "trainingLevel": 4
+          },
+          {
+            "id": "specialist-1",
+            "name": "طبيب تجريبي Specialist",
+            "gradeId": "specialist"
+          },
+          {
+            "id": "specialist-2",
+            "name": "Invented Specialist With A Deliberately Long Name",
+            "gradeId": "specialist"
+          },
+          {
+            "id": "specialist-3",
+            "name": "Invented Specialist 3",
+            "gradeId": "specialist"
+          },
+          {
+            "id": "specialist-4",
+            "name": "Invented Specialist 4",
+            "gradeId": "specialist"
+          },
+          {
+            "id": "consultant-1",
+            "name": "طبيب تجريبي Consultant",
+            "gradeId": "consultant"
+          },
+          {
+            "id": "consultant-2",
+            "name": "Invented Consultant With A Deliberately Long Name",
+            "gradeId": "consultant"
+          },
+          {
+            "id": "consultant-3",
+            "name": "Invented Consultant 3",
+            "gradeId": "consultant"
+          },
+          {
+            "id": "consultant-4",
+            "name": "Invented Consultant 4",
+            "gradeId": "consultant"
+          }
+        ],
+        "slots": [
+          {
+            "id": "junior",
+            "name": "Junior Resident position",
+            "code": "JR",
+            "gradeIds": [
+              "junior"
+            ],
+            "hours": {
+              "weekday": {
+                "start": "08:00",
+                "hours": 8
+              }
+            }
+          },
+          {
+            "id": "senior",
+            "name": "Senior Resident position",
+            "code": "SR",
+            "gradeIds": [
+              "senior"
+            ],
+            "hours": {
+              "weekday": {
+                "start": "08:00",
+                "hours": 8
+              }
+            }
+          },
+          {
+            "id": "specialist",
+            "name": "Specialist position",
+            "code": "SP",
+            "gradeIds": [
+              "specialist"
+            ],
+            "hours": {
+              "weekday": {
+                "start": "08:00",
+                "hours": 8
+              }
+            }
+          },
+          {
+            "id": "consultant",
+            "name": "Consultant position",
+            "code": "CO",
+            "gradeIds": [
+              "consultant"
+            ],
+            "hours": {
+              "weekday": {
+                "start": "08:00",
+                "hours": 8
+              }
+            },
+            "presence": "home"
+          }
+        ],
+        "rules": {
+          "maxConsecutiveNights": {
+            "strength": "off",
+            "weight": 300,
+            "max": 4,
+            "restHoursAfter": 46
+          },
+          "maxConsecutiveLongShifts": {
+            "strength": "off",
+            "weight": 300,
+            "max": 4,
+            "longShiftHours": 10
+          },
+          "maxConsecutiveDays": {
+            "strength": "off",
+            "weight": 300,
+            "max": 7
+          },
+          "noQuickReturn": {
+            "strength": "off",
+            "weight": 300,
+            "hours": 16
+          },
+          "postCallOff": {
+            "strength": "off",
+            "weight": 300
+          },
+          "rollingHours": {
+            "strength": "off",
+            "weight": 300,
+            "max": 72,
+            "windowHours": 168
+          },
+          "dayOffPer7": {
+            "strength": "off",
+            "weight": 300,
+            "mode": "each-7"
+          },
+          "maxShiftLength": {
+            "strength": "off",
+            "weight": 300
+          },
+          "orDay": {
+            "strength": "strict",
+            "weight": 1000
+          },
+          "academicDay": {
+            "strength": "strict",
+            "weight": 400
+          },
+          "academicPostCall": {
+            "strength": "strict",
+            "weight": 400
+          },
+          "nightFloatBlock": {
+            "strength": "strict",
+            "weight": 300
+          },
+          "cycleBlock": {
+            "strength": "strict",
+            "weight": 300
+          },
+          "cycleRest": {
+            "strength": "strict",
+            "weight": 300
+          },
+          "cycleRhythm": {
+            "strength": "soft",
+            "weight": 60
+          },
+          "nightFloatRest": {
+            "strength": "strict",
+            "weight": 300
+          },
+          "minRest": {
+            "strength": "strict",
+            "weight": 300,
+            "hours": 8
+          },
+          "callGap": {
+            "strength": "strict",
+            "weight": 200,
+            "minDays": 3
+          },
+          "maxCallsPerMonth": {
+            "strength": "strict",
+            "weight": 150
+          },
+          "maxWeekendsPerMonth": {
+            "strength": "strict",
+            "weight": 150
+          },
+          "clinicPostCall": {
+            "strength": "strict",
+            "weight": 10,
+            "parts": [
+              "pm"
+            ]
+          },
+          "maxContinuousHours": {
+            "hours": 30
+          },
+          "fairness": {
+            "strength": "soft",
+            "carryOver": true,
+            "total": 10,
+            "weekend": 15,
+            "holiday": 15
+          },
+          "balance": {
+            "strength": "soft",
+            "weight": 5
+          },
+          "preferences": {
+            "strength": "soft",
+            "weight": 8
+          },
+          "weekendBlock": {
+            "strength": "soft",
+            "weight": 6
+          },
+          "fallbackGrade": {
+            "strength": "soft",
+            "weight": 20
+          },
+          "holidayEquity": {
+            "strength": "soft",
+            "weight": 10
+          },
+          "weeklyHours": {
+            "strength": "off",
+            "weight": 1,
+            "maxAverage": 80,
+            "windowDays": 28
+          },
+          "spacing": {
+            "strength": "off",
+            "weight": 2,
+            "preferredGapDays": 4
+          }
+        },
+        "units": [],
+        "attachments": [],
+        "holidays": [],
+        "weekendDays": [
+          5,
+          6
+        ],
+        "trainingYearStartMonth": 4
+      },
+      "presetId": "generic",
+      "leaveEntitlements": []
+    },
+    {
+      "unitLabel": "Unit",
+      "setupComplete": true,
+      "firstMonth": "2026-04",
+      "leaves": [],
+      "dayOffRequests": [],
+      "requestCapPerMonth": 2,
+      "preferences": [],
+      "history": [],
+      "openingTotals": [],
+      "openingBalanceSkipped": true,
+      "holidayHistory": [],
+      "estimatedHolidays": {},
+      "months": {
+        "2026-04": {
+          "month": "2026-04",
+          "draft": [
+            {
+              "date": "2026-04-01",
+              "slotId": "junior",
+              "doctorId": "junior-1"
+            },
+            {
+              "date": "2026-04-01",
+              "slotId": "senior",
+              "doctorId": "specialist-1"
+            },
+            {
+              "date": "2026-04-01",
+              "slotId": "consultant",
+              "doctorId": "consultant-1",
+              "callBackHours": 1.5
+            },
+            {
+              "date": "2026-04-02",
+              "slotId": "junior",
+              "doctorId": "junior-2"
+            },
+            {
+              "date": "2026-04-02",
+              "slotId": "consultant",
+              "doctorId": "consultant-2",
+              "callBackHours": 2
+            }
+          ],
+          "pinned": [
+            {
+              "date": "2026-04-01",
+              "slotId": "junior",
+              "doctorId": "junior-1"
+            }
+          ],
+          "revisions": []
+        },
+        "2026-05": {
+          "month": "2026-05",
+          "draft": [
+            {
+              "date": "2026-05-01",
+              "slotId": "junior",
+              "doctorId": "junior-1"
+            },
+            {
+              "date": "2026-05-01",
+              "slotId": "senior",
+              "doctorId": "specialist-1"
+            },
+            {
+              "date": "2026-05-01",
+              "slotId": "consultant",
+              "doctorId": "consultant-1",
+              "callBackHours": 1.5
+            },
+            {
+              "date": "2026-05-02",
+              "slotId": "junior",
+              "doctorId": "junior-2"
+            },
+            {
+              "date": "2026-05-02",
+              "slotId": "consultant",
+              "doctorId": "consultant-2",
+              "callBackHours": 2
+            }
+          ],
+          "pinned": [],
+          "revisions": [
+            {
+              "number": 0,
+              "publishedAt": "2026-05-01T00:00:00.000Z",
+              "changes": [],
+              "calls": [
+                {
+                  "date": "2026-05-01",
+                  "slotId": "junior",
+                  "doctorId": "junior-1"
+                },
+                {
+                  "date": "2026-05-01",
+                  "slotId": "senior",
+                  "doctorId": "specialist-1"
+                },
+                {
+                  "date": "2026-05-01",
+                  "slotId": "consultant",
+                  "doctorId": "consultant-1",
+                  "callBackHours": 1.5
+                },
+                {
+                  "date": "2026-05-02",
+                  "slotId": "junior",
+                  "doctorId": "junior-2"
+                },
+                {
+                  "date": "2026-05-02",
+                  "slotId": "consultant",
+                  "doctorId": "consultant-2",
+                  "callBackHours": 2
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "exportLayout": {
+        "organisation": "",
+        "title": "EXAMPLE GENERAL HOSPITAL: ALTERNATIVE COVER (INVENTED) ROTA",
+        "signatures": [],
+        "includePhonesInHtml": false
+      },
+      "department": {
+        "id": "acceptance-alternative",
+        "name": "Example General Hospital: Alternative Cover (invented)",
+        "grades": [
+          {
+            "id": "junior",
+            "name": "Junior Resident",
+            "isResident": true
+          },
+          {
+            "id": "senior",
+            "name": "Senior Resident",
+            "isResident": true
+          },
+          {
+            "id": "specialist",
+            "name": "Specialist",
+            "isResident": false
+          },
+          {
+            "id": "consultant",
+            "name": "Consultant",
+            "isResident": false
+          }
+        ],
+        "doctors": [
+          {
+            "id": "junior-1",
+            "name": "طبيب تجريبي Junior Resident",
+            "gradeId": "junior",
+            "trainingLevel": 1
+          },
+          {
+            "id": "junior-2",
+            "name": "Invented Junior Resident With A Deliberately Long Name",
+            "gradeId": "junior",
+            "trainingLevel": 1
+          },
+          {
+            "id": "junior-3",
+            "name": "Invented Junior Resident 3",
+            "gradeId": "junior",
+            "trainingLevel": 1
+          },
+          {
+            "id": "junior-4",
+            "name": "Invented Junior Resident 4",
+            "gradeId": "junior",
+            "trainingLevel": 1
+          },
+          {
+            "id": "senior-1",
+            "name": "طبيب تجريبي Senior Resident",
+            "gradeId": "senior",
+            "trainingLevel": 4
+          },
+          {
+            "id": "senior-2",
+            "name": "Invented Senior Resident With A Deliberately Long Name",
+            "gradeId": "senior",
+            "trainingLevel": 4
+          },
+          {
+            "id": "senior-3",
+            "name": "Invented Senior Resident 3",
+            "gradeId": "senior",
+            "trainingLevel": 4
+          },
+          {
+            "id": "senior-4",
+            "name": "Invented Senior Resident 4",
+            "gradeId": "senior",
+            "trainingLevel": 4
+          },
+          {
+            "id": "specialist-1",
+            "name": "طبيب تجريبي Specialist",
+            "gradeId": "specialist"
+          },
+          {
+            "id": "specialist-2",
+            "name": "Invented Specialist With A Deliberately Long Name",
+            "gradeId": "specialist"
+          },
+          {
+            "id": "specialist-3",
+            "name": "Invented Specialist 3",
+            "gradeId": "specialist"
+          },
+          {
+            "id": "specialist-4",
+            "name": "Invented Specialist 4",
+            "gradeId": "specialist"
+          },
+          {
+            "id": "consultant-1",
+            "name": "طبيب تجريبي Consultant",
+            "gradeId": "consultant"
+          },
+          {
+            "id": "consultant-2",
+            "name": "Invented Consultant With A Deliberately Long Name",
+            "gradeId": "consultant"
+          },
+          {
+            "id": "consultant-3",
+            "name": "Invented Consultant 3",
+            "gradeId": "consultant"
+          },
+          {
+            "id": "consultant-4",
+            "name": "Invented Consultant 4",
+            "gradeId": "consultant"
+          }
+        ],
+        "slots": [
+          {
+            "id": "junior",
+            "name": "Junior Resident position",
+            "code": "JR",
+            "gradeIds": [
+              "junior"
+            ],
+            "hours": {
+              "weekday": {
+                "start": "08:00",
+                "hours": 8
+              }
+            }
+          },
+          {
+            "id": "senior",
+            "name": "Senior Resident position",
+            "code": "SR",
+            "gradeIds": [
+              "senior",
+              "specialist"
+            ],
+            "hours": {
+              "weekday": {
+                "start": "08:00",
+                "hours": 8
+              }
+            }
+          },
+          {
+            "id": "consultant",
+            "name": "Consultant position",
+            "code": "CO",
+            "gradeIds": [
+              "consultant"
+            ],
+            "hours": {
+              "weekday": {
+                "start": "08:00",
+                "hours": 8
+              }
+            },
+            "presence": "home"
+          }
+        ],
+        "rules": {
+          "maxConsecutiveNights": {
+            "strength": "off",
+            "weight": 300,
+            "max": 4,
+            "restHoursAfter": 46
+          },
+          "maxConsecutiveLongShifts": {
+            "strength": "off",
+            "weight": 300,
+            "max": 4,
+            "longShiftHours": 10
+          },
+          "maxConsecutiveDays": {
+            "strength": "off",
+            "weight": 300,
+            "max": 7
+          },
+          "noQuickReturn": {
+            "strength": "off",
+            "weight": 300,
+            "hours": 16
+          },
+          "postCallOff": {
+            "strength": "off",
+            "weight": 300
+          },
+          "rollingHours": {
+            "strength": "off",
+            "weight": 300,
+            "max": 72,
+            "windowHours": 168
+          },
+          "dayOffPer7": {
+            "strength": "off",
+            "weight": 300,
+            "mode": "each-7"
+          },
+          "maxShiftLength": {
+            "strength": "off",
+            "weight": 300
+          },
+          "orDay": {
+            "strength": "strict",
+            "weight": 1000
+          },
+          "academicDay": {
+            "strength": "strict",
+            "weight": 400
+          },
+          "academicPostCall": {
+            "strength": "strict",
+            "weight": 400
+          },
+          "nightFloatBlock": {
+            "strength": "strict",
+            "weight": 300
+          },
+          "cycleBlock": {
+            "strength": "strict",
+            "weight": 300
+          },
+          "cycleRest": {
+            "strength": "strict",
+            "weight": 300
+          },
+          "cycleRhythm": {
+            "strength": "soft",
+            "weight": 60
+          },
+          "nightFloatRest": {
+            "strength": "strict",
+            "weight": 300
+          },
+          "minRest": {
+            "strength": "strict",
+            "weight": 300,
+            "hours": 8
+          },
+          "callGap": {
+            "strength": "strict",
+            "weight": 200,
+            "minDays": 3
+          },
+          "maxCallsPerMonth": {
+            "strength": "strict",
+            "weight": 150
+          },
+          "maxWeekendsPerMonth": {
+            "strength": "strict",
+            "weight": 150
+          },
+          "clinicPostCall": {
+            "strength": "strict",
+            "weight": 10,
+            "parts": [
+              "pm"
+            ]
+          },
+          "maxContinuousHours": {
+            "hours": 30
+          },
+          "fairness": {
+            "strength": "soft",
+            "carryOver": true,
+            "total": 10,
+            "weekend": 15,
+            "holiday": 15
+          },
+          "balance": {
+            "strength": "soft",
+            "weight": 5
+          },
+          "preferences": {
+            "strength": "soft",
+            "weight": 8
+          },
+          "weekendBlock": {
+            "strength": "soft",
+            "weight": 6
+          },
+          "fallbackGrade": {
+            "strength": "soft",
+            "weight": 20
+          },
+          "holidayEquity": {
+            "strength": "soft",
+            "weight": 10
+          },
+          "weeklyHours": {
+            "strength": "off",
+            "weight": 1,
+            "maxAverage": 80,
+            "windowDays": 28
+          },
+          "spacing": {
+            "strength": "off",
+            "weight": 2,
+            "preferredGapDays": 4
+          }
+        },
+        "units": [],
+        "attachments": [],
+        "holidays": [],
+        "weekendDays": [
+          5,
+          6
+        ],
+        "trainingYearStartMonth": 4
+      },
+      "presetId": "generic",
+      "leaveEntitlements": []
+    }
+  ],
+  "hospitals": [],
+  "activeDepartmentId": "acceptance-separate",
+  "lastBackupAt": null
+}

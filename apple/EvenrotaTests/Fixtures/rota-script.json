@@ -1,0 +1,356 @@
+{
+  "departmentId": "dept-invented",
+  "month": "2026-04",
+  "scenarios": [
+    {
+      "name": "legacy-count-one",
+      "initialState": "{\"schemaVersion\":11,\"departments\":[{\"department\":{\"id\":\"dept-invented\",\"name\":\"Invented Rota Department\",\"weekendDays\":[6,0],\"trainingYearStartMonth\":7,\"grades\":[{\"id\":\"grade-invented\",\"name\":\"Resident\",\"isResident\":true}],\"units\":[],\"doctors\":[{\"id\":\"dr-a\",\"name\":\"Doctor A Example\",\"gradeId\":\"grade-invented\"},{\"id\":\"dr-b\",\"name\":\"Doctor B Example\",\"gradeId\":\"grade-invented\"},{\"id\":\"dr-c\",\"name\":\"Doctor C Example\",\"gradeId\":\"grade-invented\"},{\"id\":\"dr-d\",\"name\":\"Doctor D Example\",\"gradeId\":\"grade-invented\"}],\"attachments\":[],\"slots\":[{\"id\":\"day\",\"name\":\"Day\",\"gradeIds\":[\"grade-invented\"],\"weekdays\":[3],\"hours\":{\"weekday\":{\"start\":\"08:00\",\"hours\":8}}}],\"holidays\":[],\"rules\":{\"maxConsecutiveNights\":{\"strength\":\"off\",\"weight\":300,\"max\":4,\"restHoursAfter\":46},\"maxConsecutiveLongShifts\":{\"strength\":\"off\",\"weight\":300,\"max\":4,\"longShiftHours\":10},\"maxConsecutiveDays\":{\"strength\":\"off\",\"weight\":300,\"max\":7},\"noQuickReturn\":{\"strength\":\"off\",\"weight\":300,\"hours\":16},\"postCallOff\":{\"strength\":\"off\",\"weight\":300},\"rollingHours\":{\"strength\":\"off\",\"weight\":300,\"max\":72,\"windowHours\":168},\"dayOffPer7\":{\"strength\":\"off\",\"weight\":300,\"mode\":\"each-7\"},\"maxShiftLength\":{\"strength\":\"off\",\"weight\":300},\"orDay\":{\"strength\":\"strict\",\"weight\":1000},\"academicDay\":{\"strength\":\"strict\",\"weight\":400},\"academicPostCall\":{\"strength\":\"strict\",\"weight\":400},\"nightFloatBlock\":{\"strength\":\"strict\",\"weight\":300},\"cycleBlock\":{\"strength\":\"strict\",\"weight\":300},\"cycleRest\":{\"strength\":\"strict\",\"weight\":300},\"cycleRhythm\":{\"strength\":\"soft\",\"weight\":60},\"nightFloatRest\":{\"strength\":\"strict\",\"weight\":300},\"minRest\":{\"strength\":\"strict\",\"weight\":300,\"hours\":8},\"callGap\":{\"strength\":\"strict\",\"weight\":200,\"minDays\":3},\"maxCallsPerMonth\":{\"strength\":\"strict\",\"weight\":150},\"maxWeekendsPerMonth\":{\"strength\":\"strict\",\"weight\":150},\"clinicPostCall\":{\"strength\":\"strict\",\"weight\":10,\"parts\":[\"pm\"]},\"maxContinuousHours\":{\"hours\":30},\"fairness\":{\"strength\":\"soft\",\"carryOver\":false,\"total\":10,\"weekend\":15,\"holiday\":15},\"balance\":{\"strength\":\"soft\",\"weight\":5},\"preferences\":{\"strength\":\"soft\",\"weight\":8},\"weekendBlock\":{\"strength\":\"soft\",\"weight\":6},\"fallbackGrade\":{\"strength\":\"soft\",\"weight\":20},\"holidayEquity\":{\"strength\":\"soft\",\"weight\":10},\"weeklyHours\":{\"strength\":\"soft\",\"weight\":1,\"maxAverage\":80,\"windowDays\":28},\"spacing\":{\"strength\":\"soft\",\"weight\":2,\"preferredGapDays\":4}}},\"presetId\":\"generic\",\"unitLabel\":\"Unit\",\"setupComplete\":true,\"firstMonth\":\"2026-04\",\"leaves\":[],\"dayOffRequests\":[],\"requestCapPerMonth\":2,\"preferences\":[],\"history\":[],\"openingTotals\":[],\"openingBalanceSkipped\":true,\"holidayHistory\":[],\"estimatedHolidays\":{},\"months\":{\"2026-04\":{\"month\":\"2026-04\",\"draft\":[{\"date\":\"2026-04-01\",\"slotId\":\"day\",\"doctorId\":\"dr-a\",\"callBackHours\":3,\"metadata\":{\"preserve\":\"dr-a\",\"nested\":[\"opaque\",42]}},{\"date\":\"2026-04-08\",\"slotId\":\"day\",\"doctorId\":\"dr-b\",\"callBackHours\":0,\"metadata\":{\"preserve\":\"dr-b\",\"nested\":[\"opaque\",42]}}],\"pinned\":[{\"date\":\"2026-04-01\",\"slotId\":\"day\",\"doctorId\":\"dr-a\",\"callBackHours\":3,\"metadata\":{\"preserve\":\"dr-a\",\"nested\":[\"opaque\",42]}},{\"date\":\"2026-04-08\",\"slotId\":\"day\",\"doctorId\":\"dr-b\",\"callBackHours\":0,\"metadata\":{\"preserve\":\"dr-b\",\"nested\":[\"opaque\",42]}}],\"revisions\":[],\"monthMetadata\":{\"keep\":true}}},\"exportLayout\":{\"organisation\":\"\",\"title\":\"INVENTED ROTA DEPARTMENT ROTA\",\"signatures\":[],\"includePhonesInHtml\":false},\"leaveEntitlements\":[],\"recordMetadata\":{\"keep\":true}}],\"hospitals\":[],\"activeDepartmentId\":\"dept-invented\",\"lastBackupAt\":null,\"documentMetadata\":{\"keep\":true}}",
+      "steps": [
+        {
+          "kind": "view"
+        },
+        {
+          "kind": "edit",
+          "action": {
+            "type": "replace",
+            "cell": {
+              "date": "2026-04-01",
+              "slotId": "day"
+            },
+            "doctorId": "dr-c"
+          }
+        },
+        {
+          "kind": "reload"
+        },
+        {
+          "kind": "restore"
+        },
+        {
+          "kind": "stale-restore",
+          "refusal": "stale"
+        },
+        {
+          "kind": "edit",
+          "action": {
+            "type": "swap",
+            "a": {
+              "date": "2026-04-01",
+              "slotId": "day"
+            },
+            "b": {
+              "date": "2026-04-08",
+              "slotId": "day"
+            }
+          }
+        },
+        {
+          "kind": "restore"
+        },
+        {
+          "kind": "edit",
+          "action": {
+            "type": "toggle-pin",
+            "cell": {
+              "date": "2026-04-01",
+              "slotId": "day"
+            }
+          }
+        },
+        {
+          "kind": "restore"
+        },
+        {
+          "kind": "edit",
+          "action": {
+            "type": "remove-one",
+            "cell": {
+              "date": "2026-04-01",
+              "slotId": "day"
+            }
+          }
+        },
+        {
+          "kind": "edit",
+          "action": {
+            "type": "add",
+            "cell": {
+              "date": "2026-04-01",
+              "slotId": "day"
+            },
+            "doctorId": "dr-d"
+          }
+        },
+        {
+          "kind": "wrong-context",
+          "refusal": "wrong-context"
+        },
+        {
+          "kind": "stale",
+          "action": {
+            "type": "toggle-pin",
+            "cell": {
+              "date": "2026-04-01",
+              "slotId": "day",
+              "doctorId": "dr-d"
+            }
+          },
+          "refusal": "stale"
+        },
+        {
+          "kind": "refuse",
+          "action": {
+            "type": "remove-one",
+            "cell": {
+              "date": "2026-04-01",
+              "slotId": "day",
+              "doctorId": "dr-a"
+            }
+          },
+          "refusal": "invalid-source"
+        },
+        {
+          "kind": "refuse",
+          "action": {
+            "type": "add",
+            "cell": {
+              "date": "2026-04-01",
+              "slotId": "day"
+            },
+            "doctorId": "dr-d"
+          },
+          "refusal": "duplicate"
+        },
+        {
+          "kind": "discard",
+          "refusal": "unpublished"
+        }
+      ]
+    },
+    {
+      "name": "team",
+      "initialState": "{\"schemaVersion\":11,\"departments\":[{\"department\":{\"id\":\"dept-invented\",\"name\":\"Invented Rota Department\",\"weekendDays\":[6,0],\"trainingYearStartMonth\":7,\"grades\":[{\"id\":\"grade-invented\",\"name\":\"Resident\",\"isResident\":true}],\"units\":[],\"doctors\":[{\"id\":\"dr-a\",\"name\":\"Doctor A Example\",\"gradeId\":\"grade-invented\"},{\"id\":\"dr-b\",\"name\":\"Doctor B Example\",\"gradeId\":\"grade-invented\"},{\"id\":\"dr-c\",\"name\":\"Doctor C Example\",\"gradeId\":\"grade-invented\"},{\"id\":\"dr-d\",\"name\":\"Doctor D Example\",\"gradeId\":\"grade-invented\"}],\"attachments\":[],\"slots\":[{\"id\":\"day\",\"name\":\"Day\",\"gradeIds\":[\"grade-invented\"],\"weekdays\":[3],\"hours\":{\"weekday\":{\"start\":\"08:00\",\"hours\":8}},\"count\":{\"weekday\":2,\"weekend\":2}}],\"holidays\":[],\"rules\":{\"maxConsecutiveNights\":{\"strength\":\"off\",\"weight\":300,\"max\":4,\"restHoursAfter\":46},\"maxConsecutiveLongShifts\":{\"strength\":\"off\",\"weight\":300,\"max\":4,\"longShiftHours\":10},\"maxConsecutiveDays\":{\"strength\":\"off\",\"weight\":300,\"max\":7},\"noQuickReturn\":{\"strength\":\"off\",\"weight\":300,\"hours\":16},\"postCallOff\":{\"strength\":\"off\",\"weight\":300},\"rollingHours\":{\"strength\":\"off\",\"weight\":300,\"max\":72,\"windowHours\":168},\"dayOffPer7\":{\"strength\":\"off\",\"weight\":300,\"mode\":\"each-7\"},\"maxShiftLength\":{\"strength\":\"off\",\"weight\":300},\"orDay\":{\"strength\":\"strict\",\"weight\":1000},\"academicDay\":{\"strength\":\"strict\",\"weight\":400},\"academicPostCall\":{\"strength\":\"strict\",\"weight\":400},\"nightFloatBlock\":{\"strength\":\"strict\",\"weight\":300},\"cycleBlock\":{\"strength\":\"strict\",\"weight\":300},\"cycleRest\":{\"strength\":\"strict\",\"weight\":300},\"cycleRhythm\":{\"strength\":\"soft\",\"weight\":60},\"nightFloatRest\":{\"strength\":\"strict\",\"weight\":300},\"minRest\":{\"strength\":\"strict\",\"weight\":300,\"hours\":8},\"callGap\":{\"strength\":\"strict\",\"weight\":200,\"minDays\":3},\"maxCallsPerMonth\":{\"strength\":\"strict\",\"weight\":150},\"maxWeekendsPerMonth\":{\"strength\":\"strict\",\"weight\":150},\"clinicPostCall\":{\"strength\":\"strict\",\"weight\":10,\"parts\":[\"pm\"]},\"maxContinuousHours\":{\"hours\":30},\"fairness\":{\"strength\":\"soft\",\"carryOver\":false,\"total\":10,\"weekend\":15,\"holiday\":15},\"balance\":{\"strength\":\"soft\",\"weight\":5},\"preferences\":{\"strength\":\"soft\",\"weight\":8},\"weekendBlock\":{\"strength\":\"soft\",\"weight\":6},\"fallbackGrade\":{\"strength\":\"soft\",\"weight\":20},\"holidayEquity\":{\"strength\":\"soft\",\"weight\":10},\"weeklyHours\":{\"strength\":\"soft\",\"weight\":1,\"maxAverage\":80,\"windowDays\":28},\"spacing\":{\"strength\":\"soft\",\"weight\":2,\"preferredGapDays\":4}}},\"presetId\":\"generic\",\"unitLabel\":\"Unit\",\"setupComplete\":true,\"firstMonth\":\"2026-04\",\"leaves\":[],\"dayOffRequests\":[],\"requestCapPerMonth\":2,\"preferences\":[],\"history\":[],\"openingTotals\":[],\"openingBalanceSkipped\":true,\"holidayHistory\":[],\"estimatedHolidays\":{},\"months\":{\"2026-04\":{\"month\":\"2026-04\",\"draft\":[{\"date\":\"2026-04-01\",\"slotId\":\"day\",\"doctorId\":\"dr-a\",\"callBackHours\":3,\"metadata\":{\"preserve\":\"dr-a\",\"nested\":[\"opaque\",42]}},{\"date\":\"2026-04-08\",\"slotId\":\"day\",\"doctorId\":\"dr-b\",\"callBackHours\":0,\"metadata\":{\"preserve\":\"dr-b\",\"nested\":[\"opaque\",42]}}],\"pinned\":[{\"date\":\"2026-04-01\",\"slotId\":\"day\",\"doctorId\":\"dr-a\",\"callBackHours\":3,\"metadata\":{\"preserve\":\"dr-a\",\"nested\":[\"opaque\",42]}},{\"date\":\"2026-04-08\",\"slotId\":\"day\",\"doctorId\":\"dr-b\",\"callBackHours\":0,\"metadata\":{\"preserve\":\"dr-b\",\"nested\":[\"opaque\",42]}}],\"revisions\":[],\"monthMetadata\":{\"keep\":true}}},\"exportLayout\":{\"organisation\":\"\",\"title\":\"INVENTED ROTA DEPARTMENT ROTA\",\"signatures\":[],\"includePhonesInHtml\":false},\"leaveEntitlements\":[],\"recordMetadata\":{\"keep\":true}}],\"hospitals\":[],\"activeDepartmentId\":\"dept-invented\",\"lastBackupAt\":null,\"documentMetadata\":{\"keep\":true}}",
+      "steps": [
+        {
+          "kind": "view"
+        },
+        {
+          "kind": "edit",
+          "action": {
+            "type": "replace",
+            "cell": {
+              "date": "2026-04-01",
+              "slotId": "day",
+              "doctorId": "dr-a"
+            },
+            "doctorId": "dr-c"
+          }
+        },
+        {
+          "kind": "reload"
+        },
+        {
+          "kind": "restore"
+        },
+        {
+          "kind": "stale-restore",
+          "refusal": "stale"
+        },
+        {
+          "kind": "edit",
+          "action": {
+            "type": "swap",
+            "a": {
+              "date": "2026-04-01",
+              "slotId": "day",
+              "doctorId": "dr-a"
+            },
+            "b": {
+              "date": "2026-04-08",
+              "slotId": "day",
+              "doctorId": "dr-b"
+            }
+          }
+        },
+        {
+          "kind": "restore"
+        },
+        {
+          "kind": "edit",
+          "action": {
+            "type": "toggle-pin",
+            "cell": {
+              "date": "2026-04-01",
+              "slotId": "day",
+              "doctorId": "dr-a"
+            }
+          }
+        },
+        {
+          "kind": "restore"
+        },
+        {
+          "kind": "edit",
+          "action": {
+            "type": "remove-one",
+            "cell": {
+              "date": "2026-04-01",
+              "slotId": "day",
+              "doctorId": "dr-a"
+            }
+          }
+        },
+        {
+          "kind": "edit",
+          "action": {
+            "type": "add",
+            "cell": {
+              "date": "2026-04-01",
+              "slotId": "day"
+            },
+            "doctorId": "dr-d"
+          }
+        },
+        {
+          "kind": "wrong-context",
+          "refusal": "wrong-context"
+        },
+        {
+          "kind": "stale",
+          "action": {
+            "type": "toggle-pin",
+            "cell": {
+              "date": "2026-04-01",
+              "slotId": "day",
+              "doctorId": "dr-d"
+            }
+          },
+          "refusal": "stale"
+        },
+        {
+          "kind": "refuse",
+          "action": {
+            "type": "remove-one",
+            "cell": {
+              "date": "2026-04-01",
+              "slotId": "day",
+              "doctorId": "dr-a"
+            }
+          },
+          "refusal": "invalid-source"
+        },
+        {
+          "kind": "refuse",
+          "action": {
+            "type": "add",
+            "cell": {
+              "date": "2026-04-01",
+              "slotId": "day"
+            },
+            "doctorId": "dr-d"
+          },
+          "refusal": "duplicate"
+        },
+        {
+          "kind": "discard",
+          "refusal": "unpublished"
+        }
+      ]
+    },
+    {
+      "name": "excess-calls",
+      "initialState": "{\"schemaVersion\":11,\"departments\":[{\"department\":{\"id\":\"dept-invented\",\"name\":\"Invented Rota Department\",\"weekendDays\":[6,0],\"trainingYearStartMonth\":7,\"grades\":[{\"id\":\"grade-invented\",\"name\":\"Resident\",\"isResident\":true}],\"units\":[],\"doctors\":[{\"id\":\"dr-a\",\"name\":\"Doctor A Example\",\"gradeId\":\"grade-invented\"},{\"id\":\"dr-b\",\"name\":\"Doctor B Example\",\"gradeId\":\"grade-invented\"},{\"id\":\"dr-c\",\"name\":\"Doctor C Example\",\"gradeId\":\"grade-invented\"},{\"id\":\"dr-d\",\"name\":\"Doctor D Example\",\"gradeId\":\"grade-invented\"}],\"attachments\":[],\"slots\":[{\"id\":\"day\",\"name\":\"Day\",\"gradeIds\":[\"grade-invented\"],\"weekdays\":[3],\"hours\":{\"weekday\":{\"start\":\"08:00\",\"hours\":8}},\"count\":{\"weekday\":2,\"weekend\":2}}],\"holidays\":[],\"rules\":{\"maxConsecutiveNights\":{\"strength\":\"off\",\"weight\":300,\"max\":4,\"restHoursAfter\":46},\"maxConsecutiveLongShifts\":{\"strength\":\"off\",\"weight\":300,\"max\":4,\"longShiftHours\":10},\"maxConsecutiveDays\":{\"strength\":\"off\",\"weight\":300,\"max\":7},\"noQuickReturn\":{\"strength\":\"off\",\"weight\":300,\"hours\":16},\"postCallOff\":{\"strength\":\"off\",\"weight\":300},\"rollingHours\":{\"strength\":\"off\",\"weight\":300,\"max\":72,\"windowHours\":168},\"dayOffPer7\":{\"strength\":\"off\",\"weight\":300,\"mode\":\"each-7\"},\"maxShiftLength\":{\"strength\":\"off\",\"weight\":300},\"orDay\":{\"strength\":\"strict\",\"weight\":1000},\"academicDay\":{\"strength\":\"strict\",\"weight\":400},\"academicPostCall\":{\"strength\":\"strict\",\"weight\":400},\"nightFloatBlock\":{\"strength\":\"strict\",\"weight\":300},\"cycleBlock\":{\"strength\":\"strict\",\"weight\":300},\"cycleRest\":{\"strength\":\"strict\",\"weight\":300},\"cycleRhythm\":{\"strength\":\"soft\",\"weight\":60},\"nightFloatRest\":{\"strength\":\"strict\",\"weight\":300},\"minRest\":{\"strength\":\"strict\",\"weight\":300,\"hours\":8},\"callGap\":{\"strength\":\"strict\",\"weight\":200,\"minDays\":3},\"maxCallsPerMonth\":{\"strength\":\"strict\",\"weight\":150},\"maxWeekendsPerMonth\":{\"strength\":\"strict\",\"weight\":150},\"clinicPostCall\":{\"strength\":\"strict\",\"weight\":10,\"parts\":[\"pm\"]},\"maxContinuousHours\":{\"hours\":30},\"fairness\":{\"strength\":\"soft\",\"carryOver\":false,\"total\":10,\"weekend\":15,\"holiday\":15},\"balance\":{\"strength\":\"soft\",\"weight\":5},\"preferences\":{\"strength\":\"soft\",\"weight\":8},\"weekendBlock\":{\"strength\":\"soft\",\"weight\":6},\"fallbackGrade\":{\"strength\":\"soft\",\"weight\":20},\"holidayEquity\":{\"strength\":\"soft\",\"weight\":10},\"weeklyHours\":{\"strength\":\"soft\",\"weight\":1,\"maxAverage\":80,\"windowDays\":28},\"spacing\":{\"strength\":\"soft\",\"weight\":2,\"preferredGapDays\":4}}},\"presetId\":\"generic\",\"unitLabel\":\"Unit\",\"setupComplete\":true,\"firstMonth\":\"2026-04\",\"leaves\":[],\"dayOffRequests\":[],\"requestCapPerMonth\":2,\"preferences\":[],\"history\":[],\"openingTotals\":[],\"openingBalanceSkipped\":true,\"holidayHistory\":[],\"estimatedHolidays\":{},\"months\":{\"2026-04\":{\"month\":\"2026-04\",\"draft\":[{\"date\":\"2026-04-01\",\"slotId\":\"day\",\"doctorId\":\"dr-a\",\"callBackHours\":3,\"metadata\":{\"preserve\":\"dr-a\",\"nested\":[\"opaque\",42]}},{\"date\":\"2026-04-08\",\"slotId\":\"day\",\"doctorId\":\"dr-b\",\"callBackHours\":0,\"metadata\":{\"preserve\":\"dr-b\",\"nested\":[\"opaque\",42]}},{\"date\":\"2026-04-01\",\"slotId\":\"day\",\"doctorId\":\"dr-c\",\"callBackHours\":0,\"metadata\":{\"preserve\":\"dr-c\",\"nested\":[\"opaque\",42]}},{\"date\":\"2026-04-01\",\"slotId\":\"day\",\"doctorId\":\"dr-d\",\"callBackHours\":0,\"metadata\":{\"preserve\":\"dr-d\",\"nested\":[\"opaque\",42]}}],\"pinned\":[{\"date\":\"2026-04-01\",\"slotId\":\"day\",\"doctorId\":\"dr-a\",\"callBackHours\":3,\"metadata\":{\"preserve\":\"dr-a\",\"nested\":[\"opaque\",42]}},{\"date\":\"2026-04-08\",\"slotId\":\"day\",\"doctorId\":\"dr-b\",\"callBackHours\":0,\"metadata\":{\"preserve\":\"dr-b\",\"nested\":[\"opaque\",42]}},{\"date\":\"2026-04-01\",\"slotId\":\"day\",\"doctorId\":\"dr-c\",\"callBackHours\":0,\"metadata\":{\"preserve\":\"dr-c\",\"nested\":[\"opaque\",42]}},{\"date\":\"2026-04-01\",\"slotId\":\"day\",\"doctorId\":\"dr-d\",\"callBackHours\":0,\"metadata\":{\"preserve\":\"dr-d\",\"nested\":[\"opaque\",42]}}],\"revisions\":[],\"monthMetadata\":{\"keep\":true}}},\"exportLayout\":{\"organisation\":\"\",\"title\":\"INVENTED ROTA DEPARTMENT ROTA\",\"signatures\":[],\"includePhonesInHtml\":false},\"leaveEntitlements\":[],\"recordMetadata\":{\"keep\":true}}],\"hospitals\":[],\"activeDepartmentId\":\"dept-invented\",\"lastBackupAt\":null,\"documentMetadata\":{\"keep\":true}}",
+      "steps": [
+        {
+          "kind": "view"
+        },
+        {
+          "kind": "edit",
+          "action": {
+            "type": "remove-one",
+            "cell": {
+              "date": "2026-04-01",
+              "slotId": "day",
+              "doctorId": "dr-c"
+            }
+          }
+        },
+        {
+          "kind": "restore"
+        },
+        {
+          "kind": "edit",
+          "action": {
+            "type": "remove-all",
+            "cell": {
+              "date": "2026-04-01",
+              "slotId": "day"
+            }
+          }
+        },
+        {
+          "kind": "restore"
+        }
+      ]
+    },
+    {
+      "name": "published",
+      "initialState": "{\"schemaVersion\":11,\"departments\":[{\"department\":{\"id\":\"dept-invented\",\"name\":\"Invented Rota Department\",\"weekendDays\":[6,0],\"trainingYearStartMonth\":7,\"grades\":[{\"id\":\"grade-invented\",\"name\":\"Resident\",\"isResident\":true}],\"units\":[],\"doctors\":[{\"id\":\"dr-a\",\"name\":\"Doctor A Example\",\"gradeId\":\"grade-invented\"},{\"id\":\"dr-b\",\"name\":\"Doctor B Example\",\"gradeId\":\"grade-invented\"},{\"id\":\"dr-c\",\"name\":\"Doctor C Example\",\"gradeId\":\"grade-invented\"},{\"id\":\"dr-d\",\"name\":\"Doctor D Example\",\"gradeId\":\"grade-invented\"}],\"attachments\":[],\"slots\":[{\"id\":\"day\",\"name\":\"Day\",\"gradeIds\":[\"grade-invented\"],\"weekdays\":[3],\"hours\":{\"weekday\":{\"start\":\"08:00\",\"hours\":8}}}],\"holidays\":[],\"rules\":{\"maxConsecutiveNights\":{\"strength\":\"off\",\"weight\":300,\"max\":4,\"restHoursAfter\":46},\"maxConsecutiveLongShifts\":{\"strength\":\"off\",\"weight\":300,\"max\":4,\"longShiftHours\":10},\"maxConsecutiveDays\":{\"strength\":\"off\",\"weight\":300,\"max\":7},\"noQuickReturn\":{\"strength\":\"off\",\"weight\":300,\"hours\":16},\"postCallOff\":{\"strength\":\"off\",\"weight\":300},\"rollingHours\":{\"strength\":\"off\",\"weight\":300,\"max\":72,\"windowHours\":168},\"dayOffPer7\":{\"strength\":\"off\",\"weight\":300,\"mode\":\"each-7\"},\"maxShiftLength\":{\"strength\":\"off\",\"weight\":300},\"orDay\":{\"strength\":\"strict\",\"weight\":1000},\"academicDay\":{\"strength\":\"strict\",\"weight\":400},\"academicPostCall\":{\"strength\":\"strict\",\"weight\":400},\"nightFloatBlock\":{\"strength\":\"strict\",\"weight\":300},\"cycleBlock\":{\"strength\":\"strict\",\"weight\":300},\"cycleRest\":{\"strength\":\"strict\",\"weight\":300},\"cycleRhythm\":{\"strength\":\"soft\",\"weight\":60},\"nightFloatRest\":{\"strength\":\"strict\",\"weight\":300},\"minRest\":{\"strength\":\"strict\",\"weight\":300,\"hours\":8},\"callGap\":{\"strength\":\"strict\",\"weight\":200,\"minDays\":3},\"maxCallsPerMonth\":{\"strength\":\"strict\",\"weight\":150},\"maxWeekendsPerMonth\":{\"strength\":\"strict\",\"weight\":150},\"clinicPostCall\":{\"strength\":\"strict\",\"weight\":10,\"parts\":[\"pm\"]},\"maxContinuousHours\":{\"hours\":30},\"fairness\":{\"strength\":\"soft\",\"carryOver\":false,\"total\":10,\"weekend\":15,\"holiday\":15},\"balance\":{\"strength\":\"soft\",\"weight\":5},\"preferences\":{\"strength\":\"soft\",\"weight\":8},\"weekendBlock\":{\"strength\":\"soft\",\"weight\":6},\"fallbackGrade\":{\"strength\":\"soft\",\"weight\":20},\"holidayEquity\":{\"strength\":\"soft\",\"weight\":10},\"weeklyHours\":{\"strength\":\"soft\",\"weight\":1,\"maxAverage\":80,\"windowDays\":28},\"spacing\":{\"strength\":\"soft\",\"weight\":2,\"preferredGapDays\":4}}},\"presetId\":\"generic\",\"unitLabel\":\"Unit\",\"setupComplete\":true,\"firstMonth\":\"2026-04\",\"leaves\":[],\"dayOffRequests\":[],\"requestCapPerMonth\":2,\"preferences\":[],\"history\":[],\"openingTotals\":[],\"openingBalanceSkipped\":true,\"holidayHistory\":[],\"estimatedHolidays\":{},\"months\":{\"2026-04\":{\"month\":\"2026-04\",\"draft\":[{\"date\":\"2026-04-01\",\"slotId\":\"day\",\"doctorId\":\"dr-a\",\"callBackHours\":3,\"metadata\":{\"preserve\":\"dr-a\",\"nested\":[\"opaque\",42]}},{\"date\":\"2026-04-08\",\"slotId\":\"day\",\"doctorId\":\"dr-b\",\"callBackHours\":0,\"metadata\":{\"preserve\":\"dr-b\",\"nested\":[\"opaque\",42]}}],\"pinned\":[{\"date\":\"2026-04-01\",\"slotId\":\"day\",\"doctorId\":\"dr-a\",\"callBackHours\":3,\"metadata\":{\"preserve\":\"dr-a\",\"nested\":[\"opaque\",42]}},{\"date\":\"2026-04-08\",\"slotId\":\"day\",\"doctorId\":\"dr-b\",\"callBackHours\":0,\"metadata\":{\"preserve\":\"dr-b\",\"nested\":[\"opaque\",42]}}],\"revisions\":[{\"number\":0,\"publishedAt\":\"2026-04-01T10:00:00.000Z\",\"calls\":[{\"date\":\"2026-04-01\",\"slotId\":\"day\",\"doctorId\":\"dr-a\",\"callBackHours\":3,\"metadata\":{\"preserve\":\"dr-a\",\"nested\":[\"opaque\",42]}},{\"date\":\"2026-04-08\",\"slotId\":\"day\",\"doctorId\":\"dr-b\",\"callBackHours\":0,\"metadata\":{\"preserve\":\"dr-b\",\"nested\":[\"opaque\",42]}}],\"changes\":[]}],\"monthMetadata\":{\"keep\":true}}},\"exportLayout\":{\"organisation\":\"\",\"title\":\"INVENTED ROTA DEPARTMENT ROTA\",\"signatures\":[],\"includePhonesInHtml\":false},\"leaveEntitlements\":[],\"recordMetadata\":{\"keep\":true}}],\"hospitals\":[],\"activeDepartmentId\":\"dept-invented\",\"lastBackupAt\":null,\"documentMetadata\":{\"keep\":true}}",
+      "steps": [
+        {
+          "kind": "view"
+        },
+        {
+          "kind": "refuse",
+          "action": {
+            "type": "replace",
+            "cell": {
+              "date": "2026-04-01",
+              "slotId": "day",
+              "doctorId": "dr-a"
+            },
+            "doctorId": "dr-c"
+          },
+          "editing": false,
+          "refusal": "read-only"
+        },
+        {
+          "kind": "edit",
+          "action": {
+            "type": "replace",
+            "cell": {
+              "date": "2026-04-01",
+              "slotId": "day",
+              "doctorId": "dr-a"
+            },
+            "doctorId": "dr-c"
+          }
+        },
+        {
+          "kind": "view",
+          "editing": false
+        },
+        {
+          "kind": "discard",
+          "editing": false,
+          "refusal": "read-only"
+        },
+        {
+          "kind": "discard"
+        }
+      ]
+    },
+    {
+      "name": "duplicate-breaks",
+      "initialState": "{\"schemaVersion\":11,\"departments\":[{\"department\":{\"id\":\"dept-invented\",\"name\":\"Invented Rota Department\",\"weekendDays\":[6,0],\"trainingYearStartMonth\":7,\"grades\":[{\"id\":\"grade-invented\",\"name\":\"Resident\",\"isResident\":true}],\"units\":[],\"doctors\":[{\"id\":\"dr-a\",\"name\":\"Doctor A Example\",\"gradeId\":\"grade-invented\"},{\"id\":\"dr-b\",\"name\":\"Doctor B Example\",\"gradeId\":\"grade-invented\"},{\"id\":\"dr-c\",\"name\":\"Doctor C Example\",\"gradeId\":\"grade-invented\"},{\"id\":\"dr-d\",\"name\":\"Doctor D Example\",\"gradeId\":\"grade-invented\"}],\"attachments\":[],\"slots\":[{\"id\":\"day\",\"name\":\"Day\",\"gradeIds\":[\"grade-invented\"],\"weekdays\":[3],\"hours\":{\"weekday\":{\"start\":\"08:00\",\"hours\":8}},\"count\":{\"weekday\":2,\"weekend\":2}}],\"holidays\":[],\"rules\":{\"maxConsecutiveNights\":{\"strength\":\"off\",\"weight\":300,\"max\":4,\"restHoursAfter\":46},\"maxConsecutiveLongShifts\":{\"strength\":\"off\",\"weight\":300,\"max\":4,\"longShiftHours\":10},\"maxConsecutiveDays\":{\"strength\":\"off\",\"weight\":300,\"max\":7},\"noQuickReturn\":{\"strength\":\"off\",\"weight\":300,\"hours\":16},\"postCallOff\":{\"strength\":\"off\",\"weight\":300},\"rollingHours\":{\"strength\":\"off\",\"weight\":300,\"max\":72,\"windowHours\":168},\"dayOffPer7\":{\"strength\":\"off\",\"weight\":300,\"mode\":\"each-7\"},\"maxShiftLength\":{\"strength\":\"off\",\"weight\":300},\"orDay\":{\"strength\":\"strict\",\"weight\":1000},\"academicDay\":{\"strength\":\"strict\",\"weight\":400},\"academicPostCall\":{\"strength\":\"strict\",\"weight\":400},\"nightFloatBlock\":{\"strength\":\"strict\",\"weight\":300},\"cycleBlock\":{\"strength\":\"strict\",\"weight\":300},\"cycleRest\":{\"strength\":\"strict\",\"weight\":300},\"cycleRhythm\":{\"strength\":\"soft\",\"weight\":60},\"nightFloatRest\":{\"strength\":\"strict\",\"weight\":300},\"minRest\":{\"strength\":\"strict\",\"weight\":300,\"hours\":8},\"callGap\":{\"strength\":\"strict\",\"weight\":200,\"minDays\":3},\"maxCallsPerMonth\":{\"strength\":\"strict\",\"weight\":150},\"maxWeekendsPerMonth\":{\"strength\":\"strict\",\"weight\":150},\"clinicPostCall\":{\"strength\":\"strict\",\"weight\":10,\"parts\":[\"pm\"]},\"maxContinuousHours\":{\"hours\":30},\"fairness\":{\"strength\":\"soft\",\"carryOver\":false,\"total\":10,\"weekend\":15,\"holiday\":15},\"balance\":{\"strength\":\"soft\",\"weight\":5},\"preferences\":{\"strength\":\"soft\",\"weight\":8},\"weekendBlock\":{\"strength\":\"soft\",\"weight\":6},\"fallbackGrade\":{\"strength\":\"soft\",\"weight\":20},\"holidayEquity\":{\"strength\":\"soft\",\"weight\":10},\"weeklyHours\":{\"strength\":\"soft\",\"weight\":1,\"maxAverage\":80,\"windowDays\":28},\"spacing\":{\"strength\":\"soft\",\"weight\":2,\"preferredGapDays\":4}}},\"presetId\":\"generic\",\"unitLabel\":\"Unit\",\"setupComplete\":true,\"firstMonth\":\"2026-04\",\"leaves\":[],\"dayOffRequests\":[],\"requestCapPerMonth\":2,\"preferences\":[],\"history\":[],\"openingTotals\":[],\"openingBalanceSkipped\":true,\"holidayHistory\":[],\"estimatedHolidays\":{},\"months\":{\"2026-04\":{\"month\":\"2026-04\",\"draft\":[{\"date\":\"2026-04-02\",\"slotId\":\"day\",\"doctorId\":\"dr-a\",\"callBackHours\":3,\"metadata\":{\"preserve\":\"dr-a\",\"nested\":[\"opaque\",42]}},{\"date\":\"2026-04-02\",\"slotId\":\"day\",\"doctorId\":\"dr-a\",\"callBackHours\":3,\"metadata\":{\"preserve\":\"dr-a\",\"nested\":[\"opaque\",42]}}],\"pinned\":[{\"date\":\"2026-04-02\",\"slotId\":\"day\",\"doctorId\":\"dr-a\",\"callBackHours\":3,\"metadata\":{\"preserve\":\"dr-a\",\"nested\":[\"opaque\",42]}},{\"date\":\"2026-04-02\",\"slotId\":\"day\",\"doctorId\":\"dr-a\",\"callBackHours\":3,\"metadata\":{\"preserve\":\"dr-a\",\"nested\":[\"opaque\",42]}}],\"revisions\":[],\"monthMetadata\":{\"keep\":true}}},\"exportLayout\":{\"organisation\":\"\",\"title\":\"INVENTED ROTA DEPARTMENT ROTA\",\"signatures\":[],\"includePhonesInHtml\":false},\"leaveEntitlements\":[],\"recordMetadata\":{\"keep\":true}}],\"hospitals\":[],\"activeDepartmentId\":\"dept-invented\",\"lastBackupAt\":null,\"documentMetadata\":{\"keep\":true}}",
+      "steps": [
+        {
+          "kind": "view"
+        },
+        {
+          "kind": "reload"
+        }
+      ]
+    }
+  ]
+}

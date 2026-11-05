@@ -143,14 +143,18 @@ export function PublishDialog({ record, month, rota, open, onClose }: PublishDia
         )}
 
         {!first && (
-          <div className="flex flex-col gap-1 text-sm">
-            <p className="text-xs font-semibold text-muted">{t('publish.dialog.changesTitle')}</p>
-            <ul className="ms-4 list-disc" data-testid="publish-changes">
-              {changes.map((c) => (
-                <ChangeLine key={`${c.date}|${c.slotId}`} change={c} department={record.department} />
-              ))}
-            </ul>
-          </div>
+          changes.length === 0
+            ? <p role="note" className="text-sm" data-testid="publish-hours-only">{t('publish.hoursOnlyChanges')}</p>
+            : (
+              <div className="flex flex-col gap-1 text-sm">
+                <p className="text-xs font-semibold text-muted">{t('publish.dialog.changesTitle')}</p>
+                <ul className="ms-4 list-disc" data-testid="publish-changes">
+                  {changes.map((c) => (
+                    <ChangeLine key={`${c.date}|${c.slotId}`} change={c} department={record.department} />
+                  ))}
+                </ul>
+              </div>
+            )
         )}
 
         <label className="flex flex-col gap-1 text-sm">

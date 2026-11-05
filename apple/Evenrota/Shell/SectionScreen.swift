@@ -23,6 +23,12 @@ struct SectionScreen: View {
             SetupScreen()
         } else if section == .monthlyInputs {
             InputsScreen()
+        } else if section == .rota {
+            RotaScreen()
+        } else if section == .fairness {
+            InsightsScreen(mode: .fairness)
+        } else if section == .compare {
+            InsightsScreen(mode: .compare)
         } else {
             placeholder
         }

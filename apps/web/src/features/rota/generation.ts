@@ -1,4 +1,4 @@
-import type { Call, GenerateInput, GenerateResult, ISODate, MonthInput, MonthKey } from '@rota/engine';
+import type { Call, GenerateInput, GenerateOptions, GenerateResult, ISODate, MonthInput, MonthKey } from '@rota/engine';
 import { emptyMonth } from '../../state/factory';
 import { isPublished } from '../../state/selectors';
 import type { DepartmentRecord, MonthRecord } from '../../state/types';
@@ -34,8 +34,9 @@ export function prepareGeneration(args: {
   revisions: number;
   seed: number;
   from?: ISODate;
+  options?: Omit<GenerateOptions, 'seed'>;
 }): GenerationPlan {
-  const input: GenerateInput = { ...args.input, pinned: args.pinned, options: { seed: args.seed } };
+  const input: GenerateInput = { ...args.input, pinned: args.pinned, options: { ...args.options, seed: args.seed } };
   if (args.from) {
     input.keep = args.draft;
     input.regenerateFrom = args.from;

@@ -184,15 +184,15 @@ struct DoctorRow: View {
                 .accessibilityElement(children: .combine)
             }
             if resident {
-                line(String(localized: .setupColTrainingLevel), doctor.trainingLevel.map { String(localized: .setupDoctorTrainingLevelR($0)) } ?? SetupWords.dash)
+                line(String(localized: .setupColTrainingLevel), doctor.trainingLevel.map { String(localized: .setupDoctorTrainingLevelR($0)) } ?? notSet)
             }
-            line(unitWord, dept.unit(doctor.unitId)?.name ?? SetupWords.dash)
-            line(String(localized: .setupColPhone), doctor.phone ?? SetupWords.dash)
+            line(unitWord, dept.unit(doctor.unitId)?.name ?? notSet)
+            line(String(localized: .setupColPhone), doctor.phone ?? notSet)
             if resident {
                 line(String(localized: .setupColAttachment), attachmentText)
             } else {
-                line(String(localized: .setupColOrDays), doctor.orWeekdays.map(SetupWords.weekdayShort).joined(separator: ", ").nonEmpty ?? SetupWords.dash)
-                line(String(localized: .setupColClinics), doctor.clinics.map { SetupWords.clinic(weekday: $0.weekday, part: $0.part) }.joined(separator: ", ").nonEmpty ?? SetupWords.dash)
+                line(String(localized: .setupColOrDays), doctor.orWeekdays.map(SetupWords.weekdayShort).joined(separator: ", ").nonEmpty ?? notSet)
+                line(String(localized: .setupColClinics), doctor.clinics.map { SetupWords.clinic(weekday: $0.weekday, part: $0.part) }.joined(separator: ", ").nonEmpty ?? notSet)
             }
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: Tokens.Spacing.base * 3) { buttons }
@@ -206,9 +206,11 @@ struct DoctorRow: View {
         .accessibilityIdentifier("setup.doctor.\(doctor.id)")
     }
 
+    private var notSet: String { String(localized: .setupDoctorNotSet) }
+
     /// "Dr {consultant}, {range}" for the Attachment covering today, else the earliest.
     private var attachmentText: String {
-        guard let current = model.view?.currentAttachments[doctor.id] else { return SetupWords.dash }
+        guard let current = model.view?.currentAttachments[doctor.id] else { return notSet }
         let consultant = dept.doctor(current.consultantId)?.name ?? current.consultantId
         return String(localized: .setupResidentsAttachmentCell(consultant, current.range))
     }

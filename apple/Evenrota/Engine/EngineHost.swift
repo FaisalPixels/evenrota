@@ -51,8 +51,8 @@ actor EngineHost {
     }
 
     /// `input` is a GenerateInput; the result is a GenerateResult.
-    func generate(_ input: Data, lane: Lane? = nil) async throws -> EngineOutput {
-        try await request(.generate, json: input, lane: lane)
+    func generate(_ input: Data, lane: Lane? = nil, timeout: Duration? = nil) async throws -> EngineOutput {
+        try await request(.generate, json: input, lane: lane, timeout: timeout)
     }
 
     /// `input` is a ValidateInput; the result is a ValidationResult.
@@ -61,9 +61,9 @@ actor EngineHost {
     }
 
     /// The cost of filling one empty Slot. `input` is a GenerateInput, `current` a Call array.
-    func whatWouldItTake(_ input: Data, current: Data, date: String, slotId: String, lane: Lane? = nil) async throws -> EngineOutput {
+    func whatWouldItTake(_ input: Data, current: Data, date: String, slotId: String, lane: Lane? = nil, timeout: Duration? = nil) async throws -> EngineOutput {
         let payload = RawJSON.object([("input", .raw(input)), ("current", .raw(current)), ("date", .string(date)), ("slotId", .string(slotId))])
-        return try await request(.whatWouldItTake, json: payload, lane: lane)
+        return try await request(.whatWouldItTake, json: payload, lane: lane, timeout: timeout)
     }
 
     /// Who could take one Slot. `input` is a ValidateInput.
@@ -96,6 +96,16 @@ actor EngineHost {
         return text
     }
 
+    /// The web's watchdog policy, evaluated in the shared TypeScript core.
+    func solveBudget(_ input: Data) async throws -> Duration {
+        let output = try await request(.solveBudget, json: input)
+        let milliseconds = try JSONDecoder().decode(Double.self, from: output.json)
+        guard milliseconds.isFinite, milliseconds > 0 else {
+            throw EngineError.badReply("Invalid solve budget")
+        }
+        return .milliseconds(milliseconds)
+    }
+
     /// Stops every running solve: their workers are terminated and their requests fail with `.cancelled`.
     func cancelSolves() async {
         await web.cancel(ids: nil)
@@ -107,19 +117,19 @@ actor EngineHost {
     /// Non-solve requests (table reading, setup operations) fail with
     /// `.timedOut` after `nonSolveTimeout`, so a wedged core cannot leave a
     /// screen working forever; solves run as long as they take.
-    func request(_ kind: EngineKind, json payload: Data, lane: Lane? = nil) async throws -> EngineOutput {
+    func request(_ kind: EngineKind, json payload: Data, lane: Lane? = nil, timeout: Duration? = nil) async throws -> EngineOutput {
         let id = nextId
         nextId += 1
         if let lane { current[lane] = id }
         let request = EngineRequest(id: id, kind: kind, payload: String(decoding: payload, as: UTF8.self))
         let requestText = String(decoding: try JSONEncoder().encode(request), as: UTF8.self)
         let replyText: String
-        if kind.solves {
-            replyText = try await send(requestText, id: id)
-        } else {
-            replyText = try await withTimeout(Self.nonSolveTimeout) { try await self.send(requestText, id: id) } onTimeout: {
+        if let budget = timeout ?? (kind.solves ? nil : Self.nonSolveTimeout) {
+            replyText = try await withTimeout(budget) { try await self.send(requestText, id: id) } onTimeout: {
                 await self.web.cancel(ids: [id])
             }
+        } else {
+            replyText = try await send(requestText, id: id)
         }
         let reply: EngineReply
         do {

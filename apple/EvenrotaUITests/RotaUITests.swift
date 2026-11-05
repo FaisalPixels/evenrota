@@ -1,0 +1,197 @@
+import XCTest
+
+final class RotaUITests: XCTestCase {
+    override func setUp() { continueAfterFailure = false }
+
+    @MainActor func testPinAndUndoRestoreTheSelectedCall() throws {
+        let app = launch()
+        openSampleRota(app)
+        tapVisible(app.buttons["rota.generate"], in: app)
+        XCTAssertTrue(app.staticTexts["rota.lastGeneration"].waitForExistence(timeout: 120))
+        let cell = app.otherElements.matching(NSPredicate(format: "identifier BEGINSWITH 'rota.slot.'")).firstMatch
+        XCTAssertTrue(cell.waitForExistence(timeout: 15))
+        let cellID = cell.identifier
+        tapVisible(cell.buttons.firstMatch, in: app)
+        let pin = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'rota.pin.'")).firstMatch
+        XCTAssertTrue(pin.waitForExistence(timeout: 10))
+        let pinID = pin.identifier
+        XCTAssertEqual(pin.label, "Pin Call")
+        tapVisible(pin, in: app)
+        XCTAssertTrue(app.buttons["rota.apply"].waitForExistence(timeout: 15))
+        tapVisible(app.buttons["rota.apply"], in: app)
+        XCTAssertTrue(waitForLabel(app.buttons[pinID], "Unpin Call"))
+        attachScreen(app, "rota-pinned-call")
+        try auditScreen(app)
+
+        let removeID = pinID.replacingOccurrences(of: "rota.pin.", with: "rota.remove.")
+        tapVisible(app.buttons[removeID], in: app)
+        XCTAssertTrue(app.buttons["rota.apply"].waitForExistence(timeout: 15))
+        tapVisible(app.buttons["rota.apply"], in: app)
+        XCTAssertTrue(waitUntil { !app.buttons["rota.apply"].exists })
+        tapVisible(app.buttons["rota.close"], in: app)
+        tapVisible(app.buttons["rota.undo"], in: app)
+        let restored = app.otherElements[cellID]
+        XCTAssertTrue(restored.waitForExistence(timeout: 15))
+        tapVisible(restored.buttons.firstMatch, in: app)
+        XCTAssertTrue(waitForLabel(app.buttons[pinID], "Unpin Call"))
+        tapVisible(app.buttons["rota.close"], in: app)
+        tapVisible(app.buttons["rota.undo"], in: app)
+        tapVisible(app.otherElements[cellID].buttons.firstMatch, in: app)
+        XCTAssertTrue(waitForLabel(app.buttons[pinID], "Pin Call"))
+        attachScreen(app, "rota-two-undos-restored")
+        try auditScreen(app)
+    }
+
+    @MainActor func testEmptyDepartmentLeadsToSetup() throws {
+        let app = launch()
+        app.tabBars.buttons["Rota"].tap()
+        XCTAssertTrue(app.buttons["rota.goToSetup"].waitForExistence(timeout: 10))
+        attachScreen(app, "rota-empty-department")
+        try auditScreen(app)
+        tapVisible(app.buttons["rota.goToSetup"], in: app)
+        XCTAssertTrue(app.buttons["newDepartment.sample"].waitForExistence(timeout: 10))
+    }
+
+    @MainActor func testExplanationRequiresApplyAndUndoRestoresTheShortage() throws {
+        let app = launch()
+        openSampleRota(app)
+        tapVisible(app.buttons["rota.generate"], in: app)
+        XCTAssertTrue(app.staticTexts["rota.lastGeneration"].waitForExistence(timeout: 120))
+        let cell = app.otherElements.matching(NSPredicate(format: "identifier BEGINSWITH 'rota.slot.'")).firstMatch
+        XCTAssertTrue(cell.waitForExistence(timeout: 15))
+        let cellID = cell.identifier
+        let addID = cellID.replacingOccurrences(of: "rota.slot.", with: "rota.add.")
+        tapVisible(cell.buttons.firstMatch, in: app)
+        XCTAssertFalse(app.buttons["rota.explain"].exists, "A fully staffed Slot must not offer Explanation")
+        let remove = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'rota.remove.'")).firstMatch
+        XCTAssertTrue(remove.waitForExistence(timeout: 10))
+        tapVisible(remove, in: app)
+        XCTAssertTrue(app.buttons["rota.apply"].waitForExistence(timeout: 15))
+        tapVisible(app.buttons["rota.apply"], in: app)
+        XCTAssertTrue(app.buttons[addID].waitForExistence(timeout: 15))
+        tapVisible(app.buttons["rota.explain"], in: app)
+        XCTAssertTrue(app.buttons["rota.explanation.apply"].waitForExistence(timeout: 120))
+        XCTAssertTrue(app.staticTexts["rota.explanation.message"].exists)
+        attachScreen(app, "rota-explanation-review")
+        try auditScreen(app)
+        tapVisible(app.buttons["rota.explanation.dismiss"], in: app)
+        XCTAssertTrue(app.buttons[addID].waitForExistence(timeout: 15), "Review and Dismiss must not fill the vacancy")
+
+        tapVisible(app.buttons["rota.explain"], in: app)
+        XCTAssertTrue(app.buttons["rota.explanation.apply"].waitForExistence(timeout: 120))
+        tapVisible(app.buttons["rota.explanation.apply"], in: app)
+        XCTAssertTrue(waitUntil { !app.buttons["rota.explanation.apply"].exists })
+        XCTAssertFalse(app.buttons[addID].exists)
+        XCTAssertFalse(app.buttons["rota.explain"].exists)
+        tapVisible(app.buttons["rota.close"], in: app)
+        tapVisible(app.buttons["rota.undo"], in: app)
+        let restoredCell = app.otherElements[cellID]
+        revealAcceptanceElement(restoredCell, in: app, screen: "screen.rota")
+        guard scrollClearForTap(restoredCell, in: app) else {
+            XCTFail("Bring the restored Slot into view before resolving its nested button")
+            return
+        }
+        tapVisible(restoredCell.buttons.firstMatch, in: app)
+        XCTAssertTrue(app.buttons[addID].waitForExistence(timeout: 15))
+        XCTAssertTrue(app.buttons["rota.explain"].exists)
+        attachScreen(app, "rota-explanation-undone")
+        try auditScreen(app)
+    }
+
+    @MainActor func testGenerateReviewRemoveAndReopen() throws {
+        let app = launch()
+        openSampleRota(app)
+        let initialTitle = app.staticTexts["rota.monthTitle"].label
+        tapVisible(app.buttons["rota.month.next"], in: app)
+        XCTAssertTrue(waitUntil { app.staticTexts["rota.monthTitle"].label != initialTitle })
+        let nextTitle = app.staticTexts["rota.monthTitle"].label
+        tapVisible(app.buttons["rota.inputs"], in: app)
+        XCTAssertTrue(waitForLabel(app.staticTexts["inputs.monthTitle"], nextTitle))
+        tapVisible(app.buttons["inputs.goToRota"], in: app)
+        XCTAssertTrue(waitForLabel(app.staticTexts["rota.monthTitle"], nextTitle))
+        tapVisible(app.buttons["rota.month.previous"], in: app)
+        XCTAssertTrue(waitForLabel(app.staticTexts["rota.monthTitle"], initialTitle))
+
+        tapVisible(app.buttons["rota.generate"], in: app)
+        XCTAssertTrue(app.staticTexts["rota.lastGeneration"].waitForExistence(timeout: 120))
+        let cell = app.otherElements.matching(NSPredicate(format: "identifier BEGINSWITH 'rota.slot.'")).firstMatch
+        XCTAssertTrue(cell.waitForExistence(timeout: 15))
+        let cellID = cell.identifier
+        let cellButton = cell.buttons.firstMatch
+        XCTAssertTrue(cellButton.waitForExistence(timeout: 10))
+        XCTAssertTrue(cellButton.isEnabled)
+        tapVisible(cellButton, in: app)
+        let remove = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'rota.remove.'")).firstMatch
+        XCTAssertTrue(remove.waitForExistence(timeout: 10))
+        attachScreen(app, "rota-generated-call")
+        let callID = remove.identifier.replacingOccurrences(of: "rota.remove.", with: "rota.call.")
+        tapVisible(remove, in: app)
+        XCTAssertTrue(app.buttons["rota.apply"].waitForExistence(timeout: 15))
+        attachScreen(app, "rota-remove-preview")
+        try auditScreen(app)
+        tapVisible(app.buttons["rota.apply"], in: app)
+        XCTAssertTrue(waitUntil { !app.buttons["rota.apply"].exists })
+        tapVisible(app.buttons["rota.close"], in: app)
+        attachScreen(app, "rota-generated-and-edited")
+        openSettings(app)
+        XCTAssertTrue(waitForLabel(app.staticTexts["save.status"].firstMatch, "All changes saved"))
+        attachScreen(app, "rota-saved-status")
+
+        app.terminate()
+        app.launchArguments = []
+        app.launch()
+        XCTAssertTrue(app.tabBars.buttons["Rota"].waitForExistence(timeout: 10))
+        app.tabBars.buttons["Rota"].tap()
+        XCTAssertTrue(waitForLabel(app.staticTexts["rota.monthTitle"], initialTitle))
+        let restoredCell = app.otherElements[cellID]
+        XCTAssertTrue(restoredCell.waitForExistence(timeout: 15))
+        XCTAssertTrue(scrollClearForTap(restoredCell, in: app), "Bring the identified Slot into view before resolving its nested button")
+        let restoredButton = restoredCell.buttons.firstMatch
+        XCTAssertTrue(restoredButton.waitForExistence(timeout: 10))
+        XCTAssertTrue(restoredButton.isEnabled)
+        tapVisible(restoredButton, in: app)
+        let addID = cellID.replacingOccurrences(of: "rota.slot.", with: "rota.add.")
+        XCTAssertTrue(app.buttons[addID].waitForExistence(timeout: 10), "the reopened Slot has a vacancy")
+        let removedAction = callID.replacingOccurrences(of: "rota.call.", with: "rota.remove.")
+        XCTAssertFalse(app.buttons[removedAction].exists, "the removed Call does not return after relaunch")
+        attachScreen(app, "rota-edit-reopened")
+    }
+
+    @MainActor func testDarkLargestTextAndRTLMonthNavigation() throws {
+        let app = launch([
+            "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL",
+            "-EvenrotaAppearance", "dark", "-AppleTextDirection", "YES",
+            "-NSForceRightToLeftWritingDirection", "YES", "-EvenrotaForceRTL", "YES",
+        ])
+        openSampleRota(app)
+        let title = app.staticTexts["rota.monthTitle"].label
+        attachScreen(app, "rota-dark-AX5-RTL")
+        try auditScreen(app)
+        tapVisible(app.buttons["rota.month.next"], in: app)
+        XCTAssertTrue(waitUntil { app.staticTexts["rota.monthTitle"].label != title })
+        tapVisible(app.buttons["rota.month.previous"], in: app)
+        XCTAssertTrue(waitForLabel(app.staticTexts["rota.monthTitle"], title))
+        tapVisible(app.buttons["rota.inputs"], in: app)
+        XCTAssertTrue(waitForLabel(app.staticTexts["inputs.monthTitle"], title))
+        tapVisible(app.buttons["inputs.goToRota"], in: app)
+        XCTAssertTrue(waitForLabel(app.staticTexts["rota.monthTitle"], title))
+    }
+
+    @MainActor private func launch(_ arguments: [String] = []) -> XCUIApplication {
+        let app = XCUIApplication()
+        app.launchArguments = ["-EvenrotaResetStore", "YES"] + arguments
+        app.launch()
+        XCTAssertTrue(app.tabBars.buttons["Rota"].waitForExistence(timeout: 15))
+        return app
+    }
+
+    @MainActor private func openSampleRota(_ app: XCUIApplication) {
+        openSetup(app)
+        tapVisible(app.buttons["newDepartment.sample"], in: app)
+        XCTAssertTrue(app.staticTexts["setup.departmentName"].waitForExistence(timeout: 15))
+        app.tabBars.buttons["Rota"].tap()
+        XCTAssertTrue(app.staticTexts["rota.monthTitle"].waitForExistence(timeout: 15))
+        XCTAssertTrue(app.buttons["rota.generate"].waitForExistence(timeout: 15))
+    }
+
+}
