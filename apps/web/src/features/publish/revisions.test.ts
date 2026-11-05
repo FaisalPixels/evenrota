@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Call, ISODate, MonthKey } from '@rota/engine';
 import type { MonthRecord } from '../../state/types';
-import { affectedDoctors, diffCalls, hasUnpublishedChanges, publish, sameCells, swapCalls } from './revisions';
+import { affectedDoctors, diffCallBackHours, diffCalls, hasUnpublishedChanges, publish, sameCells, swapCalls } from './revisions';
 
 const MONTH = '2026-04' as MonthKey;
 
@@ -12,6 +12,85 @@ function call(doctorId: string, date: string, slotId = 'jr'): Call {
 function monthRecord(parts: Partial<MonthRecord> = {}): MonthRecord {
   return { month: MONTH, draft: [], pinned: [], revisions: [], ...parts };
 }
+
+describe('diffCallBackHours', () => {
+  const cases = [
+    { label: '2 to 4', before: { ...call('dr-1', '2026-04-01'), callBackHours: 2 }, after: { ...call('dr-1', '2026-04-01'), callBackHours: 4 }, values: { before: 2, after: 4 } },
+    { label: '4 to unrecorded', before: { ...call('dr-1', '2026-04-01'), callBackHours: 4 }, after: call('dr-1', '2026-04-01'), values: { before: 4 } },
+    { label: 'unrecorded to zero', before: call('dr-1', '2026-04-01'), after: { ...call('dr-1', '2026-04-01'), callBackHours: 0 }, values: { after: 0 } },
+  ] satisfies { label: string; before: Call; after: Call; values: { before?: number; after?: number } }[];
+
+  it.each(cases)('reports $label', ({ before, after, values }) => {
+    expect(diffCallBackHours([before], [after])).toEqual([{
+      date: before.date,
+      slotId: before.slotId,
+      doctorId: before.doctorId,
+      ...values,
+    }]);
+  });
+
+  it('reports a newly added recorded Call', () => {
+    const added = { ...call('dr-1', '2026-04-01'), callBackHours: 1.5 };
+    expect(diffCallBackHours([], [added])).toEqual([{
+      date: added.date,
+      slotId: added.slotId,
+      doctorId: added.doctorId,
+      after: 1.5,
+    }]);
+  });
+
+  it('cancels equal values across reordered Calls and pairs duplicate values deterministically', () => {
+    const hours = (value: number): Call => ({ ...call('dr-1', '2026-04-01'), callBackHours: value });
+    const before = [hours(4), hours(2)];
+    const after = [hours(0), hours(4)];
+
+    expect(diffCallBackHours(before, after)).toEqual([{
+      date: '2026-04-01',
+      slotId: 'jr',
+      doctorId: 'dr-1',
+      before: 2,
+      after: 0,
+    }]);
+    expect(diffCallBackHours(before, [hours(4)])).toEqual([{
+      date: '2026-04-01',
+      slotId: 'jr',
+      doctorId: 'dr-1',
+      before: 2,
+    }]);
+    expect(diffCallBackHours([call('dr-1', '2026-04-01'), hours(2)], [hours(3)])).toEqual([{
+      date: '2026-04-01',
+      slotId: 'jr',
+      doctorId: 'dr-1',
+      before: 2,
+      after: 3,
+    }]);
+    const unmatchedAfter = [hours(8), hours(6)];
+    const expected = [
+      { date: '2026-04-01', slotId: 'jr', doctorId: 'dr-1', before: 2, after: 6 },
+      { date: '2026-04-01', slotId: 'jr', doctorId: 'dr-1', before: 4, after: 8 },
+    ];
+    expect(diffCallBackHours(before, unmatchedAfter)).toEqual(expected);
+    expect(diffCallBackHours([...before].reverse(), [...unmatchedAfter].reverse())).toEqual(expected);
+    expect(diffCallBackHours([...before].reverse(), [...after].reverse())).toEqual(diffCallBackHours(before, after));
+  });
+
+  it('returns no changes for no-op reorder and never mutates Calls', () => {
+    const before: Call[] = [
+      { ...call('dr-1', '2026-04-01'), callBackHours: 2, opaque: { keep: true } } as Call,
+      { ...call('dr-2', '2026-04-02'), callBackHours: 0 },
+    ];
+    const after: Call[] = [
+      { ...call('dr-2', '2026-04-02'), callBackHours: 0 },
+      { ...call('dr-1', '2026-04-01'), callBackHours: 2, opaque: { keep: false } } as Call,
+    ];
+    const originalBefore = structuredClone(before);
+    const originalAfter = structuredClone(after);
+
+    expect(diffCallBackHours(before, after)).toEqual([]);
+    expect(before).toEqual(originalBefore);
+    expect(after).toEqual(originalAfter);
+  });
+});
 
 describe('diffCalls', () => {
   it('represents a fill with no `from`, a clear with no `to`, and a replacement with both', () => {

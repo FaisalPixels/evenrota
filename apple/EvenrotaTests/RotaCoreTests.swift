@@ -3,6 +3,60 @@ import XCTest
 @testable import Evenrota
 
 final class RotaCoreTests: XCTestCase {
+    @MainActor func testCallBackOnlyEditsPublishAndRemainInRevisionHistory() async throws {
+        var state = try Fixture.data("acceptance-state.json")
+        let department = "acceptance-separate"
+        let month = "2026-05"
+        let core = RotaCore(engine: { await SharedEngine.get() })
+        let originalHistory = try await core.history(state, departmentId: department, month: month, editing: false)
+        XCTAssertEqual(originalHistory.revisions.count, 1)
+        let originalCall = try XCTUnwrap(originalHistory.revisions.first?.holders.first {
+            $0.date == "2026-05-01" && $0.slotId == "consultant" && $0.doctorId == "consultant-1"
+        })
+        XCTAssertEqual(originalCall.callBackHours, 1.5)
+
+        for (index, raw) in ["0", "", "3"].enumerated() {
+            let action = JSONInput.object([
+                ("type", .string("set-call-back")),
+                ("cell", .object([
+                    ("date", .string("2026-05-01")), ("slotId", .string("consultant")),
+                    ("doctorId", .string("consultant-1")),
+                ])),
+                ("raw", .string(raw)),
+            ]).data
+            let edit = try await core.preview(state, departmentId: department, month: month, editing: true, action: action)
+            XCTAssertTrue(edit.accepted)
+            let edited = try await core.commit(state, departmentId: department, month: month, editing: true,
+                                               action: action, token: edit.token)
+            XCTAssertTrue(edited.ok)
+            state = try XCTUnwrap(edited.state)
+            let view = try await core.view(state, departmentId: department, month: month, editing: true, today: "2026-05-15")
+            XCTAssertTrue(view.dirty)
+            XCTAssertTrue(view.actions.canPublish)
+            let preview = try await core.previewPublish(state, departmentId: department, month: month, editing: true)
+            XCTAssertTrue(preview.accepted)
+            XCTAssertFalse(preview.first)
+            XCTAssertTrue(preview.changes.isEmpty)
+            let published = try await core.publish(state, departmentId: department, month: month, editing: true,
+                                                  token: preview.token, now: "2026-05-0\(index + 2)T12:00:00.000Z", note: "")
+            XCTAssertTrue(published.ok)
+            state = try XCTUnwrap(published.state)
+            let history = try await core.history(state, departmentId: department, month: month, editing: false)
+            XCTAssertEqual(history.revisions.count, index + 2)
+            let current = try XCTUnwrap(history.revisions.first?.holders.first {
+                $0.date == originalCall.date && $0.slotId == originalCall.slotId && $0.doctorId == originalCall.doctorId
+            })
+            XCTAssertEqual(current.callBackHours, Double(raw))
+            let original = try XCTUnwrap(history.revisions.last?.holders.first {
+                $0.date == originalCall.date && $0.slotId == originalCall.slotId && $0.doctorId == originalCall.doctorId
+            })
+            XCTAssertEqual(original.callBackHours, originalCall.callBackHours)
+            let unchanged = try await core.previewPublish(state, departmentId: department, month: month, editing: true)
+            XCTAssertFalse(unchanged.accepted)
+            XCTAssertEqual(unchanged.refusal?.code, "unchanged")
+        }
+    }
+
     @MainActor func testExportRejectsMalformedFileReplies() async throws {
         func file(_ name: String = "rota.pdf", type: String = "application/pdf", base64: String = "JVBERi0=") -> RotaExportData {
             RotaExportData(name: name, contentType: type, base64: base64, draft: true, revisionLabel: nil)

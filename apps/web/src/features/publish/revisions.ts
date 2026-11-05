@@ -61,6 +61,80 @@ function samePublicationCalls(a: Call[], b: Call[]): boolean {
   return true;
 }
 
+export interface CallBackHoursChange {
+  date: Call['date'];
+  slotId: string;
+  doctorId: string;
+  before?: number;
+  after?: number;
+}
+
+interface CallBackHoursGroup {
+  date: Call['date'];
+  slotId: string;
+  doctorId: string;
+  before: (number | undefined)[];
+  after: (number | undefined)[];
+}
+
+function compareText(a: string, b: string): number {
+  return a < b ? -1 : a > b ? 1 : 0;
+}
+
+function compareCallBackHours(a: number | undefined, b: number | undefined): number {
+  if (a === b) return 0;
+  if (a === undefined) return 1;
+  if (b === undefined) return -1;
+  return a - b;
+}
+
+/** Transient recorded-hours differences, grouped by Call identity and independent of Call order. */
+export function diffCallBackHours(before: Call[], after: Call[]): CallBackHoursChange[] {
+  const groups = new Map<string, CallBackHoursGroup>();
+  const addCalls = (calls: Call[], side: 'before' | 'after'): void => {
+    for (const call of calls) {
+      const key = JSON.stringify([call.date, call.slotId, call.doctorId])!;
+      let group = groups.get(key);
+      if (!group) {
+        group = { date: call.date, slotId: call.slotId, doctorId: call.doctorId, before: [], after: [] };
+        groups.set(key, group);
+      }
+      group[side].push(call.callBackHours);
+    }
+  };
+  addCalls(before, 'before');
+  addCalls(after, 'after');
+
+  const changes: CallBackHoursChange[] = [];
+  const sortedGroups = [...groups.values()].sort((a, b) =>
+    compareText(a.date, b.date) || compareText(a.slotId, b.slotId) || compareText(a.doctorId, b.doctorId),
+  );
+  for (const group of sortedGroups) {
+    const remainingBefore: (number | undefined)[] = [];
+    const remainingAfter = [...group.after].sort(compareCallBackHours);
+    for (const hours of group.before) {
+      const match = remainingAfter.findIndex((candidate) => candidate === hours);
+      if (match >= 0) remainingAfter.splice(match, 1);
+      else remainingBefore.push(hours);
+    }
+    remainingBefore.sort(compareCallBackHours);
+
+    for (let index = 0; index < Math.max(remainingBefore.length, remainingAfter.length); index++) {
+      const oldHours = remainingBefore[index];
+      const newHours = remainingAfter[index];
+      if (oldHours === newHours) continue;
+      changes.push({
+        date: group.date,
+        slotId: group.slotId,
+        doctorId: group.doctorId,
+        ...(oldHours === undefined ? {} : { before: oldHours }),
+        ...(newHours === undefined ? {} : { after: newHours }),
+      });
+    }
+  }
+  return changes;
+}
+
 /**
  * Cell-by-cell differences from `before` to `after` (same month). A cell
  * gained a Call (fill) has no `from`, lost its Call (clear) has no `to`;

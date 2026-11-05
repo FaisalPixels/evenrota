@@ -33,8 +33,15 @@ function validationWith(breaks: RuleBreak[]): ValidationResult {
   return { breaks, empty: [], fairness: [], strictCost: 0, softCost: 0 };
 }
 
-function renderGrid(department: DepartmentRecord['department'], calls: Call[] = [], breaks: RuleBreak[] = [], onSelect = vi.fn(), pinned: Call[] = []) {
-  const record = recordWith(department, { [MONTH]: { month: MONTH, draft: calls, pinned, revisions: [] } });
+function renderGrid(
+  department: DepartmentRecord['department'],
+  calls: Call[] = [],
+  breaks: RuleBreak[] = [],
+  onSelect = vi.fn(),
+  pinned: Call[] = [],
+  draftCalls: Call[] = calls,
+) {
+  const record = recordWith(department, { [MONTH]: { month: MONTH, draft: draftCalls, pinned, revisions: [] } });
   render(<RotaGrid record={record} month={MONTH} calls={calls} pinned={pinned} validation={validationWith(breaks)} selected={null} onSelect={onSelect} />);
   return onSelect;
 }
@@ -145,6 +152,34 @@ describe('RotaGrid', () => {
     renderGrid(departmentWith(), [], [], onSelect);
     fireEvent.click(cell('2026-04-14', 'jr'));
     expect(onSelect).toHaveBeenCalledWith({ date: '2026-04-14' as ISODate, slotId: 'jr' } satisfies SelectedCell);
+  });
+
+  it('shows recorded Call-back hours, including zero, from the displayed Calls in text and accessible labels', () => {
+    const historical: Call[] = [
+      { date: '2026-04-02', slotId: 'jr', doctorId: 'dr-1', callBackHours: 0 },
+      { date: '2026-04-02', slotId: 'jr', doctorId: 'dr-2', callBackHours: 3 },
+      { date: '2026-04-02', slotId: 'jr', doctorId: 'dr-3' },
+    ];
+    const currentDraft: Call[] = [{ date: '2026-04-02', slotId: 'jr', doctorId: 'dr-1', callBackHours: 9 }];
+    const department = departmentWith({
+      doctors: [
+        { id: 'dr-1', name: 'Doctor One', gradeId: 'junior' },
+        { id: 'dr-2', name: 'Doctor Two', gradeId: 'junior' },
+        { id: 'dr-3', name: 'Doctor Three', gradeId: 'junior' },
+      ],
+    });
+
+    renderGrid(department, historical, [], vi.fn(), [], currentDraft);
+
+    const historicalCell = cell('2026-04-02', 'jr');
+    expect(historicalCell.textContent).toContain('Call-back hours: 0 h');
+    expect(historicalCell.textContent).toContain('Call-back hours: 3 h');
+    expect(historicalCell.textContent).not.toContain('Call-back hours: 9 h');
+    expect(historicalCell.getAttribute('aria-label')).toContain('Call-back hours: 0 h');
+    expect(historicalCell.getAttribute('aria-label')).toContain('Call-back hours: 3 h');
+    expect(historicalCell.getAttribute('aria-label')).not.toContain('Call-back hours: 9 h');
+    expect(screen.getAllByText(/^Call-back hours:/)).toHaveLength(2);
+    expect(historicalCell.textContent).toContain('Doctor Three');
   });
 });
 

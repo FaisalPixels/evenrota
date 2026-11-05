@@ -136,7 +136,7 @@ export function RotaGrid({ record, month, calls, pinned, validation, selected, o
                   const worst = cellBreaks.length > 0 ? worstStrength(cellBreaks) : null;
                   const isSelected = selected?.date === date && selected.slotId === slot.id;
                   const label = [
-                    ...(holders.length ? holders.map(c => [t('rota.cell.aria.held', { slot: slotDisplayName(slot, dept.slots), date: formatDate(date), doctor: dept.doctors.find(d => d.id === c.doctorId)?.name ?? c.doctorId }), ...(pinned.some(p => p.date === date && p.slotId === slot.id && p.doctorId === c.doctorId) ? [t('rota.cell.pinned')] : []), ...breakLabelParts(cellBreaks.filter(b => b.doctorId === c.doctorId))].join(', ')) : [t('rota.cell.aria.empty', { slot: slotDisplayName(slot, dept.slots), date: formatDate(date) })]),
+                    ...(holders.length ? holders.map(c => [t('rota.cell.aria.held', { slot: slotDisplayName(slot, dept.slots), date: formatDate(date), doctor: dept.doctors.find(d => d.id === c.doctorId)?.name ?? c.doctorId }), ...(c.callBackHours === undefined ? [] : [t('rota.cell.callBackHours', { hours: `${c.callBackHours} h` })]), ...(pinned.some(p => p.date === date && p.slotId === slot.id && p.doctorId === c.doctorId) ? [t('rota.cell.pinned')] : []), ...breakLabelParts(cellBreaks.filter(b => b.doctorId === c.doctorId))].join(', ')) : [t('rota.cell.aria.empty', { slot: slotDisplayName(slot, dept.slots), date: formatDate(date) })]),
                     ...(required > 1 && missing > 0 ? [t('staffing.partial', { assigned: holders.length, required, missing })] : []),
                     ...breakLabelParts(cellBreaks.filter(b => !b.doctorId)),
                     ...(isSelected ? [t('rota.grid.selected')] : []),
@@ -167,7 +167,14 @@ export function RotaGrid({ record, month, calls, pinned, validation, selected, o
                             const personBreaks = cellBreaks.filter(b => b.doctorId === call.doctorId);
                             return <span key={call.doctorId} className="flex items-center gap-1.5">
                               <span aria-hidden="true" className="h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: doctorColor(call.doctorId) }} />
-                              <span className="min-w-0 flex-1 whitespace-normal break-words text-start font-medium">{doctor?.name ?? call.doctorId}</span>
+                              <span className="min-w-0 flex-1 whitespace-normal break-words text-start font-medium">
+                                <span className="block">{doctor?.name ?? call.doctorId}</span>
+                                {call.callBackHours !== undefined && (
+                                  <span className="block text-[11px] font-normal text-muted">
+                                    {t('rota.cell.callBackHours', { hours: `${call.callBackHours} h` })}
+                                  </span>
+                                )}
+                              </span>
                               {isPinned && <PinMarker />}
                               {personBreaks.length > 0 && <Badge variant={worstStrength(personBreaks)} aria-hidden="true" className="px-1.5 py-0 text-[10px]">{personBreaks.length}</Badge>}
                             </span>;
