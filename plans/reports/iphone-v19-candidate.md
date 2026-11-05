@@ -1,3 +1,23 @@
+## Authorized PR #16 review-fix addendum — current branch HEAD
+
+This branch now includes the authorized review fixes. The historical report
+below and its 912-file manifest describe the frozen V19 archive, not current
+HEAD.
+
+- Restored backup-delivery outcomes and guidance for Settings and Conflict,
+  including success-only backup timestamps; restored the `fix/**` push trigger.
+- Call-back-hours-only Draft changes now enable publication, retain full Calls
+  in the appended Revision, and show a localized explanation on web and native
+  publication review.
+- Linux checks for this addendum passed: the focused four-file Vitest run
+  (84 tests), Apple-core and workspace TypeScript checks, schema validation,
+  RTL lint, web production build, localization JSON/catalog checks, and
+  comparison of the restored backup files with `origin/phase-2`.
+- No native build, XCTest, simulator, or physical-iPhone run was performed.
+  The prior strict Compare contrast-audit failure remains unresolved; integrated
+  iPhone acceptance and the other native/device gates below still require the
+  authorized Mac verifier.
+
 # Frozen iPhone V19 candidate and verifier readiness
 
 ## Status: preserved snapshot, not merge-ready

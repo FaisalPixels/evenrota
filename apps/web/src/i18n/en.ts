@@ -1065,6 +1065,7 @@ export const en = {
   'publish.badge.first': 'Published · {date}',
   'publish.makeChanges': 'Make changes',
   'publish.unpublishedBanner': 'Unpublished changes: {n} Call(s) changed, affecting {names}',
+  'publish.hoursOnlyChanges': 'Recorded Call-back hours have changed. Call assignments are unchanged.',
   'publish.changeSummary': '{n} Call(s) changed, affecting {names}',
   'publish.publishNext': 'Publish {label}',
   'publish.unknownDoctor': 'unknown doctor ({id})',

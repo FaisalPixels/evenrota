@@ -99,4 +99,34 @@ describe('PublishDialog when the backup step throws (review finding 9)', () => {
     expect(clicks).toBe(1);
     expect(revisions(id)).toHaveLength(1);
   });
+
+  it('explains callback-hours-only changes without an empty assignment list', () => {
+    const id = seed();
+    const official = DRAFT;
+    const hoursOnly = [{ ...DRAFT[0]!, callBackHours: 2 }, DRAFT[1]!];
+    useAppStore.getState().updateRecord(id, (r) => ({
+      ...r,
+      months: {
+        ...r.months,
+        [MONTH]: {
+          month: MONTH,
+          draft: hoursOnly,
+          pinned: [],
+          revisions: [{
+            number: 0,
+            publishedAt: '2026-04-01T00:00:00Z',
+            calls: official,
+            changes: [],
+          }],
+        },
+      },
+    }));
+    setEngineForTests(engine());
+
+    render(<Harness onClose={vi.fn()} />);
+
+    expect(screen.getByText('Recorded Call-back hours have changed. Call assignments are unchanged.')).toBeTruthy();
+    expect(screen.queryByTestId('publish-changes')).toBeNull();
+    expect(screen.queryByText('Changes')).toBeNull();
+  });
 });

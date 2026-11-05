@@ -10,6 +10,7 @@ on:
     branches:
       - phase-2
       - 'plan/**'
+      - 'fix/**'
   workflow_dispatch:
 
 concurrency:

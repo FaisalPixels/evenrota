@@ -38,6 +38,29 @@ export function sameCells(a: Call[], b: Call[]): boolean {
   return true;
 }
 
+/** Same publication data, including recorded callback hours, as an order-independent multiset. */
+function samePublicationCalls(a: Call[], b: Call[]): boolean {
+  if (a.length !== b.length) return false;
+  const key = (call: Call): string => JSON.stringify([
+    call.date,
+    call.slotId,
+    call.doctorId,
+    call.callBackHours === undefined ? { recorded: false } : { recorded: true, hours: call.callBackHours },
+  ])!;
+  const counts = new Map<string, number>();
+  for (const call of b) {
+    const cell = key(call);
+    counts.set(cell, (counts.get(cell) ?? 0) + 1);
+  }
+  for (const call of a) {
+    const cell = key(call);
+    const n = counts.get(cell) ?? 0;
+    if (n <= 0) return false;
+    counts.set(cell, n - 1);
+  }
+  return true;
+}
+
 /**
  * Cell-by-cell differences from `before` to `after` (same month). A cell
  * gained a Call (fill) has no `from`, lost its Call (clear) has no `to`;
@@ -84,7 +107,7 @@ export function affectedDoctors(changes: RevisionChange[]): string[] {
 
 /** True when the month is published and its Draft differs from the latest official Calls (order-insensitively). */
 export function hasUnpublishedChanges(m: MonthRecord): boolean {
-  return isPublished(m) && !sameCells(m.draft, latestCalls(m));
+  return isPublished(m) && !samePublicationCalls(m.draft, latestCalls(m));
 }
 
 /**

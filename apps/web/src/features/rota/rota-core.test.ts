@@ -185,6 +185,77 @@ describe('210a Rota bridge protocol', () => {
       expect(f.state).toEqual(original);
     });
 
+  it('publishes callback-hours-only edits to later Revisions', async () => {
+    const source = call('dr-a', DATE, 'day', { opaqueCallData: { keep: true } });
+    const firstRevision = {
+      number: 0,
+      publishedAt: '2026-04-01T00:00:00Z',
+      calls: [source],
+      changes: [],
+      importedFrom: 'Invented source',
+    };
+    const base = fixture();
+    const f = fixture({
+      slots: [{ ...base.slot('day'), presence: 'home' }],
+      draft: [source],
+      revisions: [firstRevision],
+    });
+
+    const editHours = async (state: AppState, raw: string): Promise<AppState> => {
+      const action = { type: 'set-call-back', cell: cell(DATE, 'day', 'dr-a'), raw };
+      const preview = await value('rotaPreviewEdit', { ...request(state), action });
+      expect(preview.accepted).toBe(true);
+      const committed = await value('rotaCommitEdit', { ...request(state), action, token: preview.token });
+      expect(committed.ok).toBe(true);
+      return committed.state as AppState;
+    };
+
+    let revisionNumber = 1;
+    const publishHours = async (state: AppState, expected: Call): Promise<AppState> => {
+      const view = await value('rotaView', request(state));
+      expect(view.dirty).toBe(true);
+      expect(view.actions.canPublish).toBe(true);
+
+      const review = await value('rotaPreviewPublish', request(state));
+      expect(review.accepted).toBe(true);
+      expect(review.first).toBe(false);
+      expect(review.changes).toEqual([]);
+
+      const before = structuredClone(state.departments[0]!.months[MONTH]!.revisions);
+      const committed = await value('rotaCommitPublish', {
+        ...request(state),
+        token: review.token,
+        now: `2026-04-0${revisionNumber + 1}T12:00:00Z`,
+      });
+      expect(committed.ok).toBe(true);
+      const publishedMonth = committed.state.departments[0].months[MONTH];
+      expect(publishedMonth.revisions.slice(0, -1)).toEqual(before);
+      expect(publishedMonth.revisions.at(-1)!.calls).toEqual([expected]);
+      expect((publishedMonth as MonthRecord & { monthMetadata: { keep: boolean } }).monthMetadata).toEqual({ keep: true });
+      revisionNumber++;
+      return committed.state as AppState;
+    };
+
+    let state = await editHours(f.state, '2');
+    state = await publishHours(state, { ...source, callBackHours: 2 });
+    state = await editHours(state, '4');
+    state = await publishHours(state, { ...source, callBackHours: 4 });
+    state = await editHours(state, '');
+    state = await publishHours(state, source);
+
+    const month = state.departments[0]!.months[MONTH]!;
+    expect(month.revisions).toHaveLength(4);
+    expect(month.revisions[0]).toEqual(firstRevision);
+    expect(month.revisions[1]!.calls).toEqual([{ ...source, callBackHours: 2 }]);
+    expect(month.revisions[2]!.calls).toEqual([{ ...source, callBackHours: 4 }]);
+    expect(month.revisions[3]!.calls).toEqual([source]);
+    expect(month.draft).toEqual([source]);
+    expect(await value('rotaPreviewPublish', request(state)))
+      .toMatchObject({ accepted: false, refusal: { code: 'unchanged' } });
+    expect((f.month as MonthRecord & { monthMetadata: { keep: boolean } }).monthMetadata).toEqual({ keep: true });
+    expect(f.month.revisions).toEqual([firstRevision]);
+  });
+
   it.each(['-1', '9', 'NaN', 'Infinity', '0x2', '2,5'])('refuses invalid home Call-back input %s without writing', async raw => {
     const base = fixture();
     const f = fixture({ slots: [{ ...base.slot('day'), presence: 'home' }], draft: [call('dr-a', DATE)] });

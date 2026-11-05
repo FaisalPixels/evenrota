@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Call, ISODate, MonthKey } from '@rota/engine';
 import type { MonthRecord } from '../../state/types';
-import { affectedDoctors, diffCalls, hasUnpublishedChanges, publish, swapCalls } from './revisions';
+import { affectedDoctors, diffCalls, hasUnpublishedChanges, publish, sameCells, swapCalls } from './revisions';
 
 const MONTH = '2026-04' as MonthKey;
 
@@ -72,6 +72,61 @@ describe('hasUnpublishedChanges', () => {
     });
     expect(hasUnpublishedChanges(m)).toBe(true);
   });
+
+  it.each([
+    ['missing to zero', call('dr-1', '2026-04-01'), { ...call('dr-1', '2026-04-01'), callBackHours: 0 }],
+    ['missing to positive', call('dr-1', '2026-04-01'), { ...call('dr-1', '2026-04-01'), callBackHours: 2 }],
+    ['positive to different', { ...call('dr-1', '2026-04-01'), callBackHours: 2 }, { ...call('dr-1', '2026-04-01'), callBackHours: 3 }],
+    ['positive to missing', { ...call('dr-1', '2026-04-01'), callBackHours: 2 }, call('dr-1', '2026-04-01')],
+    ['zero to missing', { ...call('dr-1', '2026-04-01'), callBackHours: 0 }, call('dr-1', '2026-04-01')],
+  ] as const)('treats callback-hours change (%s) as unpublished', (_label, official, draft) => {
+    const m = monthRecord({
+      draft: [draft],
+      revisions: [{ number: 0, publishedAt: '2026-04-01T00:00:00Z', calls: [official], changes: [] }],
+    });
+
+    expect(hasUnpublishedChanges(m)).toBe(true);
+  });
+
+  it('keeps editor identity equality and ignores opaque Call metadata for publication', () => {
+    const official = { ...call('dr-1', '2026-04-01'), callBackHours: 2, opaque: { version: 1 } } as Call;
+    const draft = { ...call('dr-1', '2026-04-01'), callBackHours: 2, opaque: { version: 2 } } as Call;
+    const m = monthRecord({
+      draft: [draft],
+      revisions: [{ number: 0, publishedAt: '2026-04-01T00:00:00Z', calls: [official], changes: [] }],
+    });
+
+    expect(sameCells([call('dr-1', '2026-04-01')], [{ ...call('dr-1', '2026-04-01'), callBackHours: 2 }])).toBe(true);
+    expect(sameCells([official], [draft])).toBe(true);
+    expect(hasUnpublishedChanges(m)).toBe(false);
+  });
+
+  it('compares unchanged callback-hours Calls in any order', () => {
+    const first = { ...call('dr-1', '2026-04-01'), callBackHours: 0 };
+    const second = { ...call('dr-2', '2026-04-02'), callBackHours: 4 };
+    const m = monthRecord({
+      draft: [second, first],
+      revisions: [{ number: 0, publishedAt: '2026-04-01T00:00:00Z', calls: [first, second], changes: [] }],
+    });
+
+    expect(hasUnpublishedChanges(m)).toBe(false);
+  });
+
+  it('matches duplicate Calls as a callback-hours-aware multiset', () => {
+    const unrecorded = call('dr-1', '2026-04-01');
+    const recorded = { ...unrecorded, callBackHours: 0 };
+    const unchanged = monthRecord({
+      draft: [recorded, unrecorded],
+      revisions: [{ number: 0, publishedAt: '2026-04-01T00:00:00Z', calls: [unrecorded, recorded], changes: [] }],
+    });
+    const changedMultiplicity = monthRecord({
+      draft: [unrecorded, unrecorded],
+      revisions: [{ number: 0, publishedAt: '2026-04-01T00:00:00Z', calls: [unrecorded, recorded], changes: [] }],
+    });
+
+    expect(hasUnpublishedChanges(unchanged)).toBe(false);
+    expect(hasUnpublishedChanges(changedMultiplicity)).toBe(true);
+  });
 });
 
 describe('publish', () => {
@@ -122,6 +177,35 @@ describe('publish', () => {
     ]);
     expect(revision.calls).toEqual(published.draft);
     expect(published.pinned).toEqual([]);
+  });
+
+  it('appends callback-hours-only Calls without changing the prior Revision or leaving the Draft dirty', () => {
+    const officialCall = call('dr-1', '2026-04-01');
+    const changedCall = { ...officialCall, callBackHours: 2.5 };
+    const prior = {
+      number: 0,
+      publishedAt: '2026-04-01T00:00:00Z',
+      calls: [officialCall],
+      changes: [],
+      note: 'Original publication',
+    };
+    const m = monthRecord({ draft: [changedCall], revisions: [prior] });
+
+    expect(hasUnpublishedChanges(m)).toBe(true);
+
+    const published = publish(m, '2026-04-02T10:00:00Z');
+
+    expect(published.revisions).toHaveLength(2);
+    expect(published.revisions[0]).toBe(prior);
+    expect(published.revisions[0]).toEqual(prior);
+    expect(published.revisions[1]).toMatchObject({
+      number: 1,
+      calls: [changedCall],
+      changes: [],
+    });
+    expect(published.draft).toEqual([changedCall]);
+    expect(hasUnpublishedChanges(published)).toBe(false);
+    expect(prior.calls).toEqual([officialCall]);
   });
 
   it('tags changes with the session kind overrides keyed by date|slotId', () => {

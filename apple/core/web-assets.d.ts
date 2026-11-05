@@ -11,6 +11,11 @@ declare module 'pdfjs-dist/build/pdf.worker.min.mjs?url' {
   export default url;
 }
 
+declare module '*.ttf?inline' {
+  const font: string;
+  export default font;
+}
+
 interface ImportMeta {
   readonly env: { readonly BASE_URL: string };
 }

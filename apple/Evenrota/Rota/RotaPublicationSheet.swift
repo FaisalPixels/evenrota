@@ -87,11 +87,15 @@ struct RotaPublicationSheet: View {
             Text(.rotaPublicationBreaks(review.hardCount, review.strictCount))
             RotaBreakList(breaks: review.breaks)
             if !review.first {
-                SetupHeading(Text(.rotaPublicationChanges))
-                changes(review.changes)
-                SetupHeading(Text(.rotaPublicationDoctors))
-                ForEach(review.affectedDoctors, id: \.id) { doctor in
-                    Text(verbatim: doctor.name)
+                if review.accepted && review.changes.isEmpty {
+                    SetupHint(Text(.rotaPublicationCallBackHoursOnly))
+                } else {
+                    SetupHeading(Text(.rotaPublicationChanges))
+                    changes(review.changes)
+                    SetupHeading(Text(.rotaPublicationDoctors))
+                    ForEach(review.affectedDoctors, id: \.id) { doctor in
+                        Text(verbatim: doctor.name)
+                    }
                 }
             }
             TextField(text: $note, axis: .vertical) { Text(.rotaPublicationNote) }

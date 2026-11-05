@@ -8,6 +8,33 @@ import XCTest
 @testable import Evenrota
 
 final class BackupFileTests: XCTestCase {
+    func testBackupDeliveryOnlyReportsSavedAfterSuccessfulExport() {
+        let timestamp = "2026-04-01T10:00:00.000Z"
+        let destination = URL(fileURLWithPath: "/invented/backup.json")
+        XCTAssertEqual(BackupExportOutcome(result: .success(destination), exportedAt: timestamp), .saved(timestamp))
+        XCTAssertEqual(BackupExportOutcome(result: .success(destination), exportedAt: nil), .failed)
+        let failure = NSError(domain: NSCocoaErrorDomain, code: NSFileWriteNoPermissionError)
+        XCTAssertEqual(BackupExportOutcome(result: .failure(failure), exportedAt: timestamp), .failed)
+        let cancellation = NSError(domain: NSCocoaErrorDomain, code: NSUserCancelledError)
+        XCTAssertEqual(BackupExportOutcome(result: .failure(cancellation), exportedAt: timestamp), .cancelled)
+        let providerFailure = NSError(domain: "invented.file-provider", code: NSUserCancelledError)
+        XCTAssertEqual(BackupExportOutcome(result: .failure(providerFailure), exportedAt: timestamp), .failed)
+    }
+
+    @MainActor func testBackupExportOutcomeSeparatesDeliveryAndPreparationGuidance() {
+        let failedDelivery = BackupExportOutcome.failed.deliveryError
+        let savedDelivery = BackupExportOutcome.saved("2026-04-01T10:00:00.000Z").deliveryError
+        let cancelledDelivery = BackupExportOutcome.cancelled.deliveryError
+        let deliveryText = failedDelivery.map { String(localized: $0) }
+        let preparationText = String(localized: .backupExportFailed)
+
+        XCTAssertEqual(deliveryText, "The backup could not be saved to the selected location. Try again or choose another location.")
+        XCTAssertNil(savedDelivery)
+        XCTAssertNil(cancelledDelivery)
+        XCTAssertEqual(preparationText, "No backup file was created. If your data is still loading, wait a moment and try again.")
+        XCTAssertNotEqual(deliveryText, preparationText)
+    }
+
     static let goldens = ["v1", "v2-sample", "unknown-fields", "golden", "v3-staffing", "v4-rules", "v5-duty-hours", "v6-cycles", "v7-packs", "v8-codes", "v9-directory", "v10-calltypes", "v11-fairness"]
 
     /// The web's fixed export time for every backup-export-*.json golden.

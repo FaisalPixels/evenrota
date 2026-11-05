@@ -78,6 +78,7 @@
     "rotaPublicationMissing": { "extractionState": "manual", "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Missing places: %lld across %lld Slots and dates" } } } },
     "rotaPublicationBreaks": { "extractionState": "manual", "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Hard rule breaks: %lld · Strict rule breaks: %lld" } } } },
     "rotaPublicationChanges": { "extractionState": "manual", "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Changed Calls" } } } },
+    "rotaPublicationCallBackHoursOnly": { "extractionState": "manual", "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Recorded Call-back hours have changed. Call assignments are unchanged." } } } },
     "rotaPublicationDoctors": { "extractionState": "manual", "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Affected Doctors" } } } },
     "rotaPublicationNote": { "extractionState": "manual", "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Revision note (optional)" } } } },
     "rotaPublishConfirm": { "extractionState": "manual", "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Publish this Revision" } } } },
@@ -215,6 +216,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "No backup file was created. If your data is still loading, wait a moment and try again."
+          }
+        }
+      }
+    },
+    "backupDeliveryFailed": {
+      "comment": "Settings and conflict view: the system could not save the prepared backup to its selected destination.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The backup could not be saved to the selected location. Try again or choose another location."
           }
         }
       }
