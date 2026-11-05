@@ -19,7 +19,12 @@ specialty or country: every value starts from an editable Preset.
 The web app is the complete product today. The Apple app shares the same
 scheduling engine and backup files. Active release work targets iPhone only.
 
-| Capability | Web | Apple |
+**How to read this table:** “Done” and “Built” describe implementation,
+not App Store acceptance. A passing check covers only the named journey;
+pending or blocked checks remain open. “SE” refers to the iPhone SE
+(3rd generation) simulator running iOS 26.0, not a physical-device test.
+
+| Capability | Web | iPhone |
 |---|---|---|
 | Home: department summary, input/setup shortcuts and backup status | Done | Built; final workflow bindings pending |
 | Setup: department, people, Slots, rules, imports | Done | Done |
@@ -153,18 +158,29 @@ most:
 ## Status and roadmap
 
 Phase 1 (the local web app) is complete. Phase 2 (the Evenrota brand and
-design system) is applied. Phase 3 (the Apple app) is in progress:
-Setup, Monthly Inputs, the Rota editor, Fairness and Compare are built,
-with the bounded verification results and remaining acceptance gates listed
-above. Strict Compare accessibility and release acceptance remain unresolved.
-Accounts, online sharing, Arabic interface text and payments are deliberately
-later.
+design system) is applied. Phase 3 (the native iPhone app) is in progress.
+The [capability table above](#what-works-today) is this README's single
+feature-status summary; implemented features are not future roadmap items.
+
+**Release acceptance remains NO-GO.** The
+[five passing simulator journeys](plans/reports/iphone-v19-candidate.md#integrated-checkpoint-addendum--five-passed-release-gates-remain-open)
+are bounded evidence, not full iPhone acceptance. The
+[strict Compare journey](plans/reports/iphone-v19-candidate.md#native-verification-addendum--strict-compare-still-blocked)
+still fails accessibility before confirmation/application can be verified.
+Broader scheduling, recovery and export-content acceptance, physical-device
+and offline/privacy validation, a signed Release archive, independent release
+review and Store materials remain open. TestFlight upload and App Store
+submission require explicit authorization.
+
+**Deferred scope, not current release work:** accounts, online sharing,
+Arabic interface text and payments.
 
 The agreed product lives in [`docs/spec.md`](docs/spec.md). Settled
-decisions are in its section 9; deferred scope is in section 10. Live
-build status is in [`plans/README.md`](plans/README.md) and owner
-decisions in [`plans/DECISIONS.md`](plans/DECISIONS.md). This README does
-not keep a second roadmap.
+decisions are in its section 9; deferred scope is in section 10. The
+[candidate verification report](plans/reports/iphone-v19-candidate.md)
+records iPhone checkpoint evidence and remaining gates. The plan index is
+[`plans/README.md`](plans/README.md); owner decisions are in
+[`plans/DECISIONS.md`](plans/DECISIONS.md).
 
 ## Contributing
 
