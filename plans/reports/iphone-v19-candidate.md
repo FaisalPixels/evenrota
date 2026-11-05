@@ -1,9 +1,9 @@
 ## Integrated checkpoint addendum — five passed, release gates remain open
 
-The unchanged
-[`2fb6e25`](https://github.com/FaisalPixels/evenrota/commit/2fb6e25541f127fe93beb88acb1a37d3d0ae30b9)
-candidate completed one additional iPhone SE (3rd generation), iOS 26.0
-checkpoint using its verified existing build:
+The unchanged clipping-helper candidate, exercising
+[`ProductAcceptanceUITests`](../../apple/EvenrotaUITests/ProductAcceptanceUITests.swift),
+completed one additional iPhone SE (3rd generation), iOS 26.0 checkpoint using
+its verified existing build:
 
 | `ProductAcceptanceUITests` selector | Result |
 |---|---|
@@ -12,6 +12,11 @@ checkpoint using its verified existing build:
 | `testFairnessMonthlyAndTrainingYearAreReadOnly` | Passed |
 | `testPDFExcelAndHTMLDeliverNamesAndCodesWithoutChangingCalls` | Passed |
 | `testProductScreensAtLargestTextDarkAndRTL` | Passed |
+
+Candidate hashes, build-product identity and exact commands remain in the
+retained verifier evidence. These candidate names distinguish the
+backup/publication run before the clipping helper from the unchanged
+clipping-helper build used for both later checkpoints.
 
 Five executed and passed; none failed, skipped or not run. No required
 assertions were unreached. Preflight and test-without-building exited 0;
@@ -39,9 +44,10 @@ All 22 original screenshots, test activities, logs, provenance and XCResult
 are retained in the
 [native verifier session](https://app.devin.ai/sessions/53a5b520a3ca40828b41b2ea2626cf2f).
 
-Hosted checks for `2fb6e25` also settled: Web & engine gates and Playwright e2e
-passed, Devin Review completed and CodeRabbit skipped. Those results belong
-to that revision; a later documentation commit does not change their provenance.
+Hosted checks for the clipping-helper candidate also settled: Web & engine
+gates and Playwright e2e passed, Devin Review completed and CodeRabbit skipped.
+Those results belong to that revision; a later documentation commit does not
+change their provenance.
 
 **The strict generated-proposal Compare journey below still fails.**
 Its confirmation/application assertions remain unreached; this checkpoint
@@ -53,8 +59,8 @@ TestFlight upload and submission require explicit authorization.
 
 ## Native verification addendum — strict Compare still blocked
 
-The reconciled backup/publication candidate
-[`f9d7d74`](https://github.com/FaisalPixels/evenrota/commit/f9d7d743320cbbefe9b99909bc6aa08d865e6521)
+The reconciled backup/publication candidate, before the
+[`AuditContrast.isClippedOut`](../../apple/TestShared/AuditContrast.swift) change,
 completed four focused native regressions on iPhone SE (3rd generation), iOS 26.0:
 
 - `BackupFileTests/testBackupDeliveryOnlyReportsSavedAfterSuccessfulExport`
@@ -66,8 +72,8 @@ All four passed, with no skips or retries. Preflight, build-for-testing and
 test-without-building exited 0. The repository warning counter reported 0.
 These results precede the subsequent clipping-helper change.
 
-The clipping-helper candidate
-[`2fb6e25`](https://github.com/FaisalPixels/evenrota/commit/2fb6e25541f127fe93beb88acb1a37d3d0ae30b9)
+The clipping-helper candidate, including
+[`AuditContrastTests`](../../apple/EvenrotaTests/AuditContrastTests.swift),
 then completed a separate three-test checkpoint:
 
 | Test | Result |
