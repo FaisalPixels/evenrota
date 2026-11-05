@@ -154,9 +154,11 @@ most:
 
 Phase 1 (the local web app) is complete. Phase 2 (the Evenrota brand and
 design system) is applied. Phase 3 (the Apple app) is in progress:
-Setup and Monthly Inputs are built; the Rota editor, Fairness and
-Compare are planned. Accounts, online sharing, Arabic interface text and
-payments are deliberately later.
+Setup, Monthly Inputs, the Rota editor, Fairness and Compare are built,
+with the bounded verification results and remaining acceptance gates listed
+above. Strict Compare accessibility and release acceptance remain unresolved.
+Accounts, online sharing, Arabic interface text and payments are deliberately
+later.
 
 The agreed product lives in [`docs/spec.md`](docs/spec.md). Settled
 decisions are in its section 9; deferred scope is in section 10. Live
