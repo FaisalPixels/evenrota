@@ -129,6 +129,21 @@ final class AuditContrastTests: XCTestCase {
         XCTAssertFalse(AuditContrast.canMeasure(contrast: true, staticText: true, frame: .null, window: window))
     }
 
+    func testOnlyContentWhollyBeyondItsScrollViewIsClippedOut() {
+        // Compare V19: "Rules and balance details" at y 508 below a scroll view ending at 508.
+        let scroll = CGRect(x: 0, y: 98, width: 375, height: 410)
+        XCTAssertTrue(AuditContrast.isClippedOut(CGRect(x: 32, y: 508, width: 311, height: 28.5), by: scroll))
+        XCTAssertTrue(AuditContrast.isClippedOut(CGRect(x: 32, y: 60, width: 80, height: 38), by: scroll))
+        for frame in [CGRect(x: 32, y: 453, width: 73.5, height: 20.5),
+                      CGRect(x: 32, y: 507.5, width: 311, height: 28.5),
+                      CGRect(x: 32, y: 60, width: 80, height: 38.5),
+                      CGRect(x: -10, y: 520, width: 400, height: 20),
+                      .null, .infinite, .zero] {
+            XCTAssertFalse(AuditContrast.isClippedOut(frame, by: scroll), "\(frame)")
+        }
+        XCTAssertFalse(AuditContrast.isClippedOut(CGRect(x: 32, y: 520, width: 80, height: 20), by: .null))
+    }
+
     func testOnlyFiniteNonEmptyFullyInWindowFramesQualify() {
         let window = CGRect(x: 10, y: 20, width: 375, height: 667)
         XCTAssertTrue(AuditContrast.isFullyInWindow(window, window: window))

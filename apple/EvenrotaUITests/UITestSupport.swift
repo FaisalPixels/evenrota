@@ -547,6 +547,7 @@ extension XCTestCase {
             // pairs fail at 18.5pt below the bar while strong pairs survive).
             let navGlass = navs.map { CGRect(x: $0.minX, y: $0.maxY, width: $0.width, height: AuditChrome.navigationRamp) }
             let windowFrame = app.windows.firstMatch.frame
+            let scrollViews = app.scrollViews.allElementsBoundByIndex
             var unlocatable = 0
             // Tree size and audit time for every attempt, so a slow audit is
             // measured, never guessed (review 2026-10-21, Code -56).
@@ -568,7 +569,19 @@ extension XCTestCase {
                     // correctness itself is proven by the geometry assertions,
                     // not by sampling here. A partly visible element intersects
                     // the window and is audited as before.
-                    let offscreen = !frame.isNull && !frame.isInfinite && !windowFrame.isEmpty && !windowFrame.intersects(frame)
+                    let outsideWindow = !frame.isNull && !frame.isInfinite && !windowFrame.isEmpty && !windowFrame.intersects(frame)
+                    // Contrast on text laid out wholly beyond the scroll view
+                    // that contains it (same type, label and frame inside that
+                    // scroll view) samples other pixels; it has none of its own.
+                    let clipped = !outsideWindow && issue.auditType == .contrast && issue.element.map { element in
+                        scrollViews.contains { scroll in
+                            AuditContrast.isClippedOut(frame, by: scroll.frame)
+                                && scroll.descendants(matching: element.elementType)
+                                    .matching(NSPredicate(format: "label == %@", element.label))
+                                    .allElementsBoundByIndex.contains { $0.frame == frame }
+                        }
+                    } ?? false
+                    let offscreen = outsideWindow || clipped
                     let underChrome = issue.auditType == .contrast && chrome.contains { $0.intersects(frame) }
                     let inTabGlass = issue.auditType == .contrast && !underChrome && glass.contains { $0.intersects(frame) }
                     let inNavGlass = issue.auditType == .contrast && !underChrome && !inTabGlass && navGlass.contains { $0.intersects(frame) }
@@ -628,7 +641,7 @@ extension XCTestCase {
                         return true
                     }
                     let ignored = offscreen || inTopEdge || underChrome || inTabGlass || inNavGlass
-                    let verdict = offscreen ? "ignored (off viewport)" : inTopEdge ? "ignored (top edge)" : underChrome ? "ignored (under the tab bar)" : inTabGlass ? "ignored (in the tab bar glass)" : inNavGlass ? "ignored (in the nav bar glass)" : lost && attempt < 3 ? "unlocatable (audit run again)" : "FAILED"
+                    let verdict = clipped ? "ignored (clipped by its scroll view)" : offscreen ? "ignored (off viewport)" : inTopEdge ? "ignored (top edge)" : underChrome ? "ignored (under the tab bar)" : inTabGlass ? "ignored (in the tab bar glass)" : inNavGlass ? "ignored (in the nav bar glass)" : lost && attempt < 3 ? "unlocatable (audit run again)" : "FAILED"
                     print("AUDIT-ISSUE \(verdict): \(issue.compactDescription); "
                         + "element \(issue.element?.label ?? "?") frame \(frame); \(issue.detailedDescription)"
                         + (issue.element == nil ? "" : "; \(issue.element!.debugDescription.prefix(300))"))

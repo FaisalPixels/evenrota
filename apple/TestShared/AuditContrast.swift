@@ -16,6 +16,20 @@ nonisolated enum AuditContrast {
         contrast && staticText && isFullyInWindow(frame, window: window)
     }
 
+    /// Content laid out wholly beyond its own scroll view's clipping frame has
+    /// no pixels on screen; the audit then samples whatever lies there instead.
+    /// Any overlap, an element wider than the scroll view, or an invalid frame
+    /// stays strict. The caller must establish that the scroll view contains it.
+    static func isClippedOut(_ frame: CGRect, by scrollView: CGRect) -> Bool {
+        func valid(_ rect: CGRect) -> Bool {
+            [rect.origin.x, rect.origin.y, rect.size.width, rect.size.height, rect.maxX, rect.maxY].allSatisfy(\.isFinite)
+                && rect.size.width > 0 && rect.size.height > 0
+        }
+        guard valid(frame), valid(scrollView) else { return false }
+        let withinColumn = frame.minX >= scrollView.minX && frame.maxX <= scrollView.maxX
+        return withinColumn && (frame.minY >= scrollView.maxY || frame.maxY <= scrollView.minY)
+    }
+
     static func qualifies(_ ratio: Double?) -> Bool {
         guard let ratio, ratio.isFinite else { return false }
         return ratio >= 4.5 // Compare the measurement, never its rounded log text.

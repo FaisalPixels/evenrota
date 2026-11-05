@@ -17,6 +17,14 @@ HEAD.
   The prior strict Compare contrast-audit failure remains unresolved; integrated
   iPhone acceptance and the other native/device gates below still require the
   authorized Mac verifier.
+- Compare audit triage from retained V19 evidence: "Rules and balance details"
+  was reported at y 508–536.5, wholly below the Compare scroll view's clipping
+  edge (y 98–508); its crop measured 1.09:1 because it sampled other pixels.
+  The audit helper now excuses contrast only on text laid out wholly beyond the
+  scroll view that contains it (matched by type, label and frame), with unit
+  coverage; overlap stays strict. "Specialist" (y 453, inside the viewport)
+  measured 21:1 yet was flagged; it is **not waived** and remains an open
+  strict failure. Neither change has run natively yet.
 
 # Frozen iPhone V19 candidate and verifier readiness
 
