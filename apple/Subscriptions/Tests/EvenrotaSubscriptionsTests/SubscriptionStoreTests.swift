@@ -3,7 +3,7 @@ import XCTest
 
 @MainActor
 final class SubscriptionStoreTests: XCTestCase {
-    func testFreeOperationsRemainAvailableAndPaidOperationsRequireUnexpiredEntitlement() {
+    func testFreeOperationsRemainAvailableAndPaidOperationsRequireUnexpiredEntitlement() async {
         let now = Date(timeIntervalSince1970: 1_000)
         let deadline = now.addingTimeInterval(60)
         let freeOperations: [SubscriptionOperation] = [
@@ -59,20 +59,31 @@ final class SubscriptionStoreTests: XCTestCase {
         XCTAssertEqual(store.lastPurchaseResult, .purchased)
         XCTAssertEqual(client.offerLoadCount, 2)
 
+        client.entitlement = .none
+        await store.refresh()
         client.purchaseResult = .pending
         let pending = try await store.purchase()
         XCTAssertEqual(pending, .pending)
         XCTAssertEqual(store.lastPurchaseResult, .pending)
+        XCTAssertFalse(store.hasPro)
 
         client.purchaseResult = .cancelled
         let cancelled = try await store.purchase()
         XCTAssertEqual(cancelled, .cancelled)
         XCTAssertEqual(store.lastPurchaseResult, .cancelled)
+        XCTAssertFalse(store.hasPro)
+
+        client.entitlement = .subscribed(until: now.addingTimeInterval(60))
+        await store.refresh()
+        client.purchaseResult = .unverified
+        let unverifiedWithActiveEntitlement = try await store.purchase()
+        XCTAssertEqual(unverifiedWithActiveEntitlement, .unverified)
+        XCTAssertTrue(store.hasPro)
 
         client.entitlement = .none
-        client.purchaseResult = .unverified
-        let unverified = try await store.purchase()
-        XCTAssertEqual(unverified, .unverified)
+        await store.refresh()
+        let unverifiedWithoutEntitlement = try await store.purchase()
+        XCTAssertEqual(unverifiedWithoutEntitlement, .unverified)
         XCTAssertFalse(store.hasPro)
 
         try await store.restorePurchases()
@@ -159,6 +170,76 @@ final class SubscriptionStoreTests: XCTestCase {
         XCTAssertFalse(store.isLoadingOffer)
     }
 
+    func testStopRejectsLatePurchaseAndRestoreResults() async throws {
+        let client = FakeSubscriptionClient()
+        let now = Date(timeIntervalSince1970: 4_500)
+        let store = SubscriptionStore(client: client, now: { now })
+
+        await store.start()
+        try await store.loadOffer()
+        let refreshCountBeforePurchase = client.entitlementCallCount
+        client.holdNextPurchase = true
+        let pendingPurchase = Task { try await store.purchase() }
+        await eventually { client.pendingPurchaseCount == 1 }
+        let existingOffer = store.offer
+        store.stop()
+        client.entitlement = .subscribed(until: now.addingTimeInterval(60))
+        client.resumePendingPurchases(returning: .purchased)
+        do {
+            _ = try await pendingPurchase.value
+            XCTFail("A purchase completed after stop must be rejected")
+        } catch is CancellationError {
+        } catch {
+            XCTFail("Unexpected error: \(error)")
+        }
+        XCTAssertEqual(client.entitlementCallCount, refreshCountBeforePurchase)
+        XCTAssertEqual(store.entitlement, .none)
+        XCTAssertEqual(store.offer, existingOffer)
+        XCTAssertNil(store.lastPurchaseResult)
+        XCTAssertFalse(store.isPurchasing)
+
+        client.entitlement = .none
+        await store.start()
+        XCTAssertEqual(client.updateStreamCount, 2)
+        let refreshCountBeforeRestore = client.entitlementCallCount
+        client.holdNextRestore = true
+        let pendingRestore = Task { try await store.restorePurchases() }
+        await eventually { client.pendingRestoreCount == 1 }
+        store.stop()
+        client.entitlement = .subscribed(until: now.addingTimeInterval(60))
+        client.resumePendingRestores()
+        do {
+            try await pendingRestore.value
+            XCTFail("A restore completed after stop must be rejected")
+        } catch is CancellationError {
+        } catch {
+            XCTFail("Unexpected error: \(error)")
+        }
+        XCTAssertEqual(client.entitlementCallCount, refreshCountBeforeRestore)
+        XCTAssertEqual(store.entitlement, .none)
+        XCTAssertNil(store.restoreError)
+        XCTAssertFalse(store.isRestoring)
+    }
+
+    func testCancelledRefreshDropsSnapshotAndClearsRefreshing() async {
+        let client = FakeSubscriptionClient()
+        let now = Date(timeIntervalSince1970: 4_750)
+        client.entitlement = .subscribed(until: now.addingTimeInterval(60))
+        client.holdNextEntitlement = true
+        let store = SubscriptionStore(client: client, now: { now })
+
+        let pendingRefresh = Task { await store.refresh() }
+        await eventually { client.pendingSnapshotCount == 1 }
+        XCTAssertTrue(store.isRefreshing)
+        pendingRefresh.cancel()
+        client.resumePendingSnapshots()
+        await pendingRefresh.value
+
+        XCTAssertEqual(store.entitlement, .none)
+        XCTAssertFalse(store.hasPro)
+        XCTAssertFalse(store.isRefreshing)
+    }
+
     func testExpiryInvalidatesAccessAndExpiredSnapshotsDoNotReschedule() async {
         let client = FakeSubscriptionClient()
         let initial = Date(timeIntervalSince1970: 5_000)
@@ -212,6 +293,8 @@ private final class FakeSubscriptionClient: SubscriptionClient {
     private var continuations: [AsyncStream<Void>.Continuation] = []
     private var pendingSnapshots: [PendingSnapshot] = []
     private var pendingOffers: [CheckedContinuation<AnnualSubscriptionOffer, Error>] = []
+    private var pendingPurchases: [CheckedContinuation<SubscriptionPurchaseResult, Error>] = []
+    private var pendingRestores: [CheckedContinuation<Void, Error>] = []
     var entitlement: SubscriptionEntitlement = .none
     var offer = AnnualSubscriptionOffer(
         productID: "annual",
@@ -224,9 +307,13 @@ private final class FakeSubscriptionClient: SubscriptionClient {
     var restoreShouldFail = false
     var holdNextEntitlement = false
     var holdNextOffer = false
+    var holdNextPurchase = false
+    var holdNextRestore = false
 
     var pendingSnapshotCount: Int { pendingSnapshots.count }
     var pendingOfferCount: Int { pendingOffers.count }
+    var pendingPurchaseCount: Int { pendingPurchases.count }
+    var pendingRestoreCount: Int { pendingRestores.count }
 
     func loadOffer() async throws -> AnnualSubscriptionOffer {
         offerLoadCount += 1
@@ -255,11 +342,25 @@ private final class FakeSubscriptionClient: SubscriptionClient {
     }
 
     func purchase() async throws -> SubscriptionPurchaseResult {
-        purchaseResult
+        if holdNextPurchase {
+            holdNextPurchase = false
+            return try await withCheckedThrowingContinuation { continuation in
+                pendingPurchases.append(continuation)
+            }
+        }
+        return purchaseResult
     }
 
     func restore() async throws {
         restoreCount += 1
+        if holdNextRestore {
+            holdNextRestore = false
+            try await withCheckedThrowingContinuation {
+                (continuation: CheckedContinuation<Void, Error>) in
+                pendingRestores.append(continuation)
+            }
+            return
+        }
         if restoreShouldFail {
             throw FakeFailure.failed
         }
@@ -286,6 +387,18 @@ private final class FakeSubscriptionClient: SubscriptionClient {
         let pending = pendingOffers
         pendingOffers.removeAll()
         pending.forEach { $0.resume(returning: offer) }
+    }
+
+    func resumePendingPurchases(returning result: SubscriptionPurchaseResult) {
+        let pending = pendingPurchases
+        pendingPurchases.removeAll()
+        pending.forEach { $0.resume(returning: result) }
+    }
+
+    func resumePendingRestores() {
+        let pending = pendingRestores
+        pendingRestores.removeAll()
+        pending.forEach { $0.resume(returning: ()) }
     }
 }
 

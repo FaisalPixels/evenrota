@@ -19,6 +19,10 @@ public final class StoreKitSubscriptionClient: SubscriptionClient {
 
         do {
             let products = try await Product.products(for: [productID])
+            try Task.checkCancellation()
+            guard request == offerLoadGeneration else {
+                throw CancellationError()
+            }
             guard let product = products.first(where: {
                 $0.id == productID && $0.type == .autoRenewable &&
                     $0.subscription?.subscriptionPeriod.unit == .year &&
@@ -27,20 +31,25 @@ public final class StoreKitSubscriptionClient: SubscriptionClient {
                 throw SubscriptionClientFailure.invalidAnnualProduct
             }
 
+            let subscription = product.subscription
+            let eligible = await subscription?.isEligibleForIntroOffer ?? false
+            try Task.checkCancellation()
             guard request == offerLoadGeneration else {
                 throw CancellationError()
             }
-
-            let subscription = product.subscription
-            let eligible = await subscription?.isEligibleForIntroOffer ?? false
             let freeTrial = subscription?.introductoryOffer.map(isThreeMonthFreeTrial) ?? false
-            cachedProduct = product
-            return AnnualSubscriptionOffer(
+            let offer = AnnualSubscriptionOffer(
                 productID: product.id,
                 displayName: product.displayName,
                 displayPrice: product.displayPrice,
                 eligibleForThreeMonthTrial: eligible && freeTrial
             )
+            try Task.checkCancellation()
+            guard request == offerLoadGeneration else {
+                throw CancellationError()
+            }
+            cachedProduct = product
+            return offer
         } catch {
             if request == offerLoadGeneration {
                 cachedProduct = nil

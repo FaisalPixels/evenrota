@@ -44,6 +44,11 @@ public final class SubscriptionStore {
         self.now = now
     }
 
+    deinit {
+        updatesTask?.cancel()
+        expirationTask?.cancel()
+    }
+
     public func allows(_ operation: SubscriptionOperation) -> Bool {
         entitlement.allows(operation, at: now())
     }
@@ -56,7 +61,8 @@ public final class SubscriptionStore {
         let stream = client.updates()
         updatesTask = Task { [weak self, stream] in
             for await _ in stream {
-                await self?.handleUpdate(for: generation)
+                guard let self else { return }
+                await self.handleUpdate(for: generation)
             }
         }
         await refresh(forLifecycle: generation)
@@ -123,6 +129,7 @@ public final class SubscriptionStore {
         }
 
         isPurchasing = true
+        let lifecycle = lifecycleGeneration
         purchaseError = nil
         lastPurchaseResult = nil
         defer { isPurchasing = false }
@@ -130,23 +137,23 @@ public final class SubscriptionStore {
         let result: SubscriptionPurchaseResult
         do {
             result = try await client.purchase()
-        } catch is CancellationError {
-            throw CancellationError()
         } catch {
-            if Task.isCancelled {
-                throw CancellationError()
-            }
+            try ensureCurrentLifecycle(lifecycle)
+            if error is CancellationError { throw CancellationError() }
             purchaseError = .purchaseFailed
             throw SubscriptionStoreError.purchaseFailed
         }
 
+        try ensureCurrentLifecycle(lifecycle)
         lastPurchaseResult = result
-        if result == .purchased {
-            await refresh()
-            offer = nil
-            try await refreshOfferAfterTransaction()
+        if result == .purchased || result == .unverified {
+            await refresh(forLifecycle: lifecycle)
+            try ensureCurrentLifecycle(lifecycle)
         }
-        guard !Task.isCancelled else { throw CancellationError() }
+        if result == .purchased {
+            try await refreshOfferAfterTransaction(forLifecycle: lifecycle)
+            try ensureCurrentLifecycle(lifecycle)
+        }
         return result
     }
 
@@ -157,23 +164,26 @@ public final class SubscriptionStore {
         }
 
         isRestoring = true
+        let lifecycle = lifecycleGeneration
         restoreError = nil
         defer { isRestoring = false }
 
         do {
             try await client.restore()
         } catch {
-            await refresh()
-            if error is CancellationError || Task.isCancelled {
-                throw CancellationError()
-            }
+            try ensureCurrentLifecycle(lifecycle)
+            if error is CancellationError { throw CancellationError() }
+            await refresh(forLifecycle: lifecycle)
+            try ensureCurrentLifecycle(lifecycle)
             restoreError = .restoreFailed
             throw SubscriptionStoreError.restoreFailed
         }
 
-        await refresh()
-        guard !Task.isCancelled else { throw CancellationError() }
-        try await refreshOfferAfterTransaction()
+        try ensureCurrentLifecycle(lifecycle)
+        await refresh(forLifecycle: lifecycle)
+        try ensureCurrentLifecycle(lifecycle)
+        try await refreshOfferAfterTransaction(forLifecycle: lifecycle)
+        try ensureCurrentLifecycle(lifecycle)
     }
 
     func expireIfNeeded() async {
@@ -187,20 +197,28 @@ public final class SubscriptionStore {
     }
 
     private func refresh(forLifecycle expectedLifecycle: UInt64?) async {
-        if let expectedLifecycle,
-           !started || expectedLifecycle != lifecycleGeneration {
+        if let expectedLifecycle, expectedLifecycle != lifecycleGeneration {
             return
         }
+        guard !Task.isCancelled else { return }
 
         refreshGeneration += 1
         let request = refreshGeneration
         let lifecycle = lifecycleGeneration
         isRefreshing = true
+        defer {
+            if request == refreshGeneration && lifecycle == lifecycleGeneration {
+                isRefreshing = false
+            }
+        }
 
         let snapshot = await client.currentEntitlement()
-        guard request == refreshGeneration && lifecycle == lifecycleGeneration else { return }
+        guard request == refreshGeneration,
+              lifecycle == lifecycleGeneration,
+              !Task.isCancelled else {
+            return
+        }
         entitlement = validEntitlement(snapshot)
-        isRefreshing = false
         scheduleExpiration(for: entitlement, lifecycle: lifecycle)
     }
 
@@ -253,14 +271,23 @@ public final class SubscriptionStore {
         await refresh(forLifecycle: started ? lifecycle : nil)
     }
 
-    private func refreshOfferAfterTransaction() async throws {
+    private func refreshOfferAfterTransaction(forLifecycle lifecycle: UInt64) async throws {
+        try ensureCurrentLifecycle(lifecycle)
         offer = nil
         do {
             try await loadOffer()
         } catch is CancellationError {
             throw CancellationError()
         } catch {
+            try ensureCurrentLifecycle(lifecycle)
             return
+        }
+        try ensureCurrentLifecycle(lifecycle)
+    }
+
+    private func ensureCurrentLifecycle(_ lifecycle: UInt64) throws {
+        guard lifecycle == lifecycleGeneration, !Task.isCancelled else {
+            throw CancellationError()
         }
     }
 }
