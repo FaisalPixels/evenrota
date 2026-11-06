@@ -179,7 +179,12 @@ final class ProductAcceptanceUITests: XCTestCase {
         XCTAssertTrue(proposal.buttons["compare.useDraft"].exists, "Audit the proposal's own action")
         guard positionInsightsElementFullyVisible(app.buttons["compare.useDraft"], in: app) else { return }
         attachScreen(app, "acceptance-compare-proposal")
-        try auditScreen(app)
+        attachCompareRangePositions(app, name: "compare-before-full-audit")
+        // Layout audits can scroll before contrast callbacks resolve their elements.
+        try auditScreen(app, auditTypes: .contrast)
+        attachCompareRangePositions(app, name: "compare-after-contrast-before-layout-audits")
+        try auditScreen(app, auditTypes: XCUIAccessibilityAuditType.all.subtracting(.contrast))
+        attachCompareRangePositions(app, name: "compare-after-full-audit")
         attachScreen(app, "acceptance-compare-after-audit")
         revealAcceptanceElement(app.buttons["compare.useDraft"], in: app, screen: "screen.compare")
         XCTAssertTrue(proposal.buttons["compare.useDraft"].exists, "The existing proposal must survive the audit")
@@ -216,8 +221,68 @@ final class ProductAcceptanceUITests: XCTestCase {
         guard positionInsightsElementFullyVisible(action, in: app) else { return }
         XCTAssertEqual(try savedMonth() as NSDictionary, original)
         attachScreen(app, "compare-proposal-contrast-only")
+        attachCompareRangePositions(app, name: "compare-before-contrast-audit")
         try auditScreen(app, auditTypes: .contrast)
+        attachCompareRangePositions(app, name: "compare-after-contrast-audit")
         XCTAssertEqual(try savedMonth() as NSDictionary, original)
+    }
+
+    @MainActor func testCompareProposalRangeContrastWithoutTargetExemptions() throws {
+        let app = try launchFixture()
+        let original = try savedMonth() as NSDictionary
+        generateComparison(app)
+        let identifiers = [
+            "compare.proposal.callsRange.specialist.label",
+            "compare.proposal.callsRange.specialist.value",
+            "compare.proposal.weekendsRange.title",
+            "compare.proposal.weekendsRange.consultant.label",
+            "compare.proposal.weekendsRange.specialist.label",
+            "compare.proposal.weekendsRange.specialist.value",
+        ]
+        for identifier in identifiers {
+            XCTAssertEqual(app.staticTexts.matching(identifier: identifier).count, 1,
+                           "Each range text must have one unambiguous identity: \(identifier)")
+        }
+        let heading = app.staticTexts["compare.proposal.weekendsRange.title"]
+        guard positionInsightsElementFullyVisible(heading, in: app) else { return }
+        let scroll = app.scrollViews["screen.compare"]
+        for _ in 0..<4 {
+            waitForStableFrame(heading)
+            let band = auditClearBand(app).intersection(scroll.frame)
+            let targets = identifiers.map { app.staticTexts[$0].frame }
+            if targets.allSatisfy({ AuditContrast.isFullyInWindow($0, window: band) }) { break }
+            let bounds = targets.reduce(CGRect.null) { $0.union($1) }
+            XCTAssertLessThanOrEqual(bounds.height, band.height, "The complete target group must fit in the clear band")
+            guard let moved = panContent(app, by: bounds.midY - band.midY, within: band,
+                                         atX: scroll.frame.minX + 24, settling: heading),
+                  abs(moved) >= 1 else { break }
+        }
+        let band = auditClearBand(app).intersection(scroll.frame)
+        let originalFrames = identifiers.map { app.staticTexts[$0].frame }
+        for identifier in identifiers {
+            XCTAssertTrue(AuditContrast.isFullyInWindow(app.staticTexts[identifier].frame, window: band),
+                          "Audit the entire text outside system chrome: \(identifier)")
+        }
+        attachScreen(app, "compare-range-contrast-no-target-exemptions")
+        attachCompareRangePositions(app, name: "compare-range-before-contrast")
+        try auditScreen(app, auditTypes: .contrast, strictContrastIdentifiers: Set(identifiers))
+        attachCompareRangePositions(app, name: "compare-range-after-contrast")
+        attachScreen(app, "compare-range-after-contrast")
+        let finalBand = auditClearBand(app).intersection(scroll.frame)
+        for (identifier, frame) in zip(identifiers, originalFrames) {
+            XCTAssertEqual(app.staticTexts[identifier].frame, frame,
+                           "Contrast sampling must not move its target: \(identifier)")
+            XCTAssertTrue(AuditContrast.isFullyInWindow(app.staticTexts[identifier].frame, window: finalBand),
+                          "The strict target must remain outside system chrome: \(identifier)")
+        }
+        XCTAssertEqual(try savedMonth() as NSDictionary, original)
+    }
+
+    @MainActor private func attachCompareRangePositions(_ app: XCUIApplication, name: String) {
+        let tree = XCTAttachment(string: app.debugDescription)
+        tree.name = name
+        tree.lifetime = .keepAlways
+        add(tree)
     }
 
     @MainActor func testInsightsReturnAtLargestText() throws {

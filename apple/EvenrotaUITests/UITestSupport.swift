@@ -445,7 +445,8 @@ extension XCTestCase {
     /// still unlocatable on the last attempt are expected, not failed.
     /// Located and non-contrast issues, and any more phantoms, stay strict.
     @MainActor func auditScreen(_ app: XCUIApplication, edgeTexts: Int = 0,
-                               auditTypes: XCUIAccessibilityAuditType = .all) throws {
+                               auditTypes: XCUIAccessibilityAuditType = .all,
+                               strictContrastIdentifiers: Set<String> = []) throws {
         #if targetEnvironment(simulator)
         if UIDevice.current.userInterfaceIdiom == .pad {
             // Expected audit findings must not abort the rest of the walk.
@@ -457,12 +458,14 @@ extension XCTestCase {
                 "iPad simulator audit sampling — DECISIONS §52; recheck on a real iPad",
                 options: .nonStrict()
             ) {
-                try runAudit(app, edgeTexts: edgeTexts, auditTypes: auditTypes)
+                try runAudit(app, edgeTexts: edgeTexts, auditTypes: auditTypes,
+                             strictContrastIdentifiers: strictContrastIdentifiers)
             }
             return
         }
         #endif
-        try runAudit(app, edgeTexts: edgeTexts, auditTypes: auditTypes)
+        try runAudit(app, edgeTexts: edgeTexts, auditTypes: auditTypes,
+                     strictContrastIdentifiers: strictContrastIdentifiers)
     }
 
     /// The audit itself: three attempts, excusing measured system chrome,
@@ -495,7 +498,9 @@ extension XCTestCase {
     /// that throws records what it carried before its error is rethrown,
     /// except up to `edgeTexts` contrast phantoms (auditScreen).
     @MainActor private func runAudit(_ app: XCUIApplication, edgeTexts: Int,
-                                    auditTypes: XCUIAccessibilityAuditType) throws {
+                                    auditTypes: XCUIAccessibilityAuditType,
+                                    strictContrastIdentifiers: Set<String>) throws {
+        print("AUDIT-TYPES \(auditTypes.rawValue)")
         var gradeContrast: String?
         var edgePhantoms: [String] = []
         var carried: [String: XCTIssue] = [:]
@@ -563,6 +568,8 @@ extension XCTestCase {
                 try app.performAccessibilityAudit(for: auditTypes) { issue in
                     if firstCallback == nil { firstCallback = Date() }
                     let frame = issue.element?.frame ?? .null
+                    let strictContrast = issue.auditType == .contrast
+                        && strictContrastIdentifiers.contains(issue.element?.identifier ?? "")
                     // Fully off-viewport content has no pixels to sample: the
                     // same element passes where a taller viewport shows it (the
                     // four-device matrix covers every part somewhere). Layout
@@ -595,7 +602,7 @@ extension XCTestCase {
                     // measured-chrome excuses above do not already cover it (a
                     // Grade label in the tab-bar glass is glass wash, excused as
                     // such). Recorded, not failed; re-raised as expected below.
-                    if !offscreen && !underChrome && !inTabGlass && !inNavGlass && !inTopEdge
+                    if !strictContrast && !offscreen && !underChrome && !inTabGlass && !inNavGlass && !inTopEdge
                         && issue.auditType == .contrast, let element = issue.element,
                         Self.isVerifiedContrastFalsePositive(element.label, identifier: element.identifier,
                                                              type: element.elementType) {
@@ -634,14 +641,14 @@ extension XCTestCase {
                         // pixels can be found by difference.
                         print("AUDIT-PHANTOM tree: \(app.debugDescription.prefix(3000))")
                     }
-                    if lost && attempt == 3 && issue.auditType == .contrast && edgePhantoms.count < edgeTexts {
+                    if !strictContrast && lost && attempt == 3 && issue.auditType == .contrast && edgePhantoms.count < edgeTexts {
                         print("AUDIT-ISSUE expected (List edge cell, DECISIONS §88): \(issue.compactDescription); "
                             + "\(issue.detailedDescription)")
                         edgePhantoms.append("\(issue.compactDescription): \(issue.detailedDescription)")
                         return true
                     }
-                    let ignored = offscreen || inTopEdge || underChrome || inTabGlass || inNavGlass
-                    let verdict = clipped ? "ignored (clipped by its scroll view)" : offscreen ? "ignored (off viewport)" : inTopEdge ? "ignored (top edge)" : underChrome ? "ignored (under the tab bar)" : inTabGlass ? "ignored (in the tab bar glass)" : inNavGlass ? "ignored (in the nav bar glass)" : lost && attempt < 3 ? "unlocatable (audit run again)" : "FAILED"
+                    let ignored = !strictContrast && (offscreen || inTopEdge || underChrome || inTabGlass || inNavGlass)
+                    let verdict = strictContrast ? "FAILED (strict target)" : clipped ? "ignored (clipped by its scroll view)" : offscreen ? "ignored (off viewport)" : inTopEdge ? "ignored (top edge)" : underChrome ? "ignored (under the tab bar)" : inTabGlass ? "ignored (in the tab bar glass)" : inNavGlass ? "ignored (in the nav bar glass)" : lost && attempt < 3 ? "unlocatable (audit run again)" : "FAILED"
                     print("AUDIT-ISSUE \(verdict): \(issue.compactDescription); "
                         + "element \(issue.element?.label ?? "?") frame \(frame); \(issue.detailedDescription)"
                         + (issue.element == nil ? "" : "; \(issue.element!.debugDescription.prefix(300))"))
