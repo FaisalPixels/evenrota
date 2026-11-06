@@ -36,11 +36,13 @@ struct RotaScreen: View {
                 if session.status == .ready, let department {
                     monthHeader(department.name)
                     if let error = model.error {
-                        SetupError(text: Text(verbatim: error))
-                            .accessibilityIdentifier("rota.error")
-                        Button { Task { await model.refresh() } } label: { Text(.rotaRefresh) }
-                            .buttonStyle(SetupButtonStyle())
-                            .accessibilityIdentifier("rota.refresh")
+                        SetupCard {
+                            SetupError(text: Text(verbatim: error))
+                                .accessibilityIdentifier("rota.error")
+                            Button { Task { await model.refresh() } } label: { Text(.rotaRefresh) }
+                                .buttonStyle(SetupButtonStyle())
+                                .accessibilityIdentifier("rota.refresh")
+                        }
                     }
                     if let view = model.view {
                         summaries(view)
@@ -62,10 +64,10 @@ struct RotaScreen: View {
                         }
                         RotaMonthView(view: view) { selectedCell = $0 }
                     } else if model.isRefreshing {
-                        ProgressView().accessibilityLabel(Text(.rotaLoading))
+                        ProgressView().tint(Color("HomeHighlight")).accessibilityLabel(Text(.rotaLoading))
                     }
                 } else if session.status == .loading {
-                    ProgressView()
+                    ProgressView().tint(Color("HomeHighlight"))
                 } else if session.status == .ready {
                     SetupCard(identifier: "rota.noDepartment") {
                         SetupHeading(Text(.rotaNoDepartment))
@@ -81,7 +83,7 @@ struct RotaScreen: View {
             .padding(.bottom, Tokens.Spacing.base * 8)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .background(Color("Canvas"))
+        .brandScreen()
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("screen.rota")
         .navigationTitle(Text(.sectionRota))
@@ -149,7 +151,7 @@ struct RotaScreen: View {
                     }
                     .padding(Tokens.Spacing.base * 4)
                 }
-                .background(Color("Canvas"))
+                .formScreen()
                 .navigationTitle(Text(.rotaGenerate))
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
@@ -194,11 +196,11 @@ struct RotaScreen: View {
         VStack(alignment: .leading, spacing: Tokens.Spacing.base * 2) {
             Text(verbatim: department)
                 .font(.headline)
-                .foregroundStyle(Color("Muted"))
+                .foregroundStyle(Color("HomeOnCanvas"))
                 .fixedSize(horizontal: false, vertical: true)
             Text(verbatim: InputsWords.monthTitle(model.month))
                 .font(.system(Tokens.TextStyle.xl, design: .rounded, weight: .semibold))
-                .foregroundStyle(Color("Text"))
+                .foregroundStyle(Color("HomeOnCanvas"))
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityAddTraits(.isHeader)
                 .accessibilityIdentifier("rota.monthTitle")
@@ -221,7 +223,7 @@ struct RotaScreen: View {
             Image(systemName: symbol).frame(minWidth: 44, minHeight: 44)
         }
         .buttonStyle(.plain)
-        .foregroundStyle(Color("AccentStrong"))
+        .foregroundStyle(Color("HomeHighlight"))
         .accessibilityLabel(Text(label))
         .accessibilityIdentifier("rota.month.\(id)")
         .disabled(model.isShifting || model.isEditing)
@@ -230,7 +232,7 @@ struct RotaScreen: View {
     @ViewBuilder private func summaries(_ view: RotaViewData) -> some View {
         Text(view.published ? (view.editing ? .rotaWorkingCopy : .rotaPublished) : .rotaDraft)
             .font(.headline)
-            .foregroundStyle(Color("Text"))
+            .foregroundStyle(Color("HomeOnCanvas"))
             .accessibilityIdentifier("rota.publicationState")
         if view.openingBalance.appliesToMonth {
             SetupCard(identifier: "rota.openingBalance") {
@@ -423,15 +425,21 @@ private struct RotaBoundarySheet: View {
         NavigationStack {
             Form {
                 Text(.rotaBoundaryHint)
+                    .listRowBackground(Color("Surface"))
                 if let range {
                     DatePicker(selection: $selected, in: range, displayedComponents: .date) {
                         Text(.rotaBoundary)
                     }
                     .accessibilityIdentifier("rota.boundary")
+                    .listRowBackground(Color("Surface"))
                     Button { choose(SetupClock.isoDate(selected)) } label: { Text(.rotaConfirmGenerate) }
+                        .buttonStyle(SetupButtonStyle(kind: .primary))
                         .accessibilityIdentifier("rota.boundary.confirm")
+                        .listRowBackground(Color("Surface"))
                 }
             }
+            .scrollContentBackground(.hidden)
+            .formScreen()
             .navigationTitle(Text(.rotaRegenerateFrom))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

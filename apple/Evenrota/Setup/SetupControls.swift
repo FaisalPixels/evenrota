@@ -76,8 +76,7 @@ struct SetupCard<Content: View>: View {
         }
         .padding(Tokens.Spacing.base * 4)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color("Surface"), in: RoundedRectangle(cornerRadius: Tokens.Radius.xl))
-        .overlay(RoundedRectangle(cornerRadius: Tokens.Radius.xl).strokeBorder(Color("Line")))
+        .cardSurface()
         .accessibilityElement(children: .contain)
         .modifier(OptionalIdentifier(identifier: identifier))
     }
@@ -146,7 +145,7 @@ struct SetupError: View {
 
 // MARK: Buttons
 
-/// The web's secondary and danger buttons in token colours; `prominent` is the primary.
+/// Apricot primary actions; neutral secondary actions; semantic destructive actions.
 struct SetupButtonStyle: ButtonStyle {
     enum Kind { case primary, secondary, danger }
     var kind: Kind = .secondary
@@ -169,7 +168,7 @@ struct SetupButtonStyle: ButtonStyle {
 
     private var foreground: Color {
         switch kind {
-        case .primary: Color("OnAccent")
+        case .primary: Color("HomeOnHighlight")
         case .secondary: Color("AccentStrong")
         case .danger: Color("OnHard")
         }
@@ -177,7 +176,7 @@ struct SetupButtonStyle: ButtonStyle {
 
     private var background: Color {
         switch kind {
-        case .primary: Color("Accent")
+        case .primary: Color("HomeHighlight")
         case .secondary: Color("Surface")
         case .danger: Color("Hard")
         }

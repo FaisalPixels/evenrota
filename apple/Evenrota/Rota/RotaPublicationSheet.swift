@@ -53,7 +53,7 @@ struct RotaPublicationSheet: View {
                 }
                 .padding(Tokens.Spacing.base * 4)
             }
-            .background(Color("Canvas"))
+            .formScreen()
             .navigationTitle(Text(history ? .rotaRevisionHistory : .rotaPublishReview))
             .navigationBarTitleDisplayMode(.inline)
             .interactiveDismissDisabled(publishing)

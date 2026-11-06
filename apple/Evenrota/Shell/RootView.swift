@@ -97,8 +97,12 @@ struct RootView: View {
                     List(Self.moreSections) { section in
                         NavigationLink(value: section) {
                             sidebarLabel(section)
+                                .foregroundStyle(Color("Text"))
                         }
+                        .listRowBackground(Color("Surface"))
                     }
+                    .scrollContentBackground(.hidden)
+                    .brandScreen()
                     .navigationTitle(Text(.more))
                     // Inline, so the three rows fit above the tab bar even at the largest text sizes.
                     .navigationBarTitleDisplayMode(.inline)
@@ -110,13 +114,15 @@ struct RootView: View {
                 Label { Text(.more) } icon: { Image(systemName: "ellipsis") }
             }
         }
+        .toolbarBackground(Color("HomeCanvas"), for: .tabBar)
+        .toolbarBackground(.visible, for: .tabBar)
+        .toolbarColorScheme(.dark, for: .tabBar)
+        .tint(Color("HomeHighlight"))
     }
 
     private var sidebar: some View {
         NavigationSplitView(columnVisibility: $columnVisibility) {
-            // Rows are buttons with their own selected style (AccentStrong on
-            // AccentSoft, 6.6:1 light and 7.6:1 dark): the system's selection
-            // draws white on the tint in dark mode, and the light teal fails.
+            // Explicit selected pairs keep text readable in both appearances.
             List(AppSection.allCases) { section in
                 Button {
                     selection = section

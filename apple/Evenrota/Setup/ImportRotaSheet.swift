@@ -44,7 +44,7 @@ struct ImportRotaSheet: View {
                 // sit clear of its blur, or the audit samples glass.
                 .padding(.top, Tokens.Spacing.base * 4)
             }
-            .background(Color("Canvas"))
+            .formScreen()
             .navigationTitle(Text(.importRotaHeading))
             .navigationBarTitleDisplayMode(.inline)
         }

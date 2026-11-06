@@ -12,6 +12,20 @@ Never hand-edit a generated file. `npm run tokens:check` regenerates everything 
 
 A change to any computed web value also fails `apps/web/e2e/tokens.spec.ts`. When the change is intended, retake the snapshot with `UPDATE_TOKEN_SNAPSHOT=1 npm run e2e -w @rota/web -- tokens.spec.ts` and commit it with the token change.
 
+## Native iPhone palette and surface roles
+
+The supplied reference screens define the whole app, not only Home:
+
+- `home-canvas` / `home-on-canvas`: deep blue/teal screen and navigation chrome, with warm-white text. The historical `home-*` names remain compatible; these tokens now serve every native section.
+- `surface` matches `home-surface`: warm-white cards in light appearance, blue/teal cards in dark appearance. Card content uses `text`, `muted` and `accent-strong`, never chrome text colours.
+- `home-highlight` / `home-on-highlight`: apricot primary actions and selected Monthly Inputs tabs, with deep-blue text in both appearances.
+- `accent` / `accent-strong`: accessible blue links and native controls on light surfaces; apricot equivalents on dark surfaces. The old mint/green control palette is no longer used. Red/amber/green status colours retain their semantic meanings.
+- Native sheets use neutral `canvas` surfaces and the same blue navigation chrome, buttons and cards. System file/photo pickers retain their native presentation.
+
+`BrandStyle.swift` centralizes native screen, form and card styling. Actions are capsules, outer cards use continuous 24-point corners, and nested surfaces use the smaller existing token radii. Native controls, growing text, 44-point targets and native navigation remain unchanged.
+
+The token tests guard text contrast and shared palette relationships. Native visual acceptance additionally requires rendered light/dark, largest-text and RTL evidence; token arithmetic or functional tests alone do not establish visual coherence.
+
 ## Who reads what
 
 `apps/web/scripts/build-tokens.mjs` (Node built-ins only) writes:

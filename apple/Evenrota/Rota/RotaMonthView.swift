@@ -16,7 +16,7 @@ struct RotaMonthView: View {
                 VStack(alignment: .leading, spacing: Tokens.Spacing.base * 3) {
                     Text(verbatim: RotaWords.date(day.date))
                         .font(.headline)
-                        .foregroundStyle(Color("Text"))
+                        .foregroundStyle(Color("HomeOnCanvas"))
                         .accessibilityAddTraits(.isHeader)
                     ForEach(view.slots, id: \.id) { slot in
                         if let cell = slot.cells.first(where: { $0.date == day.date }) {
@@ -82,8 +82,7 @@ private struct RotaCellLabel: View {
         .fixedSize(horizontal: false, vertical: true)
         .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
         .padding(Tokens.Spacing.base * 4)
-        .background(Color("Surface"), in: RoundedRectangle(cornerRadius: Tokens.Radius.xl))
-        .overlay(RoundedRectangle(cornerRadius: Tokens.Radius.xl).strokeBorder(Color("Line")))
+        .cardSurface()
         .contentShape(Rectangle())
     }
 }

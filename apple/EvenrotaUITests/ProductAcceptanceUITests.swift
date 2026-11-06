@@ -6,6 +6,90 @@ import Vision
 final class ProductAcceptanceUITests: XCTestCase {
     override func setUp() { continueAfterFailure = false }
 
+    @MainActor func testBrandScreensAndSheetsInLightMode() throws {
+        try walkBrandScreens(appearance: "light")
+    }
+
+    @MainActor func testBrandScreensAndSheetsInDarkMode() throws {
+        try walkBrandScreens(appearance: "dark")
+    }
+
+    /// Captures real native surfaces for visual review; screenshots are not an accessibility verdict.
+    @MainActor private func walkBrandScreens(appearance: String) throws {
+        let app = try launchFixture(arguments: ["-EvenrotaAppearance", appearance])
+        defer { app.terminate() }
+        let original = try savedMonth() as NSDictionary
+        let originalDraft = try savedMonth(month: "2026-04") as NSDictionary
+        captureBrand(app, "rota", appearance, app.staticTexts["rota.monthTitle"])
+        openCell(app, date: "2026-05-01", slot: "junior")
+        captureBrand(app, "call-sheet", appearance, app.buttons["rota.close"])
+        tapVisible(app.buttons["rota.close"], in: app)
+
+        tapVisible(app.buttons["rota.fairness"], in: app)
+        captureBrand(app, "fairness", appearance, app.staticTexts["insights.month.value"])
+        revealAcceptanceElement(app.otherElements["fairness.doctor.junior-1"], in: app, screen: "screen.fairness")
+        captureBrand(app, "fairness-details", appearance, app.otherElements["fairness.doctor.junior-1"].staticTexts.firstMatch)
+        tapVisible(app.buttons["insights.rota"], in: app)
+        tapVisible(app.buttons["rota.compare"], in: app)
+        captureBrand(app, "compare", appearance, app.buttons["compare.generate"])
+        tapVisible(app.buttons["insights.rota"], in: app)
+
+        tapVisible(app.buttons["rota.export"], in: app)
+        captureBrand(app, "export-sheet", appearance, app.buttons["rota.export.prepare"])
+        tapVisible(app.buttons["rota.export.close"], in: app)
+        tapVisible(app.buttons["rota.publication.history"], in: app)
+        captureBrand(app, "history-sheet", appearance, app.buttons["rota.revision.0"])
+        tapVisible(app.buttons["rota.publication.close"], in: app)
+        try navigateAcceptanceMonth(app, month: "2026-04")
+        tapVisible(app.buttons["rota.publication.review"], in: app)
+        captureBrand(app, "publish-sheet", appearance, app.buttons["rota.publication.confirm"])
+        tapVisible(app.buttons["rota.publication.close"], in: app)
+
+        tapVisible(app.tabBars.buttons["Home"], in: app)
+        captureBrand(app, "home", appearance, app.staticTexts["screen.home"])
+        openSetup(app)
+        captureBrand(app, "setup", appearance, app.staticTexts["setup.departmentName"])
+        for step in ["department", "people", "residents", "slots", "rules", "opening"] {
+            goToStep(app, step)
+            captureBrand(app, "setup-\(step)", appearance, app.staticTexts["setup.stepTitle"])
+            if step == "people" {
+                tapVisible(app.buttons["setup.doctor.add"], in: app)
+                captureBrand(app, "doctor-sheet", appearance, app.textFields["doctor.name"])
+                tapVisible(app.buttons["doctor.cancel"], in: app)
+                tapVisible(app.buttons["setup.importDoctors"], in: app)
+                captureBrand(app, "doctor-import-sheet", appearance, app.buttons["import.file"])
+                tapVisible(app.buttons["import.cancel"], in: app)
+            }
+            if step == "slots" {
+                tapVisible(app.buttons["setup.slots.add"], in: app)
+                captureBrand(app, "slot-sheet", appearance, app.textFields.firstMatch)
+                tapVisible(app.buttons["setup.slot.cancel"], in: app)
+            }
+        }
+        tapVisible(app.tabBars.buttons["Monthly Inputs"], in: app)
+        captureBrand(app, "inputs", appearance, app.staticTexts["inputs.monthTitle"])
+        for tab in ["leave", "requests", "preferences", "holidays", "deadlines"] {
+            tapVisible(app.buttons["inputs.tab.\(tab)"], in: app)
+            captureBrand(app, "inputs-\(tab)", appearance, app.otherElements["inputs.card"].staticTexts.firstMatch)
+        }
+        openSettings(app)
+        captureBrand(app, "settings", appearance, app.buttons["backup.export"])
+        tapVisible(app.buttons["settings.importRota"], in: app)
+        captureBrand(app, "rota-import-sheet", appearance, app.buttons["import.file"])
+        tapVisible(app.buttons["import.cancel"], in: app)
+        XCTAssertTrue(waitForLabel(app.staticTexts["save.status"].firstMatch, "All changes saved"))
+        XCTAssertEqual(try savedMonth() as NSDictionary, original)
+        XCTAssertEqual(try savedMonth(month: "2026-04") as NSDictionary, originalDraft)
+    }
+
+    @MainActor private func captureBrand(_ app: XCUIApplication, _ screen: String, _ appearance: String,
+                                        _ anchor: XCUIElement) {
+        XCTAssertTrue(anchor.waitForExistence(timeout: 20), "Expected \(screen) before capturing it")
+        XCTAssertTrue(scrollClearForTap(anchor, in: app), "The \(screen) anchor must be visible")
+        waitForStableFrame(anchor)
+        attachScreen(app, "brand-\(appearance)-\(screen)")
+    }
+
     @MainActor func testInvalidBackupLeavesAcceptanceStateUnchanged() throws {
         let app = try launchFixture()
         let original = try Data(contentsOf: AppStoreFile.url())

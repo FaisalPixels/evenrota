@@ -47,7 +47,7 @@ struct RotaExportSheet: View {
                 }
                 .padding(Tokens.Spacing.base * 4)
             }
-            .background(Color("Canvas"))
+            .formScreen()
             .navigationTitle(Text(.rotaExport))
             .navigationBarTitleDisplayMode(.inline)
             .onChange(of: current) { _, valid in

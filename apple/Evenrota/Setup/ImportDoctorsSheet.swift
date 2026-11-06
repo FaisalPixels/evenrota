@@ -64,7 +64,7 @@ struct ImportDoctorsSheet: View {
                 .padding(.top, Tokens.Spacing.base * 4)
             }
             .scrollDismissesKeyboard(.immediately)
-            .background(Color("Canvas"))
+            .formScreen()
             .navigationTitle(Text(.importDoctorsHeading))
             .navigationBarTitleDisplayMode(.inline)
         }

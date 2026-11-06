@@ -28,7 +28,7 @@ struct RotaCallSheet: View {
                 }
                 callContent
             }
-            .background(Color("Canvas"))
+            .formScreen()
             .navigationTitle(Text(.rotaCallDetail))
             .navigationBarTitleDisplayMode(.inline)
         }

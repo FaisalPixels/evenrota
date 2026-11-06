@@ -650,6 +650,7 @@ struct PackPreviewSheet: View {
             }
             .padding(Tokens.Spacing.base * 4)
         }
+        .formScreen()
     }
 
     private var grouped: [(rule: String, rows: [PackDiffRow])] {

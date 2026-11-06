@@ -409,7 +409,7 @@ struct SlotFormSheet: View {
                 .padding(Tokens.Spacing.base * 4)
             }
             .scrollDismissesKeyboard(.interactively)
-            .background(Color("Canvas"))
+            .formScreen()
             .navigationTitle(Text(target.slotId == nil ? .setupSlotsAdd : .setupSlotsEditTitle))
             .navigationBarTitleDisplayMode(.inline)
             .modifier(KeyboardDoneBar())

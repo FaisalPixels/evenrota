@@ -237,7 +237,7 @@ struct InputsScreen: View {
         let dept = model.snapshot(of: session.state)
         ScrollView {
             VStack(alignment: .leading, spacing: Tokens.Spacing.base * 4) {
-                Wordmark()
+                Wordmark(foreground: Color("HomeOnCanvas"))
                 DocumentBanners()
                 if session.status == .ready, dept != nil {
                     monthHeader
@@ -250,14 +250,16 @@ struct InputsScreen: View {
                     .buttonStyle(SetupButtonStyle())
                     .accessibilityIdentifier("inputs.goToRota")
                     if let error = model.editError {
-                        SetupError(text: Text(verbatim: error)).accessibilityIdentifier("inputs.editError")
+                        SetupCard {
+                            SetupError(text: Text(verbatim: error)).accessibilityIdentifier("inputs.editError")
+                        }
                     }
                     tabsRow
                     tabContent(dept)
                         .accessibilityElement(children: .contain)
                         .accessibilityIdentifier("inputs.card")
                 } else if session.status == .loading {
-                    ProgressView()
+                    ProgressView().tint(Color("HomeHighlight"))
                 } else if session.status == .ready {
                     noDepartment
                 }
@@ -267,7 +269,7 @@ struct InputsScreen: View {
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .scrollDismissesKeyboard(.interactively)
-        .background(Color("Canvas"))
+        .brandScreen()
         // The section's stable `screen.*` identity for the shell's walk,
         // carried by the root container with no visible text: a rendered
         // eyebrow wraps to two huge lines at AX5 and pushes the tab menu
@@ -334,7 +336,7 @@ struct InputsScreen: View {
     private var monthTitle: some View {
         Text(verbatim: InputsWords.monthTitle(model.month))
             .font(.system(Tokens.TextStyle.xl, design: .rounded, weight: .semibold))
-            .foregroundStyle(Color("Text"))
+            .foregroundStyle(Color("HomeOnCanvas"))
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: .leading)
             .accessibilityAddTraits(.isHeader)
@@ -352,7 +354,7 @@ struct InputsScreen: View {
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .foregroundStyle(Color("AccentStrong"))
+            .foregroundStyle(Color("HomeHighlight"))
             .accessibilityLabel(Text(.inputsMonthPrev))
             .accessibilityIdentifier("inputs.month.prev")
             Button {
@@ -364,7 +366,7 @@ struct InputsScreen: View {
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .foregroundStyle(Color("AccentStrong"))
+            .foregroundStyle(Color("HomeHighlight"))
             .accessibilityLabel(Text(.inputsMonthNext))
             .accessibilityIdentifier("inputs.month.next")
         }
@@ -429,12 +431,12 @@ struct InputsScreen: View {
                 .font(.body.weight(.medium))
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
-                .foregroundStyle(Color(tab == candidate ? "OnAccent" : "Text"))
+                .foregroundStyle(Color(tab == candidate ? "HomeOnHighlight" : "Text"))
                 .padding(.vertical, Tokens.Spacing.base * 2)
                 .padding(.horizontal, Tokens.Spacing.base * 3)
                 .frame(maxWidth: .infinity, minHeight: Tokens.Spacing.base * 16)
-                .background(Color(tab == candidate ? "Accent" : "Surface"), in: Capsule())
-                .overlay(Capsule().strokeBorder(Color(tab == candidate ? "Accent" : "Line")))
+                .background(Color(tab == candidate ? "HomeHighlight" : "Surface"), in: Capsule())
+                .overlay(Capsule().strokeBorder(Color(tab == candidate ? "HomeHighlight" : "Line")))
                 .contentShape(Capsule())
         }
         .buttonStyle(.plain)

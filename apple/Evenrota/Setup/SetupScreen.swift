@@ -53,11 +53,13 @@ struct SetupScreen: View {
             if horizontalSizeClass == .compact {
                 ScrollView {
                     VStack(alignment: .leading, spacing: Tokens.Spacing.base * 4) {
-                        Wordmark()
+                        Wordmark(foreground: Color("HomeOnCanvas"))
                         DocumentBanners()
                         header(dept)
                         if let error = model.editError {
-                            SetupError(text: Text(verbatim: error)).accessibilityIdentifier("setup.editError")
+                            SetupCard {
+                                SetupError(text: Text(verbatim: error)).accessibilityIdentifier("setup.editError")
+                            }
                         }
                         content(dept)
                     }
@@ -71,11 +73,13 @@ struct SetupScreen: View {
                 // scrolls beside (or below) it, so tall steps never push the
                 // stepper out of the window.
                 VStack(alignment: .leading, spacing: Tokens.Spacing.base * 4) {
-                    Wordmark()
+                    Wordmark(foreground: Color("HomeOnCanvas"))
                     DocumentBanners()
                     header(dept)
                     if let error = model.editError {
-                        SetupError(text: Text(verbatim: error)).accessibilityIdentifier("setup.editError")
+                        SetupCard {
+                            SetupError(text: Text(verbatim: error)).accessibilityIdentifier("setup.editError")
+                        }
                     }
                     content(dept)
                         .frame(maxHeight: .infinity, alignment: .top)
@@ -86,7 +90,7 @@ struct SetupScreen: View {
                 .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
             }
         }
-        .background(Color("Canvas"))
+        .brandScreen()
         .navigationTitle(Text(.sectionSetup))
         .navigationBarTitleDisplayMode(.inline)
         .onAppear {
@@ -112,13 +116,13 @@ struct SetupScreen: View {
             Text(.sectionSetup)
                 .font(.system(Tokens.TextStyle.sm, weight: .semibold))
                 .textCase(.uppercase)
-                .foregroundStyle(Color("AccentStrong"))
+                .foregroundStyle(Color("HomeHighlight"))
                 .accessibilityAddTraits(.isHeader)
                 .accessibilityIdentifier("screen.setup")
             if let dept {
                 Text(verbatim: dept.name)
                     .font(.system(Tokens.TextStyle.xl2, design: .rounded, weight: .semibold))
-                    .foregroundStyle(Color("Text"))
+                    .foregroundStyle(Color("HomeOnCanvas"))
                     .accessibilityIdentifier("setup.departmentName")
             }
         }
@@ -128,7 +132,7 @@ struct SetupScreen: View {
     private func content(_ dept: DepartmentSnapshot?) -> some View {
         switch session.status {
         case .loading:
-            ProgressView()
+            ProgressView().tint(Color("HomeHighlight"))
         case .failed:
             EmptyView() // the banner says why; Settings can restore a backup
         case .ready:
@@ -231,7 +235,7 @@ private struct SetupPhoneStepView: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
             .scrollDismissesKeyboard(.interactively)
-            .background(Color("Canvas"))
+            .brandScreen()
             .navigationTitle(Text(verbatim: step.title(units: model.view?.unitLabelPlural ?? dept.unitLabel)))
             .navigationBarTitleDisplayMode(.inline)
             .task(id: state) { await model.refreshView(state) }
@@ -253,10 +257,12 @@ struct SetupStepContent: View {
     var body: some View {
         let units = model.view?.unitLabelPlural ?? dept.unitLabel
         VStack(alignment: .leading, spacing: Tokens.Spacing.base * 4) {
-            VStack(alignment: .leading, spacing: Tokens.Spacing.base * 2) { titleRow(units) }
-            ProgressView(value: Double(step.rawValue + 1), total: Double(SetupStep.allCases.count))
-                .tint(Color("Accent"))
-                .accessibilityHidden(true)
+            SetupCard {
+                titleRow(units)
+                ProgressView(value: Double(step.rawValue + 1), total: Double(SetupStep.allCases.count))
+                    .tint(Color("Accent"))
+                    .accessibilityHidden(true)
+            }
             switch step {
             case .department: DepartmentStepView(dept: dept, model: model)
             case .people: PeopleStepView(dept: dept, model: model)
