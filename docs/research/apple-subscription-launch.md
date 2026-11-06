@@ -155,6 +155,42 @@ draft. Inspect the signed archive, required-reason APIs, dependencies, privacy
 report and owner-only privacy scan. A network assertion should distinguish the
 engine/app's own traffic from StoreKit system traffic and user-directed exports.
 
+## Privacy and support page publication checklist
+
+Prepared page copy:
+- [Privacy policy](evenrota-privacy-policy.md)
+- [Support](evenrota-support.md)
+
+These are Markdown drafts for a future public site, not deployed pages or
+approved legal disclosures. Do not submit repository-private URLs to Apple.
+
+Before publishing:
+
+1. Owner approves the developer's legal name, a monitored public support email,
+   effective date and public HTTPS URLs for both pages. Do not infer a public
+   contact address from Git author metadata. Replace all bracketed fields.
+2. Confirm the support email provider, access controls, actual retention/deletion
+   practice and handling of privacy requests. The proposed support-data wording
+   needs owner approval; assess applicable Saudi privacy requirements, including
+   provider locations and any cross-border processing, with qualified advice.
+3. Choose hosting and inspect its logs/cookies/analytics. Disclose website data
+   processing where required; do not assume a static host collects nothing.
+   Do not add analytics, external fonts, forms or trackers by default.
+4. Verify every feature statement and navigation label against the final app,
+   especially Restore Purchases, trial eligibility, entitlement expiry and free
+   backup/export access. Reconcile privacy answers with the signed archive and
+   any optional Apple diagnostic sharing; source declarations are not clearance.
+5. Approve terms separately (Apple standard EULA remains proposed). These two
+   pages are not subscription terms or a substitute for the required terms link.
+6. Review Arabic localization before GCC publication. Remove draft notices only
+   after approval; render the pages on a public, login-free, mobile-readable
+   HTTPS site, replace placeholder cross-links and test the contact route.
+7. Check live URLs from outside a logged-in session. Use the same privacy URL
+   in the app and App Store Connect, and enter the live support URL in ASC.
+
+No publication, hosting configuration, shared app-link integration or legal
+approval has been performed by preparing these drafts.
+
 ## Screenshot capture brief (not screenshots)
 
 After design and subscription integration pass, capture actual iPhone screens
