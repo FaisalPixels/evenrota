@@ -1,0 +1,165 @@
+# Plan 240 — Apple-only annual subscription
+
+## Scope and ownership
+
+Owner direction: annual auto-renewable Apple IAP, one introductory three-month
+free trial, no backend or other payment provider, iPhone only. Subscription
+work was reopened explicitly in the
+[requesting session](https://app.devin.ai/sessions/143d188eb2ba4e739fde238a574a457d).
+This supersedes deferred payment scope for this work, not the engine contract.
+
+The owner approved a collision-avoidance split:
+
+- The existing [iPhone session](https://app.devin.ai/sessions/27868aff85a64e2cafff6eeaad669b9e)
+  retains Compare/accessibility, app-wide design and existing native acceptance.
+- This plan owns subscription services, the paywall and App Store preparation.
+- Shared-file integration waits for a confirmed handoff. The other session has
+  confirmed the boundary and permitted isolated subscription work; outgoing
+  messages from this session remain denied. Its design input is frozen for
+  native review, not yet an integration baseline.
+- Start from `phase-2` on `plan/apple-subscriptions`; never push to `phase-2`,
+  merge another session's branch, redirect its verifier, or replace its evidence.
+- New subscription source and this plan/report may be prepared independently.
+  Do not change shared screens, models, localization, Xcode configuration,
+  generated tokens, test registries, README or existing reports before handoff.
+
+The first implementation is an isolated, dependency-free Swift package at
+`apple/Subscriptions`. Its Foundation policy/controller tests can run independently
+of the app's existing acceptance registry. The StoreKit adapter is iOS-only.
+The package is not linked into the app until the project/model handoff; its
+presence alone does not enable billing or enforce a Pro gate. The existing
+session coordinates subsequent subscription-native verification too.
+
+## Owner inputs still required
+
+1. Confirm that a member means the individual Apple purchaser, not every Doctor
+   recorded in a Department. This plan does not implement seat accounting.
+2. Annual Saudi price point; never invent a launch price or hard-code a currency
+   amount in the paywall. Product identity must match the eventual ASC product.
+3. Approved public privacy/support URLs, contact details, and terms choice
+   (Apple standard EULA is the proposed default).
+4. Whether to enable Apple's optional Billing Grace Period, and its renewal
+   scope/duration. The implementation must honor verified grace if enabled,
+   but must not manufacture a local grace period.
+5. An authorized Apple-capable verification environment separate from the
+   occupied verifier, followed by physical-iPhone and signing/account access.
+
+## Product policy
+
+| Operation | No entitlement / trial ended / revoked | Verified paid period, trial or Apple grace |
+| --- | --- | --- |
+| View existing Rotas, Revisions, Fairness and saved data | Available | Available |
+| Export existing Rotas and create/restore backups | Available | Available |
+| Setup, Monthly Inputs and manual edits | Available | Available |
+| Generate / regenerate / another proposal | Locked | Available |
+| Generate Compare proposal; apply a generated proposal | Locked | Available |
+| Publish first Rota or append published Revision | Locked | Available |
+
+Cancellation of auto-renewal is not immediate expiry. Keep access until the
+verified paid/trial period ends. Refund/revocation removes Pro when learned
+from StoreKit. Expiry must not erase or rewrite any saved data. Unverified
+transactions, unknown products and pending purchases never unlock Pro.
+
+Check access both before starting paid work and immediately before committing
+its result. Recheck after suspension points and inside `DocumentSession.edit`
+`allowApply`; a generation/publication that crosses expiry must not save a
+late result. Cancellation must retain the existing solve-lease cleanup rules.
+Existing completed Drafts remain viewable/exportable. Do not gate recovery or
+autosave behind purchase, product loading, network availability or a paywall.
+
+## Entitlement design
+
+- Native Swift only; no engine, bridge protocol, AppState schema, backup or web
+  subscription changes. Keep identical input/seed Calls parity unchanged.
+- Inject the expected annual product ID. Fetch `Product.products(for:)`, accept
+  only that ID and a one-year auto-renewable subscription. Display StoreKit's
+  localized price, not a locally formatted SAR constant.
+- Start one long-lived `Transaction.updates` listener at app launch. Verify
+  results, refresh entitlement state and finish recognized verified transactions.
+  Handle a purchase's returned transaction too; updates is not a replacement
+  for handling a purchase on the same device.
+- Enumerate `Transaction.currentEntitlements` at launch, foreground entry,
+  on demand and after purchase/restore/updates. Never force authentication at
+  launch. Only the user's Restore Purchases action calls `AppStore.sync()`.
+- Track the verified transaction's expiration/revocation/upgraded state. Use
+  verified subscription renewal information for Apple's grace deadline. Apple
+  says currentEntitlements includes subscribed and in-grace-period transactions.
+- Offline access uses Apple's on-device verified information. No server, receipt
+  upload, UserDefaults `isPro` authority, invented three-month install timer,
+  or indefinite "last successful check" grace. Known deadlines bound access.
+  If no valid verified entitlement can be established, preserve free data access
+  and explain that connecting/restoring can recover Pro. Document the unavoidable
+  limitation: an offline device cannot instantly learn a remote refund.
+- Schedule expiry invalidation for the foreground UI and also evaluate access
+  against the current time at every paid operation. Serialize/sequence refreshes
+  so a slower old result cannot overwrite a newer revocation or restore.
+- Keep product-fetch failure separate from entitlement state: failure to fetch
+  a price must not revoke an otherwise valid cached subscription.
+- Advertise the three-month free trial only when both the product's actual
+  introductory offer is three months free and StoreKit confirms eligibility.
+  Eligibility is once per subscription group, not once per installation.
+- Handle success, pending/Ask to Buy, cancellation, unverified transactions,
+  unavailable product and restore failure without silently granting access.
+
+## Shared integration handoff (not authorized to edit yet)
+
+- `EvenrotaApp.swift`: service lifecycle and foreground refresh.
+- `DocumentSession.swift`: injectable entitlement source for models; never add
+  subscription credentials to stored Department data.
+- `RotaModel.swift` / `GenerationCoordinator.swift`: paid start/commit guards,
+  including all generation modes and publication/revision paths.
+- `InsightsModel.swift`: Compare generation and application guards without
+  weakening audit assertions or changing comparison policy.
+- `RootView.swift`, Settings and Rota/Compare screens: dismissible paywall route,
+  Restore Purchases and subscription management; no automatic modal trapping.
+- `Localizable.xcstrings`: accessible customer-facing messages.
+- Xcode scheme/configuration and `test-classes.txt`: StoreKit configuration,
+  focused tests, no Release launch-argument bypass or bundled fake entitlement.
+- Privacy/network documentation: narrowly permit StoreKit services; preserve
+  bundled-engine network denial. User-initiated external legal links open in the
+  system browser, not the engine WKWebView.
+
+The paywall uses the final shared design tokens, Dynamic Type, VoiceOver labels
+and RTL-safe layout. It states the annual localized price, renewal terms,
+eligibility-dependent trial terms, Restore Purchases, privacy and terms links,
+and that existing data/export/backups remain accessible. Never ship placeholder
+URLs or assert a trial to an ineligible customer.
+
+## Acceptance and release sequence
+
+1. Policy/service tests: verified versus unverified, expiry boundary, revocation,
+   grace deadline, cancellation/pending, restore, product-fetch failure with
+   active entitlement, out-of-order refresh and listener updates.
+2. Integration tests: active generation/publication succeeds; absent/expired Pro
+   cannot start or commit late work; viewing/export/backup still succeeds with
+   unchanged Calls and Revisions. Use injected test services, not a Release bypass.
+3. Xcode StoreKit configuration: annual product with three-month intro; exercise
+   accelerated trial/renewal, expiry mid-session, refund/revoke and billing retry.
+   A local configuration is not proof of App Store Connect setup.
+4. Sandbox Apple Account: actual configured product, eligibility, Restore,
+   restart/reinstall, pending approval and offline before/after known expiry.
+   Test grace only against the agreed ASC settings. Do not invent pass evidence.
+5. Run `apple/scripts/test.sh --preflight` before native checks; focused native
+   selectors first, then coordinated integrated acceptance on the final revision.
+   `apple/scripts/test.sh --real-device` is an opt-in physical-device measurement
+   route, not a substitute for the whole acceptance matrix.
+6. Preserve the other session's bounded Compare/scheduling evidence and rerun
+   affected final-candidate journeys after integration. No extrapolation from
+   old builds to the subscription build.
+7. Independent release review, physical/offline/privacy evidence, signed Release
+   archive and matching Xcode privacy report, screenshots and metadata.
+8. Verify Paid Apps Agreement, tax/banking, Small Business Program outcome,
+   product/group/intro offer, app plus subscription territories and review metadata.
+9. Explicit upload authorization → TestFlight beta → resolve failures → explicit
+   App Review submission authorization → manual public-release approval.
+
+Status remains **App Store NO-GO** until all relevant gates are evidenced.
+
+## References
+
+- [Current entitlements](https://developer.apple.com/documentation/storekit/transaction/currententitlements)
+- [Transaction updates](https://developer.apple.com/documentation/storekit/transaction/updates)
+- [Restore synchronization](https://developer.apple.com/documentation/storekit/appstore/sync())
+- [Intro eligibility](https://developer.apple.com/documentation/storekit/product/subscriptioninfo/iseligibleforintrooffer)
+- [Billing Grace Period](https://developer.apple.com/help/app-store-connect/manage-subscriptions/enable-billing-grace-period-for-auto-renewable-subscriptions/)
+- [Release preparation](../docs/research/apple-subscription-launch.md)
