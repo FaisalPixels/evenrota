@@ -291,6 +291,12 @@ function collectStrings(value: unknown, into: string[] = []): string[] {
 /** Patient-data concepts, as a field name or anywhere in a stored value. */
 const PATIENT_CONCEPT = /patient|diagnos|\bmrn\b|medical.?record|prescri|allerg|encounter|admission|clinical.?note|\bbed\s?\d|\bward\s?round/i;
 
+function hasPatientConcept(value: string): boolean {
+  // crypto.randomUUID() IDs can start with "bed7"; scan all surrounding text.
+  const withoutIds = value.replace(/\b[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\b/gi, '');
+  return PATIENT_CONCEPT.test(withoutIds);
+}
+
 /** Both Web Storage areas, keys and values. */
 async function readWebStorage(page: Page): Promise<string[]> {
   return page.evaluate(() =>
@@ -299,6 +305,20 @@ async function readWebStorage(page: Page): Promise<string[]> {
 }
 
 test.describe('guarantees: local data and no patient fields', () => {
+  test('patient concept scan distinguishes UUIDs from bed references without skipping surrounding text', () => {
+    const id = 'bed799f9-78c9-4722-a2ca-7c97a1bb3415';
+    expect(PATIENT_CONCEPT.test(id), 'reproduce the former UUID false positive').toBe(true);
+    for (const value of [id, id.toUpperCase(), JSON.stringify({ id, note: 'Family wedding' })]) {
+      expect(hasPatientConcept(value), value).toBe(false);
+    }
+    for (const concept of ['bed7', 'Bed 12', 'bed12A', 'patientName', 'MRN 004512', 'clinical note']) {
+      for (const value of [concept, `${id} ${concept}`, JSON.stringify({ id, note: concept })]) {
+        expect(hasPatientConcept(value), value).toBe(true);
+      }
+    }
+    expect(hasPatientConcept('bed799f9-not-a-uuid')).toBe(true);
+  });
+
   test('storage persists, reloads and restores, and nothing stored is a patient-data concept', async ({ page }) => {
     test.setTimeout(180_000);
     await seedSample(page);
@@ -332,7 +352,7 @@ test.describe('guarantees: local data and no patient fields', () => {
     expect(keys).toContain('doctors');
     expect(keys).toContain('months');
     expect(keys).toContain('note');
-    const offenders = [...new Set(keys.filter((key) => PATIENT_CONCEPT.test(key)))];
+    const offenders = [...new Set(keys.filter(hasPatientConcept))];
     expect(offenders, 'patient-data concepts in the stored model').toEqual([]);
 
     // Value-aware check: every stored string — names, notes, sources — in the
@@ -340,11 +360,11 @@ test.describe('guarantees: local data and no patient fields', () => {
     const stored = await readStoredState(page);
     const values = [...collectStrings(backup), ...collectStrings(stored)];
     expect(values).toContain('Family wedding');
-    const valueOffenders = [...new Set(values.filter((value) => PATIENT_CONCEPT.test(value)))];
+    const valueOffenders = [...new Set(values.filter(hasPatientConcept))];
     expect(valueOffenders, 'patient-data concepts in stored values').toEqual([]);
     const webStorage = await readWebStorage(page);
-    expect(webStorage.filter((entry) => PATIENT_CONCEPT.test(entry)), 'patient-data concepts in Web Storage').toEqual([]);
-    expect(PATIENT_CONCEPT.test('MRN 004512'), 'the concept check itself').toBe(true);
+    expect(webStorage.filter(hasPatientConcept), 'patient-data concepts in Web Storage').toEqual([]);
+    expect(hasPatientConcept('MRN 004512'), 'the concept check itself').toBe(true);
 
     // Gate c: date-only fields persist as ISO calendar strings, never instants.
     const sample = state.departments.find((r) => r.department.name === 'Sample department');
