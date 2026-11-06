@@ -21,6 +21,12 @@ extension View {
             .brandNavigation()
     }
 
+    func brandTabBar() -> some View {
+        toolbarBackground(Color("HomeCanvas"), for: .tabBar)
+            .toolbarBackground(.visible, for: .tabBar)
+            .toolbarColorScheme(.dark, for: .tabBar)
+    }
+
     func cardSurface() -> some View {
         foregroundStyle(Color("Text"))
             .tint(Color("AccentStrong"))

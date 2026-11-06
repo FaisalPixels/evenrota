@@ -201,6 +201,7 @@ struct InsightsScreen: View {
             ForEach(data.rows.filter { grade.isEmpty || $0.gradeId == grade }) { row in
                 SetupCard(identifier: "fairness.doctor.\(row.id)") {
                     SetupHeading(Text(verbatim: row.doctorName))
+                        .accessibilityIdentifier("fairness.doctor.\(row.id).heading")
                     metric(Text("fairnessAvailableDays"), row.availableDays)
                     ForEach(row.measures) { measure in
                         VStack(alignment: .leading, spacing: Tokens.Spacing.base) {

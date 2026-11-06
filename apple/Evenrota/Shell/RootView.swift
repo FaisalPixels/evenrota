@@ -88,6 +88,7 @@ struct RootView: View {
                     NavigationStack {
                         SectionScreen(section: section)
                     }
+                    .brandTabBar()
                 } label: {
                     Label { Text(section.title) } icon: { Image(systemName: section.symbol) }
                 }
@@ -110,13 +111,11 @@ struct RootView: View {
                         SectionScreen(section: section)
                     }
                 }
+                .brandTabBar()
             } label: {
                 Label { Text(.more) } icon: { Image(systemName: "ellipsis") }
             }
         }
-        .toolbarBackground(Color("HomeCanvas"), for: .tabBar)
-        .toolbarBackground(.visible, for: .tabBar)
-        .toolbarColorScheme(.dark, for: .tabBar)
         .tint(Color("HomeHighlight"))
     }
 

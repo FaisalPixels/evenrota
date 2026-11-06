@@ -152,7 +152,8 @@ struct SetupButtonStyle: ButtonStyle {
     @Environment(\.isEnabled) private var isEnabled
 
     func makeBody(configuration: Configuration) -> some View {
-        configuration.label
+        let shape = RoundedRectangle(cornerRadius: Tokens.Radius.xl3, style: .continuous)
+        return configuration.label
             .font(.system(Tokens.TextStyle.base, weight: .semibold))
             .multilineTextAlignment(.center)
             .foregroundStyle(isEnabled ? foreground : Color("Muted"))
@@ -160,10 +161,10 @@ struct SetupButtonStyle: ButtonStyle {
             .padding(.horizontal, Tokens.Spacing.base * 4)
             .frame(minHeight: 44)
             // Disabled: Muted on Surface2, which keeps 4.5:1 (plan 019), rather than a faded colour.
-            .background(isEnabled ? background : Color("Surface2"), in: Capsule())
-            .overlay(Capsule().strokeBorder(kind == .secondary || !isEnabled ? Color("Line") : Color.clear))
+            .background(isEnabled ? background : Color("Surface2"), in: shape)
+            .overlay(shape.strokeBorder(kind == .secondary || !isEnabled ? Color("Line") : Color.clear))
             .opacity(configuration.isPressed ? 0.75 : 1)
-            .contentShape(Capsule())
+            .contentShape(shape)
     }
 
     private var foreground: Color {

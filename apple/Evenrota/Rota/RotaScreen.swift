@@ -220,7 +220,9 @@ struct RotaScreen: View {
 
     private func monthButton(_ delta: Int, symbol: String, label: LocalizedStringResource, id: String) -> some View {
         Button { Task { await model.shiftMonth(delta) } } label: {
-            Image(systemName: symbol).frame(minWidth: 44, minHeight: 44)
+            Image(systemName: symbol)
+                .frame(minWidth: 44, minHeight: 44)
+                .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .foregroundStyle(Color("HomeHighlight"))

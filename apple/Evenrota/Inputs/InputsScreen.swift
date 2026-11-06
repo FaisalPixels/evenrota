@@ -256,6 +256,8 @@ struct InputsScreen: View {
                     }
                     tabsRow
                     tabContent(dept)
+                        .padding(Tokens.Spacing.base * 4)
+                        .cardSurface()
                         .accessibilityElement(children: .contain)
                         .accessibilityIdentifier("inputs.card")
                 } else if session.status == .loading {

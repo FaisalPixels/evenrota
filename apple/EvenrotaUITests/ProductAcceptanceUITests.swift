@@ -27,8 +27,10 @@ final class ProductAcceptanceUITests: XCTestCase {
 
         tapVisible(app.buttons["rota.fairness"], in: app)
         captureBrand(app, "fairness", appearance, app.staticTexts["insights.month.value"])
-        revealAcceptanceElement(app.otherElements["fairness.doctor.junior-1"], in: app, screen: "screen.fairness")
-        captureBrand(app, "fairness-details", appearance, app.otherElements["fairness.doctor.junior-1"].staticTexts.firstMatch)
+        let doctorHeading = app.staticTexts["fairness.doctor.junior-1.heading"]
+        revealAcceptanceElement(doctorHeading, in: app, screen: "screen.fairness")
+        XCTAssertTrue(positionInsightsElementFullyVisible(doctorHeading, in: app, screen: "screen.fairness"))
+        captureBrand(app, "fairness-details", appearance, doctorHeading)
         tapVisible(app.buttons["insights.rota"], in: app)
         tapVisible(app.buttons["rota.compare"], in: app)
         captureBrand(app, "compare", appearance, app.buttons["compare.generate"])
@@ -62,16 +64,18 @@ final class ProductAcceptanceUITests: XCTestCase {
             }
             if step == "slots" {
                 tapVisible(app.buttons["setup.slots.add"], in: app)
-                captureBrand(app, "slot-sheet", appearance, app.textFields.firstMatch)
+                captureBrand(app, "slot-sheet", appearance, app.textFields["setup.slot.name"])
                 tapVisible(app.buttons["setup.slot.cancel"], in: app)
             }
         }
         tapVisible(app.tabBars.buttons["Monthly Inputs"], in: app)
         captureBrand(app, "inputs", appearance, app.staticTexts["inputs.monthTitle"])
-        for tab in ["leave", "requests", "preferences", "holidays", "deadlines"] {
+        for tab in ["leave", "requests", "preferences", "holidays"] {
             tapVisible(app.buttons["inputs.tab.\(tab)"], in: app)
-            captureBrand(app, "inputs-\(tab)", appearance, app.otherElements["inputs.card"].staticTexts.firstMatch)
+            captureBrand(app, "inputs-\(tab)", appearance, app.buttons["inputs.\(tab).add"])
         }
+        tapVisible(app.buttons["inputs.tab.deadlines"], in: app)
+        captureBrand(app, "inputs-deadlines", appearance, app.staticTexts["inputs.deadlines.heading"])
         openSettings(app)
         captureBrand(app, "settings", appearance, app.buttons["backup.export"])
         tapVisible(app.buttons["settings.importRota"], in: app)
