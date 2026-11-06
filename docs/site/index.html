@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<meta name="description" content="Evenrota iPhone privacy and support publication draft.">
+<title>Privacy &amp; support · Evenrota</title>
+<style>:root{--home-canvas:#0b3440;--home-on-canvas:#f4f5ef;--home-highlight:#eeac78;--home-on-highlight:#12333e;--canvas:#f6f5f1;--surface:#ffffff;--surface-2:#ecebe5;--text:#1a1f1e;--muted:#5c6360;--line:#e2e0d8}
+@media(prefers-color-scheme:dark){:root{--home-canvas:#0a2028;--home-on-canvas:#f4f5ef;--home-highlight:#eeac78;--home-on-highlight:#12333e;--canvas:#0b1012;--surface:#121a1c;--surface-2:#1b2629;--text:#e6eeec;--muted:#93a4a0;--line:#243236}}
+* { box-sizing: border-box; }
+html { color-scheme: light dark; scroll-padding-inset-block-start: 1.5rem; }
+body { margin: 0; background: var(--canvas); color: var(--text); font: 1rem/1.7 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+a { color: inherit; text-underline-offset: .22em; overflow-wrap: anywhere; }
+a:hover { text-decoration-thickness: .14em; }
+a:focus-visible, main:focus-visible { outline: 3px solid currentColor; outline-offset: 5px; }
+h1, h2, p { margin-block-start: 0; }
+h1, h2 { line-height: 1.12; letter-spacing: -.035em; }
+h1 { font-size: clamp(2.5rem, 6vw, 5rem); margin-block-end: 1.4rem; font-weight: 650; }
+h2 { font-size: 1.7rem; margin-block-end: 1rem; }
+.wrap { width: min(1120px, calc(100% - 3rem)); margin-inline: auto; }
+header { background: var(--home-canvas); color: var(--home-on-canvas); }
+.header-inner { display: flex; align-items: center; justify-content: space-between; gap: 1.5rem; padding-block: 1.35rem; }
+.wordmark { font-weight: 700; font-size: 1.6rem; letter-spacing: -.04em; line-height: 1.2; text-decoration: none; }
+.wordmark span { display: block; font-size: .7rem; font-weight: 500; letter-spacing: .08em; margin-block-start: .45rem; text-transform: uppercase; }
+header nav { display: flex; flex-wrap: wrap; gap: .45rem; }
+header nav a { display: inline-flex; min-height: 44px; align-items: center; padding: .45rem .9rem; text-decoration: none; border-radius: .6rem; }
+header nav a[aria-current] { background: var(--home-highlight); color: var(--home-on-highlight); font-weight: 650; }
+.draft { background: var(--surface-2); border-block-end: 1px solid var(--line); font-size: .85rem; }
+.draft .wrap { padding-block: .9rem; }
+.draft strong { margin-right: .3rem; }
+.hero { padding-block: 4.5rem 3.5rem; max-width: 780px; }
+.eyebrow { font-size: .75rem; font-weight: 700; letter-spacing: .13em; text-transform: uppercase; margin-block-end: 1.4rem; display: block; }
+.lede { color: var(--muted); font-size: 1.2rem; max-width: 650px; line-height: 1.6; }
+.actions { display: flex; gap: 1.5rem; align-items: center; flex-wrap: wrap; margin-block-start: 2rem; }
+.button { background: var(--home-highlight); color: var(--home-on-highlight); padding: .85rem 1.35rem; border-radius: .7rem; text-decoration: none; font-weight: 650; min-height: 48px; display: inline-flex; align-items: center; gap: 2rem; }
+.secondary { display: inline-block; padding-block: .75rem; }
+.cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.5rem; }
+.card { display: block; background: var(--surface); border: 1px solid var(--line); padding: 2rem; border-radius: 1rem; text-decoration: none; }
+.card h2 { font-size: 2rem; }
+.card p { color: var(--muted); max-width: 400px; }
+.card-link { font-weight: 650; text-decoration: underline; text-underline-offset: .25em; }
+.note { margin-block-start: 2rem; padding: 1.4rem 1.7rem; border-inline-start: 4px solid var(--home-highlight); background: var(--surface-2); border-radius: 0 .6rem .6rem 0; }
+.note p { margin: .5rem 0 0; }
+.page-heading { padding-block: 3rem 2rem; border-block-end: 1px solid var(--line); }
+.page-heading h1 { font-size: clamp(2.5rem, 5vw, 4rem); }
+.document { display: grid; grid-template-columns: 230px minmax(0, 1fr); gap: 3.5rem; padding-block: 2.5rem; }
+.contents h2 { font: 700 .75rem/1.5 system-ui, sans-serif; letter-spacing: .1em; text-transform: uppercase; }
+.contents ul { list-style: none; padding: 0; margin: 0; }
+.contents li { margin: 0; }
+.contents a { display: flex; align-items: center; min-height: 44px; padding-block: .5rem; font-size: .9rem; line-height: 1.4; text-decoration: none; }
+.contents a:hover { text-decoration: underline; }
+article { max-width: 760px; overflow-wrap: anywhere; }
+article h2 { margin-block-start: 2.5rem; font-size: 1.65rem; }
+article h2:first-child { margin-block-start: 0; }
+article p { margin-block-end: 1.25rem; }
+article ul { padding-inline-start: 1.4rem; }
+article li { margin-block: .5rem; }
+footer { display: flex; justify-content: space-between; gap: 2rem; padding-block: 2.5rem; margin-block-start: 3rem !important; border-block-start: 1px solid var(--line); font-size: .9rem; }
+footer p { margin: .5rem 0 0; }
+footer > div:last-child { display: flex; flex-wrap: wrap; align-items: flex-start; gap: .2rem 1.3rem; }
+footer > div:last-child a { min-height: 44px; display: inline-flex; align-items: center; }
+.skip { position: absolute; inset-block-start: -100px; inset-inline-start: 1rem; background: var(--surface); color: var(--text); padding: 1rem; z-index: 2; }
+.skip:focus { inset-block-start: 1rem; }
+@media (max-width: 720px) {
+  .wrap { width: calc(100% - 2rem); }
+  .header-inner { align-items: flex-start; flex-direction: column; gap: 1rem; }
+  header nav { width: 100%; justify-content: space-between; }
+  header nav a { padding-inline: .7rem; }
+  .hero { padding-block: 2.5rem; }
+  .cards { grid-template-columns: 1fr; }
+  .card { padding: 1.5rem; }
+  .document { grid-template-columns: 1fr; gap: 2rem; padding-block: 1.5rem; }
+  .contents { padding-bottom: 1.5rem; border-block-end: 1px solid var(--line); }
+  footer { flex-direction: column; gap: 1rem; }
+}
+@media print {
+  header, .contents, footer, .actions, .skip { display: none; }
+  body { background: white; color: black; }
+  .wrap { width: 100%; }
+  .document { display: block; }
+  .draft { border: 1px solid; }
+}
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header><div class="wrap header-inner"><a class="wordmark" href="index.html">Evenrota<span>iPhone · Local-first</span></a>
+<nav aria-label="Main navigation"><a href="index.html" aria-current="page">Overview</a><a href="privacy.html">Privacy</a><a href="support.html">Support</a></nav></div></header>
+<div class="draft"><div class="wrap"><strong>Publication draft — not live.</strong> Prepared for review, not an announcement of app availability. Subscription features and this policy require final-release verification before publication.</div></div>
+<main id="main" class="wrap" tabindex="-1"><section class="hero"><p class="eyebrow">Privacy &amp; support</p>
+<h1>Your Rota.<br>Your device.<br>Your control.</h1>
+<p class="lede">Clear information about your data, your subscription and getting help with Evenrota for iPhone.</p>
+<div class="actions"><a class="button" href="support.html">Get support <span aria-hidden="true">↗</span></a><a class="secondary" href="privacy.html">Read our privacy draft <span aria-hidden="true">→</span></a></div></section>
+<section class="cards" aria-label="Explore Evenrota information">
+<a class="card" href="privacy.html"><span class="eyebrow">01 / Privacy</span><h2>Local-first.<br>Clearly explained.</h2><p>Where Department data lives, how backups work and what Apple handles.</p><span class="card-link">Read the policy <span aria-hidden="true">→</span></span></a>
+<a class="card" href="support.html"><span class="eyebrow">02 / Support</span><h2>A little help.<br>Without your data.</h2><p>Backup guidance, Apple subscription help and a direct way to contact the developer.</p><span class="card-link">Find help <span aria-hidden="true">→</span></span></a></section>
+<aside class="note"><strong>Keep personal information out of support requests.</strong><p>Use invented examples and redacted screenshots. Never send patient information, real Doctor lists, full backups or Apple Account credentials.</p></aside></main>
+<footer class="wrap"><div><strong>Evenrota</strong><p>Faisal Saeed Alqahtani<br><a href="mailto:Faisal1420h@outlook.com">Faisal1420h@outlook.com</a></p></div>
+<div><a href="privacy.html">Privacy Policy</a><a href="support.html">Support</a><a href="#main">Back to top ↑</a></div></footer>
+</body></html>

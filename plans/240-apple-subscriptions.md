@@ -167,6 +167,23 @@ Status remains **App Store NO-GO** until all relevant gates are evidenced.
 
 ## References
 
+### Addendum: unpublished static publication package
+
+The owner approved preparing a standalone privacy/support site without
+publishing it or configuring hosting. `docs/site/` contains generated HTML,
+relative page links, an indexing-disallow request and publication instructions.
+The reviewed Markdown remains the source; a standard-library Python builder
+embeds CSS and read-only design-token colors. The site has no JavaScript,
+external assets, analytics, forms or app backend. It is separate from `apps/web`
+and does not change shared native screens or integration ownership.
+
+Required checks: deterministic rebuild, local/fragment links, draft notices,
+unresolved-owner-field handling, no runtime assets and desktop/mobile rendered
+review. Effective date, hosting privacy review, mailbox verification, final app
+verification and approval to publish remain gates. No live URL is implied.
+
+### Apple references
+
 - [Current entitlements](https://developer.apple.com/documentation/storekit/transaction/currententitlements)
 - [Transaction updates](https://developer.apple.com/documentation/storekit/transaction/updates)
 - [Restore synchronization](https://developer.apple.com/documentation/storekit/appstore/sync())

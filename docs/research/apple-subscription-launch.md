@@ -161,8 +161,10 @@ Prepared page copy:
 - [Privacy policy](evenrota-privacy-policy.md)
 - [Support](evenrota-support.md)
 
-These are Markdown drafts for a future public site, not deployed pages or
-approved legal disclosures. Do not submit repository-private URLs to Apple.
+These are Markdown drafts, not deployed pages or approved legal disclosures.
+A [standalone static-site package](../site/README.md) is prepared from this copy,
+with draft notices, relative links and no external runtime assets. No hosting is
+configured. Do not submit repository-private URLs to Apple.
 
 Before publishing:
 
