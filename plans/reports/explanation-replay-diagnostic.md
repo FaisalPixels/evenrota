@@ -28,3 +28,28 @@ diagnostic cannot retroactively prove time-limit, shared load or another cause
 in a run that did not capture it. A future mismatch with all stages optimal
 requires retaining exact inputs, results, model/options hashes and environment
 before deciding a correction. iPhone acceptance and App Store NO-GO are unchanged.
+
+## Separate duty-hours browser failure
+
+The [hosted Chromium duty-hours check](https://github.com/FaisalPixels/evenrota/actions/runs/42151449502/job/127681049236)
+failed because generation returned “Good, not proven best (time limit)” where
+the existing test requires “Best possible”. The job recorded 203 passed,
+4 skipped and 1 failed. Web/engine gates passed. This is a different failure
+from the historical same-seed Explanation mismatch.
+
+The test exercises a fresh random generation seed. Its retained artifact
+contains the status text, but not that seed or the stage reports, so an exact
+replay of the failed solve is unavailable. The base's browser job passed;
+neither that pass nor the absence of production changes proves this failure
+preexisting or caused by runner load.
+
+[`duty-hours.spec.ts`](../../apps/web/e2e/duty-hours.spec.ts) now attaches the
+invented pre-generation Department record and saved generated Month, including
+the seed, stage statuses, objectives and durations when present, before the
+unchanged status assertion. It also records content hashes, browser/Node
+versions, platform, architecture, time zone, project, worker/retry index and
+the CI commit when available. Missing saved generation data remains explicit;
+these records are not LP/model hashes or proof of the timeout's cause.
+
+No seed is fixed, solver budget increased, status requirement weakened, or
+retry added. A later passing run would not explain this failed run.

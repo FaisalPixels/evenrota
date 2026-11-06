@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { createHash } from 'node:crypto';
 import AxeBuilder from '@axe-core/playwright';
 import { seedSample, waitForSaved } from './helpers/seed';
 import { bestPossibleStatus } from './helpers/solve';
@@ -20,7 +21,7 @@ async function savedDocument(page: Page) {
 for (const timezoneId of ['Asia/Riyadh','America/New_York']) {
   test.describe(timezoneId, () => {
     test.use({timezoneId});
-    test('configured sessions and 0.6 FTE generate real hours, then remove cleanly', async ({page}) => {
+    test('configured sessions and 0.6 FTE generate real hours, then remove cleanly', async ({page, browser}, testInfo) => {
       await page.emulateMedia({reducedMotion:'reduce'});
       await seedSample(page);
       await page.goto('/setup?step=department&dir=rtl');
@@ -48,6 +49,31 @@ for (const timezoneId of ['Asia/Riyadh','America/New_York']) {
       await page.getByTestId('generate').click();
       await expect(page.getByTestId('generating-indicator')).toBeVisible();
       await expect(page.getByTestId('generating-indicator')).toHaveCount(0,{timeout:120_000});
+      await waitForSaved(page);
+      const afterGeneration = await savedDocument(page);
+      const generatedMonth = afterGeneration.departments
+        .find((r:any) => r.department.id === record.department.id)?.months['2026-04'] ?? null;
+      await testInfo.attach('duty-hours-generation-evidence', {
+        contentType: 'application/json',
+        body: Buffer.from(JSON.stringify({
+          timezoneId,
+          project: testInfo.project.name,
+          browserVersion: browser.version(),
+          nodeVersion: process.version,
+          platform: process.platform,
+          architecture: process.arch,
+          ciCommit: process.env.GITHUB_SHA ?? null,
+          workerIndex: testInfo.workerIndex,
+          retry: testInfo.retry,
+          statusText: await page.getByTestId('rota-status').textContent(),
+          beforeGeneration: record,
+          generatedMonth,
+          sha256: {
+            beforeGeneration: createHash('sha256').update(JSON.stringify(record)).digest('hex'),
+            generatedMonth: createHash('sha256').update(JSON.stringify(generatedMonth)).digest('hex'),
+          },
+        }, null, 2)),
+      });
       await expect(page.getByTestId('rota-status')).toContainText(bestPossibleStatus());
       await expect(page.getByText('Internal check failed',{exact:false})).toHaveCount(0);
       await waitForSaved(page);
