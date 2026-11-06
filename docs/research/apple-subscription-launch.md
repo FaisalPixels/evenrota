@@ -6,6 +6,8 @@ See [plan 240](../../plans/240-apple-subscriptions.md) for implementation and ga
 
 ## Account and product checklist
 
+- Confirmed billing model: one annual subscription per Apple purchaser, not
+  per Doctor in a Department. There is no seat accounting or per-Doctor charge.
 - Keep bundle ID `com.faisalpixels.evenrota`; do not create a different app to
   evade signing or lose users' existing on-device data.
 - The Account Holder must have active Apple Developer Program membership and

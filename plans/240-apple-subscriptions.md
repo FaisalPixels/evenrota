@@ -30,18 +30,22 @@ The package is not linked into the app until the project/model handoff; its
 presence alone does not enable billing or enforce a Pro gate. The existing
 session coordinates subsequent subscription-native verification too.
 
+## Confirmed billing model
+
+The owner confirmed one annual subscription per Apple purchaser, not per Doctor
+recorded in a Department. This plan does not implement seat accounting or charge
+according to the number of Doctors.
+
 ## Owner inputs still required
 
-1. Confirm that a member means the individual Apple purchaser, not every Doctor
-   recorded in a Department. This plan does not implement seat accounting.
-2. Annual Saudi price point; never invent a launch price or hard-code a currency
+1. Annual Saudi price point; never invent a launch price or hard-code a currency
    amount in the paywall. Product identity must match the eventual ASC product.
-3. Approved public privacy/support URLs, contact details, and terms choice
+2. Approved public privacy/support URLs, contact details, and terms choice
    (Apple standard EULA is the proposed default).
-4. Whether to enable Apple's optional Billing Grace Period, and its renewal
+3. Whether to enable Apple's optional Billing Grace Period, and its renewal
    scope/duration. The implementation must honor verified grace if enabled,
    but must not manufacture a local grace period.
-5. An authorized Apple-capable verification environment separate from the
+4. An authorized Apple-capable verification environment separate from the
    occupied verifier, followed by physical-iPhone and signing/account access.
 
 ## Product policy
