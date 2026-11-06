@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { createHash } from 'node:crypto';
+import { writeFile } from 'node:fs/promises';
 import AxeBuilder from '@axe-core/playwright';
 import { seedSample, waitForSaved } from './helpers/seed';
 import { bestPossibleStatus } from './helpers/solve';
@@ -53,9 +54,8 @@ for (const timezoneId of ['Asia/Riyadh','America/New_York']) {
       const afterGeneration = await savedDocument(page);
       const generatedMonth = afterGeneration.departments
         .find((r:any) => r.department.id === record.department.id)?.months['2026-04'] ?? null;
-      await testInfo.attach('duty-hours-generation-evidence', {
-        contentType: 'application/json',
-        body: Buffer.from(JSON.stringify({
+      const evidencePath = testInfo.outputPath('duty-hours-generation-evidence.json');
+      await writeFile(evidencePath, JSON.stringify({
           timezoneId,
           project: testInfo.project.name,
           browserVersion: browser.version(),
@@ -72,7 +72,10 @@ for (const timezoneId of ['Asia/Riyadh','America/New_York']) {
             beforeGeneration: createHash('sha256').update(JSON.stringify(record)).digest('hex'),
             generatedMonth: createHash('sha256').update(JSON.stringify(generatedMonth)).digest('hex'),
           },
-        }, null, 2)),
+        }, null, 2), { flag: 'wx' });
+      await testInfo.attach('duty-hours-generation-evidence', {
+        contentType: 'application/json',
+        path: evidencePath,
       });
       await expect(page.getByTestId('rota-status')).toContainText(bestPossibleStatus());
       await expect(page.getByText('Internal check failed',{exact:false})).toHaveCount(0);
