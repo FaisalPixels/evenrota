@@ -79,11 +79,11 @@ These are owner-attested financial/legal actions, not values an agent can infer.
 
 **Name:** Evenrota
 
-**Subtitle:** Hospital rota planning
+**Subtitle:** Hospital Rota planning
 
 **Description (review against the final binary before use):**
 
-Plan your Department's hospital rota on your iPhone. Organize Doctors, Grades,
+Plan your Department's hospital Rota on your iPhone. Organize Doctors, Grades,
 Slots and Monthly Inputs, then review proposed Calls, workload and rule checks
 before publishing a Rota.
 
@@ -92,7 +92,7 @@ and has no developer-operated server, advertising or analytics. Import files,
 review Revisions and export existing Rotas as PDF, Excel or a read-only page.
 Create backups to a destination you choose.
 
-Evenrota Pro unlocks rota generation and publishing through an annual
+Evenrota Pro unlocks Rota generation and publishing through an annual
 auto-renewable Apple subscription. Eligible new subscribers receive a three-month
 free trial, followed by the annual price shown before purchase. Manage or cancel
 your subscription in your Apple Account settings. If Pro ends, your existing data
@@ -107,13 +107,13 @@ localized StoreKit purchase screen is authoritative for price and trial eligibil
 
 ## Draft App Review notes
 
-Evenrota is a local-first iPhone hospital rota planner. No app account or login
+Evenrota is a local-first iPhone hospital Rota planner. No app account or login
 is required. There is no backend to enable and no external payment provider.
 Scheduling and file processing run on-device; Apple's StoreKit handles purchases
 and verified subscription information. Department data is not sent to us.
 
 Use **Try a sample department** with **Example General Hospital: General Surgery
-(invented)**; do not enter real staff or patient data. The annual Evenrota Pro
+(invented)**; do not enter data about real Doctors or patients. The annual Evenrota Pro
 subscription unlocks generation and publishing. Its introductory offer is three
 months free for eligible subscribers. Restore Purchases is available in Settings
 and on the paywall. Viewing, existing-Rota exports and backups remain accessible
@@ -133,7 +133,7 @@ exists on the iPhone or that Apple processes no purchase information.
 
 Public policy must identify the developer/contact and explain:
 
-- Staff names, phone numbers, scheduling inputs and Rotas stay in app storage.
+- Doctor names, phone numbers, scheduling inputs and Rotas stay in app storage.
   No patient data should be entered.
 - No developer analytics, advertising, tracking or remote sync is implemented.
 - Purchases are processed by Apple. Evenrota reads verified StoreKit information
