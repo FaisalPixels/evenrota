@@ -1086,3 +1086,11 @@ The exact lock-free core + build-for-testing command exits **0**, TEST BUILD SUC
 - **Gates:** 210a onward needs the real-iPhone pass. The planner compares each seed's `callsSha256` with the Node baseline. It also needs this merge (§89).
 - **Open owner question:** may 210w, which is pure shared TypeScript, start before the real-iPhone pass? Recommended: yes. Until the owner answers, 210w waits too.
 - **Affected plans:** 210, 211 (the Find cover handoff), 223.
+
+## 91. Annual subscription unit: Apple purchaser, not Doctor (owner answer, 2026-11-06)
+
+- **Question:** Does "per member" mean one subscription per Apple purchaser or a charge for each Doctor recorded in a Department?
+- **Owner answer:** "One subscription per Apple purchaser."
+- **Decision:** One annual Apple subscription per purchaser; no seat accounting or per-Doctor charge. The annual SAR price remains an open owner input. This answer does not authorize Family Sharing, app integration, an upload or a release.
+- **Affected plan:** [240 — Apple-only annual subscription](240-apple-subscriptions.md); related [launch preparation](../docs/research/apple-subscription-launch.md).
+- **Source:** [Owner confirmation in the subscription session](https://app.devin.ai/sessions/143d188eb2ba4e739fde238a574a457d).

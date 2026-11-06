@@ -34,7 +34,8 @@ session coordinates subsequent subscription-native verification too.
 
 The owner confirmed one annual subscription per Apple purchaser, not per Doctor
 recorded in a Department. This plan does not implement seat accounting or charge
-according to the number of Doctors.
+according to the number of Doctors. The authoritative owner answer is recorded
+in [DECISIONS §91](DECISIONS.md#91-annual-subscription-unit-apple-purchaser-not-doctor-owner-answer-2026-11-06).
 
 ## Owner inputs still required
 
