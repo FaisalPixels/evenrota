@@ -12,7 +12,9 @@ safety. Do not enter patient data.
 
 ## Contact us
 
-Email **[PUBLIC_SUPPORT_EMAIL]** for app help or privacy questions.
+Contact **Faisal Saeed Alqahtani** at
+[Faisal1420h@outlook.com](mailto:Faisal1420h@outlook.com) for app help or privacy
+questions.
 
 Please include:
 

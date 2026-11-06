@@ -1103,3 +1103,12 @@ The exact lock-free core + build-for-testing command exits **0**, TEST BUILD SUC
 - **Boundary:** This records a target price, not completed Apple configuration, submission or release authorization.
 - **Affected plan:** [240 — Apple-only annual subscription](240-apple-subscriptions.md); related [launch preparation](../docs/research/apple-subscription-launch.md).
 - **Source:** [Owner confirmation in the subscription session](https://app.devin.ai/sessions/143d188eb2ba4e739fde238a574a457d).
+
+## 93. Public developer and support contact (owner answer, 2026-11-06)
+
+- **Question:** What legal developer name and public support email should the privacy and support pages use?
+- **Owner answer:** Faisal Saeed Alqahtani; Faisal1420h@outlook.com.
+- **Decision:** Use this name and email publicly in the privacy-policy and support-page drafts. These details were supplied for publication, not inferred from Git metadata.
+- **Boundary:** Mailbox delivery, support-data practices, public URLs, effective date and final policy approval remain unverified or pending. This does not authorize publishing the pages or submitting the app.
+- **Affected plan:** [240 — Apple-only annual subscription](240-apple-subscriptions.md); related [privacy](../docs/research/evenrota-privacy-policy.md) and [support](../docs/research/evenrota-support.md) drafts.
+- **Source:** [Owner confirmation in the subscription session](https://app.devin.ai/sessions/143d188eb2ba4e739fde238a574a457d).

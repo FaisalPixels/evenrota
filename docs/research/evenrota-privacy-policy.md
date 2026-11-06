@@ -7,8 +7,8 @@
 > the publication checklist in `apple-subscription-launch.md` is complete.
 
 - **Effective date:** [EFFECTIVE_DATE]
-- **Developer:** [DEVELOPER_LEGAL_NAME]
-- **Privacy contact:** [PUBLIC_SUPPORT_EMAIL]
+- **Developer:** Faisal Saeed Alqahtani
+- **Privacy contact:** [Faisal1420h@outlook.com](mailto:Faisal1420h@outlook.com)
 
 ## At a glance
 
@@ -110,5 +110,6 @@ promise that purchases, backups or external links never use the network.
 ## Changes and contact
 
 We will publish updates to this policy with a revised effective date. For
-privacy questions, contact **[DEVELOPER_LEGAL_NAME]** at
-**[PUBLIC_SUPPORT_EMAIL]**. For practical app help, visit **[PUBLIC_SUPPORT_URL]**.
+privacy questions, contact **Faisal Saeed Alqahtani** at
+[Faisal1420h@outlook.com](mailto:Faisal1420h@outlook.com). For practical app help,
+visit **[PUBLIC_SUPPORT_URL]**.

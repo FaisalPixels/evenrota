@@ -166,9 +166,11 @@ approved legal disclosures. Do not submit repository-private URLs to Apple.
 
 Before publishing:
 
-1. Owner approves the developer's legal name, a monitored public support email,
-   effective date and public HTTPS URLs for both pages. Do not infer a public
-   contact address from Git author metadata. Replace all bracketed fields.
+1. Public developer/contact details are owner-approved (DECISIONS §93):
+   **Faisal Saeed Alqahtani**, **Faisal1420h@outlook.com**. The drafts use these
+   details; mailbox delivery is not yet verified. Owner still approves the
+   effective date and public HTTPS URLs for both pages. Replace all remaining
+   bracketed fields and verify that the contact mailbox is monitored.
 2. Confirm the support email provider, access controls, actual retention/deletion
    practice and handling of privacy requests. The proposed support-data wording
    needs owner approval; assess applicable Saudi privacy requirements, including

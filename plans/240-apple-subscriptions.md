@@ -44,8 +44,10 @@ in [DECISIONS §91](DECISIONS.md#91-annual-subscription-unit-apple-purchaser-not
    If that exact price is unavailable, obtain owner approval before substituting
    another point. Never hard-code a currency amount in the paywall; use StoreKit's
    localized price. Product identity must match the eventual ASC product.
-2. Approved public privacy/support URLs, contact details, and terms choice
-   (Apple standard EULA is the proposed default).
+2. Approved public privacy/support URLs and terms choice (Apple standard EULA
+   is the proposed default). Public developer/contact details are confirmed in
+   DECISIONS §93: Faisal Saeed Alqahtani, Faisal1420h@outlook.com. Mailbox delivery
+   and support-data practices still need verification/approval.
 3. Whether to enable Apple's optional Billing Grace Period, and its renewal
    scope/duration. The implementation must honor verified grace if enabled,
    but must not manufacture a local grace period.
