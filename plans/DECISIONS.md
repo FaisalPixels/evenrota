@@ -1094,3 +1094,12 @@ The exact lock-free core + build-for-testing command exits **0**, TEST BUILD SUC
 - **Decision:** One annual Apple subscription per purchaser; no seat accounting or per-Doctor charge. The annual SAR price remains an open owner input. This answer does not authorize Family Sharing, app integration, an upload or a release.
 - **Affected plan:** [240 — Apple-only annual subscription](240-apple-subscriptions.md); related [launch preparation](../docs/research/apple-subscription-launch.md).
 - **Source:** [Owner confirmation in the subscription session](https://app.devin.ai/sessions/143d188eb2ba4e739fde238a574a457d).
+
+## 92. Annual subscription launch price target (owner answer, 2026-11-06)
+
+- **Question:** Use SAR 199/year as the target launch price after the three-month free trial?
+- **Owner answer:** "Yes, target SAR 199/year."
+- **Decision:** Target SAR 199/year per Apple purchaser after the three-month trial. This resolves the open price input recorded in §91; the purchaser-based billing model is unchanged. Verify the exact available App Store Connect price point before configuration, and obtain owner approval if a different point is needed. Display StoreKit's localized price, not a hard-coded SAR amount.
+- **Boundary:** This records a target price, not completed Apple configuration, submission or release authorization.
+- **Affected plan:** [240 — Apple-only annual subscription](240-apple-subscriptions.md); related [launch preparation](../docs/research/apple-subscription-launch.md).
+- **Source:** [Owner confirmation in the subscription session](https://app.devin.ai/sessions/143d188eb2ba4e739fde238a574a457d).

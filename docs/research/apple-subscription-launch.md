@@ -17,9 +17,11 @@ See [plan 240](../../plans/240-apple-subscriptions.md) for implementation and ga
   one auto-renewable subscription with a **1 Year** duration. Proposed product ID:
   `com.faisalpixels.evenrota.pro.annual`; confirm availability before binding code.
   Do not enable Family Sharing or multiseat purchasing without an owner decision.
-- Choose Saudi Arabia and the owner-approved SAR price under Subscription Prices.
+- Choose Saudi Arabia under Subscription Prices. The owner-approved target is
+  **SAR 199/year after the three-month free trial** (DECISIONS §92). Verify that
+  exact price point is available; ask the owner before substituting another price.
   Accept Apple's calculated equivalent prices for the other storefronts unless
-  the owner asks for overrides. **The SAR price is not yet supplied.**
+  the owner asks for overrides. **The Apple price point is not yet verified or configured.**
 - Add a **Free, 3 Months** introductory offer in each intended storefront, with
   an agreed start date and no accidental early end date. Apple permits one
   redeemed intro offer per person per subscription group, not a new trial after

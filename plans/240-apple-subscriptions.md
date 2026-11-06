@@ -39,8 +39,11 @@ in [DECISIONS §91](DECISIONS.md#91-annual-subscription-unit-apple-purchaser-not
 
 ## Owner inputs still required
 
-1. Annual Saudi price point; never invent a launch price or hard-code a currency
-   amount in the paywall. Product identity must match the eventual ASC product.
+1. Verify the App Store Connect price point for the owner-approved target of
+   **SAR 199/year after the three-month trial** ([DECISIONS §92](DECISIONS.md#92-annual-subscription-launch-price-target-owner-answer-2026-11-06)).
+   If that exact price is unavailable, obtain owner approval before substituting
+   another point. Never hard-code a currency amount in the paywall; use StoreKit's
+   localized price. Product identity must match the eventual ASC product.
 2. Approved public privacy/support URLs, contact details, and terms choice
    (Apple standard EULA is the proposed default).
 3. Whether to enable Apple's optional Billing Grace Period, and its renewal
