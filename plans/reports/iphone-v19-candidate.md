@@ -1,3 +1,57 @@
+## Consolidated Compare checkpoint — three passed together
+
+The current six-target candidate completed **one** iPhone SE (3rd generation),
+iOS 26.0 test-without-building invocation: 3 selected, 3 executed, 3 passed;
+0 failed, skipped, not run or expected failures. No retry or rebuild occurred.
+This supersedes the separate-checkpoint limitation below for these selectors
+only; it does not combine their historical results into a new total.
+
+| `ProductAcceptanceUITests` selector | Current result |
+|---|---|
+| `testCompareOnlyChangesDraftAfterConfirmation` | Passed |
+| `testCompareProposalContrastDiagnostic` | Passed |
+| `testCompareProposalRangeContrastWithoutTargetExemptions` | Passed |
+
+The confirmation journey reached contrast and remaining-category audits,
+preserved the saved month until confirmation, changed the Draft afterward and
+verified unchanged saved Revisions. The diagnostic preserved the saved month.
+The focused test reached all six uniqueness, pre/post clear-band and exact
+frame-equality checks, then verified the saved month remained unchanged.
+No required assertion was unreached; these state conclusions come from reached
+native assertions, not screenshots.
+
+All six named targets remained strict and emitted no contrast finding. The
+unchanged helper filtered 4 findings in the journey, 4 in the diagnostic and
+5 unrelated findings in the focused test. The first two selectors do not use
+the focused strict-target override. No audit category or exception changed;
+this is not an app-wide, ignore-nothing accessibility sign-off or proof of a
+product color defect.
+
+The verified existing build was reused. Candidate ZIP SHA256:
+`c0fe4628dbab0da6a473b415d6c9f476e3461ded8cfd6905a3f5786191a932af`.
+Its 915 tracked files were compared with this PR's code: only README/report
+documentation differed; app, tests, shared code and build configuration
+matched in bytes and Git modes. This is code-equivalent frozen-build evidence,
+not a new compilation of the entire documentation-updated tree.
+
+Boot, bootstatus, test and normal shutdown exited 0. Fresh safety gates passed;
+source, dependencies, build products and prior evidence remained unchanged.
+The reused build's warning counter remains 0; no new build result is claimed.
+Native test details, assertion reachability, raw findings, screenshots,
+recording and preservation receipts remain in the
+[native verifier session](https://app.devin.ai/sessions/53a5b520a3ca40828b41b2ea2626cf2f).
+Canonical evidence ZIP SHA256:
+`5724568db03914d94673cd4ea4f3d49628f18eeb3660eb23f52d1c61dc9b8091`.
+Rendered review confirms the confirmation flow and visible strict target group;
+historical failures and their evidence remain preserved.
+
+**Bounded Compare acceptance passed. App Store readiness remains NO-GO.**
+Scheduling, broader recovery/export-content and integrated iPhone acceptance,
+physical-device/offline/privacy checks, signed Release archive, independent
+release review and Store materials remain open. The historical Explanation
+replay mismatch remains unclassified. Release uploads/submission still require
+explicit authorization.
+
 ## Compare audit correction — bounded SE checks passed
 
 This addendum supersedes the unresolved status below **only for the tested
