@@ -262,11 +262,18 @@ async function runJourney({ page }: { page: Page }): Promise<void> {
 
   // ── Step 7: Setup — Opening Balance: first month = next month; one previous-month cell.
   await setupSteps(page).getByRole('button', { name: 'Opening Balance' }).click();
-  await page.getByLabel('First month to schedule').fill(FIRST);
+  const firstMonthInput = page.getByLabel('First month to schedule');
+  await expect(firstMonthInput).toHaveValue(/^\d{4}-(0[1-9]|1[0-2])$/);
+  await firstMonthInput.fill('');
+  await expect(firstMonthInput).toHaveValue('');
+  await firstMonthInput.fill(FIRST);
+  await expect(firstMonthInput).toHaveValue(FIRST);
   await page.getByLabel(/^Consultant — [A-Z][a-z]{2} \d{4}-\d{2}-\d{2}$/).last().selectOption({ label: CONSULTANTS[0]!.name });
   await waitForSaved(page);
+  expect((await journeyRecord(page)).firstMonth).toBe(FIRST);
 
   // ── Step 8: Finish setup → Inputs.
+  await expect(page.getByRole('button', { name: 'Finish setup' })).toBeEnabled();
   await page.getByRole('button', { name: 'Finish setup' }).click();
   await expect(page).toHaveURL(new RegExp(`/inputs/${FIRST}$`));
 
