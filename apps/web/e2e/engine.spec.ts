@@ -1,4 +1,9 @@
+import { readFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
+
+const canvas = JSON.parse(readFileSync(new URL('../../../design/tokens.json', import.meta.url), 'utf8'))
+  .color.canvas.$value as Record<'light' | 'dark', string>;
+const cssRgb = (hex: string): string => `rgb(${[1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16)).join(', ')})`;
 
 test('the engine self-test runs inside a real browser Web Worker', async ({ page }) => {
   const consoleErrors: string[] = [];
@@ -18,11 +23,11 @@ test('the engine self-test runs inside a real browser Web Worker', async ({ page
 });
 
 test('light and dark colour tokens stay separate (regression: a nested @theme in the dark media query previously made dark win everywhere)', async ({ page }) => {
+  expect(canvas.light).not.toBe(canvas.dark);
   await page.emulateMedia({ colorScheme: 'light' });
   await page.goto('/');
-  // The canvas tokens from src/index.css: light #f6f5f1, dark #0b1012.
-  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(246, 245, 241)');
+  await expect(page.locator('body')).toHaveCSS('background-color', cssRgb(canvas.light));
 
   await page.emulateMedia({ colorScheme: 'dark' });
-  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(11, 16, 18)');
+  await expect(page.locator('body')).toHaveCSS('background-color', cssRgb(canvas.dark));
 });

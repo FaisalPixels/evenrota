@@ -22,6 +22,7 @@ The supplied reference screens define the whole app, not only Home:
 - `accent` / `accent-strong`: accessible blue links and native controls on light surfaces; apricot equivalents on dark surfaces. The old mint/green control palette is no longer used. Red/amber/green status colours retain their semantic meanings.
 - Native sheets use neutral `canvas` surfaces and the same blue navigation chrome, buttons and cards. System file/photo pickers retain their native presentation.
 - Navigation controls use `home-highlight` against `home-canvas` in both appearances. Sheet content and cards scope `accent-strong` to their own controls; keyboard Done uses that content tint too, rather than inheriting the dark navigation chrome's tint.
+- Semantic status text is darker in light appearance and lighter in dark appearance. Contrast coverage includes 12% badge fills on neutral surfaces and inside 8% rule-tinted Rota cells, not only plain card backgrounds.
 
 `BrandStyle.swift` centralizes native screen, form, tab-bar and card styling. Actions use rounded rectangles with bounded corners so multiline accessibility text remains on its background; outer cards use continuous 24-point corners, and nested surfaces use the smaller existing token radii. Native controls, growing text, 44-point targets and native navigation remain unchanged.
 

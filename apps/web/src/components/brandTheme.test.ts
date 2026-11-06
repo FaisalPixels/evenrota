@@ -7,12 +7,24 @@ const source = JSON.parse(readFileSync(new URL('../../../../design/tokens.json',
 };
 const nativeStyle = readFileSync(new URL('../../../../apple/Evenrota/Shell/BrandStyle.swift', import.meta.url), 'utf8');
 
-function luminance(hex: string): number {
-  const rgb = [1, 3, 5].map((i) => {
-    const value = parseInt(hex.slice(i, i + 2), 16) / 255;
+function rgb(hex: string): number[] {
+  return [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
+}
+
+function luminance(color: readonly number[]): number {
+  const linear = color.map((value) => {
     return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
   });
-  return rgb[0]! * 0.2126 + rgb[1]! * 0.7152 + rgb[2]! * 0.0722;
+  return linear[0]! * 0.2126 + linear[1]! * 0.7152 + linear[2]! * 0.0722;
+}
+
+function composite(foreground: readonly number[], background: readonly number[], alpha: number): number[] {
+  return foreground.map((value, i) => value * alpha + background[i]! * (1 - alpha));
+}
+
+function contrast(foreground: readonly number[], background: readonly number[]): number {
+  const values = [foreground, background].map(luminance);
+  return (Math.max(...values) + 0.05) / (Math.min(...values) + 0.05);
 }
 
 const textPairs = [
@@ -28,6 +40,7 @@ const textPairs = [
   ['sidebar-accent', 'sidebar'],
   ['hard', 'surface'],
   ['hard', 'canvas'],
+  ['on-hard', 'hard'],
 ] as const;
 
 describe('shared blue/teal and apricot theme', () => {
@@ -48,9 +61,27 @@ describe('shared blue/teal and apricot theme', () => {
 
   for (const mode of ['light', 'dark'] as const) {
     it.each(textPairs)(`${mode}: %s on %s meets normal-text AA`, (foreground, background) => {
-      const values = [foreground, background].map((name) => luminance(source.color[name]!.$value[mode]));
-      const contrast = (Math.max(...values) + 0.05) / (Math.min(...values) + 0.05);
-      expect(contrast).toBeGreaterThanOrEqual(4.5);
+      const foregroundColor = rgb(source.color[foreground]!.$value[mode]);
+      const backgroundColor = rgb(source.color[background]!.$value[mode]);
+      expect(contrast(foregroundColor, backgroundColor)).toBeGreaterThanOrEqual(4.5);
+    });
+
+    it.each(['hard', 'strict', 'soft', 'ok'])(`${mode}: %s text and tinted badges meet normal-text AA`, (foreground) => {
+      const foregroundColor = rgb(source.color[foreground]!.$value[mode]);
+      for (const background of ['canvas', 'surface', 'surface-2']) {
+        const base = rgb(source.color[background]!.$value[mode]);
+        // Badges use 12% fills, including inside Rota cells with 8% rule tints.
+        for (const underlay of [null, 'hard', 'strict']) {
+          const surface = underlay === null ? base : composite(rgb(source.color[underlay]!.$value[mode]), base, 0.08);
+          for (const alpha of [0, 0.12]) {
+            const fill = composite(foregroundColor, surface, alpha);
+            expect(
+              contrast(foregroundColor, fill),
+              `${foreground} at ${alpha} over ${underlay ?? 'plain'} ${background}`,
+            ).toBeGreaterThanOrEqual(4.5);
+          }
+        }
+      }
     });
   }
 });
