@@ -149,6 +149,7 @@ struct RotaScreen: View {
                         .disabled(!model.canGenerate || session.state != choice.state || model.month != choice.month)
                         .accessibilityIdentifier("rota.confirmGenerate")
                     }
+                    .tint(Color("AccentStrong"))
                     .padding(Tokens.Spacing.base * 4)
                 }
                 .formScreen()
@@ -432,6 +433,7 @@ private struct RotaBoundarySheet: View {
                     DatePicker(selection: $selected, in: range, displayedComponents: .date) {
                         Text(.rotaBoundary)
                     }
+                    .tint(Color("AccentStrong"))
                     .accessibilityIdentifier("rota.boundary")
                     .listRowBackground(Color("Surface"))
                     Button { choose(SetupClock.isoDate(selected)) } label: { Text(.rotaConfirmGenerate) }

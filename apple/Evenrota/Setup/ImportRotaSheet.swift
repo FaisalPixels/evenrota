@@ -39,6 +39,7 @@ struct ImportRotaSheet: View {
                         filesStage
                     }
                 }
+                .tint(Color("AccentStrong"))
                 .padding(Tokens.Spacing.base * 4)
                 // Breathing room below the navigation bar: the first row must
                 // sit clear of its blur, or the audit samples glass.

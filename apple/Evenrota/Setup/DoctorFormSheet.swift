@@ -50,6 +50,7 @@ struct DoctorFormSheet: View {
                 }
                 // Leave a real scroll gutter outside control hit targets.
                 // Narrow edge drags must scroll, never save or open a section.
+                .tint(Color("AccentStrong"))
                 .padding(.vertical, Tokens.Spacing.base * 4)
                 .padding(.horizontal, Tokens.Spacing.base * 10)
                 .contentShape(Rectangle())

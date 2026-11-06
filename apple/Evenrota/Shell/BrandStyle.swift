@@ -9,7 +9,7 @@ extension View {
     }
 
     func brandNavigation() -> some View {
-        tint(Color("AccentStrong"))
+        tint(Color("HomeHighlight"))
             .toolbarBackground(Color("HomeCanvas"), for: .navigationBar)
             .toolbarBackground(.visible, for: .navigationBar)
             .toolbarColorScheme(.dark, for: .navigationBar)

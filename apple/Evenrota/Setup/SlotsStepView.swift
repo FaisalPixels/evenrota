@@ -406,6 +406,7 @@ struct SlotFormSheet: View {
                             .accessibilityIdentifier("setup.slot.save")
                     }
                 }
+                .tint(Color("AccentStrong"))
                 .padding(Tokens.Spacing.base * 4)
             }
             .scrollDismissesKeyboard(.interactively)

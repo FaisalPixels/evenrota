@@ -38,6 +38,7 @@ final class ProductAcceptanceUITests: XCTestCase {
 
         tapVisible(app.buttons["rota.export"], in: app)
         captureBrand(app, "export-sheet", appearance, app.buttons["rota.export.prepare"])
+        try auditBrandNavigation(app)
         tapVisible(app.buttons["rota.export.close"], in: app)
         tapVisible(app.buttons["rota.publication.history"], in: app)
         captureBrand(app, "history-sheet", appearance, app.buttons["rota.revision.0"])
@@ -54,6 +55,9 @@ final class ProductAcceptanceUITests: XCTestCase {
         for step in ["department", "people", "residents", "slots", "rules", "opening"] {
             goToStep(app, step)
             captureBrand(app, "setup-\(step)", appearance, app.staticTexts["setup.stepTitle"])
+            if step == "department" {
+                try auditBrandNavigation(app, requiresBack: true)
+            }
             if step == "people" {
                 tapVisible(app.buttons["setup.doctor.add"], in: app)
                 captureBrand(app, "doctor-sheet", appearance, app.textFields["doctor.name"])
@@ -78,6 +82,7 @@ final class ProductAcceptanceUITests: XCTestCase {
         captureBrand(app, "inputs-deadlines", appearance, app.staticTexts["inputs.deadlines.heading"])
         openSettings(app)
         captureBrand(app, "settings", appearance, app.buttons["backup.export"])
+        try auditBrandNavigation(app, requiresBack: true)
         tapVisible(app.buttons["settings.importRota"], in: app)
         captureBrand(app, "rota-import-sheet", appearance, app.buttons["import.file"])
         tapVisible(app.buttons["import.cancel"], in: app)
@@ -92,6 +97,30 @@ final class ProductAcceptanceUITests: XCTestCase {
         XCTAssertTrue(scrollClearForTap(anchor, in: app), "The \(screen) anchor must be visible")
         waitForStableFrame(anchor)
         attachScreen(app, "brand-\(appearance)-\(screen)")
+    }
+
+    /// Check chrome directly: the content audit intentionally excludes the navigation-bar region.
+    @MainActor private func auditBrandNavigation(_ app: XCUIApplication, requiresBack: Bool = false) throws {
+        let navigation = app.navigationBars.firstMatch
+        XCTAssertTrue(navigation.waitForExistence(timeout: 5))
+        waitForStableFrame(navigation)
+        let frame = navigation.frame
+        XCTAssertFalse(frame.isEmpty)
+        XCTAssertTrue(AuditContrast.isFullyInWindow(frame, window: app.windows.firstMatch.frame))
+        if requiresBack {
+            let back = navigation.buttons["BackButton"].firstMatch
+            XCTAssertTrue(back.waitForExistence(timeout: 5))
+            XCTAssertTrue(back.isHittable)
+            XCTAssertTrue(frame.contains(back.frame))
+        }
+        try app.performAccessibilityAudit(for: .contrast) { issue in
+            guard let element = issue.element else { return false }
+            let target = element.frame
+            guard !target.isNull, !target.isInfinite, !target.isEmpty else { return false }
+            // Only wholly disjoint content is outside this focused chrome check.
+            return !frame.intersects(target)
+        }
+        XCTAssertEqual(navigation.frame, frame, "Navigation must remain stable during the contrast audit")
     }
 
     @MainActor func testInvalidBackupLeavesAcceptanceStateUnchanged() throws {

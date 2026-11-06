@@ -45,6 +45,7 @@ struct RotaExportSheet: View {
                         .buttonStyle(SetupButtonStyle())
                         .accessibilityIdentifier("rota.export.close")
                 }
+                .tint(Color("AccentStrong"))
                 .padding(Tokens.Spacing.base * 4)
             }
             .formScreen()

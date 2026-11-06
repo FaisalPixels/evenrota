@@ -292,6 +292,7 @@ struct KeyboardDoneBar: ViewModifier {
                 } label: {
                     Text(.setupKeyboardDone)
                 }
+                .tint(Color("AccentStrong"))
                 .accessibilityIdentifier("setup.keyboard.done")
             }
         }

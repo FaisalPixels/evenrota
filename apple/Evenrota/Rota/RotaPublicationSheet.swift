@@ -51,6 +51,7 @@ struct RotaPublicationSheet: View {
                         .disabled(publishing)
                         .accessibilityIdentifier("rota.publication.close")
                 }
+                .tint(Color("AccentStrong"))
                 .padding(Tokens.Spacing.base * 4)
             }
             .formScreen()

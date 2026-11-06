@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 const source = JSON.parse(readFileSync(new URL('../../../../design/tokens.json', import.meta.url), 'utf8')) as {
   color: Record<string, { $value: { light: string; dark: string } }>;
 };
+const nativeStyle = readFileSync(new URL('../../../../apple/Evenrota/Shell/BrandStyle.swift', import.meta.url), 'utf8');
 
 function luminance(hex: string): number {
   const rgb = [1, 3, 5].map((i) => {
@@ -30,6 +31,14 @@ const textPairs = [
 ] as const;
 
 describe('shared blue/teal and apricot theme', () => {
+  it('uses the high-contrast chrome tint separately from the card-control tint', () => {
+    const navigation = nativeStyle.match(/func brandNavigation\(\)[\s\S]*?\n    }/)?.[0];
+    const card = nativeStyle.match(/func cardSurface\(\)[\s\S]*?\n    }/)?.[0];
+    expect(navigation).toContain('tint(Color("HomeHighlight"))');
+    expect(navigation).not.toContain('tint(Color("AccentStrong"))');
+    expect(card).toContain('tint(Color("AccentStrong"))');
+  });
+
   it('keeps Home, the shared surfaces and navigation in the same palette', () => {
     expect(source.color.surface!.$value).toEqual(source.color['home-surface']!.$value);
     expect(source.color.sidebar!.$value).toEqual(source.color['home-canvas']!.$value);

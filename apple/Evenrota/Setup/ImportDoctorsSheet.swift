@@ -57,6 +57,7 @@ struct ImportDoctorsSheet: View {
                 }
                 // Review fields keep the full content width. Only the action
                 // rows reserve extra room for the scroll-clear drag gutter.
+                .tint(Color("AccentStrong"))
                 .padding(Tokens.Spacing.base * 4)
                 .contentShape(Rectangle())
                 // Breathing room below the navigation bar: the first row must
