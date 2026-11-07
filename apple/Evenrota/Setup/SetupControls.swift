@@ -204,7 +204,8 @@ struct SetupTextField: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Tokens.Spacing.base) {
             SetupLabel(Text(verbatim: label))
-            TextField(shortTitle ?? label, text: $draft, prompt: nil)
+            TextField(shortTitle ?? label, text: $draft,
+                      prompt: Text(verbatim: shortTitle ?? label).foregroundStyle(Color("Muted")))
                 .accessibilityLabel(Text(verbatim: label))
                 .keyboardType(keyboard)
                 .autocorrectionDisabled()
@@ -259,7 +260,8 @@ struct SetupFormField: View {
             if showsLabel {
                 SetupLabel(Text(verbatim: label))
             }
-            TextField(shortTitle ?? label, text: $text, prompt: nil)
+            TextField(shortTitle ?? label, text: $text,
+                      prompt: Text(verbatim: shortTitle ?? label).foregroundStyle(Color("Muted")))
                 .accessibilityLabel(Text(verbatim: accessibilityLabel ?? shortTitle ?? label))
                 .keyboardType(keyboard)
                 .autocorrectionDisabled()

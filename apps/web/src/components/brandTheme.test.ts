@@ -1,11 +1,15 @@
 // @vitest-environment node
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { en } from '../i18n/en';
 
 const source = JSON.parse(readFileSync(new URL('../../../../design/tokens.json', import.meta.url), 'utf8')) as {
   color: Record<string, { $value: { light: string; dark: string } }>;
 };
 const nativeStyle = readFileSync(new URL('../../../../apple/Evenrota/Shell/BrandStyle.swift', import.meta.url), 'utf8');
+const nativeFields = readFileSync(new URL('../../../../apple/Evenrota/Setup/SetupControls.swift', import.meta.url), 'utf8');
+const nativePublication = readFileSync(new URL('../../../../apple/Evenrota/Rota/RotaPublicationSheet.swift', import.meta.url), 'utf8');
+const nativeStrings = JSON.parse(readFileSync(new URL('../../../../apple/Evenrota/Localizable.xcstrings', import.meta.url), 'utf8'));
 
 function rgb(hex: string): number[] {
   return [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
@@ -44,6 +48,24 @@ const textPairs = [
 ] as const;
 
 describe('shared blue/teal and apricot theme', () => {
+  it('gives empty native fields an explicit contrast-safe prompt', () => {
+    for (const field of ['SetupTextField', 'SetupFormField']) {
+      const body = nativeFields.split(`struct ${field}: View {`)[1]?.split('\nstruct ')[0];
+      expect(body).toContain('prompt: Text(verbatim: shortTitle ?? label).foregroundStyle(Color("Muted"))');
+      expect(body).not.toContain('prompt: nil');
+    }
+    expect(nativePublication).toContain('prompt: Text(.rotaPublicationNote).foregroundStyle(Color("Muted"))');
+    expect(nativePublication).toContain('SetupLabel(Text(.rotaPublicationNote))');
+    expect(nativePublication).not.toContain('.textFieldStyle(.roundedBorder)');
+  });
+
+  it('describes phone sharing consistently with the export policy in both clients', () => {
+    const hint = en['setup.doctor.phone.hint'];
+    expect(hint).toContain('names-layout HTML only');
+    expect(hint).toContain('PDF, Excel and Codes exports exclude phone numbers');
+    expect(nativeStrings.strings.setupDoctorPhoneHint.localizations.en.stringUnit.value).toBe(hint);
+  });
+
   it('uses the high-contrast chrome tint separately from the card-control tint', () => {
     const navigation = nativeStyle.match(/func brandNavigation\(\)[\s\S]*?\n    }/)?.[0];
     const card = nativeStyle.match(/func cardSurface\(\)[\s\S]*?\n    }/)?.[0];

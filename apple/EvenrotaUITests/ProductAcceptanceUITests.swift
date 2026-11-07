@@ -46,6 +46,9 @@ final class ProductAcceptanceUITests: XCTestCase {
         try navigateAcceptanceMonth(app, month: "2026-04")
         tapVisible(app.buttons["rota.publication.review"], in: app)
         captureBrand(app, "publish-sheet", appearance, app.buttons["rota.publication.confirm"])
+        let note = app.descendants(matching: .any)["rota.publication.note"].firstMatch
+        XCTAssertTrue(scrollClearForTap(note, in: app))
+        try auditBrandFieldContrast(app, fields: [note])
         tapVisible(app.buttons["rota.publication.close"], in: app)
 
         tapVisible(app.tabBars.buttons["Home"], in: app)
@@ -61,6 +64,7 @@ final class ProductAcceptanceUITests: XCTestCase {
             if step == "people" {
                 tapVisible(app.buttons["setup.doctor.add"], in: app)
                 captureBrand(app, "doctor-sheet", appearance, app.textFields["doctor.name"])
+                try auditBrandFieldContrast(app, fields: [app.textFields["doctor.name"]])
                 tapVisible(app.buttons["doctor.cancel"], in: app)
                 tapVisible(app.buttons["setup.importDoctors"], in: app)
                 captureBrand(app, "doctor-import-sheet", appearance, app.buttons["import.file"])
@@ -69,6 +73,7 @@ final class ProductAcceptanceUITests: XCTestCase {
             if step == "slots" {
                 tapVisible(app.buttons["setup.slots.add"], in: app)
                 captureBrand(app, "slot-sheet", appearance, app.textFields["setup.slot.name"])
+                try auditBrandFieldContrast(app, fields: [app.textFields["setup.slot.name"]])
                 tapVisible(app.buttons["setup.slot.cancel"], in: app)
             }
         }
@@ -89,6 +94,23 @@ final class ProductAcceptanceUITests: XCTestCase {
         XCTAssertTrue(waitForLabel(app.staticTexts["save.status"].firstMatch, "All changes saved"))
         XCTAssertEqual(try savedMonth() as NSDictionary, original)
         XCTAssertEqual(try savedMonth(month: "2026-04") as NSDictionary, originalDraft)
+    }
+
+    @MainActor private func auditBrandFieldContrast(_ app: XCUIApplication, fields: [XCUIElement]) throws {
+        let frames = fields.map { field in
+            XCTAssertTrue(field.waitForExistence(timeout: 5))
+            waitForStableFrame(field)
+            XCTAssertTrue(field.isHittable)
+            XCTAssertTrue(AuditContrast.isFullyInWindow(field.frame, window: app.windows.firstMatch.frame))
+            return field.frame
+        }
+        try app.performAccessibilityAudit(for: .contrast) { issue in
+            guard let element = issue.element else { return false }
+            let target = element.frame
+            guard !target.isNull, !target.isInfinite, !target.isEmpty else { return false }
+            return !frames.contains { $0.intersects(target) }
+        }
+        XCTAssertEqual(fields.map(\.frame), frames, "Empty fields must stay visible during the contrast audit")
     }
 
     @MainActor private func captureBrand(_ app: XCUIApplication, _ screen: String, _ appearance: String,

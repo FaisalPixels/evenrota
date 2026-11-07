@@ -99,10 +99,21 @@ struct RotaPublicationSheet: View {
                     }
                 }
             }
-            TextField(text: $note, axis: .vertical) { Text(.rotaPublicationNote) }
-                .textFieldStyle(.roundedBorder)
-                .disabled(publishing)
-                .accessibilityIdentifier("rota.publication.note")
+            VStack(alignment: .leading, spacing: Tokens.Spacing.base) {
+                SetupLabel(Text(.rotaPublicationNote))
+                TextField(text: $note,
+                          prompt: Text(.rotaPublicationNote).foregroundStyle(Color("Muted")),
+                          axis: .vertical) { Text(.rotaPublicationNote) }
+                    .textFieldStyle(.plain)
+                    .foregroundStyle(Color("Text"))
+                    .padding(.horizontal, Tokens.Spacing.base * 3)
+                    .padding(.vertical, Tokens.Spacing.base * 2.5)
+                    .frame(minHeight: 44)
+                    .background(Color("Canvas"), in: RoundedRectangle(cornerRadius: Tokens.Radius.lg))
+                    .overlay(RoundedRectangle(cornerRadius: Tokens.Radius.lg).strokeBorder(Color("Line")))
+                    .disabled(publishing)
+                    .accessibilityIdentifier("rota.publication.note")
+            }
             if !model.canApplyPublication && !publishing {
                 SetupHint(Text(.rotaPublicationChanged))
             }
