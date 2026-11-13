@@ -135,6 +135,19 @@ eligibility-dependent trial terms, Restore Purchases, privacy and terms links,
 and that existing data/export/backups remain accessible. Never ship placeholder
 URLs or assert a trial to an ineligible customer.
 
+Prepared ahead of handoff (2026-11-13): `PaywallView` and the Linux-testable
+`PaywallContent`/`PaywallConfiguration` now live inside the package. The view
+mirrors the shared palette values locally (`#if os(iOS)`; palette constants are
+marked to swap for the generated asset catalog at integration), shows the
+localized price and renewal terms, shows the three-month trial line only when
+`eligibleForThreeMonthTrial`, injects privacy/terms URLs with none shipped as
+placeholders, and keeps the Restore/manage/close affordances dismissible.
+`apple/Subscriptions/Configuration/Evenrota.storekit` prepares the local
+StoreKit configuration for the proposed product
+`com.faisalpixels.evenrota.pro.annual` (annual, three-month free intro) in the
+Saudi storefront; it is unlinked from any Xcode scheme and is not App Store
+Connect evidence. Neither file touches shared app files.
+
 ## Acceptance and release sequence
 
 1. Policy/service tests: verified versus unverified, expiry boundary, revocation,
