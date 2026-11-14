@@ -297,10 +297,12 @@ extension XCTestCase {
             let stem = (name as NSString).deletingPathExtension
             let file = fileView.cells.matching(NSPredicate(format: "label CONTAINS %@ OR identifier CONTAINS %@", name, stem)).firstMatch
             // iOS 26.5: the matched row can start below the fold — the cell is
-            // only materialized once scrolled on screen, so waitForExistence
-            // alone times out on a fuller folder (SE3 stage-B2, 20261113-…).
+            // only materialized once scrolled on screen, and it can stop at the
+            // fold edge (exists but not hittable), so scroll until it is really
+            // tappable; waitForExistence alone times out in a fuller folder
+            // (rota-backup-* sorts last).
             for _ in 0..<20 {
-                if file.exists { break }
+                if file.exists && file.isHittable { break }
                 fileView.swipeUp()
             }
             XCTAssertTrue(file.waitForExistence(timeout: 5), "\(name) is listed in the picker")
