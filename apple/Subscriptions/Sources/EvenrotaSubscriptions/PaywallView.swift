@@ -244,6 +244,17 @@ public struct PaywallView: View {
                 .font(.callout.weight(.semibold))
                 .tint(accent.resolve(in: colorScheme))
             }
+            if store.restoreError != nil {
+                Text("Purchases could not be restored.")
+                    .font(.callout)
+                    .foregroundStyle(muted.resolve(in: colorScheme))
+            }
+            Button("Restore Purchases") {
+                Task { try? await store.restorePurchases() }
+            }
+            .font(.callout.weight(.semibold))
+            .tint(accent.resolve(in: colorScheme))
+            .disabled(store.isPurchasing || store.isRestoring)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(20)
