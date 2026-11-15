@@ -170,6 +170,35 @@ final class SubscriptionStoreTests: XCTestCase {
         XCTAssertFalse(store.isLoadingOffer)
     }
 
+    func testTransactionUpdateReloadsLoadedOfferEligibility() async throws {
+        let client = FakeSubscriptionClient()
+        let now = Date(timeIntervalSince1970: 4_500)
+        let store = SubscriptionStore(client: client, now: { now })
+        client.offer = AnnualSubscriptionOffer(
+            productID: "annual",
+            displayName: "Annual",
+            displayPrice: "$10.00",
+            eligibleForThreeMonthTrial: true
+        )
+
+        await store.start()
+        try await store.loadOffer()
+        XCTAssertEqual(store.offer?.eligibleForThreeMonthTrial, true)
+
+        client.entitlement = .subscribed(until: now.addingTimeInterval(60))
+        client.offer = AnnualSubscriptionOffer(
+            productID: "annual",
+            displayName: "Annual",
+            displayPrice: "$10.00",
+            eligibleForThreeMonthTrial: false
+        )
+        client.emitUpdate()
+
+        await eventually { store.offer?.eligibleForThreeMonthTrial == false }
+        XCTAssertTrue(store.allows(.generate))
+        store.stop()
+    }
+
     func testStopRejectsLatePurchaseAndRestoreResults() async throws {
         let client = FakeSubscriptionClient()
         let now = Date(timeIntervalSince1970: 4_500)

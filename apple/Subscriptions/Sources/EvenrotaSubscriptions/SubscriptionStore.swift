@@ -194,6 +194,9 @@ public final class SubscriptionStore {
     private func handleUpdate(for generation: UInt64) async {
         guard started && generation == lifecycleGeneration else { return }
         await refresh(forLifecycle: generation)
+        // A transaction can consume the introductory offer, so a cached offer is stale.
+        guard offer != nil, generation == lifecycleGeneration else { return }
+        try? await loadOffer()
     }
 
     private func refresh(forLifecycle expectedLifecycle: UInt64?) async {
