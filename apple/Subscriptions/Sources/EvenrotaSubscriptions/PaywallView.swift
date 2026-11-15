@@ -186,6 +186,11 @@ public struct PaywallView: View {
                     .font(.callout)
                     .foregroundStyle(muted.resolve(in: colorScheme))
             }
+            if store.lastPurchaseResult == .unverified {
+                Text("The purchase could not be verified, so Pro was not unlocked. Try Restore Purchases.")
+                    .font(.callout)
+                    .foregroundStyle(muted.resolve(in: colorScheme))
+            }
             if store.purchaseError != nil {
                 Text("The purchase could not be completed. No charge was made.")
                     .font(.callout)
