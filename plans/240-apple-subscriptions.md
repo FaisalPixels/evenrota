@@ -150,6 +150,10 @@ Connect evidence. Neither file touches shared app files.
 
 ## Acceptance and release sequence
 
+The ordered, owner-by-owner sequence from the current state to public release
+is now [Plan 241](241-app-store-launch.md) (refined 2026-11-15). The list below
+remains the subscription-specific acceptance content it refers to.
+
 1. Policy/service tests: verified versus unverified, expiry boundary, revocation,
    grace deadline, cancellation/pending, restore, product-fetch failure with
    active entitlement, out-of-order refresh and listener updates.
