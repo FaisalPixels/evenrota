@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import { validateRota } from '@rota/engine';
 import type { Call, MonthKey } from '@rota/engine';
-import { newDepartmentRecord } from '../../state/factory';
+import { emptyMonth, newDepartmentRecord } from '../../state/factory';
 import { publicationReviewInputs } from './review';
 
 describe('publication review inputs', () => {
@@ -43,6 +44,59 @@ describe('publication review inputs', () => {
     const emptyNextMonth = structuredClone(record);
     emptyNextMonth.months[nextMonth]!.draft = [];
     emptyNextMonth.months[nextMonth]!.revisions[0]!.calls = [];
-    expect(publicationReviewInputs(emptyNextMonth, month).followingMonth).toBeUndefined();
+    expect(publicationReviewInputs(emptyNextMonth, month).followingMonth).toMatchObject({
+      month: '2027-01',
+      calls: [],
+      input: { month: '2027-01', calls: [], allHardWindows: true },
+    });
+  });
+
+  it.each([
+    ['an empty May record', false],
+    ['an absent May record', true],
+  ])('builds a May review input for Session-only Hard hours when May has %s', (_description, absentNextMonth) => {
+    const month = '2026-04' as MonthKey;
+    const nextMonth = '2026-05' as MonthKey;
+    const aprilCall: Call = { doctorId: 'invented-a', date: '2026-04-30', slotId: 'night' };
+    const record = newDepartmentRecord('Example General Hospital: General Surgery (invented)', 'generic');
+    record.department.id = 'publish-session-boundary';
+    record.department.grades = [{ id: 'g', name: 'Invented grade', isResident: true }];
+    record.department.doctors = [{
+      id: 'invented-a', name: 'Invented Doctor', gradeId: 'g',
+      activeFrom: '2026-04-30', activeTo: '2026-05-31', sessions: { orDates: ['2026-05-01'] },
+    }];
+    record.department.slots = [{
+      id: 'night', name: 'Night', gradeIds: ['g'], count: { weekday: 1, weekend: 1 },
+      hours: { weekday: { start: '20:00', hours: 8 } },
+    }];
+    record.department.attachments = [];
+    record.department.holidays = [];
+    record.department.weekendDays = [0, 6];
+    record.department.sessionHours = { orDay: 12 };
+    for (const rule of Object.values(record.department.rules)) {
+      if ('strength' in rule) rule.strength = 'off';
+    }
+    record.department.rules.rollingHours = { strength: 'hard', weight: 1, max: 16, windowHours: 48 };
+    record.firstMonth = month;
+    record.openingBalanceSkipped = true;
+    record.history = [];
+    record.months = {
+      [month]: { ...emptyMonth(month), draft: [aprilCall] },
+      ...(absentNextMonth ? {} : { [nextMonth]: emptyMonth(nextMonth) }),
+    };
+    const before = structuredClone(record);
+
+    const review = publicationReviewInputs(record, month);
+
+    expect(review.current.calls).toEqual([aprilCall]);
+    expect(review.followingMonth).toBeDefined();
+    expect(review.followingMonth?.month).toBe(nextMonth);
+    expect(review.followingMonth?.calls).toEqual([]);
+    expect(review.followingMonth?.input.calls).toEqual([]);
+    expect(review.followingMonth?.input.history).toContainEqual(aprilCall);
+    const overload = validateRota({ ...review.followingMonth!.input, allHardWindows: true }).breaks
+      .find(item => item.ruleId === 'rollingHours' && item.strength === 'hard');
+    expect(overload?.message).toContain('20 h');
+    expect(record).toEqual(before);
   });
 });

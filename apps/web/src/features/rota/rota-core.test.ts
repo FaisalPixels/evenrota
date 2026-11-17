@@ -583,6 +583,7 @@ describe('210a Rota bridge protocol', () => {
     const nextValidation = validateRota({
       ...monthInput(f.record, PUBLISH_NEXT_MONTH),
       calls: latestCalls(f.record.months[PUBLISH_NEXT_MONTH]),
+      allHardWindows: true,
     });
     const currentHard = currentValidation.breaks.filter((item) => item.strength === 'hard');
     const nextHard = nextValidation.breaks.filter((item) => item.strength === 'hard');
@@ -605,6 +606,40 @@ describe('210a Rota bridge protocol', () => {
     });
     expect(committed.ok).toBe(true);
     expect(committed.state.departments[0]!.months[PUBLISH_MONTH]!.revisions.at(-1)!.calls).toEqual([f.monthCall]);
+    expect(committed.state.departments[0]!.months[PUBLISH_NEXT_MONTH]).toEqual(before.departments[0]!.months[PUBLISH_NEXT_MONTH]);
+    expect(committed.state.departments[0]!.history).toEqual(before.departments[0]!.history);
+  });
+
+  it('warns about Session-only May rolling-hours breaks and still publishes without writing May', async () => {
+    const f = publishBoundaryFixture();
+    for (const rule of Object.values(f.record.department.rules)) {
+      if ('strength' in rule) rule.strength = 'off';
+    }
+    f.record.department.rules.rollingHours = { strength: 'hard', weight: 1, max: 16, windowHours: 48 };
+    f.record.department.sessionHours = { orDay: 12 };
+    f.record.department.doctors[0] = {
+      ...f.record.department.doctors[0]!,
+      activeTo: '2026-05-31',
+      sessions: { orDates: ['2026-05-01'] },
+    };
+    f.record.months[PUBLISH_NEXT_MONTH] = emptyMonth(PUBLISH_NEXT_MONTH);
+    const before = structuredClone(f.state);
+    const nextInput = { ...monthInput(f.record, PUBLISH_NEXT_MONTH), calls: [], allHardWindows: true };
+    const exact = validateRota(nextInput).breaks.find(item => item.ruleId === 'rollingHours' && item.strength === 'hard');
+    expect(exact?.message).toContain('20 h');
+
+    const review = await value('rotaPreviewPublish', request(f.state));
+    expect(review.accepted).toBe(true);
+    expect(review.hardCount).toBe(1);
+    expect(review.followingMonth).toMatchObject({
+      month: PUBLISH_NEXT_MONTH,
+      breaks: [expect.objectContaining({ ruleId: 'rollingHours', strength: 'hard', message: exact!.message })],
+    });
+
+    const committed = await value('rotaCommitPublish', {
+      ...request(f.state), token: review.token, now: '2026-04-15T12:00:00Z',
+    });
+    expect(committed.ok).toBe(true);
     expect(committed.state.departments[0]!.months[PUBLISH_NEXT_MONTH]).toEqual(before.departments[0]!.months[PUBLISH_NEXT_MONTH]);
     expect(committed.state.departments[0]!.history).toEqual(before.departments[0]!.history);
   });

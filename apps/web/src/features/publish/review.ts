@@ -20,24 +20,19 @@ export function publicationReviewInputs(record: DepartmentRecord, month: MonthKe
   const currentMonthInput = monthInput(record, month);
   const current: ValidateInput = { ...currentMonthInput, calls: monthRecord.draft };
   const nextMonth = shiftMonth(month, 1);
-  const nextRecord = record.months[nextMonth];
-  const nextCalls = latestCalls(nextRecord);
-  let followingMonth: PublicationReviewInputs['followingMonth'];
-
-  if (nextCalls.length > 0) {
-    const virtualRecord: DepartmentRecord = {
-      ...record,
-      months: {
-        ...record.months,
-        [month]: { ...monthRecord, draft: monthRecord.draft, revisions: [] },
-      },
-    };
-    followingMonth = {
-      month: nextMonth,
-      calls: nextCalls,
-      input: { ...monthInput(virtualRecord, nextMonth), calls: nextCalls },
-    };
-  }
+  const nextCalls = latestCalls(record.months[nextMonth]);
+  const virtualRecord: DepartmentRecord = {
+    ...record,
+    months: {
+      ...record.months,
+      [month]: { ...monthRecord, draft: monthRecord.draft, revisions: [] },
+    },
+  };
+  const followingMonth = {
+    month: nextMonth,
+    calls: nextCalls,
+    input: { ...monthInput(virtualRecord, nextMonth), calls: nextCalls, allHardWindows: true },
+  };
 
   const fingerprint = canonicalJson({
     departmentId: record.department.id,
@@ -50,14 +45,12 @@ export function publicationReviewInputs(record: DepartmentRecord, month: MonthKe
       revisionCount: monthRecord.revisions.length,
       pendingKinds: monthRecord.pendingKinds,
     },
-    followingMonth: followingMonth
-      ? { month: followingMonth.month, calls: followingMonth.calls, input: followingMonth.input }
-      : null,
+    followingMonth: { month: followingMonth.month, calls: followingMonth.calls, input: followingMonth.input },
   });
 
   return {
     fingerprint,
     current,
-    ...(followingMonth ? { followingMonth } : {}),
+    followingMonth,
   };
 }

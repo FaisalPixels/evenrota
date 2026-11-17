@@ -112,6 +112,30 @@ function seedBoundary() {
   return { id, monthCall, nextCall, workingCopy };
 }
 
+function seedSessionBoundary() {
+  const { id, monthCall } = seedBoundary();
+  useAppStore.getState().updateRecord(id, (current) => {
+    const department = structuredClone(current.department);
+    department.doctors = department.doctors.map((doctor) => doctor.id === 'invented-a'
+      ? { ...doctor, activeTo: '2026-05-31', sessions: { orDates: ['2026-05-01'] } }
+      : doctor);
+    department.sessionHours = { orDay: 12 };
+    for (const rule of Object.values(department.rules)) {
+      if ('strength' in rule) rule.strength = 'off';
+    }
+    department.rules.rollingHours = { strength: 'hard', weight: 1, max: 16, windowHours: 48 };
+    return {
+      ...current,
+      department,
+      months: {
+        ...current.months,
+        [NEXT_MONTH]: { month: NEXT_MONTH, draft: [], pinned: [], revisions: [] },
+      },
+    };
+  });
+  return { id, monthCall };
+}
+
 /** The dialog over the real editor hook, re-rendered by every store change — as on the Rota page. */
 function Harness({ onClose }: { onClose: () => void }) {
   const rota = useRotaMonth(MONTH);
@@ -202,6 +226,7 @@ describe('PublishDialog when the backup step throws (review finding 9)', () => {
     const nextValidation = validateRota({
       ...monthInput(record, NEXT_MONTH),
       calls: latestCalls(record.months[NEXT_MONTH]),
+      allHardWindows: true,
     });
     const currentHard = currentValidation.breaks.filter((item) => item.strength === 'hard');
     const nextHard = nextValidation.breaks.filter((item) => item.strength === 'hard');
@@ -219,6 +244,34 @@ describe('PublishDialog when the backup step throws (review finding 9)', () => {
     expect(screen.getByTestId('publish-following-month').textContent).toContain('May 2026');
     for (const item of nextHard) expect(screen.getByText(item.message)).toBeTruthy();
     expect(screen.getByTestId('publish-counts').textContent).toContain('Strict break(s)');
+
+    fireEvent.click(screen.getByTestId('publish-confirm'));
+    await waitFor(() => expect(revisions(id)).toHaveLength(1));
+    const after = useAppStore.getState().state.departments.find((item) => item.department.id === id)!;
+    expect(after.months[MONTH]!.revisions[0]!.calls).toEqual([monthCall]);
+    expect(after.months[NEXT_MONTH]).toEqual(before.months[NEXT_MONTH]);
+    expect(after.history).toEqual(before.history);
+    expect(onClose).toHaveBeenCalled();
+  });
+
+  it('warns about a Session-only May rolling-hours break and confirms without creating May Calls', async () => {
+    const { id, monthCall } = seedSessionBoundary();
+    const record = useAppStore.getState().state.departments[0]!;
+    const before = structuredClone(record);
+    const exact = validateRota({
+      ...monthInput(record, NEXT_MONTH),
+      calls: [],
+      allHardWindows: true,
+    }).breaks.find((item) => item.ruleId === 'rollingHours' && item.strength === 'hard');
+    expect(exact?.message).toContain('20 h');
+    setEngineForTests(engine(async (input) => validateRota(input)));
+    const onClose = vi.fn();
+    render(<Harness onClose={onClose} />);
+
+    await waitFor(() => expect((screen.getByTestId('publish-confirm') as HTMLButtonElement).disabled).toBe(false));
+    expect(screen.getByTestId('publish-hard-warning').textContent).toContain('1 Hard');
+    expect(screen.getByTestId('publish-following-month').textContent).toContain('May 2026');
+    expect(screen.getByText(exact!.message)).toBeTruthy();
 
     fireEvent.click(screen.getByTestId('publish-confirm'));
     await waitFor(() => expect(revisions(id)).toHaveLength(1));
