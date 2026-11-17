@@ -23,7 +23,7 @@ import type {
   WhatWouldItTake,
 } from './types';
 import { evaluateMonth } from './validate';
-import { checkDepartment } from './check';
+import { checkDepartment, weekendDaysProblem } from './check';
 import { callsForSlotDate, missingPlaces, staffingCountProblem } from './staffing';
 
 const DEFAULT_STAGE_SECONDS = 20;
@@ -37,6 +37,8 @@ interface Staged {
 }
 
 export async function generate(input: GenerateInput, solver: Solver = defaultSolver()): Promise<GenerateResult> {
+  const weekendProblem = weekendDaysProblem(input.department.weekendDays);
+  if (weekendProblem) throw new Error(weekendProblem);
   for (const slot of input.department.slots) {
     const problem = staffingCountProblem(slot.count);
     if (problem) throw new Error(`${slot.name}: ${problem}.`);
@@ -83,6 +85,8 @@ export async function whatWouldItTake(
   slotId: Id,
   solver: Solver = defaultSolver(),
 ): Promise<WhatWouldItTake> {
+  const weekendProblem = weekendDaysProblem(input.department.weekendDays);
+  if (weekendProblem) throw new Error(weekendProblem);
   for (const slot of input.department.slots) {
     const problem = staffingCountProblem(slot.count);
     if (problem) throw new Error(`${slot.name}: ${problem}.`);

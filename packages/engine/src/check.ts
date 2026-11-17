@@ -11,8 +11,19 @@ import { RULES, ruleSetting } from './rules';
 import { staffingCountProblem } from './staffing';
 import type { Department } from './types';
 
+export function weekendDaysProblem(weekendDays: unknown): string | undefined {
+  if (!Array.isArray(weekendDays)) return undefined;
+  const days = new Set<number>();
+  for (const day of weekendDays) {
+    if (typeof day === 'number' && Number.isInteger(day) && day >= 0 && day <= 6) days.add(day);
+  }
+  return days.size === 7 ? 'Weekend days must leave at least one non-weekend day.' : undefined;
+}
+
 export function checkDepartment(dept: Department): string[] {
   const out: string[] = [];
+  const weekendProblem = weekendDaysProblem(dept.weekendDays);
+  if (weekendProblem) out.push(weekendProblem);
   const gradeIds = new Set(dept.grades.map((g) => g.id));
   const doctorIds = new Set<string>();
   const slotIds = new Set<string>();
