@@ -161,11 +161,13 @@ struct RootView: View {
             showInTabs(section)
         } label: {
             VStack(spacing: Tokens.Spacing.base) {
-                Image(systemName: section.symbol)
-                    .font(.title3)
-                    .frame(width: 44, height: 44)
-                    .foregroundStyle(Color(selected ? "HomeOnHighlight" : "HomeOnCanvas"))
-                    .background(selected ? Color("HomeHighlight") : .clear, in: Circle())
+                if !dynamicTypeSize.isAccessibilitySize {
+                    Image(systemName: section.symbol)
+                        .font(.title3)
+                        .frame(width: 44, height: 44)
+                        .foregroundStyle(Color(selected ? "HomeOnHighlight" : "HomeOnCanvas"))
+                        .background(selected ? Color("HomeHighlight") : .clear, in: Circle())
+                }
                 Text(section == .monthlyInputs ? String(localized: "navigationInputs") : String(localized: section.title))
                     .font(.caption2)
                     .foregroundStyle(Color(selected ? "HomeHighlight" : "HomeOnCanvas"))
@@ -187,7 +189,7 @@ struct RootView: View {
         let selectedIndex = sections.firstIndex(of: currentCompactSection) ?? 0
         let firstVisibleIndex = min((selectedIndex / visibleCount) * visibleCount, max(0, sections.count - visibleCount))
         return VStack(spacing: 0) {
-            Label("navigationScrollHint", systemImage: "arrow.left.and.right")
+            Label(dynamicTypeSize.isAccessibilitySize ? "navigationMoreSections" : "navigationScrollHint", systemImage: "arrow.left.and.right")
                 .font(.caption2)
                 .foregroundStyle(Color("HomeOnCanvas"))
                 .padding(.horizontal, Tokens.Spacing.base * 3)
