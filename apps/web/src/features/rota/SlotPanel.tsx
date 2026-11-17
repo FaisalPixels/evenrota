@@ -11,6 +11,7 @@ import { SwapDialog } from '../publish/SwapDialog';
 import type { RotaMonthState } from './useRotaMonth';
 import { captureProposalState, callContentFingerprint, ordinaryNewBreaks, sameProposalState, sortForCover } from './editor';
 import type { ProposalState } from './editor';
+import { newNextMonthBoundaryHardBreaks, nextMonthBoundaryInputs, nextMonthBoundarySnapshot } from './boundary';
 import { editCall, CallEditError, callBackMax, parseCallBackHours } from './ops';
 import type { SelectedCell } from './RotaGrid';
 
@@ -163,15 +164,21 @@ export function SlotPanel({ record, month, rota, selected, onClose }: SlotPanelP
   async function guardedApply(proposed: Call[], commit: (current: RotaMonthState) => void): Promise<boolean> {
     const input = monthInput(record, month);
     const checkedCalls = rota.calls;
-    const checked = captureProposalState(input, checkedCalls, rota.pinned);
+    const checked = captureProposalState({ monthInput: input, nextMonthBoundary: nextMonthBoundarySnapshot(record, month) }, checkedCalls, rota.pinned);
+    const boundary = nextMonthBoundaryInputs(record, month, checkedCalls, proposed);
     const proposedFingerprint = callContentFingerprint(proposed);
     setBusy(true);
     try {
-      const [before, after] = await Promise.all([
+      const validations = await Promise.all([
         beforeValidation(checked, input, checkedCalls),
         getEngine().validate({ ...input, calls: proposed }),
+        ...(boundary ? [getEngine().validate(boundary.before), getEngine().validate(boundary.after)] : []),
       ]);
-      const added = ordinaryNewBreaks(before.breaks, after.breaks);
+      const [before, after, beforeBoundary, afterBoundary] = validations;
+      const boundaryAdded = beforeBoundary && afterBoundary
+        ? newNextMonthBoundaryHardBreaks(beforeBoundary.breaks, afterBoundary.breaks)
+        : [];
+      const added = [...ordinaryNewBreaks(before.breaks, after.breaks), ...boundaryAdded];
       const newHard = added.filter((b) => b.strength === 'hard');
       const newStrict = added.filter((b) => b.strength === 'strict');
       if (newHard.length > 0) {
@@ -180,7 +187,11 @@ export function SlotPanel({ record, month, rota, selected, onClose }: SlotPanelP
         return false;
       }
       const current = latest.current;
-      if (!sameProposalState(checked, captureProposalState(monthInput(latestRecord.current, month), current.calls, current.pinned))) {
+      const currentRecord = latestRecord.current;
+      if (!sameProposalState(checked, captureProposalState({
+        monthInput: monthInput(currentRecord, month),
+        nextMonthBoundary: nextMonthBoundarySnapshot(currentRecord, month),
+      }, current.calls, current.pinned))) {
         setGuard({ kind: 'aborted', messages: [t('rota.panel.staleDraft')], callsFingerprint: callContentFingerprint(current.calls) });
         return false;
       }
@@ -222,7 +233,10 @@ export function SlotPanel({ record, month, rota, selected, onClose }: SlotPanelP
 
   async function applyWhatItTakes(): Promise<void> {
     if (!whatItTakes?.calls) return;
-    const current = captureProposalState(monthInput(record, month), rota.calls, rota.pinned);
+    const current = captureProposalState({
+      monthInput: monthInput(record, month),
+      nextMonthBoundary: nextMonthBoundarySnapshot(record, month),
+    }, rota.calls, rota.pinned);
     if (!whatChecked.current || !sameProposalState(whatChecked.current, current)) {
       setGuard({ kind: 'aborted', messages: [t('rota.panel.staleDraft')], callsFingerprint: current.calls });
       return;
@@ -236,13 +250,26 @@ export function SlotPanel({ record, month, rota, selected, onClose }: SlotPanelP
     const input = monthInput(record, month);
     const checkedCalls = rota.calls;
     const checkedPins = rota.pinned;
-    whatChecked.current = captureProposalState(input, checkedCalls, checkedPins);
+    const checked = captureProposalState({ monthInput: input, nextMonthBoundary: nextMonthBoundarySnapshot(record, month) }, checkedCalls, checkedPins);
+    whatChecked.current = checked;
     setWhatItTakes(null);
     setWhatItTakesError(false);
     setGuard(null);
     try {
       const result = await getEngine().whatWouldItTake({ ...input, pinned: checkedPins }, checkedCalls, date, selected.slotId);
-      if (requestEpoch.current === epoch) setWhatItTakes(result);
+      if (requestEpoch.current === epoch) {
+        const current = latest.current;
+        const currentRecord = latestRecord.current;
+        const now = captureProposalState({
+          monthInput: monthInput(currentRecord, month),
+          nextMonthBoundary: nextMonthBoundarySnapshot(currentRecord, month),
+        }, current.calls, current.pinned);
+        if (!sameProposalState(checked, now)) {
+          setGuard({ kind: 'aborted', messages: [t('rota.panel.staleDraft')], callsFingerprint: callContentFingerprint(current.calls) });
+          return;
+        }
+        setWhatItTakes(result);
+      }
     } catch (err) {
       // Cancellation is not an error; anything else must be retryable, not silent.
       if (requestEpoch.current === epoch && isRealError(err)) setWhatItTakesError(true);
