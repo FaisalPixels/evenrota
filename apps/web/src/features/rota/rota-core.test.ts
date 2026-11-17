@@ -136,6 +136,59 @@ function expectWeekendError(error: unknown, route: string) {
 }
 
 describe('210a Rota bridge protocol', () => {
+  it('refuses an earlier-month edit that creates a Hard conflict with a following-month Call', async () => {
+    const gradeId = 'grade-invented';
+    const f = fixture({ slots: [
+      {
+        id: 'night', name: 'Night', gradeIds: [gradeId], count: { weekday: 1, weekend: 1 },
+        hours: { weekday: { start: '20:00', hours: 8 }, weekend: { start: '20:00', hours: 8 } },
+      },
+      {
+        id: 'day', name: 'Day', gradeIds: [gradeId], count: { weekday: 1, weekend: 1 },
+        hours: { weekday: { start: '08:00', hours: 8 }, weekend: { start: '08:00', hours: 8 } },
+      },
+    ] });
+    f.record.department.rules.postCallOff.strength = 'hard';
+    f.record.department.rules.minRest.strength = 'hard';
+    f.record.department.rules.minRest.hours = 8;
+    const followingCall = call('dr-a', '2026-05-01', 'day');
+    f.record.months['2026-05'] = {
+      month: '2026-05', draft: [followingCall], pinned: [followingCall], revisions: [],
+    };
+    const state = deepFreeze(f.state);
+    const previousMonthInput = monthInput(f.record, MONTH);
+    expect(previousMonthInput.history).not.toContain(followingCall);
+
+    const action = { type: 'add', cell: cell('2026-04-30', 'night'), doctorId: 'dr-a' };
+    const before = structuredClone(state);
+    const followingRequest = { ...request(state), month: '2026-05', today: '2026-05-15' };
+    const baselineFollowingView = await value('rotaView', followingRequest);
+    const hardRules = (view: Record<string, any>) => view.validation.breaks
+      .filter((item: { strength: string }) => item.strength === 'hard')
+      .map((item: { ruleId: string }) => item.ruleId);
+    const baselineHardRules = hardRules(baselineFollowingView);
+    expect(baselineHardRules).toEqual([]);
+
+    const preview = await value('rotaPreviewEdit', { ...request(state), action });
+    expect(preview.token).toEqual(expect.any(String));
+    const committed = await value('rotaCommitEdit', { ...request(state), action, token: preview.token });
+    const followingView = await value('rotaView', {
+      ...request(committed.state ?? state), month: '2026-05', today: '2026-05-15',
+    });
+    const followingHardRules = hardRules(followingView);
+    console.info('Backward cross-month edit diagnostic:', JSON.stringify({
+      baselineHardRules,
+      previewAccepted: preview.accepted,
+      commitOk: committed.ok,
+      followingHardRules,
+    }));
+
+    expect(preview.accepted).toBe(false);
+    expect(committed.ok).toBe(false);
+    expect(committed.state).toBeUndefined();
+    expect(state).toEqual(before);
+  });
+
   it('publishes the reviewed Draft once, preserving opaque data and clearing Pins and pending kinds', async () => {
     const source = call('dr-a', DATE, 'day', { callBackHours: 2, opaque: { keep: true } });
     const f = fixture({ draft: [source], pinned: [source], pendingKinds: { [`${DATE}|day`]: 'cover' } });
