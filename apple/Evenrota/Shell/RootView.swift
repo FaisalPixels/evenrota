@@ -133,6 +133,52 @@ struct RootView: View {
     }
 
     private var sectionBar: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(alignment: .top, spacing: Tokens.Spacing.base) {
+                ForEach(AppSection.allCases) { section in
+                    sectionButton(section)
+                }
+            }
+            .fixedSize(horizontal: true, vertical: false)
+            .padding(.horizontal, Tokens.Spacing.base * 3)
+            .padding(.vertical, Tokens.Spacing.base * 2)
+
+            scrollingSectionBar
+        }
+        .frame(maxWidth: .infinity)
+        .accessibilityElement(children: .contain)
+        .accessibilityAddTraits(.isTabBar)
+        .accessibilityIdentifier("navigation.sections")
+        .background(Color("HomeCanvas").ignoresSafeArea(edges: .bottom))
+    }
+
+    private func sectionButton(_ section: AppSection) -> some View {
+        let selected = currentCompactSection == section
+        return Button {
+            selection = section
+            showInTabs(section)
+        } label: {
+            VStack(spacing: Tokens.Spacing.base) {
+                Image(systemName: section.symbol)
+                    .font(.title3)
+                    .frame(width: 44, height: 44)
+                    .foregroundStyle(Color(selected ? "HomeOnHighlight" : "HomeOnCanvas"))
+                    .background(selected ? Color("HomeHighlight") : .clear, in: Circle())
+                Text(section == .monthlyInputs ? String(localized: "navigationInputs") : String(localized: section.title))
+                    .font(.caption2)
+                    .foregroundStyle(Color(selected ? "HomeHighlight" : "HomeOnCanvas"))
+                    .fixedSize()
+            }
+            .frame(minWidth: 44, minHeight: 64)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(Text(section.title))
+        .accessibilityAddTraits(selected ? .isSelected : [])
+        .accessibilityIdentifier("navigation.\(section.id)")
+    }
+
+    private var scrollingSectionBar: some View {
         let visibleCount = dynamicTypeSize.isAccessibilitySize ? 2 : 5
         let sections = AppSection.allCases
         let selectedIndex = sections.firstIndex(of: currentCompactSection) ?? 0
@@ -145,55 +191,29 @@ struct RootView: View {
                 .padding(.top, Tokens.Spacing.base)
                 .accessibilityHidden(true)
             ScrollViewReader { proxy in
-            ScrollView(.horizontal) {
-                HStack(alignment: .top, spacing: Tokens.Spacing.base * 2) {
-                    ForEach(AppSection.allCases) { section in
-                        let selected = currentCompactSection == section
-                        Button {
-                            selection = section
-                            showInTabs(section)
-                        } label: {
-                            VStack(spacing: Tokens.Spacing.base) {
-                                Image(systemName: section.symbol)
-                                    .font(.title3)
-                                    .frame(width: 44, height: 44)
-                                    .foregroundStyle(Color(selected ? "HomeOnHighlight" : "HomeOnCanvas"))
-                                    .background(selected ? Color("HomeHighlight") : .clear, in: Circle())
-                                Text(section == .monthlyInputs ? String(localized: "navigationInputs") : String(localized: section.title))
-                                    .font(.caption2)
-                                    .foregroundStyle(Color(selected ? "HomeHighlight" : "HomeOnCanvas"))
-                                    .fixedSize()
-                            }
-                            .frame(minWidth: 52, minHeight: 64)
-                            .contentShape(Rectangle())
+                ScrollView(.horizontal) {
+                    HStack(alignment: .top, spacing: Tokens.Spacing.base * 2) {
+                        ForEach(sections) { section in
+                            sectionButton(section)
+                                .containerRelativeFrame(.horizontal, count: visibleCount, spacing: Tokens.Spacing.base * 2)
+                                .id(section)
                         }
-                        .buttonStyle(.plain)
-                        .containerRelativeFrame(.horizontal, count: visibleCount, spacing: Tokens.Spacing.base * 2)
-                        .accessibilityLabel(Text(section.title))
-                        .accessibilityAddTraits(selected ? .isSelected : [])
-                        .accessibilityIdentifier("navigation.\(section.id)")
-                        .id(section)
                     }
+                    .scrollTargetLayout()
+                    .padding(.vertical, Tokens.Spacing.base * 2)
                 }
-                .scrollTargetLayout()
-                .padding(.vertical, Tokens.Spacing.base * 2)
-            }
-            .scrollTargetBehavior(.viewAligned)
-            .padding(.horizontal, Tokens.Spacing.base * 3)
-            .accessibilityElement(children: .contain)
-            .accessibilityAddTraits(.isTabBar)
-            .accessibilityHint(Text("navigationScrollHint"))
-            .accessibilityIdentifier("navigation.sections")
-            .onChange(of: currentCompactSection) { _, _ in
-                proxy.scrollTo(sections[firstVisibleIndex], anchor: .leading)
-            }
-            .onChange(of: visibleCount) { _, _ in
-                proxy.scrollTo(sections[firstVisibleIndex], anchor: .leading)
-            }
-            .onAppear { proxy.scrollTo(sections[firstVisibleIndex], anchor: .leading) }
+                .scrollTargetBehavior(.viewAligned)
+                .padding(.horizontal, Tokens.Spacing.base * 3)
+                .accessibilityHint(Text("navigationScrollHint"))
+                .onChange(of: currentCompactSection) { _, _ in
+                    proxy.scrollTo(sections[firstVisibleIndex], anchor: .leading)
+                }
+                .onChange(of: visibleCount) { _, _ in
+                    proxy.scrollTo(sections[firstVisibleIndex], anchor: .leading)
+                }
+                .onAppear { proxy.scrollTo(sections[firstVisibleIndex], anchor: .leading) }
             }
         }
-        .background(Color("HomeCanvas").ignoresSafeArea(edges: .bottom))
     }
 
     private var sidebar: some View {
