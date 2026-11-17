@@ -74,6 +74,7 @@ export function windowCosts(
 ): WindowCost[] {
   const out: WindowCost[] = [];
   if (doctorId === undefined) return out;
+  const activeOnly = ctx.input.boundary !== undefined && ruleSetting(ctx.dept.rules, 'rollingHours').strength === 'hard';
   let occupied: Set<ISODate> | undefined;
   for (const w of windows) {
     let calls = own.filter(c => inDutyWindow(ctx, c, w));
@@ -82,7 +83,7 @@ export function windowCosts(
       occupied ??= occupiedDates(ctx, own);
       value = datesBetween(w.start, w.end).filter(d => occupied!.has(d)).length;
       calls = own.filter(c => c.date >= addDays(w.start, -1) && c.date <= w.end);
-    } else if (w.kind === 'hours') value = calls.reduce((n, c) => n + ctx.callHours(ctx.slotById.get(c.slotId)!, c.date, ruleSetting(ctx.dept.rules, 'rollingHours')), 0) + sessionHoursBetween(ctx, doctorId, w.start, w.end);
+    } else if (w.kind === 'hours') value = calls.reduce((n, c) => n + ctx.callHours(ctx.slotById.get(c.slotId)!, c.date, ruleSetting(ctx.dept.rules, 'rollingHours')), 0) + sessionHoursBetween(ctx, doctorId, w.start, w.end, activeOnly);
     else value = calls.length;
     const units = value - w.cap;
     if (units <= 1e-9) continue;
