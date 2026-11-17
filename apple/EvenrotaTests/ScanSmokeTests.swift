@@ -58,14 +58,7 @@ final class ScanSmokeTests: XCTestCase {
         // Sample the native test process through recognition and core parsing. This is a
         // sampled RSS peak, not a process-lifetime high-water mark or a claim
         // about Vision's separate system-service allocations.
-        let memory = Task.detached { @Sendable in
-            var peak = baselineBytes
-            while !Task.isCancelled {
-                peak = max(peak, Self.residentBytes())
-                try? await Task.sleep(for: .milliseconds(10))
-            }
-            return max(peak, Self.residentBytes())
-        }
+        let memory = Self.startPeakSampler(baseline: baselineBytes)
         let start = ContinuousClock.now
         do {
             let result = try await recognizer.recognize(png)
@@ -138,6 +131,17 @@ final class ScanSmokeTests: XCTestCase {
                 "recognitionElapsed": String(describing: start.duration(to: .now)),
             ])
             throw error // exact Vision failure is retained; never use a fallback
+        }
+    }
+
+    nonisolated private static func startPeakSampler(baseline: UInt64) -> Task<UInt64, Never> {
+        Task.detached {
+            var peak = baseline
+            while !Task.isCancelled {
+                peak = max(peak, residentBytes())
+                try? await Task.sleep(for: .milliseconds(10))
+            }
+            return max(peak, residentBytes())
         }
     }
 
