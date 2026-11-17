@@ -23,7 +23,9 @@ final class DirectoryParityTests: XCTestCase {
         XCTAssertEqual(script["today"] as? String, "2026-04-15")
         let seed = try XCTUnwrap(script["seed"] as? String)
 
-        let core = DirectoryCore(engine: { await SharedEngine.get() })
+        // `OfferedIdSource` mints each step's pre-allocated ids, so the
+        // production methods the replay calls produce the goldens' ids.
+        let core = DirectoryCore(engine: { await SharedEngine.get() }, ids: OfferedIdSource())
         // The goldens' fixed "today", 2026-04-15, at noon in Riyadh.
         core.clock = SetupClock(instant: Date(timeIntervalSince1970: 1_776_243_600), timeZone: try XCTUnwrap(TimeZone(identifier: "Asia/Riyadh")))
         XCTAssertEqual(core.clock.today(), "2026-04-15")

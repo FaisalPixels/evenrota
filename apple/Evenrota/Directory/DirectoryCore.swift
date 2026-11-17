@@ -51,26 +51,30 @@ final class DirectoryCore {
         self.clock = clock
     }
 
+    /// `idsUsed` reported by the latest request — read by the parity test,
+    /// which checks it against the goldens.
+    private(set) var lastIdsUsed = 0
+
     // MARK: The protocol
 
     /// One directory request. `newIds` is how many it may need; the core says
-    /// how many it used. `offered` exists for the parity tests, which replay
-    /// the scripted steps' pre-allocated ids instead of minting them.
-    func call(_ kind: EngineKind, _ members: [(String, JSONInput)], newIds: Int = 0, offeredIds: [String]? = nil) async throws -> Data {
-        try await callReply(kind, members, newIds: newIds, offeredIds: offeredIds).value
+    /// how many it used.
+    func call(_ kind: EngineKind, _ members: [(String, JSONInput)], newIds: Int = 0) async throws -> Data {
+        try await callReply(kind, members, newIds: newIds).value
     }
 
     /// `call`, with the reply's `idsUsed` — the parity test checks it against
     /// the goldens.
-    func callReply(_ kind: EngineKind, _ members: [(String, JSONInput)], newIds: Int = 0, offeredIds: [String]? = nil) async throws -> (value: Data, idsUsed: Int) {
-        let offered = offeredIds ?? ids.peek(newIds)
+    func callReply(_ kind: EngineKind, _ members: [(String, JSONInput)], newIds: Int = 0) async throws -> (value: Data, idsUsed: Int) {
+        let offered = ids.peek(newIds)
         let payload = JSONInput.object(members + [("deps", .object([("ids", .strings(offered)), ("today", .string(clock.today()))]))])
         let output = try await engine().request(kind, json: payload.data)
         let usedText = try JSONText.member("idsUsed", of: output.json)
         guard let usedText, let used = Int(String(decoding: usedText, as: UTF8.self)), used <= offered.count else {
             throw EngineError.badReply("\(kind.rawValue): no idsUsed")
         }
-        if offeredIds == nil { ids.commit(used) }
+        ids.commit(used)
+        lastIdsUsed = used
         let value = try JSONText.member("value", of: output.json) ?? Data("null".utf8)
         return (value, used)
     }
@@ -128,9 +132,12 @@ final class DirectoryCore {
     }
 
     /// The web's one-tap "Mark checked": no explicit date, so the core stamps
-    /// today and today + 12 months itself.
-    func markChecked(_ state: Data, hospitalId: String, entryId: String) async throws -> Data {
-        try await call(.directoryMarkChecked, [("state", .raw(state)), ("hospitalId", .string(hospitalId)), ("entryId", .string(entryId))])
+    /// today and today + 12 months itself — unless `reviewDue` is given, the
+    /// web op's optional override for a date the caller already knows.
+    func markChecked(_ state: Data, hospitalId: String, entryId: String, reviewDue: String? = nil) async throws -> Data {
+        var members: [(String, JSONInput)] = [("state", .raw(state)), ("hospitalId", .string(hospitalId)), ("entryId", .string(entryId))]
+        if let reviewDue { members.append(("reviewDue", .string(reviewDue))) }
+        return try await call(.directoryMarkChecked, members)
     }
 
     /// `directoryApplyImport` — the kind exists for parity with the web's
@@ -167,19 +174,142 @@ final class DirectoryCore {
 
     // MARK: Parity replay
 
-    /// Replays one `directory-script.json` step: the flat input members plus
-    /// the step's pre-allocated ids. Search steps resolve `hospitalId` to the
-    /// record's raw entries instead.
+    /// Replays one `directory-script.json` step through the same methods the
+    /// iPhone forms call — decoding the scripted input into the production
+    /// arguments (`DirectoryEntryDraft`, name/nameAr, query flags) so byte
+    /// parity covers the whole form-to-payload path, not just the worker.
+    /// `stepIds` prime the injected `OfferedIdSource` with the step's
+    /// pre-allocated ids instead of minting them.
     func replay(_ kind: EngineKind, state: Data, stepIds: [String], input: [(String, JSONInput)]) async throws -> (value: Data, idsUsed: Int) {
-        if kind == .directorySearch {
-            guard case .string(let hospitalId)? = input.first(where: { $0.0 == "hospitalId" })?.1 else {
-                throw EngineError.badReply("directorySearch step: no hospitalId")
-            }
-            let entries = try DirectorySnapshot.rawEntries(in: state, hospitalId: hospitalId)
-            return try await callReply(.directorySearch, [
-                ("entries", .raw(entries)),
-            ] + input.filter { $0.0 != "hospitalId" }, offeredIds: stepIds)
+        if let offered = ids as? OfferedIdSource { offered.offer(stepIds) }
+        let value: Data
+        switch kind {
+        case .directoryHospitalUpsert:
+            let draft = Self.members("draft", of: input)
+            value = try await upsertHospital(state,
+                                             hospitalId: Self.string("hospitalId", of: input),
+                                             name: try Self.required("name", of: draft),
+                                             nameAr: Self.string("nameAr", of: draft) ?? "")
+        case .directoryHospitalDelete:
+            value = try await deleteHospital(state, hospitalId: try Self.required("hospitalId", of: input))
+        case .directoryEntryUpsert:
+            let hospitalId = try Self.required("hospitalId", of: input)
+            value = try await upsertEntry(state,
+                                          hospitalId: hospitalId,
+                                          entryId: Self.string("entryId", of: input),
+                                          draft: Self.entryDraft(from: input, state: state, hospitalId: hospitalId))
+        case .directoryEntryRetire:
+            value = try await retireEntry(state, hospitalId: try Self.required("hospitalId", of: input), entryId: try Self.required("entryId", of: input))
+        case .directoryEntryReopen:
+            value = try await reopenEntry(state, hospitalId: try Self.required("hospitalId", of: input), entryId: try Self.required("entryId", of: input))
+        case .directoryEntryDelete:
+            value = try await deleteEntry(state, hospitalId: try Self.required("hospitalId", of: input), entryId: try Self.required("entryId", of: input))
+        case .directoryMarkChecked:
+            value = try await markChecked(state,
+                                          hospitalId: try Self.required("hospitalId", of: input),
+                                          entryId: try Self.required("entryId", of: input),
+                                          reviewDue: Self.string("reviewDue", of: input))
+        case .directoryApplyImport:
+            value = try await applyImport(state,
+                                          hospitalId: try Self.required("hospitalId", of: input),
+                                          rows: Self.member("rows", of: input) ?? .array([]))
+        case .directorySearch:
+            value = try await search(state,
+                                     hospitalId: try Self.required("hospitalId", of: input),
+                                     query: Self.string("query", of: input) ?? "",
+                                     includeRetired: Self.flag("includeRetired", of: input))
+        default:
+            throw EngineError.badReply("parity replay: no production route for \(kind.rawValue)")
         }
-        return try await callReply(kind, [("state", .raw(state))] + input, offeredIds: stepIds)
+        return (value, lastIdsUsed)
     }
+
+    /// The script step's `draft` object as the form's `DirectoryEntryDraft`.
+    /// The entry form always submits a full draft: an edit starts from the
+    /// stored entry and the form's fields override it, so a scripted update
+    /// prefills the existing entry the same way before overlaying the step's
+    /// members. An add's `status` rides at the top level of the step's input
+    /// — `upsertEntry`'s single status channel.
+    private static func entryDraft(from input: [(String, JSONInput)], state: Data, hospitalId: String) -> DirectoryEntryDraft {
+        var draft = DirectoryEntryDraft()
+        if let entryId = Self.string("entryId", of: input),
+           let existing = DirectorySnapshot.hospitals(in: state)
+               .first(where: { $0.id == hospitalId })?.entries
+               .first(where: { $0.id == entryId }) {
+            draft.service = existing.service
+            draft.serviceAr = existing.serviceAr ?? ""
+            draft.aliases = existing.aliases
+            draft.contactType = existing.contactType
+            draft.number = existing.number
+            draft.diallingContext = existing.diallingContext ?? ""
+            draft.hours = existing.hours ?? ""
+            draft.notes = existing.notes ?? ""
+            draft.provenance = existing.provenance
+            draft.status = existing.status
+            draft.reviewDue = existing.reviewDue
+        }
+        let fields = members("draft", of: input)
+        if let service = string("service", of: fields) { draft.service = service }
+        if let serviceAr = string("serviceAr", of: fields) { draft.serviceAr = serviceAr }
+        if let aliases = strings("aliases", of: fields) { draft.aliases = aliases }
+        if let contactType = string("contactType", of: fields) { draft.contactType = contactType }
+        if let number = string("number", of: fields) { draft.number = number }
+        if let diallingContext = string("diallingContext", of: fields) { draft.diallingContext = diallingContext }
+        if let hours = string("hours", of: fields) { draft.hours = hours }
+        if let notes = string("notes", of: fields) { draft.notes = notes }
+        if let provenance = string("provenance", of: fields) { draft.provenance = provenance }
+        draft.status = string("status", of: fields) ?? draft.status ?? string("status", of: input)
+        if let reviewDue = string("reviewDue", of: fields) { draft.reviewDue = reviewDue }
+        return draft
+    }
+
+    private static func member(_ name: String, of members: [(String, JSONInput)]) -> JSONInput? {
+        members.first(where: { $0.0 == name })?.1
+    }
+
+    private static func members(_ name: String, of input: [(String, JSONInput)]) -> [(String, JSONInput)] {
+        guard case .object(let object)? = member(name, of: input) else { return [] }
+        return object
+    }
+
+    private static func string(_ name: String, of input: [(String, JSONInput)]) -> String? {
+        guard case .string(let text)? = member(name, of: input) else { return nil }
+        return text
+    }
+
+    private static func strings(_ name: String, of input: [(String, JSONInput)]) -> [String]? {
+        guard case .array(let items)? = member(name, of: input) else { return nil }
+        var list: [String] = []
+        for item in items {
+            guard case .string(let text) = item else { return nil }
+            list.append(text)
+        }
+        return list
+    }
+
+    private static func flag(_ name: String, of input: [(String, JSONInput)]) -> Bool {
+        guard case .bool(let flag)? = member(name, of: input) else { return false }
+        return flag
+    }
+
+    private static func required(_ name: String, of input: [(String, JSONInput)]) throws -> String {
+        guard let text = string(name, of: input) else {
+            throw EngineError.badReply("parity replay: no \(name)")
+        }
+        return text
+    }
+}
+
+/// A `NewIdSource` the parity test injects: `replay` primes it with each
+/// script step's pre-allocated ids so the production methods mint the golden
+/// ids instead of random ones.
+@MainActor
+final class OfferedIdSource: NewIdSource {
+    private var queue: [String] = []
+
+    func offer(_ ids: [String]) { queue = ids }
+
+    func peek(_ count: Int) -> [String] { Array(queue.prefix(count)) }
+
+    func commit(_ used: Int) { queue.removeFirst(min(used, queue.count)) }
 }
