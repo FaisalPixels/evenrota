@@ -141,7 +141,7 @@ public struct PaywallView: View {
             if let trialLine = content.trialLine {
                 Label(trialLine, systemImage: "gift")
                     .font(.callout.weight(.semibold))
-                    .foregroundStyle(PaywallPalette.highlight)
+                    .foregroundStyle(accent.resolve(in: colorScheme))
             }
             Text(content.renewalLine)
                 .font(.callout)
@@ -202,8 +202,12 @@ public struct PaywallView: View {
                     .foregroundStyle(muted.resolve(in: colorScheme))
             }
 
-            Button(content.restoreTitle) {
+            Button {
                 Task { try? await store.restorePurchases() }
+            } label: {
+                Text(content.restoreTitle)
+                    .frame(maxWidth: .infinity, minHeight: 44)
+                    .contentShape(Rectangle())
             }
             .font(.callout.weight(.semibold))
             .tint(accent.resolve(in: colorScheme))
@@ -213,12 +217,24 @@ public struct PaywallView: View {
 
     private func footer(_ content: PaywallContent) -> some View {
         VStack(spacing: 8) {
-            Link(content.manageTitle, destination: configuration.manageSubscriptionsURL)
+            Link(destination: configuration.manageSubscriptionsURL) {
+                Text(content.manageTitle)
+                    .frame(maxWidth: .infinity, minHeight: 44)
+                    .contentShape(Rectangle())
+            }
             if let privacyTitle = content.privacyTitle, let url = configuration.privacyPolicyURL {
-                Link(privacyTitle, destination: url)
+                Link(destination: url) {
+                    Text(privacyTitle)
+                        .frame(maxWidth: .infinity, minHeight: 44)
+                        .contentShape(Rectangle())
+                }
             }
             if let termsTitle = content.termsTitle, let url = configuration.termsURL {
-                Link(termsTitle, destination: url)
+                Link(destination: url) {
+                    Text(termsTitle)
+                        .frame(maxWidth: .infinity, minHeight: 44)
+                        .contentShape(Rectangle())
+                }
             }
         }
         .font(.footnote)
@@ -238,8 +254,12 @@ public struct PaywallView: View {
                 Text("Your data stays available. Connecting and trying again can show the current offer.")
                     .font(.footnote)
                     .foregroundStyle(muted.resolve(in: colorScheme))
-                Button("Try Again") {
+                Button {
                     Task { try? await store.loadOffer() }
+                } label: {
+                    Text("Try Again")
+                        .frame(minHeight: 44)
+                        .contentShape(Rectangle())
                 }
                 .font(.callout.weight(.semibold))
                 .tint(accent.resolve(in: colorScheme))
@@ -249,8 +269,12 @@ public struct PaywallView: View {
                     .font(.callout)
                     .foregroundStyle(muted.resolve(in: colorScheme))
             }
-            Button("Restore Purchases") {
+            Button {
                 Task { try? await store.restorePurchases() }
+            } label: {
+                Text("Restore Purchases")
+                    .frame(maxWidth: .infinity, minHeight: 44)
+                    .contentShape(Rectangle())
             }
             .font(.callout.weight(.semibold))
             .tint(accent.resolve(in: colorScheme))

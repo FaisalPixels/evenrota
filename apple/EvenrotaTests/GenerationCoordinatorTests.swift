@@ -447,9 +447,12 @@ final class GenerationCoordinatorTests: XCTestCase {
                            expectedObject, "the older restore must not overwrite storage either")
         }
     }
+}
+
+extension XCTestCase {
 
     @MainActor
-    private func makeSession(_ state: Data, lease: SolveLease = .shared, services: GenerationCoordinator.Services,
+    func makeSession(_ state: Data, lease: SolveLease = .shared, services: GenerationCoordinator.Services,
                              pro: ProAccess? = nil) async throws
         -> (DocumentSession, GenerationCoordinator) {
         let folder = try StoreFolder.make()
@@ -465,7 +468,7 @@ final class GenerationCoordinatorTests: XCTestCase {
     }
 
     @MainActor
-    private func testServices(
+    func testServices(
         _ fixture: GenerationFixture,
         prepare: (@MainActor (Data, String, String, Bool, Data) async throws -> RotaPreparationResult)? = nil,
         solve: (@MainActor (Data, Duration) async throws -> Data)? = nil,
@@ -485,7 +488,7 @@ final class GenerationCoordinatorTests: XCTestCase {
                                               cleanUp: actualCleanup, now: { Date() })
     }
 
-    private struct GenerationFixture {
+    struct GenerationFixture {
         let state: Data
         let generation: Data
         let input: Data
@@ -494,7 +497,7 @@ final class GenerationCoordinatorTests: XCTestCase {
     }
 
     @MainActor
-    private func generationFixture() throws -> GenerationFixture {
+    func generationFixture() throws -> GenerationFixture {
         let object = try XCTUnwrap(JSONSerialization.jsonObject(with: Fixture.data("rota-generation-goldens.json")) as? [String: Any])
         let item = try XCTUnwrap((object["cases"] as? [[String: Any]])?.first)
         let state = Data(try XCTUnwrap(item["initialState"] as? String).utf8)

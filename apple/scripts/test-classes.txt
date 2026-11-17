@@ -35,12 +35,14 @@ EvenrotaTests/SetupGatesTests
 EvenrotaTests/SetupModelTests
 EvenrotaTests/SetupParityTests
 EvenrotaTests/StaffingTests
+EvenrotaTests/StoreKitScenarioTests
 EvenrotaTests/ThrottlingProbeTests
 EvenrotaTests/WorstSeedTests
 EvenrotaUITests/BackupUITests
 EvenrotaUITests/InputsUITests
 EvenrotaUITests/LandscapeUITests
 EvenrotaUITests/MultiWindowUITests
+EvenrotaUITests/ProPaywallUITests
 EvenrotaUITests/ProductAcceptanceUITests
 EvenrotaUITests/RotaImportUITests
 EvenrotaUITests/RotaUITests
