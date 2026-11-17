@@ -122,7 +122,9 @@ struct RotaWeekOverview: View {
                                         .buttonStyle(.plain)
                                         .disabled(cell.required == 0 && cell.assigned == 0)
                                         .accessibilityLabel(Text(verbatim: "\(RotaWords.date(day.date)), \(slot.name), \(cell.holders.map(\.doctorName).joined(separator: ", "))"))
-                                        .accessibilityValue(Text(.rotaAssigned(cell.assigned, cell.required)) + (cell.holders.contains(where: \.pinned) ? Text(verbatim: ", ") + Text(.rotaPinned) : Text(verbatim: "")))
+                                        .accessibilityValue(cell.holders.contains(where: \.pinned)
+                                            ? Text("\(Text(.rotaAssigned(cell.assigned, cell.required))), \(Text(.rotaPinned))")
+                                            : Text(.rotaAssigned(cell.assigned, cell.required)))
                                         .accessibilityIdentifier("rota.overview.\(day.date).\(slot.id)")
                                     }
                                 }
