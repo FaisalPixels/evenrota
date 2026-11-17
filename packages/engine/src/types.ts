@@ -387,6 +387,8 @@ export interface GenerateInput extends MonthInput {
 export interface ValidateInput extends MonthInput {
   /** The month's Calls as they stand. */
   calls: Call[];
+  /** Also return each overloaded weekly-hours window when the rule is Hard. */
+  allHardWindows?: boolean;
 }
 
 // ── Outputs ──────────────────────────────────────────────────────────────────

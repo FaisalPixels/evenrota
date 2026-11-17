@@ -9,7 +9,7 @@ import { weekdayOf } from '../src/dates';
 import { MonthContext, sessionHoursOf } from '../src/context';
 import { checkDepartment } from '../src/check';
 import { contractedFractionProblem, fteFactor, sessionHoursProblem } from '../src/dutyHours';
-import { validateRota } from '../src/validate';
+import { evaluateMonth, validateRota } from '../src/validate';
 import { checkDutyDefaultGolden } from './make-staffing-default-golden.mjs';
 import type { Department, Doctor } from '../src/types';
 import { department, doctor, juniors, slot } from './helpers';
@@ -172,6 +172,56 @@ describe('weeklyHours counts Call plus session hours', () => {
     expect(breaks[0]!.cost).toBe(5 * 49);
     expect(breaks[0]!.message).toContain('averages 20.0 h a week');
     expect(breaks[0]!.message).toContain('limit 13');
+  });
+
+  it('returns every overloaded Hard weekly window, including history, when requested', () => {
+    const dept = department({
+      doctors: [doctor('j1', 'junior')],
+      slots: [slot('jr', ['junior'], { hours: { weekday: { start: '20:00', hours: 8 } } })],
+    });
+    dept.rules.weeklyHours = { strength: 'hard', weight: 1, maxAverage: 8, windowDays: 7 };
+    const input = {
+      department: dept,
+      month: '2026-05' as const,
+      history: [{ doctorId: 'j1', date: '2026-04-30', slotId: 'jr' }],
+      calls: [
+        { doctorId: 'j1', date: '2026-05-01', slotId: 'jr' },
+        { doctorId: 'j1', date: '2026-05-20', slotId: 'jr' },
+        { doctorId: 'j1', date: '2026-05-21', slotId: 'jr' },
+        { doctorId: 'j1', date: '2026-05-22', slotId: 'jr' },
+      ],
+    };
+    const ordinary = validateRota(input).breaks.filter((b) => b.ruleId === 'weeklyHours');
+    const expanded = validateRota({ ...input, allHardWindows: true }).breaks.filter((b) => b.ruleId === 'weeklyHours');
+    const direct = evaluateMonth(new MonthContext(input), input.calls, { allHardWindows: true }).breaks.filter((b) => b.ruleId === 'weeklyHours');
+
+    expect(ordinary).toHaveLength(1);
+    expect(ordinary[0]!.message).toContain('22 May');
+    expect(expanded.length).toBeGreaterThan(ordinary.length);
+    expect(expanded).toEqual(direct);
+    expect(expanded.some((b) => b.dates.includes('2026-04-30'))).toBe(true);
+    expect(expanded.every((b) => b.cost === 0)).toBe(true);
+  });
+
+  it.each(['strict', 'soft'] as const)('preserves %s weeklyHours aggregation when allHardWindows is requested', (strength) => {
+    const dept = department({
+      doctors: [doctor('j1', 'junior')],
+      slots: [slot('jr', ['junior'], { hours: { weekday: { start: '20:00', hours: 8 } } })],
+    });
+    dept.rules.weeklyHours = { strength, weight: 5, maxAverage: 8, windowDays: 7 };
+    const input = {
+      department: dept,
+      month: '2026-05' as const,
+      calls: [
+        { doctorId: 'j1', date: '2026-05-20', slotId: 'jr' },
+        { doctorId: 'j1', date: '2026-05-21', slotId: 'jr' },
+        { doctorId: 'j1', date: '2026-05-22', slotId: 'jr' },
+      ],
+    };
+    const ordinary = validateRota(input).breaks.filter((b) => b.ruleId === 'weeklyHours');
+    const expanded = validateRota({ ...input, allHardWindows: true }).breaks.filter((b) => b.ruleId === 'weeklyHours');
+
+    expect(expanded).toEqual(ordinary);
   });
 
   it('accrues nothing for an OR day inside approved Leave (ruling G1)', () => {
