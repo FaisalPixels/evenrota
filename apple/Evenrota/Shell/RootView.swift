@@ -122,6 +122,10 @@ struct RootView: View {
     }
 
     private var sectionBar: some View {
+        let visibleCount = dynamicTypeSize.isAccessibilitySize ? 2 : 5
+        let sections = AppSection.allCases
+        let selectedIndex = sections.firstIndex(of: currentCompactSection) ?? 0
+        let firstVisibleIndex = min((selectedIndex / visibleCount) * visibleCount, max(0, sections.count - visibleCount))
         ScrollViewReader { proxy in
             ScrollView(.horizontal) {
                 HStack(alignment: .top, spacing: Tokens.Spacing.base * 2) {
@@ -146,23 +150,29 @@ struct RootView: View {
                             .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
+                        .containerRelativeFrame(.horizontal, count: visibleCount, spacing: Tokens.Spacing.base * 2)
                         .accessibilityLabel(Text(section.title))
                         .accessibilityAddTraits(selected ? .isSelected : [])
                         .accessibilityIdentifier("navigation.\(section.id)")
                         .id(section)
                     }
                 }
-                .padding(.horizontal, Tokens.Spacing.base * 3)
+                .scrollTargetLayout()
                 .padding(.vertical, Tokens.Spacing.base * 2)
             }
+            .scrollTargetBehavior(.viewAligned)
+            .padding(.horizontal, Tokens.Spacing.base * 3)
             .accessibilityElement(children: .contain)
             .accessibilityAddTraits(.isTabBar)
             .accessibilityHint(Text("navigationScrollHint"))
             .accessibilityIdentifier("navigation.sections")
-            .onChange(of: currentCompactSection) { _, section in
-                proxy.scrollTo(section, anchor: .center)
+            .onChange(of: currentCompactSection) { _, _ in
+                proxy.scrollTo(sections[firstVisibleIndex], anchor: .leading)
             }
-            .onAppear { proxy.scrollTo(currentCompactSection, anchor: .center) }
+            .onChange(of: visibleCount) { _, _ in
+                proxy.scrollTo(sections[firstVisibleIndex], anchor: .leading)
+            }
+            .onAppear { proxy.scrollTo(sections[firstVisibleIndex], anchor: .leading) }
         }
         .background(Color("HomeCanvas").ignoresSafeArea(edges: .bottom))
     }

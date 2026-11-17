@@ -55,6 +55,9 @@ struct RotaScreen: View {
                         if !view.neverGenerated {
                             RotaWeekOverview(view: view) { selectedCell = $0 }
                         }
+                        if view.openingBalance.appliesToMonth && ["ok", "skipped"].contains(view.openingBalance.state) {
+                            openingBalanceSummary(view)
+                        }
                         controls(view)
                         publicationControls(view)
                         SetupCard(identifier: "rota.insights") {
@@ -279,18 +282,8 @@ struct RotaScreen: View {
                 .accessibilityIdentifier("rota.validationError.repair")
             }
         }
-        if view.openingBalance.appliesToMonth {
-            SetupCard(identifier: "rota.openingBalance") {
-                SetupHeading(Text(.rotaOpeningBalance))
-                SetupHint(Text(view.openingBalance.state == "ok" ? .rotaOpeningResolved :
-                    view.openingBalance.state == "skipped" ? .rotaOpeningSkipped : .rotaOpeningMissing))
-                Button {
-                    router.setupStep = .opening
-                    router.switchTo = .setup
-                } label: { Text(.rotaOpeningReview) }
-                .buttonStyle(SetupButtonStyle())
-                .accessibilityIdentifier("rota.openingBalance.fix")
-            }
+        if view.openingBalance.appliesToMonth && !["ok", "skipped"].contains(view.openingBalance.state) {
+            openingBalanceSummary(view)
         }
         if let due = view.dueDate {
             SetupCard(identifier: "rota.dueDate") {
@@ -305,6 +298,35 @@ struct RotaScreen: View {
                 }
             }
         }
+    }
+
+    private func openingBalanceSummary(_ view: RotaViewData) -> some View {
+        VStack {
+            Button {
+                router.setupStep = .opening
+                router.switchTo = .setup
+            } label: {
+                HStack(spacing: Tokens.Spacing.base * 2) {
+                    Image(systemName: "info.circle")
+                    Text(view.openingBalance.state == "ok" ? .rotaOpeningResolved :
+                        view.openingBalance.state == "skipped" ? .rotaOpeningSkipped : .rotaOpeningMissing)
+                        .font(.subheadline)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    Image(systemName: "chevron.forward")
+                }
+                .frame(minHeight: 44)
+                .padding(.horizontal, Tokens.Spacing.base * 3)
+                .padding(.vertical, Tokens.Spacing.base)
+                .cardSurface()
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityHint(Text(.rotaOpeningReview))
+            .accessibilityIdentifier("rota.openingBalance.fix")
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("rota.openingBalance")
     }
 
     private func primaryActions(_ view: RotaViewData, editCalls: @escaping () -> Void) -> some View {
