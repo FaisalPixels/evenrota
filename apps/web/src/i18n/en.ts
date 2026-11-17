@@ -395,6 +395,7 @@ export const en = {
   'setup.department.reapply.cancel': 'Cancel',
   'setup.department.notesHeading': 'About this Preset',
   'setup.department.weekend': 'Weekend days',
+  'setup.department.weekendDays.error': 'Weekend days must leave at least one non-weekend day.',
   'setup.department.trainingYear': 'Training Year start month',
   'setup.department.unitLabel': '{unit} label',
   'setup.department.grades': 'Grades',

@@ -1,15 +1,55 @@
 import { describe, expect, it } from 'vitest';
 import { applyRulePackSettings, rulePack } from '@rota/engine';
+import type { Call, Slot } from '@rota/engine';
 import { backupFileName, parseBackup, serialiseBackup } from './backup';
-import { newDepartmentRecord } from './factory';
+import { emptyMonth, newDepartmentRecord } from './factory';
 import { SCHEMA_VERSION } from './types';
 import type { AppState, HospitalRecord, RulePackProvenance } from './types';
+import { buildExportModel } from '../features/export/model';
 
 describe('backups', () => {
   it('round-trips the whole document', () => {
     const record = newDepartmentRecord('Surgery', 'saudi-scfhs');
     const state: AppState = { schemaVersion: SCHEMA_VERSION, departments: [record], hospitals: [], activeDepartmentId: record.department.id, lastBackupAt: null };
     expect(parseBackup(serialiseBackup(state))).toEqual(state);
+  });
+
+  it('migrates an all-seven legacy Department and keeps its stored Calls in backups and exports', () => {
+    const base = newDepartmentRecord('Example General Hospital: General Surgery (invented)', 'generic');
+    const gradeId = base.department.grades[0]!.id;
+    const slot: Slot = {
+      id: 'audit-slot',
+      name: 'Audit Slot',
+      gradeIds: [gradeId],
+      hours: { weekday: { start: '08:00', hours: 8 } },
+    };
+    const call: Call = { date: '2026-05-12', slotId: slot.id, doctorId: 'audit-doctor' };
+    const record = {
+      ...base,
+      department: {
+        ...base.department,
+        weekendDays: [0, 1, 2, 3, 4, 5, 6],
+        doctors: [{ id: 'audit-doctor', name: 'Audit Doctor', gradeId }],
+        slots: [slot],
+      },
+      months: { '2026-05': { ...emptyMonth('2026-05'), draft: [call] } },
+    };
+    const state = {
+      schemaVersion: 1,
+      departments: [record],
+      activeDepartmentId: record.department.id,
+      lastBackupAt: null,
+    };
+    const oldBackup = JSON.stringify({ app: 'rota', schemaVersion: 1, state });
+    const migrated = parseBackup(oldBackup);
+    const migratedRecord = migrated.departments[0]!;
+
+    expect(migratedRecord.department.weekendDays).toEqual([0, 1, 2, 3, 4, 5, 6]);
+    expect(migratedRecord.months['2026-05']!.draft).toEqual([call]);
+    expect(buildExportModel(migratedRecord, '2026-05').rows[11]!.cells).toEqual(['Audit Doctor']);
+    const restored = parseBackup(serialiseBackup(migrated)).departments[0]!;
+    expect(restored.department.weekendDays).toEqual([0, 1, 2, 3, 4, 5, 6]);
+    expect(restored.months['2026-05']!.draft).toEqual([call]);
   });
 
   it('marks the file as a Rota backup', () => {
