@@ -12,7 +12,7 @@ export function generationInput(record: DepartmentRecord, month: MonthKey): Gene
   const input = monthInput(record, month);
   const next = monthOf(addDays(monthDates(month).at(-1)!, 1));
   const calls = latestCalls(record.months[next]);
-  return calls.length ? { ...input, followingMonth: { month: next, calls } } : input;
+  return { ...input, followingMonth: { month: next, calls } };
 }
 
 export interface GenerationBase {

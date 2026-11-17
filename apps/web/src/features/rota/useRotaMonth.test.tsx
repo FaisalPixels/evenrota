@@ -296,7 +296,7 @@ describe('useRotaMonth', () => {
     expect(monthRecordOf(id, MONTH).draft).toEqual([]);
   });
 
-  it('localizes a following-month refusal with named Calls from both months and keeps the Draft', async () => {
+  it('localizes a Session-only following-month refusal without inventing Calls and keeps the Draft', async () => {
     const id = await seedDepartment();
     const currentDraft = [call('dr-1', '2026-04-30')];
     useAppStore.getState().updateRecord(id, r => ({
@@ -308,7 +308,7 @@ describe('useRotaMonth', () => {
     }));
     const breakMessage = 'Resident One has 16 h rest between Junior Ward on Thu 30 Apr and Junior Ward on Fri 1 May (minimum 24 h)';
     const currentCalls = 'Resident One: Junior Ward [jr] on Thu 30 Apr';
-    const followingCalls = 'Resident Two: Junior Ward [jr] on Fri 1 May';
+    const followingCalls = 'No following-month Calls; existing Sessions count toward duty hours.';
     const refusal: NonNullable<GenerateResult['followingMonthRefusal']> = {
       month: '2026-05',
       breaks: [{
@@ -321,7 +321,7 @@ describe('useRotaMonth', () => {
         message: breakMessage,
       }],
       currentCalls: [currentCalls],
-      followingCalls: [followingCalls],
+      followingCalls: [],
       message: 'raw engine refusal message',
     };
     setEngineForTests(fakeEngine({
@@ -339,6 +339,7 @@ describe('useRotaMonth', () => {
       followingCalls,
     });
     await waitFor(() => expect(rota().generateError).toBe(expected));
+    expect(rota().generateError).not.toContain('Following-month Calls: .');
     expect(rota().lastResult?.followingMonthRefusal?.message).toBe('raw engine refusal message');
     expect(monthRecordOf(id, MONTH).draft).toEqual(currentDraft);
   });

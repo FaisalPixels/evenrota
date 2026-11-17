@@ -156,7 +156,9 @@ export async function runGenerate(job: GenerateJob): Promise<{ outcome: Generate
           error: refusal ? t('rota.generate.followingMonthRefusal', {
             rules: refusal.breaks.map(b => b.message).join('; '),
             currentCalls: refusal.currentCalls.join('; '),
-            followingCalls: refusal.followingCalls.join('; '),
+            followingCalls: refusal.followingCalls.length
+              ? `Following-month Calls: ${refusal.followingCalls.join('; ')}.`
+              : t('rota.generate.noFollowingMonthCalls'),
           }) : t('rota.generate.draftKept'),
         });
       } else if (decision.outcome === 'draft-changed') patch(key, { notice: 'draftChanged' });

@@ -60,6 +60,17 @@ function weekendBoundaryFixture() {
   return { state, record };
 }
 
+function sessionBoundaryFixture(sessions = ['2026-05-01'], absentNextMonth = false) {
+  const { state, record } = fixture();
+  for (const rule of Object.values(record.department.rules)) rule.strength = 'off';
+  record.department.rules.rollingHours = { strength: 'hard', weight: 1, max: 16, windowHours: 48 };
+  record.department.sessionHours = { orDay: 12 };
+  record.department.doctors[0] = { ...record.department.doctors[0]!, sessions: { orDates: sessions } };
+  record.months[nextMonth] = { month: nextMonth, draft: [], pinned: [], revisions: [] };
+  if (absentNextMonth) delete record.months[nextMonth];
+  return { state, record };
+}
+
 function hardInMay(record: DepartmentRecord, allHardWindows = false) {
   return validateRota({
     ...monthInput(record, nextMonth),
@@ -93,6 +104,108 @@ describe('Generate respects authoritative following-month Calls', () => {
       months: { ...record.months, [month]: { ...record.months[month]!, draft: result.calls } },
     });
     expect(after).toEqual(before);
+  });
+
+  it.each([
+    ['an empty May record', false],
+    ['an absent May record', true],
+  ])('leaves a Session-only May rolling-hours place missing on both commit paths when May has %s', async (_description, absentNextMonth) => {
+    const { state, record } = sessionBoundaryFixture(undefined, absentNextMonth);
+    const mayInput = monthInput(record, nextMonth);
+    const independent = validateRota({
+      ...mayInput,
+      history: [...(mayInput.history ?? []), aprilCall],
+      calls: [],
+      allHardWindows: true,
+    }).breaks.find(b => b.ruleId === 'rollingHours' && b.strength === 'hard');
+    expect(independent?.message).toContain('20 h');
+    expect(validateRota({ ...monthInput(record, month), calls: [aprilCall] }).breaks.filter(b => b.strength === 'hard')).toEqual([]);
+    expect(hardInMay(record, true).filter(b => b.ruleId === 'rollingHours')).toEqual([]);
+    const saved = structuredClone(state);
+    const plan = planFor(record);
+    const prepared = await value('rotaPrepareGeneration', state, {
+      generation: { mode: 'full', seed: 7, options: { stageTimeLimitSeconds: 3 } },
+    });
+    expect(prepared.input).toEqual(plan.input);
+    const result = await generate(prepared.input);
+
+    expect(result.status).not.toBe('failed');
+    expect(result.calls).not.toContainEqual(aprilCall);
+    expect(result.empty).toContainEqual(expect.objectContaining({ date: aprilCall.date, slotId: aprilCall.slotId }));
+    expect(plan.input.followingMonth).toEqual({ month: nextMonth, calls: [] });
+
+    const afterRecord = {
+      ...record,
+      months: { ...record.months, [month]: { ...record.months[month]!, draft: result.calls } },
+    };
+    expect(hardInMay(afterRecord, true)).toEqual(hardInMay(record, true));
+    const native = await value('rotaCommitGeneration', state, { preparation: prepared.preparation, result, now });
+    const web = commitGeneration({
+      record, month, plan, result, now,
+      currentInputFingerprint: inputFingerprint(generationInput(record, month)),
+    });
+    expect(native.ok).toBe(true);
+    expect(web.outcome).toBe('applied');
+    expect(native.state.departments[0]!.months[month]!.draft).not.toContainEqual(aprilCall);
+    expect(native.state.departments[0]!.months[nextMonth]).toEqual(saved.departments[0]!.months[nextMonth]);
+    if (absentNextMonth) expect(native.state.departments[0]!.months[nextMonth]).toBeUndefined();
+    expect(state).toEqual(saved);
+  });
+
+  it('keeps April 30 assignable when the only May rolling-hours overload is unrelated Session-only duty', async () => {
+    const { record } = sessionBoundaryFixture(['2026-05-20', '2026-05-21']);
+    const before = hardInMay(record, true);
+    expect(before.some(b => b.ruleId === 'rollingHours')).toBe(true);
+
+    const result = await generate(planFor(record).input);
+
+    expect(result.status).not.toBe('failed');
+    expect(result.calls).toContainEqual(aprilCall);
+    const after = hardInMay({
+      ...record,
+      months: { ...record.months, [month]: { ...record.months[month]!, draft: result.calls } },
+    }, true);
+    expect(after).toEqual(before);
+  });
+
+  it.each(['pinned', 'kept'] as const)('refuses a %s Session-only May rolling-hours conflict before mutation with no May Calls', async kind => {
+    const { state, record } = sessionBoundaryFixture();
+    const call = kind === 'pinned' ? aprilCall : { ...aprilCall, date: '2026-04-29' as const };
+    if (kind === 'kept') {
+      record.department.doctors[0]!.activeFrom = '2026-04-29';
+      record.department.rules.rollingHours = { strength: 'hard', weight: 1, max: 16, windowHours: 72 };
+    }
+    record.months[month]!.draft = [call];
+    record.months[month]!.pinned = kind === 'pinned' ? [call] : [];
+    const saved = structuredClone(state);
+    const from = kind === 'kept' ? '2026-04-30' : undefined;
+    const plan = planFor(record, from);
+    const generation = {
+      mode: from ? 'partial' : 'full',
+      seed: 7,
+      ...(from ? { from } : {}),
+      options: { stageTimeLimitSeconds: 3 },
+    };
+    const prepared = await value('rotaPrepareGeneration', state, { generation });
+    const result = await generate(prepared.input);
+
+    expect(result.status).toBe('failed');
+    expect(result.stages).toEqual([]);
+    expect(result.followingMonthRefusal?.breaks.some(b => b.ruleId === 'rollingHours')).toBe(true);
+    expect(result.followingMonthRefusal?.currentCalls).toEqual([
+      `Invented Doctor: Night [night] on ${kind === 'kept' ? 'Wed 29 Apr' : 'Thu 30 Apr'}`,
+    ]);
+    expect(result.followingMonthRefusal?.followingCalls).toEqual([]);
+    expect(result.followingMonthRefusal?.message).toContain('No following-month Calls; existing Sessions count toward duty hours.');
+    expect(result.followingMonthRefusal?.message).not.toContain('Following-month Calls: .');
+    const native = await value('rotaCommitGeneration', state, { preparation: prepared.preparation, result, now });
+    const web = commitGeneration({
+      record, month, plan, result, now,
+      currentInputFingerprint: inputFingerprint(generationInput(record, month)),
+    });
+    expect(native.ok).toBe(false);
+    expect(web.outcome).toBe('failed');
+    expect(state).toEqual(saved);
   });
 
   it('refuses a pinned Call that adds an early weekly overload masked by a later one', async () => {

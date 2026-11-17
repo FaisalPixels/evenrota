@@ -10,7 +10,6 @@ export function followingContext(input: GenerateInput, calls: Call[] = []): Mont
   if (following.month !== next || following.calls.some(call => monthOf(call.date) !== next)) {
     throw new Error('Following-month Calls must belong to the immediate next month.');
   }
-  if (!following.calls.length) return;
   return new MonthContext({ ...input, month: next, history: [...input.history ?? [], ...calls] });
 }
 
@@ -35,8 +34,11 @@ export function followingMonthRefusal(input: GenerateInput, calls: Call[]): Gene
   const describe = (c: Call) => `${after.doctorById.get(c.doctorId)?.name ?? c.doctorId}: ${after.slotName(c.slotId)} [${c.slotId}] on ${formatDate(c.date)}`;
   const currentCalls = calls.filter(c => doctors.has(c.doctorId)).map(describe);
   const followingCalls = following.calls.filter(c => doctors.has(c.doctorId)).map(describe);
+  const followingDescription = followingCalls.length
+    ? `Following-month Calls: ${followingCalls.join('; ')}.`
+    : 'No following-month Calls; existing Sessions count toward duty hours.';
   return { month: following.month, breaks,
     currentCalls,
     followingCalls,
-    message: `Generate cannot preserve the following-month Hard rules. ${breaks.map(b => b.message).join('; ')}. Current-month Calls: ${currentCalls.join('; ')}. Following-month Calls: ${followingCalls.join('; ')}.` };
+    message: `Generate cannot preserve the following-month Hard rules. ${breaks.map(b => b.message).join('; ')}. Current-month Calls: ${currentCalls.join('; ')}. ${followingDescription}` };
 }
