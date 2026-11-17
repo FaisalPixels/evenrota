@@ -21,6 +21,8 @@ final class RotaUITests: XCTestCase {
         for _ in 0..<8 where !rota.isHittable { navigation.swipeLeft() }
         XCTAssertTrue(rota.isHittable)
         rota.tap()
+        XCTAssertTrue(scrollClearForTap(app.buttons["rota.generate"], in: app))
+        attachScreen(app, "rota-largest-text-generate-reachable")
         tapVisible(app.buttons["rota.generate"], in: app)
         XCTAssertTrue(app.otherElements["rota.weekOverview"].waitForExistence(timeout: 120))
         let nextWeek = app.buttons["rota.week.next"]
@@ -29,12 +31,13 @@ final class RotaUITests: XCTestCase {
         attachScreen(app, "rota-largest-text-week-navigation")
         let cell = app.otherElements.matching(NSPredicate(format: "identifier BEGINSWITH 'rota.overview.'")).firstMatch
         XCTAssertTrue(cell.waitForExistence(timeout: 15))
-        let slotTitle = cell.staticTexts.firstMatch
-        let content = app.scrollViews.containing(.any, identifier: "rota.week.next").firstMatch
-        for _ in 0..<8 where !slotTitle.isHittable { content.swipeUp() }
-        XCTAssertTrue(slotTitle.isHittable)
+        let holder = cell.staticTexts.matching(NSPredicate(format: "identifier BEGINSWITH 'rota.call.'")).firstMatch
+        XCTAssertTrue(holder.waitForExistence(timeout: 15))
+        XCTAssertTrue(scrollClearForTap(holder, in: app))
+        XCTAssertTrue(holder.isHittable)
+        XCTAssertFalse(holder.label.isEmpty)
         attachScreen(app, "rota-largest-text-week-call")
-        slotTitle.tap()
+        holder.tap()
         XCTAssertTrue(app.buttons["rota.close"].waitForExistence(timeout: 15))
         attachScreen(app, "rota-largest-text-call-details")
     }
