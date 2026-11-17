@@ -55,18 +55,20 @@ final class ProPaywallUITests: XCTestCase {
         XCTAssertFalse(app.buttons["rota.apply"].exists, "nothing was generated")
     }
 
-    @MainActor func testPublishReviewAndCompareGenerateShowPaywall() throws {
-        let app = try launchFixture(arguments: proArgs)
-        // 2026-05 is published: the Review button only renders in editing mode,
-        // and entering editing is free.
-        tapVisible(app.buttons["rota.makeChanges"], in: app)
+    @MainActor func testPublishReviewWithoutProShowsPaywall() throws {
+        // 2026-04's draft is unpublished: Review renders and stays enabled
+        // without entering editing.
+        let app = try launchFixture(month: "2026-04", arguments: proArgs)
         revealAcceptanceElement(app.buttons["rota.publication.review"], in: app, screen: "screen.rota")
         tapVisible(app.buttons["rota.publication.review"], in: app)
         XCTAssertTrue(app.otherElements["pro.paywall"].waitForExistence(timeout: 15),
                       "Publish review without Pro must open the paywall")
         dismissPaywall(app)
-        if app.buttons["rota.close"].exists { tapVisible(app.buttons["rota.close"], in: app) }
+    }
 
+    @MainActor func testCompareGenerateWithoutProShowsPaywall() throws {
+        // Compare is only offered on a published month (2026-05).
+        let app = try launchFixture(arguments: proArgs)
         tapVisible(app.buttons["rota.compare"], in: app)
         XCTAssertTrue(app.scrollViews["screen.compare"].waitForExistence(timeout: 15))
         revealAcceptanceElement(app.buttons["compare.generate"], in: app, screen: "screen.compare")
@@ -81,6 +83,10 @@ final class ProPaywallUITests: XCTestCase {
         tapVisible(app.buttons["rota.generate"], in: app)
         XCTAssertFalse(app.otherElements["pro.paywall"].waitForExistence(timeout: 3),
                        "Generate with Pro must not open the paywall")
+        // Months that already hold calls ask "replace draft?" first.
+        if app.buttons["rota.confirmGenerate"].waitForExistence(timeout: 10) {
+            tapVisible(app.buttons["rota.confirmGenerate"], in: app)
+        }
         // The real engine runs; the generated draft reports lastGeneration
         // like the existing rota UI tests expect.
         XCTAssertTrue(app.staticTexts["rota.lastGeneration"].waitForExistence(timeout: 120),
