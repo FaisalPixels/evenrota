@@ -38,6 +38,7 @@ EvenrotaTests/StaffingTests
 EvenrotaTests/ThrottlingProbeTests
 EvenrotaTests/WorstSeedTests
 EvenrotaUITests/BackupUITests
+EvenrotaUITests/CompareRevealUITests
 EvenrotaUITests/InputsUITests
 EvenrotaUITests/LandscapeUITests
 EvenrotaUITests/MultiWindowUITests
