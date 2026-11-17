@@ -33,9 +33,11 @@ interface AuditInput {
     slots: AuditSlot[];
     weekendDays: number[];
     holidays: { from: string; to: string }[];
+    trainingYearStartMonth: number;
     rules: {
       minRest: { strength: string; hours: number };
       postCallOff: { strength: string };
+      fairness: { carryOver: boolean; weekendUnit?: 'episodes' | 'days' | 'hours' };
     };
   };
   leaves?: { doctorId: string; from: string; to: string }[];
@@ -55,6 +57,8 @@ interface AuditEmpty {
 interface AuditFairnessRow {
   doctorId: string;
   total: number;
+  weekend: number;
+  holiday: number;
   bySlot: Record<string, number>;
 }
 
@@ -212,14 +216,53 @@ export function checkGeneratedRota(input: AuditInput, result: AuditResult): stri
 
   const expectedFairness = new Map(input.department.doctors.map(doctor => [doctor.id, {
     total: 0,
+    weekend: 0,
+    holiday: 0,
     bySlot: Object.create(null) as Record<string, number>,
+    weekendEpisodes: new Set<string>(),
+    weekendDates: new Set<string>(),
+    weekendHours: 0,
   }]));
+  const yearStart = trainingYearStart(input.month, input.department.trainingYearStartMonth);
+  const earlierWeekendEpisodes = new Map<string, Set<string>>();
+  for (const doctor of input.department.doctors) {
+    const countedHistory = currentGradeHistory(input, doctor, yearStart, slots);
+    const episodes = new Set<string>();
+    for (const call of countedHistory) {
+      const slot = slots.get(call.slotId);
+      const episode = slot && countsAsCall(slot) ? weekendEpisode(input, call.date) : undefined;
+      if (episode) episodes.add(episode);
+    }
+    earlierWeekendEpisodes.set(doctor.id, episodes);
+  }
+  const weekendUnit = input.department.rules.fairness.weekendUnit ?? 'episodes';
   for (const call of result.calls) {
     const counts = expectedFairness.get(call.doctorId);
     const slot = slots.get(call.slotId);
     if (!counts || !slot) continue;
     counts.bySlot[slot.id] = (counts.bySlot[slot.id] ?? 0) + 1;
-    if (slot.countsAsCall ?? !slot.nightFloat) counts.total += 1;
+    if (!dateSet.has(call.date)) continue;
+    if (!countsAsCall(slot)) continue;
+    counts.total += 1;
+    if (isHoliday(input, call.date)) counts.holiday += 1;
+    if (isWeekend(input, call.date)) {
+      if (weekendUnit === 'episodes') {
+        const episode = weekendEpisode(input, call.date);
+        if (episode && !earlierWeekendEpisodes.get(call.doctorId)?.has(episode)) counts.weekendEpisodes.add(episode);
+      } else if (weekendUnit === 'days') {
+        counts.weekendDates.add(call.date);
+      } else {
+        counts.weekendHours += shiftHours(input, slot, call.date);
+      }
+    }
+  }
+
+  for (const counts of expectedFairness.values()) {
+    counts.weekend = weekendUnit === 'episodes'
+      ? counts.weekendEpisodes.size
+      : weekendUnit === 'days'
+        ? counts.weekendDates.size
+        : counts.weekendHours;
   }
 
   const fairnessByDoctor = new Map<string, AuditFairnessRow>();
@@ -230,6 +273,8 @@ export function checkGeneratedRota(input: AuditInput, result: AuditResult): stri
     const expected = expectedFairness.get(row.doctorId);
     if (!expected) continue;
     if (row.total !== expected.total) issues.push(`Doctor ${row.doctorId} fairness total ${row.total}, counted ${expected.total}`);
+    if (row.weekend !== expected.weekend) issues.push(`Doctor ${row.doctorId} fairness weekend ${row.weekend}, counted ${expected.weekend}`);
+    if (row.holiday !== expected.holiday) issues.push(`Doctor ${row.doctorId} fairness holiday ${row.holiday}, counted ${expected.holiday}`);
     const slotIds = new Set([...slots.keys(), ...Object.keys(row.bySlot), ...Object.keys(expected.bySlot)]);
     for (const slotId of slotIds) {
       const actual = row.bySlot[slotId] ?? 0;
@@ -262,6 +307,68 @@ function utcStartOfDay(date: string): number | undefined {
   return value;
 }
 
+function addUtcDays(date: string, days: number): string | undefined {
+  const start = utcStartOfDay(date);
+  return start === undefined ? undefined : new Date(start + days * DAY_MS).toISOString().slice(0, 10);
+}
+
+function trainingYearStart(month: string, startMonth: number): string {
+  const [year, monthNumber] = month.split('-').map(Number);
+  const startYear = monthNumber! >= startMonth ? year! : year! - 1;
+  return `${startYear}-${String(startMonth).padStart(2, '0')}-01`;
+}
+
+function currentGradeHistory(input: AuditInput, doctor: AuditDoctor, yearStart: string, slots: Map<string, AuditSlot>): AuditCall[] {
+  const inYear = (input.history ?? []).filter(call => call.doctorId === doctor.id && call.date >= yearStart);
+  let since = yearStart;
+  for (const call of inYear) {
+    const slot = slots.get(call.slotId);
+    if (!slot || slot.gradeIds.includes(doctor.gradeId)) continue;
+    const next = addUtcDays(call.date, 1);
+    if (next && next > since) since = next;
+  }
+  return inYear.filter(call => call.date >= since);
+}
+
+function weekdayUtc(date: string): number | undefined {
+  const start = utcStartOfDay(date);
+  return start === undefined ? undefined : new Date(start).getUTCDay();
+}
+
+function isWeekend(input: AuditInput, date: string): boolean {
+  const weekday = weekdayUtc(date);
+  return weekday !== undefined && input.department.weekendDays.includes(weekday);
+}
+
+function isHoliday(input: AuditInput, date: string): boolean {
+  return input.department.holidays.some(holiday => holiday.from <= date && date <= holiday.to);
+}
+
+function weekendEpisode(input: AuditInput, date: string): string | undefined {
+  if (!isWeekend(input, date)) return undefined;
+  let first = date;
+  for (let steps = 0; steps < 7; steps++) {
+    const previous = addUtcDays(first, -1);
+    if (!previous || !isWeekend(input, previous)) return first;
+    first = previous;
+  }
+  return undefined;
+}
+
+function countsAsCall(slot: AuditSlot): boolean {
+  return slot.countsAsCall ?? !slot.nightFloat;
+}
+
+function shiftHours(input: AuditInput, slot: AuditSlot, date: string): number {
+  const weekday = weekdayUtc(date);
+  const selected = isHoliday(input, date)
+    ? slot.hours.holiday ?? slot.hours.weekend ?? slot.hours.weekday
+    : weekday !== undefined && input.department.weekendDays.includes(weekday)
+      ? slot.hours.weekend ?? slot.hours.weekday
+      : slot.hours.weekday;
+  return selected.hours;
+}
+
 function slotDemand(input: AuditInput, slot: AuditSlot, date: string, weekday: number): number {
   if (slot.weekdays && !slot.weekdays.includes(weekday)) return 0;
   if (!slot.count) return 1;
@@ -275,7 +382,7 @@ function callInterval(call: AuditCall, slot: AuditSlot, input: AuditInput): Call
   const dayStart = utcStartOfDay(call.date);
   if (dayStart === undefined) return undefined;
   const weekday = new Date(dayStart).getUTCDay();
-  const holiday = input.department.holidays.some(item => item.from <= call.date && call.date <= item.to);
+  const holiday = isHoliday(input, call.date);
   const hours = holiday
     ? slot.hours.holiday ?? slot.hours.weekend ?? slot.hours.weekday
     : input.department.weekendDays.includes(weekday)

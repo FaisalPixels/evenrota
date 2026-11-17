@@ -2,9 +2,11 @@
 
 ## Status
 
+**Evidence provenance:** Earlier all-seven results, priorities (a) and (b), and pre-existing milestone gates below are reported evidence from their recorded runs, not independently re-established in priority (c). Priority-(c) results, including the rerun of the 100-case suite, are observations for the listed inputs only, not general guarantees.
+
 The original audit was developed on `audit/engine-logic`, based on `d9b9fd2f0e6c3e89f414c5a364635190aab7314e`; checks used isolated Node v22.23.5 at `/Users/devin/evenrota-audit-node22/node-v22.23.5-darwin-arm64/bin/node`. Follow-up route and UI regressions are on `devin/1794939612-logic-audit-followup`, which merges the then-current `origin/phase-2` at `1adb7a5e4e628437799687bfc86af788ce221fc2`.
 
-The all-seven weekend crash is fixed. The independent 100-case audit is committed. The remaining fairness and degenerate-input audit is unfinished; see Remaining audit. The original all-seven implementation did not edit Swift or golden files. The follow-up branch also contains upstream `phase-2` changes merged from its base; no golden data was regenerated, and no native/Xcode checks were run.
+The all-seven weekend crash is fixed. The independent 100-case audit, fixed-seed determinism, Opening Balance/history/FTE targets, and current weekend/Holiday accounting are covered. Other fairness and degenerate-input audit remains unfinished; see Remaining audit. The original all-seven implementation did not edit Swift or golden files. The follow-up branch also contains upstream `phase-2` changes merged from its base; no golden data was regenerated, and no native/Xcode checks were run.
 
 The all-seven policy was implemented under the parent's provisional approval; owner confirmation was not a blocker.
 
@@ -73,12 +75,12 @@ Test Files  1 passed (1)
 
 ## Independent audit
 
-`packages/engine/test/logic-audit-support.ts` implements direct UTC accounting without importing engine validation, context, date, or fairness helpers. `logic-audit.test.ts` checks 100 deterministic invented Department/seed cases with a 0.2-second stage budget, including demand and shortage reconciliation, Call eligibility, intervals, explicit Hard rest/Post-call behavior, and shortage reason text. The generated names use `Example General Hospital: General Surgery (invented)`. The suite asserts nonzero successful Rotas, generated Calls, and shortages.
+`packages/engine/test/logic-audit-support.ts` implements direct UTC accounting without importing engine validation, context, date, or fairness helpers. `logic-audit.test.ts` checks 100 deterministic invented Department/seed cases (`271_828 + index * 103`, indices 0–99) with a 0.2-second stage budget, including demand and shortage reconciliation, Call eligibility, intervals, explicit Hard rest/Post-call behavior, shortage reason text, and current weekend/Holiday fairness fields. The generated names use `Example General Hospital: General Surgery (invented)`. The suite asserts nonzero successful Rotas, generated Calls, shortages, counting weekend Calls, and counting Holiday Calls.
 
 Final focused output:
 
 ```text
-Audited 100 deterministic Department/seed cases: 100 successful, 5299 generated Calls, 1905 reported shortages.
+Audited 100 deterministic Department/seed cases: 100 successful, 5299 generated Calls, 1905 reported shortages, 1365 counting weekend Calls, 153 counting Holiday Calls.
 Test Files  1 passed (1)
      Tests  3 passed (3)
 ```
@@ -87,7 +89,7 @@ The initial focused run exposed a missing reason on the synthetic Strict/Hard fi
 
 ### Remaining audit
 
-The generated cases vary 2 Grades, 1–3 Slots, 0–10 Doctors, 1–3 demand, all 28/29/30/31-day month lengths, active dates, Leave, pending/approved day-off requests, exclusions, blocked weekdays, Holidays, and a previous-month history Call on the final day of December. The following targeted expectations are **not yet audited**: independent weekend episode/day/hour and current Holiday fairness accounting; broader fairness measures beyond the finite/nonnegative legacy count and target fields pinned in the Opening Balance audit; and degenerate zero-Slot/zero-Doctor, over-demand, contradictory-date, all-Leave, invalid-count, and other malformed setup refusals. Repeat-input/seed determinism with tied alternatives is covered below; fairness-equity expectations for symmetric ties remain unaudited. The all-seven setup refusal is covered separately. No result is claimed for the remaining areas.
+The generated cases vary 2 Grades, 1–3 Slots, 0–10 Doctors, 1–3 demand, all 28/29/30/31-day month lengths, active dates, Leave, pending/approved day-off requests, exclusions, blocked weekdays, Holidays, and a previous-month history Call on the final day of December. The following targeted expectations are **not yet audited**: broader fairness measures beyond the finite `priorTotal`, `priorWeekend`, `priorHoliday`, `total`, `availableDays`, and `targetTotal` fields checked in the Opening Balance audit; and degenerate zero-Slot/zero-Doctor, over-demand, contradictory-date, all-Leave, invalid-count, and other malformed setup refusals. Count fields are required nonnegative; legacy `targetTotal` is required finite but may be negative and is not clamped. Repeat-input/seed determinism with tied alternatives is covered below; fairness-equity expectations for symmetric ties remain unaudited. Current weekend/Holiday accounting and the all-seven setup refusal are covered separately. No result is claimed for the remaining areas.
 
 ## Required milestone gates
 
@@ -158,9 +160,9 @@ The production build also printed twice: `[plugin rolldown:vite-resolve] Module 
 
 ## Fixed-seed determinism audit (priority a)
 
-Started from clean follow-up branch HEAD `7826846031db58ecf5fe8df3e139ac47bb7735c8`. `packages/engine/test/logic-audit-determinism.test.ts` builds 20 feasible invented Departments across 28-, 29-, 30-, and 31-day months. The cases contain 1–3 Slots, one- and two-Doctor cell demands, and 2 additional equally eligible Doctors beyond total daily demand. For every exact Department/seed input, it calls real `generate` three times, requires all stages to finish `optimal` with nonempty, fully staffed results, runs the independent checker, and compares `JSON.stringify(result.calls)` byte-for-byte. All 60 replay generations were optimal and independently valid; their outputs contained 4,500 Calls total, with no mismatches.
+Started from clean follow-up branch HEAD `7826846031db58ecf5fe8df3e139ac47bb7735c8`. `packages/engine/test/logic-audit-determinism.test.ts` builds 20 feasible invented Departments across 28-, 29-, 30-, and 31-day months. Exact seeds are `24_300 + index * 97` for index 0–19: 24300, 24397, 24494, 24591, 24688, 24785, 24882, 24979, 25076, 25173, 25270, 25367, 25464, 25561, 25658, 25755, 25852, 25949, 26046, 26143. The cases contain 1–3 Slots, one- and two-Doctor cell demands, and 2 additional equally eligible Doctors beyond total daily demand. For every exact Department/seed input, it calls real `generate` three times, requires all stages to finish `optimal` with nonempty, fully staffed results, runs the independent checker, and compares `JSON.stringify(result.calls)` byte-for-byte. All 60 replay generations were optimal and independently valid; their outputs contained 4,500 Calls total, with no mismatches.
 
-The documented repeatability evidence is `packages/engine/README.md`'s Variety guidance and `GenerateOptions.seed` documentation in `packages/engine/src/types.ts`, plus the existing same-seed replay test in `packages/engine/test/generate.test.ts`. They do not promise Doctor- or Slot-array permutation invariance; the README's ordering note concerns `Slot.gradeIds` preference. The test therefore does not assert permutation equality. On the tied-alternative three-Slot case 3 (seed 24591), reversing Doctor order changed the canonical sorted Call identities, and reversing Slot order independently also changed them. This is observed input-order sensitivity, not a defect under the documented contract; identical input/seed replay remained byte-identical.
+The recorded invocation was `npm run test -w @rota/engine -- --run test/logic-audit-determinism.test.ts --silent=false --reporter=verbose` (Node v22.23.5). The documented repeatability evidence is `packages/engine/README.md`'s Variety guidance and `GenerateOptions.seed` documentation in `packages/engine/src/types.ts`, plus the existing same-seed replay test in `packages/engine/test/generate.test.ts`. They do not promise Doctor- or Slot-array permutation invariance; the README's ordering note concerns `Slot.gradeIds` preference. No permutation-invariance requirement was found, so the test does not assert permutation equality. On the tied-alternative three-Slot case 3 (seed 24591), reversing Doctor order changed the canonical sorted Call identities, and reversing Slot order independently also changed them. This is observed input-order sensitivity, not a defect under the documented contract; identical input/seed replay remained byte-identical.
 
 Exact focused output:
 
@@ -188,6 +190,10 @@ The web build also emitted the non-fatal `node:module` externalization notices t
 
 `packages/engine/test/logic-audit-fairness-ledger.test.ts` builds one-Grade Departments with an ordinary daily Call Slot, explicit current Calls, and UTC-only expected-value arithmetic. The oracle does not import production fairness, context, or date helpers. It independently derives Training Year starts, month lengths, weekend episodes, holiday counts, the history cutoff, active-date availability, and one-decimal legacy targets. For every Doctor and scenario it checks exact `priorTotal`, `priorWeekend`, `priorHoliday`, current `total`, `availableDays`, and `targetTotal`; all checked counts/targets are finite, count fields are nonnegative, and `targetTotal` is deliberately allowed to be negative.
 
+For each measure `m ∈ {total, weekend, holiday}`, let `H_m` be counted history in the Training Year, `H_m^cut` the counted part through `openingTotalsThrough`, `H_m^later = H_m - H_m^cut`, and `O_m` the Opening Balance. When carry-over is enabled and the cutoff is eligible (not before the Training Year), the independent equation is `prior_m = H_m + max(0, O_m - H_m^cut) = max(H_m^cut, O_m) + H_m^later`; with carry-over off, `prior_m = 0`. This is max-not-sum through the cutoff plus later history.
+
+For target allocation, `targetAvailability_d` counts active dates from the Training Year start when carry-over is on, otherwise from the current month start, through the current month end. `FTE_d = contractedFraction_d ?? 1`; `reducedLimitFactor_d = min(1, exceptionLimit_d / ordinaryLimit)` when both limits are defined and the ordinary limit is positive, otherwise `1`. The independent weighted equations are `weight_d = targetAvailability_d × FTE_d × reducedLimitFactor_d`, `share_d = weight_d / Σ(weight)`, `groupTotal = Σ(priorTotal_d + currentTotal_d)`, and `targetTotal_d = Math.round((share_d × groupTotal - priorTotal_d) × 10) / 10`. Counts and targets are checked finite; count fields are nonnegative, but legacy `targetTotal` may be negative.
+
 The audit ran **28 scenarios** (84 Doctor rows): a 24-case product of January/October Training Year starts, January/October 2026 current months, carry-over on/off, and FTE absent/1/0.5; three Opening Balance comparisons; and one negative legacy target case. Historical Calls straddle the October 18, 2025 cutoff (including before, exactly at, and after it) and the October Training Year boundary. Opening Balance below/equal to seen history yields prior `(total, weekend, holiday) = (4, 3, 1)`; greater values yield `(7, 5, 3)`, demonstrating max-not-sum through the cutoff plus later history. January 2026 continues the October-start Training Year but resets the January-start year. A mid-month active Doctor has five January/October availability days in the 24-case grid. The reduced Call limit is 3 versus a Department usual limit of 6; its one-half factor composes with FTE 0.5, while prior counts remain unscaled. Absent FTE and explicit 1 produce equal checked rows.
 
 An initial draft oracle applied Opening Balance when carry-over was off and when its cutoff preceded the Training Year. The expected-value code was corrected to honor those documented gates; subsequent runs matched all cases. No engine mismatch or production change resulted.
@@ -211,3 +217,26 @@ Exit code 0
 ```
 
 No production files, golden data, or environment configuration changed for this increment.
+
+## Current weekend and Holiday fairness audit (priority c)
+
+`packages/engine/test/logic-audit-support.ts` independently computes per-Doctor current Holiday Calls and weekend accounting using UTC dates, without production fairness/context/date helpers. Only counting Slots contribute to `total`, `weekend`, and `holiday`; `bySlot` continues to count every Call identity. Weekend episodes are distinct contiguous weekend runs; a current episode is suppressed only when the same Doctor has a counting Call in that episode within the same Training Year and current Grade. Weekend days use unique current weekend Call dates. Weekend hours sum the full shift duration with Holiday → weekend → weekday fallback, without home factor or handover.
+
+The existing 100-case suite retains its scope and now checks those fields for every generated result. Its observed output was 100 successful Rotas, 5,299 generated Calls, 1,905 shortages, 1,365 counting weekend Calls, and 153 counting Holiday Calls. Added `packages/engine/test/logic-audit-current-fairness.test.ts` with exactly **24** focused scenarios: the product of August 2026 month-spanning Fri/Sat and January 2022 year rollover, January/October Training Year starts, carry-over on/off, and episodes/days/hours. The examples include same-Grade history on the prior Friday, prior-Grade weekend history, later distinct weekend episodes, Holidays overlapping Saturdays, Holiday/weekend/weekday hour fallback, explicit `countsAsCall: false`, Night Float default false, and explicit Night Float true. Two checker selftests independently corrupt a weekend field and a Holiday field and confirm rejection.
+
+Priority-(c) checks used Node v22.23.5 at `/Users/devin/evenrota-audit-node22/node-v22.23.5-darwin-arm64/bin/node`:
+
+```text
+PATH=/Users/devin/evenrota-audit-node22/node-v22.23.5-darwin-arm64/bin:$PATH TZ=UTC npm run test -w @rota/engine -- --run test/logic-audit-current-fairness.test.ts test/logic-audit.test.ts --silent=false --reporter=verbose
+Current weekend/Holiday audit: 24 boundary scenarios checked across episodes/days/hours, carry-over on/off, and January/October Training Years.
+Audited 100 deterministic Department/seed cases: 100 successful, 5299 generated Calls, 1905 reported shortages, 1365 counting weekend Calls, 153 counting Holiday Calls.
+Test Files  2 passed (2)
+     Tests  5 passed (5)
+
+PATH=/Users/devin/evenrota-audit-node22/node-v22.23.5-darwin-arm64/bin:$PATH npm run typecheck -w @rota/engine
+> @rota/engine@0.1.0 typecheck
+> tsc --noEmit
+Exit code: 0
+```
+
+No weekend/Holiday mismatch was found. No production, policy, golden, or environment files were changed for this increment.
