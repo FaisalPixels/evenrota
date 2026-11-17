@@ -126,7 +126,7 @@ struct RootView: View {
         let sections = AppSection.allCases
         let selectedIndex = sections.firstIndex(of: currentCompactSection) ?? 0
         let firstVisibleIndex = min((selectedIndex / visibleCount) * visibleCount, max(0, sections.count - visibleCount))
-        ScrollViewReader { proxy in
+        return ScrollViewReader { proxy in
             ScrollView(.horizontal) {
                 HStack(alignment: .top, spacing: Tokens.Spacing.base * 2) {
                     ForEach(AppSection.allCases) { section in
