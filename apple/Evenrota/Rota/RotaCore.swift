@@ -64,7 +64,7 @@ struct RotaPublishPreview: Decodable, Sendable {
     let hardCount: Int
     let strictCount: Int
     let breaks: [RotaBreak]
-    let followingMonth: RotaPublishFollowingMonth? = nil
+    let followingMonth: RotaPublishFollowingMonth?
     let changes: [RotaPublicationChange]
     let affectedDoctors: [RotaPublicationDoctor]
 }
