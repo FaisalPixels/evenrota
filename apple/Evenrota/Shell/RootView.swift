@@ -1,10 +1,8 @@
 // The app's navigation: a tab bar on iPhone (compact width), a sidebar on
 // iPad and on the Mac (regular width).
 //
-// A compact tab bar shows at most five items. Rather than the system's "More"
-// overflow, which nests a second navigation bar over each section's own
-// NavigationStack, the fifth tab is our own "More" list of the remaining
-// sections, in one NavigationStack.
+// The branded bar exposes every section. Five backing tabs preserve the
+// existing stacks without introducing the system's nested More navigation.
 import SwiftUI
 
 struct RootView: View {
@@ -88,7 +86,7 @@ struct RootView: View {
                     NavigationStack {
                         SectionScreen(section: section)
                     }
-                    .brandTabBar()
+                    .toolbar(.hidden, for: .tabBar)
                 } label: {
                     Label { Text(section.title) } icon: { Image(systemName: section.symbol) }
                 }
@@ -111,13 +109,62 @@ struct RootView: View {
                         SectionScreen(section: section)
                     }
                 }
-                .brandTabBar()
+                .toolbar(.hidden, for: .tabBar)
             } label: {
                 Label { Text(.more) } icon: { Image(systemName: "ellipsis") }
             }
         }
         .tint(Color("HomeHighlight"))
-        .brandTabBar()
+        .toolbar(.hidden, for: .tabBar)
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            sectionBar
+        }
+    }
+
+    private var sectionBar: some View {
+        ScrollViewReader { proxy in
+            ScrollView(.horizontal) {
+                HStack(alignment: .top, spacing: Tokens.Spacing.base * 2) {
+                    ForEach(AppSection.allCases) { section in
+                        let selected = currentCompactSection == section
+                        Button {
+                            selection = section
+                            showInTabs(section)
+                        } label: {
+                            VStack(spacing: Tokens.Spacing.base) {
+                                Image(systemName: section.symbol)
+                                    .font(.title3)
+                                    .frame(width: 44, height: 44)
+                                    .foregroundStyle(Color(selected ? "HomeOnHighlight" : "HomeOnCanvas"))
+                                    .background(selected ? Color("HomeHighlight") : .clear, in: Circle())
+                                Text(section == .monthlyInputs ? String(localized: "navigationInputs") : String(localized: section.title))
+                                    .font(.caption2)
+                                    .foregroundStyle(Color(selected ? "HomeHighlight" : "HomeOnCanvas"))
+                                    .fixedSize()
+                            }
+                            .frame(minWidth: 52, minHeight: 64)
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(Text(section.title))
+                        .accessibilityAddTraits(selected ? .isSelected : [])
+                        .accessibilityIdentifier("navigation.\(section.id)")
+                        .id(section)
+                    }
+                }
+                .padding(.horizontal, Tokens.Spacing.base * 3)
+                .padding(.vertical, Tokens.Spacing.base * 2)
+            }
+            .accessibilityElement(children: .contain)
+            .accessibilityAddTraits(.isTabBar)
+            .accessibilityHint(Text("navigationScrollHint"))
+            .accessibilityIdentifier("navigation.sections")
+            .onChange(of: currentCompactSection) { _, section in
+                proxy.scrollTo(section, anchor: .center)
+            }
+            .onAppear { proxy.scrollTo(currentCompactSection, anchor: .center) }
+        }
+        .background(Color("HomeCanvas").ignoresSafeArea(edges: .bottom))
     }
 
     private var sidebar: some View {
