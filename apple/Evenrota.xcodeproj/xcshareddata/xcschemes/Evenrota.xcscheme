@@ -65,12 +65,6 @@
       <StoreKitConfigurationFileReference
          identifier = "container:Subscriptions/Configuration/Evenrota.storekit">
       </StoreKitConfigurationFileReference>
-      <CommandLineArguments>
-         <CommandLineArgument
-            argument = "-EvenrotaSubscription active"
-            isEnabled = "YES">
-         </CommandLineArgument>
-      </CommandLineArguments>
       <BuildableProductRunnable
          runnableDebuggingMode = "0">
             <BuildableReference
