@@ -107,6 +107,9 @@ struct SectionScreen: View {
         card {
             BackupSettings()
         }
+        card {
+            ProSettings()
+        }
         // The rota import (plan 207): the web's Settings link ("Import a
         // rota"), opening the import sheet. Hidden when no department exists,
         // as the web's link hides itself.

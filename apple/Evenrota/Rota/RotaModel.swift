@@ -1,3 +1,4 @@
+import EvenrotaSubscriptions
 import Foundation
 import Observation
 
@@ -230,6 +231,11 @@ final class RotaModel {
     func publish(note: String) async -> BackupDocument? {
         guard canApplyPublication, let session, let publication = services?.publication,
               let context = publicationContext, let review = publicationPreview else { return nil }
+        let pro = session.pro
+        guard pro.allows(.publish) else {
+            error = Self.proRequired
+            return nil
+        }
         editGeneration += 1
         let operation = editGeneration
         let reviewGeneration = publicationGeneration
@@ -247,10 +253,13 @@ final class RotaModel {
             if editGeneration == operation { isEditing = false }
         }
         do {
-            let applied = try await session.edit(allowApply: { current() }) { state in
+            let applied = try await session.edit(allowApply: { current() && pro.allows(.publish) }) { state in
                 guard current(), state == context.state else { throw EditFailure.stale }
+                guard pro.allows(.publish) else { throw EditFailure.refused(ProAccess.refusal) }
                 let result = try await publication.commit(state, context.departmentID, context.month,
                     context.editing, review.token, exportedAt, note)
+                // The subscription can end during the commit: nothing is published then.
+                guard pro.allows(.publish) else { throw EditFailure.refused(ProAccess.refusal) }
                 guard current(), let next = result.state, result.ok else {
                     throw EditFailure.refused(result.refusal ?? RotaRefusal(code: "stale", message: nil))
                 }
@@ -269,7 +278,7 @@ final class RotaModel {
             }
             return backup
         } catch {
-            if current() { self.error = Self.safeError }
+            if current() { self.error = pro.allows(.publish) ? Self.safeError : Self.proRequired }
             return nil
         }
     }
@@ -770,7 +779,8 @@ final class RotaModel {
     /// callbacks to attach accepted generation snapshots to this presentation.
     @discardableResult
     func startGeneration(mode: String, seed: Int, from: String? = nil) -> Bool {
-        guard canGenerate, let session, let context = makeContext(session) else { return false }
+        guard canGenerate, let session, session.pro.allows(.generate),
+              let context = makeContext(session) else { return false }
         var members: [(String, JSONInput)] = [("mode", .string(mode)), ("seed", .int(seed))]
         if let from { members.append(("from", .string(from))) }
         clearTransient()
@@ -1072,6 +1082,7 @@ final class RotaModel {
     }
 
     private static let safeError = String(localized: .setupNotSaved)
+    private static let proRequired = String(localized: "proRequiredPublish")
 
     private static func message(for refusal: RotaRefusal?) -> String {
         guard let text = refusal?.message, !text.isEmpty else { return safeError }
