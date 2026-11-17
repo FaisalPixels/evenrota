@@ -87,6 +87,10 @@ struct RotaPublicationSheet: View {
             Text(.rotaPublicationMissing(review.missingPlaces, review.affectedCells))
             Text(.rotaPublicationBreaks(review.hardCount, review.strictCount))
             RotaBreakList(breaks: review.breaks)
+            if let followingMonth = review.followingMonth, !followingMonth.breaks.isEmpty {
+                SetupHeading(Text(.rotaPublicationFollowingMonth(followingMonth.month)))
+                RotaBreakList(breaks: followingMonth.breaks)
+            }
             if !review.first {
                 if review.accepted && review.changes.isEmpty {
                     SetupHint(Text(.rotaPublicationCallBackHoursOnly))

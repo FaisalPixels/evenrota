@@ -102,6 +102,18 @@ final class RotaCoreTests: XCTestCase {
         XCTAssertEqual(preview.missingPlaces, 2)
         XCTAssertEqual(preview.changes.first?.kind, "cover")
         XCTAssertEqual(preview.affectedDoctors.count, 2)
+        XCTAssertNil(preview.followingMonth)
+        let followingMonth = try JSONDecoder().decode(RotaPublishPreview.self, from: Data(#"""
+        {"accepted":true,"token":"fresh","number":0,"first":true,"missingPlaces":0,
+         "affectedCells":0,"hardCount":1,"strictCount":0,"breaks":[],
+         "followingMonth":{"month":"2026-05","breaks":[
+           {"ruleId":"weeklyHours","strength":"hard","cost":0,"message":"Invented weekly-hours break",
+            "dates":["2026-05-01"],"slotIds":["night"]}
+         ]},
+         "changes":[],"affectedDoctors":[]}
+        """#.utf8))
+        XCTAssertEqual(followingMonth.followingMonth?.month, "2026-05")
+        XCTAssertEqual(followingMonth.followingMonth?.breaks.first?.message, "Invented weekly-hours break")
         let history = try JSONDecoder().decode(RotaRevisionHistory.self, from: Data(#"""
         {"departmentId":"dept-invented","month":"2026-04","revisions":[
           {"number":0,"publishedAt":"2026-04-01T00:00:00Z","changes":[],
