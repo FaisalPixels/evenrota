@@ -189,7 +189,12 @@ struct RootView: View {
         let selectedIndex = sections.firstIndex(of: currentCompactSection) ?? 0
         let firstVisibleIndex = min((selectedIndex / visibleCount) * visibleCount, max(0, sections.count - visibleCount))
         return VStack(spacing: 0) {
-            Label(dynamicTypeSize.isAccessibilitySize ? "navigationMoreSections" : "navigationScrollHint", systemImage: "arrow.left.and.right")
+            Label {
+                if dynamicTypeSize.isAccessibilitySize { Text("navigationMoreSections") }
+                else { Text("navigationScrollHint") }
+            } icon: {
+                Image(systemName: "arrow.left.and.right")
+            }
                 .font(.caption2)
                 .foregroundStyle(Color("HomeOnCanvas"))
                 .padding(.horizontal, Tokens.Spacing.base * 3)
