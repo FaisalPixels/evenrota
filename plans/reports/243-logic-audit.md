@@ -140,3 +140,94 @@ npm run web:build
 ```
 
 The production build also printed twice: `[plugin rolldown:vite-resolve] Module "node:module" has been externalized for browser compatibility, imported by "/Users/devin/repos/evenrota-logic-audit/packages/highs-wasm/wasm/highs.mjs".` It also printed the non-fatal `(!) Some chunks are larger than 500 kB after minification.` advisory. No golden check/regeneration, native check, or visual check was run.
+
+## Proposal-only cross-month Hard boundary protection
+
+The minimized two-month reproduction on `devin/1794943011-cross-month-repro` (`bdda66262729fcca888cf12817bdeeed3502c856`) records an earlier-month edit that was accepted despite a following-month Call. An April 30 20:00–May 1 04:00 Call and a May 1 08:00 Call leave four hours of rest and also create a Post-call conflict. The May baseline had no Hard rest/Post-call breaks before the proposed edit. The prior-month-only `monthInput` path excludes the later Call when validating the April proposal; the May Rota then reports both Hard rules after the edit.
+
+This fix is proposal-only and limited to edits against the immediately following calendar month. It uses `latestCalls` (published Revision when present, otherwise Draft) and a virtual DepartmentRecord that substitutes only the edited month’s proposed Calls; the raw `record.history` and every other month remain unchanged. Before/after `validateRota` results are compared only for newly introduced Hard `minRest`/`postCallOff` breaks, with full pair identity including Slot IDs and message. The guard does not change ordinary `monthInput`, engine validation, saved-state loading, view/export/accounting behavior, JSON, or Swift, and it does not retroactively reject an already-saved violation. Tests cover harmless edits beside a pre-existing future violation.
+
+Regression coverage includes the exact four-hour boundary in core and rendered web editing, each Hard rule independently, Strict/off acceptance, no-next-Call skipping, published-next-Revision precedence over a different working Draft, Swap identity with same display names but distinct Slot IDs, raw history preservation, stale authoritative snapshots between preview and commit and during web validation, What-would-it-take and Swap flows, December-to-January rollover, and the intentionally unchanged publication token scope. The pre-fix red diagnostics were `previewAccepted:true` / `commitOk:true` and `applied:true`; the post-fix diagnostics are `previewAccepted:false` / `commitOk:false` and `applied:false`, with the future month still free of Hard breaks because refused state was not persisted.
+
+Pre-fix focused reproduction command and result:
+
+```text
+PATH="/Users/devin/evenrota-audit-node22/node-v22.23.5-darwin-arm64/bin:$PATH" npm run test -w @rota/web -- --run src/features/rota/rota-core.test.ts src/features/rota/staffing.test.tsx -t 'refuses an earlier-month edit|rejects a candidate edit' --reporter=dot --silent=false
+Backward cross-month edit diagnostic: {"baselineHardRules":[],"previewAccepted":true,"commitOk":true,"followingHardRules":["minRest","postCallOff"]}
+Rendered web cross-month edit diagnostic: {"baselineHardRules":[],"applied":true,"followingHardRules":["minRest","postCallOff"]}
+Test Files  2 failed (2)
+     Tests  2 failed | 64 skipped (66)
+```
+
+Post-fix focused checks:
+
+```text
+PATH="/Users/devin/evenrota-audit-node22/node-v22.23.5-darwin-arm64/bin:$PATH" npm run test -w @rota/web -- --run src/features/rota/rota-core.test.ts src/features/rota/staffing.test.tsx src/features/rota/SlotPanel.test.tsx src/features/publish/SwapDialog.test.tsx --reporter=dot --silent=false
+tokens:check: 33 generated files match design/tokens.json.
+icons:check: 17 generated brand files match.
+Backward cross-month edit diagnostic: {"baselineHardRules":[],"previewAccepted":false,"commitOk":false,"followingHardRules":[]}
+Rendered web cross-month edit diagnostic: {"baselineHardRules":[],"applied":false,"followingHardRules":[]}
+Test Files  4 passed (4)
+     Tests  110 passed (110)
+```
+
+```text
+PATH="/Users/devin/evenrota-audit-node22/node-v22.23.5-darwin-arm64/bin:$PATH" npm run typecheck -w @rota/web
+> @rota/web@0.1.0 typecheck
+> tsc --noEmit
+Exit code: 0
+
+PATH="/Users/devin/evenrota-audit-node22/node-v22.23.5-darwin-arm64/bin:$PATH" npm run lint:rtl -w @rota/web
+RTL lint passed: no physical-direction classes or CSS properties found.
+Exit code: 0
+```
+
+Generation and publication protection against following-month Calls are deliberately not included in this change and remain an explicit outstanding safety boundary. This proposal guard is not a full hidden-cost analysis for every saved Department configuration. No visual check or CI run was performed for this fix branch.
+
+## Review follow-up: legacy optional Post-call setting
+
+Review finding `BUG_pr-review-job-946ed06babc04d528aab071e1cf563ca_0001` identified a compatibility crash when a legacy Department omitted `postCallOff`. The validation-only migration preserves absent rule fields, and the exported engine `ruleSetting` helper resolves an absent setting from `DEFAULT_SETTINGS` without writing it back; the default Post-call strength is `off`. `nextMonthBoundarySnapshot` now uses that helper while continuing to require `minRest` as before. The boundary guard still applies only to Hard `minRest` and `postCallOff`.
+
+The red regression used both Strict and off `minRest`, omitted `postCallOff`, and had no next-month Calls. Before the compatibility fix, both the core `rotaView` route and web boundary helper crashed while reading `.strength` from `undefined`. After the fix, the same four cases pass; the stored rules remain without `postCallOff`.
+
+```text
+PATH="/Users/devin/evenrota-audit-node22/node-v22.23.5-darwin-arm64/bin:$PATH" npm run test -w @rota/web -- --run src/features/rota/rota-core.test.ts src/features/rota/SlotPanel.test.tsx -t 'legacy.*postCallOff' --reporter=dot --silent=false
+Before fix: Test Files  2 failed (2); Tests  4 failed | 91 skipped (95)
+TypeError: Cannot read properties of undefined (reading 'strength')
+After fix: Test Files  2 passed (2); Tests  4 passed | 91 skipped (95)
+```
+
+The requested full gates ran after the canonical fixture-name edits and before this compatibility fix. Root typecheck, schema check, RTL lint, web build, and `TZ=UTC npm test` all passed. The root test run reported 20 engine files / 365 tests and 139 web files / 1576 tests passed. After the compatibility fix, the focused regressions, root typecheck, and web build were rerun and passed. Schema and RTL lint were not rerun after the fix because it changed only boundary TypeScript logic and added tests; their inputs were unchanged.
+
+```text
+PATH="/Users/devin/evenrota-audit-node22/node-v22.23.5-darwin-arm64/bin:$PATH" npm run typecheck
+> @rota/engine@0.1.0 typecheck
+> tsc --noEmit
+> @rota/web@0.1.0 typecheck
+> tsc --noEmit
+Exit code: 0
+
+PATH="/Users/devin/evenrota-audit-node22/node-v22.23.5-darwin-arm64/bin:$PATH" npm run check:schema
+check:schema passed at schema 11.
+
+PATH="/Users/devin/evenrota-audit-node22/node-v22.23.5-darwin-arm64/bin:$PATH" npm run lint:rtl -w @rota/web
+RTL lint passed: no physical-direction classes or CSS properties found.
+
+PATH="/Users/devin/evenrota-audit-node22/node-v22.23.5-darwin-arm64/bin:$PATH" npm run web:build
+Full gate before compatibility fix:
+✓ 2146 modules transformed.
+✓ built in 2.38s
+Exit code: 0
+
+Post-fix web build:
+✓ 2146 modules transformed.
+✓ built in 436ms
+Exit code: 0
+
+PATH="/Users/devin/evenrota-audit-node22/node-v22.23.5-darwin-arm64/bin:$PATH" TZ=UTC npm test
+@rota/engine: Test Files  20 passed (20); Tests  365 passed (365)
+@rota/web: Test Files  139 passed (139); Tests  1576 passed (1576)
+Exit code: 0
+```
+
+The builds emitted two existing non-fatal `node:module` externalization notices and a >500 kB chunk advisory. Other cross-month Hard-rule edit guards are not covered; follow-up tests are required once the broader read-only validator exists. No Publish implementation was added.
