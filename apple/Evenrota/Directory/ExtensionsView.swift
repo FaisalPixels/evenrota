@@ -535,8 +535,12 @@ struct ExtensionsView: View {
     private func present(_ sheet: ExtensionsSheet) -> some View {
         switch sheet {
         case .hospital(let existing, let thenEntry):
-            HospitalFormSheet(model: model, existing: existing, thenEntry: thenEntry) { created in
-                if created, thenEntry {
+            HospitalFormSheet(model: model, existing: existing, thenEntry: thenEntry) { savedId in
+                // The page's saveHospital: the created hospital becomes the
+                // selection, then the entry dialog opens — both only once the
+                // edit is applied, or the sheet resolves no hospital at all.
+                if let savedId { selectedHospitalId = savedId }
+                if savedId != nil, thenEntry {
                     self.sheet = .entry(existing: nil, presetType: "extension")
                 }
             }
@@ -556,7 +560,8 @@ private struct HospitalFormSheet: View {
     let model: ExtensionsModel
     let existing: DirectorySnapshot.Hospital?
     let thenEntry: Bool
-    let onDone: (Bool) -> Void
+    /// The saved hospital's id on success (created or renamed), nil on cancel.
+    let onDone: (_ savedId: String?) -> Void
     @Environment(\.dismiss) private var dismiss
     @State private var name = ""
     @State private var nameAr = ""
@@ -613,16 +618,26 @@ private struct HospitalFormSheet: View {
         }
         let nameArTrimmed = nameAr.trimmingCharacters(in: .whitespacesAndNewlines)
         let existing = self.existing
-        model.send { state in
-            try await model.core.upsertHospital(state, hospitalId: existing?.id, name: trimmed, nameAr: nameArTrimmed)
+        Task { @MainActor in
+            var savedId = existing?.id
+            let applied = await model.run { state in
+                let next = try await model.core.upsertHospital(state, hospitalId: existing?.id, name: trimmed, nameAr: nameArTrimmed)
+                if existing == nil {
+                    // createHospital appends: the new record is the last one.
+                    savedId = DirectorySnapshot.hospitals(in: next).last?.id
+                }
+                return next
+            }
+            if applied {
+                dismiss()
+                onDone(savedId)
+            }
         }
-        dismiss()
-        onDone(true)
     }
 
     private func cancel() {
         dismiss()
-        onDone(false)
+        onDone(nil)
     }
 }
 
