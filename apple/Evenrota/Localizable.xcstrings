@@ -2,6 +2,11 @@
   "sourceLanguage": "en",
   "version": "1.0",
   "strings": {
+    "rotaMoreActions": { "extractionState": "manual", "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Generation options" } } } },
+    "rotaSetupNeedsAttention": { "extractionState": "manual", "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Review Department setup" } } } },
+    "rotaWeekOverview": { "extractionState": "manual", "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Week at a glance" } } } },
+    "rotaPreviousWeek": { "extractionState": "manual", "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Previous week" } } } },
+    "rotaNextWeek": { "extractionState": "manual", "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Next week" } } } },
     "insightsFailed": { "extractionState": "manual", "localizations": { "en": { "stringUnit": { "state": "translated", "value": "The results could not be loaded or are no longer current. Refresh and try again." } } } },
     "insightsLoading": { "extractionState": "manual", "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Loading results" } } } },
     "insightsAllGrades": { "extractionState": "manual", "localizations": { "en": { "stringUnit": { "state": "translated", "value": "All Grades" } } } },

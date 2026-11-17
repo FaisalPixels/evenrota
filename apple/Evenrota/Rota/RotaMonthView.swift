@@ -6,6 +6,109 @@ struct RotaCellSelection: Identifiable, Equatable {
     var id: String { "\(date)|\(slotId)" }
 }
 
+struct RotaWeekOverview: View {
+    let view: RotaViewData
+    let select: (RotaCellSelection) -> Void
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @State private var week = 0
+    @ScaledMetric(relativeTo: .caption) private var cellWidth: CGFloat = 52
+    @ScaledMetric(relativeTo: .caption) private var slotWidth: CGFloat = 88
+
+    private var lastWeek: Int { max(0, (view.dates.count - 1) / 7) }
+    private var dates: [RotaDate] {
+        Array(view.dates.dropFirst(min(week, lastWeek) * 7).prefix(7))
+    }
+
+    var body: some View {
+        if !dynamicTypeSize.isAccessibilitySize && !view.dates.isEmpty {
+            SetupCard(identifier: "rota.weekOverview") {
+                HStack {
+                    Text("rotaWeekOverview")
+                        .font(.subheadline.weight(.semibold))
+                        .accessibilityAddTraits(.isHeader)
+                    Spacer(minLength: 0)
+                    Button { week = max(0, week - 1) } label: {
+                        Image(systemName: "chevron.backward").frame(width: 44, height: 44)
+                    }
+                    .disabled(week == 0)
+                    .accessibilityLabel(Text("rotaPreviousWeek"))
+                    Button { week = min(lastWeek, week + 1) } label: {
+                        Image(systemName: "chevron.forward").frame(width: 44, height: 44)
+                    }
+                    .disabled(week >= lastWeek)
+                    .accessibilityLabel(Text("rotaNextWeek"))
+                }
+                ScrollView(.horizontal) {
+                    Grid(horizontalSpacing: Tokens.Spacing.base, verticalSpacing: Tokens.Spacing.base) {
+                        GridRow {
+                            Color.clear.frame(width: slotWidth, height: 1)
+                                .accessibilityHidden(true)
+                            ForEach(dates, id: \.date) { day in
+                                VStack(spacing: Tokens.Spacing.base) {
+                                    if let date = SetupClock.date(fromISO: day.date) {
+                                        Text(date.formatted(.dateTime.weekday(.abbreviated)))
+                                            .font(.caption2)
+                                        Text(date.formatted(.dateTime.day()))
+                                            .font(.subheadline.weight(.semibold))
+                                    }
+                                }
+                                .frame(width: cellWidth, height: 44)
+                                .accessibilityLabel(Text(verbatim: RotaWords.date(day.date)))
+                            }
+                        }
+                        ForEach(view.slots, id: \.id) { slot in
+                            GridRow(alignment: .center) {
+                                Text(verbatim: slot.name)
+                                    .font(.caption.weight(.medium))
+                                    .frame(width: slotWidth, alignment: .leading)
+                                    .fixedSize(horizontal: false, vertical: true)
+                                ForEach(dates, id: \.date) { day in
+                                    if let cell = slot.cells.first(where: { $0.date == day.date }) {
+                                        Button { select(RotaCellSelection(date: day.date, slotId: slot.id)) } label: {
+                                            VStack(spacing: Tokens.Spacing.base) {
+                                                if cell.holders.isEmpty {
+                                                    Text(.dash)
+                                                } else {
+                                                    ForEach(cell.holders, id: \.doctorId) { holder in
+                                                        HStack(spacing: 2) {
+                                                            Text(verbatim: initials(holder.doctorName))
+                                                            if holder.pinned {
+                                                                Image(systemName: "pin.fill").font(.caption2)
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                                if cell.missing > 0 {
+                                                    Image(systemName: "exclamationmark.circle")
+                                                }
+                                            }
+                                            .font(.caption.weight(.medium))
+                                            .frame(width: cellWidth)
+                                            .frame(minHeight: 44)
+                                            .padding(.vertical, Tokens.Spacing.base)
+                                            .background(Color("Surface2"), in: RoundedRectangle(cornerRadius: Tokens.Radius.lg))
+                                        }
+                                        .buttonStyle(.plain)
+                                        .disabled(cell.required == 0 && cell.assigned == 0)
+                                        .accessibilityLabel(Text(verbatim: "\(RotaWords.date(day.date)), \(slot.name), \(cell.holders.map(\.doctorName).joined(separator: ", "))"))
+                                        .accessibilityValue(Text(.rotaAssigned(cell.assigned, cell.required)))
+                                        .accessibilityIdentifier("rota.overview.\(day.date).\(slot.id)")
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            .onChange(of: view.month) { _, _ in week = 0 }
+        }
+    }
+
+    private func initials(_ name: String) -> String {
+        name.split(whereSeparator: \.isWhitespace).prefix(2).compactMap(\.first).map(String.init).joined()
+    }
+}
+
 struct RotaMonthView: View {
     let view: RotaViewData
     let select: (RotaCellSelection) -> Void
