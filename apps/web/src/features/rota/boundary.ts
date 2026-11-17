@@ -16,10 +16,10 @@ export interface NextMonthBoundaryInputs {
   after: ValidateInput;
 }
 
-export function nextMonthBoundarySnapshot(record: DepartmentRecord, month: MonthKey): NextMonthBoundarySnapshot | null {
+export function nextMonthBoundarySnapshot(record: DepartmentRecord, month: MonthKey): NextMonthBoundarySnapshot {
   const nextMonth = shiftMonth(month, 1);
   const calls = latestCalls(record.months[nextMonth]);
-  return calls.length === 0 ? null : { month: nextMonth, calls };
+  return { month: nextMonth, calls };
 }
 
 export function nextMonthBoundaryInputs(
@@ -27,9 +27,8 @@ export function nextMonthBoundaryInputs(
   month: MonthKey,
   beforeCalls: Call[],
   afterCalls: Call[],
-): NextMonthBoundaryInputs | null {
+): NextMonthBoundaryInputs {
   const snapshot = nextMonthBoundarySnapshot(record, month);
-  if (!snapshot) return null;
 
   const current = record.months[month] ?? emptyMonth(month);
   const inputFor = (calls: Call[]) => {
