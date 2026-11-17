@@ -76,8 +76,7 @@ struct SetupCard<Content: View>: View {
         }
         .padding(Tokens.Spacing.base * 4)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color("Surface"), in: RoundedRectangle(cornerRadius: Tokens.Radius.xl))
-        .overlay(RoundedRectangle(cornerRadius: Tokens.Radius.xl).strokeBorder(Color("Line")))
+        .cardSurface()
         .accessibilityElement(children: .contain)
         .modifier(OptionalIdentifier(identifier: identifier))
     }
@@ -146,14 +145,15 @@ struct SetupError: View {
 
 // MARK: Buttons
 
-/// The web's secondary and danger buttons in token colours; `prominent` is the primary.
+/// Apricot primary actions; neutral secondary actions; semantic destructive actions.
 struct SetupButtonStyle: ButtonStyle {
     enum Kind { case primary, secondary, danger }
     var kind: Kind = .secondary
     @Environment(\.isEnabled) private var isEnabled
 
     func makeBody(configuration: Configuration) -> some View {
-        configuration.label
+        let shape = RoundedRectangle(cornerRadius: Tokens.Radius.xl3, style: .continuous)
+        return configuration.label
             .font(.system(Tokens.TextStyle.base, weight: .semibold))
             .multilineTextAlignment(.center)
             .foregroundStyle(isEnabled ? foreground : Color("Muted"))
@@ -161,15 +161,15 @@ struct SetupButtonStyle: ButtonStyle {
             .padding(.horizontal, Tokens.Spacing.base * 4)
             .frame(minHeight: 44)
             // Disabled: Muted on Surface2, which keeps 4.5:1 (plan 019), rather than a faded colour.
-            .background(isEnabled ? background : Color("Surface2"), in: Capsule())
-            .overlay(Capsule().strokeBorder(kind == .secondary || !isEnabled ? Color("Line") : Color.clear))
+            .background(isEnabled ? background : Color("Surface2"), in: shape)
+            .overlay(shape.strokeBorder(kind == .secondary || !isEnabled ? Color("Line") : Color.clear))
             .opacity(configuration.isPressed ? 0.75 : 1)
-            .contentShape(Capsule())
+            .contentShape(shape)
     }
 
     private var foreground: Color {
         switch kind {
-        case .primary: Color("OnAccent")
+        case .primary: Color("HomeOnHighlight")
         case .secondary: Color("AccentStrong")
         case .danger: Color("OnHard")
         }
@@ -177,7 +177,7 @@ struct SetupButtonStyle: ButtonStyle {
 
     private var background: Color {
         switch kind {
-        case .primary: Color("Accent")
+        case .primary: Color("HomeHighlight")
         case .secondary: Color("Surface")
         case .danger: Color("Hard")
         }
@@ -204,7 +204,8 @@ struct SetupTextField: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Tokens.Spacing.base) {
             SetupLabel(Text(verbatim: label))
-            TextField(shortTitle ?? label, text: $draft, prompt: nil)
+            TextField(shortTitle ?? label, text: $draft,
+                      prompt: Text(verbatim: shortTitle ?? label).foregroundStyle(Color("Muted")))
                 .accessibilityLabel(Text(verbatim: label))
                 .keyboardType(keyboard)
                 .autocorrectionDisabled()
@@ -259,7 +260,8 @@ struct SetupFormField: View {
             if showsLabel {
                 SetupLabel(Text(verbatim: label))
             }
-            TextField(shortTitle ?? label, text: $text, prompt: nil)
+            TextField(shortTitle ?? label, text: $text,
+                      prompt: Text(verbatim: shortTitle ?? label).foregroundStyle(Color("Muted")))
                 .accessibilityLabel(Text(verbatim: accessibilityLabel ?? shortTitle ?? label))
                 .keyboardType(keyboard)
                 .autocorrectionDisabled()
@@ -292,6 +294,7 @@ struct KeyboardDoneBar: ViewModifier {
                 } label: {
                     Text(.setupKeyboardDone)
                 }
+                .tint(Color("AccentStrong"))
                 .accessibilityIdentifier("setup.keyboard.done")
             }
         }

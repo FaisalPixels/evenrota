@@ -1,7 +1,7 @@
 // generated from design/tokens.json; do not edit
 
 /** The browser chrome colour (index.html's theme-color): the light sidebar. */
-export const THEME_COLOR = '#10302b';
+export const THEME_COLOR = '#0b3440';
 
 /** The PDF sheet's colours (features/export/pdf.ts). */
 export const PDF_FILLS: Readonly<Record<'weekendFill' | 'holidayFill' | 'headerFill' | 'gridLine' | 'draftLabel' | 'watermark', string>> = {

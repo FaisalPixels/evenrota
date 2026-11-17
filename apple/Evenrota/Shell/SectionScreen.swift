@@ -37,7 +37,7 @@ struct SectionScreen: View {
     private var placeholder: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Tokens.Spacing.base * 4) {
-                Wordmark()
+                Wordmark(foreground: Color("HomeOnCanvas"))
                 DocumentBanners()
                 card {
                     Text(section.title)
@@ -67,8 +67,9 @@ struct SectionScreen: View {
             .padding(Tokens.Spacing.base * 4)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .background(Color("Canvas"))
+        .brandScreen()
         .navigationTitle(Text(section.title))
+        .navigationBarTitleDisplayMode(.inline)
     }
 
     @ViewBuilder
@@ -148,8 +149,7 @@ struct SectionScreen: View {
         }
         .padding(Tokens.Spacing.base * 4)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color("Surface"), in: RoundedRectangle(cornerRadius: Tokens.Radius.xl))
-        .overlay(RoundedRectangle(cornerRadius: Tokens.Radius.xl).strokeBorder(Color("Line")))
+        .cardSurface()
     }
 }
 
