@@ -1,11 +1,19 @@
 import type { Call, GenerateInput, GenerateOptions, GenerateResult, ISODate, MonthInput, MonthKey } from '@rota/engine';
+import { addDays, monthDates, monthOf } from '@rota/engine';
 import { emptyMonth } from '../../state/factory';
-import { isPublished } from '../../state/selectors';
+import { isPublished, latestCalls, monthInput } from '../../state/selectors';
 import type { DepartmentRecord, MonthRecord } from '../../state/types';
 import { canonicalJson, callContentFingerprint, clearGeneratedKinds, writeKindOverrides } from './editor';
 import { callKey } from './ops';
 
 export { canonicalJson };
+
+export function generationInput(record: DepartmentRecord, month: MonthKey): GenerateInput {
+  const input = monthInput(record, month);
+  const next = monthOf(addDays(monthDates(month).at(-1)!, 1));
+  const calls = latestCalls(record.months[next]);
+  return calls.length ? { ...input, followingMonth: { month: next, calls } } : input;
+}
 
 export interface GenerationBase {
   draft: Call[];

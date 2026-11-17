@@ -11,7 +11,7 @@ import {
 } from '@rota/engine';
 import type { Call, CandidateNote, GenerateOptions, GenerateResult, ISODate, MonthKey, RuleBreak, Slot, ValidateInput, WhatWouldItTake } from '@rota/engine';
 import { solveTimeoutMs } from '../../apps/web/src/engine/solveBudget';
-import { prepareGeneration, commitGeneration, inputFingerprint } from '../../apps/web/src/features/rota/generation';
+import { prepareGeneration, commitGeneration, generationInput, inputFingerprint } from '../../apps/web/src/features/rota/generation';
 import { emptyMonth } from '../../apps/web/src/state/factory';
 import { monthInput, slotIdentityParts } from '../../apps/web/src/state/selectors';
 import { affectedDoctors, diffCallBackHours, diffCalls, hasUnpublishedChanges, publish } from '../../apps/web/src/features/publish/revisions';
@@ -734,12 +734,12 @@ function prepareRotaGeneration(context: Context, generation: RotaGeneration | un
     if (mode === 'full') return refuse('published');
   }
   const plan = prepareGeneration({
-    input: context.input, draft: context.monthRecord.draft, pinned: context.monthRecord.pinned,
+    input: generationInput(context.record, context.month), draft: context.monthRecord.draft, pinned: context.monthRecord.pinned,
     revisions: context.monthRecord.revisions.length, seed, from, options,
   });
   const descriptor = { departmentId: context.departmentId, month: context.month, mode, seed,
     ...(from ? { from } : {}), ...(options ? { options } : {}) };
-  const preparation: RotaGenerationPreparation = { ...descriptor, token: canonicalJson({ context: context.token, ...descriptor }) };
+  const preparation: RotaGenerationPreparation = { ...descriptor, token: canonicalJson({ context: context.token, input: plan.base.inputFingerprint, ...descriptor }) };
   return {
     ok: true as const,
     input: plan.input,
@@ -764,20 +764,20 @@ function commitRotaGeneration(context: Context, request: RotaRequest) {
   if (preparation.token !== prepared.preparation.token) return refuse('stale');
   if (!request.now || !Number.isFinite(Date.parse(request.now))) return refuse('invalid-time');
   const result = request.result;
-  if (!result || result.status === 'failed') return refuse('failed');
+  if (!result || result.status === 'failed') return { ok: false, refusal: { code: 'failed', message: result?.followingMonthRefusal?.message } };
   if (!['optimal', 'time-limit'].includes(result.status) || !Array.isArray(result.calls) ||
       !result.calls.every(call => call && isISODate(call.date) && monthOf(call.date) === context.month &&
         typeof call.slotId === 'string' && typeof call.doctorId === 'string') || !Array.isArray(result.stages)) {
     return refuse('invalid-result');
   }
   const plan = prepareGeneration({
-    input: context.input, draft: context.monthRecord.draft, pinned: context.monthRecord.pinned,
+    input: generationInput(context.record, context.month), draft: context.monthRecord.draft, pinned: context.monthRecord.pinned,
     revisions: context.monthRecord.revisions.length, seed: preparation.seed, from: preparation.from,
     options: preparation.options,
   });
   const decision = commitGeneration({
     record: context.record, month: context.month, plan, result, now: request.now,
-    currentInputFingerprint: inputFingerprint(context.input),
+    currentInputFingerprint: inputFingerprint(generationInput(context.record, context.month)),
   });
   if (decision.outcome !== 'applied') return refuse(decision.outcome);
   const state = updateMonth(context.state, context.departmentId, context.month, decision.month);

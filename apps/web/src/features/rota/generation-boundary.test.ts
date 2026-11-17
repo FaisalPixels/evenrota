@@ -1,0 +1,148 @@
+// @vitest-environment node
+import { describe, expect, it } from 'vitest';
+import { generate, validateRota, type Call, type RuleSettings } from '@rota/engine';
+import { newDepartmentRecord } from '../../state/factory';
+import { latestCalls, monthInput } from '../../state/selectors';
+import type { AppState, DepartmentRecord } from '../../state/types';
+import { prepareGeneration, commitGeneration, generationInput, inputFingerprint } from './generation';
+import { runRota, type ROTA_KINDS } from '../../../../../apple/core/rota';
+
+const month = '2026-04';
+const nextMonth = '2026-05';
+const now = '2026-04-01T10:00:00.000Z';
+const aprilCall: Call = { date: '2026-04-30', slotId: 'night', doctorId: 'invented-a' };
+const mayCall: Call = { ...aprilCall, date: '2026-05-01' };
+const mayWorkingCopy: Call = { ...mayCall, date: '2026-05-10' };
+
+function fixture() {
+  const record = newDepartmentRecord('Example General Hospital: General Surgery (invented)', 'generic');
+  record.department.id = 'boundary-probe';
+  record.department.grades = [{ id: 'g', name: 'Invented grade', isResident: true }];
+  record.department.doctors = [{ id: 'invented-a', name: 'Invented Doctor', gradeId: 'g', activeFrom: '2026-04-30', activeTo: '2026-05-31' }];
+  record.department.slots = [{ id: 'night', name: 'Night', gradeIds: ['g'], count: { weekday: 1, weekend: 1 }, hours: { weekday: { start: '20:00', hours: 8 } } }];
+  record.department.attachments = [];
+  record.department.holidays = [];
+  record.department.weekendDays = [0, 6];
+  delete record.department.academicDay;
+  for (const rule of Object.values(record.department.rules)) rule.strength = 'off';
+  record.department.rules.minRest = { strength: 'hard', weight: 1, hours: 24 };
+  record.department.rules.postCallOff = { strength: 'hard', weight: 1 };
+  record.firstMonth = month;
+  record.openingBalanceSkipped = true;
+  record.months = {
+    [month]: { month, draft: [], pinned: [], revisions: [] },
+    [nextMonth]: { month: nextMonth, draft: [mayWorkingCopy], pinned: [], revisions: [{ number: 0, publishedAt: now, calls: [mayCall], changes: [] }] },
+  };
+  const state: AppState = { schemaVersion: 11, departments: [record], hospitals: [], activeDepartmentId: record.department.id, lastBackupAt: null };
+  return { state, record };
+}
+
+function hardInMay(record: DepartmentRecord) {
+  return validateRota({ ...monthInput(record, nextMonth), calls: latestCalls(record.months[nextMonth]) }).breaks.filter(b => b.strength === 'hard');
+}
+
+async function value(kind: (typeof ROTA_KINDS)[number], state: AppState, extra: Record<string, unknown> = {}) {
+  return (await runRota(kind, { state, departmentId: 'boundary-probe', month, editing: true, today: '2026-04-01', ...extra })).value as Record<string, any>;
+}
+
+function planFor(record: DepartmentRecord, from?: '2026-04-30') {
+  const current = record.months[month]!;
+  return prepareGeneration({ input: generationInput(record, month), draft: current.draft, pinned: current.pinned,
+    revisions: 0, seed: 7, from, options: { stageTimeLimitSeconds: 3 } });
+}
+
+describe('Generate respects authoritative following-month Calls', () => {
+  it('leaves the unsafe place missing on web and native core rather than committing Hard recovery breaks', async () => {
+    const { state, record } = fixture();
+    const saved = structuredClone(state);
+    expect(hardInMay(record)).toEqual([]);
+    const plan = planFor(record);
+    const prepared = await value('rotaPrepareGeneration', state, { generation: { mode: 'full', seed: 7, options: { stageTimeLimitSeconds: 3 } } });
+    expect(prepared.ok).toBe(true);
+    expect(prepared.input).toEqual(plan.input);
+    const result = await generate(prepared.input);
+    expect(result.status).not.toBe('failed');
+    expect(result.calls).not.toContainEqual(aprilCall);
+    expect(result.empty).toContainEqual(expect.objectContaining({ date: aprilCall.date, slotId: aprilCall.slotId }));
+    const native = await value('rotaCommitGeneration', state, { preparation: prepared.preparation, result, now });
+    const web = commitGeneration({ record, month, plan, result, now, currentInputFingerprint: inputFingerprint(generationInput(record, month)) });
+    expect(native.ok).toBe(true);
+    expect(web.outcome).toBe('applied');
+    if (web.outcome !== 'applied') throw new Error('Web did not apply generation');
+    expect(hardInMay({ ...record, months: { ...record.months, [month]: web.month } })).toEqual([]);
+    expect(hardInMay(native.state.departments[0])).toEqual([]);
+    expect(native.state.departments[0].months[nextMonth]).toEqual(saved.departments[0]!.months[nextMonth]);
+    expect(state).toEqual(saved);
+  });
+
+  it.each([
+    ['weeklyHours', { strength: 'hard', weight: 1, maxAverage: 8, windowDays: 7 }],
+    ['rollingHours', { strength: 'hard', weight: 1, max: 8, windowHours: 48 }],
+    ['maxConsecutiveNights', { strength: 'hard', weight: 1, max: 1 }],
+    ['maxConsecutiveDays', { strength: 'hard', weight: 1, max: 1 }],
+    ['maxConsecutiveLongShifts', { strength: 'hard', weight: 1, max: 1, longShiftHours: 6 }],
+    ['callGap', { strength: 'hard', weight: 1, minDays: 2 }],
+  ] as const)('honours the broader Hard %s rule', async (id, setting) => {
+    const { record } = fixture();
+    for (const rule of Object.values(record.department.rules)) rule.strength = 'off';
+    Object.assign(record.department.rules, { [id]: setting } as Partial<RuleSettings>);
+    const result = await generate(planFor(record).input);
+    expect(result.status).not.toBe('failed');
+    expect(result.calls).not.toContainEqual(aprilCall);
+    expect(hardInMay({ ...record, months: { ...record.months, [month]: { ...record.months[month]!, draft: result.calls } } })).toEqual([]);
+  });
+
+  it.each(['pinned', 'kept'] as const)('refuses a conflicting %s Call, names both sides, and leaves both months unchanged', async kind => {
+    const { state, record } = fixture();
+    const call = kind === 'pinned' ? aprilCall : { ...aprilCall, date: '2026-04-29' as const };
+    record.months[month]!.draft = [call];
+    record.months[month]!.pinned = kind === 'pinned' ? [call] : [];
+    if (kind === 'kept') {
+      record.department.doctors[0]!.activeFrom = '2026-04-29';
+      record.department.rules.minRest.hours = 48;
+    }
+    const saved = structuredClone(state);
+    const from = kind === 'kept' ? '2026-04-30' : undefined;
+    const plan = planFor(record, from);
+    const generation = { mode: from ? 'partial' : 'full', seed: 7, ...(from ? { from } : {}), options: { stageTimeLimitSeconds: 3 } };
+    const prepared = await value('rotaPrepareGeneration', state, { generation });
+    const result = await generate(prepared.input);
+    expect(result.status).toBe('failed');
+    expect(result.stages).toEqual([]);
+    expect(result.followingMonthRefusal?.message).toContain(kind === 'kept' ? '29 Apr' : '30 Apr');
+    expect(result.followingMonthRefusal?.message).toContain('1 May');
+    expect(result.followingMonthRefusal?.message).toContain('Invented Doctor');
+    expect(result.followingMonthRefusal?.message).toContain('Night');
+    const native = await value('rotaCommitGeneration', state, { preparation: prepared.preparation, result, now });
+    expect(native.ok).toBe(false);
+    expect(native.refusal.message).toBe(result.followingMonthRefusal?.message);
+    expect(commitGeneration({ record, month, plan, result, now, currentInputFingerprint: inputFingerprint(generationInput(record, month)) }).outcome).toBe('failed');
+    expect(state).toEqual(saved);
+  });
+
+  it('invalidates an authoritative change but ignores a working-copy change behind a published next month', async () => {
+    const { state, record } = fixture();
+    const plan = planFor(record);
+    const prepared = await value('rotaPrepareGeneration', state, { generation: { mode: 'full', seed: 7, options: { stageTimeLimitSeconds: 3 } } });
+    const result = await generate(prepared.input);
+    record.months[nextMonth]!.draft = [];
+    expect(inputFingerprint(generationInput(record, month))).toBe(plan.base.inputFingerprint);
+    expect((await value('rotaCommitGeneration', state, { preparation: prepared.preparation, result, now })).ok).toBe(true);
+    record.months[nextMonth]!.revisions[0]!.calls = [];
+    expect((await value('rotaCommitGeneration', state, { preparation: prepared.preparation, result, now })).refusal.code).toBe('stale');
+    expect(commitGeneration({ record, month, plan, result, now, currentInputFingerprint: inputFingerprint(generationInput(record, month)) }).outcome).toBe('inputs-changed');
+  });
+
+  it('uses an unpublished next-month Draft and leaves unrelated pre-existing next-month breaks alone', async () => {
+    const { record } = fixture();
+    record.months[nextMonth]!.revisions = [];
+    expect(planFor(record).input.followingMonth?.calls).toEqual([mayWorkingCopy]);
+    record.months[nextMonth]!.draft = [{ ...mayCall, date: '2026-05-10' }, { ...mayCall, date: '2026-05-11' }];
+    const before = hardInMay(record);
+    expect(before.length).toBeGreaterThan(0);
+    const result = await generate(planFor(record).input);
+    expect(result.status).not.toBe('failed');
+    expect(result.calls.length).toBeGreaterThan(0);
+    expect(hardInMay({ ...record, months: { ...record.months, [month]: { ...record.months[month]!, draft: result.calls } } })).toEqual(before);
+  });
+});
