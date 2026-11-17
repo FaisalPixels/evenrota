@@ -2422,6 +2422,10 @@ extension XCTestCase {
                 $0.buttons.allElementsBoundByIndex.contains { $0.isHittable }
             }
             for bar in visibleTabBars { bottom = min(bottom, bar.frame.minY - clearance) }
+            let sections = app.otherElements["navigation.sections"]
+            if sections.exists && sections.buttons.allElementsBoundByIndex.contains(where: { $0.isHittable }) {
+                bottom = min(bottom, sections.frame.minY - clearance)
+            }
             let keyboard = app.keyboards.firstMatch
             if keyboard.exists { bottom = min(bottom, keyboard.frame.minY - clearance) }
             // A clipped edge does not require a drag when the actual tap
