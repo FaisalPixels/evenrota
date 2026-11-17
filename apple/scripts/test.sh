@@ -31,8 +31,8 @@ apple=$(cd "$here/.." && pwd)
 root=$(cd "$apple/.." && pwd)
 out="$apple/.build-out"
 
-# iPhone-only acceptance; iOS 26.0 is the minimum (DECISIONS §24).
-DEFAULT_DEVICES="iPhone SE (3rd generation)@26.0
+# iPhone-only acceptance; iOS 26.5 is the minimum (owner decision D6).
+DEFAULT_DEVICES="iPhone SE (3rd generation)@26.5
 iPhone 17 Pro Max@27.0"
 
 devices=""

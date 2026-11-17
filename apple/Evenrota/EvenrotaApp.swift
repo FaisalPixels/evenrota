@@ -1,5 +1,6 @@
 // Evenrota for iPhone, iPad and Mac ("Designed for iPad"): native SwiftUI
 // screens around the unchanged TypeScript engine (ADR 0002, option A).
+import EvenrotaSubscriptions
 import SwiftUI
 
 @main

@@ -3,7 +3,7 @@ import PackageDescription
 
 let package = Package(
     name: "EvenrotaSubscriptions",
-    platforms: [.iOS("26.0")],
+    platforms: [.iOS("26.5")],
     products: [.library(name: "EvenrotaSubscriptions", targets: ["EvenrotaSubscriptions"])],
     targets: [
         .target(name: "EvenrotaSubscriptions"),
