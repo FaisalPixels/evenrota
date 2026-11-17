@@ -60,6 +60,25 @@ function weekendBoundaryFixture() {
   return { state, record };
 }
 
+function cycleBlockBoundaryFixture(nextStatus: 'absent' | 'unpublished' | 'published-empty') {
+  const { state, record } = fixture();
+  for (const rule of Object.values(record.department.rules)) rule.strength = 'off';
+  record.department.rules.cycleBlock = { strength: 'hard', weight: 1 };
+  record.department.slots[0] = {
+    ...record.department.slots[0]!,
+    cycle: { anchorDate: '2026-04-30', onDays: 2, offDays: 2 },
+  };
+  record.months[month] = { month, draft: [aprilCall], pinned: [aprilCall], revisions: [] };
+  if (nextStatus === 'absent') delete record.months[nextMonth];
+  else record.months[nextMonth] = {
+    month: nextMonth,
+    draft: [],
+    pinned: [],
+    revisions: nextStatus === 'published-empty' ? [{ number: 0, publishedAt: now, calls: [], changes: [] }] : [],
+  };
+  return { state, record };
+}
+
 function sessionBoundaryFixture(sessions = ['2026-05-01'], absentNextMonth = false) {
   const { state, record } = fixture();
   for (const rule of Object.values(record.department.rules)) rule.strength = 'off';
@@ -90,6 +109,40 @@ function planFor(record: DepartmentRecord, from?: '2026-04-30') {
 }
 
 describe('Generate respects authoritative following-month Calls', () => {
+  it('fingerprints publication of an empty following-month Revision', () => {
+    const { record } = cycleBlockBoundaryFixture('unpublished');
+    const unpublished = generationInput(record, month);
+    const fingerprint = inputFingerprint(unpublished);
+    record.months[nextMonth]!.revisions = [{ number: 0, publishedAt: now, calls: [], changes: [] }];
+
+    const published = generationInput(record, month);
+
+    expect(unpublished.followingMonth?.published).toBe(false);
+    expect(published.followingMonth?.published).toBe(true);
+    expect(inputFingerprint(published)).not.toBe(fingerprint);
+  });
+
+  it.each([
+    ['an absent May record', 'absent', true],
+    ['an empty unpublished May Draft', 'unpublished', true],
+    ['an authoritative Published EMPTY May Revision', 'published-empty', false],
+  ] as const)('treats the cross-month Hard Cycle Block correctly for %s', async (_description, nextStatus, unplanned) => {
+    const { state, record } = cycleBlockBoundaryFixture(nextStatus);
+    const before = structuredClone(state);
+
+    const result = await generate(planFor(record).input);
+
+    if (unplanned) {
+      expect(result.status).not.toBe('failed');
+      expect(result.calls).toContainEqual(aprilCall);
+      expect(result.followingMonthRefusal).toBeUndefined();
+    } else {
+      expect(result.status).toBe('failed');
+      expect(result.followingMonthRefusal?.breaks.some(b => b.ruleId === 'cycleBlock')).toBe(true);
+    }
+    expect(state).toEqual(before);
+  });
+
   it('covers a weekday despite pre-existing Hard weekend excess in May', async () => {
     const { record } = weekendBoundaryFixture();
     const before = hardInMay(record);
@@ -132,7 +185,7 @@ describe('Generate respects authoritative following-month Calls', () => {
     expect(result.status).not.toBe('failed');
     expect(result.calls).not.toContainEqual(aprilCall);
     expect(result.empty).toContainEqual(expect.objectContaining({ date: aprilCall.date, slotId: aprilCall.slotId }));
-    expect(plan.input.followingMonth).toEqual({ month: nextMonth, calls: [] });
+    expect(plan.input.followingMonth).toEqual({ month: nextMonth, calls: [], published: false });
 
     const afterRecord = {
       ...record,

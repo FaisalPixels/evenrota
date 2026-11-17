@@ -371,11 +371,13 @@ export interface MonthInput {
    */
   openingTotalsThrough?: ISODate;
   holidayHistory?: HolidayWorked[];
+  /** Boundary context metadata for an immediate following-month validation. */
+  boundary?: { unplanned: boolean };
 }
 
 export interface GenerateInput extends MonthInput {
   /** Authoritative Calls in the immediate next month; fixed context, never output. */
-  followingMonth?: { month: MonthKey; calls: Call[] };
+  followingMonth?: { month: MonthKey; calls: Call[]; published?: boolean };
   pinned?: Call[];
   /** The current Draft's Calls. With `regenerateFrom`, those before that date are kept. */
   keep?: Call[];

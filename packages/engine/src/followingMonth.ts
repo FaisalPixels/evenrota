@@ -10,7 +10,12 @@ export function followingContext(input: GenerateInput, calls: Call[] = []): Mont
   if (following.month !== next || following.calls.some(call => monthOf(call.date) !== next)) {
     throw new Error('Following-month Calls must belong to the immediate next month.');
   }
-  return new MonthContext({ ...input, month: next, history: [...input.history ?? [], ...calls] });
+  return new MonthContext({
+    ...input,
+    month: next,
+    boundary: { unplanned: following.calls.length === 0 && !following.published },
+    history: [...input.history ?? [], ...calls],
+  });
 }
 
 export function followingMonthRefusal(input: GenerateInput, calls: Call[]): GenerateResult['followingMonthRefusal'] {

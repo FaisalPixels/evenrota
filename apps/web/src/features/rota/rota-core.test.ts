@@ -1156,7 +1156,7 @@ describe('native generation preparation and commit', () => {
     const shared = prepareGeneration(args);
     const prepared = await value('rotaPrepareGeneration', { ...request(f.state), generation: { mode, seed: 7, from, options } });
     expect(prepared.ok).toBe(true);
-    expect(prepared.input).toEqual({ ...shared.input, followingMonth: { month: '2026-05', calls: [] } });
+    expect(prepared.input).toEqual({ ...shared.input, followingMonth: { month: '2026-05', calls: [], published: false } });
     expect(prepared.budgetMilliseconds).toBe(90_000);
     expect(prepared.snapshot.editor).toEqual({ draft: f.month.draft, pinned: f.month.pinned, kinds: f.month.pendingKinds });
     const committed = await value('rotaCommitGeneration', { ...request(f.state), preparation: prepared.preparation, result, now });

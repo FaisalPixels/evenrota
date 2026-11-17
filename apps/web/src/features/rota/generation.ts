@@ -11,8 +11,9 @@ export { canonicalJson };
 export function generationInput(record: DepartmentRecord, month: MonthKey): GenerateInput {
   const input = monthInput(record, month);
   const next = monthOf(addDays(monthDates(month).at(-1)!, 1));
-  const calls = latestCalls(record.months[next]);
-  return { ...input, followingMonth: { month: next, calls } };
+  const nextRecord = record.months[next];
+  const calls = latestCalls(nextRecord);
+  return { ...input, followingMonth: { month: next, calls, published: isPublished(nextRecord) } };
 }
 
 export interface GenerationBase {
