@@ -58,7 +58,7 @@ final class ScanSmokeTests: XCTestCase {
         // Sample the native test process through recognition and core parsing. This is a
         // sampled RSS peak, not a process-lifetime high-water mark or a claim
         // about Vision's separate system-service allocations.
-        let memory = Task.detached {
+        let memory = Task.detached { @Sendable in
             var peak = baselineBytes
             while !Task.isCancelled {
                 peak = max(peak, Self.residentBytes())
