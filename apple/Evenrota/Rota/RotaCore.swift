@@ -141,6 +141,10 @@ struct RotaViewData: Decodable, Equatable, Sendable {
     let dates: [RotaDate]
     let slots: [RotaSlot]
     let validation: RotaValidation
+    /// Set only when the shared core refuses the stored inputs (today: a
+    /// department marking all seven days weekend); absent for valid views.
+    /// `validation` is then an empty placeholder, never a checked Rota.
+    let validationError: String?
     let breaks: [RotaBreak]
     let capacity: RotaCapacity
     let published: Bool

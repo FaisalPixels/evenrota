@@ -46,6 +46,25 @@ final class SetupModelTests: XCTestCase {
         XCTAssertEqual(window.lastBackupAt, "2026-10-03T00:00:00.000Z")
     }
 
+    /// Weekend days: the shared core refuses all seven — nothing lands and
+    /// the Scheduler sees the core's own message (PR #22 native follow-up).
+    /// Invented data only.
+    @MainActor func testSelectingEveryWeekendDayIsRefusedWithTheCoresMessage() async throws {
+        let folder = try StoreFolder.make()
+        let state = try Fixture.data("acceptance-state.json")
+        _ = try await DocumentStore(directory: folder).save(state, expectedVersion: 0)
+        let window = await readySession(folder)
+        let model = await model()
+        model.attach(window)
+        model.send("department.weekend") { current in
+            try await model.core.setWeekendDays(current, "acceptance-separate", weekendDays: [0, 1, 2, 3, 4, 5, 6])
+        }
+        try await waitUntil("the refusal warns") { model.editError != nil }
+        try assertSameJSON(XCTUnwrap(window.state), state, "the refused selection never lands")
+        XCTAssertTrue(model.editError?.contains("Weekend days must leave at least one non-weekend day.") ?? false,
+                      "the Scheduler sees the core's message, not a generic failure")
+    }
+
     /// F1: an edit dropped by a reload mid-operation warns "not saved".
     @MainActor func testAnEditDroppedByReloadWarnsNotSaved() async throws {
         let folder = try StoreFolder.make()

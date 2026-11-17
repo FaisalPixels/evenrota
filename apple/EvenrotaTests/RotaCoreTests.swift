@@ -57,6 +57,37 @@ final class RotaCoreTests: XCTestCase {
         }
     }
 
+    /// PR #22 native follow-up: a stored all-seven weekendDays department
+    /// decodes a view carrying the shared core's refusal — edit/publish
+    /// actions off — while the stored Rota still exports and the document
+    /// still backs up. Invented data only.
+    @MainActor func testAnAllSevenWeekendMarksTheViewInvalidButStillExportsAndBacksUp() async throws {
+        let state = try Fixture.allWeekendState()
+        let department = "acceptance-separate"
+        let month = "2026-04"
+        let core = RotaCore(engine: { await SharedEngine.get() })
+
+        let view = try await core.view(state, departmentId: department, month: month, editing: false, today: "2026-04-15")
+        XCTAssertEqual(view.validationError, "Weekend days must leave at least one non-weekend day.")
+        XCTAssertFalse(view.actions.canEdit)
+        XCTAssertFalse(view.actions.canMakeChanges)
+        XCTAssertFalse(view.actions.canPublish)
+        XCTAssertFalse(view.actions.canUndo)
+
+        let pdf = try await core.export(state, departmentId: department, month: month, format: .pdf,
+                                        codes: false, includePhones: false, now: "2026-04-15T12:00:00.000Z")
+        XCTAssertFalse(try pdf.contents(format: .pdf).isEmpty)
+
+        let folder = try StoreFolder.make()
+        _ = try await DocumentStore(directory: folder).save(state, expectedVersion: 0)
+        let engine = await SharedEngine.get()
+        let window = DocumentSession(store: DocumentStore(directory: folder), engine: { engine })
+        await window.load()
+        try assertSameJSON(XCTUnwrap(window.state), state, "the document still backs up unchanged")
+        let backup = try window.makeBackup(at: Date(timeIntervalSince1970: 1_777_000_000))
+        XCTAssertFalse(backup.contents.isEmpty)
+    }
+
     @MainActor func testExportRejectsMalformedFileReplies() async throws {
         func file(_ name: String = "rota.pdf", type: String = "application/pdf", base64: String = "JVBERi0=") -> RotaExportData {
             RotaExportData(name: name, contentType: type, base64: base64, draft: true, revisionLabel: nil)
