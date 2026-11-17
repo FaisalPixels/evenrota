@@ -1,4 +1,5 @@
 import type { Call, MonthKey, RuleBreak } from '@rota/engine';
+import { ruleSetting } from '@rota/engine';
 import { latestCalls, monthInput } from '../../state/selectors';
 import { emptyMonth } from '../../state/factory';
 import type { DepartmentRecord } from '../../state/types';
@@ -18,7 +19,7 @@ export interface NextMonthBoundaryInputs {
 
 export function nextMonthBoundarySnapshot(record: DepartmentRecord, month: MonthKey): NextMonthBoundarySnapshot | null {
   const rules = record.department.rules;
-  if (rules.minRest.strength !== 'hard' && rules.postCallOff.strength !== 'hard') return null;
+  if (rules.minRest.strength !== 'hard' && ruleSetting(rules, 'postCallOff').strength !== 'hard') return null;
   const nextMonth = shiftMonth(month, 1);
   const calls = latestCalls(record.months[nextMonth]);
   return calls.length === 0 ? null : { month: nextMonth, calls };

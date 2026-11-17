@@ -7,6 +7,7 @@ import type { DepartmentRecord } from '../../state/types';
 import type { RotaMonthState } from './useRotaMonth';
 import { SlotPanel } from './SlotPanel';
 import type { SelectedCell } from './RotaGrid';
+import { nextMonthBoundaryInputs } from './boundary';
 
 if (typeof HTMLDialogElement !== 'undefined' && !HTMLDialogElement.prototype.showModal) {
   HTMLDialogElement.prototype.showModal = function showModal() { this.open = true; };
@@ -95,6 +96,16 @@ function validateByProposed(baseline: RuleBreak[], proposed: RuleBreak[]): Engin
 
 describe('SlotPanel', () => {
   afterEach(() => setEngineForTests(null));
+
+  it.each(['strict', 'off'] as const)('skips the boundary guard for a legacy Department missing postCallOff when minRest is %s', (strength) => {
+    const record = newDepartmentRecord('Example General Hospital: General Surgery (invented)', 'generic');
+    record.department.rules.minRest = { ...record.department.rules.minRest, strength };
+    delete (record.department.rules as Partial<typeof record.department.rules>).postCallOff;
+    expect(record.months['2026-05']).toBeUndefined();
+
+    expect(nextMonthBoundaryInputs(record, MONTH, [], [])).toBeNull();
+    expect(record.department.rules).not.toHaveProperty('postCallOff');
+  });
 
   it('renders candidate groups in order: Free, Would break, On call elsewhere that day, Blocked', async () => {
     setEngineForTests(
@@ -253,7 +264,7 @@ describe('SlotPanel', () => {
   });
 
   it('rejects What-would-it-take Apply when it adds a following-month Hard rest break', async () => {
-    const record = newDepartmentRecord('Boundary Panel Department', 'saudi-scfhs');
+    const record = newDepartmentRecord('Example General Hospital: General Surgery (invented)', 'saudi-scfhs');
     record.department.doctors = department().doctors;
     const night = { id: 'night', name: 'Night', gradeIds: ['junior'], count: { weekday: 1, weekend: 1 }, hours: { weekday: { start: '20:00', hours: 8 }, weekend: { start: '20:00', hours: 8 } } };
     const day = { id: 'day', name: 'Day', gradeIds: ['junior'], count: { weekday: 1, weekend: 1 }, hours: { weekday: { start: '08:00', hours: 8 }, weekend: { start: '08:00', hours: 8 } } };
@@ -300,7 +311,7 @@ describe('SlotPanel', () => {
   });
 
   it('discards a What-would-it-take result when next-month Calls change during the request', async () => {
-    const record = { ...newDepartmentRecord('Boundary Panel Department', 'saudi-scfhs'), department: department() } as DepartmentRecord;
+    const record = { ...newDepartmentRecord('Example General Hospital: General Surgery (invented)', 'saudi-scfhs'), department: department() } as DepartmentRecord;
     record.department.rules.minRest = { ...record.department.rules.minRest, strength: 'hard', hours: 8 };
     const future: Call = { date: '2026-05-01', slotId: 'jr', doctorId: 'dr-free' };
     record.months['2026-05'] = { ...emptyMonth('2026-05'), draft: [future] };

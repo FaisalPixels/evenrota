@@ -183,3 +183,51 @@ Exit code: 0
 ```
 
 Generation and publication protection against following-month Calls are deliberately not included in this change and remain an explicit outstanding safety boundary. This proposal guard is not a full hidden-cost analysis for every saved Department configuration. No visual check or CI run was performed for this fix branch.
+
+## Review follow-up: legacy optional Post-call setting
+
+Review finding `BUG_pr-review-job-946ed06babc04d528aab071e1cf563ca_0001` identified a compatibility crash when a legacy Department omitted `postCallOff`. The validation-only migration preserves absent rule fields, and the exported engine `ruleSetting` helper resolves an absent setting from `DEFAULT_SETTINGS` without writing it back; the default Post-call strength is `off`. `nextMonthBoundarySnapshot` now uses that helper while continuing to require `minRest` as before. The boundary guard still applies only to Hard `minRest` and `postCallOff`.
+
+The red regression used both Strict and off `minRest`, omitted `postCallOff`, and had no next-month Calls. Before the compatibility fix, both the core `rotaView` route and web boundary helper crashed while reading `.strength` from `undefined`. After the fix, the same four cases pass; the stored rules remain without `postCallOff`.
+
+```text
+PATH="/Users/devin/evenrota-audit-node22/node-v22.23.5-darwin-arm64/bin:$PATH" npm run test -w @rota/web -- --run src/features/rota/rota-core.test.ts src/features/rota/SlotPanel.test.tsx -t 'legacy.*postCallOff' --reporter=dot --silent=false
+Before fix: Test Files  2 failed (2); Tests  4 failed | 91 skipped (95)
+TypeError: Cannot read properties of undefined (reading 'strength')
+After fix: Test Files  2 passed (2); Tests  4 passed | 91 skipped (95)
+```
+
+The requested full gates ran after the canonical fixture-name edits and before this compatibility fix. Root typecheck, schema check, RTL lint, web build, and `TZ=UTC npm test` all passed. The root test run reported 20 engine files / 365 tests and 139 web files / 1576 tests passed. After the compatibility fix, the focused regressions, root typecheck, and web build were rerun and passed. Schema and RTL lint were not rerun after the fix because it changed only boundary TypeScript logic and added tests; their inputs were unchanged.
+
+```text
+PATH="/Users/devin/evenrota-audit-node22/node-v22.23.5-darwin-arm64/bin:$PATH" npm run typecheck
+> @rota/engine@0.1.0 typecheck
+> tsc --noEmit
+> @rota/web@0.1.0 typecheck
+> tsc --noEmit
+Exit code: 0
+
+PATH="/Users/devin/evenrota-audit-node22/node-v22.23.5-darwin-arm64/bin:$PATH" npm run check:schema
+check:schema passed at schema 11.
+
+PATH="/Users/devin/evenrota-audit-node22/node-v22.23.5-darwin-arm64/bin:$PATH" npm run lint:rtl -w @rota/web
+RTL lint passed: no physical-direction classes or CSS properties found.
+
+PATH="/Users/devin/evenrota-audit-node22/node-v22.23.5-darwin-arm64/bin:$PATH" npm run web:build
+Full gate before compatibility fix:
+✓ 2146 modules transformed.
+✓ built in 2.38s
+Exit code: 0
+
+Post-fix web build:
+✓ 2146 modules transformed.
+✓ built in 436ms
+Exit code: 0
+
+PATH="/Users/devin/evenrota-audit-node22/node-v22.23.5-darwin-arm64/bin:$PATH" TZ=UTC npm test
+@rota/engine: Test Files  20 passed (20); Tests  365 passed (365)
+@rota/web: Test Files  139 passed (139); Tests  1576 passed (1576)
+Exit code: 0
+```
+
+The builds emitted two existing non-fatal `node:module` externalization notices and a >500 kB chunk advisory. Other cross-month Hard-rule edit guards are not covered; follow-up tests are required once the broader read-only validator exists. No Publish implementation was added.

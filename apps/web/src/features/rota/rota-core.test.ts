@@ -143,6 +143,18 @@ async function value(kind: (typeof ROTA_KINDS)[number], payload: unknown) {
 }
 
 describe('210a Rota bridge protocol', () => {
+  it.each(['strict', 'off'] as const)('serves a legacy Department without postCallOff when minRest is %s', async (strength) => {
+    const f = fixture();
+    f.record.department.rules.minRest = { ...f.record.department.rules.minRest, strength };
+    delete (f.record.department.rules as Partial<typeof f.record.department.rules>).postCallOff;
+    expect(f.record.months['2026-05']).toBeUndefined();
+
+    const view = await value('rotaView', request(f.state, false));
+
+    expect(view.validation).toBeDefined();
+    expect(f.record.department.rules).not.toHaveProperty('postCallOff');
+  });
+
   it('refuses an earlier-month edit that creates a Hard conflict with a following-month Call', async () => {
     const gradeId = 'grade-invented';
     const f = fixture({ slots: [
