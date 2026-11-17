@@ -142,14 +142,17 @@ struct RotaWeekOverview: View {
     }
 
     @ViewBuilder private var legendItems: some View {
-        Label(view.published ? "rotaLegendAssigned" : "rotaDraft", systemImage: "square.fill")
-            .symbolRenderingMode(.hierarchical)
+        Label {
+            if view.published { Text("rotaLegendAssigned") } else { Text(.rotaDraft) }
+        } icon: { Image(systemName: "square.fill").symbolRenderingMode(.hierarchical) }
         Label("rotaPinned", systemImage: "pin.fill")
             .padding(Tokens.Spacing.base)
             .foregroundStyle(Color("HomeOnHighlight"))
             .background(Color("HomeHighlight"), in: RoundedRectangle(cornerRadius: Tokens.Radius.lg))
         Label("rotaLegendEmpty", systemImage: "minus.square")
         Label("rotaLegendToday", systemImage: "calendar")
+            .padding(Tokens.Spacing.base)
+            .background(Color("HomeHighlight").opacity(0.25), in: RoundedRectangle(cornerRadius: Tokens.Radius.lg))
     }
 
     private func initials(_ name: String) -> String {
