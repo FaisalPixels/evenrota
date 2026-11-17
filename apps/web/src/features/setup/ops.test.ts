@@ -398,6 +398,19 @@ describe('doctorFromForm', () => {
     expect(deps.issued).toEqual([]);
   });
 
+  it('records current operation behavior for syntactically valid reversed active dates', () => {
+    const result = doctorFromForm(form({
+      name: 'Dr Audit',
+      activeFrom: '2026-04-02',
+      activeTo: '2026-04-01',
+    }), fakeDeps());
+    console.info(`Reversed active-date form probe: accepted=${result.ok}`);
+    expect(result.ok).toBe(true);
+    if (!result.ok) throw new Error('expected the current operation result');
+    expect(result.doctor.activeFrom).toBe('2026-04-02');
+    expect(result.doctor.activeTo).toBe('2026-04-01');
+  });
+
   it('gate b: keeps Arabic names and both Arabic digit families, trimmed, with exact key order', () => {
     const deps = fakeDeps();
     const result = doctorFromForm(

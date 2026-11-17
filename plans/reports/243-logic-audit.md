@@ -89,7 +89,7 @@ The initial focused run exposed a missing reason on the synthetic Strict/Hard fi
 
 ### Remaining audit
 
-The generated cases vary 2 Grades, 1–3 Slots, 0–10 Doctors, 1–3 demand, all 28/29/30/31-day month lengths, active dates, Leave, pending/approved day-off requests, exclusions, blocked weekdays, Holidays, and a previous-month history Call on the final day of December. The following targeted expectations are **not yet audited**: broader fairness measures beyond the finite `priorTotal`, `priorWeekend`, `priorHoliday`, `total`, `availableDays`, and `targetTotal` fields checked in the Opening Balance audit; and degenerate zero-Slot/zero-Doctor, over-demand, contradictory-date, all-Leave, invalid-count, and other malformed setup refusals. Count fields are required nonnegative; legacy `targetTotal` is required finite but may be negative and is not clamped. Repeat-input/seed determinism with tied alternatives is covered below; fairness-equity expectations for symmetric ties remain unaudited. Current weekend/Holiday accounting and the all-seven setup refusal are covered separately. No result is claimed for the remaining areas.
+The generated cases vary 2 Grades, 1–3 Slots, 0–10 Doctors, 1–3 demand, all 28/29/30/31-day month lengths, active dates, Leave, pending/approved day-off requests, exclusions, blocked weekdays, Holidays, and a previous-month history Call on the final day of December. The following targeted expectations remain **not yet audited**: broader fairness measures beyond the finite `priorTotal`, `priorWeekend`, `priorHoliday`, `total`, `availableDays`, and `targetTotal` fields checked in the Opening Balance audit; and other malformed setup refusals. Count fields are required nonnegative; legacy `targetTotal` is required finite but may be negative and is not clamped. Repeat-input/seed determinism with tied alternatives is covered below; fairness-equity expectations for symmetric ties remain unaudited. Zero-Slot/zero-Doctor, over-demand, all-Leave, reversed active-date, and malformed-count behavior is recorded below. Current weekend/Holiday accounting and the all-seven setup refusal are covered separately. No result is claimed for the remaining areas.
 
 ## Required milestone gates
 
@@ -331,3 +331,97 @@ Exit code: 0
 ```
 
 The builds emitted two existing non-fatal `node:module` externalization notices and a >500 kB chunk advisory. Other cross-month Hard-rule edit guards are not covered; follow-up tests are required once the broader read-only validator exists. No Publish implementation was added.
+
+## Degenerate input audit follow-up
+
+The four minimized real-solver probes use the canonical invented Department `Example General Hospital: General Surgery (invented)`, April 2026, existing engine fixtures, and 15-second test timeouts. Configurable rule strengths are off; each uses a fixed seed and a 2-second stage limit. Each checks input immutability, no Hard breaks, and the independent `checkGeneratedRota` output checker.
+
+| Scenario | Seed | Result |
+|---|---:|---|
+| One Doctor, zero Slots | 246401 | Optimal; 0 Calls, 0 empty cells; `checkDepartment` reports “The department has no Slots.” |
+| Zero Doctors, one default-demand Slot | 246402 | Optimal; 0 Calls, 30 empty cells; first message: “Audit Junior Slot on Wed 1 Apr is empty: no doctor of an allowed Grade exists.” |
+| One eligible Doctor, one Slot requiring two places daily | 246403 | Optimal; 30 Calls, 30 shortages; required 60, assigned 30, missing 30. Each shortage reports 1 of 2 doctors and one more required. |
+| Two Doctors both on annual Leave all month, one Slot requiring two | 246404 | Optimal; 0 Calls, 30 shortages; required 60, assigned 0, missing 60. Each explanation names both Doctors and says each is on annual Leave. |
+
+Focused engine invocation (Node v22.23.5):
+
+```text
+PATH=/Users/devin/evenrota-audit-node22/node-v22.23.5-darwin-arm64/bin:$PATH npm run test -w @rota/engine -- --run test/degenerate-configurations.audit.test.ts --reporter=verbose --silent=false
+Test Files  1 passed (1)
+     Tests  4 passed (4)
+Duration  254ms
+Exit code 0
+```
+
+On the phase-2-updated PR26 branch, the focused three-engine-suite command reported 3 files / 18 tests passed in 276 ms; the full setup ops test reported 1 file / 90 tests passed. Root typecheck, schema check, RTL lint, and web build also passed. These focused checks were run once; the full repository suite was not rerun.
+
+```text
+PATH=/Users/devin/evenrota-audit-node22/node-v22.23.5-darwin-arm64/bin:$PATH npm run test -w @rota/engine -- --run test/degenerate-configurations.audit.test.ts test/reversed-active-range.audit.test.ts test/staffing-count-validation.audit.test.ts --reporter=verbose --silent=false
+Test Files  3 passed (3)
+     Tests  18 passed (18)
+Duration  276ms
+Exit code 0
+
+PATH=/Users/devin/evenrota-audit-node22/node-v22.23.5-darwin-arm64/bin:$PATH npm run test -w @rota/web -- --run src/features/setup/ops.test.ts --reporter=verbose --silent=false
+tokens:check: 33 generated files match design/tokens.json.
+icons:check: 17 generated brand files match.
+Test Files  1 passed (1)
+     Tests  90 passed (90)
+Exit code 0
+
+PATH=/Users/devin/evenrota-audit-node22/node-v22.23.5-darwin-arm64/bin:$PATH npm run typecheck
+> @rota/engine@0.1.0 typecheck
+> tsc --noEmit
+> @rota/web@0.1.0 typecheck
+> tsc --noEmit
+Exit code 0
+
+PATH=/Users/devin/evenrota-audit-node22/node-v22.23.5-darwin-arm64/bin:$PATH npm run check:schema
+check:schema passed at schema 11.
+
+PATH=/Users/devin/evenrota-audit-node22/node-v22.23.5-darwin-arm64/bin:$PATH npm run lint:rtl -w @rota/web
+RTL lint passed: no physical-direction classes or CSS properties found.
+
+PATH=/Users/devin/evenrota-audit-node22/node-v22.23.5-darwin-arm64/bin:$PATH npm run web:build
+✓ 2146 modules transformed.
+✓ built in 401ms
+Exit code 0
+```
+
+The web build emitted two non-fatal `node:module` externalization notices and the existing chunk-size advisory.
+
+### Malformed staffing-count evidence
+
+`packages/engine/test/staffing-count-validation.audit.test.ts` checks these 12 malformed values: `null`; `{}` (weekday missing); `{ weekday: 0 }`; `{ weekday: -1 }`; `{ weekday: 1.5 }`; `{ weekday: NaN }`; `{ weekday: Infinity }`; `{ weekday: Number.MAX_SAFE_INTEGER + 1 }`; `{ weekday: '2' }`; `{ weekday: 2, weekend: 0 }`; `{ weekday: 2, weekend: 1.5 }`; and `{ weekday: 2, weekend: '2' }`. The test separately checks an absent `count` property, distinct from `count: {}`. As documented in `packages/engine/README.md:20`, omission means one required place everywhere; the test confirms there is no staffing-count warning and validation reports 30 empty cells when no Calls are supplied.
+
+For all 12 malformed values, `validateRota` and `generate` throw the same clear, count-specific error rather than an incidental `TypeError`; `checkDepartment` emits the corresponding staffing-count warning, and the solver spy remains at zero calls. The message variants are:
+
+- Null/non-object count: `Count Probe Slot: staffing count must be an object with a weekday count.`
+- Missing or invalid weekday: `Count Probe Slot: weekday staffing count must be a positive safe integer (use weekdays to turn a Slot off).`
+- Invalid weekend: `Count Probe Slot: weekend staffing count must be a positive safe integer (use weekdays to turn a Slot off).`
+
+`staffingCountProblem` supplies the shared message (`packages/engine/src/staffing.ts:5–14)); `checkDepartment` builds its warning from that result (`packages/engine/src/check.ts:109–110`). The focused Node v22.23.5 command was:
+
+```text
+PATH=/Users/devin/evenrota-audit-node22/node-v22.23.5-darwin-arm64/bin:$PATH npm run test -w @rota/engine -- --run test/staffing-count-validation.audit.test.ts --reporter=verbose --silent=false
+Staffing-count validator probe: 12 malformed values checked through validateRota, generate, and checkDepartment; omitted count checked separately.
+Test Files  1 passed (1)
+     Tests  13 passed (13)
+Exit code 0
+```
+
+### Reversed active-date evidence
+
+The minimized engine fixture is `packages/engine/test/reversed-active-range.audit.test.ts`, with seed `24603`; setup operation coverage is `apps/web/src/features/setup/ops.test.ts:401–412`. The focused engine command reported 1 file / 1 test passed, exit 0:
+
+```text
+PATH=/Users/devin/evenrota-audit-node22/node-v22.23.5-darwin-arm64/bin:$PATH npm run test -w @rota/engine -- --run test/reversed-active-range.audit.test.ts --reporter=verbose --silent=false
+```
+
+The focused setup command reported the token/icon checks passed and 1 test passed / 89 skipped (90 total), exit 0:
+
+```text
+PATH=/Users/devin/evenrota-audit-node22/node-v22.23.5-darwin-arm64/bin:$PATH npm run test -w @rota/web -- --run src/features/setup/ops.test.ts -t 'records current operation behavior for syntactically valid reversed active dates' --reporter=verbose --silent=false
+```
+
+`doctorFromForm` stores the two entered dates independently (`apps/web/src/features/setup/ops.ts:315–316`). `checkDepartment` checks each date's syntax but not their order (`packages/engine/src/check.ts:36–37`). The inclusive activity predicate (`packages/engine/src/context.ts:245–247`) makes the Doctor inactive on every date when the bounds are reversed; `hardReasons` reports `not in the department on that date` (`context.ts:277`). The operation accepts and preserves `2026-04-02` / `2026-04-01`; generation returns optimal with 0 Calls and 30 explained empty dates, validation gives the same inactivity reason, and validating a forced Call returns a Hard inactive break. Per the intern's decision, this is current behavior and a low-severity usability gap, not a scheduling defect. No production change or rejection-policy assertion is made.
