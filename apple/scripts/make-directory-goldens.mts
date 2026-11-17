@@ -54,7 +54,7 @@ const SCRIPT: Step[] = [
   { kind: 'directoryHospitalUpsert', ids: ['id-2'], draft: { name: 'North Clinic' } },
   { kind: 'directoryHospitalUpsert', hospitalId: 'id-2', draft: { name: 'North Medical Centre', nameAr: 'المركز الطبي الشمالي' } },
   { kind: 'directoryEntryUpsert', ids: ['id-3'], hospitalId: 'id-1', draft: { service: 'ICU', serviceAr: 'العناية المركزة', aliases: ['Intensive care'], contactType: 'extension', number: '2345', provenance: 'manual' }, status: 'confirmed' },
-  { kind: 'directoryEntryUpsert', ids: ['id-4'], hospitalId: 'id-1', draft: { service: 'Emergency reception', contactType: 'direct', number: '0500002345', diallingContext: 'Dial as written', provenance: 'manual' } },
+  { kind: 'directoryEntryUpsert', ids: ['id-4'], hospitalId: 'id-1', draft: { service: 'Emergency reception', contactType: 'direct', number: '0500000003', diallingContext: 'Dial as written', provenance: 'manual' } },
   { kind: 'directoryEntryUpsert', ids: ['id-5'], hospitalId: 'id-1', draft: { service: 'Main switchboard', contactType: 'switchboard', number: '٠١١٤٦٧٠٠٠٠', hours: '24/7', notes: 'Ask for the ward by name', provenance: 'manual' } },
   { kind: 'directoryEntryUpsert', ids: ['id-6'], hospitalId: 'id-1', draft: { service: 'Surgery pager', contactType: 'pager', number: '009876', provenance: 'manual' } },
   { kind: 'directoryEntryUpsert', hospitalId: 'id-1', entryId: 'id-4', draft: { service: 'Emergency reception', notes: 'Evenings only' } },
