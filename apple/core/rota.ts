@@ -7,6 +7,7 @@ import {
   slotStaffingCount,
   slotCandidates,
   validateRota,
+  weekendDaysProblem,
 } from '@rota/engine';
 import type { Call, CandidateNote, GenerateOptions, GenerateResult, ISODate, MonthKey, RuleBreak, Slot, ValidateInput, WhatWouldItTake } from '@rota/engine';
 import { solveTimeoutMs } from '../../apps/web/src/engine/solveBudget';
@@ -237,7 +238,10 @@ function rotaView(context: Context) {
   const dirty = hasUnpublishedChanges(monthRecord);
   const shownCalls = published && !context.editing ? latestCalls(monthRecord) : monthRecord.draft;
   const shownPins = published && !context.editing ? [] : monthRecord.pinned;
-  const validation = validateRota({ ...input, calls: shownCalls });
+  const validationError = weekendDaysProblem(input.department.weekendDays);
+  const validation = validationError
+    ? { breaks: [], empty: [], fairness: [], strictCost: 0, softCost: 0 } as ReturnType<typeof validateRota>
+    : validateRota({ ...input, calls: shownCalls });
   const dates = monthDates(month);
   const departmentSlots = record.department.slots;
   const knownSlotIds = new Set(departmentSlots.map((slot) => slot.id));
@@ -261,8 +265,13 @@ function rotaView(context: Context) {
       })),
     })),
   ];
-  const affectedCells = new Set(validation.empty.map((empty) => `${empty.date}|${empty.slotId}`)).size;
-  const missingPlacesTotal = validation.empty.reduce((total, empty) => total + (empty.missing ?? 1), 0);
+  const capacityCells = slots.flatMap((slot) => slot.cells.map((cell) => ({ slotId: slot.id, ...cell })));
+  const affectedCells = validationError
+    ? new Set(capacityCells.filter((cell) => cell.missing > 0).map((cell) => `${cell.date}|${cell.slotId}`)).size
+    : new Set(validation.empty.map((empty) => `${empty.date}|${empty.slotId}`)).size;
+  const missingPlacesTotal = validationError
+    ? capacityCells.reduce((total, cell) => total + cell.missing, 0)
+    : validation.empty.reduce((total, empty) => total + (empty.missing ?? 1), 0);
   const dueDate = monthRecord.dueDate;
   const dueDateSummary = dueDate && !published
     ? { date: dueDate, ...deadlineCountdown(dueDate, today) }
@@ -273,6 +282,7 @@ function rotaView(context: Context) {
     dates: dates.map((date) => ({ date })),
     slots,
     validation,
+    ...(validationError ? { validationError } : {}),
     breaks: identifiedBreaks(validation.breaks),
     capacity: { required: slots.flatMap((slot) => slot.cells).reduce((sum, cell) => sum + cell.required, 0),
       assigned: slots.flatMap((slot) => slot.cells).reduce((sum, cell) => sum + cell.assigned, 0),
@@ -290,10 +300,10 @@ function rotaView(context: Context) {
     },
     dueDate: dueDateSummary,
     actions: {
-      canEdit: !published || context.editing,
-      canMakeChanges: published && !context.editing,
+      canEdit: !validationError && (!published || context.editing),
+      canMakeChanges: !validationError && published && !context.editing,
       canDiscardChanges: published && context.editing,
-      canPublish: !published || dirty,
+      canPublish: !validationError && (!published || dirty),
       canUndo: false,
     },
     token: context.token,

@@ -380,6 +380,36 @@ describe('210a Rota bridge protocol', () => {
     expect(f.state.departments[0]!.months[MONTH]!.pinned).toEqual([source]);
   });
 
+  it('keeps legacy all-seven Rota data visible while reporting refusal and gating unsafe actions', async () => {
+    const held = call('dr-a', DATE, 'day', { callBackHours: 1.5, opaqueCallData: { keep: true } });
+    const publishedCall = call('dr-b', DATE, 'day');
+    const f = fixture({ count: 2, draft: [held], pinned: [held], revisions: [
+      { number: 0, publishedAt: '2026-04-01T00:00:00Z', calls: [publishedCall], changes: [] },
+    ] });
+    f.state.departments[0]!.department.weekendDays = [0, 1, 2, 3, 4, 5, 6];
+
+    const view = await value('rotaView', request(f.state));
+
+    expect(view.validation).toEqual({ breaks: [], empty: [], fairness: [], strictCost: 0, softCost: 0 });
+    expect(view.validationError).toBe('Weekend days must leave at least one non-weekend day.');
+    expect(view.slots[0].holders[0]).toMatchObject({
+      date: DATE,
+      slotId: 'day',
+      doctorId: 'dr-a',
+      callBackHours: 1.5,
+      opaqueCallData: { keep: true },
+      pinned: true,
+    });
+    expect(view.capacity).toEqual({ required: 60, assigned: 1, missingPlaces: 59, affectedCells: 30 });
+    expect(view.actions).toEqual({
+      canEdit: false,
+      canMakeChanges: false,
+      canDiscardChanges: true,
+      canPublish: false,
+      canUndo: false,
+    });
+  });
+
   it('registers the non-solving Rota bridge kinds', () => {
     expect(ROTA_KINDS).toEqual([
       'rotaView',
