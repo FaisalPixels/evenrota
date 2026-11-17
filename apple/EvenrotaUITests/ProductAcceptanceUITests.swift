@@ -537,6 +537,23 @@ final class ProductAcceptanceUITests: XCTestCase {
         XCTAssertTrue(app.buttons["compare.useDraft"].waitForExistence(timeout: 120))
     }
 
+    /// A tap on "Generate comparison" finishes its solve in well under a second
+    /// and appends the proposal card below the long recorded-metrics card —
+    /// with no scroll, highlight or announcement. To the user the button looks
+    /// inert: nothing on screen changes. The proposal must be reachable as
+    /// soon as it exists (scrolled to, or otherwise visibly signposted).
+    @MainActor func testCompareGenerateMakesProposalReachable() throws {
+        let app = try launchFixture()
+        tapVisible(app.buttons["rota.compare"], in: app)
+        XCTAssertTrue(waitForLabel(app.staticTexts["insights.month.value"], "2026-05"))
+        revealAcceptanceElement(app.buttons["compare.generate"], in: app, screen: "screen.compare")
+        tapVisible(app.buttons["compare.generate"], in: app)
+        let useDraft = app.buttons["compare.useDraft"]
+        XCTAssertTrue(useDraft.waitForExistence(timeout: 120), "compare.proposal should exist after generate")
+        XCTAssertTrue(useDraft.isHittable,
+                      "compare.proposal exists but stays off-screen after compare.generate — no visible feedback")
+    }
+
     @MainActor private func positionInsightsElementFullyVisible(_ element: XCUIElement, in app: XCUIApplication,
                                                           screen: String = "screen.compare",
                                                           file: StaticString = #filePath, line: UInt = #line) -> Bool {
