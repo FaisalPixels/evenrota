@@ -22,6 +22,8 @@ export interface EvaluateOptions {
   emptyScope?: Set<ISODate>;
   /** The Calls came from the optimiser, so an empty Slot means nobody could fill it at acceptable cost. */
   generated?: boolean;
+  /** Also return each overloaded weekly-hours window when the rule is Hard. */
+  allHardWindows?: boolean;
 }
 
 export function validateRota(input: ValidateInput): ValidationResult {
@@ -38,7 +40,7 @@ export function validateRota(input: ValidateInput): ValidationResult {
     const problem = callBackHoursProblem(call.callBackHours, slot ? ctx.shift(slot, call.date).hours : undefined);
     if (problem) throw new Error(problem);
   }
-  return evaluateMonth(ctx, input.calls);
+  return evaluateMonth(ctx, input.calls, { allHardWindows: input.allHardWindows });
 }
 
 /** Who else could take this Slot on this date, and what stops each of them — for any cell, filled or not. */
@@ -211,7 +213,7 @@ export function evaluateMonth(ctx: MonthContext, calls: Call[], options: Evaluat
     }
   }
 
-  weeklyHours(ctx, all, add);
+  weeklyHours(ctx, all, add, options.allHardWindows);
   runsAndWindows(ctx, all, add);
 
   // Empty Slots.
@@ -345,7 +347,7 @@ function nightFloatRest(
   check(first, before, 'before');
 }
 
-function weeklyHours(ctx: MonthContext, all: Call[], add: Add): void {
+function weeklyHours(ctx: MonthContext, all: Call[], add: Add, allHardWindows = false): void {
   const rule = ctx.dept.rules.weeklyHours;
   if (rule.strength === 'off') return;
   const limit = (rule.maxAverage * rule.windowDays) / 7;
@@ -357,6 +359,17 @@ function weeklyHours(ctx: MonthContext, all: Call[], add: Add): void {
       const inWindow = own.filter((c) => c.date >= start && c.date <= end);
       const hours = sum(inWindow.map((c) => ctx.callHours(ctx.slotById.get(c.slotId)!, c.date, rule))) + sessionHoursBetween(ctx, doctorId, start, end);
       if (hours > limit + 1e-9) {
+        if (allHardWindows && rule.strength === 'hard') {
+          const avg = (hours * 7) / rule.windowDays;
+          add(
+            'weeklyHours',
+            hours - limit,
+            `${ctx.doctorName(doctorId)} averages ${avg.toFixed(1)} h a week over the ${rule.windowDays} days to ${formatDate(end)} (limit ${rule.maxAverage})`,
+            inWindow,
+            doctorId,
+          );
+          continue;
+        }
         units += hours - limit;
         if (hours > worst.hours) worst = { hours, end };
       }
