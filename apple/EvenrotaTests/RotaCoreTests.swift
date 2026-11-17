@@ -136,12 +136,25 @@ final class RotaCoreTests: XCTestCase {
         let history = try JSONDecoder().decode(RotaRevisionHistory.self, from: Data(#"""
         {"departmentId":"dept-invented","month":"2026-04","revisions":[
           {"number":0,"publishedAt":"2026-04-01T00:00:00Z","changes":[],
+           "callBackHoursChanges":[
+             {"date":"2026-04-01","slotId":"day","doctorId":"a","doctorName":"Test Doctor A","slotName":"Day","after":0},
+             {"date":"2026-04-01","slotId":"day","doctorId":"b","doctorName":"Test Doctor B","slotName":"Day","before":0},
+             {"date":"2026-04-02","slotId":"night","doctorId":"c","doctorName":"Test Doctor C","slotName":"Night","before":3.5,"after":4}
+           ],
            "holders":[
              {"date":"2026-04-01","slotId":"day","slotName":"Day","doctorId":"a","doctorName":"Test Doctor A","callBackHours":2},
              {"date":"2026-04-01","slotId":"day","slotName":"Day","doctorId":"b","doctorName":"Test Doctor B"}]}]}
         """#.utf8))
         XCTAssertEqual(history.revisions.first?.holders.count, 2)
         XCTAssertEqual(history.revisions.first?.holders.first?.callBackHours, 2)
+        let callbackChanges = try XCTUnwrap(history.revisions.first?.callBackHoursChanges)
+        XCTAssertEqual(callbackChanges.count, 3)
+        XCTAssertNil(callbackChanges[0].before)
+        XCTAssertEqual(callbackChanges[0].after, 0)
+        XCTAssertEqual(callbackChanges[1].before, 0)
+        XCTAssertNil(callbackChanges[1].after)
+        XCTAssertEqual(callbackChanges[2].before, 3.5)
+        XCTAssertEqual(callbackChanges[2].after, 4)
     }
 
     @MainActor func testExplanationReviewDecodesReasonsAndWorsenedCoverage() async throws {
