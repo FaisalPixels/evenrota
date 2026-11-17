@@ -111,7 +111,36 @@ autosave behind purchase, product loading, network availability or a paywall.
 - Handle success, pending/Ask to Buy, cancellation, unverified transactions,
   unavailable product and restore failure without silently granting access.
 
-## Shared integration handoff (not authorized to edit yet)
+## Shared integration handoff (released at phase-2 `d9b9fd2`, 2026-11-17)
+
+Integration status (2026-11-17, commit `0579311`, written on Linux and **not yet
+compiled**; Mac verification is in progress on scratch branch
+`verify/subscriptions-link`):
+
+- `apple/Evenrota/Subscription/ProAccess.swift`: one app-wide entitlement
+  (`ProAccess.shared`) over `SubscriptionStore`; injected into each
+  `DocumentSession` as `pro`, never stored in the document.
+- Guards before the work starts and again around the commit, inside
+  `DocumentSession.edit`/`allowApply`: `GenerationCoordinator` (all Generate
+  modes and Retry), `InsightsModel` (Compare generation and Use as Draft) and
+  `RotaModel.publish` (first publication and Revisions). A subscription that ends
+  mid-operation writes nothing. Viewing, Fairness, Compare reading, Revision
+  history, exports, backups, restore, Setup, Monthly Inputs, manual edits and
+  Explain are not gated.
+- Paywall: presented only after a refused paid action (Rota and Compare screens)
+  or from the Settings card (plans, Restore Purchases, Apple's manage page). It
+  is always dismissible and closes itself for a subscriber.
+- Tests use a debug-only `FixedSubscriptionClient` (`#if DEBUG`), also reachable
+  through the debug launch option `-EvenrotaSubscription active|none`. Neither
+  exists in a Release build; Release always asks StoreKit.
+- Still open: project linkage and iOS 26.5 minimum (Mac), StoreKit configuration
+  on the Debug scheme, how existing UI tests obtain an entitlement, privacy and
+  terms links on the paywall (no URL is shipped until the pages are published),
+  paywall colours from the generated asset catalog, StoreKit-configuration and
+  sandbox scenarios, physical device.
+
+Original handoff list:
+
 
 - `EvenrotaApp.swift`: service lifecycle and foreground refresh.
 - `DocumentSession.swift`: injectable entitlement source for models; never add
