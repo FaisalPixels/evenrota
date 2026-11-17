@@ -5,7 +5,7 @@
 import { describe, expect, it } from 'vitest';
 import { generate, whatWouldItTake } from '../src/generate';
 import { slotCandidates, validateRota } from '../src/validate';
-import type { Solver } from '../src/solver';
+import { defaultSolver, type Solver } from '../src/solver';
 import type { Call, Department, GenerateInput, GenerateResult } from '../src/types';
 import { dmcGeneralSurgery } from './fixtures/dmc-gs';
 import { datesBetween, weekdayOf } from '../src/dates';
@@ -257,18 +257,43 @@ describe('what would it take', () => {
   }, T);
 
   it('uses the seed, so the same seed replays and a different seed may vary', async () => {
+    const withOptimalStages = async <Result>(label: string, operation: (solver: Solver) => Promise<Result>) => {
+      const stages: { stage: string; status: string; detail: string; objective: number | null; seconds: number }[] = [];
+      const result = await operation({
+        async solve(model, objective, extraRows, options) {
+          const outcome = await defaultSolver().solve(model, objective, extraRows, options);
+          stages.push({
+            stage: ['cover', 'strict', 'soft'][stages.length] ?? 'unexpected',
+            status: outcome.status,
+            detail: outcome.detail,
+            objective: outcome.values ? model.evaluate(objective, outcome.values) : null,
+            seconds: outcome.seconds,
+          });
+          return outcome;
+        },
+      });
+      expect(
+        stages.map(({ stage, status }) => ({ stage, status })),
+        `${label}: replay parity is inconclusive unless all stages are optimal. ${JSON.stringify(stages)}`,
+      ).toEqual([
+        { stage: 'cover', status: 'optimal' },
+        { stage: 'strict', status: 'optimal' },
+        { stage: 'soft', status: 'optimal' },
+      ]);
+      return result;
+    };
     const dept = standardDepartment();
     const input: GenerateInput = { month, department: dept, options: { seed: 1 } };
-    const r = await generate(input);
+    const r = await withOptimalStages('initial generation', solver => generate(input, solver));
     // Force an empty Slot by pinning-free regeneration of one cell: drop one
     // Call and ask what filling it would take.
     const dropped = r.calls.find((c) => c.slotId === 'ward')!;
     const current = r.calls.filter((c) => !(c.date === dropped.date && c.slotId === dropped.slotId));
-    const a = await whatWouldItTake(input, current, dropped.date, dropped.slotId);
-    const b = await whatWouldItTake(input, current, dropped.date, dropped.slotId);
+    const a = await withOptimalStages('seed 1 first explanation', solver => whatWouldItTake(input, current, dropped.date, dropped.slotId, solver));
+    const b = await withOptimalStages('seed 1 replay', solver => whatWouldItTake(input, current, dropped.date, dropped.slotId, solver));
     expect(a.possible).toBe(true);
     expect(JSON.stringify(a.calls)).toBe(JSON.stringify(b.calls));
-    const other = await whatWouldItTake({ ...input, options: { seed: 2 } }, current, dropped.date, dropped.slotId);
+    const other = await withOptimalStages('seed 2 explanation', solver => whatWouldItTake({ ...input, options: { seed: 2 } }, current, dropped.date, dropped.slotId, solver));
     expect(other.possible).toBe(true);
     expect(JSON.stringify(other.calls)).not.toBe(JSON.stringify(a.calls));
     // The suggestion is a whole Draft: validating it breaks no Hard rule.

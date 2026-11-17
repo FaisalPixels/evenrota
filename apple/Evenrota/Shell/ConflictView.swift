@@ -40,12 +40,11 @@ struct ConflictView: View {
             }
             .padding(Tokens.Spacing.base * 6)
             .frame(maxWidth: 640, alignment: .leading)
-            .background(Color("Surface"), in: RoundedRectangle(cornerRadius: Tokens.Radius.xl))
-            .overlay(RoundedRectangle(cornerRadius: Tokens.Radius.xl).strokeBorder(Color("Line")))
+            .cardSurface()
             .padding(Tokens.Spacing.base * 4)
             .frame(maxWidth: .infinity)
         }
-        .background(Color("Canvas"))
+        .brandScreen()
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("conflict.view")
         .backupExporter(item: $exporting) { outcome in

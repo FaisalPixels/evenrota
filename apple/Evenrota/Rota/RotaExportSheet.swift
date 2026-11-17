@@ -45,9 +45,10 @@ struct RotaExportSheet: View {
                         .buttonStyle(SetupButtonStyle())
                         .accessibilityIdentifier("rota.export.close")
                 }
+                .tint(Color("AccentStrong"))
                 .padding(Tokens.Spacing.base * 4)
             }
-            .background(Color("Canvas"))
+            .formScreen()
             .navigationTitle(Text(.rotaExport))
             .navigationBarTitleDisplayMode(.inline)
             .onChange(of: current) { _, valid in

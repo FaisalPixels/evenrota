@@ -1,3 +1,114 @@
+## Consolidated Compare checkpoint — three passed together
+
+The current six-target candidate completed **one** iPhone SE (3rd generation),
+iOS 26.0 test-without-building invocation: 3 selected, 3 executed, 3 passed;
+0 failed, skipped, not run or expected failures. No retry or rebuild occurred.
+This supersedes the separate-checkpoint limitation below for these selectors
+only; it does not combine their historical results into a new total.
+
+| `ProductAcceptanceUITests` selector | Current result |
+|---|---|
+| `testCompareOnlyChangesDraftAfterConfirmation` | Passed |
+| `testCompareProposalContrastDiagnostic` | Passed |
+| `testCompareProposalRangeContrastWithoutTargetExemptions` | Passed |
+
+The confirmation journey reached contrast and remaining-category audits,
+preserved the saved month until confirmation, changed the Draft afterward and
+verified unchanged saved Revisions. The diagnostic preserved the saved month.
+The focused test reached all six uniqueness, pre/post clear-band and exact
+frame-equality checks, then verified the saved month remained unchanged.
+No required assertion was unreached; these state conclusions come from reached
+native assertions, not screenshots.
+
+All six named targets remained strict and emitted no contrast finding. The
+unchanged helper filtered 4 findings in the journey, 4 in the diagnostic and
+5 unrelated findings in the focused test. The first two selectors do not use
+the focused strict-target override. No audit category or exception changed;
+this is not an app-wide, ignore-nothing accessibility sign-off or proof of a
+product color defect.
+
+The verified existing build was reused. Candidate ZIP SHA256:
+`c0fe4628dbab0da6a473b415d6c9f476e3461ded8cfd6905a3f5786191a932af`.
+Its 915 tracked files were compared with this PR's code: only README/report
+documentation differed; app, tests, shared code and build configuration
+matched in bytes and Git modes. This is code-equivalent frozen-build evidence,
+not a new compilation of the entire documentation-updated tree.
+
+Boot, bootstatus, test and normal shutdown exited 0. Fresh safety gates passed;
+source, dependencies, build products and prior evidence remained unchanged.
+The reused build's warning counter remains 0; no new build result is claimed.
+Native test details, assertion reachability, raw findings, screenshots,
+recording and preservation receipts remain in the
+[native verifier session](https://app.devin.ai/sessions/53a5b520a3ca40828b41b2ea2626cf2f).
+Canonical evidence ZIP SHA256:
+`5724568db03914d94673cd4ea4f3d49628f18eeb3660eb23f52d1c61dc9b8091`.
+Rendered review confirms the confirmation flow and visible strict target group;
+historical failures and their evidence remain preserved.
+
+**Bounded Compare acceptance passed. App Store readiness remains NO-GO.**
+Scheduling, broader recovery/export-content and integrated iPhone acceptance,
+physical-device/offline/privacy checks, signed Release archive, independent
+release review and Store materials remain open. The historical Explanation
+replay mismatch remains unclassified. Release uploads/submission still require
+explicit authorization.
+
+## Compare audit correction — bounded SE checks passed
+
+This addendum supersedes the unresolved status below **only for the tested
+generated-proposal Compare journey and six-target contrast regression**.
+Historical reports and failed runs remain unchanged. It is not app-wide
+accessibility acceptance or release approval.
+
+[`ProductAcceptanceUITests`](../../apple/EvenrotaUITests/ProductAcceptanceUITests.swift)
+now audits contrast before the remaining accessibility categories. All
+categories remain covered; layout-changing audits no longer precede contrast
+sampling in that journey. Stable metric/Grade identifiers in
+[`InsightsScreen`](../../apple/Evenrota/Rota/InsightsScreen.swift) distinguish
+repeated labels. No product colors or existing audit exemptions changed.
+
+Two separate iPhone SE (3rd generation), iOS 26.0 checkpoints provide the evidence:
+
+| Checkpoint | Results and limits |
+|---|---|
+| Contrast-first candidate | `testCompareOnlyChangesDraftAfterConfirmation` and `testCompareProposalContrastDiagnostic` passed. The focused range test failed on a different, partially clipped Weekend Specialist label; 2 passed, 1 failed. |
+| Six-target positioning correction | Only `testCompareProposalRangeContrastWithoutTargetExemptions` ran; 1 passed, none failed/skipped. The two preceding passes were not rerun and are not current-candidate executions. |
+
+The first journey executed `.contrast` then `.all.subtracting(.contrast)`,
+retained its proposal/action, opened confirmation, preserved the saved month
+until confirmation, changed the Draft afterward and verified unchanged saved
+Revisions. The focused correction changed only its test method: it centers the
+union of six target frames, including the clipped Specialist label and value,
+inside the clear scroll viewport. Product and shared audit code were unchanged.
+
+All six targets passed uniqueness, pre/post full-frame visibility and exact
+frame-equality assertions; the saved month remained unchanged. No required
+assertion was unreached. Named targets cannot use the helper's chrome,
+offscreen or verified-false-positive exceptions. No target finding occurred,
+so the forced-strict callback branch was not exercised. Five unrelated
+offscreen/chrome findings used unchanged filtering; this is not an
+app-wide ignore-nothing audit.
+
+Preflight, build and normal SE shutdown passed for both checkpoints, with zero
+warnings counted by the repository script (three raw AppIntents notices each).
+Each native test invocation ran once without retries. Source hashes/modes,
+dependencies, previous builds and evidence were preserved. The candidate ZIP
+hashes, in table order, are:
+
+- `de2ba9ca1e026def37133ae5ecb658ae8c5ee798eab258666181d0f3bf8b7f42`
+- `c0fe4628dbab0da6a473b415d6c9f476e3461ded8cfd6905a3f5786191a932af`
+
+Original recordings, screenshots, trees, issue frames, command exits and
+XCResults remain in the
+[native verifier session](https://app.devin.ai/sessions/53a5b520a3ca40828b41b2ea2626cf2f).
+Rendered review confirms the six targets are fully visible after positioning.
+These results support correcting audit order and test positioning, not a
+claim of fixing a demonstrated product color defect.
+
+Broader scheduling, recovery/export-content and integrated iPhone acceptance,
+physical-device/offline/privacy checks, signed Release archive, independent
+release review and Store materials remain open. TestFlight upload and App Store
+submission still require explicit authorization. **App Store NO-GO.**
+
 ## Integrated checkpoint addendum — five passed, release gates remain open
 
 The unchanged clipping-helper candidate, exercising

@@ -648,8 +648,10 @@ struct PackPreviewSheet: View {
                     .accessibilityIdentifier("setup.rules.pack.apply")
                 }
             }
+            .tint(Color("AccentStrong"))
             .padding(Tokens.Spacing.base * 4)
         }
+        .formScreen()
     }
 
     private var grouped: [(rule: String, rows: [PackDiffRow])] {

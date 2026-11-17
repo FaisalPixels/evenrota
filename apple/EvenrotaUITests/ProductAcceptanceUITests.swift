@@ -6,6 +6,145 @@ import Vision
 final class ProductAcceptanceUITests: XCTestCase {
     override func setUp() { continueAfterFailure = false }
 
+    @MainActor func testBrandScreensAndSheetsInLightMode() throws {
+        try walkBrandScreens(appearance: "light")
+    }
+
+    @MainActor func testBrandScreensAndSheetsInDarkMode() throws {
+        try walkBrandScreens(appearance: "dark")
+    }
+
+    /// Captures real native surfaces for visual review; screenshots are not an accessibility verdict.
+    @MainActor private func walkBrandScreens(appearance: String) throws {
+        let app = try launchFixture(arguments: ["-EvenrotaAppearance", appearance])
+        defer { app.terminate() }
+        let original = try savedMonth() as NSDictionary
+        let originalDraft = try savedMonth(month: "2026-04") as NSDictionary
+        captureBrand(app, "rota", appearance, app.staticTexts["rota.monthTitle"])
+        openCell(app, date: "2026-05-01", slot: "junior")
+        captureBrand(app, "call-sheet", appearance, app.buttons["rota.close"])
+        tapVisible(app.buttons["rota.close"], in: app)
+
+        tapVisible(app.buttons["rota.fairness"], in: app)
+        captureBrand(app, "fairness", appearance, app.staticTexts["insights.month.value"])
+        let doctorHeading = app.staticTexts["fairness.doctor.junior-1.heading"]
+        revealAcceptanceElement(doctorHeading, in: app, screen: "screen.fairness")
+        XCTAssertTrue(positionInsightsElementFullyVisible(doctorHeading, in: app, screen: "screen.fairness"))
+        captureBrand(app, "fairness-details", appearance, doctorHeading)
+        tapVisible(app.buttons["insights.rota"], in: app)
+        tapVisible(app.buttons["rota.compare"], in: app)
+        captureBrand(app, "compare", appearance, app.buttons["compare.generate"])
+        tapVisible(app.buttons["insights.rota"], in: app)
+
+        tapVisible(app.buttons["rota.export"], in: app)
+        captureBrand(app, "export-sheet", appearance, app.buttons["rota.export.prepare"])
+        try auditBrandNavigation(app)
+        tapVisible(app.buttons["rota.export.close"], in: app)
+        tapVisible(app.buttons["rota.publication.history"], in: app)
+        captureBrand(app, "history-sheet", appearance, app.buttons["rota.revision.0"])
+        tapVisible(app.buttons["rota.publication.close"], in: app)
+        try navigateAcceptanceMonth(app, month: "2026-04")
+        tapVisible(app.buttons["rota.publication.review"], in: app)
+        captureBrand(app, "publish-sheet", appearance, app.buttons["rota.publication.confirm"])
+        let note = app.descendants(matching: .any)["rota.publication.note"].firstMatch
+        XCTAssertTrue(scrollClearForTap(note, in: app))
+        try auditBrandFieldContrast(app, fields: [note])
+        tapVisible(app.buttons["rota.publication.close"], in: app)
+
+        tapVisible(app.tabBars.buttons["Home"], in: app)
+        captureBrand(app, "home", appearance, app.staticTexts["screen.home"])
+        openSetup(app)
+        captureBrand(app, "setup", appearance, app.staticTexts["setup.departmentName"])
+        for step in ["department", "people", "residents", "slots", "rules", "opening"] {
+            goToStep(app, step)
+            captureBrand(app, "setup-\(step)", appearance, app.staticTexts["setup.stepTitle"])
+            if step == "department" {
+                try auditBrandNavigation(app, requiresBack: true)
+            }
+            if step == "people" {
+                tapVisible(app.buttons["setup.doctor.add"], in: app)
+                captureBrand(app, "doctor-sheet", appearance, app.textFields["doctor.name"])
+                try auditBrandFieldContrast(app, fields: [app.textFields["doctor.name"]])
+                tapVisible(app.buttons["doctor.cancel"], in: app)
+                tapVisible(app.buttons["setup.importDoctors"], in: app)
+                captureBrand(app, "doctor-import-sheet", appearance, app.buttons["import.file"])
+                tapVisible(app.buttons["import.cancel"], in: app)
+            }
+            if step == "slots" {
+                tapVisible(app.buttons["setup.slots.add"], in: app)
+                captureBrand(app, "slot-sheet", appearance, app.textFields["setup.slot.name"])
+                try auditBrandFieldContrast(app, fields: [app.textFields["setup.slot.name"]])
+                tapVisible(app.buttons["setup.slot.cancel"], in: app)
+            }
+        }
+        tapVisible(app.tabBars.buttons["Monthly Inputs"], in: app)
+        captureBrand(app, "inputs", appearance, app.staticTexts["inputs.monthTitle"])
+        for tab in ["leave", "requests", "preferences", "holidays"] {
+            tapVisible(app.buttons["inputs.tab.\(tab)"], in: app)
+            captureBrand(app, "inputs-\(tab)", appearance, app.buttons["inputs.\(tab).add"])
+        }
+        tapVisible(app.buttons["inputs.tab.deadlines"], in: app)
+        captureBrand(app, "inputs-deadlines", appearance, app.staticTexts["inputs.deadlines.heading"])
+        openSettings(app)
+        captureBrand(app, "settings", appearance, app.buttons["backup.export"])
+        try auditBrandNavigation(app, requiresBack: true)
+        tapVisible(app.buttons["settings.importRota"], in: app)
+        captureBrand(app, "rota-import-sheet", appearance, app.buttons["import.file"])
+        tapVisible(app.buttons["import.cancel"], in: app)
+        XCTAssertTrue(waitForLabel(app.staticTexts["save.status"].firstMatch, "All changes saved"))
+        XCTAssertEqual(try savedMonth() as NSDictionary, original)
+        XCTAssertEqual(try savedMonth(month: "2026-04") as NSDictionary, originalDraft)
+    }
+
+    @MainActor private func auditBrandFieldContrast(_ app: XCUIApplication, fields: [XCUIElement]) throws {
+        let frames = fields.map { field in
+            XCTAssertTrue(field.waitForExistence(timeout: 5))
+            waitForStableFrame(field)
+            XCTAssertTrue(field.isHittable)
+            XCTAssertTrue(AuditContrast.isFullyInWindow(field.frame, window: app.windows.firstMatch.frame))
+            return field.frame
+        }
+        try app.performAccessibilityAudit(for: .contrast) { issue in
+            guard let element = issue.element else { return false }
+            let target = element.frame
+            guard !target.isNull, !target.isInfinite, !target.isEmpty else { return false }
+            return !frames.contains { $0.intersects(target) }
+        }
+        XCTAssertEqual(fields.map(\.frame), frames, "Empty fields must stay visible during the contrast audit")
+    }
+
+    @MainActor private func captureBrand(_ app: XCUIApplication, _ screen: String, _ appearance: String,
+                                        _ anchor: XCUIElement) {
+        XCTAssertTrue(anchor.waitForExistence(timeout: 20), "Expected \(screen) before capturing it")
+        XCTAssertTrue(scrollClearForTap(anchor, in: app), "The \(screen) anchor must be visible")
+        waitForStableFrame(anchor)
+        attachScreen(app, "brand-\(appearance)-\(screen)")
+    }
+
+    /// Check chrome directly: the content audit intentionally excludes the navigation-bar region.
+    @MainActor private func auditBrandNavigation(_ app: XCUIApplication, requiresBack: Bool = false) throws {
+        let navigation = app.navigationBars.firstMatch
+        XCTAssertTrue(navigation.waitForExistence(timeout: 5))
+        waitForStableFrame(navigation)
+        let frame = navigation.frame
+        XCTAssertFalse(frame.isEmpty)
+        XCTAssertTrue(AuditContrast.isFullyInWindow(frame, window: app.windows.firstMatch.frame))
+        if requiresBack {
+            let back = navigation.buttons["BackButton"].firstMatch
+            XCTAssertTrue(back.waitForExistence(timeout: 5))
+            XCTAssertTrue(back.isHittable)
+            XCTAssertTrue(frame.contains(back.frame))
+        }
+        try app.performAccessibilityAudit(for: .contrast) { issue in
+            guard let element = issue.element else { return false }
+            let target = element.frame
+            guard !target.isNull, !target.isInfinite, !target.isEmpty else { return false }
+            // Only wholly disjoint content is outside this focused chrome check.
+            return !frame.intersects(target)
+        }
+        XCTAssertEqual(navigation.frame, frame, "Navigation must remain stable during the contrast audit")
+    }
+
     @MainActor func testInvalidBackupLeavesAcceptanceStateUnchanged() throws {
         let app = try launchFixture()
         let original = try Data(contentsOf: AppStoreFile.url())
@@ -179,7 +318,12 @@ final class ProductAcceptanceUITests: XCTestCase {
         XCTAssertTrue(proposal.buttons["compare.useDraft"].exists, "Audit the proposal's own action")
         guard positionInsightsElementFullyVisible(app.buttons["compare.useDraft"], in: app) else { return }
         attachScreen(app, "acceptance-compare-proposal")
-        try auditScreen(app)
+        attachCompareRangePositions(app, name: "compare-before-full-audit")
+        // Layout audits can scroll before contrast callbacks resolve their elements.
+        try auditScreen(app, auditTypes: .contrast)
+        attachCompareRangePositions(app, name: "compare-after-contrast-before-layout-audits")
+        try auditScreen(app, auditTypes: XCUIAccessibilityAuditType.all.subtracting(.contrast))
+        attachCompareRangePositions(app, name: "compare-after-full-audit")
         attachScreen(app, "acceptance-compare-after-audit")
         revealAcceptanceElement(app.buttons["compare.useDraft"], in: app, screen: "screen.compare")
         XCTAssertTrue(proposal.buttons["compare.useDraft"].exists, "The existing proposal must survive the audit")
@@ -216,8 +360,68 @@ final class ProductAcceptanceUITests: XCTestCase {
         guard positionInsightsElementFullyVisible(action, in: app) else { return }
         XCTAssertEqual(try savedMonth() as NSDictionary, original)
         attachScreen(app, "compare-proposal-contrast-only")
+        attachCompareRangePositions(app, name: "compare-before-contrast-audit")
         try auditScreen(app, auditTypes: .contrast)
+        attachCompareRangePositions(app, name: "compare-after-contrast-audit")
         XCTAssertEqual(try savedMonth() as NSDictionary, original)
+    }
+
+    @MainActor func testCompareProposalRangeContrastWithoutTargetExemptions() throws {
+        let app = try launchFixture()
+        let original = try savedMonth() as NSDictionary
+        generateComparison(app)
+        let identifiers = [
+            "compare.proposal.callsRange.specialist.label",
+            "compare.proposal.callsRange.specialist.value",
+            "compare.proposal.weekendsRange.title",
+            "compare.proposal.weekendsRange.consultant.label",
+            "compare.proposal.weekendsRange.specialist.label",
+            "compare.proposal.weekendsRange.specialist.value",
+        ]
+        for identifier in identifiers {
+            XCTAssertEqual(app.staticTexts.matching(identifier: identifier).count, 1,
+                           "Each range text must have one unambiguous identity: \(identifier)")
+        }
+        let heading = app.staticTexts["compare.proposal.weekendsRange.title"]
+        guard positionInsightsElementFullyVisible(heading, in: app) else { return }
+        let scroll = app.scrollViews["screen.compare"]
+        for _ in 0..<4 {
+            waitForStableFrame(heading)
+            let band = auditClearBand(app).intersection(scroll.frame)
+            let targets = identifiers.map { app.staticTexts[$0].frame }
+            if targets.allSatisfy({ AuditContrast.isFullyInWindow($0, window: band) }) { break }
+            let bounds = targets.reduce(CGRect.null) { $0.union($1) }
+            XCTAssertLessThanOrEqual(bounds.height, band.height, "The complete target group must fit in the clear band")
+            guard let moved = panContent(app, by: bounds.midY - band.midY, within: band,
+                                         atX: scroll.frame.minX + 24, settling: heading),
+                  abs(moved) >= 1 else { break }
+        }
+        let band = auditClearBand(app).intersection(scroll.frame)
+        let originalFrames = identifiers.map { app.staticTexts[$0].frame }
+        for identifier in identifiers {
+            XCTAssertTrue(AuditContrast.isFullyInWindow(app.staticTexts[identifier].frame, window: band),
+                          "Audit the entire text outside system chrome: \(identifier)")
+        }
+        attachScreen(app, "compare-range-contrast-no-target-exemptions")
+        attachCompareRangePositions(app, name: "compare-range-before-contrast")
+        try auditScreen(app, auditTypes: .contrast, strictContrastIdentifiers: Set(identifiers))
+        attachCompareRangePositions(app, name: "compare-range-after-contrast")
+        attachScreen(app, "compare-range-after-contrast")
+        let finalBand = auditClearBand(app).intersection(scroll.frame)
+        for (identifier, frame) in zip(identifiers, originalFrames) {
+            XCTAssertEqual(app.staticTexts[identifier].frame, frame,
+                           "Contrast sampling must not move its target: \(identifier)")
+            XCTAssertTrue(AuditContrast.isFullyInWindow(app.staticTexts[identifier].frame, window: finalBand),
+                          "The strict target must remain outside system chrome: \(identifier)")
+        }
+        XCTAssertEqual(try savedMonth() as NSDictionary, original)
+    }
+
+    @MainActor private func attachCompareRangePositions(_ app: XCUIApplication, name: String) {
+        let tree = XCTAttachment(string: app.debugDescription)
+        tree.name = name
+        tree.lifetime = .keepAlways
+        add(tree)
     }
 
     @MainActor func testInsightsReturnAtLargestText() throws {

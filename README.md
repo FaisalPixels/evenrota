@@ -33,7 +33,7 @@ pending or blocked checks remain open. “SE” refers to the iPhone SE
 | Publish, Revisions, Swaps, Find cover | Done | Built; SE Publish/append-only Revisions/backup restore journey passed; expanded scheduling and integrated acceptance pending |
 | Exports: PDF, Excel, page file | Done | Built; SE delivery/file checks passed for all three formats with names and codes; full content and integrated acceptance pending |
 | Fairness view | Done | Built; SE monthly/Training Year read-only journey passed; broader acceptance pending |
-| Compare with an imported or published Rota | Done | Built and compiled; strict proposal accessibility fails, so confirmation/application acceptance remains blocked |
+| Compare with an imported or published Rota | Done | Built; SE confirmation/application, proposal diagnostic and strict six-target contrast checks passed together; broader acceptance pending |
 | Backups: file export and restore, web and Apple compatible | Done | Built; SE invalid-backup rejection and published-state restore/relaunch passed; broader recovery acceptance pending |
 | Import an existing rota (Excel, text PDF) | Done | Done |
 | Hospital phone directory (Extensions): add, search, edit | Done | Not yet (planned) |
@@ -47,7 +47,8 @@ Revision history with a backup handoff, and an export sheet using the shared
 PDF, Excel and HTML renderers (bounded SE delivery checks passed). Export uses
 the latest Published Revision when one exists, otherwise a marked Draft.
 Fairness and Compare use the shared core; Compare requires confirmation before
-using a proposal as a Draft, but its strict accessibility acceptance is blocked.
+using a proposal as a Draft; all three bounded SE Compare checks passed in one
+current-candidate invocation, not an app-wide accessibility sign-off.
 Settings holds backup controls and rota import. See the
 [candidate verification report](plans/reports/iphone-v19-candidate.md) for
 revision-specific evidence and unresolved gates. App Store readiness remains
@@ -165,8 +166,9 @@ feature-status summary; implemented features are not future roadmap items.
 **Release acceptance remains NO-GO.** The
 [five passing simulator journeys](plans/reports/iphone-v19-candidate.md#integrated-checkpoint-addendum--five-passed-release-gates-remain-open)
 are bounded evidence, not full iPhone acceptance. The
-[strict Compare journey](plans/reports/iphone-v19-candidate.md#native-verification-addendum--strict-compare-still-blocked)
-still fails accessibility before confirmation/application can be verified.
+[consolidated Compare checkpoint](plans/reports/iphone-v19-candidate.md#consolidated-compare-checkpoint--three-passed-together)
+passed all three selectors together on the current code-equivalent frozen build;
+historical failures and separate checkpoints remain recorded below that addendum.
 Broader scheduling, recovery and export-content acceptance, physical-device
 and offline/privacy validation, a signed Release archive, independent release
 review and Store materials remain open. TestFlight upload and App Store

@@ -8,7 +8,7 @@ import { seedSample, waitForSaved } from './helpers/seed';
  * department and opens its month without generating, so Home's "On call
  * today" card always showed the "No rota covers today" notice and axe never
  * saw the badge list — where the empty-Slot badge drew white text on the
- * hard colour (2.72:1 in dark mode).
+ * former hard colour (2.72:1 in dark mode).
  *
  * Here the clock is fixed to a date inside the seeded rota (Playwright's
  * setFixedTime keeps the app's timers running, so autosave still works), the
@@ -86,8 +86,8 @@ for (const colorScheme of ['light', 'dark'] as const) {
 
       // The empty-Slot badge: axe skips its "?" (ignoreUnicode), so the
       // rendered pair is checked here against WCAG AA (plan 206d). The
-      // per-scheme ratios are pinned, so a dark token that fails to apply
-      // (the badge would fall back to 2.72:1) fails this too.
+      // per-scheme ratios are pinned, so a missing on-hard token or an
+      // incorrect appearance fails this too.
       const emptyItem = page
         .locator('[data-testid="on-call-today"] li')
         .filter({ hasText: 'Empty' });
@@ -100,7 +100,8 @@ for (const colorScheme of ['light', 'dark'] as const) {
         });
       expect(badgeColors.text).toBe('?');
       const ratio = Number(contrastRatio(parseRgb(badgeColors.fg), parseRgb(badgeColors.bg)).toFixed(2));
-      expect(ratio).toBe(colorScheme === 'dark' ? 6.78 : 6.4);
+      expect(ratio).toBe(colorScheme === 'dark' ? 10.85 : 8.02);
+      expect(ratio).toBeGreaterThanOrEqual(4.5);
 
       const { violations } = await new AxeBuilder({ page }).withTags(TAGS).analyze();
       expect(violations.map((v) => `${v.id} (${v.nodes.length} targets)`)).toEqual([]);

@@ -444,7 +444,7 @@ export const en = {
   'setup.doctor.gradeChoose': 'Choose a Grade…',
   'setup.doctor.noUnit': '—',
   'setup.doctor.phone': 'Phone',
-  'setup.doctor.phone.hint': 'Shown only on this department\'s rota and PDF.',
+  'setup.doctor.phone.hint': 'Optional. Included in names-layout HTML only when you turn on phone numbers for that export. PDF, Excel and Codes exports exclude phone numbers.',
   'setup.doctor.activeFrom': 'Active from',
   'setup.doctor.activeTo': 'Active to',
   'setup.doctor.active.hint': 'For doctors who join or leave partway through.',

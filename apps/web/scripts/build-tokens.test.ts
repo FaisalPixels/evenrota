@@ -77,14 +77,14 @@ describe('build-tokens', () => {
     );
   });
 
-  it('converts #0a6c5d to sRGB components with three decimals', () => {
+  it('converts the blue accent to sRGB components with three decimals', () => {
     expect(run().status).toBe(0);
     const accent = JSON.parse(read('design/generated/apple/Colors.xcassets/Accent.colorset/Contents.json')) as {
       colors: { color: { components: Record<string, string> }; appearances?: unknown[] }[];
     };
-    expect(tokens().color.accent.$value).toEqual({ light: '#0a6c5d', dark: '#3cc7ae' });
+    expect(tokens().color.accent.$value).toEqual({ light: '#16485b', dark: '#eeac78' });
     expect(accent.colors[0].appearances).toBeUndefined();
-    expect(accent.colors[0].color.components).toEqual({ red: '0.039', green: '0.424', blue: '0.365', alpha: '1.000' });
+    expect(accent.colors[0].color.components).toEqual({ red: '0.086', green: '0.282', blue: '0.357', alpha: '1.000' });
     expect(accent.colors[1].appearances).toEqual([{ appearance: 'luminosity', value: 'dark' }]);
   });
 
@@ -96,14 +96,14 @@ describe('build-tokens', () => {
     expect(run().status).toBe(0);
     const after = read('apps/web/index.html');
     expect(after).toContain('<!-- tokens:theme-color --><meta name="theme-color" content="#123456" /><!-- /tokens:theme-color -->');
-    expect(after.replace('#123456', '#10302b')).toBe(before);
+    expect(after.replace('#123456', '#0b3440')).toBe(before);
   });
 
   it('--check passes on fresh output and exits 1 naming a file after a one-character edit', () => {
     expect(run().status).toBe(0);
     expect(run('--check').status).toBe(0);
     const css = read(CSS);
-    writeFileSync(join(root, CSS), css.replace('--color-canvas: #0b1012;', '--color-canvas: #0b1013;'));
+    writeFileSync(join(root, CSS), css.replace('--color-canvas: #0a2028;', '--color-canvas: #0b1013;'));
     const result = run('--check');
     expect(result.status).toBe(1);
     expect(result.output).toContain(CSS);
@@ -112,7 +112,7 @@ describe('build-tokens', () => {
 
   it('--check exits 1 when the JSON changed but the files were not regenerated', () => {
     expect(run().status).toBe(0);
-    writeFileSync(join(root, 'design/tokens.json'), read('design/tokens.json').replace('#0b1012', '#0b1013'));
+    writeFileSync(join(root, 'design/tokens.json'), read('design/tokens.json').replace('"light": "#ebece6"', '"light": "#eaece6"'));
     const result = run('--check');
     expect(result.status).toBe(1);
     expect(result.output).toContain(CSS);

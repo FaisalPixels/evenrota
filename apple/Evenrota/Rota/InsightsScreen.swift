@@ -48,25 +48,29 @@ struct InsightsScreen: View {
                 .disabled(model.isApplying || confirm)
             }
             if model.failed {
-                SetupError(text: Text("insightsFailed"))
-                Button { Task { await model.refresh() } } label: { Text(.rotaRefresh) }
-                    .buttonStyle(SetupButtonStyle())
+                SetupCard {
+                    SetupError(text: Text("insightsFailed"))
+                    Button { Task { await model.refresh() } } label: { Text(.rotaRefresh) }
+                        .buttonStyle(SetupButtonStyle())
+                }
             }
-            if model.isLoading { ProgressView().accessibilityLabel(Text("insightsLoading")) }
+            if model.isLoading { ProgressView().tint(Color("HomeHighlight")).accessibilityLabel(Text("insightsLoading")) }
             if model.isCurrent(session) {
                 if let fairness = model.fairness { fairnessContent(fairness) }
                 if let comparison = model.comparison { compareContent(comparison) }
             }
             if model.isSolving {
-                ProgressView().accessibilityLabel(Text("compareSolving"))
+                ProgressView().tint(Color("HomeHighlight")).accessibilityLabel(Text("compareSolving"))
                 Button { model.cancel() } label: { Text(.rotaCancelGeneration) }
                     .buttonStyle(SetupButtonStyle())
                     .accessibilityIdentifier("compare.cancel")
             }
         } else if session.status == .ready {
-            SetupHint(Text(.rotaNoDepartmentHint))
-            Button { router.switchTo = .setup } label: { Text(.goToSetup) }
-                .buttonStyle(SetupButtonStyle(kind: .primary))
+            SetupCard {
+                SetupHint(Text(.rotaNoDepartmentHint))
+                Button { router.switchTo = .setup } label: { Text(.goToSetup) }
+                    .buttonStyle(SetupButtonStyle(kind: .primary))
+            }
         }
     }
 
@@ -118,7 +122,7 @@ struct InsightsScreen: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
-        .background(Color("Canvas"))
+        .brandScreen()
         .navigationTitle(Text(section.title))
         .navigationBarTitleDisplayMode(.inline)
         .onAppear { model.attach(session); adoptTarget() }
@@ -197,6 +201,7 @@ struct InsightsScreen: View {
             ForEach(data.rows.filter { grade.isEmpty || $0.gradeId == grade }) { row in
                 SetupCard(identifier: "fairness.doctor.\(row.id)") {
                     SetupHeading(Text(verbatim: row.doctorName))
+                        .accessibilityIdentifier("fairness.doctor.\(row.id).heading")
                     metric(Text("fairnessAvailableDays"), row.availableDays)
                     ForEach(row.measures) { measure in
                         VStack(alignment: .leading, spacing: Tokens.Spacing.base) {
@@ -281,13 +286,13 @@ struct InsightsScreen: View {
         metric(Text("compareStrictCost"), data.strictCost, identifier: "\(identifier).strictCost")
         if let gap = data.shortestGapDays { metric(Text("compareShortestGap"), gap) }
         else { Text("compareNoGap").font(.footnote) }
-        ranges(data.callsRange, title: measureLabel("total"), grades: grades)
-        ranges(data.weekendsRange, title: measureLabel("weekend"), grades: grades)
-        ranges(data.nightsRange, title: measureLabel("night"), grades: grades)
-        ranges(data.lateFinishRange, title: measureLabel("lateFinish"), grades: grades)
-        ranges(data.homeRange, title: measureLabel("home"), grades: grades)
-        ranges(data.backupRange, title: measureLabel("backup"), grades: grades)
-        ranges(data.burdenRanges, title: Text("fairnessBurden"), grades: [])
+        ranges(data.callsRange, title: measureLabel("total"), grades: grades, identifier: "\(identifier).callsRange")
+        ranges(data.weekendsRange, title: measureLabel("weekend"), grades: grades, identifier: "\(identifier).weekendsRange")
+        ranges(data.nightsRange, title: measureLabel("night"), grades: grades, identifier: "\(identifier).nightsRange")
+        ranges(data.lateFinishRange, title: measureLabel("lateFinish"), grades: grades, identifier: "\(identifier).lateFinishRange")
+        ranges(data.homeRange, title: measureLabel("home"), grades: grades, identifier: "\(identifier).homeRange")
+        ranges(data.backupRange, title: measureLabel("backup"), grades: grades, identifier: "\(identifier).backupRange")
+        ranges(data.burdenRanges, title: Text("fairnessBurden"), grades: [], identifier: "\(identifier).burdenRanges")
         DisclosureGroup {
             if data.breaksByRule.isEmpty { Text("compareNoBreaks") }
             ForEach(data.breaksByRule.keys.sorted(), id: \.self) { metric(Text(verbatim: $0), data.breaksByRule[$0] ?? 0) }
@@ -296,13 +301,16 @@ struct InsightsScreen: View {
         } label: { Text("compareRuleDetails") }
     }
 
-    @ViewBuilder private func ranges(_ values: [String: [Double]], title: Text, grades: [InsightName]) -> some View {
+    @ViewBuilder private func ranges(_ values: [String: [Double]], title: Text, grades: [InsightName],
+                                    identifier: String) -> some View {
         if !values.isEmpty {
-            title.font(.headline)
+            title.font(.headline).accessibilityIdentifier("\(identifier).title")
             ForEach(values.keys.sorted(), id: \.self) { key in
                 VStack(alignment: .leading) {
                     Text(verbatim: grades.first { $0.id == key }?.name ?? key)
+                        .accessibilityIdentifier("\(identifier).\(key).label")
                     Text(verbatim: (values[key] ?? []).map(number).joined(separator: "–")).monospacedDigit()
+                        .accessibilityIdentifier("\(identifier).\(key).value")
                 }.accessibilityElement(children: .combine)
             }
         }
