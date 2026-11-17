@@ -481,11 +481,12 @@ function addRunRules(ctx: MonthContext, lm: LinearModel, doctorXs: Map<Id, XVar[
 function addRollingHours(ctx: MonthContext, lm: LinearModel, doctorXs: Map<Id, XVar[]>, penalise: Penalise): void {
   const windows = dutyWindows(ctx).filter(w => w.kind === 'hours');
   if (!windows.length) return;
+  const activeOnly = ctx.input.boundary !== undefined && ruleSetting(ctx.dept.rules, 'rollingHours').strength === 'hard';
   for (const [doctorId, list] of doctorXs) {
     const hours = (x: XVar): number => ctx.callHours(ctx.slotById.get(x.slotId)!, x.date, ruleSetting(ctx.dept.rules, 'rollingHours'));
     for (const w of windows) {
       const inWindow = list.filter(x => inDutyWindow(ctx, callOf(x), w));
-      const sessions = sessionHoursBetween(ctx, doctorId, w.start, w.end);
+      const sessions = sessionHoursBetween(ctx, doctorId, w.start, w.end, activeOnly);
       if (!inWindow.length) {
         if (sessions > w.cap) addForcedDutyOverload(ctx, lm, penalise, w.ruleId, list, sessions - w.cap);
         continue;
