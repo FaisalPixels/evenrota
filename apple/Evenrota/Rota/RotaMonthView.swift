@@ -23,43 +23,64 @@ struct RotaWeekOverview: View {
     }
 
     var body: some View {
-        if !dynamicTypeSize.isAccessibilitySize && !view.dates.isEmpty {
-            VStack(alignment: .leading, spacing: Tokens.Spacing.base * 3) {
-                HStack {
-                    Text("rotaWeekOverview")
-                        .font(.subheadline.weight(.semibold))
-                        .accessibilityAddTraits(.isHeader)
-                    Spacer(minLength: 0)
-                    Button { week = max(0, week - 1) } label: {
-                        Image(systemName: "chevron.backward").frame(width: 44, height: 44)
+        if !view.dates.isEmpty {
+            Group {
+                if dynamicTypeSize.isAccessibilitySize {
+                    VStack(alignment: .leading, spacing: Tokens.Spacing.base * 3) {
+                        weekNavigation
+                            .foregroundStyle(Color("HomeOnCanvas"))
+                        RotaMonthView(view: view, select: select, visibleDates: dates)
                     }
-                    .disabled(week == 0)
-                    .accessibilityLabel(Text("rotaPreviousWeek"))
-                    Button { week = min(lastWeek, week + 1) } label: {
-                        Image(systemName: "chevron.forward").frame(width: 44, height: 44)
+                } else {
+                    VStack(alignment: .leading, spacing: Tokens.Spacing.base * 3) {
+                        weekNavigation
+                            .padding(.horizontal, Tokens.Spacing.base * 4)
+                        ViewThatFits(in: .horizontal) {
+                            weekGrid(cellWidth: compactCellWidth, slotWidth: compactSlotWidth, spacing: Tokens.Spacing.base / 2)
+                                .fixedSize(horizontal: true, vertical: false)
+                                .padding(.horizontal, Tokens.Spacing.base * 2)
+                            ScrollView(.horizontal) {
+                                weekGrid(cellWidth: cellWidth, slotWidth: slotWidth, spacing: Tokens.Spacing.base)
+                            }
+                            .padding(.horizontal, Tokens.Spacing.base * 4)
+                        }
+                        legend
+                            .padding(.horizontal, Tokens.Spacing.base * 4)
                     }
-                    .disabled(week >= lastWeek)
-                    .accessibilityLabel(Text("rotaNextWeek"))
+                    .padding(.vertical, Tokens.Spacing.base * 4)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .cardSurface()
                 }
-                .padding(.horizontal, Tokens.Spacing.base * 4)
-                ViewThatFits(in: .horizontal) {
-                    weekGrid(cellWidth: compactCellWidth, slotWidth: compactSlotWidth, spacing: Tokens.Spacing.base / 2)
-                        .fixedSize(horizontal: true, vertical: false)
-                        .padding(.horizontal, Tokens.Spacing.base * 2)
-                    ScrollView(.horizontal) {
-                        weekGrid(cellWidth: cellWidth, slotWidth: slotWidth, spacing: Tokens.Spacing.base)
-                    }
-                    .padding(.horizontal, Tokens.Spacing.base * 4)
-                }
-                legend
-                    .padding(.horizontal, Tokens.Spacing.base * 4)
             }
-            .padding(.vertical, Tokens.Spacing.base * 4)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .cardSurface()
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("rota.weekOverview")
             .onChange(of: view.month) { _, _ in week = 0 }
+        }
+    }
+
+    private var weekNavigation: some View {
+        let layout = dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: Tokens.Spacing.base))
+            : AnyLayout(HStackLayout())
+        return layout {
+            Text("rotaWeekOverview")
+                .font(.subheadline.weight(.semibold))
+                .accessibilityAddTraits(.isHeader)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            HStack {
+                Button { week = max(0, week - 1) } label: {
+                    Image(systemName: "chevron.backward").frame(minWidth: 44, minHeight: 44)
+                }
+                .disabled(week == 0)
+                .accessibilityLabel(Text("rotaPreviousWeek"))
+                .accessibilityIdentifier("rota.week.previous")
+                Button { week = min(lastWeek, week + 1) } label: {
+                    Image(systemName: "chevron.forward").frame(minWidth: 44, minHeight: 44)
+                }
+                .disabled(week >= lastWeek)
+                .accessibilityLabel(Text("rotaNextWeek"))
+                .accessibilityIdentifier("rota.week.next")
+            }
         }
     }
 
@@ -165,10 +186,11 @@ struct RotaWeekOverview: View {
 struct RotaMonthView: View {
     let view: RotaViewData
     let select: (RotaCellSelection) -> Void
+    var visibleDates: [RotaDate]? = nil
 
     var body: some View {
         LazyVStack(alignment: .leading, spacing: Tokens.Spacing.base * 6) {
-            ForEach(view.dates, id: \.date) { day in
+            ForEach(visibleDates ?? view.dates, id: \.date) { day in
                 VStack(alignment: .leading, spacing: Tokens.Spacing.base * 3) {
                     Text(verbatim: RotaWords.date(day.date))
                         .font(.headline)
@@ -182,13 +204,13 @@ struct RotaMonthView: View {
                             .buttonStyle(.plain)
                             .disabled(cell.required == 0 && cell.assigned == 0)
                             .accessibilityElement(children: .contain)
-                            .accessibilityIdentifier("rota.slot.\(day.date).\(slot.id)")
+                            .accessibilityIdentifier("\(visibleDates == nil ? "rota.slot" : "rota.overview").\(day.date).\(slot.id)")
                         }
                     }
                 }
-                .id(day.date)
+                .id(visibleDates == nil ? day.date : "overview.\(day.date)")
             }
-            if !view.breaks.isEmpty {
+            if visibleDates == nil && !view.breaks.isEmpty {
                 SetupCard(identifier: "rota.breaks") {
                     SetupHeading(Text(.rotaValidation))
                     RotaBreakList(breaks: view.breaks)

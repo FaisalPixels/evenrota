@@ -3,6 +3,7 @@
   "version": "1.0",
   "strings": {
     "navigationInputs": { "extractionState": "manual", "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Inputs" } } } },
+    "navigationMoreSections": { "extractionState": "manual", "localizations": { "en": { "stringUnit": { "state": "translated", "value": "More sections" } } } },
     "navigationScrollHint": { "extractionState": "manual", "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Swipe horizontally for more sections." } } } },
     "rotaTileGenerate": { "extractionState": "manual", "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Generate" } } } },
     "rotaTileGenerateHint": { "extractionState": "manual", "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Create Draft" } } } },

@@ -3,6 +3,42 @@ import XCTest
 final class RotaUITests: XCTestCase {
     override func setUp() { continueAfterFailure = false }
 
+    @MainActor func testLargestTextCanGenerateAndReadTheWeek() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-EvenrotaResetStore", "YES", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryL"]
+        app.launch()
+        XCTAssertTrue(app.buttons["navigation.setup"].waitForExistence(timeout: 15))
+        app.buttons["navigation.setup"].tap()
+        tapVisible(app.buttons["newDepartment.sample"], in: app)
+        XCTAssertTrue(app.staticTexts["setup.departmentName"].waitForExistence(timeout: 15))
+        app.buttons["navigation.rota"].tap()
+        XCTAssertTrue(app.staticTexts["rota.monthTitle"].waitForExistence(timeout: 15))
+        app.terminate()
+        app.launchArguments = ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
+        app.launch()
+        let navigation = app.otherElements["navigation.sections"]
+        let rota = app.buttons["navigation.rota"]
+        for _ in 0..<8 where !rota.isHittable { navigation.swipeLeft() }
+        XCTAssertTrue(rota.isHittable)
+        rota.tap()
+        tapVisible(app.buttons["rota.generate"], in: app)
+        XCTAssertTrue(app.otherElements["rota.weekOverview"].waitForExistence(timeout: 120))
+        let nextWeek = app.buttons["rota.week.next"]
+        tapVisible(nextWeek, in: app)
+        XCTAssertTrue(app.buttons["rota.week.previous"].isEnabled)
+        attachScreen(app, "rota-largest-text-week-navigation")
+        let cell = app.otherElements.matching(NSPredicate(format: "identifier BEGINSWITH 'rota.overview.'")).firstMatch
+        XCTAssertTrue(cell.waitForExistence(timeout: 15))
+        let slotTitle = cell.staticTexts.firstMatch
+        let content = app.scrollViews.containing(.any, identifier: "rota.week.next").firstMatch
+        for _ in 0..<8 where !slotTitle.isHittable { content.swipeUp() }
+        XCTAssertTrue(slotTitle.isHittable)
+        attachScreen(app, "rota-largest-text-week-call")
+        slotTitle.tap()
+        XCTAssertTrue(app.buttons["rota.close"].waitForExistence(timeout: 15))
+        attachScreen(app, "rota-largest-text-call-details")
+    }
+
     @MainActor func testViewedMonthSurvivesSectionSwitchAndRotation() throws {
         let app = XCUIApplication()
         app.launchArguments = ["-EvenrotaResetStore", "YES"]
