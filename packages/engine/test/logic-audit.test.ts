@@ -272,7 +272,7 @@ function makeRestAuditResult(input: GenerateInput) {
     status: 'optimal',
     calls,
     empty,
-    fairness: [{ doctorId: 'audit-doctor', total: 2, bySlot: { 'audit-night': 1, 'audit-day': 1 } }],
+    fairness: [{ doctorId: 'audit-doctor', total: 2, weekend: 1, holiday: 0, bySlot: { 'audit-night': 1, 'audit-day': 1 } }],
     warnings: [],
   };
 }
@@ -296,6 +296,8 @@ describe('independent generated Rota logic audit', () => {
 
     let sawDefaultNightFloatCall = false;
     let sawNonCountingCall = false;
+    let countingWeekendCallCount = 0;
+    let countingHolidayCallCount = 0;
     let successfulCount = 0;
     let generatedCallCount = 0;
     let reportedShortageCount = 0;
@@ -313,6 +315,9 @@ describe('independent generated Rota logic audit', () => {
         const slot = input.department.slots.find(item => item.id === call.slotId);
         if (slot?.nightFloat && slot.countsAsCall === undefined) sawDefaultNightFloatCall = true;
         if (slot?.countsAsCall === false) sawNonCountingCall = true;
+        if (!slot || !(slot.countsAsCall ?? !slot.nightFloat)) continue;
+        if (input.department.weekendDays.includes(weekdayOf(call.date))) countingWeekendCallCount++;
+        if (input.department.holidays.some(holiday => holiday.from <= call.date && call.date <= holiday.to)) countingHolidayCallCount++;
       }
     }
     expect(successfulCount).toBeGreaterThan(0);
@@ -320,7 +325,9 @@ describe('independent generated Rota logic audit', () => {
     expect(reportedShortageCount).toBeGreaterThan(0);
     expect(sawDefaultNightFloatCall).toBe(true);
     expect(sawNonCountingCall).toBe(true);
-    console.info(`Audited ${cases.length} deterministic Department/seed cases: ${successfulCount} successful, ${generatedCallCount} generated Calls, ${reportedShortageCount} reported shortages.`);
+    expect(countingWeekendCallCount).toBeGreaterThan(0);
+    expect(countingHolidayCallCount).toBeGreaterThan(0);
+    console.info(`Audited ${cases.length} deterministic Department/seed cases: ${successfulCount} successful, ${generatedCallCount} generated Calls, ${reportedShortageCount} reported shortages, ${countingWeekendCallCount} counting weekend Calls, ${countingHolidayCallCount} counting Holiday Calls.`);
   }, 180_000);
 
   it('accepts a reported shortage after failure but requires a warning and valid Calls', () => {
@@ -357,7 +364,7 @@ describe('independent generated Rota logic audit', () => {
         missing: 1,
         message: 'No eligible Doctor could cover this Slot.',
       })),
-      fairness: [{ doctorId: 'audit-doctor', total: 0, bySlot: {} }],
+      fairness: [{ doctorId: 'audit-doctor', total: 0, weekend: 0, holiday: 0, bySlot: {} }],
       warnings: ['The solver could not produce a Rota (error).'],
     };
 

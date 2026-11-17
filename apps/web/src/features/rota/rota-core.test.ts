@@ -1,14 +1,18 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { validateRota } from '@rota/engine';
-import type { Call, GenerateResult, MonthKey, Slot } from '@rota/engine';
+import type { Call, GenerateResult, MonthKey, Slot, WhatWouldItTake } from '@rota/engine';
 import { emptyMonth, newDepartmentRecord } from '../../state/factory';
-import type { AppState, DepartmentRecord, MonthRecord } from '../../state/types';
+import type { AppState, DayOffRequestRecord, DepartmentRecord, MonthRecord } from '../../state/types';
 import { transitionKey } from './ops';
 import { monthInput } from '../../state/selectors';
 import { nextMonthBoundaryInputs } from './boundary';
 import { prepareGeneration, commitGeneration, inputFingerprint } from './generation';
+import { runCompare } from '../../../../../apple/core/compare';
+import { runFairnessView } from '../../../../../apple/core/fairness';
+import { runInputs } from '../../../../../apple/core/inputs';
 import { ROTA_KINDS, runRota } from '../../../../../apple/core/rota';
+import type { RotaKind } from '../../../../../apple/core/rota';
 
 const MONTH = '2026-04';
 const DATE = '2026-04-01';
@@ -238,6 +242,45 @@ describe('Hard weeklyHours immediate-next-month boundary', () => {
     expect(f.state).toEqual(before);
   });
 });
+
+const WEEKEND_DAYS_ERROR = 'Weekend days must leave at least one non-weekend day.';
+
+function deepFreeze<T>(value: T): T {
+  if (value !== null && typeof value === 'object' && !Object.isFrozen(value)) {
+    for (const child of Object.values(value as unknown as Record<string, unknown>)) deepFreeze(child);
+    Object.freeze(value);
+  }
+  return value;
+}
+
+function legacyAllSeven(state: AppState): AppState {
+  const copy = structuredClone(state);
+  copy.departments[0]!.department.weekendDays = [0, 1, 2, 3, 4, 5, 6] as DepartmentRecord['department']['weekendDays'];
+  return deepFreeze(copy);
+}
+
+function captureError(run: () => unknown): unknown {
+  try {
+    run();
+  } catch (error) {
+    return error;
+  }
+  return undefined;
+}
+
+async function captureAsyncError(run: () => Promise<unknown>): Promise<unknown> {
+  try {
+    await run();
+  } catch (error) {
+    return error;
+  }
+  return undefined;
+}
+
+function expectWeekendError(error: unknown, route: string) {
+  expect(error, route).toBeInstanceOf(Error);
+  expect((error as Error).message, route).toBe(WEEKEND_DAYS_ERROR);
+}
 
 describe('210a Rota bridge protocol', () => {
   it.each(['strict', 'off'] as const)('serves a legacy Department without postCallOff when minRest is %s', async (strength) => {
@@ -1355,5 +1398,112 @@ describe('native generation preparation and commit', () => {
     expect(committed.ok).toBe(true);
     expect(committed.state.lastBackupAt).toBe(now);
     expect(committed.state.departments[0].months[MONTH].lastGeneration).toEqual({ at: now, seed: 7, status: 'time-limit', stages: [] });
+  });
+});
+
+describe('all-seven legacy Department validation routes', () => {
+  it('refuses Fairness validation when monthly Calls exist', () => {
+    const official = call('dr-a', DATE);
+    const state = legacyAllSeven(fixture({ count: 2, draft: [official] }).state);
+    const original = structuredClone(state);
+    expectWeekendError(captureError(() => runFairnessView({
+      state, departmentId: 'dept-invented', month: MONTH,
+    })), 'runFairnessView with monthly Calls');
+    expect(state).toEqual(original);
+  });
+
+  it('returns empty Fairness rows without validating when no monthly Calls exist', () => {
+    const state = legacyAllSeven(fixture().state);
+    const original = structuredClone(state);
+    const view = runFairnessView({ state, departmentId: 'dept-invented', month: MONTH });
+    expect(view.value.rows).toEqual([]);
+    expect(view.value.year).toEqual([]);
+    expect(state).toEqual(original);
+  });
+
+  it('refuses eligible published Compare view, review and apply with current tokens', () => {
+    const official = call('dr-a', DATE);
+    const f = fixture({ count: 2, draft: [official], revisions: [
+      { number: 0, publishedAt: '2026-04-01T00:00:00Z', calls: [official], changes: [] },
+    ] });
+    const state = legacyAllSeven(f.state);
+    const original = structuredClone(state);
+    const payload = { state, departmentId: 'dept-invented', month: MONTH };
+    const prepared = runCompare('comparePrepare', payload).value as { ok: boolean; token: string };
+    expect(prepared.ok).toBe(true);
+    const result = { status: 'optimal', calls: [official] } as GenerateResult;
+
+    expectWeekendError(captureError(() => runCompare('compareView', payload)), 'eligible compareView');
+    expect(state).toEqual(original);
+    expectWeekendError(captureError(() => runCompare('compareReview', {
+      ...payload, token: prepared.token, result,
+    })), 'compareReview with current token');
+    expect(state).toEqual(original);
+    expectWeekendError(captureError(() => runCompare('compareUseDraft', {
+      ...payload, token: prepared.token, result,
+    })), 'compareUseDraft with current token');
+    expect(state).toEqual(original);
+  });
+
+  it('returns null Compare metrics without validating an ineligible Draft', () => {
+    const official = call('dr-a', DATE);
+    const state = legacyAllSeven(fixture({ count: 2, draft: [official] }).state);
+    const original = structuredClone(state);
+    const view = runCompare('compareView', { state, departmentId: 'dept-invented', month: MONTH });
+    expect(view.value).toMatchObject({ eligible: false, metrics: null });
+    expect(state).toEqual(original);
+  });
+
+  it('refuses dayOffUnfillable after constructing a matching pending request for validation', async () => {
+    const dayOffRequest: DayOffRequestRecord = {
+      id: 'request-invented', doctorId: 'dr-a', date: DATE, status: 'pending',
+      createdAt: '2026-03-15T12:00:00Z',
+    };
+    const f = fixture({ count: 2, draft: [call('dr-a', DATE)] });
+    f.record.dayOffRequests = [dayOffRequest];
+    const state = legacyAllSeven(f.state);
+    const original = structuredClone(state);
+    expectWeekendError(await captureAsyncError(() => runInputs('dayOffUnfillable', {
+      state, departmentId: 'dept-invented', month: MONTH, request: dayOffRequest,
+    })), 'runInputs dayOffUnfillable');
+    expect(state).toEqual(original);
+  });
+
+  it('refuses candidate, edit, publish and explanation validation routes with valid actions and current tokens', async () => {
+    const f = fixture({ count: 2, draft: [call('dr-a', DATE)] });
+    const state = legacyAllSeven(f.state);
+    const original = structuredClone(state);
+    const base = request(state);
+    const view = await value('rotaView', base);
+    const token = view.token as string;
+    const action = { type: 'add' as const, cell: cell(DATE, 'day'), doctorId: 'dr-b' };
+    const target = { date: DATE, slotId: 'day' };
+    const prepared = await value('rotaPrepareExplanation', { ...base, target });
+    expect(prepared.ok).toBe(true);
+    expect(prepared.token).not.toBe(token);
+    expect(prepared.token).toContain('"nextMonthBoundary"');
+    const explanation: WhatWouldItTake = {
+      ...target,
+      possible: true,
+      message: 'Invented proposal.',
+      addedBreaks: [],
+      newlyEmpty: [],
+      calls: [call('dr-a', DATE), call('dr-b', DATE)],
+    };
+    const explanationRequest = { ...base, target, token: prepared.token, explanation };
+    const routes: { kind: RotaKind; payload: unknown }[] = [
+      { kind: 'rotaCandidates', payload: { ...base, token, action } },
+      { kind: 'rotaPreviewEdit', payload: { ...base, token, action } },
+      { kind: 'rotaCommitEdit', payload: { ...base, token: prepared.token, action } },
+      { kind: 'rotaPreviewPublish', payload: { ...base, token } },
+      { kind: 'rotaCommitPublish', payload: { ...base, token, now: '2026-04-15T12:00:00Z' } },
+      { kind: 'rotaPreviewExplanation', payload: explanationRequest },
+      { kind: 'rotaCommitExplanation', payload: explanationRequest },
+    ];
+
+    for (const route of routes) {
+      expectWeekendError(captureError(() => runRota(route.kind, route.payload)), route.kind);
+      expect(state).toEqual(original);
+    }
   });
 });
