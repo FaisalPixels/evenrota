@@ -286,6 +286,26 @@ describe('weeklyHours counts Call plus session hours', () => {
       expect(validateRota({ ...input, allHardWindows: true })).toEqual(validateRota(input));
     }
   });
+
+  it('validates other Hard duty windows when rollingHours is absent', () => {
+    const dept = department({
+      doctors: [doctor('j1', 'junior')],
+      slots: [slot('jr', ['junior'])],
+    });
+    dept.rules.maxConsecutiveDays = { strength: 'hard', weight: 1, max: 1 };
+    delete (dept.rules as Partial<typeof dept.rules>).rollingHours;
+    const breaks = validateRota({
+      department: dept,
+      month: '2026-05',
+      calls: [
+        { doctorId: 'j1', date: '2026-05-01', slotId: 'jr' },
+        { doctorId: 'j1', date: '2026-05-02', slotId: 'jr' },
+      ],
+      allHardWindows: true,
+    }).breaks;
+
+    expect(breaks.some((item) => item.ruleId === 'maxConsecutiveDays' && item.strength === 'hard')).toBe(true);
+  });
 });
 
 describe('rollingHours counts Call plus session hours', () => {

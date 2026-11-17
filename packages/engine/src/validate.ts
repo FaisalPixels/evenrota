@@ -12,6 +12,7 @@ import { callCosts, runRecoveryCost, pairCosts, pairWindowDays, strengthOf, want
 import { candidatesFor, emptySlotMessage, weekendsWorked } from './explain';
 import { fairnessPlan, fairnessRows } from './fairness';
 import { dutyWindows, windowCosts, RECOVERY_RULES } from './runs';
+import { ruleSetting } from './rules';
 import { callsForSlotDate, staffingCountProblem } from './staffing';
 import type { Call, CandidateNote, EmptySlot, Id, RuleBreak, RuleId, Slot, ValidateInput, ValidationResult } from './types';
 
@@ -395,7 +396,7 @@ function runsAndWindows(ctx: MonthContext, all: Call[], add: Add, allHardWindows
   const windows = dutyWindows(ctx);
   if (!windows.length) return;
   const groups = groupBy(all, c => c.doctorId);
-  if (allHardWindows && ctx.dept.rules.rollingHours.strength === 'hard') {
+  if (allHardWindows && ruleSetting(ctx.dept.rules, 'rollingHours').strength === 'hard') {
     for (const doctor of ctx.doctors) if (!groups.has(doctor.id)) groups.set(doctor.id, []);
   }
   for (const [doctorId, own] of groups) {
