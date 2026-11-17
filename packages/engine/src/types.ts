@@ -371,6 +371,8 @@ export interface MonthInput {
    */
   openingTotalsThrough?: ISODate;
   holidayHistory?: HolidayWorked[];
+  /** Boundary context metadata for an immediate following-month validation. */
+  boundary?: { unplanned: boolean };
 }
 
 export interface GenerateInput extends MonthInput {

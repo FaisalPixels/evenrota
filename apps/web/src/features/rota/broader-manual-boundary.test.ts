@@ -51,11 +51,86 @@ function sessionOnlyFixture(absentNextMonth = false) {
   return { record, state };
 }
 
+function cycleBlockFixture(nextStatus: 'absent' | 'unpublished' | 'published-empty') {
+  const { record, state } = fixture();
+  for (const rule of Object.values(record.department.rules)) {
+    if ('strength' in rule) rule.strength = 'off';
+  }
+  record.department.rules.cycleBlock = { strength: 'hard', weight: 1 };
+  record.department.slots[0]!.cycle = { anchorDate: '2026-04-30', onDays: 2, offDays: 2 };
+  record.months[month] = { month, draft: [], pinned: [], revisions: [] };
+  if (nextStatus === 'absent') delete record.months[nextMonth];
+  else record.months[nextMonth] = {
+    month: nextMonth,
+    draft: [],
+    pinned: [],
+    revisions: nextStatus === 'published-empty' ? [{ number: 0, publishedAt: '2026-04-01T00:00:00Z', calls: [], changes: [] }] : [],
+  };
+  return { record, state };
+}
+
 function nextHard(record: DepartmentRecord) {
   return validateRota({ ...monthInput(record, nextMonth), calls: latestCalls(record.months[nextMonth]) }).breaks.filter(b => b.strength === 'hard');
 }
 
 describe('manual-edit immediate next-month Hard boundaries', () => {
+  it.each([
+    ['an absent May record', 'absent', true],
+    ['an empty unpublished May Draft', 'unpublished', true],
+    ['an authoritative Published EMPTY May Revision', 'published-empty', false],
+  ] as const)('treats a cross-month Hard Cycle Block correctly for %s', async (_description, nextStatus, unplanned) => {
+    const { state } = cycleBlockFixture(nextStatus);
+    const before = structuredClone(state);
+    const request = {
+      state,
+      departmentId: 'boundary-audit',
+      month,
+      editing: true,
+      today: '2026-04-01',
+      action: { type: 'add', cell: { date: current.date, slotId: current.slotId }, doctorId: current.doctorId },
+    };
+
+    const preview = (await runRota('rotaPreviewEdit', request)).value as any;
+    const commit = (await runRota('rotaCommitEdit', { ...request, token: preview.token })).value as any;
+
+    if (unplanned) {
+      expect(preview.accepted).toBe(true);
+      expect(commit.ok).toBe(true);
+      expect(commit.state.departments[0]!.months[month]!.draft).toContainEqual(current);
+      expect(state).toEqual(before);
+    } else {
+      expect(preview.accepted).toBe(false);
+      expect(preview.refusal?.message).toContain('Cycle Block');
+      expect(commit.ok).toBe(false);
+      expect(state).toEqual(before);
+    }
+    if (nextStatus === 'absent') expect(state.departments[0]!.months[nextMonth]).toBeUndefined();
+  });
+
+  it('invalidates a manual proposal when an empty next-month Draft is Published', async () => {
+    const { record, state } = cycleBlockFixture('unpublished');
+    const request = {
+      state,
+      departmentId: 'boundary-audit',
+      month,
+      editing: true,
+      today: '2026-04-01',
+      action: { type: 'add', cell: { date: current.date, slotId: current.slotId }, doctorId: current.doctorId },
+    };
+    const preview = (await runRota('rotaPreviewEdit', request)).value as any;
+    expect(preview.accepted).toBe(true);
+    record.months[nextMonth]!.revisions = [{
+      number: 0, publishedAt: '2026-04-01T00:00:00Z', calls: [], changes: [],
+    }];
+    const beforeCommit = structuredClone(state);
+
+    const commit = (await runRota('rotaCommitEdit', { ...request, token: preview.token })).value as any;
+
+    expect(commit.ok).toBe(false);
+    expect(commit.refusal?.code).toBe('stale');
+    expect(state).toEqual(beforeCommit);
+  });
+
   it.each([
     ['weeklyHours', { strength: 'hard', weight: 1, maxAverage: 8, windowDays: 7 }],
     ['rollingHours', { strength: 'hard', weight: 1, max: 8, windowHours: 48 }],

@@ -196,20 +196,20 @@ export function evaluateMonth(ctx: MonthContext, calls: Call[], options: Evaluat
   for (const slot of ctx.slots) {
     if (slot.nightFloat) {
       for (const block of ctx.nightFloatBlocks(slot)) {
-        blockConsistency(ctx, slot, block, 'nightFloatBlock', holderOf, add);
+        if (!ctx.input.boundary?.unplanned) blockConsistency(ctx, slot, block, 'nightFloatBlock', holderOf, add);
         nightFloatRest(ctx, slot, block, holderOf, all, add);
       }
     }
     if (slot.cycle) {
       for (const segment of ctx.cycleSegments(slot)) {
         const knownDates = segment.dates.filter(date => ctx.inMonth(date) || holderOf(slot, date).length > 0);
-        blockConsistency(ctx, slot, knownDates, 'cycleBlock', holderOf, add);
+        if (!ctx.input.boundary?.unplanned) blockConsistency(ctx, slot, knownDates, 'cycleBlock', holderOf, add);
       }
       cycleRules(ctx, slot, all, add);
     }
     if (slot.weekendBlock) {
       for (const run of ctx.weekendRuns()) {
-        blockConsistency(ctx, slot, run.filter((d) => ctx.slotRuns(slot, d)), 'weekendBlock', holderOf, add);
+        if (!ctx.input.boundary?.unplanned) blockConsistency(ctx, slot, run.filter((d) => ctx.slotRuns(slot, d)), 'weekendBlock', holderOf, add);
       }
     }
   }
@@ -351,6 +351,7 @@ function nightFloatRest(
 function weeklyHours(ctx: MonthContext, all: Call[], add: Add, allHardWindows = false): void {
   const rule = ctx.dept.rules.weeklyHours;
   if (rule.strength === 'off') return;
+  const activeOnly = ctx.input.boundary !== undefined && rule.strength === 'hard';
   const limit = (rule.maxAverage * rule.windowDays) / 7;
   const groups = groupBy(all, (c) => c.doctorId);
   if (allHardWindows && rule.strength === 'hard') {
@@ -362,7 +363,7 @@ function weeklyHours(ctx: MonthContext, all: Call[], add: Add, allHardWindows = 
     for (const end of ctx.dates) {
       const start = addDays(end, -(rule.windowDays - 1));
       const inWindow = own.filter((c) => c.date >= start && c.date <= end);
-      const hours = sum(inWindow.map((c) => ctx.callHours(ctx.slotById.get(c.slotId)!, c.date, rule))) + sessionHoursBetween(ctx, doctorId, start, end);
+      const hours = sum(inWindow.map((c) => ctx.callHours(ctx.slotById.get(c.slotId)!, c.date, rule))) + sessionHoursBetween(ctx, doctorId, start, end, activeOnly);
       if (hours > limit + 1e-9) {
         if (allHardWindows && rule.strength === 'hard') {
           const avg = (hours * 7) / rule.windowDays;
