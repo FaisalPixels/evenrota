@@ -48,6 +48,17 @@ struct RootView: View {
         // AccentStrong, not Accent: a selected sidebar row draws its title in the
         // tint on a grey highlight, where Accent fell below 4.5:1.
         .tint(Color("AccentStrong"))
+        .overlay(alignment: .top) {
+            if horizontalSizeClass == .compact {
+                GeometryReader { geometry in
+                    Color("HomeCanvas")
+                        .frame(height: geometry.safeAreaInsets.top)
+                        .offset(y: -geometry.safeAreaInsets.top)
+                }
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+            }
+        }
         .environment(router)
         .onAppear { showInTabs(selection) }
         .onChange(of: horizontalSizeClass) { _, newValue in
@@ -126,7 +137,14 @@ struct RootView: View {
         let sections = AppSection.allCases
         let selectedIndex = sections.firstIndex(of: currentCompactSection) ?? 0
         let firstVisibleIndex = min((selectedIndex / visibleCount) * visibleCount, max(0, sections.count - visibleCount))
-        return ScrollViewReader { proxy in
+        return VStack(spacing: 0) {
+            Label("navigationScrollHint", systemImage: "arrow.left.and.right")
+                .font(.caption2)
+                .foregroundStyle(Color("HomeOnCanvas"))
+                .padding(.horizontal, Tokens.Spacing.base * 3)
+                .padding(.top, Tokens.Spacing.base)
+                .accessibilityHidden(true)
+            ScrollViewReader { proxy in
             ScrollView(.horizontal) {
                 HStack(alignment: .top, spacing: Tokens.Spacing.base * 2) {
                     ForEach(AppSection.allCases) { section in
@@ -173,6 +191,7 @@ struct RootView: View {
                 proxy.scrollTo(sections[firstVisibleIndex], anchor: .leading)
             }
             .onAppear { proxy.scrollTo(sections[firstVisibleIndex], anchor: .leading) }
+            }
         }
         .background(Color("HomeCanvas").ignoresSafeArea(edges: .bottom))
     }
