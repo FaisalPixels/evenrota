@@ -22,7 +22,7 @@ export interface EvaluateOptions {
   emptyScope?: Set<ISODate>;
   /** The Calls came from the optimiser, so an empty Slot means nobody could fill it at acceptable cost. */
   generated?: boolean;
-  /** Also return each overloaded weekly-hours window when the rule is Hard. */
+  /** Return all overloaded Hard duty-hours windows, including Session-only doctors. */
   allHardWindows?: boolean;
 }
 
@@ -214,7 +214,7 @@ export function evaluateMonth(ctx: MonthContext, calls: Call[], options: Evaluat
   }
 
   weeklyHours(ctx, all, add, options.allHardWindows);
-  runsAndWindows(ctx, all, add);
+  runsAndWindows(ctx, all, add, options.allHardWindows);
 
   // Empty Slots.
   const empty: EmptySlot[] = [];
@@ -351,7 +351,11 @@ function weeklyHours(ctx: MonthContext, all: Call[], add: Add, allHardWindows = 
   const rule = ctx.dept.rules.weeklyHours;
   if (rule.strength === 'off') return;
   const limit = (rule.maxAverage * rule.windowDays) / 7;
-  for (const [doctorId, own] of groupBy(all, (c) => c.doctorId)) {
+  const groups = groupBy(all, (c) => c.doctorId);
+  if (allHardWindows && rule.strength === 'hard') {
+    for (const doctor of ctx.doctors) if (!groups.has(doctor.id)) groups.set(doctor.id, []);
+  }
+  for (const [doctorId, own] of groups) {
     let units = 0;
     let worst = { hours: 0, end: '' };
     for (const end of ctx.dates) {
@@ -387,11 +391,18 @@ function weeklyHours(ctx: MonthContext, all: Call[], add: Add, allHardWindows = 
   }
 }
 
-function runsAndWindows(ctx: MonthContext, all: Call[], add: Add): void {
+function runsAndWindows(ctx: MonthContext, all: Call[], add: Add, allHardWindows = false): void {
   const windows = dutyWindows(ctx);
   if (!windows.length) return;
-  for (const [doctorId, own] of groupBy(all, c => c.doctorId)) {
-    for (const cost of windowCosts(ctx, own, windows)) add(cost.ruleId, cost.units, cost.message, cost.calls, doctorId);
+  const groups = groupBy(all, c => c.doctorId);
+  if (allHardWindows && ctx.dept.rules.rollingHours.strength === 'hard') {
+    for (const doctor of ctx.doctors) if (!groups.has(doctor.id)) groups.set(doctor.id, []);
+  }
+  for (const [doctorId, own] of groups) {
+    for (const cost of windowCosts(ctx, own, windows, doctorId)) {
+      if (own.length === 0 && cost.ruleId !== 'rollingHours') continue;
+      add(cost.ruleId, cost.units, cost.message, cost.calls, doctorId);
+    }
   }
 }
 

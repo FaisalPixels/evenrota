@@ -246,6 +246,46 @@ describe('weeklyHours counts Call plus session hours', () => {
     // the 12 h Call reach 52 h. 7 × 50 + 23 × 38 = 1224 units.
     expect(breaks[0]!.cost).toBe(5 * 1224);
   });
+
+  it.each(['weeklyHours', 'rollingHours'] as const)('enumerates Session-only Hard %s windows only when requested', (ruleId) => {
+    const dept = department({
+      doctors: [doctor('j1', 'junior', { sessions: { orDates: ['2026-05-20', '2026-05-21'] } })],
+      slots: [slot('jr', ['junior'], { hours: { weekday: { start: '20:00', hours: 8 } } })],
+    });
+    dept.sessionHours = { orDay: 12 };
+    if (ruleId === 'weeklyHours') {
+      dept.rules.weeklyHours = { strength: 'hard', weight: 1, maxAverage: 16, windowDays: 7 };
+    } else {
+      dept.rules.rollingHours = { strength: 'hard', weight: 1, max: 16, windowHours: 48 };
+    }
+    const input = { department: dept, month: '2026-05' as const, calls: [] };
+    const ordinary = validateRota(input);
+    const expanded = validateRota({ ...input, allHardWindows: true });
+    const ordinaryBreaks = ordinary.breaks.filter((item) => item.ruleId === ruleId && item.strength === 'hard');
+    const expandedBreaks = expanded.breaks.filter((item) => item.ruleId === ruleId && item.strength === 'hard');
+
+    expect(ordinaryBreaks).toEqual([]);
+    expect(expandedBreaks.length).toBeGreaterThan(0);
+    expect(expandedBreaks.every((item) => item.doctorId === 'j1' && item.cost === 0)).toBe(true);
+  });
+
+  it.each(['weeklyHours', 'rollingHours'] as const)('preserves Session-only %s Strict and Soft results', (ruleId) => {
+    for (const strength of ['strict', 'soft'] as const) {
+      const dept = department({
+        doctors: [doctor('j1', 'junior', { sessions: { orDates: ['2026-05-20', '2026-05-21'] } })],
+        slots: [slot('jr', ['junior'], { hours: { weekday: { start: '20:00', hours: 8 } } })],
+      });
+      dept.sessionHours = { orDay: 12 };
+      if (ruleId === 'weeklyHours') {
+        dept.rules.weeklyHours = { strength, weight: 5, maxAverage: 16, windowDays: 7 };
+      } else {
+        dept.rules.rollingHours = { strength, weight: 5, max: 16, windowHours: 48 };
+      }
+      const input = { department: dept, month: '2026-05' as const, calls: [] };
+
+      expect(validateRota({ ...input, allHardWindows: true })).toEqual(validateRota(input));
+    }
+  });
 });
 
 describe('rollingHours counts Call plus session hours', () => {
