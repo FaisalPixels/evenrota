@@ -103,9 +103,17 @@ final class ProPaywallUITests: XCTestCase {
         if app.buttons["rota.export.close"].exists { tapVisible(app.buttons["rota.export.close"], in: app) }
 
         revealProCard(app)
-        XCTAssertTrue(app.buttons["backup.export"].isHittable && app.buttons["backup.export"].isEnabled,
+        // Backups sits above the Pro card, so scroll back up for its buttons.
+        let settingsSurface = app.scrollViews.containing(.staticText, identifier: "screen.settings").firstMatch
+        let backupExport = app.buttons["backup.export"]
+        let backupRestore = app.buttons["backup.restore"]
+        for _ in 0..<8 where !(backupExport.isHittable && backupRestore.isHittable) {
+            guard settingsSurface.exists else { break }
+            settingsSurface.swipeDown()
+        }
+        XCTAssertTrue(backupExport.isHittable && backupExport.isEnabled,
                       "backup export stays available without Pro")
-        XCTAssertTrue(app.buttons["backup.restore"].isHittable && app.buttons["backup.restore"].isEnabled,
+        XCTAssertTrue(backupRestore.isHittable && backupRestore.isEnabled,
                       "backup restore stays available without Pro")
     }
 
