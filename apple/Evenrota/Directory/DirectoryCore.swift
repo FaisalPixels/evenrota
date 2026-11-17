@@ -134,9 +134,20 @@ final class DirectoryCore {
     }
 
     /// `directoryApplyImport` — the kind exists for parity with the web's
-    /// importer; the 230c screen itself has no import flow.
+    /// importer; the 230c screen itself has no import flow. Every `include`
+    /// row asks the core for an id (`deps.newId()` per row), so they must be
+    /// offered here or the import throws on the first one.
     func applyImport(_ state: Data, hospitalId: String, rows: JSONInput) async throws -> Data {
-        try await call(.directoryApplyImport, [("state", .raw(state)), ("hospitalId", .string(hospitalId)), ("rows", rows)], newIds: 0)
+        var included = 0
+        if case let .array(items) = rows {
+            for row in items {
+                if case let .object(members) = row,
+                   case .bool(true) = members.first(where: { $0.0 == "include" })?.1 {
+                    included += 1
+                }
+            }
+        }
+        return try await call(.directoryApplyImport, [("state", .raw(state)), ("hospitalId", .string(hospitalId)), ("rows", rows)], newIds: included)
     }
 
     // MARK: Search
