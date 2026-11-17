@@ -363,3 +363,49 @@ since landscape is declared.
   region-based isolation checker does not understand how to check`. Engine-side
   warm-up/generate numbers above come from the `-EvenrotaEngineCheck` run inside
   no-network.sh instead (fixture: engine-check, not the acceptance department).
+
+## Follow-up: compare.generate "inert" — root cause (2026-11-17)
+
+**Verdict: not a functional defect — a UX defect.** The tap works; the result
+is invisible.
+
+Reproduced deterministically on both sims (SE3 iOS 26.5, 17PM iOS 27.0):
+reset store → seed `acceptance-state.json` → Rota → Generate Draft →
+Review Publish → Publish this Revision → More → Compare → tap
+"Generate comparison". On both devices the tap produced a proposal — found by
+scrolling two viewports down past the long `compare.real` metrics card:
+"Proposal" card with `Changed Calls 92` and `Use as Draft`.
+
+Temporary `#if DEBUG` instrumentation (reverted, uncommitted) logging to the
+app container showed at tap time: `canGenerate = true` — `isCurrent` true
+(route epoch/state/month/dept all match), `eligible` true, `isSolving` and
+`isApplying` false, `lease.isBusy` false, no `compareBusy` hint. `generate()`
+is entered and completes: prepare ok (+21 ms) → solve ok (+363 ms) → review ok
+(+22 ms), ~0.4 s total, then `proposal` is set.
+
+Root cause, two parts:
+- `InsightsScreen.swift` `compareContent` appends the `compare.proposal` card
+  below the full `compare.real` metrics card; with the acceptance fixture that
+  card alone is >2 viewports tall.
+- There is no scroll-to-result, highlight, or announcement when `proposal`
+  lands, and the `compareSolving` spinner is visible for only ~0.4 s — far too
+  brief to perceive. The button looks inert because nothing on screen changes.
+
+A disabled `SetupButtonStyle(kind: .primary)` IS visually distinguishable
+(Muted on `Surface2` with `Line` border vs apricot on `HomeOnHighlight`), and
+the button was apricot — i.e. enabled, consistent with `canGenerate=true`.
+
+Web parity: `apps/web/src/features/compare/CompareScreen.tsx` renders the
+proposal in the same page column (no scroll-into-view); same "lands off-screen"
+shape, though a desktop viewport shows more so the symptom is milder.
+
+Failing test: `testCompareGenerateMakesProposalReachable` in
+ProductAcceptanceUITests on branch `fix/compare-generate-inert` (from
+d9b9fd2, pushed, no PR) — taps compare.generate, waits for
+`compare.useDraft` to exist, asserts `isHittable` (fails today: element exists
+but is off-screen).
+
+Smallest fix proposal: on `proposal` becoming non-nil in InsightsScreen,
+scroll `compare.proposal` into view (ScrollViewReader + `scrollTo`), or show a
+transient "Proposal ready" banner linking down. Either is a one-place SwiftUI
+change in `InsightsScreen.swift`; no model change needed.
