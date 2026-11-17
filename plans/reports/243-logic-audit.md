@@ -87,7 +87,7 @@ The initial focused run exposed a missing reason on the synthetic Strict/Hard fi
 
 ### Remaining audit
 
-The generated cases vary 2 Grades, 1–3 Slots, 0–10 Doctors, 1–3 demand, all 28/29/30/31-day month lengths, active dates, Leave, pending/approved day-off requests, exclusions, blocked weekdays, Holidays, and a previous-month history Call on the final day of December. The following targeted expectations are **not yet audited**: independent weekend episode/day/hour and Holiday fairness accounting; finite/nonnegative fairness fields; repeat-input/seed determinism and symmetric ties; larger-of-two Opening Balance, prior history/YTD, and mid-month active Doctor/FTE; and degenerate zero-Slot/zero-Doctor, over-demand, contradictory-date, all-Leave, invalid-count, and other malformed setup refusals. The all-seven setup refusal is covered separately. No result is claimed for the remaining areas.
+The generated cases vary 2 Grades, 1–3 Slots, 0–10 Doctors, 1–3 demand, all 28/29/30/31-day month lengths, active dates, Leave, pending/approved day-off requests, exclusions, blocked weekdays, Holidays, and a previous-month history Call on the final day of December. The following targeted expectations are **not yet audited**: independent weekend episode/day/hour and Holiday fairness accounting; finite/nonnegative fairness fields; larger-of-two Opening Balance, prior history/YTD, and mid-month active Doctor/FTE; and degenerate zero-Slot/zero-Doctor, over-demand, contradictory-date, all-Leave, invalid-count, and other malformed setup refusals. Repeat-input/seed determinism with tied alternatives is covered below; fairness-equity expectations for symmetric ties remain unaudited. The all-seven setup refusal is covered separately. No result is claimed for the remaining areas.
 
 ## Required milestone gates
 
@@ -155,3 +155,31 @@ npm run web:build
 ```
 
 The production build also printed twice: `[plugin rolldown:vite-resolve] Module "node:module" has been externalized for browser compatibility, imported by "/Users/devin/repos/evenrota-logic-audit/packages/highs-wasm/wasm/highs.mjs".` It also printed the non-fatal `(!) Some chunks are larger than 500 kB after minification.` advisory. No golden check/regeneration, native check, or visual check was run.
+
+## Fixed-seed determinism audit (priority a)
+
+Started from clean follow-up branch HEAD `7826846031db58ecf5fe8df3e139ac47bb7735c8`. `packages/engine/test/logic-audit-determinism.test.ts` builds 20 feasible invented Departments across 28-, 29-, 30-, and 31-day months. The cases contain 1–3 Slots, one- and two-Doctor cell demands, and 2 additional equally eligible Doctors beyond total daily demand. For every exact Department/seed input, it calls real `generate` three times, requires all stages to finish `optimal` with nonempty, fully staffed results, runs the independent checker, and compares `JSON.stringify(result.calls)` byte-for-byte. All 60 replay generations were optimal and independently valid; their outputs contained 4,500 Calls total, with no mismatches.
+
+The documented repeatability evidence is `packages/engine/README.md`'s Variety guidance and `GenerateOptions.seed` documentation in `packages/engine/src/types.ts`, plus the existing same-seed replay test in `packages/engine/test/generate.test.ts`. They do not promise Doctor- or Slot-array permutation invariance; the README's ordering note concerns `Slot.gradeIds` preference. The test therefore does not assert permutation equality. On the tied-alternative three-Slot case 3 (seed 24591), reversing Doctor order changed the canonical sorted Call identities, and reversing Slot order independently also changed them. This is observed input-order sensitivity, not a defect under the documented contract; identical input/seed replay remained byte-identical.
+
+Exact focused output:
+
+```text
+Fixed-seed determinism audit: 20 Department/seed cases, 60 replay generations, 4500 Calls across replay outputs; all repeated Call arrays were byte-identical. Permutation probe case 3 (seed 24591): reversed Doctors canonical identities different, reversed Slots canonical identities different.
+Test Files  1 passed (1)
+     Tests  1 passed (1)
+
+npm run typecheck -w @rota/engine
+> @rota/engine@0.1.0 typecheck
+> tsc --noEmit
+Exit code: 0
+
+npm run check:schema
+check:schema passed at schema 11.
+
+npm run web:build
+✓ 2145 modules transformed.
+✓ built in 322ms
+```
+
+The web build also emitted the non-fatal `node:module` externalization notices twice and the existing large-chunk advisory; the command exited 0.
