@@ -29,6 +29,8 @@ struct SectionScreen: View {
             InsightsScreen(mode: .fairness)
         } else if section == .compare {
             InsightsScreen(mode: .compare)
+        } else if section == .extensions {
+            ExtensionsView()
         } else {
             placeholder
         }
