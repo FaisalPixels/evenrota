@@ -170,7 +170,7 @@ export function addFollowingMonthRules(model: BuiltModel, following: MonthContex
   const noPenalty: Penalise = () => {};
   addPairRules(ctx, model.lm, doctorXs, noPenalty);
   addRunRecovery(ctx, model.lm, doctorXs, noPenalty);
-  addCountRules(ctx, model.lm, doctorXs, noPenalty);
+  addCountRules(ctx, model.lm, doctorXs, noPenalty, true);
   addBlockRules(ctx, model.lm, bySlotDate, noPenalty);
   addWeeklyHours(ctx, model.lm, doctorXs, noPenalty);
   addRunRules(ctx, model.lm, doctorXs, noPenalty, true);
@@ -262,7 +262,7 @@ function addRunRecovery(ctx: MonthContext, lm: LinearModel, doctorXs: Map<Id, XV
   }
 }
 
-function addCountRules(ctx: MonthContext, lm: LinearModel, doctorXs: Map<Id, XVar[]>, penalise: Penalise): void {
+function addCountRules(ctx: MonthContext, lm: LinearModel, doctorXs: Map<Id, XVar[]>, penalise: Penalise, foldFixed = false): void {
   const callsStrength = strengthOf(ctx, 'maxCallsPerMonth');
   const weekendStrength = strengthOf(ctx, 'maxWeekendsPerMonth');
   const runs = ctx.weekendRuns();
@@ -286,6 +286,7 @@ function addCountRules(ctx: MonthContext, lm: LinearModel, doctorXs: Map<Id, XVa
       const inRun = counting.filter((x) => run.includes(x.date));
       if (!inRun.length) continue;
       const wk = lm.addVar('binary');
+      if (foldFixed && inRun.some((x) => x.fixed)) lm.fix(wk, 1);
       for (const x of inRun) lm.addRow([{ v: x.v, c: 1 }, { v: wk, c: -1 }], '<=', 0);
       runVars.push(wk);
     }

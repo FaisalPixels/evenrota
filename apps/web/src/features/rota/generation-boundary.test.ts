@@ -14,6 +14,10 @@ const aprilCall: Call = { date: '2026-04-30', slotId: 'night', doctorId: 'invent
 const mayCall: Call = { ...aprilCall, date: '2026-05-01' };
 const mayWorkingCopy: Call = { ...mayCall, date: '2026-05-10' };
 const lateMayCalls: Call[] = [20, 21, 22].map(day => ({ ...mayCall, date: `2026-05-${day}` }));
+const mayWeekendCalls: Call[] = [
+  { ...mayCall, date: '2026-05-02' },
+  { ...mayCall, date: '2026-05-09' },
+];
 
 function fixture() {
   const record = newDepartmentRecord('Example General Hospital: General Surgery (invented)', 'generic');
@@ -47,6 +51,15 @@ function weeklyBoundaryFixture() {
   return { state, record };
 }
 
+function weekendBoundaryFixture() {
+  const { state, record } = fixture();
+  for (const rule of Object.values(record.department.rules)) rule.strength = 'off';
+  record.department.rules.maxWeekendsPerMonth = { strength: 'hard', weight: 1, default: 1 };
+  record.months[nextMonth]!.draft = mayWeekendCalls;
+  record.months[nextMonth]!.revisions = [{ number: 0, publishedAt: now, calls: mayWeekendCalls, changes: [] }];
+  return { state, record };
+}
+
 function hardInMay(record: DepartmentRecord, allHardWindows = false) {
   return validateRota({
     ...monthInput(record, nextMonth),
@@ -66,6 +79,22 @@ function planFor(record: DepartmentRecord, from?: '2026-04-30') {
 }
 
 describe('Generate respects authoritative following-month Calls', () => {
+  it('covers a weekday despite pre-existing Hard weekend excess in May', async () => {
+    const { record } = weekendBoundaryFixture();
+    const before = hardInMay(record);
+    expect(before.some(b => b.ruleId === 'maxWeekendsPerMonth')).toBe(true);
+
+    const result = await generate(planFor(record).input);
+
+    expect(result.status).not.toBe('failed');
+    expect(result.calls).toContainEqual(aprilCall);
+    const after = hardInMay({
+      ...record,
+      months: { ...record.months, [month]: { ...record.months[month]!, draft: result.calls } },
+    });
+    expect(after).toEqual(before);
+  });
+
   it('refuses a pinned Call that adds an early weekly overload masked by a later one', async () => {
     const { state, record } = weeklyBoundaryFixture();
     const before = hardInMay(record);
