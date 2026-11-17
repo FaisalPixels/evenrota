@@ -13,6 +13,7 @@ const now = '2026-04-01T10:00:00.000Z';
 const aprilCall: Call = { date: '2026-04-30', slotId: 'night', doctorId: 'invented-a' };
 const mayCall: Call = { ...aprilCall, date: '2026-05-01' };
 const mayWorkingCopy: Call = { ...mayCall, date: '2026-05-10' };
+const lateMayCalls: Call[] = [20, 21, 22].map(day => ({ ...mayCall, date: `2026-05-${day}` }));
 
 function fixture() {
   const record = newDepartmentRecord('Example General Hospital: General Surgery (invented)', 'generic');
@@ -37,8 +38,21 @@ function fixture() {
   return { state, record };
 }
 
-function hardInMay(record: DepartmentRecord) {
-  return validateRota({ ...monthInput(record, nextMonth), calls: latestCalls(record.months[nextMonth]) }).breaks.filter(b => b.strength === 'hard');
+function weeklyBoundaryFixture() {
+  const { state, record } = fixture();
+  for (const rule of Object.values(record.department.rules)) rule.strength = 'off';
+  record.department.rules.weeklyHours = { strength: 'hard', weight: 1, maxAverage: 8, windowDays: 7 };
+  record.months[nextMonth]!.draft = [mayCall, ...lateMayCalls];
+  record.months[nextMonth]!.revisions = [{ number: 0, publishedAt: now, calls: [mayCall, ...lateMayCalls], changes: [] }];
+  return { state, record };
+}
+
+function hardInMay(record: DepartmentRecord, allHardWindows = false) {
+  return validateRota({
+    ...monthInput(record, nextMonth),
+    calls: latestCalls(record.months[nextMonth]),
+    allHardWindows,
+  }).breaks.filter(b => b.strength === 'hard');
 }
 
 async function value(kind: (typeof ROTA_KINDS)[number], state: AppState, extra: Record<string, unknown> = {}) {
@@ -52,6 +66,39 @@ function planFor(record: DepartmentRecord, from?: '2026-04-30') {
 }
 
 describe('Generate respects authoritative following-month Calls', () => {
+  it('refuses a pinned Call that adds an early weekly overload masked by a later one', async () => {
+    const { state, record } = weeklyBoundaryFixture();
+    const before = hardInMay(record);
+    expect(before).toHaveLength(1);
+    record.months[month]!.draft = [aprilCall];
+    record.months[month]!.pinned = [aprilCall];
+    expect(hardInMay(record)).toEqual(before);
+    const saved = structuredClone(state);
+
+    const result = await generate(planFor(record).input);
+
+    expect(result.status).toBe('failed');
+    expect(result.stages).toEqual([]);
+    expect(result.followingMonthRefusal?.breaks.some(b => b.ruleId === 'weeklyHours' && b.dates.includes('2026-04-30'))).toBe(true);
+    expect(state).toEqual(saved);
+  });
+
+  it('leaves a new weekly overload place missing while preserving pre-existing May overloads', async () => {
+    const { record } = weeklyBoundaryFixture();
+    const before = hardInMay(record, true);
+
+    const result = await generate(planFor(record).input);
+
+    expect(result.status).not.toBe('failed');
+    expect(result.calls).not.toContainEqual(aprilCall);
+    expect(result.empty).toContainEqual(expect.objectContaining({ date: aprilCall.date, slotId: aprilCall.slotId }));
+    const after = hardInMay({
+      ...record,
+      months: { ...record.months, [month]: { ...record.months[month]!, draft: result.calls } },
+    }, true);
+    expect(after).toEqual(before);
+  });
+
   it('leaves the unsafe place missing on web and native core rather than committing Hard recovery breaks', async () => {
     const { state, record } = fixture();
     const saved = structuredClone(state);

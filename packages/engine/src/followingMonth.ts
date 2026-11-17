@@ -19,7 +19,7 @@ export function followingMonthRefusal(input: GenerateInput, calls: Call[]): Gene
   const after = followingContext(input, calls);
   if (!before || !after || !input.followingMonth) return;
   const following = input.followingMonth;
-  const hard = (ctx: MonthContext) => evaluateMonth(ctx, following.calls, { explain: false, emptyScope: new Set() })
+  const hard = (ctx: MonthContext) => evaluateMonth(ctx, following.calls, { explain: false, emptyScope: new Set(), allHardWindows: true })
     .breaks.filter(b => b.strength === 'hard');
   const key = (b: RuleBreak) => JSON.stringify([b.ruleId, b.doctorId, [...b.dates].sort(), [...b.slotIds].sort(), b.message]);
   const counts = new Map<string, number>();
