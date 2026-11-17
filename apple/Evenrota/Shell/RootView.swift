@@ -117,6 +117,7 @@ struct RootView: View {
             }
         }
         .tint(Color("HomeHighlight"))
+        .brandTabBar()
     }
 
     private var sidebar: some View {
