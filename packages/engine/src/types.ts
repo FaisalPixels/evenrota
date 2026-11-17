@@ -529,7 +529,7 @@ export interface ValidationResult {
 }
 
 export interface GenerateResult extends ValidationResult {
-  followingMonthRefusal?: { month: MonthKey; breaks: RuleBreak[]; message: string };
+  followingMonthRefusal?: { month: MonthKey; breaks: RuleBreak[]; currentCalls: string[]; followingCalls: string[]; message: string };
   status: 'optimal' | 'time-limit' | 'failed';
   /** The whole month: kept, pinned and generated Calls. */
   calls: Call[];

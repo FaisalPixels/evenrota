@@ -149,8 +149,17 @@ export async function runGenerate(job: GenerateJob): Promise<{ outcome: Generate
     });
     if (decision.outcome !== 'applied') {
       endJob(key, id);
-      if (decision.outcome === 'failed') patch(key, { lastResult: result, error: result.followingMonthRefusal?.message ?? t('rota.generate.draftKept') });
-      else if (decision.outcome === 'draft-changed') patch(key, { notice: 'draftChanged' });
+      if (decision.outcome === 'failed') {
+        const refusal = result.followingMonthRefusal;
+        patch(key, {
+          lastResult: result,
+          error: refusal ? t('rota.generate.followingMonthRefusal', {
+            rules: refusal.breaks.map(b => b.message).join('; '),
+            currentCalls: refusal.currentCalls.join('; '),
+            followingCalls: refusal.followingCalls.join('; '),
+          }) : t('rota.generate.draftKept'),
+        });
+      } else if (decision.outcome === 'draft-changed') patch(key, { notice: 'draftChanged' });
       else if (decision.outcome === 'inputs-changed') patch(key, { notice: 'inputsChanged' });
       else if (decision.outcome === 'published') patch(key, { notice: 'published' });
       else if (decision.outcome === 'not-shown') patch(key, { notice: 'notShown' });

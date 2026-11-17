@@ -33,8 +33,10 @@ export function followingMonthRefusal(input: GenerateInput, calls: Call[]): Gene
   if (!breaks.length) return;
   const doctors = new Set(breaks.map(b => b.doctorId));
   const describe = (c: Call) => `${after.doctorById.get(c.doctorId)?.name ?? c.doctorId}: ${after.slotName(c.slotId)} [${c.slotId}] on ${formatDate(c.date)}`;
-  const current = calls.filter(c => doctors.has(c.doctorId)).map(describe);
-  const next = following.calls.filter(c => doctors.has(c.doctorId)).map(describe);
+  const currentCalls = calls.filter(c => doctors.has(c.doctorId)).map(describe);
+  const followingCalls = following.calls.filter(c => doctors.has(c.doctorId)).map(describe);
   return { month: following.month, breaks,
-    message: `Generate cannot preserve the following-month Hard rules. ${breaks.map(b => b.message).join('; ')}. Current-month Calls: ${current.join('; ')}. Following-month Calls: ${next.join('; ')}.` };
+    currentCalls,
+    followingCalls,
+    message: `Generate cannot preserve the following-month Hard rules. ${breaks.map(b => b.message).join('; ')}. Current-month Calls: ${currentCalls.join('; ')}. Following-month Calls: ${followingCalls.join('; ')}.` };
 }

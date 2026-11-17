@@ -189,6 +189,10 @@ describe('Generate respects authoritative following-month Calls', () => {
     expect(result.followingMonthRefusal?.message).toContain('1 May');
     expect(result.followingMonthRefusal?.message).toContain('Invented Doctor');
     expect(result.followingMonthRefusal?.message).toContain('Night');
+    expect(result.followingMonthRefusal?.currentCalls).toEqual([
+      `Invented Doctor: Night [night] on ${kind === 'kept' ? 'Wed 29 Apr' : 'Thu 30 Apr'}`,
+    ]);
+    expect(result.followingMonthRefusal?.followingCalls).toEqual(['Invented Doctor: Night [night] on Fri 1 May']);
     const native = await value('rotaCommitGeneration', state, { preparation: prepared.preparation, result, now });
     expect(native.ok).toBe(false);
     expect(native.refusal.message).toBe(result.followingMonthRefusal?.message);
