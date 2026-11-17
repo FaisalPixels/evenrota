@@ -230,3 +230,136 @@ No submission-blocking defect was found in the unsigned Release product on
 this branch. The remaining NO-GO items are the other tracks' (native design
 defects, subscription wiring, signed archive, sandbox/device StoreKit
 testing, App Store Connect + pages).
+
+---
+
+# Performance baseline, no-network run, landscape audit (2026-11-17)
+
+Devices: `Subagent3-Perf-SE3` iPhone SE (3rd gen) iOS 26.5, `Subagent3-Perf-17PM-27`
+iPhone 17 Pro Max iOS 27.0 — both fresh simulators, own DerivedData, seeded with the
+invented acceptance fixture (`acceptance-state.json`, "General Surgery (invented)",
+16 doctors, month 2026-11). Debug build for seeding flags; timings are UI-level on the
+simulator (faster silicon than a phone; treat as relative, not absolute).
+
+## Method
+
+The app has no os_log milestones, so times are wall-clock screen-region deltas:
+first frame change after the tap → first of 3 consecutive identical frames (≈0.25 s
+sample). Median of 5 for Generate on identical re-seeded state. RSS sampled every
+0.1 s via `ps` on the app and its WebKit.WebContent child.
+
+## Results
+
+| Metric | iPhone SE 3 (26.5) | iPhone 17 Pro Max (27.0) |
+|---|---|---|
+| Cold launch → interactive Home | ~3.9 s (first paint ~1.0 s) | ~5.4 s (first paint ~1.5 s) |
+| Engine start (WebContent spawn / engine-check warm-up) | ~1.8 s / 1,716 ms (SE3@27.0 check) | ~1.8 s (proc spawn) |
+| Generate full month, acceptance Dept (median of 5) | **2,017 ms** (1,750/1,999/2,017/2,339/2,532) | **2,178 ms** (2,108/2,145/2,178/2,555/2,655) |
+| Engine-side generate (engine-check fixture, 60 calls) | 1,243 ms | — |
+| Compare proposal time | **blocked — see defect** | **blocked — see defect** |
+| Publish (sheet → done) | 1,675 ms | 2,076 ms |
+| Peak memory during Generate | app 281 MB, WebContent 537 MB | app 357 MB, WebContent 511 MB |
+| Release .app bundle | — | 22 MB |
+
+Largest files in `Release-iphoneos/Evenrota.app`:
+
+| Size | File |
+|---|---|
+| 13.9 MB | `Evenrota` Mach-O — of which **9.2 MB is `__LINKEDIT`** (symbol/string table of the unsigned build; stripped at signing). Code (`__TEXT`+data) ≈ 4.7 MB |
+| 3.6 MB | `core/core.js` (engine bundle) |
+| 3.5 MB | `core/highs.wasm` (HiGHS solver) |
+| 1.2 MB | `core/pdf.worker.min.mjs` |
+| 92 KB | `Assets.car` |
+
+### Three biggest costs
+
+1. **WebKit engine solve + resident core** — `apple/.build-out/core/` (`core.js`
+   3.6 MB + `highs.wasm` 3.5 MB) loaded by `CoreSchemeHandler.swift` /
+   `EngineHost` into a WebContent process holding ~0.5 GB RSS; Generate itself is
+   ~1.2–2.6 s. Not cheap to fix structurally (it is the solver); the memory is
+   inherent to running HiGHS in WASM inside WKWebView.
+2. **Cold launch ~4–5 s** — engine warm-up (~1.7 s engine-check measured) plus
+   WebContent/WebKit process start and `state.json` load
+   (`DocumentSession`/`EvenrotaApp.swift`). Cheap-ish: engine start is not needed
+   for Home to be interactive — deferring/pre-warming overlap is a bounded change
+   in `EvenrotaApp`/`EngineHost`.
+3. **Binary/bundle weight** — 9.2 MB `__LINKEDIT` in the unsigned build is free
+   (disappears with real signing); `pdf.worker.min.mjs` 1.2 MB is cheap to
+   lazy-load if ever needed; `core.js` could be minified further but that's an
+   engine-repo change, not app code.
+
+### Defect found during measurement (functional, not perf)
+
+`compare.generate` ("Generate comparison") is **inert after publish**: rendered,
+but the tap does nothing — no progress, no error, no proposal. Reproduced on
+iPhone 17 Pro Max / iOS 27.0 across fresh screen entry (4+ taps). `InsightsModel
+.canGenerate` requires `isCurrent(session)` (`route.matches` — state/epoch
+equality), `!isSolving`, `!isApplying`, `!lease.isBusy`; a stale `route` after
+the publish state-write would leave `canGenerate == false` with no disabled
+styling and no hint. **Compare proposal time therefore could not be measured**
+through the UI; the engine solve path is shared with Generate (~1.2–2.6 s class).
+File + function: `InsightsModel.generate()` (`apple/Evenrota/Rota/
+InsightsModel.swift`), likely the `canGenerate`/`route.matches` guard.
+This is a user-visible defect independent of performance work — recommend the
+Compare/owner session reproduces it.
+
+## apple/scripts/no-network.sh — verbatim output
+
+```
+device: iPhone SE (3rd generation)@27.0 (241EBCA3-A1D1-44B1-AEB5-035E91CEB059)
+app pid: 46728
+samples: 20 (lsof could read the processes' open files in 26 process samples)
+Internet sockets (max): app 0; WebContent 0 (pids 47044 ); Networking 0 (pids 47046 )
+engine check: passed (status optimal, 60 Calls, warm-up 1716 ms, generate 1243 ms)
+scheme log:
+  navigationAllowed  evenrota-core://core/host.html 
+  served             evenrota-core://core/host.html 4319 bytes
+  served             evenrota-core://core/core.js 3678212 bytes
+  served             evenrota-core://core/highs.wasm 3531379 bytes
+  served             evenrota-core://core/core.js 3678212 bytes
+  served             evenrota-core://core/core.js 3678212 bytes
+schemes loaded: evenrota-core
+denied: 0
+no-network: PASS (0 sockets, only evenrota-core://)
+```
+
+Script caveat for other runs: `sim.py boot` shuts down every other booted
+simulator and the script's EXIT trap runs `simctl shutdown all` — run it last
+on a shared Mac (I did).
+
+## iPhone landscape audit
+
+The app declares portrait + landscape in `Info.plist` (supports both). Findings:
+
+**iOS 27.0 / iPhone 17 Pro Max** — system adapts the tab bar into a sidebar in
+landscape. Home, Setup, Monthly Inputs, Rota and Fairness all render cleanly; no
+clipped, overlapping or unreachable controls observed
+(`17pm-01-home.png` … `17pm-05-fairness.png`, `17pm-05b-fairness-scrolled.png`).
+
+**iOS 26.5 / iPhone SE (3rd gen)** — the floating tab bar overlays bottom
+content in landscape:
+
+| Screenshot | Defect |
+|---|---|
+| `se3-01-home.png` | Doctors counter "16" and its label clipped behind the tab bar |
+| `se3-02-setup.png` | Second set-up step row partially hidden behind the tab bar |
+| `se3-03-monthly-inputs.png` | "Preferences" and "Holidays" action buttons overlapped by the tab bar (still tappable at edges, but visually covered) |
+| `se3-04-rota.png` | Bottom of the Export Rota card and the "Make…" action pill clipped/under the tab bar |
+| `se3-05-fairness.png` / `se3-05b-fairness-scrolled.png` | No defect — summary card and doctor rows scroll correctly |
+
+Root cause (for whoever owns design): on iOS 26.x the tab bar stays floating
+in landscape and screens don't add enough bottom inset; on iOS 27 the sidebar
+adaptation removes the overlap entirely. Same class as the known
+large-text/landscape polish items — not an App Review blocker but worth fixing
+since landscape is declared.
+
+## Perf caveats
+
+- Simulator timings understate device cost; compare SE3-vs-17PM deltas, not
+  absolutes. No physical device on this Mac.
+- `xcodebuild test -scheme EvenrotaMeasurement` could not run: the test target
+  fails to compile on Xcode 26.6 with a pre-existing error unrelated to this
+  branch — `EvenrotaTests/ScanSmokeTests.swift:61:27: error: pattern that the
+  region-based isolation checker does not understand how to check`. Engine-side
+  warm-up/generate numbers above come from the `-EvenrotaEngineCheck` run inside
+  no-network.sh instead (fixture: engine-check, not the acceptance department).
