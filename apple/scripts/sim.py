@@ -2,7 +2,7 @@
 """Simulator helpers for the Apple scripts (plan 204). Standard library only.
 
   sim.py udid "<device type name>" <os>   prints the UDID, creating the simulator if missing
-  sim.py boot <udid>                      shuts every other simulator down, then boots this one
+  sim.py boot <udid>                      boots this one simulator (shared machines keep their other devices)
   sim.py children <udid> <needle>         PIDs of this simulator's processes whose command contains needle
   sim.py summary <xcresult>               prints passed/failed/skipped counts from a test result bundle
   sim.py warnings <xcresult>              prints the build warning count, then each warning
@@ -44,10 +44,6 @@ def udid(name, version):
 
 
 def boot(target):
-    for runtime, devices in simctl_json("devices")["devices"].items():
-        for d in devices:
-            if d["state"] == "Booted" and d["udid"] != target:
-                sh("xcrun", "simctl", "shutdown", d["udid"], check=False)
     sh("xcrun", "simctl", "boot", target, check=False)
     sh("xcrun", "simctl", "bootstatus", target, "-b")
 

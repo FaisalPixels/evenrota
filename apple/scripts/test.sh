@@ -106,7 +106,16 @@ if [ "$preflight" = 1 ]; then
   exit 0
 fi
 
-trap 'xcrun simctl shutdown all >/dev/null 2>&1 || true' EXIT
+booted_udids="$out/booted-udids.txt"
+: > "$booted_udids"
+# This Mac can be shared by several sessions: only shut down the simulators
+# this script booted, never `shutdown all`.
+shutdown_booted() {
+  while IFS= read -r u; do
+    [ -n "$u" ] && xcrun simctl shutdown "$u" >/dev/null 2>&1 || true
+  done < "$booted_udids"
+}
+trap shutdown_booted EXIT
 
 run="$out/results/$(date +%Y%m%d-%H%M%S)"
 mkdir -p "$run"
@@ -137,6 +146,7 @@ echo "$devices" | while IFS= read -r spec; do
   label=$(echo "$name-$os" | tr ' ()' '_--')
   echo "== $name, iOS $os ($udid)"
   python3 "$here/sim.py" boot "$udid"
+  echo "$udid" >> "$booted_udids"
   xcrun simctl ui "$udid" appearance light
   # Plan 208's opt-in invented image, provided by the isolated scan queue.
   if [ -n "${EVENROTA_SCAN_MEDIA:-}" ]; then
@@ -176,7 +186,7 @@ echo "$devices" | while IFS= read -r spec; do
   xcrun simctl shutdown "$udid" >/dev/null 2>&1 || true
 done
 
-xcrun simctl shutdown all >/dev/null 2>&1 || true
+shutdown_booted
 if [ -f "$run/failed.txt" ]; then
   echo "FAILED on: $(tr '\n' ' ' < "$run/failed.txt")" >&2
   exit 1
