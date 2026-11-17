@@ -2435,7 +2435,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Shown only on this department's rota and PDF."
+            "value": "Optional. Included in names-layout HTML only when you turn on phone numbers for that export. PDF, Excel and Codes exports exclude phone numbers."
           }
         }
       }

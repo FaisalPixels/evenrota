@@ -37,12 +37,9 @@ struct HomeScreen: View {
             .padding(Tokens.Spacing.base * 5)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .background(Color("HomeCanvas"))
+        .brandScreen()
         .navigationTitle(Text(.sectionHome))
         .navigationBarTitleDisplayMode(.inline)
-        .toolbarBackground(Color("HomeCanvas"), for: .navigationBar)
-        .toolbarBackground(.visible, for: .navigationBar)
-        .toolbarColorScheme(.dark, for: .navigationBar)
     }
 
     private var nextStep: some View {

@@ -48,25 +48,29 @@ struct InsightsScreen: View {
                 .disabled(model.isApplying || confirm)
             }
             if model.failed {
-                SetupError(text: Text("insightsFailed"))
-                Button { Task { await model.refresh() } } label: { Text(.rotaRefresh) }
-                    .buttonStyle(SetupButtonStyle())
+                SetupCard {
+                    SetupError(text: Text("insightsFailed"))
+                    Button { Task { await model.refresh() } } label: { Text(.rotaRefresh) }
+                        .buttonStyle(SetupButtonStyle())
+                }
             }
-            if model.isLoading { ProgressView().accessibilityLabel(Text("insightsLoading")) }
+            if model.isLoading { ProgressView().tint(Color("HomeHighlight")).accessibilityLabel(Text("insightsLoading")) }
             if model.isCurrent(session) {
                 if let fairness = model.fairness { fairnessContent(fairness) }
                 if let comparison = model.comparison { compareContent(comparison) }
             }
             if model.isSolving {
-                ProgressView().accessibilityLabel(Text("compareSolving"))
+                ProgressView().tint(Color("HomeHighlight")).accessibilityLabel(Text("compareSolving"))
                 Button { model.cancel() } label: { Text(.rotaCancelGeneration) }
                     .buttonStyle(SetupButtonStyle())
                     .accessibilityIdentifier("compare.cancel")
             }
         } else if session.status == .ready {
-            SetupHint(Text(.rotaNoDepartmentHint))
-            Button { router.switchTo = .setup } label: { Text(.goToSetup) }
-                .buttonStyle(SetupButtonStyle(kind: .primary))
+            SetupCard {
+                SetupHint(Text(.rotaNoDepartmentHint))
+                Button { router.switchTo = .setup } label: { Text(.goToSetup) }
+                    .buttonStyle(SetupButtonStyle(kind: .primary))
+            }
         }
     }
 
@@ -118,7 +122,7 @@ struct InsightsScreen: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
-        .background(Color("Canvas"))
+        .brandScreen()
         .navigationTitle(Text(section.title))
         .navigationBarTitleDisplayMode(.inline)
         .onAppear { model.attach(session); adoptTarget() }
@@ -197,6 +201,7 @@ struct InsightsScreen: View {
             ForEach(data.rows.filter { grade.isEmpty || $0.gradeId == grade }) { row in
                 SetupCard(identifier: "fairness.doctor.\(row.id)") {
                     SetupHeading(Text(verbatim: row.doctorName))
+                        .accessibilityIdentifier("fairness.doctor.\(row.id).heading")
                     metric(Text("fairnessAvailableDays"), row.availableDays)
                     ForEach(row.measures) { measure in
                         VStack(alignment: .leading, spacing: Tokens.Spacing.base) {

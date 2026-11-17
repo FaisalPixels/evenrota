@@ -13,6 +13,7 @@ struct InputsDeadlinesTab: View {
     var body: some View {
         SetupCard(identifier: "inputs.deadlines") {
             SetupHeading(Text(.inputsDeadlinesHeading))
+                .accessibilityIdentifier("inputs.deadlines.heading")
             InputsDeadlineEditor(dept: dept, model: model, field: "requestDeadline")
             Divider().overlay(Color("Line"))
             InputsDeadlineEditor(dept: dept, model: model, field: "dueDate")

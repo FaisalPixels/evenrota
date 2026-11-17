@@ -4,8 +4,8 @@ import { describe, expect, it } from 'vitest';
 
 /**
  * OnCallToday's empty-Slot badge draws its "?" on a "hard" disc. It used to
- * borrow the identity avatar's white text, which in dark mode (`--color-hard`
- * is #f07a70 there) measures 2.72:1 — below WCAG 2.1 AA's 4.5:1. axe never
+ * borrow the identity avatar's white text, which on the former dark-mode
+ * `--color-hard` (#f07a70) measured 2.72:1 — below WCAG 2.1 AA's 4.5:1. axe never
  * saw it, because no e2e rota covered "today" (plan 206d; the blind spot is
  * closed by e2e/today.spec.ts).
  *
@@ -46,18 +46,18 @@ const hard = themedVar(css, '--color-hard');
 const onHard = themedVar(css, '--color-on-hard');
 
 describe('on-hard text on a hard background (plan 206d)', () => {
-  it('keeps the token pair the badge needs (light #ffffff on #b02f27, dark #2b0805 on #f07a70)', () => {
-    expect(hard).toEqual({ light: '#b02f27', dark: '#f07a70' });
+  it('keeps the token pair the badge needs (light #ffffff on #98251f, dark #2b0805 on #ffb4aa)', () => {
+    expect(hard).toEqual({ light: '#98251f', dark: '#ffb4aa' });
     expect(onHard).toEqual({ light: '#ffffff', dark: '#2b0805' });
   });
 
-  it('reproduces the old defect it replaces: white on dark hard is 2.72:1, below AA', () => {
-    expect(contrast('#ffffff', hard.dark).toFixed(2)).toBe('2.72');
+  it('reproduces the old defect it replaces: white on the former dark hard is 2.72:1, below AA', () => {
+    expect(contrast('#ffffff', '#f07a70').toFixed(2)).toBe('2.72');
   });
 
   it.each([
-    ['light', onHard.light, hard.light, '6.40'],
-    ['dark', onHard.dark, hard.dark, '6.78'],
+    ['light', onHard.light, hard.light, '8.02'],
+    ['dark', onHard.dark, hard.dark, '10.85'],
   ] as const)('the %s pair reaches AA (%s on %s is %s:1)', (_mode, fg, bg, expected) => {
     const ratio = contrast(fg, bg);
     expect(ratio.toFixed(2)).toBe(expected);

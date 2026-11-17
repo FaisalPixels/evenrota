@@ -168,6 +168,14 @@ final class ShellUITests: XCTestCase {
             // (InputsScreen has no visible eyebrow), the placeholders a
             // static text — every section is looked up the same way.
             XCTAssertTrue(app.descendants(matching: .any)["screen.\(id)"].waitForExistence(timeout: 5), "\(title) is on screen")
+            if id == "rota" {
+                for direction in ["previous", "next"] {
+                    let button = app.buttons["rota.month.\(direction)"]
+                    XCTAssertTrue(button.waitForExistence(timeout: 5))
+                    XCTAssertGreaterThanOrEqual(button.frame.width, 44)
+                    XCTAssertGreaterThanOrEqual(button.frame.height, 44)
+                }
+            }
             attachScreenshot(app, "\(label)-\(id)")
             try audit(app)
         }
