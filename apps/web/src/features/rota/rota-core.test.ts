@@ -412,16 +412,18 @@ describe('210a Rota bridge protocol', () => {
     expect(f.state).toEqual(original);
   });
 
-  it('does not bind publication tokens to following-month state', async () => {
+  it('stales publication tokens when the authoritative following-month Draft changes', async () => {
     const f = boundaryFixture({ futureCalls: [call('dr-a', '2026-05-01', 'day')] });
     const review = await value('rotaPreviewPublish', requestAt(f.state, f.currentMonth));
     expect(review.accepted).toBe(true);
     const changed = structuredClone(f.state);
     changed.departments[0]!.months['2026-05']!.draft = [call('dr-b', '2026-05-01', 'day')];
+    const changedBefore = structuredClone(changed);
     const committed = await value('rotaCommitPublish', {
       ...requestAt(changed, f.currentMonth), token: review.token, now: '2026-04-15T12:00:00Z',
     });
-    expect(committed.ok).toBe(true);
+    expect(committed).toMatchObject({ ok: false, refusal: { code: 'stale' } });
+    expect(changed).toEqual(changedBefore);
   });
 
   it('refuses explanation previews and apply actions that create a following-month Hard break', async () => {
