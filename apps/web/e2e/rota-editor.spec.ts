@@ -1,6 +1,8 @@
 import { expect, test, type Page } from '@playwright/test';
+import { writeFile } from 'node:fs/promises';
 import { seedSample, waitForSaved } from './helpers/seed';
 import { bestPossibleLabel } from './helpers/solve';
+import { expectSeedSevenOptimalGeneration, generationSeedHistory, GENERATION_E2E_SEED, installDeterministicGenerationSeed, persistedLastGeneration } from './helpers/generation';
 
 /**
  * The Rota editor journeys (plan 010, spec §6): generate, live checks,
@@ -27,12 +29,37 @@ function cell(page: Page, date: string, slotId: string) {
 }
 
 test.describe('generate and live checks', () => {
-  test('generates the sample month and reaches 0 empty Slots · 0 Strict breaks', async ({ page }) => {
+  test('generates the sample month and reaches 0 empty Slots · 0 Strict breaks', async ({ page, browser }, testInfo) => {
+    await installDeterministicGenerationSeed(page);
     await seedSample(page);
+    const workerSolveMs: number[] = [];
+    page.on('console', (msg) => {
+      const match = msg.text().match(/^\[engine-timing\] generate solveMs=(\d+)$/);
+      if (match) workerSolveMs.push(Number(match[1]));
+    });
     const t0 = Date.now();
     await page.getByTestId('generate').click();
     await waitGenerated(page);
     const seconds = (Date.now() - t0) / 1000;
+    await waitForSaved(page);
+    const lastGeneration = await persistedLastGeneration(page, '2026-04');
+    const seedHistory = await generationSeedHistory(page);
+    const evidencePath = testInfo.outputPath('sample-month-generation-evidence.json');
+    await writeFile(evidencePath, JSON.stringify({
+        seed: GENERATION_E2E_SEED,
+        project: testInfo.project.name,
+        browserVersion: browser.version(),
+        generationWallMs: Math.round(seconds * 1000),
+        workerSolveMs,
+        seedHistory,
+        lastGeneration,
+      }, null, 2), { flag: 'wx' });
+    await testInfo.attach('sample-month-generation-evidence', {
+      contentType: 'application/json',
+      path: evidencePath,
+    });
+    expect(seedHistory).toEqual([GENERATION_E2E_SEED]);
+    expectSeedSevenOptimalGeneration(lastGeneration);
     console.log(`[timing] sample generate: ${seconds.toFixed(1)} s`);
     // Full coverage: all 120 cells hold a Doctor.
     await expect(page.locator('[data-testid^="cell-2026-04-"]:has-text("Empty")')).toHaveCount(0);
@@ -339,8 +366,9 @@ test.describe('keyboard-only use', () => {
  * by a successful operation.
  */
 test.describe('real-size fixture', () => {
-  test('a 43-doctor month generates fully in about 3 s, and Cancel recovers', async ({ page }) => {
+  test('a 43-doctor month generates fully in about 3 s, and Cancel recovers', async ({ page }, testInfo) => {
     test.slow();
+    await installDeterministicGenerationSeed(page);
     const { dmcGeneralSurgery } = await import('../../../packages/engine/test/fixtures/dmc-gs');
     const { defaultDepartmentRecordFields } = await import('../src/state/factory');
     const department = dmcGeneralSurgery();
@@ -397,6 +425,24 @@ test.describe('real-size fixture', () => {
     // Cold: first generate of this fresh context.
     await page.getByTestId('generate').click();
     const cold = await wall();
+    await waitForSaved(page);
+    const coldGeneration = await persistedLastGeneration(page, '2026-04');
+    const coldSeedHistory = await generationSeedHistory(page);
+    const firstGenerationEvidencePath = testInfo.outputPath('real-size-first-generation.json');
+    await writeFile(firstGenerationEvidencePath, JSON.stringify({
+        seed: GENERATION_E2E_SEED,
+        project: testInfo.project.name,
+        generationWallMs: Math.round(cold * 1000),
+        workerSolveMs: solves[0] ?? null,
+        seedHistory: coldSeedHistory,
+        lastGeneration: coldGeneration,
+      }, null, 2), { flag: 'wx' });
+    await testInfo.attach('real-size-first-generation', {
+      contentType: 'application/json',
+      path: firstGenerationEvidencePath,
+    });
+    expect(coldSeedHistory).toEqual([GENERATION_E2E_SEED]);
+    expectSeedSevenOptimalGeneration(coldGeneration);
 
     // Full April coverage: 150 cells, none empty.
     expect(await page.locator('[data-testid^="cell-2026-04-"]').count()).toBe(150);
@@ -410,6 +456,12 @@ test.describe('real-size fixture', () => {
     // Warm: second generate in the same session (no reload).
     await page.getByTestId('another-version').click();
     const warm = await wall();
+    await waitForSaved(page);
+    const warmGeneration = await persistedLastGeneration(page, '2026-04');
+    const warmSeedHistory = await generationSeedHistory(page);
+    expect(warmSeedHistory).toEqual([GENERATION_E2E_SEED, 1025555898]);
+    expect(warmGeneration?.seed).toBe(warmSeedHistory[1]);
+    expect(warmGeneration?.seed).not.toBe(coldGeneration?.seed);
 
     // Cancel a follow-up run, then succeed afterwards.
     await page.getByTestId('another-version').click();
@@ -419,7 +471,9 @@ test.describe('real-size fixture', () => {
     await expect(page.getByTestId('generate-error')).toHaveCount(0);
     await page.getByTestId('generate').click(); // draft is not empty → native dialog confirms
     await page.getByRole('button', { name: 'Replace the Draft' }).click();
-    await waitGenerated(page);
+    const recovery = await wall();
+    await waitForSaved(page);
+    const recoveryGeneration = await persistedLastGeneration(page, '2026-04');
 
     // After a reload the department comes back from IndexedDB, but the
     // worker starts fresh (its wasm recompiles).
@@ -428,6 +482,9 @@ test.describe('real-size fixture', () => {
     await page.getByTestId('generate').click();
     await page.getByRole('button', { name: 'Replace the Draft' }).click();
     const afterReload = await wall();
+    await waitForSaved(page);
+    const afterReloadGeneration = await persistedLastGeneration(page, '2026-04');
+    const finalSeedHistory = await generationSeedHistory(page);
 
     const solveFor = (i: number): number | null => solves[i] ?? null;
     const phases = {
@@ -440,15 +497,26 @@ test.describe('real-size fixture', () => {
       coldSolveMs: solveFor(0),
       warmWallS: Number(warm.toFixed(2)),
       warmSolveMs: solveFor(1),
+      recoveryWallS: Number(recovery.toFixed(2)),
+      recoverySolveMs: solveFor(2),
       afterReloadWallS: Number(afterReload.toFixed(2)),
       afterReloadSolveMs: solveFor(3),
       allSolvesMs: solves,
+      seedHistory: finalSeedHistory,
+      generations: {
+        cold: coldGeneration,
+        warm: warmGeneration,
+        recovery: recoveryGeneration,
+        afterReload: afterReloadGeneration,
+      },
       note: 'worker/wasm does not persist across reload; afterReload uses a fresh worker',
     };
     console.log(`[timing] real-size phases: cold ${cold.toFixed(1)} s (solve ${solveFor(0)} ms), warm ${warm.toFixed(1)} s (solve ${solveFor(1)} ms), after-reload ${afterReload.toFixed(1)} s (solve ${solveFor(3)} ms)`);
-    await test.info().attach('real-size-timing.json', {
-      body: JSON.stringify(phases, null, 2),
+    const timingPath = testInfo.outputPath('real-size-timing.json');
+    await writeFile(timingPath, JSON.stringify(phases, null, 2), { flag: 'wx' });
+    await testInfo.attach('real-size-timing', {
       contentType: 'application/json',
+      path: timingPath,
     });
   });
 });
