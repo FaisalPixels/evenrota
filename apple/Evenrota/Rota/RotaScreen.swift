@@ -336,7 +336,8 @@ struct RotaScreen: View {
         return layout {
             actionTile("rotaTileGenerate", subtitle: "rotaTileGenerateHint", symbol: "play", primary: true,
                        enabled: model.canGenerate && view.validationError == nil && (!view.published || view.editing)) {
-                chooseGeneration(mode: "full")
+                if view.published { showBoundary = true }
+                else { chooseGeneration(mode: "full") }
             }
             .accessibilityIdentifier("rota.generate")
             actionTile("rotaTileEdit", subtitle: "rotaTileEditHint", symbol: "square.and.pencil",
@@ -395,7 +396,7 @@ struct RotaScreen: View {
             } else {
                 outcome(view)
                 if SolveLease.shared.isBusy { SetupHint(Text(.rotaEngineBusy)) }
-                if !view.neverGenerated && view.validationError == nil && (!view.published || view.actions.canEdit) {
+                if (!view.neverGenerated || view.published) && view.validationError == nil && (!view.published || view.actions.canEdit) {
                     DisclosureGroup {
                         if !view.published {
                             Button { chooseGeneration(mode: "full", another: true) } label: { Text(.rotaAnotherVersion) }

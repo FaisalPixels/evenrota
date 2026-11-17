@@ -3,6 +3,65 @@ import XCTest
 final class RotaUITests: XCTestCase {
     override func setUp() { continueAfterFailure = false }
 
+    @MainActor func testPublishedWorkingCopyGenerateChoosesBoundary() throws {
+        let app = try launchPublishedWorkingCopy(empty: false)
+        tapVisible(app.buttons["rota.generate"], in: app)
+        XCTAssertTrue(app.buttons["rota.boundary.confirm"].waitForExistence(timeout: 15))
+        XCTAssertFalse(app.buttons["rota.confirmGenerate"].exists)
+        attachScreen(app, "rota-working-copy-generation-boundary")
+    }
+
+    @MainActor func testEmptyPublishedWorkingCopyKeepsRegenerateFromDate() throws {
+        let app = try launchPublishedWorkingCopy(empty: true)
+        tapVisible(app.buttons["Generation options"], in: app)
+        let regenerate = app.buttons["rota.regenerateFrom"]
+        XCTAssertTrue(regenerate.waitForExistence(timeout: 15))
+        XCTAssertTrue(regenerate.isEnabled)
+        tapVisible(regenerate, in: app)
+        XCTAssertTrue(app.buttons["rota.boundary.confirm"].waitForExistence(timeout: 15))
+        attachScreen(app, "rota-empty-published-generation-boundary")
+    }
+
+    @MainActor private func launchPublishedWorkingCopy(empty: Bool) throws -> XCUIApplication {
+        let app = XCUIApplication()
+        app.launchArguments = ["-EvenrotaResetStore", "YES", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        app.launch()
+        XCTAssertTrue(app.buttons["navigation.rota"].waitForExistence(timeout: 15))
+        app.terminate()
+        var state = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: fixtureURL)) as? [String: Any])
+        if empty {
+            var departments = try XCTUnwrap(state["departments"] as? [[String: Any]])
+            let active = try XCTUnwrap(state["activeDepartmentId"] as? String)
+            let index = try XCTUnwrap(departments.firstIndex {
+                ($0["department"] as? [String: Any])?["id"] as? String == active
+            })
+            var months = try XCTUnwrap(departments[index]["months"] as? [String: [String: Any]])
+            var month = try XCTUnwrap(months["2026-05"])
+            var revisions = try XCTUnwrap(month["revisions"] as? [[String: Any]])
+            XCTAssertEqual(revisions.count, 1)
+            revisions[0]["calls"] = [] as [[String: Any]]
+            month["draft"] = [] as [[String: Any]]
+            month["revisions"] = revisions
+            month.removeValue(forKey: "lastGeneration")
+            months["2026-05"] = month
+            departments[index]["months"] = months
+            state["departments"] = departments
+        }
+        let target = try AppStoreFile.url()
+        try FileManager.default.createDirectory(at: target.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try JSONSerialization.data(withJSONObject: state).write(to: target, options: .atomic)
+        app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        app.launch()
+        XCTAssertTrue(app.buttons["navigation.rota"].waitForExistence(timeout: 15))
+        app.buttons["navigation.rota"].tap()
+        try navigateAcceptanceMonth(app)
+        XCTAssertTrue(app.buttons["rota.makeChanges"].waitForExistence(timeout: 15))
+        XCTAssertFalse(app.buttons["rota.generate"].isEnabled)
+        tapVisible(app.buttons["rota.makeChanges"], in: app)
+        XCTAssertTrue(waitUntil { app.buttons["rota.generate"].isEnabled })
+        return app
+    }
+
     @MainActor func testLargestTextCanGenerateAndReadTheWeek() throws {
         let app = XCUIApplication()
         app.launchArguments = ["-EvenrotaResetStore", "YES", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryL"]
