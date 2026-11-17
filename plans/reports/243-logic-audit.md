@@ -4,7 +4,7 @@
 
 The original audit was developed on `audit/engine-logic`, based on `d9b9fd2f0e6c3e89f414c5a364635190aab7314e`; checks used isolated Node v22.23.5 at `/Users/devin/evenrota-audit-node22/node-v22.23.5-darwin-arm64/bin/node`. Follow-up route and UI regressions are on `devin/1794939612-logic-audit-followup`, which merges the then-current `origin/phase-2` at `1adb7a5e4e628437799687bfc86af788ce221fc2`.
 
-The all-seven weekend crash is fixed. The independent 100-case audit is committed. The broader fairness/determinism/degenerate audit remains unfinished; see Remaining audit. The original all-seven implementation did not edit Swift or golden files. The follow-up branch also contains upstream `phase-2` changes merged from its base; no golden data was regenerated, and no native/Xcode checks were run.
+The all-seven weekend crash is fixed. The independent 100-case audit is committed. The remaining fairness and degenerate-input audit is unfinished; see Remaining audit. The original all-seven implementation did not edit Swift or golden files. The follow-up branch also contains upstream `phase-2` changes merged from its base; no golden data was regenerated, and no native/Xcode checks were run.
 
 The all-seven policy was implemented under the parent's provisional approval; owner confirmation was not a blocker.
 
@@ -87,7 +87,7 @@ The initial focused run exposed a missing reason on the synthetic Strict/Hard fi
 
 ### Remaining audit
 
-The generated cases vary 2 Grades, 1–3 Slots, 0–10 Doctors, 1–3 demand, all 28/29/30/31-day month lengths, active dates, Leave, pending/approved day-off requests, exclusions, blocked weekdays, Holidays, and a previous-month history Call on the final day of December. The following targeted expectations are **not yet audited**: independent weekend episode/day/hour and Holiday fairness accounting; finite/nonnegative fairness fields; larger-of-two Opening Balance, prior history/YTD, and mid-month active Doctor/FTE; and degenerate zero-Slot/zero-Doctor, over-demand, contradictory-date, all-Leave, invalid-count, and other malformed setup refusals. Repeat-input/seed determinism with tied alternatives is covered below; fairness-equity expectations for symmetric ties remain unaudited. The all-seven setup refusal is covered separately. No result is claimed for the remaining areas.
+The generated cases vary 2 Grades, 1–3 Slots, 0–10 Doctors, 1–3 demand, all 28/29/30/31-day month lengths, active dates, Leave, pending/approved day-off requests, exclusions, blocked weekdays, Holidays, and a previous-month history Call on the final day of December. The following targeted expectations are **not yet audited**: independent weekend episode/day/hour and current Holiday fairness accounting; broader fairness measures beyond the finite/nonnegative legacy count and target fields pinned in the Opening Balance audit; and degenerate zero-Slot/zero-Doctor, over-demand, contradictory-date, all-Leave, invalid-count, and other malformed setup refusals. Repeat-input/seed determinism with tied alternatives is covered below; fairness-equity expectations for symmetric ties remain unaudited. The all-seven setup refusal is covered separately. No result is claimed for the remaining areas.
 
 ## Required milestone gates
 
@@ -183,3 +183,31 @@ npm run web:build
 ```
 
 The web build also emitted the non-fatal `node:module` externalization notices twice and the existing large-chunk advisory; the command exited 0.
+
+## Opening Balance, history and FTE target audit (priority b)
+
+`packages/engine/test/logic-audit-fairness-ledger.test.ts` builds one-Grade Departments with an ordinary daily Call Slot, explicit current Calls, and UTC-only expected-value arithmetic. The oracle does not import production fairness, context, or date helpers. It independently derives Training Year starts, month lengths, weekend episodes, holiday counts, the history cutoff, active-date availability, and one-decimal legacy targets. For every Doctor and scenario it checks exact `priorTotal`, `priorWeekend`, `priorHoliday`, current `total`, `availableDays`, and `targetTotal`; all checked counts/targets are finite, count fields are nonnegative, and `targetTotal` is deliberately allowed to be negative.
+
+The audit ran **28 scenarios** (84 Doctor rows): a 24-case product of January/October Training Year starts, January/October 2026 current months, carry-over on/off, and FTE absent/1/0.5; three Opening Balance comparisons; and one negative legacy target case. Historical Calls straddle the October 18, 2025 cutoff (including before, exactly at, and after it) and the October Training Year boundary. Opening Balance below/equal to seen history yields prior `(total, weekend, holiday) = (4, 3, 1)`; greater values yield `(7, 5, 3)`, demonstrating max-not-sum through the cutoff plus later history. January 2026 continues the October-start Training Year but resets the January-start year. A mid-month active Doctor has five January/October availability days in the 24-case grid. The reduced Call limit is 3 versus a Department usual limit of 6; its one-half factor composes with FTE 0.5, while prior counts remain unscaled. Absent FTE and explicit 1 produce equal checked rows.
+
+An initial draft oracle applied Opening Balance when carry-over was off and when its cutoff preceded the Training Year. The expected-value code was corrected to honor those documented gates; subsequent runs matched all cases. No engine mismatch or production change resulted.
+
+Focused checks:
+
+```text
+Fairness ledger audit: 28 scenarios checked, including 24 Training Year/carry-over/FTE combinations, three Opening Balance comparisons, and one negative legacy target case.
+✓ test/logic-audit-fairness-ledger.test.ts > independent Opening Balance, history and FTE fairness audit > checks 24 Training Year/carry-over/FTE combinations and four ledger boundaries
+Test Files  1 passed (1)
+     Tests  1 passed (1)
+
+npm run test -w @rota/engine -- --run test/fairness.test.ts
+Test Files  1 passed (1)
+     Tests  16 passed (16)
+
+npm run typecheck -w @rota/engine
+> @rota/engine@0.1.0 typecheck
+> tsc --noEmit
+Exit code 0
+```
+
+No production files, golden data, or environment configuration changed for this increment.
