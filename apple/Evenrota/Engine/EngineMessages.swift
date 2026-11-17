@@ -43,6 +43,13 @@ nonisolated enum EngineKind: String, Codable, Sendable, CaseIterable {
     case applyRulePack
     case ensureFirstMonth, setFirstMonth, setOpeningCell, setOpeningTotal, setHolidayWorked
     case skipOpeningBalance, completeSetup
+    // Plan 230 (apple/core/directory.ts): the shared hospital-directory
+    // operations, one kind each. The payloads are flat like
+    // `HospitalUpsertInput`; replies reuse the `{value, idsUsed}` shape,
+    // through DirectoryCore.
+    case directoryHospitalUpsert, directoryHospitalDelete
+    case directoryEntryUpsert, directoryEntryRetire, directoryEntryReopen, directoryEntryDelete
+    case directoryMarkChecked, directoryApplyImport, directorySearch
     // The state-level and read-only setup helpers, and table reading.
     case newDepartmentRecord, sampleDepartmentRecord, addDepartment, doctorFromForm
     case setupView, gradeUsers, presetFor, currentAttachment, dateRange
