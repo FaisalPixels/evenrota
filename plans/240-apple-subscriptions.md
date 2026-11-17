@@ -113,9 +113,13 @@ autosave behind purchase, product loading, network availability or a paywall.
 
 ## Shared integration handoff (released at phase-2 `d9b9fd2`, 2026-11-17)
 
-Integration status (2026-11-17, commit `0579311`, written on Linux and **not yet
-compiled**; Mac verification is in progress on scratch branch
-`verify/subscriptions-link`):
+Integration status (2026-11-17, commits `0579311` and `521ee38`). The Mac
+verifier (scratch branch `verify/subscriptions-link`) reports Debug and Release
+simulator builds with no warnings, `test.sh --preflight` green, and 59/59 in the
+Generation, Compare, Rota, session and project suites on iPhone SE at iOS 26.5,
+including the five new Pro tests. That is simulator evidence with a fixed
+debug entitlement; StoreKit scenarios, the full acceptance suites and a
+physical device are still open:
 
 - `apple/Evenrota/Subscription/ProAccess.swift`: one app-wide entitlement
   (`ProAccess.shared`) over `SubscriptionStore`; injected into each
@@ -133,8 +137,15 @@ compiled**; Mac verification is in progress on scratch branch
 - Tests use a debug-only `FixedSubscriptionClient` (`#if DEBUG`), also reachable
   through the debug launch option `-EvenrotaSubscription active|none`. Neither
   exists in a Release build; Release always asks StoreKit.
-- Still open: project linkage and iOS 26.5 minimum (Mac), StoreKit configuration
-  on the Debug scheme, how existing UI tests obtain an entitlement, privacy and
+- Done in `521ee38`: package linked to the app target, minimum iOS 26.5 (D6),
+  `Evenrota.storekit` on the scheme's Run action only (not a bundle resource).
+- Verifier findings that shape the tests: `SKTestSession` fails on the iOS 26.5
+  simulator (`SKInternalErrorDomain` 3) and works on iOS 27.0, so StoreKit
+  scenarios run on 27.0 only; `xcodebuild test` does not apply the scheme's
+  StoreKit configuration or launch arguments to a UI-test-launched app, so UI
+  tests pass `-EvenrotaSubscription` per launch.
+- Still open: existing UI tests that Generate, publish or use Compare now need
+  an entitlement at launch (design session's files, to be coordinated), privacy and
   terms links on the paywall (no URL is shipped until the pages are published),
   paywall colours from the generated asset catalog, StoreKit-configuration and
   sandbox scenarios, physical device.

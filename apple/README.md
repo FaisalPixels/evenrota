@@ -9,9 +9,9 @@ Plan 204 built the scaffold: the project, the engine core, `EngineHost`, the nav
 ## Requirements
 
 - macOS with **Xcode 27** (the project is Xcode 16+ format, object version 77, with folder-synchronised groups).
-- The **iOS 26.0** and **iOS 27.0** simulator runtimes. iOS 26.0 is the deployment target (DECISIONS §24).
+- The **iOS 26.5** and **iOS 27.0** simulator runtimes. iOS 26.5 is the deployment target (owner decision D6, DECISIONS §94).
 - **Node 22** and `npm ci` at the repository root. The core bundle is built with the repository's own `esbuild`.
-- Nothing else: no Swift packages, no project generator, no CocoaPods.
+- Nothing else: the only Swift package is the local `apple/Subscriptions` (no remote packages), and there is no project generator or CocoaPods.
 
 ## Build and test
 
@@ -31,7 +31,7 @@ From the repository root:
 3. `npx tsx apple/scripts/make-reference.mts --check` and `make-backup-goldens.mts --check`: the reference and backup fixtures are current;
 4. one `build-for-testing`, with its warning count;
 5. the unit and UI tests on each simulator, one booted at a time:
-   - iPhone SE (3rd generation), iOS 26.0;
+   - iPhone SE (3rd generation), iOS 26.5;
    - iPhone 17 Pro Max, iOS 27.0.
 
    A missing simulator is created by name. After each device, `make-backup-goldens.mts --verify` has the web's `parseBackup()` read every backup that device's tests exported (Apple → web).
