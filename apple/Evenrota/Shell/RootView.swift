@@ -11,6 +11,7 @@ struct RootView: View {
     @State private var selection: AppSection = Self.initialSection
     @State private var compactTab: CompactTab = .section(.home)
     @State private var morePath: [AppSection] = []
+    @State private var rotaModel = RotaModel()
     /// The sidebar stays visible on iPad in both orientations; the Scheduler can hide it.
     @State private var columnVisibility: NavigationSplitViewVisibility = .all
 
@@ -60,6 +61,7 @@ struct RootView: View {
             }
         }
         .environment(router)
+        .environment(rotaModel)
         .onAppear { showInTabs(selection) }
         .onChange(of: horizontalSizeClass) { _, newValue in
             // Keep the same section on screen when the width class changes (iPad multitasking).

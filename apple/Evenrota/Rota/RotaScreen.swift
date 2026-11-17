@@ -5,7 +5,7 @@ struct RotaScreen: View {
     @Environment(SectionRouter.self) private var router
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-    @State private var model = RotaModel()
+    @Environment(RotaModel.self) private var model
     @State private var today = SetupClock().today()
     @State private var selectedCell: RotaCellSelection?
     @State private var generation: RotaGenerationChoice?

@@ -3,6 +3,33 @@ import XCTest
 final class RotaUITests: XCTestCase {
     override func setUp() { continueAfterFailure = false }
 
+    @MainActor func testViewedMonthSurvivesSectionSwitchAndRotation() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-EvenrotaResetStore", "YES"]
+        app.launch()
+        XCTAssertTrue(app.buttons["navigation.setup"].waitForExistence(timeout: 15))
+        app.buttons["navigation.setup"].tap()
+        tapVisible(app.buttons["newDepartment.sample"], in: app)
+        XCTAssertTrue(app.staticTexts["setup.departmentName"].waitForExistence(timeout: 15))
+        app.buttons["navigation.rota"].tap()
+        let heading = app.staticTexts["rota.monthTitle"]
+        XCTAssertTrue(heading.waitForExistence(timeout: 15))
+        let initial = heading.label
+        tapVisible(app.buttons["rota.month.previous"], in: app)
+        XCTAssertTrue(waitUntil { heading.label != initial })
+        let selected = heading.label
+
+        app.buttons["navigation.home"].tap()
+        app.buttons["navigation.rota"].tap()
+        XCTAssertTrue(waitForLabel(app.staticTexts["rota.monthTitle"], selected))
+
+        defer { XCUIDevice.shared.orientation = .portrait }
+        XCUIDevice.shared.orientation = .landscapeLeft
+        XCTAssertTrue(waitForLabel(app.staticTexts["rota.monthTitle"], selected))
+        XCUIDevice.shared.orientation = .portrait
+        XCTAssertTrue(waitForLabel(app.staticTexts["rota.monthTitle"], selected))
+    }
+
     @MainActor func testPinAndUndoRestoreTheSelectedCall() throws {
         let app = launch()
         openSampleRota(app)
