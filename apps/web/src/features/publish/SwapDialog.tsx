@@ -1,5 +1,5 @@
-import { useRef, useState } from 'react';
-import type { Call, MonthKey, RuleBreak } from '@rota/engine';
+import { useLayoutEffect, useRef, useState } from 'react';
+import type { Call, MonthKey, RuleBreak, ValidationResult } from '@rota/engine';
 import { formatDate, callsForSlotDate } from '@rota/engine';
 import { t } from '../../i18n';
 import { Badge, Button, Dialog } from '../../ui';
@@ -10,6 +10,7 @@ import type { RotaMonthState } from '../rota/useRotaMonth';
 import type { CellIdentity } from '../rota/ops';
 import { captureProposalState, sameProposalState, swapNewBreaks } from '../rota/editor';
 import type { ProposalState } from '../rota/editor';
+import { newNextMonthBoundaryHardBreaks, nextMonthBoundaryInputs, nextMonthBoundarySnapshot } from '../rota/boundary';
 import { swapCalls } from './revisions';
 
 interface SwapDialogProps {
@@ -31,9 +32,20 @@ interface SwapPreview {
 }
 
 /** Multiset difference between two validations, both directions: what the swap adds and what it removes. */
-function previewDiff(before: RuleBreak[], after: RuleBreak[]): Omit<SwapPreview, 'swapped' | 'checked'> {
-  const newBreaks = swapNewBreaks(before, after);
-  const removedBreaks = swapNewBreaks(after, before);
+function previewDiff(
+  before: RuleBreak[],
+  after: RuleBreak[],
+  beforeBoundary?: ValidationResult,
+  afterBoundary?: ValidationResult,
+): Omit<SwapPreview, 'swapped' | 'checked'> {
+  const newBoundary = beforeBoundary && afterBoundary
+    ? newNextMonthBoundaryHardBreaks(beforeBoundary.breaks, afterBoundary.breaks)
+    : [];
+  const removedBoundary = beforeBoundary && afterBoundary
+    ? newNextMonthBoundaryHardBreaks(afterBoundary.breaks, beforeBoundary.breaks)
+    : [];
+  const newBreaks = [...swapNewBreaks(before, after), ...newBoundary];
+  const removedBreaks = [...swapNewBreaks(after, before), ...removedBoundary];
   return { newBreaks, removedBreaks };
 }
 
@@ -55,6 +67,8 @@ export function SwapDialog({ record, month, rota, first, onClose }: SwapDialogPr
   const [checking, setChecking] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const epoch = useRef(0);
+  const latest = useRef({ record, month, rota });
+  useLayoutEffect(() => { latest.current = { record, month, rota }; }, [record, month, rota]);
 
   const firstSlotName = record.department.slots.find((s) => s.id === first.slotId)?.name ?? first.slotId;
 
@@ -76,7 +90,7 @@ export function SwapDialog({ record, month, rota, first, onClose }: SwapDialogPr
     let swapped: Call[];
     const input = monthInput(record, month);
     const checkedCalls = rota.calls;
-    const checked = captureProposalState(input, checkedCalls, rota.pinned);
+    const checked = captureProposalState({ monthInput: input, nextMonthBoundary: nextMonthBoundarySnapshot(record, month) }, checkedCalls, rota.pinned);
     try {
       swapped = swapCalls(checkedCalls, first, cell);
     } catch {
@@ -84,14 +98,26 @@ export function SwapDialog({ record, month, rota, first, onClose }: SwapDialogPr
       setError(t('publish.swap.emptyCell'));
       return;
     }
+    const boundary = nextMonthBoundaryInputs(record, month, checkedCalls, swapped);
     setChecking(true);
     try {
-      const [before, after] = await Promise.all([
+      const validations = await Promise.all([
         getEngine().validate({ ...input, calls: checkedCalls }),
         getEngine().validate({ ...input, calls: swapped }),
+        ...(boundary ? [getEngine().validate(boundary.before), getEngine().validate(boundary.after)] : []),
       ]);
       if (epoch.current !== run) return; // a newer selection superseded this preview
-      setPreview({ ...previewDiff(before.breaks, after.breaks), swapped, checked });
+      const [before, after, beforeBoundary, afterBoundary] = validations;
+      const current = latest.current;
+      const currentState = captureProposalState({
+        monthInput: monthInput(current.record, current.month),
+        nextMonthBoundary: nextMonthBoundarySnapshot(current.record, current.month),
+      }, current.rota.calls, current.rota.pinned);
+      if (!sameProposalState(checked, currentState)) {
+        setError(t('publish.swap.staleDraft'));
+        return;
+      }
+      setPreview({ ...previewDiff(before.breaks, after.breaks, beforeBoundary, afterBoundary), swapped, checked });
     } catch {
       // A cancelled generate also rejects these requests; the preview can be asked again.
     } finally {
@@ -107,24 +133,28 @@ export function SwapDialog({ record, month, rota, first, onClose }: SwapDialogPr
    */
   function confirm(): void {
     if (!second || !preview) return;
-    const current = captureProposalState(monthInput(record, month), rota.calls, rota.pinned);
+    const current = latest.current;
+    const currentState = captureProposalState({
+      monthInput: monthInput(current.record, current.month),
+      nextMonthBoundary: nextMonthBoundarySnapshot(current.record, current.month),
+    }, current.rota.calls, current.rota.pinned);
     let swapped: Call[];
     try {
-      swapped = swapCalls(rota.calls, first, second);
+      swapped = swapCalls(current.rota.calls, first, second);
     } catch {
       setError(t('publish.swap.emptyCell'));
       setPreview(null);
       setSecond(null);
       return;
     }
-    if (!sameProposalState(preview.checked, current)) {
+    if (!sameProposalState(preview.checked, currentState)) {
       setError(t('publish.swap.staleDraft'));
       setPreview(null);
       setSecond(null);
       return;
     }
     try {
-      rota.commitSwap(swapped, [first, second]);
+      current.rota.commitSwap(swapped, [first, second]);
       onClose();
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
