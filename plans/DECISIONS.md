@@ -1112,3 +1112,18 @@ The exact lock-free core + build-for-testing command exits **0**, TEST BUILD SUC
 - **Boundary:** Mailbox delivery, support-data practices, public URLs, effective date and final policy approval remain unverified or pending. This does not authorize publishing the pages or submitting the app.
 - **Affected plan:** [240 — Apple-only annual subscription](240-apple-subscriptions.md); related [privacy](../docs/research/evenrota-privacy-policy.md) and [support](../docs/research/evenrota-support.md) drafts.
 - **Source:** [Owner confirmation in the subscription session](https://app.devin.ai/sessions/143d188eb2ba4e739fde238a574a457d).
+
+## 94. Launch-plan decisions D1–D3, D6, D7 (owner answers, 2026-11-17)
+
+- **Question:** The five blocking decisions of [Plan 241](241-app-store-launch.md): hosted CI, the Extensions directory in version 1.0, the Fairness table at large text, the lowest iOS version, and who writes to the subscription branch.
+- **Owner answers:** "Get hub billing has been fixed. Regarding the extension directory in version one, yes, do it. Regarding fairness table, that doesn't scale with large six, fix it. Regarding lowest iOS version, okay, no problem with me. Regarding subscription branch, yes, confirming it, and it will be through iOS. So the payment will be through Apple itself, and it will be by my name."
+- **Decisions:**
+  - **D1:** Hosted CI stays a required gate; no substitute rule. The owner reports the GitHub billing problem fixed. It counts as restored only when a hosted run starts and finishes.
+  - **D2:** The 230c Extensions directory is in version 1.0.
+  - **D3:** The Fairness summary table is fixed to scale with Dynamic Type. No audit exemption.
+  - **D6:** Raise the minimum iOS version from 26.0 to 26.5, so that every supported version is one the verification Mac can test. The owner's answer accepted the recommendation put to him ("I recommend raising it to 26.5"); it did not name the number.
+  - **D7:** The subscription session is the only writer to `plan/apple-subscriptions`. The Mac session verifies and reports.
+- **Restated, unchanged:** payment only through Apple in-app purchase on iPhone, under the owner's own name on his individual developer account (§91–93).
+- **Boundary:** D6 changes the Xcode project, which is a shared file; it is applied by the design owner or after the shared-file handoff, not from this branch. D4, D5 and D8–D12 remain open. None of this authorizes a merge, TestFlight upload, App Review submission or release.
+- **Affected plans:** [241](241-app-store-launch.md), [210](210-iphone-execution.md), [230c](230c-apple-extensions.md).
+- **Source:** [Owner answer in the subscription session](https://app.devin.ai/sessions/143d188eb2ba4e739fde238a574a457d).

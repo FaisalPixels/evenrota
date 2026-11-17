@@ -55,13 +55,13 @@ Asked in the order they block work. Recommendations are proposals, not decisions
 
 | # | Decision | Recommendation | Blocks |
 |---|---|---|---|
-| D1 | Restore GitHub Actions billing, or formally accept Mac + local gates in place of hosted CI for this release | Restore it. `210-iphone-execution.md` says local passes cannot replace hosted CI; changing that needs a DECISIONS entry | Every merge from Phase 1 on |
-| D2 | Is the 230c Extensions directory in version 1.0? | Yes, since it is built and its gates are green; otherwise park the branch until after launch | Feature freeze (1.6) |
-| D3 | Fairness summary table does not scale with Dynamic Type | Fix the product; do not exempt it | PR #20 green |
+| D1 | Restore GitHub Actions billing, or formally accept Mac + local gates in place of hosted CI for this release | **Decided (§94):** restore it; owner reports it fixed 2026-11-17, pending a completed hosted run | Every merge from Phase 1 on |
+| D2 | Is the 230c Extensions directory in version 1.0? | **Decided (§94):** yes | Feature freeze (1.6) |
+| D3 | Fairness summary table does not scale with Dynamic Type | **Decided (§94):** fix the product; no exemption | PR #20 green |
 | D4 | A 44 pt control measures 43.99999999999997 on iOS 27 | Allow a sub-pixel tolerance (for example 0.01 pt) in that one comparison, recorded in DECISIONS | PR #20 and stage C green |
 | D5 | iOS 26.5 audit reports a label-less element with an infinite frame | Keep it failing until it is classified; exempt only that exact degenerate frame if it is proven to be a system artifact | PR #20 green on SE |
-| D6 | Lowest iOS version to support and test | Either install an iOS 26.0 simulator runtime, or raise the minimum to 26.5 so every supported version is tested | Release candidate (5.1) |
-| D7 | Which session writes to `plan/apple-subscriptions` from now on | One writer: Subs. Mac verifies and reports; it does not push there | Phase 2 |
+| D6 | Lowest iOS version to support and test | **Decided (§94):** raise the minimum to iOS 26.5 | Release candidate (5.1) |
+| D7 | Which session writes to `plan/apple-subscriptions` from now on | **Decided (§94):** Subs only. Mac verifies and reports; it does not push there | Phase 2 |
 | D8 | Apple Billing Grace Period: on or off, duration, renewal scope | On, for all renewals, shortest duration App Store Connect offers | 3.6, sandbox tests |
 | D9 | Hosting for the privacy/support pages and their effective date | A free static host on its own public repository; effective date = public release date | Phase 4 |
 | D10 | Arabic at launch (app is English only today) | Launch in English; Arabic store listing and app translation as the first post-launch update | 4.3, 6.2 |
@@ -78,7 +78,7 @@ backend; iPhone only; Saudi Arabia + Gulf first.
 | Step | Owner | Action | Closes when |
 |---|---|---|---|
 | 0.1 | Owner | D1: fix GitHub billing or record the substitute rule | A hosted run starts and finishes on any branch, or a DECISIONS entry exists |
-| 0.2 | Owner | Answer D2–D7 | Answers recorded in `plans/DECISIONS.md` |
+| 0.2 | Owner | Answer D2–D7 | D2, D3, D6, D7 recorded in DECISIONS §94 (2026-11-17). **D4 and D5 still open** |
 | 0.3 | Owner | Start Phase 3 today: agreements, tax and banking have the longest waiting time and need nothing from the code | Phase 3 rows |
 | 0.4 | Subs | Re-run PR #19's hosted checks once 0.1 closes | Web & engine gates and Playwright green on the PR head |
 
@@ -94,7 +94,7 @@ Nothing from Phase 2 touches shared app files until 1.6 closes.
 | 1.4 | Design | Apply D4 and D5 exactly as decided | D4, D5 | Affected tests pass with no other assertion changed |
 | 1.5 | Mac | Re-run the PR #20 acceptance (ProductAcceptance + Shell suites, SE and Pro Max, one invocation) | 1.1–1.4 | 21/21 on both phones, 0 warnings, report on the verify branch |
 | 1.6 | Owner | Merge [PR #20](https://github.com/FaisalPixels/evenrota/pull/20) | 1.5, 0.1 | Merged; Design posts the merged SHA as the shared-file handoff |
-| 1.7 | Mac | If D2 is yes: open a PR for `plan/230c-apple-extensions`, rebase on the merged design (both change `SetupControls.swift`, `SectionScreen.swift`, `Localizable.xcstrings`, `UITestSupport.swift`), re-run gates g–l | 1.6, D2 | PR merged with gates green on the rebased head |
+| 1.7 | Mac | Open a PR for `plan/230c-apple-extensions`, rebase on the merged design (both change `SetupControls.swift`, `SectionScreen.swift`, `Localizable.xcstrings`, `UITestSupport.swift`), re-run gates g–l | 1.6, D2 | PR merged with gates green on the rebased head |
 | 1.8 | Mac | Re-run Plan 210 stage C on Pro Max, then the full staged batch once on the new `phase-2` | 1.6, 1.7 | Stages A–C green in one batch |
 | 1.9 | Owner | Declare feature freeze for 1.0: fixes only from here | 1.8 | DECISIONS entry naming the frozen `phase-2` SHA |
 
