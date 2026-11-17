@@ -13,6 +13,8 @@ struct RotaWeekOverview: View {
     @State private var week = 0
     @ScaledMetric(relativeTo: .caption) private var cellWidth: CGFloat = 52
     @ScaledMetric(relativeTo: .caption) private var slotWidth: CGFloat = 88
+    @ScaledMetric(relativeTo: .caption) private var compactCellWidth: CGFloat = 44
+    @ScaledMetric(relativeTo: .caption) private var compactSlotWidth: CGFloat = 70
 
     private var lastWeek: Int { max(0, (view.dates.count - 1) / 7) }
     private var dates: [RotaDate] {
@@ -21,7 +23,7 @@ struct RotaWeekOverview: View {
 
     var body: some View {
         if !dynamicTypeSize.isAccessibilitySize && !view.dates.isEmpty {
-            SetupCard(identifier: "rota.weekOverview") {
+            VStack(alignment: .leading, spacing: Tokens.Spacing.base * 3) {
                 HStack {
                     Text("rotaWeekOverview")
                         .font(.subheadline.weight(.semibold))
@@ -38,8 +40,28 @@ struct RotaWeekOverview: View {
                     .disabled(week >= lastWeek)
                     .accessibilityLabel(Text("rotaNextWeek"))
                 }
-                ScrollView(.horizontal) {
-                    Grid(horizontalSpacing: Tokens.Spacing.base, verticalSpacing: Tokens.Spacing.base) {
+                .padding(.horizontal, Tokens.Spacing.base * 4)
+                ViewThatFits(in: .horizontal) {
+                    weekGrid(cellWidth: compactCellWidth, slotWidth: compactSlotWidth, spacing: Tokens.Spacing.base / 2)
+                        .fixedSize(horizontal: true, vertical: false)
+                        .padding(.horizontal, Tokens.Spacing.base * 2)
+                    ScrollView(.horizontal) {
+                        weekGrid(cellWidth: cellWidth, slotWidth: slotWidth, spacing: Tokens.Spacing.base)
+                    }
+                    .padding(.horizontal, Tokens.Spacing.base * 4)
+                }
+            }
+            .padding(.vertical, Tokens.Spacing.base * 4)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .cardSurface()
+            .accessibilityElement(children: .contain)
+            .accessibilityIdentifier("rota.weekOverview")
+            .onChange(of: view.month) { _, _ in week = 0 }
+        }
+    }
+
+    private func weekGrid(cellWidth: CGFloat, slotWidth: CGFloat, spacing: CGFloat) -> some View {
+                    Grid(horizontalSpacing: spacing, verticalSpacing: Tokens.Spacing.base) {
                         GridRow {
                             Color.clear.frame(width: slotWidth, height: 1)
                                 .accessibilityHidden(true)
@@ -98,10 +120,6 @@ struct RotaWeekOverview: View {
                             }
                         }
                     }
-                }
-            }
-            .onChange(of: view.month) { _, _ in week = 0 }
-        }
     }
 
     private func initials(_ name: String) -> String {
