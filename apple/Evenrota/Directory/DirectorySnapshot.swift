@@ -20,9 +20,10 @@ nonisolated struct DirectorySnapshot {
         let status: String
 
         /// `isReviewOverdue`: string comparison on YYYY-MM-DD, the core's own
-        /// rule, so time zones cannot shift the answer.
+        /// rule — any status counts, a retired entry can be overdue too — so
+        /// time zones cannot shift the answer.
         func overdue(today: String) -> Bool {
-            guard let reviewDue, status == "confirmed" else { return false }
+            guard let reviewDue else { return false }
             return reviewDue < today
         }
     }
