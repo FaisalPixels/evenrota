@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { weekendDaysProblem } from '@rota/engine';
 import type { Grade } from '@rota/engine';
 import { t } from '../../i18n';
 import { Button, Card, Dialog, Field, Select } from '../../ui';
@@ -41,6 +42,7 @@ export function DepartmentStep() {
   const { record, dept, updateRecord } = useDepartmentEditor();
   const [sessionDrafts, setSessionDrafts] = useState<Partial<Record<SessionHoursKey, string>>>({});
   const [sessionErrors, setSessionErrors] = useState<Partial<Record<SessionHoursKey, boolean>>>({});
+  const [weekendDaysRejected, setWeekendDaysRejected] = useState(false);
   const [newGradeName, setNewGradeName] = useState('');
   const [reapplyOpen, setReapplyOpen] = useState(false);
   const [importRotaOpen, setImportRotaOpen] = useState(false);
@@ -48,6 +50,7 @@ export function DepartmentStep() {
   useEffect(() => {
     setSessionDrafts({});
     setSessionErrors({});
+    setWeekendDaysRejected(false);
   }, [dept?.id]);
 
   if (!record || !dept) return null;
@@ -108,8 +111,18 @@ export function DepartmentStep() {
             inline
             ariaLabel={t('setup.department.weekend')}
             value={dept.weekendDays}
-            onChange={(weekendDays) => updateRecord((r) => setWeekendDays(r, { weekendDays }, webOpDeps))}
+            onChange={(weekendDays) => {
+              if (weekendDaysProblem(weekendDays)) {
+                setWeekendDaysRejected(true);
+                return;
+              }
+              setWeekendDaysRejected(false);
+              updateRecord((r) => setWeekendDays(r, { weekendDays }, webOpDeps));
+            }}
           />
+          {(weekendDaysRejected || weekendDaysProblem(dept.weekendDays)) && (
+            <p role="alert" className="text-xs text-hard">{t('setup.department.weekendDays.error')}</p>
+          )}
         </div>
 
         <fieldset className="flex flex-col gap-3">

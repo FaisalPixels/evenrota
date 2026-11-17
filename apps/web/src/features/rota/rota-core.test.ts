@@ -139,6 +139,54 @@ describe('210a Rota bridge protocol', () => {
       .toMatchObject({ accepted: false, refusal: { code: 'read-only' } });
   });
 
+  it('returns transient callback-hour deltas by Call identity without mutating stored revisions', async () => {
+    const before = [
+      call('dr-a', '2026-04-01', 'day', { callBackHours: 0 }),
+      call('dr-b', '2026-04-02', 'day', { callBackHours: 4 }),
+      call('dr-c', '2026-04-03', 'day'),
+      call('dr-d', '2026-04-04', 'day', { callBackHours: 7 }),
+      call('dr-a', '2026-04-05', 'day', { callBackHours: 2 }),
+      call('dr-d', '2026-04-06', 'day', { callBackHours: 5 }),
+    ];
+    const after = [
+      call('dr-d', '2026-04-06', 'day', { callBackHours: 5 }),
+      call('dr-a', '2026-04-05', 'day', { callBackHours: 3 }),
+      call('dr-b', '2026-04-04', 'day', { callBackHours: 5 }),
+      call('dr-c', '2026-04-03', 'day', { callBackHours: 0 }),
+      call('dr-b', '2026-04-02', 'day', { callBackHours: 4 }),
+      call('dr-a', '2026-04-01', 'day', { callBackHours: undefined }),
+    ];
+    const revisions = [
+      { number: 0, publishedAt: '2026-04-01T00:00:00Z', importedFrom: 'Invented initial import', calls: before, changes: [] },
+      {
+        number: 1,
+        publishedAt: '2026-04-15T12:00:00Z',
+        calls: after,
+        changes: [{ date: '2026-04-04', slotId: 'day', from: 'dr-d', to: 'dr-b', kind: 'assign' as const }],
+      },
+    ];
+    const f = fixture({ draft: after, revisions });
+    const frozen = structuredClone(f.state);
+    const history = await value('rotaRevisionHistory', request(f.state, false));
+
+    expect(history.revisions[0].callBackHoursChanges).toEqual([
+      { date: '2026-04-01', slotId: 'day', doctorId: 'dr-a', doctorName: 'Amina Example', slotName: 'Day', before: 0 },
+      { date: '2026-04-03', slotId: 'day', doctorId: 'dr-c', doctorName: 'Celine Example', slotName: 'Day', after: 0 },
+      { date: '2026-04-04', slotId: 'day', doctorId: 'dr-b', doctorName: 'Bashir Example', slotName: 'Day', after: 5 },
+      { date: '2026-04-04', slotId: 'day', doctorId: 'dr-d', doctorName: 'Dawud Example', slotName: 'Day', before: 7 },
+      { date: '2026-04-05', slotId: 'day', doctorId: 'dr-a', doctorName: 'Amina Example', slotName: 'Day', before: 2, after: 3 },
+    ]);
+    expect(history.revisions[0].changes).toEqual([
+      expect.objectContaining({ fromName: 'Dawud Example', toName: 'Bashir Example', slotName: 'Day' }),
+    ]);
+    expect(history.revisions[0].holders).toHaveLength(after.length);
+    expect(history.revisions[1].callBackHoursChanges).toEqual([]);
+    expect(history.revisions[1].importedFrom).toBe('Invented initial import');
+    expect(f.state).toEqual(frozen);
+    expect(f.state.departments[0].months[MONTH].revisions).toEqual(revisions);
+    expect(f.state.departments[0].months[MONTH].revisions[1]).not.toHaveProperty('callBackHoursChanges');
+  });
+
   it('refuses stale publication after rule changes or route changes and malformed publication details', async () => {
     const f = fixture({ draft: [call('dr-a', DATE)] });
     const review = await value('rotaPreviewPublish', request(f.state));
@@ -378,6 +426,36 @@ describe('210a Rota bridge protocol', () => {
     expect((await value('rotaView', request(f.state))).actions.canDiscardChanges).toBe(true);
     expect((await value('rotaView', request(f.state))).slots[0].holders[0].pinned).toBe(true);
     expect(f.state.departments[0]!.months[MONTH]!.pinned).toEqual([source]);
+  });
+
+  it('keeps legacy all-seven Rota data visible while reporting refusal and gating unsafe actions', async () => {
+    const held = call('dr-a', DATE, 'day', { callBackHours: 1.5, opaqueCallData: { keep: true } });
+    const publishedCall = call('dr-b', DATE, 'day');
+    const f = fixture({ count: 2, draft: [held], pinned: [held], revisions: [
+      { number: 0, publishedAt: '2026-04-01T00:00:00Z', calls: [publishedCall], changes: [] },
+    ] });
+    f.state.departments[0]!.department.weekendDays = [0, 1, 2, 3, 4, 5, 6];
+
+    const view = await value('rotaView', request(f.state));
+
+    expect(view.validation).toEqual({ breaks: [], empty: [], fairness: [], strictCost: 0, softCost: 0 });
+    expect(view.validationError).toBe('Weekend days must leave at least one non-weekend day.');
+    expect(view.slots[0].holders[0]).toMatchObject({
+      date: DATE,
+      slotId: 'day',
+      doctorId: 'dr-a',
+      callBackHours: 1.5,
+      opaqueCallData: { keep: true },
+      pinned: true,
+    });
+    expect(view.capacity).toEqual({ required: 60, assigned: 1, missingPlaces: 59, affectedCells: 30 });
+    expect(view.actions).toEqual({
+      canEdit: false,
+      canMakeChanges: false,
+      canDiscardChanges: true,
+      canPublish: false,
+      canUndo: false,
+    });
   });
 
   it('registers the non-solving Rota bridge kinds', () => {

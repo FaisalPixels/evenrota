@@ -5,7 +5,7 @@
  * this on every run.
  */
 import { addDays, diffDays, formatDate, formatShortDate, type ISODate } from './dates';
-import { callBackHoursProblem } from './check';
+import { callBackHoursProblem, weekendDaysProblem } from './check';
 import { MonthContext } from './context';
 import { sessionHoursBetween } from './dutyHours';
 import { callCosts, runRecoveryCost, pairCosts, pairWindowDays, strengthOf, wantedDates, wantedSlots, preferenceSlotName, weightOf } from './evaluate';
@@ -25,6 +25,8 @@ export interface EvaluateOptions {
 }
 
 export function validateRota(input: ValidateInput): ValidationResult {
+  const weekendProblem = weekendDaysProblem(input.department.weekendDays);
+  if (weekendProblem) throw new Error(weekendProblem);
   for (const slot of input.department.slots) {
     const problem = staffingCountProblem(slot.count);
     if (problem) throw new Error(`${slot.name}: ${problem}.`);
@@ -41,11 +43,15 @@ export function validateRota(input: ValidateInput): ValidationResult {
 
 /** Who else could take this Slot on this date, and what stops each of them — for any cell, filled or not. */
 export function slotCandidates(input: ValidateInput, date: ISODate, slotId: Id): CandidateNote[] {
+  const weekendProblem = weekendDaysProblem(input.department.weekendDays);
+  if (weekendProblem) throw new Error(weekendProblem);
   const ctx = new MonthContext(input);
   return candidatesFor(ctx, input.calls.filter((c) => ctx.inMonth(c.date)), date, slotId);
 }
 
 export function evaluateMonth(ctx: MonthContext, calls: Call[], options: EvaluateOptions = {}): ValidationResult {
+  const weekendProblem = weekendDaysProblem(ctx.input.department.weekendDays);
+  if (weekendProblem) throw new Error(weekendProblem);
   const explain = options.explain ?? true;
   const month = calls.filter((c) => ctx.inMonth(c.date)).sort(byDate);
   const breaks: RuleBreak[] = [];
@@ -405,4 +411,3 @@ function sum(xs: number[]): number {
 function byDate(a: Call, b: Call): number {
   return a.date < b.date ? -1 : a.date > b.date ? 1 : 0;
 }
-

@@ -95,4 +95,31 @@ describe('DepartmentStep', () => {
     expect(weekendDates()).toEqual({ days: [0, 5, 6], weekends: 1 });
     expect(validateRota({ ...monthInput(activeRecord(), '2026-04'), calls: [calls[0]!] }).fairness[0]!.weekend).toBe(1);
   });
+
+  it('rejects selecting all seven weekend days with an inline alert', () => {
+    useAppStore.getState().updateRecord(activeRecord().department.id, (r) => ({
+      ...r,
+      department: { ...r.department, weekendDays: [0, 1, 2, 3, 4, 5] },
+    }));
+    renderSetup('department');
+
+    fireEvent.click(screen.getByLabelText('Saturday'));
+
+    expect(screen.getByRole('alert').textContent).toBe('Weekend days must leave at least one non-weekend day.');
+    expect(activeRecord().department.weekendDays).toEqual([0, 1, 2, 3, 4, 5]);
+  });
+
+  it('warns for a legacy all-seven Department and allows deselecting a day', () => {
+    useAppStore.getState().updateRecord(activeRecord().department.id, (r) => ({
+      ...r,
+      department: { ...r.department, weekendDays: [0, 1, 2, 3, 4, 5, 6] },
+    }));
+    renderSetup('department');
+
+    expect(screen.getByRole('alert').textContent).toBe('Weekend days must leave at least one non-weekend day.');
+    fireEvent.click(screen.getByLabelText('Sunday'));
+
+    expect(activeRecord().department.weekendDays).toEqual([1, 2, 3, 4, 5, 6]);
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
 });

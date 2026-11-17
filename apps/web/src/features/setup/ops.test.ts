@@ -1,11 +1,12 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { genericPreset, saudiScfhsPreset } from '@rota/engine';
 import { localDate } from '../../lib/month';
-import { newDepartmentRecord, sampleDepartmentRecord } from '../../state/factory';
-import type { DepartmentRecord } from '../../state/types';
+import { emptyState, newDepartmentRecord, sampleDepartmentRecord } from '../../state/factory';
+import type { AppState, DepartmentRecord } from '../../state/types';
 import type { OpDeps } from './ops';
 import type { SessionDraft } from './ops';
 import { webOpDeps } from './opDeps';
+import { runSetup } from '../../../../../apple/core/setup';
 import {
   applyRulePack,
   readable,
@@ -109,6 +110,24 @@ describe('Department step operations', () => {
     expect(Object.keys(r.department)).toEqual(Object.keys(before.department));
     expect(setWeekendDays(before, { weekendDays: [] }, deps).department.weekendDays).toEqual([]);
     expect(deps.issued).toEqual([]);
+  });
+
+  it('refuses all seven weekend days through the operation and shared core without mutation', async () => {
+    const record = frozen(generic());
+    const state: AppState = { ...emptyState(), departments: [record], activeDepartmentId: record.department.id };
+    const original = structuredClone(state);
+    const weekendDays = [0, 1, 2, 3, 4, 5, 6] as DepartmentRecord['department']['weekendDays'];
+    const problem = 'Weekend days must leave at least one non-weekend day.';
+
+    expect(() => setWeekendDays(record, { weekendDays }, fakeDeps())).toThrow(problem);
+    expect(record).toEqual(original.departments[0]);
+    await expect(runSetup('setWeekendDays', {
+      state,
+      departmentId: record.department.id,
+      input: { weekendDays },
+      deps: {},
+    })).rejects.toThrow(problem);
+    expect(state).toEqual(original);
   });
 
   it('setLateFinishAfter writes a real HH:MM threshold, refuses malformed drafts, and removes the key when cleared (221b)', () => {

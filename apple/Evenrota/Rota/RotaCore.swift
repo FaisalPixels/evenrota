@@ -77,12 +77,23 @@ struct RotaRevisionHolder: Decodable, Sendable {
     let callBackHours: Double?
 }
 
+struct RotaCallBackHoursChange: Decodable, Equatable, Sendable {
+    let date: String
+    let slotId: String
+    let doctorId: String
+    let doctorName: String
+    let slotName: String
+    let before: Double?
+    let after: Double?
+}
+
 struct RotaRevision: Decodable, Sendable {
     let number: Int
     let publishedAt: String
     let note: String?
     let importedFrom: String?
     let changes: [RotaPublicationChange]
+    let callBackHoursChanges: [RotaCallBackHoursChange]?
     let holders: [RotaRevisionHolder]
 }
 
