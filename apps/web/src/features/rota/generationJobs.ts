@@ -157,7 +157,7 @@ export async function runGenerate(job: GenerateJob): Promise<{ outcome: Generate
             rules: refusal.breaks.map(b => b.message).join('; '),
             currentCalls: refusal.currentCalls.join('; '),
             followingCalls: refusal.followingCalls.length
-              ? `Following-month Calls: ${refusal.followingCalls.join('; ')}.`
+              ? t('rota.generate.followingMonthCalls', { calls: refusal.followingCalls.join('; ') })
               : t('rota.generate.noFollowingMonthCalls'),
           }) : t('rota.generate.draftKept'),
         });

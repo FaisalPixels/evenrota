@@ -988,6 +988,7 @@ export const en = {
   'rota.generate.timeout': 'The engine took too long to answer and was stopped. Try generating again.',
   'rota.generate.draftKept': 'The Draft was left as it was.',
   'rota.generate.followingMonthRefusal': 'Generate cannot preserve the following-month Hard rules. {rules}. Current-month Calls: {currentCalls}. {followingCalls}',
+  'rota.generate.followingMonthCalls': 'Following-month Calls: {calls}.',
   'rota.generate.noFollowingMonthCalls': 'No following-month Calls; existing Sessions count toward duty hours.',
   'rota.generate.elsewhere': 'Generating {month} — finish or cancel that one first',
   'rota.generatingLocked': 'A Draft is being generated. Wait for it to finish, or cancel it, before changing the Rota.',
