@@ -95,14 +95,23 @@ final class DirectoryCore {
     // MARK: Entries
 
     /// The web's `addEntry`/`updateEntry` in one upsert: `entryId` nil adds
-    /// (status stays `suggested`); present, the draft is the patch and the
-    /// form's status/reviewDue ride along.
+    /// (status stays `suggested`); present, the draft is the patch — which is
+    /// where the form's status/reviewDue belong: the web's update sends
+    /// `{...draft, status, reviewDue}` inside it, so they ride along in the
+    /// draft object or `updateEntry` never sees them. The top-level `status`
+    /// member only feeds the add path's `addEntry` argument.
     func upsertEntry(_ state: Data, hospitalId: String, entryId: String?, draft: DirectoryEntryDraft) async throws -> Data {
         var members: [(String, JSONInput)] = [("state", .raw(state)), ("hospitalId", .string(hospitalId))]
         if let entryId { members.append(("entryId", .string(entryId))) }
-        members.append(("draft", draft.input))
+        if case let .object(fields) = draft.input {
+            var patched = fields
+            if let status = draft.status { patched.append(("status", .string(status))) }
+            if let reviewDue = draft.reviewDue, !reviewDue.isEmpty { patched.append(("reviewDue", .string(reviewDue))) }
+            members.append(("draft", .object(patched)))
+        } else {
+            members.append(("draft", draft.input))
+        }
         if let status = draft.status { members.append(("status", .string(status))) }
-        if let reviewDue = draft.reviewDue, !reviewDue.isEmpty { members.append(("reviewDue", .string(reviewDue))) }
         return try await call(.directoryEntryUpsert, members, newIds: entryId == nil ? 1 : 0)
     }
 
