@@ -196,20 +196,20 @@ export function evaluateMonth(ctx: MonthContext, calls: Call[], options: Evaluat
   for (const slot of ctx.slots) {
     if (slot.nightFloat) {
       for (const block of ctx.nightFloatBlocks(slot)) {
-        blockConsistency(ctx, slot, block, 'nightFloatBlock', holderOf, add);
+        if (!ctx.input.boundary?.unplanned) blockConsistency(ctx, slot, block, 'nightFloatBlock', holderOf, add);
         nightFloatRest(ctx, slot, block, holderOf, all, add);
       }
     }
     if (slot.cycle) {
       for (const segment of ctx.cycleSegments(slot)) {
         const knownDates = segment.dates.filter(date => ctx.inMonth(date) || holderOf(slot, date).length > 0);
-        blockConsistency(ctx, slot, knownDates, 'cycleBlock', holderOf, add);
+        if (!ctx.input.boundary?.unplanned) blockConsistency(ctx, slot, knownDates, 'cycleBlock', holderOf, add);
       }
       cycleRules(ctx, slot, all, add);
     }
     if (slot.weekendBlock) {
       for (const run of ctx.weekendRuns()) {
-        blockConsistency(ctx, slot, run.filter((d) => ctx.slotRuns(slot, d)), 'weekendBlock', holderOf, add);
+        if (!ctx.input.boundary?.unplanned) blockConsistency(ctx, slot, run.filter((d) => ctx.slotRuns(slot, d)), 'weekendBlock', holderOf, add);
       }
     }
   }

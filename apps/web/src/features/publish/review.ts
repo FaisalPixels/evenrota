@@ -1,5 +1,5 @@
 import type { Call, MonthKey, ValidateInput } from '@rota/engine';
-import { monthInput, latestCalls } from '../../state/selectors';
+import { isPublished, monthInput, latestCalls } from '../../state/selectors';
 import type { DepartmentRecord } from '../../state/types';
 import { canonicalJson } from '../rota/editor';
 import { shiftMonth } from '../inputs/months';
@@ -11,6 +11,7 @@ export interface PublicationReviewInputs {
   followingMonth?: {
     month: MonthKey;
     calls: Call[];
+    published: boolean;
     input: ValidateInput;
   };
 }
@@ -20,7 +21,9 @@ export function publicationReviewInputs(record: DepartmentRecord, month: MonthKe
   const currentMonthInput = monthInput(record, month);
   const current: ValidateInput = { ...currentMonthInput, calls: monthRecord.draft };
   const nextMonth = shiftMonth(month, 1);
-  const nextCalls = latestCalls(record.months[nextMonth]);
+  const nextRecord = record.months[nextMonth];
+  const nextCalls = latestCalls(nextRecord);
+  const published = isPublished(nextRecord);
   const virtualRecord: DepartmentRecord = {
     ...record,
     months: {
@@ -31,7 +34,13 @@ export function publicationReviewInputs(record: DepartmentRecord, month: MonthKe
   const followingMonth = {
     month: nextMonth,
     calls: nextCalls,
-    input: { ...monthInput(virtualRecord, nextMonth), calls: nextCalls, allHardWindows: true },
+    published,
+    input: {
+      ...monthInput(virtualRecord, nextMonth),
+      calls: nextCalls,
+      allHardWindows: true,
+      boundary: { unplanned: nextCalls.length === 0 && !published },
+    },
   };
 
   const fingerprint = canonicalJson({
@@ -45,7 +54,12 @@ export function publicationReviewInputs(record: DepartmentRecord, month: MonthKe
       revisionCount: monthRecord.revisions.length,
       pendingKinds: monthRecord.pendingKinds,
     },
-    followingMonth: { month: followingMonth.month, calls: followingMonth.calls, input: followingMonth.input },
+    followingMonth: {
+      month: followingMonth.month,
+      calls: followingMonth.calls,
+      published: followingMonth.published,
+      input: followingMonth.input,
+    },
   });
 
   return {

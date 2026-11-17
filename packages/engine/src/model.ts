@@ -306,7 +306,7 @@ function addBlockRules(ctx: MonthContext, lm: LinearModel, bySlotDate: Map<strin
   for (const slot of ctx.slots) {
     if (slot.nightFloat) {
       for (const block of ctx.nightFloatBlocks(slot)) {
-        consistency(slot, block, 'nightFloatBlock');
+        if (!ctx.input.boundary?.unplanned) consistency(slot, block, 'nightFloatBlock');
         addNightFloatRest(ctx, lm, slot, block, bySlotDate, penalise);
       }
     }
@@ -315,13 +315,13 @@ function addBlockRules(ctx: MonthContext, lm: LinearModel, bySlotDate: Map<strin
         // Unknown historical dates are omitted, not treated as empty. Connect
         // the last known holder to this month's running dates across such gaps.
         const knownDates = segment.dates.filter(date => ctx.inMonth(date) || holders(slot, date).length > 0);
-        consistency(slot, knownDates, 'cycleBlock');
+        if (!ctx.input.boundary?.unplanned) consistency(slot, knownDates, 'cycleBlock');
       }
       addCycleRules(ctx, lm, slot, bySlotDate, penalise);
     }
     if (slot.weekendBlock) {
       for (const run of ctx.weekendRuns()) {
-        consistency(slot, run.filter((d) => ctx.slotRuns(slot, d)), 'weekendBlock');
+        if (!ctx.input.boundary?.unplanned) consistency(slot, run.filter((d) => ctx.slotRuns(slot, d)), 'weekendBlock');
       }
     }
   }

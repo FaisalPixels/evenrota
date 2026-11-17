@@ -47,7 +47,8 @@ describe('publication review inputs', () => {
     expect(publicationReviewInputs(emptyNextMonth, month).followingMonth).toMatchObject({
       month: '2027-01',
       calls: [],
-      input: { month: '2027-01', calls: [], allHardWindows: true },
+      published: true,
+      input: { month: '2027-01', calls: [], allHardWindows: true, boundary: { unplanned: false } },
     });
   });
 
@@ -93,10 +94,69 @@ describe('publication review inputs', () => {
     expect(review.followingMonth?.month).toBe(nextMonth);
     expect(review.followingMonth?.calls).toEqual([]);
     expect(review.followingMonth?.input.calls).toEqual([]);
+    expect(review.followingMonth?.published).toBe(false);
+    expect(review.followingMonth?.input.boundary).toEqual({ unplanned: true });
     expect(review.followingMonth?.input.history).toContainEqual(aprilCall);
     const overload = validateRota({ ...review.followingMonth!.input, allHardWindows: true }).breaks
       .find(item => item.ruleId === 'rollingHours' && item.strength === 'hard');
     expect(overload?.message).toContain('20 h');
     expect(record).toEqual(before);
+  });
+
+  it.each([
+    ['an absent May record', 'absent', true],
+    ['an empty unpublished May Draft', 'unpublished', true],
+    ['an authoritative Published EMPTY May Revision', 'published-empty', false],
+  ] as const)('treats a cross-month Hard Cycle Block correctly for %s', (_description, nextStatus, unplanned) => {
+    const month = '2026-04' as MonthKey;
+    const nextMonth = '2026-05' as MonthKey;
+    const aprilCall: Call = { doctorId: 'doctor-a', date: '2026-04-30', slotId: 'night' };
+    const record = newDepartmentRecord('Example General Hospital: General Surgery (invented)', 'generic');
+    record.department.id = 'publish-cycle-boundary';
+    record.department.grades = [{ id: 'g', name: 'Invented grade', isResident: true }];
+    record.department.doctors = [{
+      id: 'doctor-a', name: 'Doctor A', gradeId: 'g', activeFrom: '2026-04-30', activeTo: '2026-05-31',
+    }];
+    record.department.slots = [{
+      id: 'night', name: 'Night', gradeIds: ['g'], count: { weekday: 1, weekend: 1 },
+      hours: { weekday: { start: '20:00', hours: 8 } },
+      cycle: { anchorDate: '2026-04-30', onDays: 2, offDays: 2 },
+    }];
+    record.department.attachments = [];
+    record.department.holidays = [];
+    record.department.weekendDays = [0, 6];
+    for (const rule of Object.values(record.department.rules)) {
+      if ('strength' in rule) rule.strength = 'off';
+    }
+    record.department.rules.cycleBlock = { strength: 'hard', weight: 1 };
+    record.firstMonth = month;
+    record.openingBalanceSkipped = true;
+    record.history = [];
+    record.months = {
+      [month]: { ...emptyMonth(month), draft: [aprilCall] },
+      ...(nextStatus === 'absent' ? {} : {
+        [nextMonth]: {
+          ...emptyMonth(nextMonth),
+          revisions: nextStatus === 'published-empty'
+            ? [{ number: 0, publishedAt: '2026-04-01T00:00:00Z', calls: [], changes: [] }]
+            : [],
+        },
+      }),
+    };
+
+    const review = publicationReviewInputs(record, month);
+    const breaks = validateRota(review.followingMonth!.input).breaks;
+    const otherStatus = structuredClone(record);
+    if (nextStatus === 'unpublished') {
+      otherStatus.months[nextMonth]!.revisions = [{ number: 0, publishedAt: '2026-04-01T00:00:00Z', calls: [], changes: [] }];
+    } else if (nextStatus === 'published-empty') {
+      otherStatus.months[nextMonth]!.revisions = [];
+    }
+
+    if (unplanned) expect(breaks.some(item => item.ruleId === 'cycleBlock' && item.strength === 'hard')).toBe(false);
+    else expect(breaks.some(item => item.ruleId === 'cycleBlock' && item.strength === 'hard')).toBe(true);
+    if (nextStatus !== 'absent') {
+      expect(publicationReviewInputs(otherStatus, month).fingerprint).not.toBe(review.fingerprint);
+    }
   });
 });
