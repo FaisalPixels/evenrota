@@ -136,12 +136,16 @@ export function weekendCount(ctx: MonthContext, calls: Call[]): number {
     : counting.reduce((n, c) => n + ctx.shift(ctx.slotById.get(c.slotId)!, c.date).hours, 0);
 }
 
-/** The first date of the run of weekend days containing `date`, or undefined on a weekday. */
+/** The first date of the weekend episode containing `date`, or undefined if it has no bounded start. */
 export function weekendKey(ctx: MonthContext, date: ISODate): ISODate | undefined {
   if (!ctx.isWeekend(date)) return undefined;
   let d = date;
-  while (ctx.isWeekend(addDays(d, -1))) d = addDays(d, -1);
-  return d;
+  for (let steps = 0; steps < 7; steps++) {
+    const previous = addDays(d, -1);
+    if (!ctx.isWeekend(previous)) return d;
+    d = previous;
+  }
+  return undefined;
 }
 
 /** Distinct weekends on which these Calls fall (counting Slots only). */

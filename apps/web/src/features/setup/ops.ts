@@ -8,7 +8,7 @@
  * DepartmentRecord; nothing is mutated. `deps` supplies new ids and today's
  * date, so callers (and tests) decide where those come from.
  */
-import { applyRulePackSettings, presetById, rulePack, ruleSetting, callsForSlotDate, slotStaffingCount, contractedFractionProblem, sessionHoursProblem } from '@rota/engine';
+import { applyRulePackSettings, presetById, rulePack, ruleSetting, callsForSlotDate, slotStaffingCount, contractedFractionProblem, sessionHoursProblem, weekendDaysProblem } from '@rota/engine';
 import type { AcademicDay, Attachment, Call, Department, Doctor, Grade, HolidayWorked, ISODate, Id, MonthKey, OpeningTotals, Preset, RulePack, RuleSettings, SessionPattern, Slot, Weekday } from '@rota/engine';
 import { cycleGrid, cycleProblem } from '../../../../../packages/engine/src/cycles';
 import { monthDates } from '@rota/engine';
@@ -58,6 +58,7 @@ export function setDepartmentName(record: DepartmentRecord, input: { name: strin
 }
 
 export function setWeekendDays(record: DepartmentRecord, input: { weekendDays: Weekday[] }, _deps: OpDeps): DepartmentRecord {
+  if (weekendDaysProblem(input.weekendDays)) throw new Error(t('setup.department.weekendDays.error'));
   return withDepartment(record, (d) => ({ ...d, weekendDays: input.weekendDays }));
 }
 

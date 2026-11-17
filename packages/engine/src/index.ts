@@ -5,7 +5,7 @@ export { PACKS, rulePack, rulePackDiff, applyRulePackSettings, type RulePack, ty
 export { saudiScfhsPreset, genericPreset, emergencyThreeByEightPreset, medicineTwelveHourPreset, presetById, type PresetId, type Preset } from './presets';
 export { generate, whatWouldItTake } from './generate';
 export { validateRota, slotCandidates } from './validate';
-export { checkDepartment } from './check';
+export { checkDepartment, weekendDaysProblem } from './check';
 export { createHighsSolver, defaultSolver, type Solver, type SolveOptions, type SolveOutcome, type HighsInit } from './solver';
 export { LinearModel, writeLP, type Term, type Row } from './lp';
 

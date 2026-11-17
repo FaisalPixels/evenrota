@@ -1,4 +1,4 @@
-import { checkDepartment } from '@rota/engine';
+import { checkDepartment, weekendDaysProblem } from '@rota/engine';
 import { t } from '../../i18n';
 import { ShieldCheck, TriangleAlert } from 'lucide-react';
 import { Card } from '../../ui';
@@ -11,7 +11,10 @@ import { readable } from './ops';
  */
 export function SetupChecks({ dept }: { dept: Department }) {
   const names = new Map(dept.doctors.map((doc) => [doc.id, doc.name]));
-  const problems = checkDepartment(dept).map((problem) => readable(problem, names));
+  const weekendProblem = weekendDaysProblem(dept.weekendDays);
+  const problems = checkDepartment(dept).map((problem) =>
+    problem === weekendProblem ? t('setup.department.weekendDays.error') : readable(problem, names),
+  );
   return (
     <Card className={`text-sm ${problems.length === 0 ? 'border-ok/25' : 'border-strict/30'}`}>
       <div className="flex items-center gap-2.5">
