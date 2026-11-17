@@ -400,7 +400,7 @@ For all 12 malformed values, `validateRota` and `generate` throw the same clear,
 - Missing or invalid weekday: `Count Probe Slot: weekday staffing count must be a positive safe integer (use weekdays to turn a Slot off).`
 - Invalid weekend: `Count Probe Slot: weekend staffing count must be a positive safe integer (use weekdays to turn a Slot off).`
 
-`staffingCountProblem` supplies the shared message (`packages/engine/src/staffing.ts:5–14)); `checkDepartment` builds its warning from that result (`packages/engine/src/check.ts:109–110`). The focused Node v22.23.5 command was:
+`staffingCountProblem` supplies the shared message (`packages/engine/src/staffing.ts:5–14`); `checkDepartment` builds its warning from that result (`packages/engine/src/check.ts:109–110`). The focused Node v22.23.5 command was:
 
 ```text
 PATH=/Users/devin/evenrota-audit-node22/node-v22.23.5-darwin-arm64/bin:$PATH npm run test -w @rota/engine -- --run test/staffing-count-validation.audit.test.ts --reporter=verbose --silent=false
