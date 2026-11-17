@@ -2,7 +2,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import type { Call, ISODate, MonthKey, RuleBreak, ValidationResult } from '@rota/engine';
 import { setEngineForTests, type EngineClient } from '../../engine/client';
-import { newDepartmentRecord } from '../../state/factory';
+import { emptyMonth, newDepartmentRecord } from '../../state/factory';
 import type { DepartmentRecord } from '../../state/types';
 import type { RotaMonthState } from '../rota/useRotaMonth';
 import { SwapDialog } from './SwapDialog';
@@ -39,6 +39,19 @@ function department(): DepartmentRecord {
       ],
     },
   };
+}
+
+function boundaryDepartment(following: Call): DepartmentRecord {
+  const record = department();
+  record.department.rules.minRest = { ...record.department.rules.minRest, strength: 'hard', hours: 8 };
+  record.department.rules.postCallOff = { ...record.department.rules.postCallOff, strength: 'off' };
+  record.department.slots = [
+    { id: 'night-old', name: 'Night', gradeIds: ['junior'], count: { weekday: 1, weekend: 1 }, hours: { weekday: { start: '20:00', hours: 8 }, weekend: { start: '20:00', hours: 8 } } },
+    { id: 'night-new', name: 'Night', gradeIds: ['junior'], count: { weekday: 1, weekend: 1 }, hours: { weekday: { start: '20:00', hours: 8 }, weekend: { start: '20:00', hours: 8 } } },
+    { id: 'day', name: 'Day', gradeIds: ['junior'], count: { weekday: 1, weekend: 1 }, hours: { weekday: { start: '08:00', hours: 8 }, weekend: { start: '08:00', hours: 8 } } },
+  ];
+  record.months['2026-05'] = { ...emptyMonth('2026-05'), draft: [following] };
+  return record;
 }
 
 function calls(): Call[] {
@@ -182,6 +195,105 @@ describe('SwapDialog', () => {
 
     fireEvent.click(screen.getByTestId('swap-confirm'));
     expect(commitSwap).not.toHaveBeenCalled();
+  });
+
+  it('detects a new boundary pair when same-named Slots have distinct identities', async () => {
+    const first = { date: '2026-04-30' as ISODate, slotId: 'night-old' };
+    const second = { date: '2026-04-30' as ISODate, slotId: 'night-new' };
+    const currentCalls: Call[] = [
+      { doctorId: 'dr-1', ...first },
+      { doctorId: 'dr-2', ...second },
+    ];
+    const record = boundaryDepartment({ doctorId: 'dr-1', date: '2026-05-01' as ISODate, slotId: 'day' });
+    const boundaryValidate: EngineClient['validate'] = vi.fn(async (input: Parameters<EngineClient['validate']>[0]) => {
+      if (input.month !== '2026-05') return validation([]);
+      const previous = input.history?.find((item) => item.doctorId === 'dr-1' && item.date === first.date);
+      const previousSlot = previous?.slotId ?? 'night-old';
+      const item: RuleBreak = {
+        ruleId: 'minRest', strength: 'hard', cost: 1, doctorId: 'dr-1',
+        dates: [first.date, '2026-05-01'], slotIds: [previousSlot, 'day'],
+        message: 'Amina Example has a 4-hour rest gap between Night and Day',
+      };
+      return validation([item]);
+    });
+    setEngineForTests(engine(boundaryValidate));
+    const commitSwap = vi.fn();
+    render(
+      <SwapDialog
+        record={record}
+        month={MONTH}
+        rota={rotaWith(currentCalls, { commitSwap })}
+        first={first}
+        onClose={vi.fn()}
+      />,
+    );
+
+    fireEvent.click(screen.getByTestId(`swap-option-${second.date}-${second.slotId}`));
+    await waitFor(() => expect(screen.getByTestId('swap-preview')).toBeTruthy());
+    expect(screen.getByText('Not possible — it would add Hard breaks:')).toBeTruthy();
+    expect(screen.getByRole('alert').textContent).toContain('Amina Example has a 4-hour rest gap between Night and Day');
+    expect((screen.getByTestId('swap-confirm') as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.click(screen.getByTestId('swap-confirm'));
+    expect(commitSwap).not.toHaveBeenCalled();
+  });
+
+  it('discards a Swap preview if the authoritative next-month Calls change during validation', async () => {
+    const first = { date: '2026-04-30' as ISODate, slotId: 'night-old' };
+    const second = { date: '2026-04-30' as ISODate, slotId: 'night-new' };
+    const currentCalls: Call[] = [
+      { doctorId: 'dr-1', ...first },
+      { doctorId: 'dr-2', ...second },
+    ];
+    const record = boundaryDepartment({ doctorId: 'dr-1', date: '2026-05-01' as ISODate, slotId: 'day' });
+    let finishBoundary!: (result: ValidationResult) => void;
+    const pendingBoundary = new Promise<ValidationResult>((resolve) => { finishBoundary = resolve; });
+    const validate: EngineClient['validate'] = vi.fn(async (input) => (
+      input.month === '2026-05' ? pendingBoundary : validation([])
+    ));
+    setEngineForTests(engine(validate));
+    const commitSwap = vi.fn();
+    const onClose = vi.fn();
+    const rota = rotaWith(currentCalls, { commitSwap });
+    const view = render(<SwapDialog record={record} month={MONTH} rota={rota} first={first} onClose={onClose} />);
+
+    fireEvent.click(screen.getByTestId(`swap-option-${second.date}-${second.slotId}`));
+    await waitFor(() => expect(validate).toHaveBeenCalledTimes(4));
+    const changed = structuredClone(record);
+    changed.months['2026-05']!.draft = [{ doctorId: 'dr-3', date: '2026-05-01' as ISODate, slotId: 'day' }];
+    view.rerender(<SwapDialog record={changed} month={MONTH} rota={rota} first={first} onClose={onClose} />);
+    finishBoundary(validation([]));
+
+    await waitFor(() => expect(screen.getByTestId('swap-error').textContent).toContain('The Draft changed while this swap was being checked'));
+    expect(screen.queryByTestId('swap-preview')).toBeNull();
+    expect(commitSwap).not.toHaveBeenCalled();
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it('refuses Confirm when the authoritative next-month Calls changed after Swap preview', async () => {
+    const first = { date: '2026-04-30' as ISODate, slotId: 'night-old' };
+    const second = { date: '2026-04-30' as ISODate, slotId: 'night-new' };
+    const currentCalls: Call[] = [
+      { doctorId: 'dr-1', ...first },
+      { doctorId: 'dr-2', ...second },
+    ];
+    const record = boundaryDepartment({ doctorId: 'dr-1', date: '2026-05-01' as ISODate, slotId: 'day' });
+    const validate: EngineClient['validate'] = vi.fn(async () => validation([]));
+    setEngineForTests(engine(validate));
+    const commitSwap = vi.fn();
+    const onClose = vi.fn();
+    const rota = rotaWith(currentCalls, { commitSwap });
+    const view = render(<SwapDialog record={record} month={MONTH} rota={rota} first={first} onClose={onClose} />);
+
+    fireEvent.click(screen.getByTestId(`swap-option-${second.date}-${second.slotId}`));
+    await waitFor(() => expect(screen.getByTestId('swap-preview')).toBeTruthy());
+    const changed = structuredClone(record);
+    changed.months['2026-05']!.draft = [{ doctorId: 'dr-3', date: '2026-05-01' as ISODate, slotId: 'day' }];
+    view.rerender(<SwapDialog record={changed} month={MONTH} rota={rota} first={first} onClose={onClose} />);
+
+    fireEvent.click(screen.getByTestId('swap-confirm'));
+    await waitFor(() => expect(screen.getByTestId('swap-error').textContent).toContain('The Draft changed while this swap was being checked'));
+    expect(commitSwap).not.toHaveBeenCalled();
+    expect(onClose).not.toHaveBeenCalled();
   });
 
   it('fails clearly when the chosen second cell no longer holds a Call', async () => {
