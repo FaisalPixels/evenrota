@@ -136,13 +136,13 @@ struct RootView: View {
 
     private var sectionBar: some View {
         ViewThatFits(in: .horizontal) {
-            HStack(alignment: .top, spacing: Tokens.Spacing.base) {
+            HStack(alignment: .top, spacing: Tokens.Spacing.base * 1.5) {
                 ForEach(AppSection.allCases) { section in
                     sectionButton(section)
                 }
             }
             .fixedSize(horizontal: true, vertical: false)
-            .padding(.horizontal, Tokens.Spacing.base * 3)
+            .padding(.horizontal, Tokens.Spacing.base)
             .padding(.vertical, Tokens.Spacing.base * 2)
 
             scrollingSectionBar
@@ -169,7 +169,8 @@ struct RootView: View {
                 Text(section == .monthlyInputs ? String(localized: "navigationInputs") : String(localized: section.title))
                     .font(.caption2)
                     .foregroundStyle(Color(selected ? "HomeHighlight" : "HomeOnCanvas"))
-                    .fixedSize()
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             .frame(minWidth: 44, minHeight: 64)
             .contentShape(Rectangle())
@@ -181,7 +182,7 @@ struct RootView: View {
     }
 
     private var scrollingSectionBar: some View {
-        let visibleCount = dynamicTypeSize.isAccessibilitySize ? 2 : 5
+        let visibleCount = dynamicTypeSize.isAccessibilitySize ? 2 : dynamicTypeSize > .large ? 3 : 5
         let sections = AppSection.allCases
         let selectedIndex = sections.firstIndex(of: currentCompactSection) ?? 0
         let firstVisibleIndex = min((selectedIndex / visibleCount) * visibleCount, max(0, sections.count - visibleCount))

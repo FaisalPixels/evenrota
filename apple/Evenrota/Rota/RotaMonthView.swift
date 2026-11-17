@@ -8,6 +8,7 @@ struct RotaCellSelection: Identifiable, Equatable {
 
 struct RotaWeekOverview: View {
     let view: RotaViewData
+    let today: String
     let select: (RotaCellSelection) -> Void
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var week = 0
@@ -50,6 +51,8 @@ struct RotaWeekOverview: View {
                     }
                     .padding(.horizontal, Tokens.Spacing.base * 4)
                 }
+                legend
+                    .padding(.horizontal, Tokens.Spacing.base * 4)
             }
             .padding(.vertical, Tokens.Spacing.base * 4)
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -75,7 +78,11 @@ struct RotaWeekOverview: View {
                                     }
                                 }
                                 .frame(width: cellWidth, height: 44)
+                                .foregroundStyle(Color(day.date == today ? "HomeOnHighlight" : "Text"))
+                                .background(day.date == today ? Color("HomeHighlight") : .clear,
+                                            in: RoundedRectangle(cornerRadius: Tokens.Radius.lg))
                                 .accessibilityLabel(Text(verbatim: RotaWords.date(day.date)))
+                                .accessibilityValue(day.date == today ? Text("rotaLegendToday") : Text(verbatim: ""))
                             }
                         }
                         ForEach(view.slots, id: \.id) { slot in
@@ -108,18 +115,41 @@ struct RotaWeekOverview: View {
                                             .frame(width: cellWidth)
                                             .frame(minHeight: 44)
                                             .padding(.vertical, Tokens.Spacing.base)
-                                            .background(Color("Surface2"), in: RoundedRectangle(cornerRadius: Tokens.Radius.lg))
+                                            .foregroundStyle(Color(cell.holders.contains(where: \.pinned) ? "HomeOnHighlight" : "Text"))
+                                            .background(cell.holders.contains(where: \.pinned) ? Color("HomeHighlight") : day.date == today ? Color("HomeHighlight").opacity(0.25) : Color("Surface2"),
+                                                        in: RoundedRectangle(cornerRadius: Tokens.Radius.lg))
                                         }
                                         .buttonStyle(.plain)
                                         .disabled(cell.required == 0 && cell.assigned == 0)
                                         .accessibilityLabel(Text(verbatim: "\(RotaWords.date(day.date)), \(slot.name), \(cell.holders.map(\.doctorName).joined(separator: ", "))"))
-                                        .accessibilityValue(Text(.rotaAssigned(cell.assigned, cell.required)))
+                                        .accessibilityValue(Text(.rotaAssigned(cell.assigned, cell.required)) + (cell.holders.contains(where: \.pinned) ? Text(verbatim: ", ") + Text(.rotaPinned) : Text(verbatim: "")))
                                         .accessibilityIdentifier("rota.overview.\(day.date).\(slot.id)")
                                     }
                                 }
                             }
                         }
                     }
+    }
+
+    private var legend: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: Tokens.Spacing.base * 3) { legendItems }
+            VStack(alignment: .leading, spacing: Tokens.Spacing.base * 2) { legendItems }
+        }
+        .font(.caption2)
+        .foregroundStyle(Color("Text"))
+        .accessibilityIdentifier("rota.overview.legend")
+    }
+
+    @ViewBuilder private var legendItems: some View {
+        Label(view.published ? "rotaLegendAssigned" : "rotaDraft", systemImage: "square.fill")
+            .symbolRenderingMode(.hierarchical)
+        Label("rotaPinned", systemImage: "pin.fill")
+            .padding(Tokens.Spacing.base)
+            .foregroundStyle(Color("HomeOnHighlight"))
+            .background(Color("HomeHighlight"), in: RoundedRectangle(cornerRadius: Tokens.Radius.lg))
+        Label("rotaLegendEmpty", systemImage: "minus.square")
+        Label("rotaLegendToday", systemImage: "calendar")
     }
 
     private func initials(_ name: String) -> String {
