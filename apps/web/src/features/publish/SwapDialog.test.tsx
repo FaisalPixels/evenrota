@@ -237,6 +237,54 @@ describe('SwapDialog', () => {
     expect(commitSwap).not.toHaveBeenCalled();
   });
 
+  it('guards a rendered Swap that introduces a Hard weeklyHours boundary', async () => {
+    const first = { date: '2026-04-30' as ISODate, slotId: 'night-old' };
+    const second = { date: '2026-04-20' as ISODate, slotId: 'day' };
+    const currentCalls: Call[] = [
+      { doctorId: 'dr-2', ...first },
+      { doctorId: 'dr-1', ...second },
+    ];
+    const record = boundaryDepartment({ doctorId: 'dr-1', date: '2026-05-01' as ISODate, slotId: 'day' });
+    record.department.name = 'Example General Hospital: General Surgery (invented)';
+    record.department.rules.minRest = { ...record.department.rules.minRest, strength: 'off' };
+    record.department.rules.weeklyHours = {
+      ...record.department.rules.weeklyHours,
+      strength: 'hard',
+      maxAverage: 8,
+      windowDays: 7,
+    };
+    const weeklyBreak: RuleBreak = {
+      ruleId: 'weeklyHours', strength: 'hard', cost: 0, doctorId: 'dr-1',
+      dates: ['2026-04-30', '2026-05-01'], slotIds: ['night-old', 'day'],
+      message: 'Weekly hours exceeded across the month boundary.',
+    };
+    const boundaryValidate = vi.fn(async (input: Parameters<EngineClient['validate']>[0]) => {
+      if (input.month !== '2026-05') return validation([]);
+      const crossedBoundary = input.history?.some(call => call.doctorId === 'dr-1' && call.date === '2026-04-30');
+      return validation(crossedBoundary ? [weeklyBreak] : []);
+    });
+    setEngineForTests(engine(boundaryValidate));
+    const commitSwap = vi.fn();
+    render(
+      <SwapDialog
+        record={record}
+        month={MONTH}
+        rota={rotaWith(currentCalls, { commitSwap })}
+        first={first}
+        onClose={vi.fn()}
+      />,
+    );
+
+    fireEvent.click(screen.getByTestId(`swap-option-${second.date}-${second.slotId}`));
+    await waitFor(() => expect(screen.getByTestId('swap-preview')).toBeTruthy());
+    expect(screen.getByText('Not possible — it would add Hard breaks:')).toBeTruthy();
+    expect(screen.getByRole('alert').textContent).toContain(weeklyBreak.message);
+    expect((screen.getByTestId('swap-confirm') as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.click(screen.getByTestId('swap-confirm'));
+    expect(commitSwap).not.toHaveBeenCalled();
+    expect(boundaryValidate.mock.calls.some(([input]) => input.month === '2026-05' && input.allHardWindows === true)).toBe(true);
+  });
+
   it('discards a Swap preview if the authoritative next-month Calls change during validation', async () => {
     const first = { date: '2026-04-30' as ISODate, slotId: 'night-old' };
     const second = { date: '2026-04-30' as ISODate, slotId: 'night-new' };
