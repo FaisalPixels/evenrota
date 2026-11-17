@@ -2,9 +2,9 @@
 
 ## Status
 
-Branch `audit/engine-logic`, based on `d9b9fd2f0e6c3e89f414c5a364635190aab7314e`; checks used isolated Node v22.23.5 at `/Users/devin/evenrota-audit-node22/node-v22.23.5-darwin-arm64/bin/node`.
+The original audit was developed on `audit/engine-logic`, based on `d9b9fd2f0e6c3e89f414c5a364635190aab7314e`; checks used isolated Node v22.23.5 at `/Users/devin/evenrota-audit-node22/node-v22.23.5-darwin-arm64/bin/node`. Follow-up route and UI regressions are on `devin/1794939612-logic-audit-followup`, which merges the then-current `origin/phase-2` at `1adb7a5e4e628437799687bfc86af788ce221fc2`.
 
-The all-seven weekend crash is fixed. The independent 100-case audit is committed. The broader fairness/determinism/degenerate audit remains unfinished; see Remaining audit. No Swift files or golden data were changed, and no native/Xcode checks were run.
+The all-seven weekend crash is fixed. The independent 100-case audit is committed. The broader fairness/determinism/degenerate audit remains unfinished; see Remaining audit. The original all-seven implementation did not edit Swift or golden files. The follow-up branch also contains upstream `phase-2` changes merged from its base; no golden data was regenerated, and no native/Xcode checks were run.
 
 The all-seven policy was implemented under the parent's provisional approval; owner confirmation was not a blocker.
 
@@ -38,6 +38,21 @@ The engine now exports pure `weekendDaysProblem`, reports the problem from `chec
 `setWeekendDays` rejects all seven before changing state. `DepartmentStep` shows the catalogue-backed inline alert for an attempted selection or invalid legacy state and permits deselection. Legacy backup migration, parsing, serialization, and export still preserve stored Calls. `apple/core/rota.ts` returns the specified decodable validation placeholder and invalid-only top-level `validationError`, while retaining shown Calls, Slots, and Slot-derived capacity; unsafe edit/make-change/publish/undo actions are gated. Valid views omit `validationError` to preserve existing output.
 
 **Native follow-up owned by the parent:** Swift must display `validationError` and suppress placeholder-success/validated presentation for an invalid legacy view. No Swift code was edited. `DepartmentStep` was tested with RTL tests/lint but not visually verified.
+
+## Follow-up — validation-route and rendered repair regressions
+
+`apps/web/src/features/rota/rota-core.test.ts` covers the all-seven legacy Department on every listed validation-facing core route. With real monthly Calls, `runFairnessView`, eligible published `compareView`, `compareReview` and `compareUseDraft` with current tokens, `runInputs('dayOffUnfillable')` with a matching pending request, and Rota candidates, edit preview/commit, publish preview/commit, and explanation preview/commit all throw exactly `Weekend days must leave at least one non-weekend day.` Their states are deeply frozen and remain equal to saved copies; no date-parser error occurs. Empty Fairness separately returns empty `rows` and `year` without validation. Ineligible Compare with a Draft Call separately returns `eligible: false` and `metrics: null` without validation. Fairness therefore refuses when Calls require validation, and eligible published Compare refuses when its Rota requires validation; the empty/ineligible paths retain their existing behavior.
+
+`apps/web/src/App.legacy-weekend.test.tsx` exercises the rendered `/rota/2026-04` screen with a legacy all-seven Department and an existing Call. The real engine `validateRota` is delegated through the test EngineClient: Rota displays the validation error while preserving the Doctor in the cell. The test navigates to Department setup, deselects Wednesday, and returns to Rota; normal validation completes, the status count reflects its real result, the Call remains in its cell, and the validation error disappears. This RTL regression is not visual verification.
+
+After merging `origin/phase-2`, focused results were:
+
+```text
+rota-core.test.ts: Test Files  1 passed (1); Tests  62 passed (62)
+App.legacy-weekend.test.tsx: Test Files  1 passed (1); Tests  1 passed (1)
+npm run typecheck -w @rota/web: Exit code 0
+npm run lint:rtl -w @rota/web: RTL lint passed: no physical-direction classes or CSS properties found.
+```
 
 Before the fix, the empty and duplicate probes returned:
 
