@@ -36,18 +36,21 @@ export function fteFactor(d: Pick<Doctor, 'contractedFraction'>): number {
 const rangeCache = new WeakMap<MonthContext, Map<string, number>>();
 
 /** Session hours the doctor accrues on every date from `from` to `to`, inclusive. */
-export function sessionHoursBetween(ctx: MonthContext, doctorId: Id, from: ISODate, to: ISODate): number {
+export function sessionHoursBetween(ctx: MonthContext, doctorId: Id, from: ISODate, to: ISODate, activeOnly = false): number {
   if (!ctx.dept.sessionHours) return 0;
   let cache = rangeCache.get(ctx);
   if (!cache) {
     cache = new Map();
     rangeCache.set(ctx, cache);
   }
-  const key = `${doctorId}|${from}|${to}`;
+  const key = `${doctorId}|${from}|${to}|${activeOnly}`;
   const hit = cache.get(key);
   if (hit !== undefined) return hit;
+  const doctor = activeOnly ? ctx.doctorById.get(doctorId) : undefined;
   let total = 0;
-  for (const d of datesBetween(from, to)) total += sessionHoursOf(ctx, doctorId, d);
+  for (const d of datesBetween(from, to)) {
+    if (!activeOnly || (doctor && ctx.isActive(doctor, d))) total += sessionHoursOf(ctx, doctorId, d);
+  }
   cache.set(key, total);
   return total;
 }

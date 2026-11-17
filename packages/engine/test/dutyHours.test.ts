@@ -8,10 +8,10 @@ import { describe, expect, it } from 'vitest';
 import { weekdayOf } from '../src/dates';
 import { MonthContext, sessionHoursOf } from '../src/context';
 import { checkDepartment } from '../src/check';
-import { contractedFractionProblem, fteFactor, sessionHoursProblem } from '../src/dutyHours';
+import { contractedFractionProblem, fteFactor, sessionHoursBetween, sessionHoursProblem } from '../src/dutyHours';
 import { evaluateMonth, validateRota } from '../src/validate';
 import { checkDutyDefaultGolden } from './make-staffing-default-golden.mjs';
-import type { Department, Doctor } from '../src/types';
+import type { Department, Doctor, ValidateInput } from '../src/types';
 import { department, doctor, juniors, slot } from './helpers';
 
 const MON = '2026-04-06'; // Monday
@@ -27,6 +27,23 @@ function dutyDept(parts: Partial<Department> = {}): Department {
     slots: [slot('jr', ['junior', 'consultant'])],
     ...parts,
   });
+}
+
+function boundarySessionInput(
+  ruleId: 'weeklyHours' | 'rollingHours',
+  strength: 'hard' | 'strict' | 'soft',
+  activity: Pick<Doctor, 'activeFrom' | 'activeTo'>,
+  sessions: string[],
+  calls: { doctorId: string; date: string; slotId: string }[] = [],
+): ValidateInput {
+  const dept = department({
+    doctors: [doctor('j1', 'junior', { ...activity, sessions: { orDates: sessions } })],
+    slots: [slot('jr', ['junior'], { hours: { weekday: { start: '08:00', hours: 8 } } })],
+  });
+  dept.sessionHours = { orDay: 12 };
+  if (ruleId === 'weeklyHours') dept.rules.weeklyHours = { strength, weight: 1, maxAverage: 10, windowDays: 7 };
+  else dept.rules.rollingHours = { strength, weight: 1, max: 10, windowHours: 48 };
+  return { department: dept, month: '2026-05' as const, calls, allHardWindows: true, boundary: { unplanned: false } };
 }
 
 describe('sessionHoursOf', () => {
@@ -284,6 +301,39 @@ describe('weeklyHours counts Call plus session hours', () => {
       const input = { department: dept, month: '2026-05' as const, calls: [] };
 
       expect(validateRota({ ...input, allHardWindows: true })).toEqual(validateRota(input));
+    }
+  });
+
+  it.each(['weeklyHours', 'rollingHours'] as const)('counts boundary Hard %s sessions only while the doctor is active', (ruleId) => {
+    const hard = (input: ReturnType<typeof boundarySessionInput>) =>
+      validateRota(input).breaks.filter(item => item.ruleId === ruleId && item.strength === 'hard');
+    const dates = ['2026-05-30', '2026-05-31'];
+    const departed = boundarySessionInput(ruleId, 'hard', { activeTo: '2026-05-29' }, dates);
+    expect(hard(departed)).toEqual([]);
+    const ordinary = { ...departed };
+    delete ordinary.boundary;
+    expect(hard(ordinary).length).toBeGreaterThan(0);
+
+    const futureStarter = boundarySessionInput(ruleId, 'hard', { activeFrom: '2026-06-01' }, dates);
+    expect(hard(futureStarter)).toEqual([]);
+
+    const partial = boundarySessionInput(ruleId, 'hard', { activeFrom: '2026-05-31' }, dates);
+    const messages = hard(partial).map(item => item.message);
+    expect(messages.length).toBeGreaterThan(0);
+    expect(messages.join('; ')).toContain(ruleId === 'weeklyHours' ? '12.0 h' : '12 h');
+    expect(messages.join('; ')).not.toContain(ruleId === 'weeklyHours' ? '24.0 h' : '24 h');
+
+    const ctx = new MonthContext(partial);
+    expect(sessionHoursBetween(ctx, 'j1', '2026-05-30', '2026-05-31')).toBe(24);
+    expect(sessionHoursBetween(ctx, 'j1', '2026-05-30', '2026-05-31', true)).toBe(12);
+
+    for (const strength of ['strict', 'soft'] as const) {
+      const nonHard = boundarySessionInput(ruleId, strength, { activeFrom: '2026-05-31' }, dates, [
+        { doctorId: 'j1', date: '2026-05-31', slotId: 'jr' },
+      ]);
+      const ordinary = { ...nonHard };
+      delete ordinary.boundary;
+      expect(validateRota(nonHard)).toEqual(validateRota(ordinary));
     }
   });
 

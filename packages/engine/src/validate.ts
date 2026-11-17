@@ -351,6 +351,7 @@ function nightFloatRest(
 function weeklyHours(ctx: MonthContext, all: Call[], add: Add, allHardWindows = false): void {
   const rule = ctx.dept.rules.weeklyHours;
   if (rule.strength === 'off') return;
+  const activeOnly = ctx.input.boundary !== undefined && rule.strength === 'hard';
   const limit = (rule.maxAverage * rule.windowDays) / 7;
   const groups = groupBy(all, (c) => c.doctorId);
   if (allHardWindows && rule.strength === 'hard') {
@@ -362,7 +363,7 @@ function weeklyHours(ctx: MonthContext, all: Call[], add: Add, allHardWindows = 
     for (const end of ctx.dates) {
       const start = addDays(end, -(rule.windowDays - 1));
       const inWindow = own.filter((c) => c.date >= start && c.date <= end);
-      const hours = sum(inWindow.map((c) => ctx.callHours(ctx.slotById.get(c.slotId)!, c.date, rule))) + sessionHoursBetween(ctx, doctorId, start, end);
+      const hours = sum(inWindow.map((c) => ctx.callHours(ctx.slotById.get(c.slotId)!, c.date, rule))) + sessionHoursBetween(ctx, doctorId, start, end, activeOnly);
       if (hours > limit + 1e-9) {
         if (allHardWindows && rule.strength === 'hard') {
           const avg = (hours * 7) / rule.windowDays;
