@@ -164,6 +164,20 @@ struct RotaPublicationSheet: View {
                         if let note = revision.note { Text(verbatim: note) }
                         if let source = revision.importedFrom { Text(verbatim: source) }
                         changes(revision.changes)
+                        if let callBackHoursChanges = revision.callBackHoursChanges, !callBackHoursChanges.isEmpty {
+                            VStack(alignment: .leading, spacing: Tokens.Spacing.base) {
+                                Text(.rotaCallBackHoursHistoryHeading).font(.headline)
+                                ForEach(Array(callBackHoursChanges.enumerated()), id: \.offset) { _, change in
+                                    Text(.rotaCallBackHoursHistoryChange(
+                                        change.slotName,
+                                        RotaWords.date(change.date),
+                                        change.doctorName,
+                                        callBackHoursValue(change.before),
+                                        callBackHoursValue(change.after)
+                                    ))
+                                }
+                            }
+                        }
                         ForEach(Array(revision.holders.enumerated()), id: \.offset) { _, call in
                             VStack(alignment: .leading) {
                                 Text(verbatim: RotaWords.date(call.date))
@@ -184,6 +198,10 @@ struct RotaPublicationSheet: View {
                 .accessibilityIdentifier("rota.revision.\(revision.number)")
             }
         }
+    }
+
+    private func callBackHoursValue(_ hours: Double?) -> String {
+        hours?.formatted() ?? String(localized: .rotaCallBackHoursHistoryNotRecorded)
     }
 
     private func changes(_ changes: [RotaPublicationChange]) -> some View {

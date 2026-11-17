@@ -13,7 +13,7 @@ import { solveTimeoutMs } from '../../apps/web/src/engine/solveBudget';
 import { prepareGeneration, commitGeneration, inputFingerprint } from '../../apps/web/src/features/rota/generation';
 import { emptyMonth } from '../../apps/web/src/state/factory';
 import { monthInput, slotIdentityParts } from '../../apps/web/src/state/selectors';
-import { affectedDoctors, diffCalls, hasUnpublishedChanges, publish } from '../../apps/web/src/features/publish/revisions';
+import { affectedDoctors, diffCallBackHours, diffCalls, hasUnpublishedChanges, publish } from '../../apps/web/src/features/publish/revisions';
 import { deadlineCountdown } from '../../apps/web/src/features/inputs/ops';
 import { openingBalanceResolved, openingBalanceState } from '../../apps/web/src/features/setup/openingBalance';
 import {
@@ -667,18 +667,29 @@ function commitPublish(context: Context, request: RotaRequest) {
 }
 
 function revisionHistory(context: Context) {
+  const revisions = context.monthRecord.revisions;
   return {
     departmentId: context.departmentId,
     month: context.month,
-    revisions: [...context.monthRecord.revisions].reverse().map(revision => ({
-      ...revision,
-      changes: publicationChanges(context, revision.changes),
-      holders: revision.calls.map(call => ({
-        ...call,
-        doctorName: context.record.department.doctors.find(doctor => doctor.id === call.doctorId)?.name ?? call.doctorId,
-        slotName: context.record.department.slots.find(slot => slot.id === call.slotId)?.name ?? call.slotId,
-      })),
-    })),
+    revisions: [...revisions].reverse().map((revision, index) => {
+      const previous = revisions[revisions.length - index - 2];
+      return {
+        ...revision,
+        changes: publicationChanges(context, revision.changes),
+        callBackHoursChanges: previous
+          ? diffCallBackHours(previous.calls, revision.calls).map(change => ({
+            ...change,
+            doctorName: context.record.department.doctors.find(doctor => doctor.id === change.doctorId)?.name ?? change.doctorId,
+            slotName: context.record.department.slots.find(slot => slot.id === change.slotId)?.name ?? change.slotId,
+          }))
+          : [],
+        holders: revision.calls.map(call => ({
+          ...call,
+          doctorName: context.record.department.doctors.find(doctor => doctor.id === call.doctorId)?.name ?? call.doctorId,
+          slotName: context.record.department.slots.find(slot => slot.id === call.slotId)?.name ?? call.slotId,
+        })),
+      };
+    }),
   };
 }
 
