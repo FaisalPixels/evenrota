@@ -12,6 +12,8 @@ struct RootView: View {
     @State private var compactTab: CompactTab = .section(.home)
     @State private var morePath: [AppSection] = []
     @State private var rotaModel = RotaModel()
+    @State private var navigationViewportWidth: CGFloat = 0
+    @State private var navigationContentWidth: CGFloat = 0
     /// The sidebar stays visible on iPad in both orientations; the Scheduler can hide it.
     @State private var columnVisibility: NavigationSplitViewVisibility = .all
 
@@ -135,17 +137,41 @@ struct RootView: View {
     }
 
     private var sectionBar: some View {
-        ViewThatFits(in: .horizontal) {
-            HStack(alignment: .top, spacing: Tokens.Spacing.base * 1.5) {
-                ForEach(AppSection.allCases) { section in
-                    sectionButton(section)
+        VStack(spacing: 0) {
+            if navigationViewportWidth > 0 && navigationContentWidth > navigationViewportWidth {
+                navigationScrollHint
+            }
+            ScrollViewReader { proxy in
+                ScrollView(.horizontal) {
+                    HStack(alignment: .top, spacing: Tokens.Spacing.base * 1.5) {
+                        ForEach(AppSection.allCases) { section in
+                            sectionButton(section).id(section)
+                        }
+                    }
+                    .padding(.horizontal, Tokens.Spacing.base)
+                    .padding(.vertical, Tokens.Spacing.base * 2)
+                    .fixedSize(horizontal: true, vertical: false)
+                    .onGeometryChange(for: CGFloat.self) { $0.size.width } action: {
+                        navigationContentWidth = $0
+                    }
+                    .frame(minWidth: navigationViewportWidth)
+                }
+                .fixedSize(horizontal: false, vertical: true)
+                .scrollIndicators(.hidden)
+                .onGeometryChange(for: CGFloat.self) { $0.size.width } action: {
+                    navigationViewportWidth = $0
+                }
+                .accessibilityHint(Text("navigationScrollHint"))
+                .onChange(of: currentCompactSection) { _, section in
+                    proxy.scrollTo(section, anchor: .center)
+                }
+                .onChange(of: navigationContentWidth) { _, _ in
+                    proxy.scrollTo(currentCompactSection, anchor: .center)
+                }
+                .onChange(of: navigationViewportWidth) { _, _ in
+                    proxy.scrollTo(currentCompactSection, anchor: .center)
                 }
             }
-            .fixedSize(horizontal: true, vertical: false)
-            .padding(.horizontal, Tokens.Spacing.base)
-            .padding(.vertical, Tokens.Spacing.base * 2)
-
-            scrollingSectionBar
         }
         .frame(maxWidth: .infinity)
         .accessibilityElement(children: .contain)
@@ -168,8 +194,7 @@ struct RootView: View {
                         .foregroundStyle(Color(selected ? "HomeOnHighlight" : "HomeOnCanvas"))
                         .background(selected ? Color("HomeHighlight") : .clear, in: Circle())
                 }
-                Text(section == .monthlyInputs ? String(localized: "navigationInputs") : String(localized: section.title))
-                    .font(.caption2)
+                SectionNavigationTitle(section: section)
                     .foregroundStyle(Color(selected ? "HomeHighlight" : "HomeOnCanvas"))
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
@@ -183,47 +208,18 @@ struct RootView: View {
         .accessibilityIdentifier("navigation.\(section.id)")
     }
 
-    private var scrollingSectionBar: some View {
-        let visibleCount = dynamicTypeSize.isAccessibilitySize ? 2 : dynamicTypeSize > .large ? 3 : 5
-        let sections = AppSection.allCases
-        let selectedIndex = sections.firstIndex(of: currentCompactSection) ?? 0
-        let firstVisibleIndex = min((selectedIndex / visibleCount) * visibleCount, max(0, sections.count - visibleCount))
-        return VStack(spacing: 0) {
-            Label {
-                if dynamicTypeSize.isAccessibilitySize { Text("navigationMoreSections") }
-                else { Text("navigationScrollHint") }
-            } icon: {
-                Image(systemName: "arrow.left.and.right")
-            }
-                .font(.caption2)
-                .foregroundStyle(Color("HomeOnCanvas"))
-                .padding(.horizontal, Tokens.Spacing.base * 3)
-                .padding(.top, Tokens.Spacing.base)
-                .accessibilityHidden(true)
-            ScrollViewReader { proxy in
-                ScrollView(.horizontal) {
-                    HStack(alignment: .top, spacing: Tokens.Spacing.base * 2) {
-                        ForEach(sections) { section in
-                            sectionButton(section)
-                                .containerRelativeFrame(.horizontal, count: visibleCount, spacing: Tokens.Spacing.base * 2)
-                                .id(section)
-                        }
-                    }
-                    .scrollTargetLayout()
-                    .padding(.vertical, Tokens.Spacing.base * 2)
-                }
-                .scrollTargetBehavior(.viewAligned)
-                .padding(.horizontal, Tokens.Spacing.base * 3)
-                .accessibilityHint(Text("navigationScrollHint"))
-                .onChange(of: currentCompactSection) { _, _ in
-                    proxy.scrollTo(sections[firstVisibleIndex], anchor: .leading)
-                }
-                .onChange(of: visibleCount) { _, _ in
-                    proxy.scrollTo(sections[firstVisibleIndex], anchor: .leading)
-                }
-                .onAppear { proxy.scrollTo(sections[firstVisibleIndex], anchor: .leading) }
-            }
+    private var navigationScrollHint: some View {
+        Label {
+            if dynamicTypeSize.isAccessibilitySize { Text("navigationMoreSections") }
+            else { Text("navigationScrollHint") }
+        } icon: {
+            Image(systemName: "arrow.left.and.right")
         }
+        .font(.caption2)
+        .foregroundStyle(Color("HomeOnCanvas"))
+        .padding(.horizontal, Tokens.Spacing.base * 3)
+        .padding(.top, Tokens.Spacing.base)
+        .accessibilityHidden(true)
     }
 
     private var sidebar: some View {
@@ -272,6 +268,16 @@ struct RootView: View {
         } else {
             Label { Text(section.title) } icon: { Image(systemName: section.symbol) }
         }
+    }
+}
+
+private struct SectionNavigationTitle: View {
+    let section: AppSection
+    @ScaledMetric(relativeTo: .body) private var fontSize = 11
+
+    var body: some View {
+        Text(section == .monthlyInputs ? String(localized: "navigationInputs") : String(localized: section.title))
+            .font(.system(size: fontSize))
     }
 }
 

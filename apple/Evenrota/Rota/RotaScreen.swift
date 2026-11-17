@@ -116,8 +116,12 @@ struct RotaScreen: View {
                              epoch: session.loadEpoch, today: today)) {
             model.attach(session)
             await model.refresh()
+            if !Task.isCancelled { adoptHomeAction() }
         }
-        .onDisappear { model.endPresentation() }
+        .onDisappear {
+            router.rotaAction = nil
+            model.endPresentation()
+        }
         .confirmationDialog(Text(.rotaDiscardTitle), isPresented: $showDiscard, titleVisibility: .visible) {
             Button(role: .destructive) {
                 guard discardToken == model.view?.token else { return }
@@ -173,6 +177,7 @@ struct RotaScreen: View {
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) {
                         Button { generation = nil } label: { Text(.rotaDismiss) }
+                            .accessibilityIdentifier("rota.dismissGenerate")
                     }
                 }
             }
@@ -183,6 +188,20 @@ struct RotaScreen: View {
         guard let month = router.rotaMonth else { return }
         model.adopt(month: month)
         router.rotaMonth = nil
+    }
+
+    private func adoptHomeAction() {
+        guard let request = router.rotaAction else { return }
+        router.rotaAction = nil
+        guard request.route.matches(session, month: model.month), let view = model.view else { return }
+        switch request.kind {
+        case .generate:
+            guard model.canGenerate, !view.published, view.validationError == nil else { return }
+            chooseGeneration(mode: "full")
+        case .publish:
+            guard model.canPublish else { return }
+            publication = .publish
+        }
     }
 
     private func publicationControls(_ view: RotaViewData) -> some View {
