@@ -66,6 +66,8 @@ final class DocumentSession {
 
     @ObservationIgnored let store: DocumentStore
     @ObservationIgnored let engine: @MainActor () async -> EngineHost
+    /// What Evenrota Pro allows (plan 240). Never part of the stored document.
+    @ObservationIgnored let pro: ProAccess
     @ObservationIgnored private let makeGeneration: @MainActor (DocumentSession) -> GenerationCoordinator
     @ObservationIgnored private var saveTimer: Task<Void, Never>?
     /// This window's reads and writes, one at a time, so its own saves never race each other.
@@ -97,9 +99,11 @@ final class DocumentSession {
 
     init(store: DocumentStore = .shared,
          engine: @escaping @MainActor () async -> EngineHost = { await AppEngine.get() },
-         generationFactory: @escaping @MainActor (DocumentSession) -> GenerationCoordinator = { GenerationCoordinator(session: $0) }) {
+         generationFactory: @escaping @MainActor (DocumentSession) -> GenerationCoordinator = { GenerationCoordinator(session: $0) },
+         pro: ProAccess = .shared) {
         self.store = store
         self.engine = engine
+        self.pro = pro
         self.makeGeneration = generationFactory
     }
 

@@ -95,6 +95,104 @@ final class GenerationCoordinatorTests: XCTestCase {
     }
 
     @MainActor
+    func testGenerationWithoutProNeverStarts() async throws {
+        let fixture = try generationFixture()
+        var prepareCalls = 0
+        let lease = SolveLease()
+        let services = testServices(fixture, prepare: { state, _, _, _, generation in
+            prepareCalls += 1
+            return .ready(RotaPreparedGeneration(input: fixture.input, preparation: generation, budgetMilliseconds: 1,
+                                                 snapshot: RotaSnapshot(raw: state)))
+        })
+        let (session, coordinator) = try await makeSession(fixture.state, lease: lease, services: services,
+                                                           pro: await TestPro.absent())
+        let before = session.state
+
+        XCTAssertFalse(coordinator.start(fixture.request))
+        await coordinator.settle()
+
+        XCTAssertEqual(coordinator.lastOutcome, .refused(ProAccess.refusal))
+        XCTAssertNil(coordinator.job)
+        XCTAssertFalse(lease.isBusy, "a refused Generate never takes the solver")
+        XCTAssertEqual(prepareCalls, 0)
+        XCTAssertEqual(session.state, before)
+        XCTAssertFalse(session.pendingSave)
+    }
+
+    @MainActor
+    func testProEndingDuringTheSolveWritesNothing() async throws {
+        let fixture = try generationFixture()
+        let clock = TestClock()
+        let deadline = clock.now.addingTimeInterval(60)
+        let solveGate = TestGate()
+        var commitCalls = 0
+        var finishedSnapshot: RotaSnapshot?
+        var finishedCalls = 0
+        let services = testServices(fixture,
+            solve: { _, _ in
+                await solveGate.enter()
+                await solveGate.waitForRelease()
+                return fixture.output
+            },
+            commit: { state, _, _, _, _, _, _, _ in
+                commitCalls += 1
+                return RotaResult(ok: true, state: try JSONText.settingMember(
+                    "lastBackupAt", to: JSONText.quoted("2026-04-03T12:00:00.000Z"), in: state),
+                    snapshot: RotaSnapshot(raw: fixture.state), refusal: nil)
+            })
+        let (session, coordinator) = try await makeSession(
+            fixture.state, lease: SolveLease(), services: services,
+            pro: await TestPro.expiring(at: deadline, clock: clock))
+        coordinator.onFinished = { _, snapshot in
+            finishedCalls += 1
+            finishedSnapshot = snapshot
+        }
+        let before = session.state
+
+        XCTAssertTrue(coordinator.start(fixture.request), "Pro is active when Generate starts")
+        await solveGate.waitForEnter()
+        clock.now = deadline
+        await solveGate.release()
+        await coordinator.settle()
+
+        XCTAssertEqual(coordinator.lastOutcome, .refused(ProAccess.refusal))
+        XCTAssertEqual(commitCalls, 0, "the engine's commit is never asked once Pro has ended")
+        XCTAssertEqual(session.state, before)
+        XCTAssertFalse(session.pendingSave)
+        XCTAssertEqual(finishedCalls, 1)
+        XCTAssertNil(finishedSnapshot, "nothing was applied, so no Undo entry is kept")
+    }
+
+    @MainActor
+    func testProEndingDuringTheCommitWritesNothing() async throws {
+        let fixture = try generationFixture()
+        let clock = TestClock()
+        let deadline = clock.now.addingTimeInterval(60)
+        let commitGate = TestGate()
+        let services = testServices(fixture, commit: { state, _, _, _, _, _, _, _ in
+            await commitGate.enter()
+            await commitGate.waitForRelease()
+            return RotaResult(ok: true, state: try JSONText.settingMember(
+                "lastBackupAt", to: JSONText.quoted("2026-04-03T12:00:00.000Z"), in: state),
+                snapshot: RotaSnapshot(raw: fixture.state), refusal: nil)
+        })
+        let (session, coordinator) = try await makeSession(
+            fixture.state, lease: SolveLease(), services: services,
+            pro: await TestPro.expiring(at: deadline, clock: clock))
+        let before = session.state
+
+        XCTAssertTrue(coordinator.start(fixture.request))
+        await commitGate.waitForEnter()
+        clock.now = deadline
+        await commitGate.release()
+        await coordinator.settle()
+
+        XCTAssertEqual(coordinator.lastOutcome, .refused(ProAccess.refusal))
+        XCTAssertEqual(session.state, before, "a commit that finished after Pro ended is dropped")
+        XCTAssertFalse(session.pendingSave)
+    }
+
+    @MainActor
     func testCancellationHoldsLeaseThroughCleanupAndDropsLateOutput() async throws {
         let fixture = try generationFixture()
         let solveGate = TestGate()
@@ -351,14 +449,17 @@ final class GenerationCoordinatorTests: XCTestCase {
     }
 
     @MainActor
-    private func makeSession(_ state: Data, lease: SolveLease = .shared, services: GenerationCoordinator.Services) async throws
+    private func makeSession(_ state: Data, lease: SolveLease = .shared, services: GenerationCoordinator.Services,
+                             pro: ProAccess? = nil) async throws
         -> (DocumentSession, GenerationCoordinator) {
         let folder = try StoreFolder.make()
+        let pro = if let pro { pro } else { await TestPro.entitled() }
         let session = DocumentSession(store: DocumentStore(directory: folder),
                                       engine: { await SharedEngine.get() },
                                       generationFactory: { session in
                                           GenerationCoordinator(session: session, lease: lease, services: services)
-                                      })
+                                      },
+                                      pro: pro)
         await session.replaceState(state)
         return (session, session.generation)
     }

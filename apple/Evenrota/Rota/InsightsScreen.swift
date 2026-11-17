@@ -1,3 +1,4 @@
+import EvenrotaSubscriptions
 import SwiftUI
 
 struct InsightsScreen: View {
@@ -10,6 +11,7 @@ struct InsightsScreen: View {
     @State private var year = false
     @State private var grade = ""
     @State private var confirm = false
+    @State private var paywall = false
     @State private var confirmedId: UUID?
 
     init(mode: InsightsModel.Mode) {
@@ -140,9 +142,14 @@ struct InsightsScreen: View {
         }
         .onChange(of: session.state.flatMap { DepartmentSnapshot.active(in: $0)?.id }) { _, _ in grade = "" }
         .onDisappear { model.close() }
+        .proPaywall(isPresented: $paywall, pro: session.pro)
         .confirmationDialog(Text("compareUseDraft"), isPresented: $confirm, titleVisibility: .visible) {
             Button(role: .destructive) {
                 guard let confirmedId else { return }
+                guard session.pro.allows(.applyGeneratedProposal) else {
+                    paywall = true
+                    return
+                }
                 Task {
                     await model.useDraft(confirmedId: confirmedId)
                     if model.applied {
@@ -251,7 +258,9 @@ struct InsightsScreen: View {
             if data.eligible {
                 Text(LocalizedStringKey(data.imported ? "compareImported" : "comparePublished")).font(.headline)
                 if let label = data.revisionLabel { Text(verbatim: label) }
-                Button { model.generate() } label: { Text("compareGenerate") }
+                Button {
+                    if session.pro.allows(.generate) { model.generate() } else { paywall = true }
+                } label: { Text("compareGenerate") }
                     .buttonStyle(SetupButtonStyle(kind: .primary))
                     .disabled(!model.canGenerate || confirm)
                     .accessibilityIdentifier("compare.generate")
