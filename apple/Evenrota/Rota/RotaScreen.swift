@@ -53,7 +53,7 @@ struct RotaScreen: View {
                             primaryActions(view) { proxy.scrollTo("rota.calls", anchor: .top) }
                         }
                         if !view.neverGenerated {
-                            RotaWeekOverview(view: view) { selectedCell = $0 }
+                            RotaWeekOverview(view: view, today: today) { selectedCell = $0 }
                         }
                         if view.openingBalance.appliesToMonth && ["ok", "skipped"].contains(view.openingBalance.state) {
                             openingBalanceSummary(view)
