@@ -78,6 +78,7 @@
     "rotaRevisionHistoryEmpty": { "extractionState": "manual", "localizations": { "en": { "stringUnit": { "state": "translated", "value": "No Published Revisions for this month." } } } },
     "rotaPublicationMissing": { "extractionState": "manual", "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Missing places: %lld across %lld Slots and dates" } } } },
     "rotaPublicationBreaks": { "extractionState": "manual", "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Hard rule breaks: %lld · Strict rule breaks: %lld" } } } },
+    "rotaPublicationFollowingMonth": { "extractionState": "manual", "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Following-month Hard breaks (%@)" } } } },
     "rotaPublicationChanges": { "extractionState": "manual", "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Changed Calls" } } } },
     "rotaPublicationCallBackHoursOnly": { "extractionState": "manual", "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Recorded Call-back hours have changed. Call assignments are unchanged." } } } },
     "rotaPublicationDoctors": { "extractionState": "manual", "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Affected Doctors" } } } },

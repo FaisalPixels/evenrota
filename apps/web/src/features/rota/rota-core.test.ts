@@ -5,7 +5,7 @@ import type { Call, GenerateResult, MonthKey, Slot, WhatWouldItTake } from '@rot
 import { emptyMonth, newDepartmentRecord } from '../../state/factory';
 import type { AppState, DayOffRequestRecord, DepartmentRecord, MonthRecord } from '../../state/types';
 import { transitionKey } from './ops';
-import { monthInput } from '../../state/selectors';
+import { latestCalls, monthInput } from '../../state/selectors';
 import { nextMonthBoundaryInputs } from './boundary';
 import { prepareGeneration, commitGeneration, inputFingerprint } from './generation';
 import { runCompare } from '../../../../../apple/core/compare';
@@ -16,6 +16,8 @@ import type { RotaKind } from '../../../../../apple/core/rota';
 
 const MONTH = '2026-04';
 const DATE = '2026-04-01';
+const PUBLISH_MONTH = '2026-04' as MonthKey;
+const PUBLISH_NEXT_MONTH = '2026-05' as MonthKey;
 const cell = (date: string, slotId = 'day', doctorId?: string) => ({
   date,
   slotId,
@@ -83,6 +85,53 @@ function fixture(options: FixtureOptions = {}) {
     documentMetadata: { keep: true },
   } as AppState & { documentMetadata: { keep: boolean } };
   return { state, record: recordWithOpaqueData, month: sourceMonth, slot };
+}
+
+function publishBoundaryFixture() {
+  const record = newDepartmentRecord('Example General Hospital: General Surgery (invented)', 'generic');
+  const departmentId = 'dept-invented';
+  const monthCall: Call = { doctorId: 'invented-a', date: '2026-04-30', slotId: 'night' };
+  const nextCall: Call = { ...monthCall, date: '2026-05-01' };
+  const workingCopy: Call = { ...nextCall, date: '2026-05-02' };
+  record.department.id = departmentId;
+  record.department.grades = [{ id: 'g', name: 'Invented grade', isResident: true }];
+  record.department.doctors = [{
+    id: 'invented-a', name: 'Invented Doctor', gradeId: 'g',
+    activeFrom: '2026-04-30', activeTo: '2026-05-02',
+  }];
+  record.department.slots = [{
+    id: 'night', name: 'Night', gradeIds: ['g'], count: { weekday: 1, weekend: 1 },
+    hours: { weekday: { start: '20:00', hours: 8 } },
+  }];
+  record.department.attachments = [];
+  record.department.holidays = [];
+  record.department.weekendDays = [0, 6];
+  delete record.department.academicDay;
+  for (const rule of Object.values(record.department.rules)) {
+    if ('strength' in rule) rule.strength = 'off';
+  }
+  record.department.rules.minRest = { strength: 'hard', weight: 1, hours: 24 };
+  record.department.rules.postCallOff = { strength: 'hard', weight: 1 };
+  record.department.rules.weeklyHours = { strength: 'hard', weight: 1, maxAverage: 1, windowDays: 7 };
+  record.firstMonth = PUBLISH_MONTH;
+  record.openingBalanceSkipped = true;
+  record.history = [{ doctorId: 'invented-a', date: '2026-03-01', slotId: 'night' }];
+  record.months = {
+    [PUBLISH_MONTH]: { month: PUBLISH_MONTH, draft: [monthCall], pinned: [], revisions: [] },
+    [PUBLISH_NEXT_MONTH]: {
+      month: PUBLISH_NEXT_MONTH,
+      draft: [workingCopy],
+      pinned: [],
+      revisions: [{
+        number: 0, publishedAt: '2026-05-01T10:00:00.000Z', calls: [nextCall], changes: [],
+      }],
+    },
+  };
+  const state: AppState = {
+    schemaVersion: 11, departments: [record], hospitals: [],
+    activeDepartmentId: departmentId, lastBackupAt: null,
+  };
+  return { state, record, monthCall, nextCall, workingCopy };
 }
 
 const request = (state: AppState, editing = true) => ({
@@ -406,16 +455,18 @@ describe('210a Rota bridge protocol', () => {
     expect(f.state).toEqual(original);
   });
 
-  it('does not bind publication tokens to following-month state', async () => {
+  it('stales publication tokens when the authoritative following-month Draft changes', async () => {
     const f = boundaryFixture({ futureCalls: [call('dr-a', '2026-05-01', 'day')] });
     const review = await value('rotaPreviewPublish', requestAt(f.state, f.currentMonth));
     expect(review.accepted).toBe(true);
     const changed = structuredClone(f.state);
     changed.departments[0]!.months['2026-05']!.draft = [call('dr-b', '2026-05-01', 'day')];
+    const changedBefore = structuredClone(changed);
     const committed = await value('rotaCommitPublish', {
       ...requestAt(changed, f.currentMonth), token: review.token, now: '2026-04-15T12:00:00Z',
     });
-    expect(committed.ok).toBe(true);
+    expect(committed).toMatchObject({ ok: false, refusal: { code: 'stale' } });
+    expect(changed).toEqual(changedBefore);
   });
 
   it('refuses explanation previews and apply actions that create a following-month Hard break', async () => {
@@ -564,6 +615,99 @@ describe('210a Rota bridge protocol', () => {
     expect(review.accepted).toBe(true);
     expect(review.hardCount).toBeGreaterThan(0);
     expect(review.breaks.some((item: { strength: string }) => item.strength === 'hard')).toBe(true);
+  });
+
+  it('reviews every authoritative next-month Hard break and publishes without changing future Calls or history', async () => {
+    const f = publishBoundaryFixture();
+    const currentValidation = validateRota({
+      ...monthInput(f.record, PUBLISH_MONTH),
+      calls: f.record.months[PUBLISH_MONTH]!.draft,
+    });
+    const nextValidation = validateRota({
+      ...monthInput(f.record, PUBLISH_NEXT_MONTH),
+      calls: latestCalls(f.record.months[PUBLISH_NEXT_MONTH]),
+      allHardWindows: true,
+    });
+    const currentHard = currentValidation.breaks.filter((item) => item.strength === 'hard');
+    const nextHard = nextValidation.breaks.filter((item) => item.strength === 'hard');
+    const review = await value('rotaPreviewPublish', request(f.state));
+    expect(nextHard.map((item) => item.ruleId)).toEqual(expect.arrayContaining([
+      'minRest', 'postCallOff', 'weeklyHours',
+    ]));
+    expect(review.accepted).toBe(true);
+    expect(review.hardCount).toBe(currentHard.length + nextHard.length);
+    expect(review.breaks.filter((item: { strength: string }) => item.strength === 'hard')).toHaveLength(currentHard.length);
+    expect(review.followingMonth).toMatchObject({
+      month: PUBLISH_NEXT_MONTH,
+      breaks: nextHard.map(({ ruleId, strength, message }: { ruleId: string; strength: string; message: string }) =>
+        expect.objectContaining({ ruleId, strength, message })),
+    });
+
+    const before = structuredClone(f.state);
+    const committed = await value('rotaCommitPublish', {
+      ...request(f.state), token: review.token, now: '2026-04-15T12:00:00Z',
+    });
+    expect(committed.ok).toBe(true);
+    expect(committed.state.departments[0]!.months[PUBLISH_MONTH]!.revisions.at(-1)!.calls).toEqual([f.monthCall]);
+    expect(committed.state.departments[0]!.months[PUBLISH_NEXT_MONTH]).toEqual(before.departments[0]!.months[PUBLISH_NEXT_MONTH]);
+    expect(committed.state.departments[0]!.history).toEqual(before.departments[0]!.history);
+  });
+
+  it('warns about Session-only May rolling-hours breaks and still publishes without writing May', async () => {
+    const f = publishBoundaryFixture();
+    for (const rule of Object.values(f.record.department.rules)) {
+      if ('strength' in rule) rule.strength = 'off';
+    }
+    f.record.department.rules.rollingHours = { strength: 'hard', weight: 1, max: 16, windowHours: 48 };
+    f.record.department.sessionHours = { orDay: 12 };
+    f.record.department.doctors[0] = {
+      ...f.record.department.doctors[0]!,
+      activeTo: '2026-05-31',
+      sessions: { orDates: ['2026-05-01'] },
+    };
+    f.record.months[PUBLISH_NEXT_MONTH] = emptyMonth(PUBLISH_NEXT_MONTH);
+    const before = structuredClone(f.state);
+    const nextInput = { ...monthInput(f.record, PUBLISH_NEXT_MONTH), calls: [], allHardWindows: true };
+    const exact = validateRota(nextInput).breaks.find(item => item.ruleId === 'rollingHours' && item.strength === 'hard');
+    expect(exact?.message).toContain('20 h');
+
+    const review = await value('rotaPreviewPublish', request(f.state));
+    expect(review.accepted).toBe(true);
+    expect(review.hardCount).toBe(1);
+    expect(review.followingMonth).toMatchObject({
+      month: PUBLISH_NEXT_MONTH,
+      breaks: [expect.objectContaining({ ruleId: 'rollingHours', strength: 'hard', message: exact!.message })],
+    });
+
+    const committed = await value('rotaCommitPublish', {
+      ...request(f.state), token: review.token, now: '2026-04-15T12:00:00Z',
+    });
+    expect(committed.ok).toBe(true);
+    expect(committed.state.departments[0]!.months[PUBLISH_NEXT_MONTH]).toEqual(before.departments[0]!.months[PUBLISH_NEXT_MONTH]);
+    expect(committed.state.departments[0]!.history).toEqual(before.departments[0]!.history);
+  });
+
+  it('binds the Publish token to authoritative next-month Calls, not a published month working copy', async () => {
+    const f = publishBoundaryFixture();
+    const review = await value('rotaPreviewPublish', request(f.state));
+    const workingCopyChanged = structuredClone(f.state);
+    workingCopyChanged.departments[0]!.months[PUBLISH_NEXT_MONTH]!.draft = [
+      { ...f.workingCopy, date: '2026-05-03' },
+    ];
+    const stillCurrent = await value('rotaCommitPublish', {
+      ...request(workingCopyChanged), token: review.token, now: '2026-04-15T12:00:00Z',
+    });
+    expect(stillCurrent.ok).toBe(true);
+
+    const authoritativeChanged = structuredClone(f.state);
+    authoritativeChanged.departments[0]!.months[PUBLISH_NEXT_MONTH]!.revisions[0]!.calls = [
+      { ...f.nextCall, date: '2026-05-03' },
+    ];
+    const stale = await value('rotaCommitPublish', {
+      ...request(authoritativeChanged), token: review.token, now: '2026-04-15T12:00:00Z',
+    });
+    expect(stale).toMatchObject({ ok: false, refusal: { code: 'stale' } });
+    expect(stale.state).toBeUndefined();
   });
 
   it.each([['', undefined], ['٠', 0], ['۲٫۵', 2.5], ['2.5', 2.5]] as const)(

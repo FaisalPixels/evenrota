@@ -12,6 +12,7 @@ import { callCosts, runRecoveryCost, pairCosts, pairWindowDays, strengthOf, want
 import { candidatesFor, emptySlotMessage, weekendsWorked } from './explain';
 import { fairnessPlan, fairnessRows } from './fairness';
 import { dutyWindows, windowCosts, RECOVERY_RULES } from './runs';
+import { ruleSetting } from './rules';
 import { callsForSlotDate, staffingCountProblem } from './staffing';
 import type { Call, CandidateNote, EmptySlot, Id, RuleBreak, RuleId, Slot, ValidateInput, ValidationResult } from './types';
 
@@ -22,6 +23,8 @@ export interface EvaluateOptions {
   emptyScope?: Set<ISODate>;
   /** The Calls came from the optimiser, so an empty Slot means nobody could fill it at acceptable cost. */
   generated?: boolean;
+  /** Return all overloaded Hard duty-hours windows, including Session-only doctors. */
+  allHardWindows?: boolean;
 }
 
 export function validateRota(input: ValidateInput): ValidationResult {
@@ -38,7 +41,7 @@ export function validateRota(input: ValidateInput): ValidationResult {
     const problem = callBackHoursProblem(call.callBackHours, slot ? ctx.shift(slot, call.date).hours : undefined);
     if (problem) throw new Error(problem);
   }
-  return evaluateMonth(ctx, input.calls);
+  return evaluateMonth(ctx, input.calls, { allHardWindows: input.allHardWindows });
 }
 
 /** Who else could take this Slot on this date, and what stops each of them — for any cell, filled or not. */
@@ -193,26 +196,26 @@ export function evaluateMonth(ctx: MonthContext, calls: Call[], options: Evaluat
   for (const slot of ctx.slots) {
     if (slot.nightFloat) {
       for (const block of ctx.nightFloatBlocks(slot)) {
-        blockConsistency(ctx, slot, block, 'nightFloatBlock', holderOf, add);
+        if (!ctx.input.boundary?.unplanned) blockConsistency(ctx, slot, block, 'nightFloatBlock', holderOf, add);
         nightFloatRest(ctx, slot, block, holderOf, all, add);
       }
     }
     if (slot.cycle) {
       for (const segment of ctx.cycleSegments(slot)) {
         const knownDates = segment.dates.filter(date => ctx.inMonth(date) || holderOf(slot, date).length > 0);
-        blockConsistency(ctx, slot, knownDates, 'cycleBlock', holderOf, add);
+        if (!ctx.input.boundary?.unplanned) blockConsistency(ctx, slot, knownDates, 'cycleBlock', holderOf, add);
       }
       cycleRules(ctx, slot, all, add);
     }
     if (slot.weekendBlock) {
       for (const run of ctx.weekendRuns()) {
-        blockConsistency(ctx, slot, run.filter((d) => ctx.slotRuns(slot, d)), 'weekendBlock', holderOf, add);
+        if (!ctx.input.boundary?.unplanned) blockConsistency(ctx, slot, run.filter((d) => ctx.slotRuns(slot, d)), 'weekendBlock', holderOf, add);
       }
     }
   }
 
-  weeklyHours(ctx, all, add);
-  runsAndWindows(ctx, all, add);
+  weeklyHours(ctx, all, add, options.allHardWindows);
+  runsAndWindows(ctx, all, add, options.allHardWindows);
 
   // Empty Slots.
   const empty: EmptySlot[] = [];
@@ -345,18 +348,34 @@ function nightFloatRest(
   check(first, before, 'before');
 }
 
-function weeklyHours(ctx: MonthContext, all: Call[], add: Add): void {
+function weeklyHours(ctx: MonthContext, all: Call[], add: Add, allHardWindows = false): void {
   const rule = ctx.dept.rules.weeklyHours;
   if (rule.strength === 'off') return;
+  const activeOnly = ctx.input.boundary !== undefined && rule.strength === 'hard';
   const limit = (rule.maxAverage * rule.windowDays) / 7;
-  for (const [doctorId, own] of groupBy(all, (c) => c.doctorId)) {
+  const groups = groupBy(all, (c) => c.doctorId);
+  if (allHardWindows && rule.strength === 'hard') {
+    for (const doctor of ctx.doctors) if (!groups.has(doctor.id)) groups.set(doctor.id, []);
+  }
+  for (const [doctorId, own] of groups) {
     let units = 0;
     let worst = { hours: 0, end: '' };
     for (const end of ctx.dates) {
       const start = addDays(end, -(rule.windowDays - 1));
       const inWindow = own.filter((c) => c.date >= start && c.date <= end);
-      const hours = sum(inWindow.map((c) => ctx.callHours(ctx.slotById.get(c.slotId)!, c.date, rule))) + sessionHoursBetween(ctx, doctorId, start, end);
+      const hours = sum(inWindow.map((c) => ctx.callHours(ctx.slotById.get(c.slotId)!, c.date, rule))) + sessionHoursBetween(ctx, doctorId, start, end, activeOnly);
       if (hours > limit + 1e-9) {
+        if (allHardWindows && rule.strength === 'hard') {
+          const avg = (hours * 7) / rule.windowDays;
+          add(
+            'weeklyHours',
+            hours - limit,
+            `${ctx.doctorName(doctorId)} averages ${avg.toFixed(1)} h a week over the ${rule.windowDays} days to ${formatDate(end)} (limit ${rule.maxAverage})`,
+            inWindow,
+            doctorId,
+          );
+          continue;
+        }
         units += hours - limit;
         if (hours > worst.hours) worst = { hours, end };
       }
@@ -374,11 +393,18 @@ function weeklyHours(ctx: MonthContext, all: Call[], add: Add): void {
   }
 }
 
-function runsAndWindows(ctx: MonthContext, all: Call[], add: Add): void {
+function runsAndWindows(ctx: MonthContext, all: Call[], add: Add, allHardWindows = false): void {
   const windows = dutyWindows(ctx);
   if (!windows.length) return;
-  for (const [doctorId, own] of groupBy(all, c => c.doctorId)) {
-    for (const cost of windowCosts(ctx, own, windows)) add(cost.ruleId, cost.units, cost.message, cost.calls, doctorId);
+  const groups = groupBy(all, c => c.doctorId);
+  if (allHardWindows && ruleSetting(ctx.dept.rules, 'rollingHours').strength === 'hard') {
+    for (const doctor of ctx.doctors) if (!groups.has(doctor.id)) groups.set(doctor.id, []);
+  }
+  for (const [doctorId, own] of groups) {
+    for (const cost of windowCosts(ctx, own, windows, doctorId)) {
+      if (own.length === 0 && cost.ruleId !== 'rollingHours') continue;
+      add(cost.ruleId, cost.units, cost.message, cost.calls, doctorId);
+    }
   }
 }
 
