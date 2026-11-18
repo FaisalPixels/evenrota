@@ -443,7 +443,7 @@ struct ExtensionsView: View {
                     Label("extensionsOverviewManage", systemImage: expandedEntries.contains(entry.id) ? "chevron.up" : "chevron.down")
                 }
                 .buttonStyle(SetupButtonStyle())
-                .accessibilityValue(Text(expandedEntries.contains(entry.id) ? "extensionsOverviewExpanded" : "extensionsOverviewCollapsed"))
+                .accessibilityValue(Text(LocalizedStringKey(expandedEntries.contains(entry.id) ? "extensionsOverviewExpanded" : "extensionsOverviewCollapsed")))
                 .accessibilityIdentifier("extensions.entry.\(entry.id).details")
                 if expandedEntries.contains(entry.id) { entryActions(entry) }
             }
