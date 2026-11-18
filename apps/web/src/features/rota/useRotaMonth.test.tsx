@@ -296,6 +296,103 @@ describe('useRotaMonth', () => {
     expect(monthRecordOf(id, MONTH).draft).toEqual([]);
   });
 
+  it('localizes a Session-only following-month refusal without inventing Calls and keeps the Draft', async () => {
+    const id = await seedDepartment();
+    const currentDraft = [call('dr-1', '2026-04-30')];
+    useAppStore.getState().updateRecord(id, r => ({
+      ...r,
+      months: {
+        ...r.months,
+        [MONTH]: { month: MONTH, draft: currentDraft, pinned: [], revisions: [] },
+      },
+    }));
+    const breakMessage = 'Resident One has 16 h rest between Junior Ward on Thu 30 Apr and Junior Ward on Fri 1 May (minimum 24 h)';
+    const currentCalls = 'Resident One: Junior Ward [jr] on Thu 30 Apr';
+    const followingCalls = 'No following-month Calls; existing Sessions count toward duty hours.';
+    const refusal: NonNullable<GenerateResult['followingMonthRefusal']> = {
+      month: '2026-05',
+      breaks: [{
+        ruleId: 'minRest',
+        strength: 'hard',
+        cost: 0,
+        doctorId: 'dr-1',
+        dates: ['2026-04-30', '2026-05-01'],
+        slotIds: ['jr'],
+        message: breakMessage,
+      }],
+      currentCalls: [currentCalls],
+      followingCalls: [],
+      message: 'raw engine refusal message',
+    };
+    setEngineForTests(fakeEngine({
+      generate: vi.fn(async () => ({ ...generateResult([]), status: 'failed' as const, followingMonthRefusal: refusal })),
+    }));
+    mount();
+    const rota = () => ref.current!;
+    await waitFor(() => expect(monthRecordOf(id, MONTH)).toBeDefined());
+
+    await rota().generate();
+
+    const expected = t('rota.generate.followingMonthRefusal', {
+      rules: breakMessage,
+      currentCalls,
+      followingCalls,
+    });
+    await waitFor(() => expect(rota().generateError).toBe(expected));
+    expect(rota().generateError).not.toContain('Following-month Calls: .');
+    expect(rota().lastResult?.followingMonthRefusal?.message).toBe('raw engine refusal message');
+    expect(monthRecordOf(id, MONTH).draft).toEqual(currentDraft);
+  });
+
+  it('catalogizes populated following-month refusal Call descriptions and keeps the Draft', async () => {
+    const id = await seedDepartment();
+    const currentDraft = [call('dr-1', '2026-04-30')];
+    useAppStore.getState().updateRecord(id, r => ({
+      ...r,
+      months: {
+        ...r.months,
+        [MONTH]: { month: MONTH, draft: currentDraft, pinned: [], revisions: [] },
+      },
+    }));
+    const breakMessage = 'Resident One has 16 h rest between Junior Ward on Thu 30 Apr and Junior Ward on Fri 1 May (minimum 24 h)';
+    const currentCalls = 'Resident One: Junior Ward [jr] on Thu 30 Apr';
+    const followingCalls = ['Resident Two: Junior Ward [jr] on Fri 1 May'];
+    const refusal: NonNullable<GenerateResult['followingMonthRefusal']> = {
+      month: '2026-05',
+      breaks: [{
+        ruleId: 'minRest',
+        strength: 'hard',
+        cost: 0,
+        doctorId: 'dr-1',
+        dates: ['2026-04-30', '2026-05-01'],
+        slotIds: ['jr'],
+        message: breakMessage,
+      }],
+      currentCalls: [currentCalls],
+      followingCalls,
+      message: 'raw engine refusal message',
+    };
+    setEngineForTests(fakeEngine({
+      generate: vi.fn(async () => ({ ...generateResult([]), status: 'failed' as const, followingMonthRefusal: refusal })),
+    }));
+    mount();
+    const rota = () => ref.current!;
+    await waitFor(() => expect(monthRecordOf(id, MONTH)).toBeDefined());
+
+    await rota().generate();
+
+    const expected = t('rota.generate.followingMonthRefusal', {
+      rules: breakMessage,
+      currentCalls,
+      followingCalls: t('rota.generate.followingMonthCalls', { calls: followingCalls.join('; ') }),
+    });
+    await waitFor(() => expect(rota().generateError).toBe(expected));
+    expect(rota().generateError).toContain('Current-month Calls:');
+    expect(rota().generateError).toContain('Following-month Calls:');
+    expect(rota().lastResult?.followingMonthRefusal?.message).toBe('raw engine refusal message');
+    expect(monthRecordOf(id, MONTH).draft).toEqual(currentDraft);
+  });
+
   it('a timed-out generate shows the timeout message, not a hang, and leaves the Draft unchanged', async () => {
     const id = await seedDepartment();
     setEngineForTests(fakeEngine({ generate: vi.fn(async () => { throw new Error('timeout'); }) }));

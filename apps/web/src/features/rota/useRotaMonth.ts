@@ -6,7 +6,7 @@ import { clearEditorKinds, clearGeneratedKinds, commitSwapEditor, restoreEditorS
 import { getEngine } from '../../engine/client';
 import { t } from '../../i18n';
 import { cancelGenerate, generationKey, isGenerating, noticeText, runGenerate, showMonth, useGenerationJobs } from './generationJobs';
-import { prepareGeneration } from './generation';
+import { generationInput, prepareGeneration } from './generation';
 import type { ChangeKind } from '../publish/revisions';
 import { hasUnpublishedChanges } from '../publish/revisions';
 import { emptyMonth } from '../../state/factory';
@@ -222,7 +222,7 @@ export function useRotaMonth(month: MonthKey): RotaMonthState {
     // official Calls before that boundary are protected; whole-month
     // regeneration stays an unpublished-month tool.
     if (published && !opts?.from) throw new Error(t('rota.publishedPartialOnly'));
-    const engineInput = monthInput(record, month);
+    const engineInput = generationInput(record, month);
     const plan = prepareGeneration({
       input: engineInput,
       draft: monthRecord.draft,

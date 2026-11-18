@@ -36,6 +36,19 @@ final class SetupCoreTests: XCTestCase {
         }
     }
 
+    /// Weekend days: a legacy all-seven department marks its Rota view
+    /// invalid; after a Scheduler unticks one day the refusal is gone (PR #22
+    /// native follow-up). Invented data only.
+    @MainActor func testUntickingOneWeekendDayClearsTheViewRefusal() async throws {
+        let core = core()
+        let fixed = try await core.setWeekendDays(try Fixture.allWeekendState(), "acceptance-separate",
+                                                  weekendDays: [0, 1, 2, 3, 4, 5])
+        let rota = RotaCore(engine: { await SharedEngine.get() })
+        let view = try await rota.view(fixed, departmentId: "acceptance-separate", month: "2026-04",
+                                       editing: false, today: "2026-04-15")
+        XCTAssertNil(view.validationError)
+    }
+
     /// The smoke test: ExcelJS reads an .xlsx inside the core's worker; papaparse reads CSV and pasted text.
     @MainActor func testExcelCSVAndPastedTextAreReadInsideTheCore() async throws {
         let core = core()

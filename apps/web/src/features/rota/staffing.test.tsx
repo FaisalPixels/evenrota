@@ -3,6 +3,7 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router';
 import { validateRota, type Call } from '@rota/engine';
 import { sampleDepartmentRecord, emptyMonth } from '../../state/factory';
+import { latestCalls, monthInput } from '../../state/selectors';
 import { SCHEMA_VERSION } from '../../state/types';
 import { useAppStore } from '../../state/store';
 import { setEngineForTests, type EngineClient } from '../../engine/client';
@@ -103,12 +104,105 @@ describe('staffing product consumers', () => {
     const resolvers: ((v: ReturnType<typeof validateRota>) => void)[] = [];
     client.validate = vi.fn(() => new Promise<ReturnType<typeof validateRota>>(r => { resolvers.push(r); }));
     fireEvent.click(screen.getByRole('button', { name: /^Doctor C3,/ }));
-    await waitFor(() => expect(resolvers).toHaveLength(2));
+    await waitFor(() => expect(resolvers).toHaveLength(4));
     const smaller = structuredClone(record); smaller.department.slots[0]!.count = { weekday: 2 };
     rerender(<SlotPanel record={smaller} month="2026-04" rota={rota} selected={{ date, slotId: slot.id }} onClose={() => {}} />);
     await act(async () => { for (const resolve of resolvers) resolve({ breaks: [], empty: [], fairness: [], strictCost: 0, softCost: 0 }); });
     await waitFor(() => expect(screen.getByTestId('guard-aborted')).toBeTruthy());
     expect(assign).not.toHaveBeenCalled();
+  });
+  it('rejects a candidate edit that creates a following-month Hard rest conflict', async () => {
+    const { record, slot } = fixture();
+    const night = { ...slot, id: 'night', name: 'Night', count: { weekday: 1, weekend: 1 }, hours: { ...slot.hours, weekday: { start: '20:00', hours: 8 }, weekend: { start: '20:00', hours: 8 } } };
+    const day = { ...slot, id: 'day', name: 'Day', count: { weekday: 1, weekend: 1 }, hours: { ...slot.hours, weekday: { start: '08:00', hours: 8 }, weekend: { start: '08:00', hours: 8 } } };
+    record.department.slots = [night, day];
+    record.department.rules.postCallOff = { ...record.department.rules.postCallOff, strength: 'hard' };
+    record.department.rules.minRest = { ...record.department.rules.minRest, strength: 'hard', hours: 8 };
+    const followingCall: Call = { date: '2026-05-01', slotId: 'day', doctorId: 'c3' };
+    const workingCopyCall: Call = { date: '2026-05-01', slotId: 'day', doctorId: 'c2' };
+    record.months['2026-04'] = emptyMonth('2026-04');
+    record.months['2026-05'] = {
+      ...emptyMonth('2026-05'), draft: [workingCopyCall], pinned: [workingCopyCall],
+      revisions: [{ number: 0, publishedAt: '2026-04-01T00:00:00Z', calls: [followingCall], changes: [] }],
+    };
+    setEngineForTests(engine());
+    useAppStore.getState().replaceState({ schemaVersion: SCHEMA_VERSION, departments: [record], hospitals: [], activeDepartmentId: record.department.id, lastBackupAt: null });
+    const beforeState = structuredClone(useAppStore.getState().state);
+    const baseline = validateRota({ ...monthInput(record, '2026-05'), calls: latestCalls(record.months['2026-05']) });
+    const hardRules = (result: ReturnType<typeof validateRota>) => result.breaks
+      .filter(item => item.strength === 'hard')
+      .map(item => item.ruleId)
+      .sort();
+    expect(hardRules(baseline)).toEqual([]);
+
+    function Harness() {
+      const rota = useRotaMonth('2026-04');
+      const liveRecord = useAppStore.getState().state.departments[0]!;
+      return <SlotPanel record={liveRecord} month="2026-04" rota={rota} selected={{ date: '2026-04-30', slotId: 'night' }} onClose={() => {}} />;
+    }
+    render(<Harness />);
+    await waitFor(() => expect(screen.getByRole('button', { name: /^Doctor C3,/ })).toBeTruthy());
+    fireEvent.click(screen.getByRole('button', { name: /^Doctor C3,/ }));
+    await waitFor(() => {
+      const live = useAppStore.getState().state.departments[0]!;
+      const applied = latestCalls(live.months['2026-04']).some(call => call.date === '2026-04-30' && call.slotId === 'night' && call.doctorId === 'c3');
+      expect(screen.queryByTestId('guard-rejected') || applied).toBeTruthy();
+    });
+
+    const afterState = useAppStore.getState().state;
+    const afterRecord = afterState.departments[0]!;
+    const applied = latestCalls(afterRecord.months['2026-04']).some(call => call.date === '2026-04-30' && call.slotId === 'night' && call.doctorId === 'c3');
+    const following = validateRota({ ...monthInput(afterRecord, '2026-05'), calls: latestCalls(afterRecord.months['2026-05']) });
+    console.info('Rendered web cross-month edit diagnostic:', JSON.stringify({ baselineHardRules: hardRules(baseline), applied, followingHardRules: hardRules(following) }));
+
+    const rejected = screen.queryByTestId('guard-rejected');
+    expect(rejected).toBeTruthy();
+    expect(rejected?.textContent).toContain('4 h rest');
+    expect(rejected?.textContent).toContain('Post-call Day');
+    expect(afterState).toEqual(beforeState);
+    expect(applied).toBe(false);
+  });
+  it('aborts a candidate edit when authoritative next-month Calls change during validation', async () => {
+    const { record, slot } = fixture();
+    const night = { ...slot, id: 'night', name: 'Night', count: { weekday: 1, weekend: 1 }, hours: { ...slot.hours, weekday: { start: '20:00', hours: 8 }, weekend: { start: '20:00', hours: 8 } } };
+    const day = { ...slot, id: 'day', name: 'Day', count: { weekday: 1, weekend: 1 }, hours: { ...slot.hours, weekday: { start: '08:00', hours: 8 }, weekend: { start: '08:00', hours: 8 } } };
+    record.department.slots = [night, day];
+    record.department.rules.postCallOff = { ...record.department.rules.postCallOff, strength: 'hard' };
+    record.department.rules.minRest = { ...record.department.rules.minRest, strength: 'hard', hours: 8 };
+    const followingCall: Call = { date: '2026-05-01', slotId: 'day', doctorId: 'c3' };
+    const workingCopyCall: Call = { date: '2026-05-01', slotId: 'day', doctorId: 'c2' };
+    record.months['2026-04'] = emptyMonth('2026-04');
+    record.months['2026-05'] = {
+      ...emptyMonth('2026-05'), draft: [workingCopyCall], pinned: [workingCopyCall],
+      revisions: [{ number: 0, publishedAt: '2026-04-01T00:00:00Z', calls: [followingCall], changes: [] }],
+    };
+    const client = engine();
+    setEngineForTests(client);
+    useAppStore.getState().replaceState({ schemaVersion: SCHEMA_VERSION, departments: [record], hospitals: [], activeDepartmentId: record.department.id, lastBackupAt: null });
+
+    function Harness() {
+      const rota = useRotaMonth('2026-04');
+      const liveRecord = useAppStore.getState().state.departments[0]!;
+      return <SlotPanel record={liveRecord} month="2026-04" rota={rota} selected={{ date: '2026-04-30', slotId: 'night' }} onClose={() => {}} />;
+    }
+    render(<Harness />);
+    await waitFor(() => expect(screen.getByRole('button', { name: /^Doctor C3,/ })).toBeTruthy());
+    const resolvers: ((result: ReturnType<typeof validateRota>) => void)[] = [];
+    client.validate = vi.fn(() => new Promise<ReturnType<typeof validateRota>>(resolve => { resolvers.push(resolve); }));
+    fireEvent.click(screen.getByRole('button', { name: /^Doctor C3,/ }));
+    await waitFor(() => expect(resolvers).toHaveLength(4));
+
+    const changed = structuredClone(useAppStore.getState().state);
+    changed.departments[0]!.months['2026-05']!.revisions[0]!.calls = [workingCopyCall];
+    useAppStore.getState().replaceState(changed);
+    const expectedState = structuredClone(changed);
+    await act(async () => {
+      for (const resolve of resolvers) resolve({ breaks: [], empty: [], fairness: [], strictCost: 0, softCost: 0 });
+    });
+
+    await waitFor(() => expect(screen.getByTestId('guard-aborted')).toBeTruthy());
+    expect(useAppStore.getState().state).toEqual(expectedState);
+    expect(latestCalls(useAppStore.getState().state.departments[0]!.months['2026-04'])).toEqual([]);
   });
   it('warns on increased count-2 capacity shortage with one remaining candidate', () => {
     const empty = { date, slotId: 's', message: 'Staffing short', required: 2, assigned: 0, missing: 2, candidates: ['a', 'b'].map(doctorId => ({ doctorId, doctorName: doctorId, status: 'free' as const, reasons: [] })) };

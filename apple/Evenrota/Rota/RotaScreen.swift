@@ -242,6 +242,10 @@ struct RotaScreen: View {
     }
 
     @ViewBuilder private func summaries(_ view: RotaViewData) -> some View {
+        if let validationError = view.validationError {
+            SetupError(text: Text(verbatim: validationError))
+                .accessibilityIdentifier("rota.validationError")
+        }
         Text(view.published ? (view.editing ? .rotaWorkingCopy : .rotaPublished) : .rotaDraft)
             .font(.headline)
             .foregroundStyle(Color("HomeOnCanvas"))

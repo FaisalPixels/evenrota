@@ -7,6 +7,7 @@
 # apple/EvenrotaUITests disagree.
 EvenrotaTests/AuditContrastTests
 EvenrotaTests/BackupFileTests
+EvenrotaTests/DirectoryParityTests
 EvenrotaTests/DirectoryTests
 EvenrotaTests/DocumentSessionTests
 EvenrotaTests/DocumentStoreTests
@@ -39,6 +40,8 @@ EvenrotaTests/StoreKitScenarioTests
 EvenrotaTests/ThrottlingProbeTests
 EvenrotaTests/WorstSeedTests
 EvenrotaUITests/BackupUITests
+EvenrotaUITests/CompareRevealUITests
+EvenrotaUITests/ExtensionsUITests
 EvenrotaUITests/InputsUITests
 EvenrotaUITests/LandscapeUITests
 EvenrotaUITests/MultiWindowUITests

@@ -5,7 +5,7 @@
  * broken; their costs make up the second- and third-stage objectives.
  */
 import { addDays, diffDays, type ISODate } from './dates';
-import type { MonthContext } from './context';
+import { MonthContext } from './context';
 import { sessionHoursBetween } from './dutyHours';
 import { callCosts, runRecoveryConflict, pairCosts, pairWindowDays, strengthOf, wantedDates, wantedSlots, weightOf } from './evaluate';
 import { countFor, cycleBlockKey, fairnessMeasures, fairnessPlan, fairnessWeight, measuresOf, weekendKey, weekendUnit, type FairnessPlan, type Measure } from './fairness';
@@ -14,7 +14,7 @@ import { LinearModel, type Term } from './lp';
 import { dutyWindows, inDutyWindow, recoveryMember, recoveryRunDates, runReachedMax, RECOVERY_RULES, type DutyWindow } from './runs';
 import { datesBetween } from './dates';
 import { ruleSetting } from './rules';
-import type { Call, Doctor, Id, RuleId, Slot, Strength } from './types';
+import type { Call, Doctor, Id, RuleId, Slot, Strength, RuleSettings } from './types';
 
 export interface XVar {
   v: number;
@@ -149,6 +149,34 @@ export function buildModel(
 
 type Penalise = (ruleId: RuleId, v: number, units: number) => void;
 
+export function addFollowingMonthRules(model: BuiltModel, following: MonthContext, calls: Call[]): void {
+  const rules = Object.fromEntries(Object.entries(following.dept.rules).map(([id, rule]) =>
+    [id, rule.strength === 'hard' ? rule : { ...rule, strength: 'off' }])) as RuleSettings;
+  const ctx = new MonthContext({ ...following.input, department: { ...following.dept, rules } });
+  const xs = model.xs.filter(x => !x.history);
+  for (const call of [...following.recentHistory, ...calls]) {
+    if (!ctx.doctorById.has(call.doctorId) || !ctx.slotById.has(call.slotId)) continue;
+    const v = model.lm.addVar('binary');
+    model.lm.fix(v, 1);
+    xs.push({ v, doctorId: call.doctorId, date: call.date, slotId: call.slotId, fixed: true, history: true });
+  }
+  const doctorXs = new Map<Id, XVar[]>();
+  const bySlotDate = new Map<string, XVar[]>();
+  for (const x of xs) {
+    push(doctorXs, x.doctorId, x);
+    push(bySlotDate, `${x.slotId}|${x.date}`, x);
+  }
+  for (const list of doctorXs.values()) list.sort((a, b) => a.date.localeCompare(b.date));
+  const noPenalty: Penalise = () => {};
+  addPairRules(ctx, model.lm, doctorXs, noPenalty);
+  addRunRecovery(ctx, model.lm, doctorXs, noPenalty);
+  addCountRules(ctx, model.lm, doctorXs, noPenalty, true);
+  addBlockRules(ctx, model.lm, bySlotDate, noPenalty);
+  addWeeklyHours(ctx, model.lm, doctorXs, noPenalty);
+  addRunRules(ctx, model.lm, doctorXs, noPenalty, true);
+  addRollingHours(ctx, model.lm, doctorXs, noPenalty);
+}
+
 /**
  * Adds a slack variable for one breakable rule instance, or nothing when the
  * rule is Hard (the row is then written without slack). Returns the slack.
@@ -234,7 +262,7 @@ function addRunRecovery(ctx: MonthContext, lm: LinearModel, doctorXs: Map<Id, XV
   }
 }
 
-function addCountRules(ctx: MonthContext, lm: LinearModel, doctorXs: Map<Id, XVar[]>, penalise: Penalise): void {
+function addCountRules(ctx: MonthContext, lm: LinearModel, doctorXs: Map<Id, XVar[]>, penalise: Penalise, foldFixed = false): void {
   const callsStrength = strengthOf(ctx, 'maxCallsPerMonth');
   const weekendStrength = strengthOf(ctx, 'maxWeekendsPerMonth');
   const runs = ctx.weekendRuns();
@@ -258,6 +286,7 @@ function addCountRules(ctx: MonthContext, lm: LinearModel, doctorXs: Map<Id, XVa
       const inRun = counting.filter((x) => run.includes(x.date));
       if (!inRun.length) continue;
       const wk = lm.addVar('binary');
+      if (foldFixed && inRun.some((x) => x.fixed)) lm.fix(wk, 1);
       for (const x of inRun) lm.addRow([{ v: x.v, c: 1 }, { v: wk, c: -1 }], '<=', 0);
       runVars.push(wk);
     }
@@ -306,7 +335,7 @@ function addBlockRules(ctx: MonthContext, lm: LinearModel, bySlotDate: Map<strin
   for (const slot of ctx.slots) {
     if (slot.nightFloat) {
       for (const block of ctx.nightFloatBlocks(slot)) {
-        consistency(slot, block, 'nightFloatBlock');
+        if (!ctx.input.boundary?.unplanned) consistency(slot, block, 'nightFloatBlock');
         addNightFloatRest(ctx, lm, slot, block, bySlotDate, penalise);
       }
     }
@@ -315,13 +344,13 @@ function addBlockRules(ctx: MonthContext, lm: LinearModel, bySlotDate: Map<strin
         // Unknown historical dates are omitted, not treated as empty. Connect
         // the last known holder to this month's running dates across such gaps.
         const knownDates = segment.dates.filter(date => ctx.inMonth(date) || holders(slot, date).length > 0);
-        consistency(slot, knownDates, 'cycleBlock');
+        if (!ctx.input.boundary?.unplanned) consistency(slot, knownDates, 'cycleBlock');
       }
       addCycleRules(ctx, lm, slot, bySlotDate, penalise);
     }
     if (slot.weekendBlock) {
       for (const run of ctx.weekendRuns()) {
-        consistency(slot, run.filter((d) => ctx.slotRuns(slot, d)), 'weekendBlock');
+        if (!ctx.input.boundary?.unplanned) consistency(slot, run.filter((d) => ctx.slotRuns(slot, d)), 'weekendBlock');
       }
     }
   }
@@ -419,12 +448,13 @@ function addWeeklyHours(ctx: MonthContext, lm: LinearModel, doctorXs: Map<Id, XV
   const strength = strengthOf(ctx, 'weeklyHours');
   if (strength === 'off') return;
   const limit = (rule.maxAverage * rule.windowDays) / 7;
+  const activeOnly = ctx.input.boundary !== undefined && strength === 'hard';
   for (const [doctorId, list] of doctorXs) {
     const hours = (x: XVar): number => ctx.callHours(ctx.slotById.get(x.slotId)!, x.date, rule);
     for (const end of ctx.dates) {
       const start = addDays(end, -(rule.windowDays - 1));
       const inWindow = list.filter((x) => x.date >= start && x.date <= end);
-      const sessions = sessionHoursBetween(ctx, doctorId, start, end);
+      const sessions = sessionHoursBetween(ctx, doctorId, start, end, activeOnly);
       if (!inWindow.length) {
         if (sessions > limit) addForcedDutyOverload(ctx, lm, penalise, 'weeklyHours', list, sessions - limit);
         continue;
@@ -446,7 +476,7 @@ function addWindowRow(ctx: MonthContext, lm: LinearModel, terms: Term[], w: Duty
   if (lm.addRow(terms, '<=', w.cap, slack === null) && slack !== null) penalise(w.ruleId, slack, 1);
 }
 
-function addRunRules(ctx: MonthContext, lm: LinearModel, doctorXs: Map<Id, XVar[]>, penalise: Penalise): void {
+function addRunRules(ctx: MonthContext, lm: LinearModel, doctorXs: Map<Id, XVar[]>, penalise: Penalise, foldOccupied = false): void {
   const windows = dutyWindows(ctx).filter(w => w.kind !== 'hours');
   if (!windows.length) return;
   for (const list of doctorXs.values()) {
@@ -466,6 +496,8 @@ function addRunRules(ctx: MonthContext, lm: LinearModel, doctorXs: Map<Id, XVar[
           occupied.set(date, o);
           const today = list.filter(x => x.date === date);
           const previous = list.filter(x => x.date === addDays(date, -1) && ctx.isOvernight(ctx.slotById.get(x.slotId)!, x.date));
+          if (foldOccupied && [...today, ...previous].some(x => x.fixed)) lm.fix(o, 1);
+          else if (foldOccupied && !today.length && !previous.length) lm.fix(o, 0);
           // F: two independent lower bounds. Addition would count continuation dates twice.
           lm.addRow([{ v: o, c: 1 }, ...today.map(x => ({ v: x.v, c: -1 }))], '>=', 0);
           lm.addRow([{ v: o, c: 1 }, ...previous.map(x => ({ v: x.v, c: -1 }))], '>=', 0);
@@ -480,11 +512,12 @@ function addRunRules(ctx: MonthContext, lm: LinearModel, doctorXs: Map<Id, XVar[
 function addRollingHours(ctx: MonthContext, lm: LinearModel, doctorXs: Map<Id, XVar[]>, penalise: Penalise): void {
   const windows = dutyWindows(ctx).filter(w => w.kind === 'hours');
   if (!windows.length) return;
+  const activeOnly = ctx.input.boundary !== undefined && ruleSetting(ctx.dept.rules, 'rollingHours').strength === 'hard';
   for (const [doctorId, list] of doctorXs) {
     const hours = (x: XVar): number => ctx.callHours(ctx.slotById.get(x.slotId)!, x.date, ruleSetting(ctx.dept.rules, 'rollingHours'));
     for (const w of windows) {
       const inWindow = list.filter(x => inDutyWindow(ctx, callOf(x), w));
-      const sessions = sessionHoursBetween(ctx, doctorId, w.start, w.end);
+      const sessions = sessionHoursBetween(ctx, doctorId, w.start, w.end, activeOnly);
       if (!inWindow.length) {
         if (sessions > w.cap) addForcedDutyOverload(ctx, lm, penalise, w.ruleId, list, sessions - w.cap);
         continue;

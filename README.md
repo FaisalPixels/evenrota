@@ -36,7 +36,7 @@ pending or blocked checks remain open. “SE” refers to the iPhone SE
 | Compare with an imported or published Rota | Done | Built; SE confirmation/application, proposal diagnostic and strict six-target contrast checks passed together; broader acceptance pending |
 | Backups: file export and restore, web and Apple compatible | Done | Built; SE invalid-backup rejection and published-state restore/relaunch passed; broader recovery acceptance pending |
 | Import an existing rota (Excel, text PDF) | Done | Done |
-| Hospital phone directory (Extensions): add, search, edit | Done | Not yet (planned) |
+| Hospital phone directory (Extensions): add, search, edit | Done | Built; journey, dark AX5 and landscape audits green on both iPhones |
 | Import from a photo or scan, on device | Never (by design) | Done, in Setup import |
 | Accounts, server sync, sharing links, notifications | Not yet (needs a server) | Not yet |
 

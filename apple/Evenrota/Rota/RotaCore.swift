@@ -64,8 +64,14 @@ struct RotaPublishPreview: Decodable, Sendable {
     let hardCount: Int
     let strictCount: Int
     let breaks: [RotaBreak]
+    let followingMonth: RotaPublishFollowingMonth?
     let changes: [RotaPublicationChange]
     let affectedDoctors: [RotaPublicationDoctor]
+}
+
+struct RotaPublishFollowingMonth: Decodable, Sendable {
+    let month: String
+    let breaks: [RotaBreak]
 }
 
 struct RotaRevisionHolder: Decodable, Sendable {
@@ -152,6 +158,10 @@ struct RotaViewData: Decodable, Equatable, Sendable {
     let dates: [RotaDate]
     let slots: [RotaSlot]
     let validation: RotaValidation
+    /// Set only when the shared core refuses the stored inputs (today: a
+    /// department marking all seven days weekend); absent for valid views.
+    /// `validation` is then an empty placeholder, never a checked Rota.
+    let validationError: String?
     let breaks: [RotaBreak]
     let capacity: RotaCapacity
     let published: Bool

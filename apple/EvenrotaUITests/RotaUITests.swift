@@ -177,6 +177,36 @@ final class RotaUITests: XCTestCase {
         XCTAssertTrue(waitForLabel(app.staticTexts["rota.monthTitle"], title))
     }
 
+    /// Weekend days (PR #22 native follow-up): a legacy all-seven weekend
+    /// marks the Rota invalid instead of crashing the engine — the summary
+    /// carries the shared core's message. Invented data only.
+    @MainActor func testAnAllSevenWeekendShowsTheCoresRefusalOnTheSummary() throws {
+        let app = launch()
+        app.terminate()
+        let target = try AppStoreFile.url()
+        try FileManager.default.createDirectory(at: target.deletingLastPathComponent(), withIntermediateDirectories: true)
+        let fixture = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+            .deletingLastPathComponent().appending(path: "EvenrotaTests/Fixtures/acceptance-state.json")
+        var state = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: fixture)) as? [String: Any])
+        var departments = try XCTUnwrap(state["departments"] as? [[String: Any]])
+        var department = try XCTUnwrap(departments.first)
+        var inner = try XCTUnwrap(department["department"] as? [String: Any])
+        inner["weekendDays"] = [0, 1, 2, 3, 4, 5, 6]
+        department["department"] = inner
+        departments[0] = department
+        state["departments"] = departments
+        try JSONSerialization.data(withJSONObject: state).write(to: target, options: .atomic)
+        app.launchArguments = []
+        app.launch()
+        XCTAssertTrue(app.tabBars.buttons["Rota"].waitForExistence(timeout: 15))
+        app.tabBars.buttons["Rota"].tap()
+        XCTAssertTrue(app.staticTexts["rota.monthTitle"].waitForExistence(timeout: 15))
+        let banner = app.staticTexts["rota.validationError"]
+        XCTAssertTrue(banner.waitForExistence(timeout: 15))
+        XCTAssertTrue(banner.label.contains("Weekend days must leave at least one non-weekend day."))
+        attachScreen(app, "rota-weekend-refusal")
+    }
+
     @MainActor private func launch(_ arguments: [String] = []) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments = ["-EvenrotaResetStore", "YES", "-EvenrotaSubscription", "active"] + arguments

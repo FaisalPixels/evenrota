@@ -257,7 +257,7 @@ extension XCTestCase {
         // iOS 26 keeps the exact predicate and budget the SE runs pass with.
         var picker = NSPredicate { _, _ in browse.exists || sidebarLocation.exists }
         var openBudget = 15.0
-        if #available(iOS 27, *) {
+        if #available(iOS 26.5, *) {
             let fileView = app.collectionViews["File View"].firstMatch
             picker = NSPredicate { _, _ in browse.exists || sidebarLocation.exists || fileView.exists }
             openBudget = 30
@@ -270,7 +270,10 @@ extension XCTestCase {
             let location = app.cells.matching(NSPredicate(format: "label BEGINSWITH 'On My'")).firstMatch
             if location.waitForExistence(timeout: 5) { location.tap() } else if title.exists { title.tap() }
         }
-        if #available(iOS 27, *) {
+        // iOS 26.5 ships the same backported picker as 27: the icon Cell's
+        // Image is not hittable there either (SE3@26.5 stage-B failures), so
+        // the modern path starts at 26.5, not 27.
+        if #available(iOS 26.5, *) {
             // iOS 27's icon Cell is actionable, but its Image is not. In
             // icon mode the cell center can hit the wrapped, editable name,
             // and in the list mode another plan's runs leave behind the row
@@ -293,7 +296,7 @@ extension XCTestCase {
             XCTAssertEqual(XCTWaiter.wait(for: [listed], timeout: 5), .completed, "Files changes to list view")
             let stem = (name as NSString).deletingPathExtension
             let file = fileView.cells.matching(NSPredicate(format: "label CONTAINS %@ OR identifier CONTAINS %@", name, stem)).firstMatch
-            for _ in 0..<12 {
+            for _ in 0..<20 {
                 if file.exists && file.isHittable { break }
                 let before = fileView.cells.allElementsBoundByIndex.map { "\($0.identifier):\($0.frame)" }
                 fileView.swipeUp()
@@ -488,11 +491,16 @@ extension XCTestCase {
     /// type only. DECISIONS §88 adds the "Add request" button (7.90:1),
     /// matched by its label, identifier and Button type too. All are
     /// re-raised after the audit as a non-strict expected failure, so every
-    /// other issue stays strict.
+    /// other issue stays strict. Plan 230c adds two SE@2x sampling
+    /// artefacts, pixel-verified on the run's own Contrast crops: the
+    /// "Search" field label (16.68:1 measured) and the "N of M entries"
+    /// count caption (6.16:1 measured).
     nonisolated static func isVerifiedContrastFalsePositive(_ label: String, identifier: String = "",
                                                             type: XCUIElement.ElementType = .any) -> Bool {
         label == "Grade" || label == "Balance group" || label.hasPrefix("Training Level for ")
             || (label == "Add request" && identifier == "inputs.requests.add" && type == .button)
+            || (label == "Search" && type == .staticText)
+            || (identifier == "extensions.results.count" && type == .staticText)
     }
 
     /// Each attempt is one sample: an unlocatable issue triggers the bounded

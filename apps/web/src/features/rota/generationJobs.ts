@@ -16,8 +16,7 @@ import type { GenerateResult, MonthKey } from '@rota/engine';
 import { getEngine } from '../../engine/client';
 import { t } from '../../i18n';
 import { useAppStore } from '../../state/store';
-import { commitGeneration, inputFingerprint, type GenerationPlan } from './generation';
-import { monthInput } from '../../state/selectors';
+import { commitGeneration, generationInput, inputFingerprint, type GenerationPlan } from './generation';
 
 /** Why a finished generate was not applied. */
 export type GenerateNotice = 'draftChanged' | 'inputsChanged' | 'notShown' | 'published';
@@ -146,12 +145,23 @@ export async function runGenerate(job: GenerateJob): Promise<{ outcome: Generate
       plan: job,
       result,
       now: new Date().toISOString(),
-      currentInputFingerprint: record ? inputFingerprint(monthInput(record, job.month)) : '',
+      currentInputFingerprint: record ? inputFingerprint(generationInput(record, job.month)) : '',
     });
     if (decision.outcome !== 'applied') {
       endJob(key, id);
-      if (decision.outcome === 'failed') patch(key, { lastResult: result, error: t('rota.generate.draftKept') });
-      else if (decision.outcome === 'draft-changed') patch(key, { notice: 'draftChanged' });
+      if (decision.outcome === 'failed') {
+        const refusal = result.followingMonthRefusal;
+        patch(key, {
+          lastResult: result,
+          error: refusal ? t('rota.generate.followingMonthRefusal', {
+            rules: refusal.breaks.map(b => b.message).join('; '),
+            currentCalls: refusal.currentCalls.join('; '),
+            followingCalls: refusal.followingCalls.length
+              ? t('rota.generate.followingMonthCalls', { calls: refusal.followingCalls.join('; ') })
+              : t('rota.generate.noFollowingMonthCalls'),
+          }) : t('rota.generate.draftKept'),
+        });
+      } else if (decision.outcome === 'draft-changed') patch(key, { notice: 'draftChanged' });
       else if (decision.outcome === 'inputs-changed') patch(key, { notice: 'inputsChanged' });
       else if (decision.outcome === 'published') patch(key, { notice: 'published' });
       else if (decision.outcome === 'not-shown') patch(key, { notice: 'notShown' });

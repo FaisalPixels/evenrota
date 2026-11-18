@@ -11,12 +11,14 @@ import {
 } from '@rota/engine';
 import type { Call, CandidateNote, GenerateOptions, GenerateResult, ISODate, MonthKey, RuleBreak, Slot, ValidateInput, WhatWouldItTake } from '@rota/engine';
 import { solveTimeoutMs } from '../../apps/web/src/engine/solveBudget';
-import { prepareGeneration, commitGeneration, inputFingerprint } from '../../apps/web/src/features/rota/generation';
+import { prepareGeneration, commitGeneration, generationInput, inputFingerprint } from '../../apps/web/src/features/rota/generation';
 import { emptyMonth } from '../../apps/web/src/state/factory';
 import { monthInput, slotIdentityParts } from '../../apps/web/src/state/selectors';
 import { affectedDoctors, diffCallBackHours, diffCalls, hasUnpublishedChanges, publish } from '../../apps/web/src/features/publish/revisions';
+import { publicationReviewInputs } from '../../apps/web/src/features/publish/review';
 import { deadlineCountdown } from '../../apps/web/src/features/inputs/ops';
 import { openingBalanceResolved, openingBalanceState } from '../../apps/web/src/features/setup/openingBalance';
+import { newNextMonthBoundaryHardBreaks, nextMonthBoundaryInputs, nextMonthBoundarySnapshot } from '../../apps/web/src/features/rota/boundary';
 import {
   canonicalJson,
   clearEditorKinds,
@@ -135,6 +137,7 @@ interface Context {
   monthRecord: MonthRecord;
   input: ReturnType<typeof monthInput>;
   token: string;
+  proposalToken: string;
 }
 
 interface Refusal {
@@ -218,6 +221,8 @@ function contextOf(request: RotaRequest): Context {
     revisionCount: monthRecord.revisions.length,
     pendingKinds: monthRecord.pendingKinds,
   };
+  const boundarySnapshot = nextMonthBoundarySnapshot(record, request.month);
+  const proposalIdentity = boundarySnapshot ? { ...identity, nextMonthBoundary: boundarySnapshot } : identity;
   return {
     state: request.state,
     departmentId: request.departmentId,
@@ -228,6 +233,7 @@ function contextOf(request: RotaRequest): Context {
     monthRecord,
     input,
     token: canonicalJson(identity),
+    proposalToken: canonicalJson(proposalIdentity),
   };
 }
 
@@ -410,7 +416,7 @@ function previewEdit(context: Context, action: RotaAction | undefined) {
 }
 
 function commitEdit(context: Context, action: RotaAction | undefined, token: string | undefined) {
-  if (!token || token !== context.token) return { ok: false, refusal: { code: 'stale' } satisfies Refusal };
+  if (!token || token !== context.proposalToken) return { ok: false, refusal: { code: 'stale' } satisfies Refusal };
   const proposal = buildProposal(context, action);
   if (!proposal.accepted) return { ok: false, refusal: proposal.refusal ?? { code: 'refused' } };
   const previous = snapshotEditorState(context.monthRecord, new Map(Object.entries(context.monthRecord.pendingKinds ?? {})));
@@ -429,7 +435,7 @@ function buildProposal(context: Context, action: RotaAction | undefined): Propos
   const emptyValidation = validateRota({ ...context.input, calls: context.monthRecord.draft });
   const invalid = (code: string, message?: string): Proposal => ({
     accepted: false,
-    token: context.token,
+    token: context.proposalToken,
     refusal: { code, ...(message ? { message } : {}) },
     action: action ?? { type: 'remove-all', cell: { date: `${context.month}-01`, slotId: '' } },
     month: context.monthRecord,
@@ -502,14 +508,19 @@ function buildProposal(context: Context, action: RotaAction | undefined): Propos
   proposedMonth = writeKindOverrides(proposedMonth, kinds);
   const before = validateRota({ ...context.input, calls: context.monthRecord.draft });
   const after = validateRota({ ...context.input, calls: proposedMonth.draft });
-  const addedBreaks = action.type === 'swap' ? swapNewBreaks(before.breaks, after.breaks) : ordinaryNewBreaks(before.breaks, after.breaks);
+  const monthBreaks = action.type === 'swap' ? swapNewBreaks(before.breaks, after.breaks) : ordinaryNewBreaks(before.breaks, after.breaks);
+  const boundary = nextMonthBoundaryInputs(context.record, context.month, context.monthRecord.draft, proposedMonth.draft);
+  const boundaryBreaks = boundary
+    ? newNextMonthBoundaryHardBreaks(validateRota(boundary.before).breaks, validateRota(boundary.after).breaks)
+    : [];
+  const addedBreaks = [...monthBreaks, ...boundaryBreaks];
   const newHard = addedBreaks.filter((item) => item.strength === 'hard');
   const refusal = newHard.length > 0
     ? { code: 'new-hard', message: newHard.map((item) => item.message).join('\n') }
     : undefined;
   return {
     accepted: refusal === undefined,
-    token: context.token,
+    token: context.proposalToken,
     ...(refusal ? { refusal } : {}),
     action,
     month: proposedMonth,
@@ -637,21 +648,35 @@ function previewPublish(context: Context) {
   const last = monthRecord.revisions.at(-1);
   const refusal = last && !context.editing ? { code: 'read-only' }
     : last && !hasUnpublishedChanges(monthRecord) ? { code: 'unchanged' } : undefined;
-  const validation = validateRota({ ...context.input, calls: monthRecord.draft });
+  const reviewInputs = publicationReviewInputs(context.record, context.month);
+  const validation = validateRota(reviewInputs.current);
+  const followingValidation = reviewInputs.followingMonth
+    ? validateRota(reviewInputs.followingMonth.input)
+    : undefined;
+  const nextHard = followingValidation?.breaks.filter(b => b.strength === 'hard') ?? [];
+  const token = reviewInputs.followingMonth
+    ? canonicalJson({ context: context.token, followingMonth: reviewInputs.fingerprint })
+    : context.token;
   const changes = last
     ? diffCalls(last.calls, monthRecord.draft, 'assign', new Map(Object.entries(monthRecord.pendingKinds ?? {})))
     : [];
   return {
     accepted: !refusal,
-    token: context.token,
+    token,
     ...(refusal ? { refusal } : {}),
     number: last ? last.number + 1 : 0,
     first: !last,
     missingPlaces: validation.empty.reduce((total, empty) => total + (empty.missing ?? 1), 0),
     affectedCells: validation.empty.length,
-    hardCount: validation.breaks.filter(b => b.strength === 'hard').length,
+    hardCount: validation.breaks.filter(b => b.strength === 'hard').length + nextHard.length,
     strictCount: validation.breaks.filter(b => b.strength === 'strict').length,
     breaks: identifiedBreaks(validation.breaks),
+    ...(reviewInputs.followingMonth ? {
+      followingMonth: {
+        month: reviewInputs.followingMonth.month,
+        breaks: identifiedBreaks(nextHard),
+      },
+    } : {}),
     changes: publicationChanges(context, changes),
     affectedDoctors: affectedDoctors(changes).map(id => ({
       id, name: context.record.department.doctors.find(doctor => doctor.id === id)?.name ?? id,
@@ -660,8 +685,8 @@ function previewPublish(context: Context) {
 }
 
 function commitPublish(context: Context, request: RotaRequest) {
-  if (request.token !== context.token) return { ok: false, refusal: { code: 'stale' } };
   const review = previewPublish(context);
+  if (request.token !== review.token) return { ok: false, refusal: { code: 'stale' } };
   if (!review.accepted) return { ok: false, refusal: review.refusal };
   if (typeof request.now !== 'string' || !Number.isFinite(Date.parse(request.now)) ||
       request.note !== undefined && typeof request.note !== 'string') {
@@ -734,12 +759,12 @@ function prepareRotaGeneration(context: Context, generation: RotaGeneration | un
     if (mode === 'full') return refuse('published');
   }
   const plan = prepareGeneration({
-    input: context.input, draft: context.monthRecord.draft, pinned: context.monthRecord.pinned,
+    input: generationInput(context.record, context.month), draft: context.monthRecord.draft, pinned: context.monthRecord.pinned,
     revisions: context.monthRecord.revisions.length, seed, from, options,
   });
   const descriptor = { departmentId: context.departmentId, month: context.month, mode, seed,
     ...(from ? { from } : {}), ...(options ? { options } : {}) };
-  const preparation: RotaGenerationPreparation = { ...descriptor, token: canonicalJson({ context: context.token, ...descriptor }) };
+  const preparation: RotaGenerationPreparation = { ...descriptor, token: canonicalJson({ context: context.token, input: plan.base.inputFingerprint, ...descriptor }) };
   return {
     ok: true as const,
     input: plan.input,
@@ -764,20 +789,20 @@ function commitRotaGeneration(context: Context, request: RotaRequest) {
   if (preparation.token !== prepared.preparation.token) return refuse('stale');
   if (!request.now || !Number.isFinite(Date.parse(request.now))) return refuse('invalid-time');
   const result = request.result;
-  if (!result || result.status === 'failed') return refuse('failed');
+  if (!result || result.status === 'failed') return { ok: false, refusal: { code: 'failed', message: result?.followingMonthRefusal?.message } };
   if (!['optimal', 'time-limit'].includes(result.status) || !Array.isArray(result.calls) ||
       !result.calls.every(call => call && isISODate(call.date) && monthOf(call.date) === context.month &&
         typeof call.slotId === 'string' && typeof call.doctorId === 'string') || !Array.isArray(result.stages)) {
     return refuse('invalid-result');
   }
   const plan = prepareGeneration({
-    input: context.input, draft: context.monthRecord.draft, pinned: context.monthRecord.pinned,
+    input: generationInput(context.record, context.month), draft: context.monthRecord.draft, pinned: context.monthRecord.pinned,
     revisions: context.monthRecord.revisions.length, seed: preparation.seed, from: preparation.from,
     options: preparation.options,
   });
   const decision = commitGeneration({
     record: context.record, month: context.month, plan, result, now: request.now,
-    currentInputFingerprint: inputFingerprint(context.input),
+    currentInputFingerprint: inputFingerprint(generationInput(context.record, context.month)),
   });
   if (decision.outcome !== 'applied') return refuse(decision.outcome);
   const state = updateMonth(context.state, context.departmentId, context.month, decision.month);
@@ -805,7 +830,7 @@ function prepareExplanation(context: Context, target: RotaRequest['target']) {
   }
   return {
     ok: true as const,
-    token: context.token,
+    token: context.proposalToken,
     input: {
       input: { ...context.input, pinned: context.monthRecord.pinned, options: { seed: context.monthRecord.lastGeneration?.seed ?? 1 } },
       current: context.monthRecord.draft, date: target.date, slotId: target.slotId,
@@ -815,9 +840,9 @@ function prepareExplanation(context: Context, target: RotaRequest['target']) {
 }
 
 function previewExplanation(context: Context, request: RotaRequest) {
-  const refuse = (code: string, message?: string) => ({ accepted: false as const, token: context.token, refusal: { code },
+  const refuse = (code: string, message?: string) => ({ accepted: false as const, token: context.proposalToken, refusal: { code },
     message, newlyEmpty: [], addedBreaks: [], strictBreaks: [], softBreaks: [], changes: [] });
-  if (request.token !== context.token) return refuse('stale');
+  if (request.token !== context.proposalToken) return refuse('stale');
   const prepared = prepareExplanation(context, request.target);
   if (!prepared.ok) return refuse(prepared.refusal.code);
   const result = request.explanation;
@@ -834,7 +859,12 @@ function previewExplanation(context: Context, request: RotaRequest) {
   }
   const before = validateRota({ ...context.input, calls: context.monthRecord.draft });
   const after = validateRota({ ...context.input, calls: result.calls });
-  const addedBreaks = ordinaryNewBreaks(before.breaks, after.breaks);
+  const monthBreaks = ordinaryNewBreaks(before.breaks, after.breaks);
+  const boundary = nextMonthBoundaryInputs(context.record, context.month, context.monthRecord.draft, result.calls);
+  const boundaryBreaks = boundary
+    ? newNextMonthBoundaryHardBreaks(validateRota(boundary.before).breaks, validateRota(boundary.after).breaks)
+    : [];
+  const addedBreaks = [...monthBreaks, ...boundaryBreaks];
   const newHard = addedBreaks.filter(b => b.strength === 'hard');
   const newlyEmpty = after.empty.flatMap(empty => {
     const previous = before.empty.find(item => item.date === empty.date && item.slotId === empty.slotId);
@@ -847,7 +877,7 @@ function previewExplanation(context: Context, request: RotaRequest) {
   });
   const doctorName = (id: string | undefined) => id ? context.record.department.doctors.find(d => d.id === id)?.name ?? id : null;
   return {
-    accepted: newHard.length === 0, token: context.token, before, after,
+    accepted: newHard.length === 0, token: context.proposalToken, before, after,
     message: result.message, newlyEmpty,
     ...(newHard.length ? { refusal: { code: 'new-hard', message: newHard.map(b => b.message).join('\n') } } : {}),
     addedBreaks, strictBreaks: addedBreaks.filter(b => b.strength === 'strict'), softBreaks: addedBreaks.filter(b => b.strength === 'soft'),
