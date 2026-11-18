@@ -4,6 +4,7 @@ import { writeFile } from 'node:fs/promises';
 import AxeBuilder from '@axe-core/playwright';
 import { seedSample, waitForSaved } from './helpers/seed';
 import { bestPossibleStatus } from './helpers/solve';
+import { expectSeedSevenOptimalGeneration, generationSeedHistory, GENERATION_E2E_SEED, installDeterministicGenerationSeed } from './helpers/generation';
 import { SCHEMA_VERSION } from '../src/state/types';
 
 const tags = ['wcag2a','wcag2aa','wcag21a','wcag21aa'];
@@ -23,6 +24,7 @@ for (const timezoneId of ['Asia/Riyadh','America/New_York']) {
   test.describe(timezoneId, () => {
     test.use({timezoneId});
     test('configured sessions and 0.6 FTE generate real hours, then remove cleanly', async ({page, browser}, testInfo) => {
+      await installDeterministicGenerationSeed(page);
       await page.emulateMedia({reducedMotion:'reduce'});
       await seedSample(page);
       await page.goto('/setup?step=department&dir=rtl');
@@ -47,13 +49,22 @@ for (const timezoneId of ['Asia/Riyadh','America/New_York']) {
       expect(record.department.doctors.find((d:any)=>d.id==='j1').contractedFraction).toBe(0.6);
       expect(record.department.sessionHours).toEqual({orDay:8,opdAm:4.5,opdPm:3.5,academicDay:6});
       await page.goto('/rota/2026-04');
+      const workerSolveMs: number[] = [];
+      page.on('console', (msg) => {
+        const match = msg.text().match(/^\[engine-timing\] generate solveMs=(\d+)$/);
+        if (match) workerSolveMs.push(Number(match[1]));
+      });
+      const generationStartedAt = Date.now();
       await page.getByTestId('generate').click();
       await expect(page.getByTestId('generating-indicator')).toBeVisible();
       await expect(page.getByTestId('generating-indicator')).toHaveCount(0,{timeout:120_000});
       await waitForSaved(page);
+      const generationWallMs = Date.now() - generationStartedAt;
       const afterGeneration = await savedDocument(page);
       const generatedMonth = afterGeneration.departments
         .find((r:any) => r.department.id === record.department.id)?.months['2026-04'] ?? null;
+      const lastGeneration = generatedMonth?.lastGeneration ?? null;
+      const seedHistory = await generationSeedHistory(page);
       const evidencePath = testInfo.outputPath('duty-hours-generation-evidence.json');
       await writeFile(evidencePath, JSON.stringify({
           timezoneId,
@@ -66,6 +77,10 @@ for (const timezoneId of ['Asia/Riyadh','America/New_York']) {
           workerIndex: testInfo.workerIndex,
           retry: testInfo.retry,
           statusText: await page.getByTestId('rota-status').textContent(),
+          generationWallMs,
+          workerSolveMs,
+          seedHistory,
+          lastGeneration,
           beforeGeneration: record,
           generatedMonth,
           sha256: {
@@ -77,7 +92,10 @@ for (const timezoneId of ['Asia/Riyadh','America/New_York']) {
         contentType: 'application/json',
         path: evidencePath,
       });
+      expect(seedHistory).toEqual([GENERATION_E2E_SEED]);
+      expectSeedSevenOptimalGeneration(lastGeneration);
       await expect(page.getByTestId('rota-status')).toContainText(bestPossibleStatus());
+      await expect(page.getByTestId('status-counts')).toContainText('0 empty Slots · 0 Strict breaks · 0 Soft · 0 Hard');
       await expect(page.getByText('Internal check failed',{exact:false})).toHaveCount(0);
       await waitForSaved(page);
       await page.goto('/fairness/2026-04?dir=rtl');
