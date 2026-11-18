@@ -186,7 +186,7 @@ extension XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = ["-EvenrotaResetStore", "YES", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
         app.launch()
-        XCTAssertTrue(app.tabBars.buttons["Rota"].waitForExistence(timeout: 15))
+        XCTAssertTrue(app.buttons["navigation.rota"].waitForExistence(timeout: 15) || app.tabBars.buttons["Rota"].exists)
         app.terminate()
         let target = try AppStoreFile.url()
         try FileManager.default.createDirectory(at: target.deletingLastPathComponent(), withIntermediateDirectories: true)
@@ -207,8 +207,9 @@ extension XCTestCase {
         try JSONSerialization.data(withJSONObject: state).write(to: target, options: .atomic)
         app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"] + arguments
         app.launch()
-        XCTAssertTrue(app.tabBars.buttons["Rota"].waitForExistence(timeout: 15))
-        app.tabBars.buttons["Rota"].tap()
+        XCTAssertTrue(app.buttons["navigation.rota"].waitForExistence(timeout: 15) || app.tabBars.buttons["Rota"].exists)
+        if app.buttons["navigation.rota"].exists { selectCompactSection("rota", in: app) }
+        else { app.tabBars.buttons["Rota"].tap() }
         try navigateAcceptanceMonth(app, month: month)
         XCTAssertTrue(app.buttons[month == "2026-05" ? "rota.makeChanges" : "rota.generate"].waitForExistence(timeout: 15))
         return app

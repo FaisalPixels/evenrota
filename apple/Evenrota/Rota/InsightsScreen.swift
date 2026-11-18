@@ -29,6 +29,14 @@ struct InsightsScreen: View {
     private var section: AppSection { mode == .fairness ? .fairness : .compare }
 
     @ViewBuilder private var insightCards: some View {
+        if mode == .compare {
+            Wordmark(foreground: Color("HomeOnCanvas"))
+            VStack(alignment: .leading, spacing: Tokens.Spacing.base) {
+                Text(.sectionCompare).font(.largeTitle.weight(.semibold))
+                    .accessibilityAddTraits(.isHeader)
+                Text("compareOverviewSubtitle").font(.subheadline)
+            }
+        }
         DocumentBanners()
         if let department = session.state.flatMap({ DepartmentSnapshot.active(in: $0) }) {
             SetupCard(identifier: "insights.month") {
@@ -271,7 +279,26 @@ struct InsightsScreen: View {
     }
 
     @ViewBuilder private func compareContent(_ data: CompareData) -> some View {
+        compareOverviewLayout {
+            compareOverviewCard(title: "compareProposal", metrics: model.proposal?.metrics,
+                                identifier: "compare.overview.proposal", generated: true)
+            compareOverviewCard(title: "compareReal", metrics: data.metrics,
+                                identifier: "compare.overview.recorded", generated: false)
+        }
+        if let proposed = model.proposal, let recorded = data.metrics {
+            SetupCard(identifier: "compare.differences") {
+                SetupHeading(Text("compareOverviewDifferences"))
+                compareDifference("compareEmpty", proposed.metrics.empty, recorded.empty, id: "empty")
+                Divider()
+                compareDifference("compareStrictCost", proposed.metrics.strictCost, recorded.strictCost, id: "strictCost")
+                Divider()
+                compareDifference("compareShortestGap", proposed.metrics.shortestGapDays, recorded.shortestGapDays, id: "gap")
+                metric(Text("compareChangedCalls"), Double(proposed.changes.count))
+                SetupHint(Text("compareOverviewNoVerdict"))
+            }
+        }
         SetupCard(identifier: "compare.summary") {
+            SetupHeading(Text("compareOverviewReview"))
             SetupHint(Text("compareCaveat"))
             if data.eligible {
                 Text(LocalizedStringKey(data.imported ? "compareImported" : "comparePublished")).font(.headline)
@@ -306,6 +333,57 @@ struct InsightsScreen: View {
             }
             .id("compare.proposal")
         }
+    }
+
+    private var compareOverviewLayout: AnyLayout {
+        dynamicTypeSize >= .xxxLarge
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: Tokens.Spacing.base * 3))
+            : AnyLayout(HStackLayout(alignment: .top, spacing: Tokens.Spacing.base * 3))
+    }
+
+    private func compareOverviewCard(title: LocalizedStringKey, metrics: CompareMetrics?,
+                                     identifier: String, generated: Bool) -> some View {
+        SetupCard(identifier: identifier) {
+            Image(systemName: generated ? "sparkles" : "calendar")
+                .font(.title2).foregroundStyle(Color("HomeOnHighlight"))
+                .frame(width: 44, height: 44)
+                .background(Color("HomeHighlight"), in: Circle())
+                .accessibilityHidden(true)
+            SetupHeading(Text(title))
+            Text(verbatim: model.month).font(.subheadline).monospacedDigit()
+            if let metrics {
+                metric(Text("compareEmpty"), metrics.empty, identifier: "\(identifier).empty")
+                metric(Text("compareStrictCost"), metrics.strictCost, identifier: "\(identifier).strictCost")
+            } else {
+                Text(LocalizedStringKey(generated ? "compareOverviewNotGenerated" : "compareRequiresPublished"))
+                    .font(.footnote)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .topLeading)
+    }
+
+    private func compareDifference(_ title: LocalizedStringKey, _ generated: Double?,
+                                   _ recorded: Double?, id: String) -> some View {
+        VStack(alignment: .leading, spacing: Tokens.Spacing.base * 2) {
+            Text(title).font(.headline)
+            compareOverviewLayout {
+                compareDifferenceValue("compareProposal", value: generated, id: "\(id).proposal")
+                compareDifferenceValue("compareReal", value: recorded, id: "\(id).recorded")
+            }
+        }
+    }
+
+    private func compareDifferenceValue(_ title: LocalizedStringKey, value: Double?, id: String) -> some View {
+        VStack(alignment: .leading, spacing: Tokens.Spacing.base) {
+            Text(title).font(.caption).foregroundStyle(Color("Muted"))
+            if let value {
+                Text(verbatim: number(value)).font(.title2.weight(.semibold)).monospacedDigit()
+                    .accessibilityIdentifier("compare.differences.\(id).value")
+            } else {
+                Text("compareNoGap").font(.footnote)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     @ViewBuilder private func metrics(_ data: CompareMetrics, grades: [InsightName], identifier: String) -> some View {

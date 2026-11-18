@@ -195,9 +195,31 @@ enum ListEdge {
 
 extension XCTestCase {
 
+    @MainActor func selectCompactSection(_ id: String, in app: XCUIApplication) {
+        let button = app.buttons["navigation.\(id)"]
+        guard button.waitForExistence(timeout: 15) else {
+            XCTFail("Missing navigation destination: \(id)")
+            return
+        }
+        let bar = app.descendants(matching: .any).matching(identifier: "navigation.sections").firstMatch
+        func visible() -> Bool {
+            button.isHittable && !button.frame.isEmpty && app.windows.firstMatch.frame.contains(button.frame)
+        }
+        for forward in [true, false] {
+            for _ in 0..<12 where !visible() {
+                guard bar.exists else { XCTFail("Missing section navigation"); return }
+                if forward { bar.swipeLeft() } else { bar.swipeRight() }
+            }
+        }
+        guard visible() else { XCTFail("Navigation destination is not visible: \(id)"); return }
+        button.tap()
+    }
+
     @MainActor func openSettings(_ app: XCUIApplication) {
         let settingsScreen = app.staticTexts["screen.settings"]
-        if app.tabBars.firstMatch.waitForExistence(timeout: 3) {
+        if app.buttons["navigation.settings"].exists {
+            selectCompactSection("settings", in: app)
+        } else if app.tabBars.firstMatch.waitForExistence(timeout: 3) {
             let more = app.tabBars.buttons["More"]
             guard more.waitForExistence(timeout: 5), more.isHittable, more.isEnabled else {
                 XCTFail("More must be available before opening Settings")

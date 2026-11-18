@@ -6,13 +6,65 @@ import XCTest
 /// the default size, at the largest accessibility text size, and on a second
 /// generation that replaces an existing proposal.
 final class CompareRevealUITests: XCTestCase {
+    override func setUp() {
+        super.setUp()
+        continueAfterFailure = false
+    }
+
+    @MainActor func testOverviewAndDifferencesDoNotSaveCalls() throws {
+        XCUIDevice.shared.appearance = .light
+        let app = try launchFixture(arguments: ["-EvenrotaAppearance", "light"])
+        let original = try savedMonth() as NSDictionary
+        generateAndAssertProposalReachable(app)
+        for id in ["compare.overview.proposal", "compare.overview.recorded", "compare.differences"] {
+            XCTAssertTrue(app.otherElements[id].exists, "the live comparison overview exists")
+        }
+        let value = app.staticTexts["compare.differences.strictCost.proposal.value"]
+        XCTAssertTrue(value.exists)
+        XCTAssertFalse(value.label.isEmpty)
+        XCTAssertEqual(try savedMonth() as NSDictionary, original, "a comparison never saves Calls")
+        guard positionInsightsElementFullyVisible(value, in: app) else { return }
+        attachScreen(app, "compare-key-differences")
+        try auditScreen(app)
+        XCTAssertEqual(try savedMonth() as NSDictionary, original)
+    }
+
+    @MainActor func testOverviewDarkAtLargestText() throws {
+        XCUIDevice.shared.appearance = .dark
+        defer { XCUIDevice.shared.appearance = .light }
+        let app = try launchFixture(arguments: [
+            "-EvenrotaAppearance", "dark",
+            "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL",
+        ])
+        tapVisible(app.buttons["rota.compare"], in: app)
+        XCTAssertTrue(waitForLabel(app.staticTexts["insights.month.value"], "2026-05"))
+        XCTAssertTrue(app.otherElements["compare.overview.proposal"].exists)
+        XCTAssertFalse(app.otherElements["compare.differences"].exists, "no invented comparison before generating")
+        attachScreen(app, "compare-overview-dark-ax5")
+        try auditScreen(app)
+    }
+
+    @MainActor func testOverviewRightToLeft() throws {
+        XCUIDevice.shared.appearance = .light
+        let app = try launchFixture(arguments: [
+            "-EvenrotaAppearance", "light", "-AppleTextDirection", "YES", "-NSForceRightToLeftWritingDirection", "YES",
+        ])
+        tapVisible(app.buttons["rota.compare"], in: app)
+        XCTAssertTrue(waitForLabel(app.staticTexts["insights.month.value"], "2026-05"))
+        XCTAssertGreaterThan(app.buttons["insights.month.previous"].frame.midX,
+                             app.buttons["insights.month.next"].frame.midX)
+        attachScreen(app, "compare-overview-rtl")
+        try auditScreen(app)
+    }
 
     @MainActor func testGenerateMakesProposalReachable() throws {
+        XCUIDevice.shared.appearance = .light
         let app = try launchFixture()
         generateAndAssertProposalReachable(app)
     }
 
     @MainActor func testGenerateMakesProposalReachableAtLargestTextSize() throws {
+        XCUIDevice.shared.appearance = .light
         let app = try launchFixture(arguments: [
             "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL",
         ])
@@ -20,6 +72,7 @@ final class CompareRevealUITests: XCTestCase {
     }
 
     @MainActor func testSecondGenerateRevealsNewProposal() throws {
+        XCUIDevice.shared.appearance = .light
         let app = try launchFixture()
         generateAndAssertProposalReachable(app)
         revealAcceptanceElement(app.buttons["compare.generate"], in: app,
