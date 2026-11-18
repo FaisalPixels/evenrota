@@ -2727,8 +2727,14 @@ extension XCTestCase {
             // Keep drag origins away from edge chrome even when a hidden
             // navigation bar leaves the scroll frame extending behind it.
             let dragBand = band.insetBy(dx: 0, dy: band.height * 0.1)
+            // Split-view scroll frames can span the sidebar. Pan inside the
+            // target's column, not at the window's leading edge.
+            let targetColumn = CGRect(x: frame.minX, y: band.minY, width: frame.width, height: band.height)
+                .intersection(band)
+            guard !targetColumn.isNull, targetColumn.width > 0 else { return false }
+            let dragX = targetColumn.minX + min(24, targetColumn.width / 2)
             guard let moved = panContent(app, by: offset, within: dragBand,
-                                         atX: band.minX + 24, settling: element, singleStep: true),
+                                         atX: dragX, settling: element, singleStep: true),
                   abs(moved) >= 1 else { return false }
         }
         return false
