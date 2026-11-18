@@ -121,6 +121,14 @@ final class ExtensionsUITests: XCTestCase {
                       "no confirmed switchboard yet")
         XCTAssertTrue(app.staticTexts["extensions.results.count"].exists)
 
+        guard waitUntil({
+            !app.buttons["extensions.hospital.save"].exists && app.navigationBars.count == 1
+        }) else {
+            XCTFail("Hospital sheet must finish dismissing before auditing the directory")
+            return
+        }
+        waitForStableFrame(app.staticTexts["Search"])
+
         for element in [app.staticTexts["Search"], app.staticTexts["extensions.results.count"]] {
             XCTAssertTrue(scrollClearForTap(element, in: app))
             waitForStableFrame(element)
