@@ -75,7 +75,7 @@ final class RotaUITests: XCTestCase {
         app.terminate()
         app.launchArguments = ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
         app.launch()
-        let navigation = app.otherElements["navigation.sections"]
+        let navigation = app.descendants(matching: .any).matching(identifier: "navigation.sections").firstMatch
         let rota = app.buttons["navigation.rota"]
         for _ in 0..<8 where !rota.isHittable { navigation.swipeLeft() }
         XCTAssertTrue(rota.isHittable)
