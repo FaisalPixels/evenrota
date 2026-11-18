@@ -6,8 +6,13 @@
 import XCTest
 
 final class ExtensionsUITests: XCTestCase {
+    override func setUp() {
+        super.setUp()
+        continueAfterFailure = false
+    }
 
     @MainActor func launchFresh(_ dark: Bool = false, largestText: Bool = true) -> XCUIApplication {
+        XCUIDevice.shared.appearance = dark ? .dark : .light
         let app = XCUIApplication()
         app.launchArguments += ["-EvenrotaResetStore", "YES"]
         if dark {
@@ -28,7 +33,17 @@ final class ExtensionsUITests: XCTestCase {
         let screen = app.descendants(matching: .any).matching(
             NSPredicate(format: "identifier == 'screen.extensions'")).firstMatch
         if screen.exists { return }
-        if app.tabBars.firstMatch.waitForExistence(timeout: 3) {
+        if app.buttons["navigation.extensions"].waitForExistence(timeout: 3) {
+            let button = app.buttons["navigation.extensions"]
+            let bar = app.descendants(matching: .any).matching(identifier: "navigation.sections").firstMatch
+            for forward in [true, false] {
+                for _ in 0..<12 where !button.isHittable || !app.windows.firstMatch.frame.contains(button.frame) {
+                    if forward { bar.swipeLeft() } else { bar.swipeRight() }
+                }
+            }
+            XCTAssertTrue(button.isHittable)
+            button.tap()
+        } else if app.tabBars.firstMatch.waitForExistence(timeout: 3) {
             let more = app.tabBars.buttons["More"]
             guard more.waitForExistence(timeout: 5), more.isHittable, more.isEnabled else {
                 XCTFail("More must be available before opening Extensions")
@@ -59,7 +74,8 @@ final class ExtensionsUITests: XCTestCase {
     }
 
     @MainActor private func entryButton(_ app: XCUIApplication, suffix: String) -> XCUIElement {
-        app.buttons.matching(NSPredicate(
+        if suffix != ".copy" { expandContactActions(app) }
+        return app.buttons.matching(NSPredicate(
             format: "identifier BEGINSWITH 'extensions.entry.' AND identifier ENDSWITH %@",
             argumentArray: [suffix]
         )).firstMatch
@@ -69,6 +85,7 @@ final class ExtensionsUITests: XCTestCase {
     /// links the card (`extensions.entry.<id>`) to its buttons
     /// (`extensions.entry.<id>.<action>`).
     @MainActor private func entryButton(in app: XCUIApplication, service: String, suffix: String) -> XCUIElement? {
+        expandContactActions(app)
         let buttons = app.buttons.matching(NSPredicate(
             format: "identifier BEGINSWITH 'extensions.entry.' AND identifier ENDSWITH %@",
             argumentArray: [suffix]))
@@ -82,6 +99,19 @@ final class ExtensionsUITests: XCTestCase {
             if card.staticTexts[service].exists { return button }
         }
         return nil
+    }
+
+    @MainActor private func expandContactActions(_ app: XCUIApplication) {
+        let controls = app.buttons.matching(NSPredicate(format:
+            "identifier BEGINSWITH 'extensions.entry.' AND identifier ENDSWITH '.details'"))
+        for index in 0..<controls.count {
+            let control = controls.element(boundBy: index)
+            if control.value as? String == "Collapsed" {
+                XCTAssertTrue(scrollClearForTap(control, in: app))
+                control.tap()
+                XCTAssertEqual(control.value as? String, "Expanded")
+            }
+        }
     }
 
     @MainActor private func type(_ app: XCUIApplication, _ identifier: String, _ text: String) {
@@ -103,7 +133,7 @@ final class ExtensionsUITests: XCTestCase {
 
     @MainActor private func directoryJourneys(dark: Bool) throws {
         let app = launchFresh(dark, largestText: false)
-        defer { app.terminate() }
+        defer { app.terminate(); XCUIDevice.shared.appearance = .light }
         openExtensions(app)
 
         // The empty directory offers both doors, as the page does.
@@ -145,6 +175,13 @@ final class ExtensionsUITests: XCTestCase {
         type(app, "extensions.entry.number", "4671")
         app.buttons["extensions.entry.save"].tap()
         XCTAssertTrue(app.staticTexts["Intensive Care"].waitForExistence(timeout: 5))
+        let manage = entryButton(app, suffix: ".details")
+        XCTAssertTrue(manage.exists)
+        XCTAssertEqual(manage.value as? String, "Expanded")
+        manage.tap()
+        XCTAssertEqual(manage.value as? String, "Collapsed")
+        XCTAssertFalse(app.buttons.matching(NSPredicate(format:
+            "identifier BEGINSWITH 'extensions.entry.' AND identifier ENDSWITH '.edit'")).firstMatch.exists)
         XCTAssertFalse(app.staticTexts["4,671"].exists, "digits are never reformatted")
         XCTAssertTrue(app.staticTexts.matching(NSPredicate(
             format: "label CONTAINS %@", argumentArray: ["4671"]
@@ -230,9 +267,22 @@ final class ExtensionsUITests: XCTestCase {
     /// The same screen at AX5 in dark mode — the layout and contrast gates.
     @MainActor func testExtensionsDarkAccessibilitySizes() throws {
         let app = launchFresh(true)
+        defer { XCUIDevice.shared.appearance = .light }
         openExtensions(app)
         XCTAssertTrue(app.buttons["extensions.empty.addHospital"].waitForExistence(timeout: 5))
-        try auditScreen(app, auditTypes: [.contrast, .elementDetection])
+        try auditScreen(app)
+    }
+
+    @MainActor func testExtensionsRightToLeft() throws {
+        XCUIDevice.shared.appearance = .light
+        let app = XCUIApplication()
+        app.launchArguments = ["-EvenrotaResetStore", "YES", "-EvenrotaAppearance", "light",
+                               "-AppleTextDirection", "YES", "-NSForceRightToLeftWritingDirection", "YES"]
+        app.launch()
+        openExtensions(app)
+        XCTAssertTrue(app.buttons["extensions.empty.addHospital"].waitForExistence(timeout: 5))
+        attachScreen(app, "extensions-overview-rtl")
+        try auditScreen(app)
     }
 
     /// Landscape on each phone — the screen scrolls, the empty state stays

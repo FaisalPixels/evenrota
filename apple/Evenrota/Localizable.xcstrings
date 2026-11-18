@@ -2,6 +2,12 @@
   "sourceLanguage": "en",
   "version": "1.0",
   "strings": {
+    "extensionsOverviewSubtitle": { "extractionState": "manual", "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Hospital contacts, kept on this device" } } } },
+    "extensionsOverviewDirectory": { "extractionState": "manual", "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Phone directory" } } } },
+    "extensionsOverviewServices": { "extractionState": "manual", "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Contacts" } } } },
+    "extensionsOverviewManage": { "extractionState": "manual", "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Manage contact" } } } },
+    "extensionsOverviewExpanded": { "extractionState": "manual", "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Expanded" } } } },
+    "extensionsOverviewCollapsed": { "extractionState": "manual", "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Collapsed" } } } },
     "homeNoDueDate": { "extractionState": "manual", "localizations": { "en": { "stringUnit": { "state": "translated", "value": "No due date set" } } } },
     "homeReviewDeadlines": { "extractionState": "manual", "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Review deadlines in Monthly Inputs" } } } },
     "homePreparation": { "extractionState": "manual", "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Preparation" } } } },

@@ -135,6 +135,7 @@ private func extensionsStatusLabel(_ status: String) -> Text {
 
 struct ExtensionsView: View {
     @Environment(DocumentSession.self) private var session
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var model = ExtensionsModel()
     /// The page's `selectedHospitalId`: a view choice, not document data —
     /// it defaults to the first hospital and is forgotten when it goes away.
@@ -144,6 +145,7 @@ struct ExtensionsView: View {
     @State private var sheet: ExtensionsSheet?
     @State private var confirm: ExtensionsConfirm?
     @State private var copiedId: String?
+    @State private var expandedEntries: Set<String> = []
 
     private var hospitals: [DirectorySnapshot.Hospital] { model.hospitals(of: session.state) }
 
@@ -154,7 +156,12 @@ struct ExtensionsView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Tokens.Spacing.base * 4) {
-                Wordmark()
+                Wordmark(foreground: Color("HomeOnCanvas"))
+                VStack(alignment: .leading, spacing: Tokens.Spacing.base) {
+                    Text(.sectionExtensions).font(.largeTitle.weight(.semibold))
+                        .accessibilityAddTraits(.isHeader)
+                    Text("extensionsOverviewSubtitle").font(.subheadline)
+                }
                 DocumentBanners()
                 if let error = model.editError {
                     SetupError(text: Text(verbatim: error)).accessibilityIdentifier("extensions.editError")
@@ -172,7 +179,7 @@ struct ExtensionsView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .scrollDismissesKeyboard(.interactively)
-        .background(Color("Canvas"))
+        .brandScreen()
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("screen.extensions")
         .navigationTitle(Text(.sectionExtensions))
@@ -258,11 +265,17 @@ struct ExtensionsView: View {
 
     // MARK: Empty state
 
+    private var actionsLayout: AnyLayout {
+        dynamicTypeSize >= .xxxLarge
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: Tokens.Spacing.base * 2))
+            : AnyLayout(HStackLayout(spacing: Tokens.Spacing.base * 2))
+    }
+
     private var emptyDirectory: some View {
         SetupCard(identifier: "extensions.empty") {
             SetupHeading(.extensionsEmptyTitle)
             SetupHint(.extensionsEmptyBody)
-            HStack(spacing: Tokens.Spacing.base * 2) {
+            actionsLayout {
                 Button {
                     sheet = .hospital(existing: nil, thenEntry: false)
                 } label: {
@@ -287,6 +300,13 @@ struct ExtensionsView: View {
     private func content(_ hospital: DirectorySnapshot.Hospital) -> some View {
         // The hospital switcher and its record-level actions.
         SetupCard(identifier: "extensions.hospitalCard") {
+            Label { SetupHeading(Text("extensionsOverviewDirectory")) } icon: {
+                Image(systemName: "person.crop.rectangle.stack")
+                    .foregroundStyle(Color("HomeOnHighlight"))
+                    .frame(width: 44, height: 44)
+                    .background(Color("HomeHighlight"), in: Circle())
+                    .accessibilityHidden(true)
+            }
             SetupPicker(
                 label: String(localized: .extensionsHospitalSwitcher),
                 selection: Binding(
@@ -296,7 +316,7 @@ struct ExtensionsView: View {
                 options: hospitals.map { ($0.id, $0.name) },
                 identifier: "extensions.hospital"
             )
-            HStack(spacing: Tokens.Spacing.base * 2) {
+            actionsLayout {
                 Button { sheet = .hospital(existing: nil, thenEntry: false) } label: {
                     Text(.extensionsHospitalAdd)
                 }
@@ -314,7 +334,7 @@ struct ExtensionsView: View {
                 .accessibilityIdentifier("extensions.hospital.delete")
             }
             if !hospital.hasConfirmedSwitchboard {
-                HStack(alignment: .firstTextBaseline, spacing: Tokens.Spacing.base) {
+                actionsLayout {
                     Text(.extensionsSwitchboardMissing)
                         .font(.system(Tokens.TextStyle.sm))
                         .foregroundStyle(Color("Text"))
@@ -368,6 +388,8 @@ struct ExtensionsView: View {
                     SetupHint(hospital.entries.isEmpty ? .extensionsListEmpty : .extensionsListNoMatch)
                 }
             } else {
+                Text("extensionsOverviewServices").font(.headline)
+                    .accessibilityAddTraits(.isHeader)
                 VStack(spacing: Tokens.Spacing.base * 3) {
                     ForEach(results) { entry in
                         entryCard(entry)
@@ -382,9 +404,19 @@ struct ExtensionsView: View {
     private func entryCard(_ entry: DirectorySnapshot.Entry) -> some View {
         SetupCard(identifier: "extensions.entry.\(entry.id)") {
             VStack(alignment: .leading, spacing: Tokens.Spacing.base * 1.5) {
-                Text(entry.service)
-                    .font(.system(Tokens.TextStyle.base, weight: .medium))
-                    .foregroundStyle(Color("Text"))
+                HStack(spacing: Tokens.Spacing.base * 2) {
+                    if !dynamicTypeSize.isAccessibilitySize {
+                        Image(systemName: entry.contactType == "extension" ? "number" : "phone")
+                            .foregroundStyle(Color("HomeOnHighlight"))
+                            .frame(width: 44, height: 44)
+                            .background(Color("HomeHighlight"), in: Circle())
+                            .accessibilityHidden(true)
+                    }
+                    Text(entry.service)
+                        .font(.headline)
+                        .foregroundStyle(Color("Text"))
+                        .fixedSize(horizontal: false, vertical: true)
+                }
                 if let serviceAr = entry.serviceAr {
                     Text(serviceAr)
                         .font(.system(Tokens.TextStyle.sm))
@@ -396,7 +428,7 @@ struct ExtensionsView: View {
                         .foregroundStyle(Color("Muted"))
                 }
                 numberCell(entry)
-                HStack(spacing: Tokens.Spacing.base * 2) {
+                actionsLayout {
                     extensionsTypeLabel(entry.contactType)
                         .font(.system(Tokens.TextStyle.sm))
                         .foregroundStyle(Color("Text"))
@@ -404,7 +436,16 @@ struct ExtensionsView: View {
                         .font(.system(Tokens.TextStyle.sm))
                         .foregroundStyle(Color("Text"))
                 }
-                entryActions(entry)
+                Button {
+                    if expandedEntries.contains(entry.id) { expandedEntries.remove(entry.id) }
+                    else { expandedEntries.insert(entry.id) }
+                } label: {
+                    Label("extensionsOverviewManage", systemImage: expandedEntries.contains(entry.id) ? "chevron.up" : "chevron.down")
+                }
+                .buttonStyle(SetupButtonStyle())
+                .accessibilityValue(Text(expandedEntries.contains(entry.id) ? "extensionsOverviewExpanded" : "extensionsOverviewCollapsed"))
+                .accessibilityIdentifier("extensions.entry.\(entry.id).details")
+                if expandedEntries.contains(entry.id) { entryActions(entry) }
             }
         }
     }
@@ -412,7 +453,7 @@ struct ExtensionsView: View {
     /// Direct, switchboard and pager numbers dial; an extension only copies —
     /// internal digits reach no public network (the page's NumberCell).
     private func numberCell(_ entry: DirectorySnapshot.Entry) -> some View {
-        HStack(spacing: Tokens.Spacing.base * 2) {
+        actionsLayout {
             if entry.contactType == "extension" {
                 digits(entry.number)
                 Button { copy(entry) } label: {
@@ -483,7 +524,7 @@ struct ExtensionsView: View {
 
     private func entryActions(_ entry: DirectorySnapshot.Entry) -> some View {
         let model = self.model
-        return HStack(spacing: Tokens.Spacing.base * 2) {
+        return actionsLayout {
             Button { sheet = .entry(existing: entry, presetType: entry.contactType) } label: {
                 Text(.extensionsEntryEdit)
             }
