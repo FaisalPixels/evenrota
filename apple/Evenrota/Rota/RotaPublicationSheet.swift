@@ -44,6 +44,7 @@ struct RotaPublicationSheet: View {
                         if !publishing {
                             Button { Task { await model.reviewPublication(history: history) } } label: { Text(.rotaRefresh) }
                                 .buttonStyle(SetupButtonStyle())
+                                .accessibilityIdentifier("rota.publication.refresh")
                         }
                     }
                     Button { dismiss() } label: { Text(.rotaClose) }
@@ -54,6 +55,7 @@ struct RotaPublicationSheet: View {
                 .tint(Color("AccentStrong"))
                 .padding(Tokens.Spacing.base * 4)
             }
+            .modifier(KeyboardDoneBar())
             .formScreen()
             .navigationTitle(Text(history ? .rotaRevisionHistory : .rotaPublishReview))
             .navigationBarTitleDisplayMode(.inline)
@@ -101,6 +103,7 @@ struct RotaPublicationSheet: View {
             }
             VStack(alignment: .leading, spacing: Tokens.Spacing.base) {
                 SetupLabel(Text(.rotaPublicationNote))
+                    .accessibilityIdentifier("rota.publication.noteLabel")
                 TextField(text: $note,
                           prompt: Text(.rotaPublicationNote).foregroundStyle(Color("Muted")),
                           axis: .vertical) { Text(.rotaPublicationNote) }
