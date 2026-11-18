@@ -1,8 +1,10 @@
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { validateRota } from '@rota/engine';
 import type { Call, ISODate, MonthKey, RuleBreak, ValidationResult } from '@rota/engine';
 import { setEngineForTests, type EngineClient } from '../../engine/client';
 import { emptyMonth, newDepartmentRecord } from '../../state/factory';
+import { monthInput } from '../../state/selectors';
 import type { DepartmentRecord } from '../../state/types';
 import type { RotaMonthState } from '../rota/useRotaMonth';
 import { SwapDialog } from './SwapDialog';
@@ -235,6 +237,111 @@ describe('SwapDialog', () => {
     expect((screen.getByTestId('swap-confirm') as HTMLButtonElement).disabled).toBe(true);
     fireEvent.click(screen.getByTestId('swap-confirm'));
     expect(commitSwap).not.toHaveBeenCalled();
+  });
+
+  it('guards a rendered Swap that introduces a Hard weeklyHours boundary', async () => {
+    const first = { date: '2026-04-30' as ISODate, slotId: 'night-old' };
+    const second = { date: '2026-04-20' as ISODate, slotId: 'day' };
+    const currentCalls: Call[] = [
+      { doctorId: 'dr-2', ...first },
+      { doctorId: 'dr-1', ...second },
+    ];
+    const record = boundaryDepartment({ doctorId: 'dr-1', date: '2026-05-01' as ISODate, slotId: 'day' });
+    record.department.name = 'Example General Hospital: General Surgery (invented)';
+    record.department.rules.minRest = { ...record.department.rules.minRest, strength: 'off' };
+    record.department.rules.weeklyHours = {
+      ...record.department.rules.weeklyHours,
+      strength: 'hard',
+      maxAverage: 8,
+      windowDays: 7,
+    };
+    const weeklyBreak: RuleBreak = {
+      ruleId: 'weeklyHours', strength: 'hard', cost: 0, doctorId: 'dr-1',
+      dates: ['2026-04-30', '2026-05-01'], slotIds: ['night-old', 'day'],
+      message: 'Weekly hours exceeded across the month boundary.',
+    };
+    const boundaryValidate = vi.fn(async (input: Parameters<EngineClient['validate']>[0]) => {
+      if (input.month !== '2026-05') return validation([]);
+      const crossedBoundary = input.history?.some(call => call.doctorId === 'dr-1' && call.date === '2026-04-30');
+      return validation(crossedBoundary ? [weeklyBreak] : []);
+    });
+    setEngineForTests(engine(boundaryValidate));
+    const commitSwap = vi.fn();
+    render(
+      <SwapDialog
+        record={record}
+        month={MONTH}
+        rota={rotaWith(currentCalls, { commitSwap })}
+        first={first}
+        onClose={vi.fn()}
+      />,
+    );
+
+    fireEvent.click(screen.getByTestId(`swap-option-${second.date}-${second.slotId}`));
+    await waitFor(() => expect(screen.getByTestId('swap-preview')).toBeTruthy());
+    expect(screen.getByText('Not possible — it would add Hard breaks:')).toBeTruthy();
+    expect(screen.getByRole('alert').textContent).toContain(weeklyBreak.message);
+    expect((screen.getByTestId('swap-confirm') as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.click(screen.getByTestId('swap-confirm'));
+    expect(commitSwap).not.toHaveBeenCalled();
+    expect(boundaryValidate.mock.calls.some(([input]) => input.month === '2026-05' && input.allHardWindows === true)).toBe(true);
+  });
+
+  it('refuses a rendered Swap that adds a Session-only Hard rolling-hours boundary with no May Calls', async () => {
+    const first = { date: '2026-04-30' as ISODate, slotId: 'night-old' };
+    const second = { date: '2026-04-20' as ISODate, slotId: 'day' };
+    const currentCalls: Call[] = [
+      { doctorId: 'dr-2', ...first },
+      { doctorId: 'dr-1', ...second },
+    ];
+    const swapped: Call[] = [
+      { doctorId: 'dr-1', ...first },
+      { doctorId: 'dr-2', ...second },
+    ];
+    const record = boundaryDepartment({ doctorId: 'dr-1', date: '2026-05-01' as ISODate, slotId: 'day' });
+    record.department.name = 'Example General Hospital: General Surgery (invented)';
+    record.department.doctors = record.department.doctors.map(doctor => doctor.id === 'dr-1'
+      ? { ...doctor, activeFrom: '2026-04-20', activeTo: '2026-05-31', sessions: { orDates: ['2026-05-01'] } }
+      : doctor);
+    record.department.sessionHours = { orDay: 12 };
+    for (const rule of Object.values(record.department.rules)) {
+      if ('strength' in rule) rule.strength = 'off';
+    }
+    record.department.rules.rollingHours = { strength: 'hard', weight: 1, max: 16, windowHours: 48 };
+    record.months[MONTH] = { ...emptyMonth(MONTH), draft: currentCalls };
+    record.months['2026-05'] = emptyMonth('2026-05');
+    const virtualRecord = {
+      ...record,
+      months: { ...record.months, [MONTH]: { ...record.months[MONTH]!, draft: swapped, revisions: [] } },
+    };
+    const expected = validateRota({
+      ...monthInput(virtualRecord, '2026-05'),
+      calls: [],
+      allHardWindows: true,
+    }).breaks.find(item => item.ruleId === 'rollingHours' && item.strength === 'hard');
+    expect(expected?.message).toContain('20 h');
+    const validate = vi.fn(async (input: Parameters<EngineClient['validate']>[0]) => validateRota(input));
+    setEngineForTests(engine(validate));
+    const commitSwap = vi.fn();
+    render(
+      <SwapDialog
+        record={record}
+        month={MONTH}
+        rota={rotaWith(currentCalls, { commitSwap })}
+        first={first}
+        onClose={vi.fn()}
+      />,
+    );
+
+    fireEvent.click(screen.getByTestId(`swap-option-${second.date}-${second.slotId}`));
+    await waitFor(() => expect(screen.getByTestId('swap-preview')).toBeTruthy());
+
+    expect(screen.getByText('Not possible — it would add Hard breaks:')).toBeTruthy();
+    expect(screen.getByRole('alert').textContent).toContain(expected!.message);
+    expect((screen.getByTestId('swap-confirm') as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.click(screen.getByTestId('swap-confirm'));
+    expect(commitSwap).not.toHaveBeenCalled();
+    expect(validate.mock.calls.some(([input]) => input.month === '2026-05' && input.allHardWindows === true)).toBe(true);
   });
 
   it('discards a Swap preview if the authoritative next-month Calls change during validation', async () => {

@@ -1,14 +1,17 @@
-import { useRef, useState } from 'react';
-import type { MonthKey } from '@rota/engine';
+import { useEffect, useRef, useState } from 'react';
+import type { MonthKey, ValidationResult } from '@rota/engine';
+import { getEngine } from '../../engine/client';
 import { latestCalls, revisionLabel } from '../../state/selectors';
 import type { DepartmentRecord } from '../../state/types';
 import { downloadBackup } from '../../state/backup';
 import { useAppStore } from '../../state/store';
 import { t } from '../../i18n';
 import { Button, Dialog } from '../../ui';
+import { monthTitle } from '../inputs/months';
 import type { RotaMonthState } from '../rota/useRotaMonth';
 import { diffCalls, publish } from './revisions';
 import { ChangeLine } from './ChangeLine';
+import { publicationReviewInputs } from './review';
 
 interface PublishDialogProps {
   record: DepartmentRecord;
@@ -17,6 +20,17 @@ interface PublishDialogProps {
   open: boolean;
   onClose: () => void;
 }
+
+type PublishReviewState =
+  | { status: 'idle' }
+  | { status: 'pending'; fingerprint: string }
+  | { status: 'error'; fingerprint: string }
+  | {
+      status: 'ready';
+      fingerprint: string;
+      current: ValidationResult;
+      followingMonth?: { month: MonthKey; validation: ValidationResult };
+    };
 
 /**
  * The publish dialog (spec §6, §7): the empty and Strict counts, a warning
@@ -40,16 +54,55 @@ export function PublishDialog({ record, month, rota, open, onClose }: PublishDia
   const updateRecord = useAppStore((s) => s.updateRecord);
   const [note, setNote] = useState('');
   const [blocked, setBlocked] = useState(false);
+  const [stale, setStale] = useState(false);
   /** Published, but the backup file could not be created. */
   const [backupFailed, setBackupFailed] = useState(false);
   /** Set synchronously the moment this opening publishes, so no second click can publish again. */
   const publishedRef = useRef(false);
+  const reviewSequence = useRef(0);
+  const [review, setReview] = useState<PublishReviewState>({ status: 'idle' });
+  const reviewInputs = publicationReviewInputs(record, month);
+
+  useEffect(() => {
+    if (!open) {
+      setReview({ status: 'idle' });
+      return;
+    }
+    const sequence = ++reviewSequence.current;
+    const inputs = publicationReviewInputs(record, month);
+    setReview({ status: 'pending', fingerprint: inputs.fingerprint });
+    setStale(false);
+    const current = getEngine().validate(inputs.current);
+    const following = inputs.followingMonth
+      ? getEngine().validate(inputs.followingMonth.input)
+      : Promise.resolve(undefined);
+    Promise.all([current, following]).then(([currentResult, followingResult]) => {
+      if (sequence !== reviewSequence.current) return;
+      setReview({
+        status: 'ready',
+        fingerprint: inputs.fingerprint,
+        current: currentResult,
+        ...(inputs.followingMonth && followingResult ? {
+          followingMonth: { month: inputs.followingMonth.month, validation: followingResult },
+        } : {}),
+      });
+    }).catch(() => {
+      if (sequence !== reviewSequence.current) return;
+      setReview({ status: 'error', fingerprint: inputs.fingerprint });
+    });
+    return () => {
+      if (reviewSequence.current === sequence) reviewSequence.current += 1;
+    };
+  }, [open, record, month]);
 
   /** Closes the dialog; the next opening starts fresh. */
   function close(): void {
+    reviewSequence.current += 1;
     publishedRef.current = false;
     setBackupFailed(false);
     setBlocked(false);
+    setStale(false);
+    setReview({ status: 'idle' });
     onClose();
   }
 
@@ -59,10 +112,17 @@ export function PublishDialog({ record, month, rota, open, onClose }: PublishDia
   const last = m.revisions.length > 0 ? m.revisions[m.revisions.length - 1]! : undefined;
   const label = first ? revisionLabel(0) : revisionLabel(last!.number + 1);
   const changes = first ? [] : diffCalls(latestCalls(m), m.draft, 'assign', rota.kindOverrides);
-
-  const hardCount = rota.validation?.breaks.filter((b) => b.strength === 'hard').length ?? 0;
-  const strictCount = rota.validation?.breaks.filter((b) => b.strength === 'strict').length ?? 0;
-  const emptyCount = rota.validation?.empty.reduce((n, e) => n + (e.missing ?? 1), 0) ?? 0;
+  const readyReview = review.status === 'ready' ? review : undefined;
+  const validatedFingerprint = readyReview?.fingerprint;
+  const reviewCurrent = validatedFingerprint === reviewInputs.fingerprint;
+  const reviewFailed = review.status === 'error' && review.fingerprint === reviewInputs.fingerprint;
+  const currentValidation = reviewCurrent && readyReview ? readyReview.current : undefined;
+  const followingValidation = reviewCurrent && readyReview ? readyReview.followingMonth?.validation : undefined;
+  const followingHard = followingValidation?.breaks.filter((b) => b.strength === 'hard') ?? [];
+  const hardCount = (currentValidation?.breaks.filter((b) => b.strength === 'hard').length ?? 0) + followingHard.length;
+  const strictCount = currentValidation?.breaks.filter((b) => b.strength === 'strict').length ?? 0;
+  const currentEmpty = currentValidation?.empty ?? [];
+  const emptyCount = currentEmpty.reduce((n, e) => n + (e.missing ?? 1), 0);
 
   /**
    * Synchronous by design (see above): the guard, the store update, then
@@ -72,16 +132,23 @@ export function PublishDialog({ record, month, rota, open, onClose }: PublishDia
    * click refuses with a clear message instead and nothing changes.
    */
   function confirm(): void {
-    if (publishedRef.current) return;
+    if (publishedRef.current || stale) return;
     // A running generate must finish (or be cancelled) first: publishing
     // under it would let its result land on the Published Rota.
     if (rota.generating !== null) return;
+    if (!reviewCurrent || !validatedFingerprint) return;
     if (useAppStore.getState().status !== 'ready') {
       setBlocked(true);
       return;
     }
+    const liveRecord = useAppStore.getState().state.departments
+      .find((item) => item.department.id === record.department.id);
+    if (!liveRecord || publicationReviewInputs(liveRecord, month).fingerprint !== validatedFingerprint) {
+      setStale(true);
+      return;
+    }
     const now = new Date().toISOString();
-    updateRecord(record.department.id, (r) => ({
+    updateRecord(liveRecord.department.id, (r) => ({
       ...r,
       months: { ...r.months, [month]: publish(r.months[month] ?? rota.monthRecord, now, note.trim() || undefined, rota.kindOverrides) },
     }));
@@ -133,13 +200,41 @@ export function PublishDialog({ record, month, rota, open, onClose }: PublishDia
       <div className="flex flex-col gap-3" data-testid="publish-dialog">
         <h3 className="text-base font-semibold">{first ? t('publish.dialog.title') : t('publish.dialog.revisionTitle', { label })}</h3>
 
-        <p className="text-sm" data-testid="publish-counts">
-          {rota.validation?.empty.some(e => e.required !== undefined) ? t('staffing.missing', { places: emptyCount, cells: rota.validation.empty.length }) : t('publish.dialog.empty', { n: emptyCount })} · {t('publish.dialog.strict', { n: strictCount })}
-        </p>
-        {hardCount > 0 && (
-          <p role="alert" className="rounded-md bg-hard/10 p-2 text-sm text-hard" data-testid="publish-hard-warning">
-            {t('publish.dialog.hardWarning', { n: hardCount })}
+        {!reviewCurrent && !reviewFailed && (
+          <p role="status" className="text-sm text-muted" data-testid="publish-review-pending">
+            {t('publish.dialog.reviewing')}
           </p>
+        )}
+        {reviewFailed && (
+          <p role="alert" className="rounded-md bg-hard/10 p-2 text-sm text-hard" data-testid="publish-review-error">
+            {t('publish.dialog.reviewFailed')}
+          </p>
+        )}
+        {reviewCurrent && (
+          <>
+            <p className="text-sm" data-testid="publish-counts">
+              {currentEmpty.some(e => e.required !== undefined) ? t('staffing.missing', { places: emptyCount, cells: currentEmpty.length }) : t('publish.dialog.empty', { n: emptyCount })} · {t('publish.dialog.strict', { n: strictCount })}
+            </p>
+            {hardCount > 0 && (
+              <p role="alert" className="rounded-md bg-hard/10 p-2 text-sm text-hard" data-testid="publish-hard-warning">
+                {t('publish.dialog.hardWarning', { n: hardCount })}
+              </p>
+            )}
+            {followingHard.length > 0 && reviewInputs.followingMonth && (
+              <div className="flex flex-col gap-1 text-sm" data-testid="publish-following-month">
+                <p className="text-xs font-semibold text-muted">
+                  {t('publish.dialog.followingMonthHeading', { month: monthTitle(reviewInputs.followingMonth.month) })}
+                </p>
+                <ul className="ms-4 list-disc" data-testid="publish-following-month-breaks">
+                  {followingHard.map((item, index) => (
+                    <li key={`${item.ruleId}|${item.dates.join(',')}|${item.slotIds.join(',')}|${index}`}>
+                      {item.message}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </>
         )}
 
         {!first && (
@@ -174,12 +269,17 @@ export function PublishDialog({ record, month, rota, open, onClose }: PublishDia
             {t('publish.dialog.blocked')}
           </p>
         )}
+        {stale && (
+          <p role="alert" className="rounded-md bg-hard/10 p-2 text-sm text-hard" data-testid="publish-stale">
+            {t('publish.dialog.stale')}
+          </p>
+        )}
 
         <div className="flex justify-end gap-2">
           <Button variant="secondary" onClick={close}>
             {t('rota.cancel')}
           </Button>
-          <Button onClick={confirm} disabled={rota.generating !== null} data-testid="publish-confirm">
+          <Button onClick={confirm} disabled={rota.generating !== null || !reviewCurrent || stale} data-testid="publish-confirm">
             {t('publish.dialog.confirm')}
           </Button>
         </div>

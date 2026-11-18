@@ -15,6 +15,7 @@ import { prepareGeneration, commitGeneration, generationInput, inputFingerprint 
 import { emptyMonth } from '../../apps/web/src/state/factory';
 import { monthInput, slotIdentityParts } from '../../apps/web/src/state/selectors';
 import { affectedDoctors, diffCallBackHours, diffCalls, hasUnpublishedChanges, publish } from '../../apps/web/src/features/publish/revisions';
+import { publicationReviewInputs } from '../../apps/web/src/features/publish/review';
 import { deadlineCountdown } from '../../apps/web/src/features/inputs/ops';
 import { openingBalanceResolved, openingBalanceState } from '../../apps/web/src/features/setup/openingBalance';
 import { newNextMonthBoundaryHardBreaks, nextMonthBoundaryInputs, nextMonthBoundarySnapshot } from '../../apps/web/src/features/rota/boundary';
@@ -647,21 +648,35 @@ function previewPublish(context: Context) {
   const last = monthRecord.revisions.at(-1);
   const refusal = last && !context.editing ? { code: 'read-only' }
     : last && !hasUnpublishedChanges(monthRecord) ? { code: 'unchanged' } : undefined;
-  const validation = validateRota({ ...context.input, calls: monthRecord.draft });
+  const reviewInputs = publicationReviewInputs(context.record, context.month);
+  const validation = validateRota(reviewInputs.current);
+  const followingValidation = reviewInputs.followingMonth
+    ? validateRota(reviewInputs.followingMonth.input)
+    : undefined;
+  const nextHard = followingValidation?.breaks.filter(b => b.strength === 'hard') ?? [];
+  const token = reviewInputs.followingMonth
+    ? canonicalJson({ context: context.token, followingMonth: reviewInputs.fingerprint })
+    : context.token;
   const changes = last
     ? diffCalls(last.calls, monthRecord.draft, 'assign', new Map(Object.entries(monthRecord.pendingKinds ?? {})))
     : [];
   return {
     accepted: !refusal,
-    token: context.token,
+    token,
     ...(refusal ? { refusal } : {}),
     number: last ? last.number + 1 : 0,
     first: !last,
     missingPlaces: validation.empty.reduce((total, empty) => total + (empty.missing ?? 1), 0),
     affectedCells: validation.empty.length,
-    hardCount: validation.breaks.filter(b => b.strength === 'hard').length,
+    hardCount: validation.breaks.filter(b => b.strength === 'hard').length + nextHard.length,
     strictCount: validation.breaks.filter(b => b.strength === 'strict').length,
     breaks: identifiedBreaks(validation.breaks),
+    ...(reviewInputs.followingMonth ? {
+      followingMonth: {
+        month: reviewInputs.followingMonth.month,
+        breaks: identifiedBreaks(nextHard),
+      },
+    } : {}),
     changes: publicationChanges(context, changes),
     affectedDoctors: affectedDoctors(changes).map(id => ({
       id, name: context.record.department.doctors.find(doctor => doctor.id === id)?.name ?? id,
@@ -670,8 +685,8 @@ function previewPublish(context: Context) {
 }
 
 function commitPublish(context: Context, request: RotaRequest) {
-  if (request.token !== context.token) return { ok: false, refusal: { code: 'stale' } };
   const review = previewPublish(context);
+  if (request.token !== review.token) return { ok: false, refusal: { code: 'stale' } };
   if (!review.accepted) return { ok: false, refusal: review.refusal };
   if (typeof request.now !== 'string' || !Number.isFinite(Date.parse(request.now)) ||
       request.note !== undefined && typeof request.note !== 'string') {

@@ -1057,6 +1057,7 @@ final class RotaModelTests: XCTestCase {
         RotaViewData(
             departmentId: "dept-invented", month: month, dates: [], slots: [],
             validation: RotaValidation(breaks: [], empty: [], fairness: [], strictCost: 0, softCost: 0),
+            validationError: nil,
             breaks: [], capacity: RotaCapacity(required: 0, assigned: 0, missingPlaces: 0, affectedCells: 0),
             published: published, dirty: false, neverGenerated: false, editing: editing,
             openingBalance: RotaOpeningBalance(firstMonth: nil, state: "none", resolved: true, appliesToMonth: false),

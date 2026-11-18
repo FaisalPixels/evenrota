@@ -19,6 +19,10 @@ struct SaveStatusLabel: View {
         if session.status == .ready {
             Label {
                 Text(session.pendingSave ? .saveSaving : .saveSaved)
+                    // The landscape sidebar column is narrow: grown Dynamic
+                    // Type wraps instead of clipping (plan 230c audit).
+                    .lineLimit(nil)
+                    .fixedSize(horizontal: false, vertical: true)
             } icon: {
                 // Muted while saving: the status colours mean Rule Strength only (plan 019).
                 Circle()
@@ -49,6 +53,10 @@ struct LastBackupLabel: View {
             }
         }
         .font(.system(Tokens.TextStyle.sm))
+        // The landscape sidebar column is narrow: grown Dynamic Type wraps
+        // instead of clipping (plan 230c audit).
+        .lineLimit(nil)
+        .fixedSize(horizontal: false, vertical: true)
         .accessibilityIdentifier("backup.last")
     }
 }
@@ -62,6 +70,10 @@ struct DocumentStatusFooter: View {
             Text(.storedOnThisDeviceOnly)
                 .font(.system(Tokens.TextStyle.sm))
                 .foregroundStyle(Color("Muted"))
+                // The landscape sidebar column is narrow: grown Dynamic
+                // Type wraps instead of clipping (plan 230c audit).
+                .lineLimit(nil)
+                .fixedSize(horizontal: false, vertical: true)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(Tokens.Spacing.base * 4)
