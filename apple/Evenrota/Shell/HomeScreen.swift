@@ -60,10 +60,11 @@ struct HomeScreen: View {
                 }
             }
             .frame(maxWidth: 640, alignment: .leading)
-            .padding(Tokens.Spacing.base * 4)
-            .padding(.bottom, Tokens.Spacing.base * 4)
+            .padding(.horizontal, Tokens.Spacing.base * 4)
+            .padding(.bottom, Tokens.Spacing.base * 8)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
+        .padding(.top, Tokens.Spacing.base * 4)
         .brandScreen()
         .navigationTitle(Text(.sectionHome))
         .navigationBarTitleDisplayMode(.inline)

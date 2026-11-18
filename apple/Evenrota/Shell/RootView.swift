@@ -95,6 +95,13 @@ struct RootView: View {
     }
 
     private var tabs: some View {
+        VStack(spacing: 0) {
+            tabContents
+            sectionBar
+        }
+    }
+
+    private var tabContents: some View {
         TabView(selection: $compactTab) {
             ForEach(Self.tabBarSections) { section in
                 Tab(value: CompactTab.section(section)) {
@@ -131,9 +138,6 @@ struct RootView: View {
         }
         .tint(Color("HomeHighlight"))
         .toolbar(.hidden, for: .tabBar)
-        .safeAreaInset(edge: .bottom, spacing: 0) {
-            sectionBar
-        }
     }
 
     private var sectionBar: some View {
