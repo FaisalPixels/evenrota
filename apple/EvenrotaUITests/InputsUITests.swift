@@ -8,10 +8,23 @@ import XCTest
 
 final class InputsUITests: XCTestCase {
 
+    @MainActor private func selectSection(_ app: XCUIApplication, _ id: String) {
+        let section = app.buttons["navigation.\(id)"]
+        let bar = app.otherElements["navigation.sections"]
+        XCTAssertTrue(bar.waitForExistence(timeout: 10))
+        let rtl = app.launchArguments.contains("-NSForceRightToLeftWritingDirection")
+        for _ in 0..<8 where !section.isHittable {
+            if rtl { bar.swipeRight() } else { bar.swipeLeft() }
+        }
+        XCTAssertTrue(section.isHittable, "the \(id) navigation control is visible")
+        waitForStableFrame(section)
+        section.tap()
+    }
+
     /// Opens Monthly Inputs on the sample department.
     @MainActor private func openInputs(_ app: XCUIApplication) {
         // Launch starts on Home; the sample action belongs to Setup.
-        openSetup(app)
+        selectSection(app, "setup")
         let sample = app.buttons["newDepartment.sample"].firstMatch
         let sampleExists = sample.waitForExistence(timeout: 15)
         if !sampleExists {
@@ -24,19 +37,14 @@ final class InputsUITests: XCTestCase {
         XCTAssertTrue(sampleExists, "Setup offers the sample department after the store reset")
         tapVisible(sample, in: app)
         XCTAssertTrue(app.staticTexts["setup.departmentName"].waitForExistence(timeout: 15), "the sample department opens setup")
-        let tab = app.tabBars.buttons["Monthly Inputs"]
-        if tab.waitForExistence(timeout: 5) {
-            tab.tap()
-        } else {
-            app.buttons["Monthly Inputs"].firstMatch.tap()
-        }
+        selectSection(app, "monthlyInputs")
         XCTAssertTrue(app.staticTexts["inputs.monthTitle"].waitForExistence(timeout: 10), "the month header")
     }
 
     /// The Generic sample intentionally has no Preset entitlements or Saudi
     /// controls. Build the fixture for those assertions through real Setup.
     @MainActor private func openSaudiInputs(_ app: XCUIApplication) {
-        openSetup(app)
+        selectSection(app, "setup")
         focusAndType(app.textFields["newDepartment.name"], "Inputs Test", in: app)
         if app.keyboards.buttons["Return"].exists { app.keyboards.buttons["Return"].tap() }
         tapVisible(app.buttons["newDepartment.preset"], in: app)
@@ -52,7 +60,7 @@ final class InputsUITests: XCTestCase {
         if app.keyboards.buttons["Return"].exists { app.keyboards.buttons["Return"].tap() }
         tapVisible(app.buttons["doctor.save"], in: app)
         XCTAssertTrue(app.staticTexts["Doctor A"].waitForExistence(timeout: 15), "the invented resident is saved")
-        app.tabBars.buttons["Monthly Inputs"].tap()
+        selectSection(app, "monthlyInputs")
         XCTAssertTrue(app.staticTexts["inputs.monthTitle"].waitForExistence(timeout: 10))
     }
 
@@ -95,7 +103,7 @@ final class InputsUITests: XCTestCase {
         day.tap()
         // Dismiss the compact calendar by clicking the selected section
         // outside its popover, before navigating to another Inputs tab.
-        if previous.exists { app.tabBars.buttons["Monthly Inputs"].tap() }
+        if previous.exists { selectSection(app, "monthlyInputs") }
         pause(app)
     }
 
@@ -105,7 +113,7 @@ final class InputsUITests: XCTestCase {
         let estimated = app.staticTexts["Estimated"].firstMatch
         XCTAssertTrue(estimated.waitForExistence(timeout: 5), "the stored estimated Holiday label")
         let top = app.navigationBars.firstMatch.frame.maxY + 24
-        let bottom = app.tabBars.firstMatch.frame.minY - 40
+        let bottom = app.otherElements["navigation.sections"].frame.minY - 40
         for _ in 0..<12 {
             waitForStableFrame(estimated)
             let frame = estimated.frame
@@ -152,7 +160,7 @@ final class InputsUITests: XCTestCase {
                 return false
             }
             let nav = app.navigationBars.firstMatch.frame
-            let bar = app.tabBars.firstMatch.frame
+            let bar = app.otherElements["navigation.sections"].frame
             let frame = anchor.frame
             let frames = [nav, bar, frame] + actions.map(\.frame)
             guard frames.allSatisfy({ !$0.isEmpty && !$0.isNull && !$0.isInfinite }),
@@ -214,6 +222,13 @@ final class InputsUITests: XCTestCase {
         settle(app)
         attachScreen(app, "inputs-leave")
 
+        let leaveCard = app.buttons["inputs.tab.leave"]
+        XCTAssertTrue(leaveCard.waitForExistence(timeout: 10), "the overview loads real input categories")
+        XCTAssertTrue(leaveCard.label.contains("Entries: 0"), "the empty Leave summary is not invented")
+        attachScreen(app, "inputs-overview-empty")
+        try auditScreen(app)
+        goToTab(app, "leave")
+
         // Leave: the add form opens on the month's own span, so a one-tap
         // save covers the whole month — over any resident's balance.
         tapVisible(app.buttons["inputs.leave.add"], in: app)
@@ -225,6 +240,14 @@ final class InputsUITests: XCTestCase {
         XCTAssertTrue(app.buttons["inputs.leave.add"].waitForExistence(timeout: 5), "the form closes after the save")
         settle(app)
         try auditScreen(app)
+
+        let overview = app.buttons["inputs.overview"]
+        for _ in 0..<8 where !overview.isHittable { app.swipeDown() }
+        tapVisible(overview, in: app)
+        XCTAssertTrue(app.buttons["inputs.tab.leave"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["inputs.tab.leave"].label.contains("Entries: 1"), "the overview refreshes after a saved Leave")
+        attachScreen(app, "inputs-overview-saved-leave")
+        goToTab(app, "leave")
 
         // Balances sub-view: every resident and the entitlements editor.
         tapVisible(app.buttons["inputs.leave.sub.balances"], in: app)
@@ -259,14 +282,12 @@ final class InputsUITests: XCTestCase {
         XCTAssertTrue(reset.waitForExistence(timeout: 10), "the approved request can be reset")
         // Bring the approved row clear of system glass and audit the status
         // token itself, rather than only the earlier pending row.
-        for _ in 0..<6 where reset.frame.maxY > app.tabBars.firstMatch.frame.minY - 40 { app.swipeUp() }
+        for _ in 0..<6 where reset.frame.maxY > app.otherElements["navigation.sections"].frame.minY - 40 { app.swipeUp() }
         waitForSettledApproval(app, reset: reset)
         attachScreen(app, "inputs-requests-approved")
-        for id in ["leave", "requests", "preferences", "holidays", "deadlines"] {
-            let navigation = app.buttons["inputs.tab.\(id)"]
-            XCTAssertTrue(navigation.exists, "the \(id) navigation action stays in the tree while scrolled")
-            XCTAssertFalse(navigation.label.isEmpty, "the \(id) navigation action retains its VoiceOver name while scrolled")
-        }
+        let navigation = app.buttons["inputs.tabs.menu"]
+        XCTAssertTrue(navigation.exists, "the category menu stays in the tree while scrolled")
+        XCTAssertFalse(navigation.label.isEmpty, "the category menu retains its VoiceOver name while scrolled")
         let tree = XCTAttachment(string: app.debugDescription)
         tree.name = "inputs-approved-audit-tree"
         tree.lifetime = .keepAlways
@@ -355,7 +376,7 @@ final class InputsUITests: XCTestCase {
         let dark = XCUIApplication()
         dark.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL", "-EvenrotaAppearance", "dark"]
         dark.launch()
-        dark.tabBars.buttons["Monthly Inputs"].tap()
+        selectSection(dark, "monthlyInputs")
         XCTAssertTrue(dark.staticTexts["inputs.monthTitle"].waitForExistence(timeout: 10))
         goToTab(dark, "holidays")
         try auditEstimatedHoliday(dark, screenshot: "inputs-holidays-estimated-dark-ax5")
@@ -369,7 +390,7 @@ final class InputsUITests: XCTestCase {
         XCTAssertLessThanOrEqual(largeDates.frame.width, dark.windows.firstMatch.frame.width - 64,
                                 "AX5 wraps inside the existing card gutters")
         let visibleTop = dark.navigationBars.firstMatch.frame.maxY + 24
-        let visibleBottom = dark.tabBars.firstMatch.frame.minY - 40
+        let visibleBottom = dark.otherElements["navigation.sections"].frame.minY - 40
         XCTAssertLessThanOrEqual(largeDates.frame.height, visibleBottom - visibleTop,
                                 "the complete AX5 range fits the clear band on both phones")
         print("INPUTS-DATE-PLACEMENT before \(largeDates.frame), band \(visibleTop)...\(visibleBottom)")

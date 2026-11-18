@@ -44,6 +44,7 @@ final class InputsModel {
     private(set) var trainingYearText: String?
 
     @ObservationIgnored private var cachedState: Data?
+    private var viewState: Data?
     @ObservationIgnored private var cachedSnapshot: DepartmentSnapshot?
     @ObservationIgnored private var pending: [String: Transform] = [:]
     @ObservationIgnored private var running: Set<String> = []
@@ -58,6 +59,11 @@ final class InputsModel {
     }
 
     func adopt(month: String) { self.month = month }
+
+    func currentView(for state: Data?) -> InputsViewData? {
+        guard state == viewState, view?.month == month else { return nil }
+        return view
+    }
 
     /// The active department as the screens read it; cached per document text.
     func snapshot(of state: Data?) -> DepartmentSnapshot? {
@@ -80,6 +86,7 @@ final class InputsModel {
             let next = try await core.inputsView(state, dept.id, month: current)
             if !Task.isCancelled, session?.state == state, month == current {
                 view = next
+                viewState = state
                 trainingYearText = try? await core.dateRange(from: next.trainingYearRange.from, to: next.trainingYearRange.to)
             }
         } catch {
@@ -143,6 +150,16 @@ enum InputsTab: String, CaseIterable, Identifiable {
     case leave, requests, preferences, holidays, deadlines
 
     var id: String { rawValue }
+
+    var symbol: String {
+        switch self {
+        case .leave: "beach.umbrella"
+        case .requests: "bubble.left"
+        case .preferences: "slider.horizontal.3"
+        case .holidays: "calendar"
+        case .deadlines: "clock"
+        }
+    }
 
     var title: Text {
         switch self {
@@ -231,35 +248,48 @@ struct InputsScreen: View {
     @Environment(SectionRouter.self) private var router
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var model = InputsModel()
-    @State private var tab: InputsTab = .leave
+    @State private var tab: InputsTab?
 
     var body: some View {
         let dept = model.snapshot(of: session.state)
         ScrollView {
             VStack(alignment: .leading, spacing: Tokens.Spacing.base * 4) {
                 Wordmark(foreground: Color("HomeOnCanvas"))
+                VStack(alignment: .leading, spacing: Tokens.Spacing.base) {
+                    Text(.navigationInputs)
+                        .font(.largeTitle.weight(.semibold))
+                        .accessibilityAddTraits(.isHeader)
+                    Text(.inputsOverviewSubtitle)
+                        .font(.subheadline)
+                        .foregroundStyle(Color("HomeOnCanvas"))
+                }
                 DocumentBanners()
                 if session.status == .ready, dept != nil {
                     monthHeader
-                    Button {
-                        router.rotaMonth = model.month
-                        router.switchTo = .rota
-                    } label: {
-                        Text(.inputsGoToRota)
-                    }
-                    .buttonStyle(SetupButtonStyle())
-                    .accessibilityIdentifier("inputs.goToRota")
                     if let error = model.editError {
                         SetupCard {
                             SetupError(text: Text(verbatim: error)).accessibilityIdentifier("inputs.editError")
                         }
                     }
-                    tabsRow
-                    tabContent(dept)
-                        .padding(Tokens.Spacing.base * 4)
-                        .cardSurface()
-                        .accessibilityElement(children: .contain)
-                        .accessibilityIdentifier("inputs.card")
+                    if tab == nil {
+                        overview
+                    } else {
+                        tabsRow
+                        tabContent(dept)
+                            .padding(Tokens.Spacing.base * 4)
+                            .cardSurface()
+                            .accessibilityElement(children: .contain)
+                            .accessibilityIdentifier("inputs.card")
+                    }
+                    Button {
+                        router.rotaMonth = model.month
+                        router.switchTo = .rota
+                    } label: {
+                        Label { Text(.inputsGoToRota) } icon: { Image(systemName: "calendar") }
+                            .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(SetupButtonStyle(kind: .primary))
+                    .accessibilityIdentifier("inputs.goToRota")
                 } else if session.status == .loading {
                     ProgressView().tint(Color("HomeHighlight"))
                 } else if session.status == .ready {
@@ -272,11 +302,6 @@ struct InputsScreen: View {
         }
         .scrollDismissesKeyboard(.interactively)
         .brandScreen()
-        // The section's stable `screen.*` identity for the shell's walk,
-        // carried by the root container with no visible text: a rendered
-        // eyebrow wraps to two huge lines at AX5 and pushes the tab menu
-        // under the floating tab bar (r1). Children stay individually
-        // accessible, and the marker needs no department in the store.
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("screen.monthlyInputs")
         .navigationTitle(Text(.sectionMonthlyInputs))
@@ -320,58 +345,39 @@ struct InputsScreen: View {
     // MARK: The month header
 
     private var monthHeader: some View {
-        Group {
-            if dynamicTypeSize.isAccessibilitySize {
-                VStack(alignment: .leading, spacing: Tokens.Spacing.base * 2) {
-                    monthTitle
-                    monthButtons
-                }
-            } else {
-                HStack(spacing: Tokens.Spacing.base * 2) {
-                    monthButtons
-                    monthTitle
-                }
-            }
+        HStack(spacing: Tokens.Spacing.base * 2) {
+            monthButton(-1)
+            monthTitle
+            monthButton(1)
         }
+        .padding(Tokens.Spacing.base * 2)
+        .cardSurface()
     }
 
     private var monthTitle: some View {
         Text(verbatim: InputsWords.monthTitle(model.month))
-            .font(.system(Tokens.TextStyle.xl, design: .rounded, weight: .semibold))
-            .foregroundStyle(Color("HomeOnCanvas"))
+            .font(.headline)
+            .foregroundStyle(Color("Text"))
+            .multilineTextAlignment(.center)
             .fixedSize(horizontal: false, vertical: true)
-            .frame(maxWidth: .infinity, alignment: .leading)
+            .frame(maxWidth: .infinity)
             .accessibilityAddTraits(.isHeader)
             .accessibilityIdentifier("inputs.monthTitle")
     }
 
-    private var monthButtons: some View {
-        HStack(spacing: Tokens.Spacing.base * 2) {
-            Button {
-                shift(-1)
-            } label: {
-                Image(systemName: "chevron.backward")
-                    .font(.body.weight(.semibold))
-                    .frame(minWidth: 44, minHeight: 44)
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .foregroundStyle(Color("HomeHighlight"))
-            .accessibilityLabel(Text(.inputsMonthPrev))
-            .accessibilityIdentifier("inputs.month.prev")
-            Button {
-                shift(1)
-            } label: {
-                Image(systemName: "chevron.forward")
-                    .font(.body.weight(.semibold))
-                    .frame(minWidth: 44, minHeight: 44)
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .foregroundStyle(Color("HomeHighlight"))
-            .accessibilityLabel(Text(.inputsMonthNext))
-            .accessibilityIdentifier("inputs.month.next")
+    private func monthButton(_ delta: Int) -> some View {
+        Button {
+            shift(delta)
+        } label: {
+            Image(systemName: delta < 0 ? "chevron.backward" : "chevron.forward")
+                .font(.body.weight(.semibold))
+                .frame(minWidth: 44, minHeight: 44)
+                .contentShape(Rectangle())
         }
+        .buttonStyle(.plain)
+        .foregroundStyle(Color("Text"))
+        .accessibilityLabel(Text(delta < 0 ? .inputsMonthPrev : .inputsMonthNext))
+        .accessibilityIdentifier(delta < 0 ? "inputs.month.prev" : "inputs.month.next")
     }
 
     private func shift(_ delta: Int) {
@@ -386,70 +392,181 @@ struct InputsScreen: View {
 
     // MARK: The tabs
 
+    @ViewBuilder private var overview: some View {
+        if let view = model.currentView(for: session.state) {
+            VStack(spacing: Tokens.Spacing.base * 3) {
+                ForEach(InputsTab.allCases) { candidate in
+                    overviewCard(candidate, view: view)
+                }
+            }
+            .accessibilityIdentifier("inputs.overview.cards")
+        } else {
+            ProgressView().tint(Color("HomeHighlight"))
+                .frame(maxWidth: .infinity)
+                .accessibilityIdentifier("inputs.overview.loading")
+        }
+    }
+
+    private func overviewCard(_ candidate: InputsTab, view: InputsViewData) -> some View {
+        Button { tab = candidate } label: {
+            VStack(alignment: .leading, spacing: Tokens.Spacing.base * 2) {
+                HStack(alignment: .top, spacing: Tokens.Spacing.base * 3) {
+                    Image(systemName: candidate.symbol)
+                        .font(.body.weight(.medium))
+                        .frame(width: 40, height: 40)
+                        .foregroundStyle(Color("HomeOnHighlight"))
+                        .background(Color("HomeHighlight"), in: Circle())
+                        .accessibilityHidden(true)
+                    VStack(alignment: .leading, spacing: Tokens.Spacing.base) {
+                        candidate.title.font(.headline)
+                        scope(candidate).font(.caption).foregroundStyle(Color("Muted"))
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    Image(systemName: "chevron.forward")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(Color("Muted"))
+                        .padding(.top, Tokens.Spacing.base * 2)
+                        .accessibilityHidden(true)
+                }
+                if candidate != .deadlines {
+                    Text(.inputsOverviewEntries(entryCount(candidate, view: view)))
+                        .font(.subheadline.weight(.medium))
+                        .foregroundStyle(Color("Muted"))
+                }
+                if !dynamicTypeSize.isAccessibilitySize {
+                    overviewRows(candidate, view: view)
+                }
+            }
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(Tokens.Spacing.base * 4)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .cardSurface()
+            .contentShape(RoundedRectangle(cornerRadius: Tokens.Radius.xl3))
+        }
+        .buttonStyle(.plain)
+        .accessibilityHint(Text(.inputsOverviewOpenHint))
+        .accessibilityIdentifier("inputs.tab.\(candidate.id)")
+    }
+
+    private func scope(_ candidate: InputsTab) -> Text {
+        switch candidate {
+        case .leave, .requests, .deadlines: Text(.inputsOverviewSelectedMonth)
+        case .preferences: Text(.inputsOverviewAllPreferences)
+        case .holidays: Text(.inputsOverviewAllHolidays)
+        }
+    }
+
+    private func entryCount(_ candidate: InputsTab, view: InputsViewData) -> Int {
+        switch candidate {
+        case .leave: view.leaves.count
+        case .requests: view.requests.count
+        case .preferences: view.preferences.count
+        case .holidays: view.holidays.count
+        case .deadlines: 0
+        }
+    }
+
+    @ViewBuilder private func overviewRows(_ candidate: InputsTab, view: InputsViewData) -> some View {
+        switch candidate {
+        case .leave:
+            ForEach(view.leaves.prefix(2)) { row in
+                overviewRow(Text(verbatim: row.doctorName), detail: dateRange(row.from, row.to))
+            }
+        case .requests:
+            ForEach(view.requests.prefix(2)) { row in
+                overviewRow(Text(verbatim: row.doctorName), detail: Text(verbatim: "\(date(row.date)) · \(InputsWords.status(row.status))"))
+            }
+        case .preferences:
+            ForEach(view.preferences.prefix(2)) { row in
+                overviewRow(Text(verbatim: row.doctorName), detail: Text(verbatim: InputsWords.kind(row.kind)))
+            }
+        case .holidays:
+            ForEach(view.holidays.prefix(2)) { row in
+                overviewRow(Text(verbatim: row.name), detail: dateRange(row.from, row.to))
+            }
+        case .deadlines:
+            overviewRow(Text(.inputsDeadlinesRequestDeadline), detail: deadline(view.requestDeadline))
+            overviewRow(Text(.inputsDeadlinesDueDate), detail: deadline(view.dueDate))
+        }
+    }
+
+    private func overviewRow(_ title: Text, detail: Text) -> some View {
+        VStack(alignment: .leading, spacing: Tokens.Spacing.base) {
+            Divider().overlay(Color("Line"))
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .firstTextBaseline, spacing: Tokens.Spacing.base * 3) {
+                    title.fixedSize()
+                    Spacer(minLength: 0)
+                    detail.foregroundStyle(Color("Muted")).fixedSize()
+                }
+                VStack(alignment: .leading, spacing: Tokens.Spacing.base) {
+                    title
+                    detail.foregroundStyle(Color("Muted"))
+                }
+            }
+            .font(.subheadline)
+        }
+    }
+
+    private func date(_ iso: String) -> String {
+        InputsWords.shortDate(iso) ?? String(localized: .inputsInvalidDate)
+    }
+
+    private func dateRange(_ from: String, _ to: String) -> Text {
+        Text(verbatim: "\(date(from)) – \(date(to))")
+    }
+
+    private func deadline(_ iso: String?) -> Text {
+        if let iso { Text(verbatim: date(iso)) } else { Text(.inputsOverviewNotSet) }
+    }
+
     private var tabsRow: some View {
         Group {
             if dynamicTypeSize.isAccessibilitySize {
-                // A native menu keeps every tab reachable without a clipped
-                // horizontal activation point at the largest text sizes.
-                Menu {
-                    tabButtons
-                } label: {
-                    HStack(spacing: Tokens.Spacing.base * 2) {
-                        tab.title
-                            .fixedSize(horizontal: false, vertical: true)
-                        Image(systemName: "chevron.up.chevron.down")
-                            .accessibilityHidden(true)
-                    }
+                VStack(alignment: .leading, spacing: Tokens.Spacing.base * 2) {
+                    overviewButton
+                    tabMenu
                 }
-                .buttonStyle(SetupButtonStyle())
-                .accessibilityIdentifier("inputs.tabs.menu")
             } else {
-                // Wrap the complete labels, including in narrow/RTL windows;
-                // no partially clipped tab is left at a scrolling edge.
-                // Five navigation actions must stay in the accessibility
-                // tree when the editor scrolls. A lazy grid recycles them,
-                // stranding navigation queries and audit element references.
-                Grid(alignment: .leading, horizontalSpacing: Tokens.Spacing.base * 2,
-                     verticalSpacing: Tokens.Spacing.base * 2) {
-                    GridRow { tabButton(.leave); tabButton(.requests) }
-                    GridRow { tabButton(.preferences); tabButton(.holidays) }
-                    GridRow { tabButton(.deadlines); Color.clear.gridCellUnsizedAxes([.horizontal, .vertical]) }
+                HStack(spacing: Tokens.Spacing.base * 2) {
+                    overviewButton
+                    Spacer(minLength: 0)
+                    tabMenu
                 }
             }
         }
     }
 
-    @ViewBuilder private var tabButtons: some View {
-        ForEach(InputsTab.allCases) { candidate in
-            tabButton(candidate)
+    private var overviewButton: some View {
+        Button { tab = nil } label: {
+            Label { Text(.inputsOverview) } icon: { Image(systemName: "square.grid.2x2") }
         }
+        .buttonStyle(SetupButtonStyle())
+        .accessibilityIdentifier("inputs.overview")
     }
 
-    private func tabButton(_ candidate: InputsTab) -> some View {
-        Button {
-            tab = candidate
+    private var tabMenu: some View {
+        Menu {
+            ForEach(InputsTab.allCases) { candidate in
+                Button { tab = candidate } label: {
+                    Label { candidate.title } icon: { Image(systemName: candidate.symbol) }
+                }
+                .accessibilityAddTraits(tab == candidate ? [.isSelected] : [])
+                .accessibilityIdentifier("inputs.tab.\(candidate.id)")
+            }
         } label: {
-            candidate.title
-                .font(.body.weight(.medium))
-                .multilineTextAlignment(.center)
-                .fixedSize(horizontal: false, vertical: true)
-                .foregroundStyle(Color(tab == candidate ? "HomeOnHighlight" : "Text"))
-                .padding(.vertical, Tokens.Spacing.base * 2)
-                .padding(.horizontal, Tokens.Spacing.base * 3)
-                .frame(maxWidth: .infinity, minHeight: Tokens.Spacing.base * 16)
-                .background(Color(tab == candidate ? "HomeHighlight" : "Surface"), in: Capsule())
-                .overlay(Capsule().strokeBorder(Color(tab == candidate ? "HomeHighlight" : "Line")))
-                .contentShape(Capsule())
+            HStack(spacing: Tokens.Spacing.base * 2) {
+                tab?.title.fixedSize(horizontal: false, vertical: true)
+                Image(systemName: "chevron.up.chevron.down").accessibilityHidden(true)
+            }
         }
-        .buttonStyle(.plain)
-        .accessibilityLabel(candidate.title)
-        .accessibilityAddTraits(tab == candidate ? [.isSelected] : [])
-        .accessibilityIdentifier("inputs.tab.\(candidate.id)")
+        .buttonStyle(SetupButtonStyle(kind: .primary))
+        .accessibilityIdentifier("inputs.tabs.menu")
     }
 
     @ViewBuilder
     private func tabContent(_ dept: DepartmentSnapshot?) -> some View {
-        if let dept, let state = session.state {
+        if let dept, let state = session.state, let tab {
             switch tab {
             case .leave: InputsLeaveTab(dept: dept, model: model, state: state)
             case .requests: InputsRequestsTab(dept: dept, model: model, state: state)

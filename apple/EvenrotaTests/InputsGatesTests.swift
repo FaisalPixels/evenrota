@@ -11,6 +11,30 @@ import XCTest
 
 final class InputsGatesTests: XCTestCase {
 
+    @MainActor func testOverviewRejectsAViewFromAnotherMonthOrDocument() async throws {
+        let folder = try StoreFolder.make()
+        let (state, _) = try deadlineState()
+        _ = try await DocumentStore(directory: folder).save(state, expectedVersion: 0)
+        let window = DocumentSession(store: DocumentStore(directory: folder), engine: { await SharedEngine.get() })
+        await window.load()
+        let model = InputsModel(core: InputsCore(engine: { await SharedEngine.get() }), month: "2026-04")
+        model.attach(window)
+        XCTAssertNil(model.currentView(for: window.state), "loading is not an empty overview")
+        await model.refreshView(window.state)
+        XCTAssertNotNil(model.currentView(for: window.state))
+
+        model.adopt(month: "2026-05")
+        XCTAssertNil(model.currentView(for: window.state), "April entries cannot be shown under May")
+        await model.refreshView(window.state)
+        XCTAssertEqual(model.currentView(for: window.state)?.month, "2026-05")
+
+        window.markBackup(at: "2026-04-15T09:30:00Z")
+        XCTAssertNil(model.currentView(for: window.state), "a changed document needs a fresh view")
+        await model.refreshView(window.state)
+        XCTAssertNotNil(model.currentView(for: window.state))
+        await window.flush()
+    }
+
     /// The golden's state after the step that sets the Request Deadline.
     @MainActor private func deadlineState() throws -> (Data, String) {
         let goldens = try XCTUnwrap(JSONSerialization.jsonObject(with: try Fixture.data("inputs-goldens.json")) as? [String: Any])

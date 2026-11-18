@@ -80,10 +80,18 @@ final class ProductAcceptanceUITests: XCTestCase {
         tapVisible(app.tabBars.buttons["Monthly Inputs"], in: app)
         captureBrand(app, "inputs", appearance, app.staticTexts["inputs.monthTitle"])
         for tab in ["leave", "requests", "preferences", "holidays"] {
-            tapVisible(app.buttons["inputs.tab.\(tab)"], in: app)
+            if app.buttons["inputs.tabs.menu"].exists {
+                tapVisible(app.buttons["inputs.tabs.menu"], in: app)
+                waitForStableFrame(app.buttons["inputs.tab.\(tab)"])
+                app.buttons["inputs.tab.\(tab)"].tap()
+            } else {
+                tapVisible(app.buttons["inputs.tab.\(tab)"], in: app)
+            }
             captureBrand(app, "inputs-\(tab)", appearance, app.buttons["inputs.\(tab).add"])
         }
-        tapVisible(app.buttons["inputs.tab.deadlines"], in: app)
+        tapVisible(app.buttons["inputs.tabs.menu"], in: app)
+        waitForStableFrame(app.buttons["inputs.tab.deadlines"])
+        app.buttons["inputs.tab.deadlines"].tap()
         captureBrand(app, "inputs-deadlines", appearance, app.staticTexts["inputs.deadlines.heading"])
         openSettings(app)
         captureBrand(app, "settings", appearance, app.buttons["backup.export"])
