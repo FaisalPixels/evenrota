@@ -3,6 +3,131 @@ import XCTest
 final class RotaUITests: XCTestCase {
     override func setUp() { continueAfterFailure = false }
 
+    @MainActor func testPublishedWorkingCopyGenerateChoosesBoundary() throws {
+        let app = try launchPublishedWorkingCopy(empty: false)
+        tapVisible(app.buttons["rota.generate"], in: app)
+        XCTAssertTrue(app.buttons["rota.boundary.confirm"].waitForExistence(timeout: 15))
+        XCTAssertFalse(app.buttons["rota.confirmGenerate"].exists)
+        attachScreen(app, "rota-working-copy-generation-boundary")
+    }
+
+    @MainActor func testEmptyPublishedWorkingCopyKeepsRegenerateFromDate() throws {
+        let app = try launchPublishedWorkingCopy(empty: true)
+        tapVisible(app.buttons["Generation options"], in: app)
+        let regenerate = app.buttons["rota.regenerateFrom"]
+        XCTAssertTrue(regenerate.waitForExistence(timeout: 15))
+        XCTAssertTrue(regenerate.isEnabled)
+        tapVisible(regenerate, in: app)
+        XCTAssertTrue(app.buttons["rota.boundary.confirm"].waitForExistence(timeout: 15))
+        attachScreen(app, "rota-empty-published-generation-boundary")
+    }
+
+    @MainActor private func launchPublishedWorkingCopy(empty: Bool) throws -> XCUIApplication {
+        let app = XCUIApplication()
+        app.launchArguments = ["-EvenrotaResetStore", "YES", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        app.launch()
+        XCTAssertTrue(app.buttons["navigation.rota"].waitForExistence(timeout: 15))
+        app.terminate()
+        var state = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: fixtureURL)) as? [String: Any])
+        if empty {
+            var departments = try XCTUnwrap(state["departments"] as? [[String: Any]])
+            let active = try XCTUnwrap(state["activeDepartmentId"] as? String)
+            let index = try XCTUnwrap(departments.firstIndex {
+                ($0["department"] as? [String: Any])?["id"] as? String == active
+            })
+            var months = try XCTUnwrap(departments[index]["months"] as? [String: [String: Any]])
+            var month = try XCTUnwrap(months["2026-05"])
+            var revisions = try XCTUnwrap(month["revisions"] as? [[String: Any]])
+            XCTAssertEqual(revisions.count, 1)
+            revisions[0]["calls"] = [] as [[String: Any]]
+            month["draft"] = [] as [[String: Any]]
+            month["revisions"] = revisions
+            month.removeValue(forKey: "lastGeneration")
+            months["2026-05"] = month
+            departments[index]["months"] = months
+            state["departments"] = departments
+        }
+        let target = try AppStoreFile.url()
+        try FileManager.default.createDirectory(at: target.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try JSONSerialization.data(withJSONObject: state).write(to: target, options: .atomic)
+        app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        app.launch()
+        XCTAssertTrue(app.buttons["navigation.rota"].waitForExistence(timeout: 15))
+        app.buttons["navigation.rota"].tap()
+        try navigateAcceptanceMonth(app)
+        XCTAssertTrue(app.buttons["rota.makeChanges"].waitForExistence(timeout: 15))
+        XCTAssertFalse(app.buttons["rota.generate"].isEnabled)
+        tapVisible(app.buttons["rota.makeChanges"], in: app)
+        XCTAssertTrue(waitUntil { app.buttons["rota.generate"].isEnabled })
+        return app
+    }
+
+    @MainActor func testLargestTextCanGenerateAndReadTheWeek() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-EvenrotaResetStore", "YES", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryL"]
+        app.launch()
+        XCTAssertTrue(app.buttons["navigation.setup"].waitForExistence(timeout: 15))
+        app.buttons["navigation.setup"].tap()
+        tapVisible(app.buttons["newDepartment.sample"], in: app)
+        XCTAssertTrue(app.staticTexts["setup.departmentName"].waitForExistence(timeout: 15))
+        app.buttons["navigation.rota"].tap()
+        XCTAssertTrue(app.staticTexts["rota.monthTitle"].waitForExistence(timeout: 15))
+        app.terminate()
+        app.launchArguments = ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
+        app.launch()
+        let navigation = app.otherElements["navigation.sections"]
+        let rota = app.buttons["navigation.rota"]
+        for _ in 0..<8 where !rota.isHittable { navigation.swipeLeft() }
+        XCTAssertTrue(rota.isHittable)
+        rota.tap()
+        XCTAssertTrue(scrollClearForTap(app.buttons["rota.generate"], in: app))
+        attachScreen(app, "rota-largest-text-generate-reachable")
+        tapVisible(app.buttons["rota.generate"], in: app)
+        XCTAssertTrue(app.otherElements["rota.weekOverview"].waitForExistence(timeout: 120))
+        let nextWeek = app.buttons["rota.week.next"]
+        tapVisible(nextWeek, in: app)
+        XCTAssertTrue(app.buttons["rota.week.previous"].isEnabled)
+        attachScreen(app, "rota-largest-text-week-navigation")
+        let cell = app.otherElements.matching(NSPredicate(format: "identifier BEGINSWITH 'rota.overview.'")).firstMatch
+        XCTAssertTrue(cell.waitForExistence(timeout: 15))
+        let holder = cell.staticTexts.matching(NSPredicate(format: "identifier BEGINSWITH 'rota.call.'")).firstMatch
+        XCTAssertTrue(holder.waitForExistence(timeout: 15))
+        XCTAssertTrue(scrollClearForTap(holder, in: app))
+        XCTAssertTrue(holder.isHittable)
+        XCTAssertFalse(holder.label.isEmpty)
+        attachScreen(app, "rota-largest-text-week-call")
+        holder.tap()
+        XCTAssertTrue(app.buttons["rota.close"].waitForExistence(timeout: 15))
+        attachScreen(app, "rota-largest-text-call-details")
+    }
+
+    @MainActor func testViewedMonthSurvivesSectionSwitchAndRotation() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-EvenrotaResetStore", "YES"]
+        app.launch()
+        XCTAssertTrue(app.buttons["navigation.setup"].waitForExistence(timeout: 15))
+        app.buttons["navigation.setup"].tap()
+        tapVisible(app.buttons["newDepartment.sample"], in: app)
+        XCTAssertTrue(app.staticTexts["setup.departmentName"].waitForExistence(timeout: 15))
+        app.buttons["navigation.rota"].tap()
+        let heading = app.staticTexts["rota.monthTitle"]
+        XCTAssertTrue(heading.waitForExistence(timeout: 15))
+        let initial = heading.label
+        tapVisible(app.buttons["rota.month.previous"], in: app)
+        XCTAssertTrue(waitUntil { heading.label != initial })
+        let selected = heading.label
+
+        app.buttons["navigation.home"].tap()
+        app.buttons["navigation.rota"].tap()
+        XCTAssertTrue(waitForLabel(app.staticTexts["rota.monthTitle"], selected))
+
+        defer { XCUIDevice.shared.orientation = .portrait }
+        XCUIDevice.shared.orientation = .landscapeLeft
+        XCTAssertTrue(waitForLabel(app.staticTexts["rota.monthTitle"], selected))
+        XCUIDevice.shared.orientation = .portrait
+        XCTAssertTrue(waitForLabel(app.staticTexts["rota.monthTitle"], selected))
+    }
+
     @MainActor func testPinAndUndoRestoreTheSelectedCall() throws {
         let app = launch()
         openSampleRota(app)
