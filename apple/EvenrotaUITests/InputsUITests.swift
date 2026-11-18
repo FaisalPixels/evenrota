@@ -7,6 +7,10 @@
 import XCTest
 
 final class InputsUITests: XCTestCase {
+    override func setUp() {
+        super.setUp()
+        continueAfterFailure = false
+    }
 
     @MainActor private func selectSection(_ app: XCUIApplication, _ id: String) {
         let section = app.buttons["navigation.\(id)"]
@@ -215,8 +219,9 @@ final class InputsUITests: XCTestCase {
     }
 
     @MainActor func testWalkTheFiveTabs() throws {
+        XCUIDevice.shared.appearance = .light
         let app = XCUIApplication()
-        app.launchArguments += ["-EvenrotaResetStore", "YES"]
+        app.launchArguments += ["-EvenrotaResetStore", "YES", "-EvenrotaAppearance", "light"]
         app.launch()
         openSaudiInputs(app)
         settle(app)
@@ -430,8 +435,9 @@ final class InputsUITests: XCTestCase {
     /// The late-add gate: after the Request Deadline, the passed message and
     /// the confirmation tick that enables Save.
     @MainActor func testLateAddPastTheRequestDeadline() throws {
+        XCUIDevice.shared.appearance = .light
         let app = XCUIApplication()
-        app.launchArguments += ["-EvenrotaResetStore", "YES"]
+        app.launchArguments += ["-EvenrotaResetStore", "YES", "-EvenrotaAppearance", "light"]
         app.launch()
         openInputs(app)
         goToTab(app, "deadlines")
@@ -461,8 +467,9 @@ final class InputsUITests: XCTestCase {
     /// A check cancelled mid-flight: Approve tapped, the tab left before the
     /// check returns, back again — nothing crashes and the row is consistent.
     @MainActor func testApproveCheckCancelledByNavigation() throws {
+        XCUIDevice.shared.appearance = .light
         let app = XCUIApplication()
-        app.launchArguments += ["-EvenrotaResetStore", "YES", "-EvenrotaInputsHoldApproval", "YES"]
+        app.launchArguments += ["-EvenrotaResetStore", "YES", "-EvenrotaInputsHoldApproval", "YES", "-EvenrotaAppearance", "light"]
         app.launch()
         openInputs(app)
         goToTab(app, "requests")
@@ -491,11 +498,11 @@ final class InputsUITests: XCTestCase {
 
     /// Dark mode at the largest accessibility text size, every tab audited.
     @MainActor func testDarkModeAX5EveryTab() throws {
+        XCUIDevice.shared.appearance = .dark
+        defer { XCUIDevice.shared.appearance = .light }
         let app = XCUIApplication()
         app.launchArguments += ["-EvenrotaResetStore", "YES", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL", "-EvenrotaAppearance", "dark"]
         app.launch()
-        XCUIDevice.shared.appearance = .dark
-        defer { XCUIDevice.shared.appearance = .light }
         openInputs(app)
         for tab in ["leave", "requests", "preferences", "holidays", "deadlines"] {
             goToTab(app, tab)
@@ -521,8 +528,9 @@ final class InputsUITests: XCTestCase {
 
     /// Right to left: the month arrows mirror.
     @MainActor func testRightToLeftMirroring() throws {
+        XCUIDevice.shared.appearance = .light
         let app = XCUIApplication()
-        app.launchArguments += ["-EvenrotaResetStore", "YES", "-AppleTextDirection", "YES", "-NSForceRightToLeftWritingDirection", "YES"]
+        app.launchArguments += ["-EvenrotaResetStore", "YES", "-AppleTextDirection", "YES", "-NSForceRightToLeftWritingDirection", "YES", "-EvenrotaAppearance", "light"]
         app.launch()
         openInputs(app)
         let prev = app.buttons["inputs.month.prev"]
