@@ -334,7 +334,8 @@ final class SetupUITests: XCTestCase {
         let overviewScroll = app.scrollViews.containing(.staticText, identifier: "setup.departmentName").firstMatch
         XCTAssertGreaterThanOrEqual(overviewScroll.frame.minY, statusBottom,
                                     "Setup's scroll viewport must not extend behind the status-bar cover")
-        try auditSetupOverview(app, anchor: app.staticTexts["Build your Department"], top: statusBottom)
+        XCTAssertEqual(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "setup.shortcut.")).count, 0)
+        try auditSetupOverview(app, anchor: app.staticTexts["setup.overview.subtitle"], top: statusBottom)
         try auditSetupOverview(app, anchor: app.buttons["setup.step.department"], top: statusBottom)
         let people = app.descendants(matching: .any).matching(identifier: "setup.overview.people").firstMatch
         XCTAssertTrue(scrollClearForTap(people, in: app))

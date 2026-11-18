@@ -122,19 +122,16 @@ struct SetupScreen: View {
     private func header(_ dept: DepartmentSnapshot?) -> some View {
         VStack(alignment: .leading, spacing: Tokens.Spacing.base) {
             Text(.sectionSetup)
-                .font(.system(Tokens.TextStyle.sm, weight: .semibold))
-                .textCase(.uppercase)
-                .foregroundStyle(Color("HomeHighlight"))
+                .font(.largeTitle.weight(.semibold))
+                .foregroundStyle(Color("HomeOnCanvas"))
                 .accessibilityAddTraits(.isHeader)
                 .accessibilityIdentifier("screen.setup")
             if horizontalSizeClass == .compact {
-                Text(.sectionSetup)
-                    .font(.largeTitle.weight(.semibold))
-                    .foregroundStyle(Color("HomeOnCanvas"))
                 Text("setupOverviewSubtitle")
-                    .font(.body)
+                    .font(.subheadline)
                     .foregroundStyle(Color("HomeOnCanvas"))
                     .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("setup.overview.subtitle")
             } else if let dept {
                 Text(verbatim: dept.name)
                     .font(.system(Tokens.TextStyle.xl2, design: .rounded, weight: .semibold))
@@ -245,47 +242,31 @@ private struct SetupOverview: View {
     private var units: String { model.view?.unitLabelPlural ?? dept.unitLabel }
     var body: some View {
         VStack(alignment: .leading, spacing: Tokens.Spacing.base * 4) {
-            if !dynamicTypeSize.isAccessibilitySize {
-                HStack(spacing: Tokens.Spacing.base) {
-                    ForEach(SetupStep.allCases) { step in
-                        Button { openStep(step) } label: {
-                            Text(step.rawValue + 1, format: .number)
-                                .font(.headline)
-                                .frame(maxWidth: .infinity, minHeight: 44)
-                                .foregroundStyle(Color(step == current ? "OnAccent" : "HomeOnCanvas"))
-                                .background(step == current ? Color("Accent") : .clear, in: Circle())
-                                .overlay(Circle().strokeBorder(Color("HomeOnCanvas").opacity(0.5)))
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel(Text(verbatim: step.title(units: units)))
-                        .accessibilityAddTraits(step == current ? [.isSelected] : [])
-                        .accessibilityIdentifier("setup.shortcut.\(step.id)")
-                    }
+            SetupCard {
+                stepRow(.department, title: "setupOverviewDepartment") {
+                    Text(verbatim: dept.name)
+                        .font(.body)
+                        .accessibilityIdentifier("setup.departmentName")
+                    Text(verbatim: SetupWords.preset(dept.presetId))
+                        .font(.subheadline)
+                        .foregroundStyle(Color("Muted"))
                 }
             }
 
-            stepCard(.department, title: "setupOverviewDepartment", symbol: "building.2") {
-                Text(verbatim: dept.name)
-                    .font(.headline)
-                    .accessibilityIdentifier("setup.departmentName")
-                Text(verbatim: SetupWords.preset(dept.presetId))
-                    .font(.subheadline)
-                    .foregroundStyle(Color("Muted"))
-            }
-
             SetupCard(identifier: "setup.overview.people") {
-                cardHeading("setupOverviewPeople", symbol: "person.2")
+                cardHeading("setupOverviewPeople")
                 let gradeLayout = dynamicTypeSize.isAccessibilitySize
                     ? AnyLayout(VStackLayout(alignment: .leading, spacing: Tokens.Spacing.base * 3))
                     : AnyLayout(HStackLayout(alignment: .top, spacing: Tokens.Spacing.base * 3))
                 ForEach(Array(stride(from: 0, to: dept.grades.count, by: 2)), id: \.self) { start in
                     gradeLayout {
                         ForEach(Array(dept.grades.dropFirst(start).prefix(2))) { grade in
-                            VStack(alignment: .leading, spacing: Tokens.Spacing.base) {
-                                Text(dept.doctors.filter { $0.gradeId == grade.id }.count, format: .number)
-                                    .font(.title2.weight(.semibold)).monospacedDigit()
+                            HStack(alignment: .firstTextBaseline, spacing: Tokens.Spacing.base * 2) {
                                 Text(verbatim: grade.name).font(.subheadline)
                                     .foregroundStyle(Color("Muted"))
+                                Spacer(minLength: 0)
+                                Text(dept.doctors.filter { $0.gradeId == grade.id }.count, format: .number)
+                                    .font(.subheadline.weight(.semibold)).monospacedDigit()
                             }
                             .fixedSize(horizontal: false, vertical: true)
                             .frame(maxWidth: .infinity, alignment: .leading)
@@ -294,46 +275,48 @@ private struct SetupOverview: View {
                         }
                     }
                 }
-                let layout = dynamicTypeSize.isAccessibilitySize
-                    ? AnyLayout(VStackLayout(alignment: .leading, spacing: Tokens.Spacing.base * 2))
-                    : AnyLayout(HStackLayout(spacing: Tokens.Spacing.base * 4))
-                layout {
+                VStack(spacing: 0) {
+                    Divider()
                     stepLink(.people)
+                    Divider()
                     stepLink(.residents)
                 }
             }
 
-            stepCard(.slots, title: .setupStepSlots, symbol: "calendar") {
-                Text(dept.slots.count, format: .number)
-                    .font(.title2.weight(.semibold)).monospacedDigit()
-                    .accessibilityIdentifier("setup.overview.slotCount")
-                ForEach(dept.slots) { slot in
-                    Text(verbatim: slot.name).font(.subheadline)
+            SetupCard {
+                VStack(alignment: .leading, spacing: Tokens.Spacing.base * 3) {
+                    stepRow(.slots, title: .setupStepSlots) {
+                        HStack(alignment: .firstTextBaseline) {
+                            Text("setupOverviewSlotCount")
+                            Text(dept.slots.count, format: .number).monospacedDigit()
+                                .accessibilityIdentifier("setup.overview.slotCount")
+                        }
+                        .font(.subheadline)
                         .foregroundStyle(Color("Muted"))
+                        Text(verbatim: dept.slots.map(\.name).joined(separator: ", "))
+                            .font(.subheadline).foregroundStyle(Color("Muted"))
+                    }
+                    Divider()
+                    stepRow(.rules, title: .setupStepRules) {
+                        Text("setupOverviewRulesHint").font(.subheadline)
+                            .foregroundStyle(Color("Muted"))
+                    }
+                    Divider()
+                    stepRow(.opening, title: .setupStepOpening) {
+                        Text("setupOverviewOpeningHint").font(.subheadline)
+                            .foregroundStyle(Color("Muted"))
+                    }
                 }
-            }
-
-            stepCard(.rules, title: .setupStepRules, symbol: "doc.text") {
-                Text("setupOverviewRulesHint").font(.subheadline)
-                    .foregroundStyle(Color("Muted"))
-                let layout = dynamicTypeSize.isAccessibilitySize
-                    ? AnyLayout(VStackLayout(alignment: .leading, spacing: Tokens.Spacing.base * 2))
-                    : AnyLayout(HStackLayout(spacing: Tokens.Spacing.base * 3))
-                layout {
-                    Text(.setupRulesStrengthHard)
-                    Text(.setupRulesStrengthStrict)
-                    Text(.setupRulesStrengthSoft)
-                }
-                .font(.body.weight(.medium))
             }
 
             SetupCard(identifier: "setup.overview.imports") {
-                cardHeading("setupOverviewImports", symbol: "square.and.arrow.down")
+                cardHeading("setupOverviewImports")
                 Button { doctorImportOpen = true } label: {
                     actionLabel(Text(.importDoctorsButton))
                 }
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("setup.overview.importDoctors")
+                Divider()
                 Button { rotaImportOpen = true } label: {
                     actionLabel(Text(.importRotaSettingsLink))
                 }
@@ -344,16 +327,15 @@ private struct SetupOverview: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
 
-            stepCard(.opening, title: .setupStepOpening, symbol: "clock.arrow.circlepath") {
-                Text("setupOverviewOpeningHint").font(.subheadline)
-                    .foregroundStyle(Color("Muted"))
-            }
-
             Button { openStep(current) } label: {
-                Label { Text("setupOverviewContinue") } icon: { Image(systemName: "arrow.forward") }
-                    .frame(maxWidth: .infinity, minHeight: 44)
+                VStack(alignment: .leading, spacing: Tokens.Spacing.base) {
+                    actionLabel(Text("setupOverviewContinue"))
+                    Text(verbatim: current.title(units: units)).font(.subheadline)
+                        .foregroundStyle(Color("Muted"))
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .buttonStyle(SetupButtonStyle(kind: .primary))
+            .buttonStyle(SetupButtonStyle())
             .accessibilityIdentifier("setup.overview.continue")
         }
         .foregroundStyle(Color("Text"))
@@ -365,29 +347,20 @@ private struct SetupOverview: View {
         }
     }
 
-    private func cardHeading(_ title: LocalizedStringResource, symbol: String) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: Tokens.Spacing.base * 3) {
-            if !dynamicTypeSize.isAccessibilitySize {
-                Image(systemName: symbol).font(.title2)
-                    .foregroundStyle(Color("AccentStrong"))
-                    .accessibilityHidden(true)
-            }
-            Text(dynamicTypeSize.isAccessibilitySize ? String(localized: title) : String(localized: title).localizedUppercase)
-                .font(.caption.weight(.semibold))
-                .kerning(dynamicTypeSize.isAccessibilitySize ? 0 : 2)
-                .foregroundStyle(Color("Muted"))
-                .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .accessibilityAddTraits(.isHeader)
-        }
+    private func cardHeading(_ title: LocalizedStringResource) -> some View {
+        Text(title)
+            .font(.headline)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .accessibilityAddTraits(.isHeader)
     }
 
-    private func stepCard<Content: View>(_ step: SetupStep, title: LocalizedStringResource, symbol: String,
+    private func stepRow<Content: View>(_ step: SetupStep, title: LocalizedStringResource,
                                          @ViewBuilder content: @escaping () -> Content) -> some View {
         Button { openStep(step) } label: {
-            SetupCard {
+            VStack(alignment: .leading, spacing: Tokens.Spacing.base * 2) {
                 HStack(alignment: .top, spacing: Tokens.Spacing.base * 3) {
-                    cardHeading(title, symbol: symbol)
+                    cardHeading(title)
                     if !dynamicTypeSize.isAccessibilitySize {
                         Image(systemName: "chevron.forward").font(.body)
                             .foregroundStyle(Color("Muted")).accessibilityHidden(true)
@@ -396,6 +369,8 @@ private struct SetupOverview: View {
                 VStack(alignment: .leading, spacing: Tokens.Spacing.base * 2, content: content)
                     .fixedSize(horizontal: false, vertical: true)
             }
+            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier("setup.step.\(step.id)")

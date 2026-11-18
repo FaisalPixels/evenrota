@@ -2,7 +2,8 @@
   "sourceLanguage": "en",
   "version": "1.0",
   "strings": {
-    "setupOverviewSubtitle": { "extractionState": "manual", "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Build your Department" } } } },
+    "setupOverviewSubtitle": { "extractionState": "manual", "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Department configuration" } } } },
+    "setupOverviewSlotCount": { "extractionState": "manual", "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Slots:" } } } },
     "setupOverviewDepartment": { "extractionState": "manual", "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Department" } } } },
     "setupOverviewPeople": { "extractionState": "manual", "localizations": { "en": { "stringUnit": { "state": "translated", "value": "People" } } } },
     "setupOverviewRulesHint": { "extractionState": "manual", "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Review rule strengths, limits and weights." } } } },
