@@ -78,6 +78,20 @@ final class ShellUITests: XCTestCase {
 
     @MainActor func testHomeReferenceDark() throws { try captureHomeReference(appearance: "dark") }
 
+    @MainActor func testHomePreparationRowsOpenSetup() throws {
+        for size in ["UICTContentSizeCategoryL", "UICTContentSizeCategoryAccessibilityXXXL"] {
+            let app = try launchHomeFixture(appearance: "light", arguments: ["-UIPreferredContentSizeCategoryName", size])
+            for id in ["home.doctorCount", "home.slotCount"] {
+                tapVisible(app.buttons[id], in: app)
+                XCTAssertTrue(app.staticTexts["screen.setup"].waitForExistence(timeout: 15), "The whole \(id) row opens Setup")
+                tapHomeNavigation("home", in: app)
+                XCTAssertTrue(app.buttons[id].waitForExistence(timeout: 15))
+            }
+            attachScreen(app, "home-preparation-routing-\(size)")
+            app.terminate()
+        }
+    }
+
     @MainActor func testHomeQuickActionsPreserveMonthAndReviewBeforeChangingCalls() throws {
         let app = try launchHomeFixture(appearance: "light")
         tapHomeNavigation("rota", in: app)
