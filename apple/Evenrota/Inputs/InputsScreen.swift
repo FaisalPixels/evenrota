@@ -30,14 +30,18 @@ final class SectionRouter {
 @MainActor @Observable
 final class InputsModel {
     typealias Transform = @MainActor (Data) async throws -> Data
+    typealias ViewLoader = @MainActor (Data, String, String) async throws -> InputsViewData
 
     @ObservationIgnored let core: InputsCore
+    @ObservationIgnored private let loadView: ViewLoader
     @ObservationIgnored private(set) weak var session: DocumentSession?
 
     /// The month on screen (YYYY-MM), kept through navigation.
     private(set) var month: String
     /// The web helpers' view of the department for `month`.
     private(set) var view: InputsViewData?
+    /// The last failure to load the current month's overview.
+    private(set) var viewError: String?
     /// The last edit the core refused, shown above the tabs.
     private(set) var editError: String?
     /// The formatted Training-Year range for the Balances heading.
@@ -45,13 +49,18 @@ final class InputsModel {
 
     @ObservationIgnored private var cachedState: Data?
     private var viewState: Data?
+    @ObservationIgnored private var viewRequestGeneration = 0
     @ObservationIgnored private var cachedSnapshot: DepartmentSnapshot?
     @ObservationIgnored private var pending: [String: Transform] = [:]
     @ObservationIgnored private var running: Set<String> = []
 
-    init(core: InputsCore = InputsCore(), month: String? = nil, clock: SetupClock = SetupClock()) {
+    init(core: InputsCore = InputsCore(), month: String? = nil, clock: SetupClock = SetupClock(),
+         loadView: ViewLoader? = nil) {
         self.core = core
         self.month = month ?? String(clock.today().prefix(7))
+        self.loadView = loadView ?? { state, departmentId, month in
+            try await core.inputsView(state, departmentId, month: month)
+        }
     }
 
     func attach(_ session: DocumentSession) {
@@ -77,20 +86,31 @@ final class InputsModel {
 
     /// Re-reads the tabs' view after the document or the month changed.
     func refreshView(_ state: Data?) async {
+        viewRequestGeneration &+= 1
+        let requestGeneration = viewRequestGeneration
+        let currentMonth = month
+        viewError = nil
+
         guard let state, let dept = DepartmentSnapshot.active(in: state) else {
             view = nil
+            viewState = nil
             return
         }
         do {
-            let current = month
-            let next = try await core.inputsView(state, dept.id, month: current)
-            if !Task.isCancelled, session?.state == state, month == current {
-                view = next
-                viewState = state
-                trainingYearText = try? await core.dateRange(from: next.trainingYearRange.from, to: next.trainingYearRange.to)
-            }
+            let next = try await loadView(state, dept.id, currentMonth)
+            guard !Task.isCancelled, viewRequestGeneration == requestGeneration,
+                  session?.state == state, month == currentMonth else { return }
+            let trainingYear = try? await core.dateRange(from: next.trainingYearRange.from, to: next.trainingYearRange.to)
+            guard !Task.isCancelled, viewRequestGeneration == requestGeneration,
+                  session?.state == state, month == currentMonth else { return }
+            view = next
+            viewState = state
+            viewError = nil
+            trainingYearText = trainingYear
         } catch {
-            if !Task.isCancelled { editError = Self.failed(error) }
+            guard !Task.isCancelled, viewRequestGeneration == requestGeneration,
+                  session?.state == state, month == currentMonth else { return }
+            viewError = Self.failed(error)
         }
     }
 
@@ -400,6 +420,19 @@ struct InputsScreen: View {
                 }
             }
             .accessibilityIdentifier("inputs.overview.cards")
+        } else if let error = model.viewError {
+            SetupCard(identifier: "inputs.overview.loadError") {
+                SetupError(text: Text(verbatim: error))
+                    .accessibilityIdentifier("inputs.overview.error")
+                Button {
+                    Task { await model.refreshView(session.state) }
+                } label: {
+                    Label { Text(.rotaRefresh) } icon: { Image(systemName: "arrow.clockwise") }
+                        .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(SetupButtonStyle(kind: .primary))
+                .accessibilityIdentifier("inputs.overview.retry")
+            }
         } else {
             ProgressView().tint(Color("HomeHighlight"))
                 .frame(maxWidth: .infinity)

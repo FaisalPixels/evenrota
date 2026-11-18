@@ -11,6 +11,36 @@ import XCTest
 
 final class InputsGatesTests: XCTestCase {
 
+    private enum InjectedViewFailure: Error { case unavailable }
+
+    @MainActor func testOverviewLoadFailureCanRecoverOnRetry() async throws {
+        let folder = try StoreFolder.make()
+        let (state, _) = try deadlineState()
+        _ = try await DocumentStore(directory: folder).save(state, expectedVersion: 0)
+        let window = DocumentSession(store: DocumentStore(directory: folder), engine: { await SharedEngine.get() })
+        await window.load()
+        let core = InputsCore(engine: { await SharedEngine.get() })
+        var attempts = 0
+        let model = InputsModel(core: core, month: "2026-04", loadView: { state, departmentId, month in
+            attempts += 1
+            if attempts == 1 { throw InjectedViewFailure.unavailable }
+            return try await core.inputsView(state, departmentId, month: month)
+        })
+        model.attach(window)
+        let currentState = try XCTUnwrap(window.state)
+
+        await model.refreshView(currentState)
+        XCTAssertNotNil(model.viewError, "the initial view load failure is visible")
+        XCTAssertNil(model.currentView(for: currentState), "a failed load is not an empty overview")
+        XCTAssertEqual(attempts, 1)
+
+        await model.refreshView(currentState)
+        XCTAssertNil(model.viewError, "a successful retry clears the load error")
+        XCTAssertNotNil(model.currentView(for: currentState), "the real core loader repopulates the overview")
+        XCTAssertEqual(attempts, 2)
+        await window.flush()
+    }
+
     @MainActor func testOverviewRejectsAViewFromAnotherMonthOrDocument() async throws {
         let folder = try StoreFolder.make()
         let (state, _) = try deadlineState()
