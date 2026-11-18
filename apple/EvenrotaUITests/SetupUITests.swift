@@ -303,6 +303,32 @@ final class SetupUITests: XCTestCase {
         try captureSetupOverview(appearance: "dark")
     }
 
+    @MainActor func testSetupOverviewRemainsReachableInPhoneLandscape() throws {
+        guard UIDevice.current.userInterfaceIdiom == .phone else {
+            throw XCTSkip("the phone overview keeps its routes in landscape")
+        }
+        let app = try launchSetupOverview(appearance: "light")
+        defer { XCUIDevice.shared.orientation = .portrait }
+        for orientation in [UIDeviceOrientation.landscapeLeft, .landscapeRight] {
+            XCUIDevice.shared.orientation = orientation
+            XCTAssertTrue(app.staticTexts["setup.overview.subtitle"].waitForExistence(timeout: 10))
+            for id in ["setup.step.department", "setup.step.people", "setup.step.residents",
+                       "setup.step.slots", "setup.step.rules", "setup.step.opening",
+                       "setup.overview.importDoctors", "setup.overview.importRota", "setup.overview.continue"] {
+                let button = app.buttons[id]
+                XCTAssertTrue(button.waitForExistence(timeout: 5))
+                XCTAssertTrue(scrollClearForTap(button, in: app))
+                XCTAssertTrue(button.isHittable)
+            }
+            attachScreen(app, "setup-phone-landscape-\(orientation.rawValue)")
+            tapVisible(app.buttons["setup.overview.continue"], in: app)
+            XCTAssertTrue(waitForLabel(app.staticTexts["setup.stepTitle"], "Department and Preset"))
+            returnToSetupOverview(app)
+        }
+        XCUIDevice.shared.orientation = .portrait
+        XCTAssertTrue(app.staticTexts["setup.overview.subtitle"].waitForExistence(timeout: 10))
+    }
+
     @MainActor private func launchSetupOverview(appearance: String, arguments: [String] = []) throws -> XCUIApplication {
         XCUIDevice.shared.orientation = .portrait
         XCUIDevice.shared.appearance = appearance == "dark" ? .dark : .light

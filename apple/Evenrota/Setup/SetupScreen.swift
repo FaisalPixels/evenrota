@@ -47,10 +47,14 @@ struct SetupScreen: View {
     @State private var pushed: SetupStep?
     @State private var width: CGFloat = 0
 
+    private var usesOverview: Bool {
+        UIDevice.current.userInterfaceIdiom == .phone || horizontalSizeClass == .compact
+    }
+
     var body: some View {
         let dept = model.snapshot(of: session.state)
         Group {
-            if horizontalSizeClass == .compact {
+            if usesOverview {
                 ScrollView {
                     VStack(alignment: .leading, spacing: Tokens.Spacing.base * 4) {
                         Wordmark(foreground: Color("HomeOnCanvas"))
@@ -95,7 +99,7 @@ struct SetupScreen: View {
         .brandScreen()
         .navigationTitle(Text(.sectionSetup))
         .navigationBarTitleDisplayMode(.inline)
-        .toolbar(horizontalSizeClass == .compact && pushed == nil ? .hidden : .visible, for: .navigationBar)
+        .toolbar(usesOverview && pushed == nil ? .hidden : .visible, for: .navigationBar)
         .onAppear {
             model.attach(session)
             adoptTarget()
@@ -126,7 +130,7 @@ struct SetupScreen: View {
                 .foregroundStyle(Color("HomeOnCanvas"))
                 .accessibilityAddTraits(.isHeader)
                 .accessibilityIdentifier("screen.setup")
-            if horizontalSizeClass == .compact {
+            if usesOverview {
                 Text("setupOverviewSubtitle")
                     .font(.subheadline)
                     .foregroundStyle(Color("HomeOnCanvas"))
@@ -150,7 +154,7 @@ struct SetupScreen: View {
             EmptyView() // the banner says why; Settings can restore a backup
         case .ready:
             if let dept {
-                if horizontalSizeClass == .compact {
+                if usesOverview {
                     SetupOverview(dept: dept, model: model, current: current, openStep: openStep)
                 } else if width >= 760 {
                     HStack(alignment: .top, spacing: Tokens.Spacing.base * 6) {
