@@ -5,7 +5,7 @@
  * broken; their costs make up the second- and third-stage objectives.
  */
 import { addDays, diffDays, type ISODate } from './dates';
-import type { MonthContext } from './context';
+import { MonthContext } from './context';
 import { sessionHoursBetween } from './dutyHours';
 import { callCosts, runRecoveryConflict, pairCosts, pairWindowDays, strengthOf, wantedDates, wantedSlots, weightOf } from './evaluate';
 import { countFor, cycleBlockKey, fairnessMeasures, fairnessPlan, fairnessWeight, measuresOf, weekendKey, weekendUnit, type FairnessPlan, type Measure } from './fairness';
@@ -14,7 +14,7 @@ import { LinearModel, type Term } from './lp';
 import { dutyWindows, inDutyWindow, recoveryMember, recoveryRunDates, runReachedMax, RECOVERY_RULES, type DutyWindow } from './runs';
 import { datesBetween } from './dates';
 import { ruleSetting } from './rules';
-import type { Call, Doctor, Id, RuleId, Slot, Strength } from './types';
+import type { Call, Doctor, Id, RuleId, Slot, Strength, RuleSettings } from './types';
 
 export interface XVar {
   v: number;
@@ -149,6 +149,34 @@ export function buildModel(
 
 type Penalise = (ruleId: RuleId, v: number, units: number) => void;
 
+export function addFollowingMonthRules(model: BuiltModel, following: MonthContext, calls: Call[]): void {
+  const rules = Object.fromEntries(Object.entries(following.dept.rules).map(([id, rule]) =>
+    [id, rule.strength === 'hard' ? rule : { ...rule, strength: 'off' }])) as RuleSettings;
+  const ctx = new MonthContext({ ...following.input, department: { ...following.dept, rules } });
+  const xs = model.xs.filter(x => !x.history);
+  for (const call of [...following.recentHistory, ...calls]) {
+    if (!ctx.doctorById.has(call.doctorId) || !ctx.slotById.has(call.slotId)) continue;
+    const v = model.lm.addVar('binary');
+    model.lm.fix(v, 1);
+    xs.push({ v, doctorId: call.doctorId, date: call.date, slotId: call.slotId, fixed: true, history: true });
+  }
+  const doctorXs = new Map<Id, XVar[]>();
+  const bySlotDate = new Map<string, XVar[]>();
+  for (const x of xs) {
+    push(doctorXs, x.doctorId, x);
+    push(bySlotDate, `${x.slotId}|${x.date}`, x);
+  }
+  for (const list of doctorXs.values()) list.sort((a, b) => a.date.localeCompare(b.date));
+  const noPenalty: Penalise = () => {};
+  addPairRules(ctx, model.lm, doctorXs, noPenalty);
+  addRunRecovery(ctx, model.lm, doctorXs, noPenalty);
+  addCountRules(ctx, model.lm, doctorXs, noPenalty, true);
+  addBlockRules(ctx, model.lm, bySlotDate, noPenalty);
+  addWeeklyHours(ctx, model.lm, doctorXs, noPenalty);
+  addRunRules(ctx, model.lm, doctorXs, noPenalty, true);
+  addRollingHours(ctx, model.lm, doctorXs, noPenalty);
+}
+
 /**
  * Adds a slack variable for one breakable rule instance, or nothing when the
  * rule is Hard (the row is then written without slack). Returns the slack.
@@ -234,7 +262,7 @@ function addRunRecovery(ctx: MonthContext, lm: LinearModel, doctorXs: Map<Id, XV
   }
 }
 
-function addCountRules(ctx: MonthContext, lm: LinearModel, doctorXs: Map<Id, XVar[]>, penalise: Penalise): void {
+function addCountRules(ctx: MonthContext, lm: LinearModel, doctorXs: Map<Id, XVar[]>, penalise: Penalise, foldFixed = false): void {
   const callsStrength = strengthOf(ctx, 'maxCallsPerMonth');
   const weekendStrength = strengthOf(ctx, 'maxWeekendsPerMonth');
   const runs = ctx.weekendRuns();
@@ -258,6 +286,7 @@ function addCountRules(ctx: MonthContext, lm: LinearModel, doctorXs: Map<Id, XVa
       const inRun = counting.filter((x) => run.includes(x.date));
       if (!inRun.length) continue;
       const wk = lm.addVar('binary');
+      if (foldFixed && inRun.some((x) => x.fixed)) lm.fix(wk, 1);
       for (const x of inRun) lm.addRow([{ v: x.v, c: 1 }, { v: wk, c: -1 }], '<=', 0);
       runVars.push(wk);
     }
@@ -447,7 +476,7 @@ function addWindowRow(ctx: MonthContext, lm: LinearModel, terms: Term[], w: Duty
   if (lm.addRow(terms, '<=', w.cap, slack === null) && slack !== null) penalise(w.ruleId, slack, 1);
 }
 
-function addRunRules(ctx: MonthContext, lm: LinearModel, doctorXs: Map<Id, XVar[]>, penalise: Penalise): void {
+function addRunRules(ctx: MonthContext, lm: LinearModel, doctorXs: Map<Id, XVar[]>, penalise: Penalise, foldOccupied = false): void {
   const windows = dutyWindows(ctx).filter(w => w.kind !== 'hours');
   if (!windows.length) return;
   for (const list of doctorXs.values()) {
@@ -467,6 +496,8 @@ function addRunRules(ctx: MonthContext, lm: LinearModel, doctorXs: Map<Id, XVar[
           occupied.set(date, o);
           const today = list.filter(x => x.date === date);
           const previous = list.filter(x => x.date === addDays(date, -1) && ctx.isOvernight(ctx.slotById.get(x.slotId)!, x.date));
+          if (foldOccupied && [...today, ...previous].some(x => x.fixed)) lm.fix(o, 1);
+          else if (foldOccupied && !today.length && !previous.length) lm.fix(o, 0);
           // F: two independent lower bounds. Addition would count continuation dates twice.
           lm.addRow([{ v: o, c: 1 }, ...today.map(x => ({ v: x.v, c: -1 }))], '>=', 0);
           lm.addRow([{ v: o, c: 1 }, ...previous.map(x => ({ v: x.v, c: -1 }))], '>=', 0);

@@ -9,7 +9,8 @@
 import { MonthContext } from './context';
 import { formatDate, type ISODate } from './dates';
 import { candidatesFor, summarise } from './explain';
-import { addFairnessTerms, buildModel, callOf, type BuiltModel } from './model';
+import { addFairnessTerms, addFollowingMonthRules, buildModel, callOf, type BuiltModel } from './model';
+import { followingContext, followingMonthRefusal } from './followingMonth';
 import type { Row } from './lp';
 import { defaultSolver, type Solver } from './solver';
 import type {
@@ -47,7 +48,14 @@ export async function generate(input: GenerateInput, solver: Solver = defaultSol
   const warnings = checkDepartment(input.department);
   const scope = scopeOf(ctx, input.regenerateFrom);
   const fixed = fixedCalls(ctx, input, scope, warnings);
+  const fixedRefusal = followingMonthRefusal(input, fixed);
+  if (fixedRefusal) return {
+    status: 'failed', calls: fixed, stages: [], warnings, followingMonthRefusal: fixedRefusal,
+    ...evaluateMonth(ctx, fixed, { emptyScope: scope }),
+  };
   const model = buildModel(ctx, fixed, scope, { seed: input.options?.seed });
+  const following = followingContext(input);
+  if (following) addFollowingMonthRules(model, following, input.followingMonth!.calls);
 
   const staged = await solveStages(ctx, model, solver, input.options);
   if (!staged.values) {
@@ -61,6 +69,11 @@ export async function generate(input: GenerateInput, solver: Solver = defaultSol
   }
 
   const calls = extractCalls(model, staged.values);
+  const boundaryRefusal = followingMonthRefusal(input, calls);
+  if (boundaryRefusal) return {
+    status: 'failed', calls: fixed, stages: staged.stages, warnings, followingMonthRefusal: boundaryRefusal,
+    ...evaluateMonth(ctx, fixed, { emptyScope: scope }),
+  };
   const result = evaluateMonth(ctx, calls, { generated: true });
   if (Math.abs(result.strictCost - staged.strictObjective) > 1e-6 * Math.max(1, staged.strictObjective)) {
     warnings.push(

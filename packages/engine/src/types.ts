@@ -376,6 +376,8 @@ export interface MonthInput {
 }
 
 export interface GenerateInput extends MonthInput {
+  /** Authoritative Calls in the immediate next month; fixed context, never output. */
+  followingMonth?: { month: MonthKey; calls: Call[]; published?: boolean };
   pinned?: Call[];
   /** The current Draft's Calls. With `regenerateFrom`, those before that date are kept. */
   keep?: Call[];
@@ -529,6 +531,7 @@ export interface ValidationResult {
 }
 
 export interface GenerateResult extends ValidationResult {
+  followingMonthRefusal?: { month: MonthKey; breaks: RuleBreak[]; currentCalls: string[]; followingCalls: string[]; message: string };
   status: 'optimal' | 'time-limit' | 'failed';
   /** The whole month: kept, pinned and generated Calls. */
   calls: Call[];
