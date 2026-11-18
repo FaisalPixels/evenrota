@@ -614,13 +614,17 @@ final class SetupUITests: XCTestCase {
     /// Review 2026-10-21: one pan rule, one switch-touch rule and one clear
     /// band on every device, from measured geometry only.
     func testSharedGestureGeometryHasNoDeviceBranch() {
-        for offset: CGFloat in [-300, -34, -12, -1, 1, 5, 33, 34, 120] {
+        for offset: CGFloat in [-300, -34, -33.999999999999986, -12, -1, 1, 5, 33, 33.999999999999986, 34, 120] {
             let legs = ContentPan.legs(for: offset)
             XCTAssertEqual(legs.reduce(0, +), offset, accuracy: 0.001, "the legs sum to the correction \(offset)")
             XCTAssertTrue(legs.allSatisfy { ContentPan.fingerTravel(for: $0) >= ContentPan.minimumTravel },
                           "every leg crosses the pan threshold: \(legs)")
         }
         XCTAssertEqual(ContentPan.legs(for: 12), [46, -34])
+        let measuredReturn: CGFloat = 28 - 61.999999999999986
+        XCTAssertEqual(ContentPan.legs(for: measuredReturn), [-34],
+                       "rounding must not turn the return leg into another overshoot")
+        XCTAssertEqual(ContentPan.legs(for: -measuredReturn), [34])
         XCTAssertEqual(ContentPan.legs(for: 0), [])
         XCTAssertEqual(ContentPan.legs(for: .nan), [])
 
