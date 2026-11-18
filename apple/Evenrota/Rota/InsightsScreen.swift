@@ -6,6 +6,7 @@ struct InsightsScreen: View {
     @Environment(SectionRouter.self) private var router
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var model: InsightsModel
     @State private var year = false
     @State private var grade = ""
@@ -53,6 +54,7 @@ struct InsightsScreen: View {
                     Button { Task { await model.refresh() } } label: { Text(.rotaRefresh) }
                         .buttonStyle(SetupButtonStyle())
                 }
+                .id("insights.failed")
             }
             if model.isLoading { ProgressView().tint(Color("HomeHighlight")).accessibilityLabel(Text("insightsLoading")) }
             if model.isCurrent(session) {
@@ -93,14 +95,37 @@ struct InsightsScreen: View {
     }
 
     private var scrollingContent: some View {
-        ScrollView {
-            cardStack
-                .frame(maxWidth: 640, alignment: .leading)
-                .padding(Tokens.Spacing.base * 4)
-                .padding(.bottom, Tokens.Spacing.base * 8)
-                .frame(maxWidth: .infinity, alignment: .leading)
+        ScrollViewReader { proxy in
+            ScrollView {
+                cardStack
+                    .frame(maxWidth: 640, alignment: .leading)
+                    .padding(Tokens.Spacing.base * 4)
+                    .padding(.bottom, Tokens.Spacing.base * 8)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .accessibilityIdentifier("screen.\(section.id)")
+            .onChange(of: model.proposal != nil) { _, hasProposal in
+                guard hasProposal else { return }
+                reveal("compare.useDraft", announcement: String(localized: "compareProposalReady"), with: proxy)
+            }
+            .onChange(of: model.failed) { _, failed in
+                guard failed else { return }
+                reveal("insights.failed", announcement: String(localized: "insightsFailed"), with: proxy)
+            }
         }
-        .accessibilityIdentifier("screen.\(section.id)")
+    }
+
+    private func reveal(_ id: String, announcement: String, with proxy: ScrollViewProxy) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) {
+            if reduceMotion {
+                var transaction = Transaction()
+                transaction.disablesAnimations = true
+                withTransaction(transaction) { proxy.scrollTo(id, anchor: .bottom) }
+            } else {
+                withAnimation { proxy.scrollTo(id, anchor: .bottom) }
+            }
+            AccessibilityNotification.Announcement(announcement).post()
+        }
     }
 
     var body: some View {
@@ -277,7 +302,9 @@ struct InsightsScreen: View {
                     .buttonStyle(SetupButtonStyle(kind: .primary))
                     .disabled(!model.canApply)
                     .accessibilityIdentifier("compare.useDraft")
+                    .id("compare.useDraft")
             }
+            .id("compare.proposal")
         }
     }
 

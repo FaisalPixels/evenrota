@@ -1,12 +1,15 @@
 import { describe, expect, it, vi, afterEach } from 'vitest';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { validateRota } from '@rota/engine';
 import type { Call, CandidateNote, ISODate, MonthKey, RuleBreak, ValidationResult, WhatWouldItTake } from '@rota/engine';
 import { setEngineForTests, type EngineClient } from '../../engine/client';
-import { newDepartmentRecord } from '../../state/factory';
+import { emptyMonth, newDepartmentRecord } from '../../state/factory';
+import { monthInput } from '../../state/selectors';
 import type { DepartmentRecord } from '../../state/types';
 import type { RotaMonthState } from './useRotaMonth';
 import { SlotPanel } from './SlotPanel';
 import type { SelectedCell } from './RotaGrid';
+import { nextMonthBoundaryInputs } from './boundary';
 
 if (typeof HTMLDialogElement !== 'undefined' && !HTMLDialogElement.prototype.showModal) {
   HTMLDialogElement.prototype.showModal = function showModal() { this.open = true; };
@@ -95,6 +98,125 @@ function validateByProposed(baseline: RuleBreak[], proposed: RuleBreak[]): Engin
 
 describe('SlotPanel', () => {
   afterEach(() => setEngineForTests(null));
+
+  it.each(['strict', 'off'] as const)('keeps a legacy missing postCallOff setting unchanged when minRest is %s', (strength) => {
+    const record = newDepartmentRecord('Example General Hospital: General Surgery (invented)', 'generic');
+    record.department.rules.minRest = { ...record.department.rules.minRest, strength };
+    delete (record.department.rules as Partial<typeof record.department.rules>).postCallOff;
+    expect(record.months['2026-05']).toBeUndefined();
+    const following: Call = { doctorId: 'legacy-doctor', date: '2026-05-01', slotId: 'legacy-slot' };
+    record.months['2026-05'] = { ...emptyMonth('2026-05'), draft: [following] };
+    const saved = structuredClone(record);
+
+    const boundary = nextMonthBoundaryInputs(record, MONTH, [], []);
+    expect(boundary?.snapshot.calls).toEqual([following]);
+    expect(boundary?.before.allHardWindows).toBe(true);
+    expect(record.department.rules).not.toHaveProperty('postCallOff');
+    expect(record).toEqual(saved);
+  });
+
+  it('guards rendered candidate edits against a new Hard weeklyHours boundary', async () => {
+    const record = newDepartmentRecord('Example General Hospital: General Surgery (invented)', 'generic');
+    const gradeId = 'invented-grade';
+    record.department.name = 'Example General Hospital: General Surgery (invented)';
+    record.department.grades = [{ id: gradeId, name: 'Invented grade', isResident: true }];
+    record.department.doctors = [
+      { id: 'dr-free', name: 'Boundary Doctor', gradeId },
+      { id: 'dr-other', name: 'Other Doctor', gradeId },
+    ];
+    record.department.slots = [{
+      id: 'night', name: 'Night', gradeIds: [gradeId], count: { weekday: 1, weekend: 1 },
+      hours: { weekday: { start: '20:00', hours: 8 }, weekend: { start: '20:00', hours: 8 } },
+    }];
+    for (const rule of Object.values(record.department.rules)) {
+      if ('strength' in rule) rule.strength = 'off';
+    }
+    record.department.rules.weeklyHours = {
+      ...record.department.rules.weeklyHours,
+      strength: 'hard',
+      maxAverage: 8,
+      windowDays: 7,
+    };
+    const following: Call = { doctorId: 'dr-free', date: '2026-05-01', slotId: 'night' };
+    record.months[MONTH] = { ...emptyMonth(MONTH), draft: [], pinned: [] };
+    record.months['2026-05'] = { ...emptyMonth('2026-05'), draft: [following] };
+    const weeklyBreak: RuleBreak = {
+      ruleId: 'weeklyHours', strength: 'hard', cost: 0, doctorId: 'dr-free',
+      dates: ['2026-04-30', '2026-05-01'], slotIds: ['night'], message: 'Weekly hours exceeded across the month boundary.',
+    };
+    const validate = vi.fn(async (input: Parameters<EngineClient['validate']>[0]) => {
+      const crossesBoundary = input.month === '2026-05'
+        && input.history?.some(call => call.doctorId === 'dr-free' && call.date === '2026-04-30');
+      return validation(crossesBoundary ? [weeklyBreak] : []);
+    });
+    setEngineForTests(engineWith([note('dr-free', 'free', [], 'Boundary Doctor')], validate));
+    const rota = fakeRota({ record, monthRecord: record.months[MONTH]!, calls: [], pinned: [] });
+    const selected: SelectedCell = { date: '2026-04-30' as ISODate, slotId: 'night' };
+    render(<SlotPanel record={record} month={MONTH} rota={rota} selected={selected} onClose={vi.fn()} />);
+
+    fireEvent.click(await screen.findByRole('button', { name: /^Boundary Doctor/ }));
+    await waitFor(() => expect(screen.getByTestId('guard-rejected')).toBeTruthy());
+    expect(screen.getByTestId('guard-rejected').textContent).toContain(weeklyBreak.message);
+    expect(rota.assign).not.toHaveBeenCalled();
+    expect(validate.mock.calls.some(([input]) => input.month === '2026-05' && input.allHardWindows === true)).toBe(true);
+  });
+
+  it('rejects a rendered candidate that adds a Session-only Hard rolling-hours boundary', async () => {
+    const record = newDepartmentRecord('Example General Hospital: General Surgery (invented)', 'generic');
+    const gradeId = 'invented-grade';
+    const proposed: Call = { doctorId: 'dr-free', date: '2026-04-30', slotId: 'night' };
+    record.department.name = 'Example General Hospital: General Surgery (invented)';
+    record.department.grades = [{ id: gradeId, name: 'Invented grade', isResident: true }];
+    record.department.doctors = [
+      {
+        id: 'dr-free', name: 'Boundary Doctor', gradeId, activeFrom: '2026-04-30', activeTo: '2026-05-31',
+        sessions: { orDates: ['2026-05-01'] },
+      },
+    ];
+    record.department.slots = [{
+      id: 'night', name: 'Night', gradeIds: [gradeId], count: { weekday: 1, weekend: 1 },
+      hours: { weekday: { start: '20:00', hours: 8 } },
+    }];
+    record.department.attachments = [];
+    record.department.holidays = [];
+    record.department.weekendDays = [0, 6];
+    record.department.sessionHours = { orDay: 12 };
+    for (const rule of Object.values(record.department.rules)) {
+      if ('strength' in rule) rule.strength = 'off';
+    }
+    record.department.rules.rollingHours = { strength: 'hard', weight: 1, max: 16, windowHours: 48 };
+    record.months[MONTH] = { ...emptyMonth(MONTH), draft: [], pinned: [] };
+    record.months['2026-05'] = { ...emptyMonth('2026-05'), draft: [], pinned: [] };
+    const virtualRecord = {
+      ...record,
+      months: { ...record.months, [MONTH]: { ...record.months[MONTH]!, draft: [proposed], revisions: [] } },
+    };
+    const expected = validateRota({
+      ...monthInput(virtualRecord, '2026-05'),
+      calls: [],
+      allHardWindows: true,
+    }).breaks.find(item => item.ruleId === 'rollingHours' && item.strength === 'hard');
+    expect(expected?.message).toContain('20 h');
+    const validate = vi.fn(async (input: Parameters<EngineClient['validate']>[0]) => validateRota(input));
+    setEngineForTests(engineWith([note('dr-free', 'free', [], 'Boundary Doctor')], validate));
+    const rota = fakeRota({ record, monthRecord: record.months[MONTH]!, calls: [], pinned: [] });
+
+    render(
+      <SlotPanel
+        record={record}
+        month={MONTH}
+        rota={rota}
+        selected={{ date: proposed.date as ISODate, slotId: proposed.slotId }}
+        onClose={vi.fn()}
+      />,
+    );
+
+    fireEvent.click(await screen.findByRole('button', { name: /^Boundary Doctor/ }));
+    await waitFor(() => expect(screen.getByTestId('guard-rejected')).toBeTruthy());
+    expect(screen.getByTestId('guard-rejected').textContent).toContain(expected!.message);
+    expect(rota.assign).not.toHaveBeenCalled();
+    expect(validate.mock.calls.some(([input]) => input.month === '2026-05' && input.allHardWindows === true)).toBe(true);
+  });
 
   it('renders candidate groups in order: Free, Would break, On call elsewhere that day, Blocked', async () => {
     setEngineForTests(
@@ -252,6 +374,85 @@ describe('SlotPanel', () => {
     expect(applyCalls).not.toHaveBeenCalled();
   });
 
+  it('rejects What-would-it-take Apply when it adds a following-month Hard rest break', async () => {
+    const record = newDepartmentRecord('Example General Hospital: General Surgery (invented)', 'saudi-scfhs');
+    record.department.doctors = department().doctors;
+    const night = { id: 'night', name: 'Night', gradeIds: ['junior'], count: { weekday: 1, weekend: 1 }, hours: { weekday: { start: '20:00', hours: 8 }, weekend: { start: '20:00', hours: 8 } } };
+    const day = { id: 'day', name: 'Day', gradeIds: ['junior'], count: { weekday: 1, weekend: 1 }, hours: { weekday: { start: '08:00', hours: 8 }, weekend: { start: '08:00', hours: 8 } } };
+    record.department.slots = [night, day];
+    record.department.rules.minRest = { ...record.department.rules.minRest, strength: 'hard', hours: 8 };
+    record.department.rules.postCallOff = { ...record.department.rules.postCallOff, strength: 'hard' };
+    const current: Call = { date: '2026-04-01', slotId: 'night', doctorId: 'dr-old' };
+    const proposed: Call = { date: '2026-04-30', slotId: 'night', doctorId: 'dr-old' };
+    const following: Call = { date: '2026-05-01', slotId: 'day', doctorId: 'dr-old' };
+    const workingCopy: Call = { date: '2026-05-01', slotId: 'day', doctorId: 'dr-free' };
+    record.months['2026-04'] = { ...emptyMonth('2026-04'), draft: [current], pinned: [current] };
+    record.months['2026-05'] = {
+      ...emptyMonth('2026-05'), draft: [workingCopy], pinned: [workingCopy],
+      revisions: [{ number: 0, publishedAt: '2026-04-01T00:00:00Z', calls: [following], changes: [] }],
+    };
+    const futureBreaks: RuleBreak[] = [
+      { ruleId: 'minRest', strength: 'hard', cost: 1, doctorId: 'dr-old', dates: [proposed.date, following.date], slotIds: ['night', 'day'], message: 'Only four hours of rest remain.' },
+      { ruleId: 'postCallOff', strength: 'hard', cost: 1, doctorId: 'dr-old', dates: [proposed.date, following.date], slotIds: ['night', 'day'], message: 'Post-call Day is required.' },
+    ];
+    const validate: EngineClient['validate'] = vi.fn(async (input: Parameters<EngineClient['validate']>[0]) => (
+      input.month === '2026-05' && input.history?.some((item) => item.date === proposed.date)
+        ? validation(futureBreaks)
+        : validation([])
+    ));
+    const result: WhatWouldItTake = {
+      date: proposed.date, slotId: proposed.slotId, possible: true, message: 'Fill Night with Holder Doctor.',
+      addedBreaks: [], newlyEmpty: [], calls: [current, proposed],
+    };
+    setEngineForTests(engineWith([], validate, result));
+    const applyCalls = vi.fn();
+    const rota = fakeRota({ monthRecord: record.months['2026-04']!, calls: [current], pinned: [current], applyCalls });
+    const recordBefore = structuredClone(record);
+    render(<SlotPanel record={record} month={MONTH} rota={rota} selected={{ date: proposed.date, slotId: proposed.slotId }} onClose={vi.fn()} />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'What would it take?' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Apply this' }));
+    const rejected = await screen.findByTestId('guard-rejected');
+    expect(rejected.textContent).toContain('Only four hours of rest remain.');
+    expect(rejected.textContent).toContain('Post-call Day is required.');
+    expect(applyCalls).not.toHaveBeenCalled();
+    expect(rota.calls).toEqual([current]);
+    expect(rota.pinned).toEqual([current]);
+    expect(record).toEqual(recordBefore);
+  });
+
+  it('discards a What-would-it-take result when next-month Calls change during the request', async () => {
+    const record = { ...newDepartmentRecord('Example General Hospital: General Surgery (invented)', 'saudi-scfhs'), department: department() } as DepartmentRecord;
+    record.department.rules.minRest = { ...record.department.rules.minRest, strength: 'hard', hours: 8 };
+    const future: Call = { date: '2026-05-01', slotId: 'jr', doctorId: 'dr-free' };
+    record.months['2026-05'] = { ...emptyMonth('2026-05'), draft: [future] };
+    const wwtCalls: Call[] = [
+      { date: '2026-04-01', slotId: 'jr', doctorId: 'dr-old' },
+      { date: CELL.date, slotId: CELL.slotId, doctorId: 'dr-free' },
+    ];
+    let finish!: (result: WhatWouldItTake) => void;
+    const whatWouldItTake = vi.fn(() => new Promise<WhatWouldItTake>((resolve) => { finish = resolve; }));
+    setEngineForTests({
+      ...engineWith([], validateByProposed([], [])),
+      whatWouldItTake,
+    });
+    const applyCalls = vi.fn();
+    const rota = fakeRota({ applyCalls });
+    const view = render(<SlotPanel record={record} month={MONTH} rota={rota} selected={CELL} onClose={vi.fn()} />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'What would it take?' }));
+    await waitFor(() => expect(whatWouldItTake).toHaveBeenCalledTimes(1));
+    const changed = structuredClone(record);
+    changed.months['2026-05']!.draft = [{ ...future, doctorId: 'dr-busy' }];
+    view.rerender(<SlotPanel record={changed} month={MONTH} rota={rota} selected={CELL} onClose={vi.fn()} />);
+    await act(async () => {
+      finish({ date: CELL.date, slotId: CELL.slotId, possible: true, message: 'Fill the cell.', addedBreaks: [], newlyEmpty: [], calls: wwtCalls });
+    });
+    expect(screen.queryByText('Fill the cell.')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Apply this' })).toBeNull();
+    expect(applyCalls).not.toHaveBeenCalled();
+  });
+
   it('shows the concerning breaks with their message and the why-not-others list', async () => {
     const concerning: RuleBreak = {
       ...strict('Holder Doctor has Calls on Thu 9 Apr and Fri 10 Apr, 1 day apart (minimum 3)'),
@@ -325,7 +526,7 @@ describe('SlotPanel', () => {
     const view = render(<SlotPanel record={dept} month={MONTH} rota={before} selected={CELL} onClose={vi.fn()} />);
 
     fireEvent.click(await screen.findByRole('button', { name: /^Free Doctor/ }));
-    await waitFor(() => expect(validate).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(validate).toHaveBeenCalledTimes(4));
 
     // While the whole-month check runs, the Draft changes elsewhere (another cell).
     const changedCalls: Call[] = [...before.calls, { date: '2026-04-20', slotId: 'jr', doctorId: 'dr-trade' }];
@@ -352,7 +553,7 @@ describe('SlotPanel', () => {
     const view = render(<SlotPanel record={dept} month={MONTH} rota={before} selected={CELL} onClose={vi.fn()} />);
 
     fireEvent.click(await screen.findByRole('button', { name: /^Free Doctor/ }));
-    await waitFor(() => expect(validate).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(validate).toHaveBeenCalledTimes(4));
 
     const changedCall = { ...checkedCall, callBackHours: 9 } as Call;
     view.rerender(<SlotPanel record={dept} month={MONTH} rota={fakeRota({ published: true, editing: true, assign, calls: [changedCall], pinned: [checkedCall] })} selected={CELL} onClose={vi.fn()} />);

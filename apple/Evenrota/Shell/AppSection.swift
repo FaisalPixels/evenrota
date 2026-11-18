@@ -2,7 +2,7 @@
 import SwiftUI
 
 enum AppSection: String, CaseIterable, Identifiable, Hashable {
-    case home, setup, monthlyInputs, rota, fairness, compare, settings
+    case home, setup, monthlyInputs, rota, fairness, compare, extensions, settings
 
     var id: String { rawValue }
 
@@ -14,6 +14,7 @@ enum AppSection: String, CaseIterable, Identifiable, Hashable {
         case .rota: .sectionRota
         case .fairness: .sectionFairness
         case .compare: .sectionCompare
+        case .extensions: .sectionExtensions
         case .settings: .sectionSettings
         }
     }
@@ -26,6 +27,7 @@ enum AppSection: String, CaseIterable, Identifiable, Hashable {
         case .rota: .summaryRota
         case .fairness: .summaryFairness
         case .compare: .summaryCompare
+        case .extensions: .summaryExtensions
         case .settings: .summarySettings
         }
     }
@@ -39,6 +41,7 @@ enum AppSection: String, CaseIterable, Identifiable, Hashable {
         case .rota: "calendar"
         case .fairness: "chart.bar"
         case .compare: "rectangle.on.rectangle"
+        case .extensions: "phone"
         case .settings: "gearshape"
         }
     }

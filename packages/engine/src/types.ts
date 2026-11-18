@@ -371,6 +371,8 @@ export interface MonthInput {
    */
   openingTotalsThrough?: ISODate;
   holidayHistory?: HolidayWorked[];
+  /** Boundary context metadata for an immediate following-month validation. */
+  boundary?: { unplanned: boolean };
 }
 
 export interface GenerateInput extends MonthInput {
@@ -385,6 +387,8 @@ export interface GenerateInput extends MonthInput {
 export interface ValidateInput extends MonthInput {
   /** The month's Calls as they stand. */
   calls: Call[];
+  /** Return all overloaded Hard duty-hours windows, including Session-only doctors. */
+  allHardWindows?: boolean;
 }
 
 // ── Outputs ──────────────────────────────────────────────────────────────────

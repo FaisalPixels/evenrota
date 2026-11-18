@@ -61,6 +61,7 @@
     "compareUseDraftHint": { "extractionState": "manual", "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Replace the current Draft with this proposal? This clears Draft Pins and pending edit labels. Published Calls and all Revisions remain unchanged. Review the Draft before publishing it." } } } },
     "compareReal": { "extractionState": "manual", "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Recorded Rota" } } } },
     "compareProposal": { "extractionState": "manual", "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Generated proposal" } } } },
+    "compareProposalReady": { "extractionState": "manual", "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Proposal ready" } } } },
     "compareOptimal": { "extractionState": "manual", "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Optimal within the configured model" } } } },
     "compareTimeLimit": { "extractionState": "manual", "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Time limit reached; proposal may not be optimal" } } } },
     "compareChangedCalls": { "extractionState": "manual", "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Changed Calls" } } } },
@@ -94,6 +95,7 @@
     "rotaRevisionHistoryEmpty": { "extractionState": "manual", "localizations": { "en": { "stringUnit": { "state": "translated", "value": "No Published Revisions for this month." } } } },
     "rotaPublicationMissing": { "extractionState": "manual", "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Missing places: %lld across %lld Slots and dates" } } } },
     "rotaPublicationBreaks": { "extractionState": "manual", "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Hard rule breaks: %lld · Strict rule breaks: %lld" } } } },
+    "rotaPublicationFollowingMonth": { "extractionState": "manual", "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Following-month Hard breaks (%@)" } } } },
     "rotaPublicationChanges": { "extractionState": "manual", "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Changed Calls" } } } },
     "rotaPublicationCallBackHoursOnly": { "extractionState": "manual", "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Recorded Call-back hours have changed. Call assignments are unchanged." } } } },
     "rotaPublicationDoctors": { "extractionState": "manual", "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Affected Doctors" } } } },
@@ -8970,6 +8972,750 @@
           "stringUnit": {
             "state": "translated",
             "value": "A backup file holds every department on this device. Keep a copy in Files or iCloud Drive."
+          }
+        }
+      }
+    },
+    "sectionExtensions": {
+      "comment": "Navigation: the Extensions section.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Extensions"
+          }
+        }
+      }
+    },
+    "summaryExtensions": {
+      "comment": "Extensions placeholder.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keep one private list of hospital extensions, direct lines, the switchboard and pagers. Personal mobiles never belong here."
+          }
+        }
+      }
+    },
+    "extensionsEmptyTitle": {
+      "comment": "Directory empty state heading.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No hospital directory yet"
+          }
+        }
+      }
+    },
+    "extensionsEmptyBody": {
+      "comment": "Directory empty state body.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keep one private list of hospital extensions, direct lines, the switchboard and pagers. Personal mobiles never belong here."
+          }
+        }
+      }
+    },
+    "extensionsEmptyAddHospital": {
+      "comment": "Directory empty state action.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add hospital"
+          }
+        }
+      }
+    },
+    "extensionsEmptyAddEntry": {
+      "comment": "Directory empty state action.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add entry by hand"
+          }
+        }
+      }
+    },
+    "extensionsHospitalAdd": {
+      "comment": "Hospital dialog heading when adding.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add hospital"
+          }
+        }
+      }
+    },
+    "extensionsHospitalEdit": {
+      "comment": "Hospital dialog heading when renaming.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rename hospital"
+          }
+        }
+      }
+    },
+    "extensionsHospitalName": {
+      "comment": "Hospital form field.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hospital name"
+          }
+        }
+      }
+    },
+    "extensionsHospitalNameAr": {
+      "comment": "Hospital form field.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Arabic name (optional)"
+          }
+        }
+      }
+    },
+    "extensionsHospitalSave": {
+      "comment": "Hospital form action.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save hospital"
+          }
+        }
+      }
+    },
+    "extensionsHospitalThenEntry": {
+      "comment": "Hospital form note.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "After saving, add the first entry."
+          }
+        }
+      }
+    },
+    "extensionsHospitalSwitcher": {
+      "comment": "Hospital picker label.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hospital"
+          }
+        }
+      }
+    },
+    "extensionsHospitalDelete": {
+      "comment": "Hospital record action.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete hospital"
+          }
+        }
+      }
+    },
+    "extensionsHospitalDeleteTitle": {
+      "comment": "Hospital delete confirmation heading.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete this directory?"
+          }
+        }
+      }
+    },
+    "extensionsHospitalDeleteBody": {
+      "comment": "Hospital delete confirmation body; %@ is the hospital name.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This removes every entry for %@ and is not reversible. Departments stay as they are."
+          }
+        }
+      }
+    },
+    "extensionsHospitalDeleteConfirm": {
+      "comment": "Hospital delete confirmation button.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete directory"
+          }
+        }
+      }
+    },
+    "extensionsCancel": {
+      "comment": "Dialog cancel button.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cancel"
+          }
+        }
+      }
+    },
+    "extensionsRequired": {
+      "comment": "Form validation: a needed field is empty.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This field is needed."
+          }
+        }
+      }
+    },
+    "extensionsSwitchboardMissing": {
+      "comment": "Nudge when the directory has no confirmed switchboard.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No confirmed switchboard number yet. Add one so the rota can fall back to it."
+          }
+        }
+      }
+    },
+    "extensionsSwitchboardAdd": {
+      "comment": "Switchboard nudge action.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add switchboard"
+          }
+        }
+      }
+    },
+    "extensionsSearchPlaceholder": {
+      "comment": "Search field placeholder.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Service, name in Arabic, or digits"
+          }
+        }
+      }
+    },
+    "extensionsHistoryShow": {
+      "comment": "Retired-entries filter label.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show retired entries"
+          }
+        }
+      }
+    },
+    "extensionsResultsCount": {
+      "comment": "Result count line; shown of total.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$lld of %2$lld entries"
+          }
+        }
+      }
+    },
+    "extensionsListEmpty": {
+      "comment": "No entries at all.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No entries yet. Add the first one by hand."
+          }
+        }
+      }
+    },
+    "extensionsListNoMatch": {
+      "comment": "Search matched nothing.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nothing matches this search."
+          }
+        }
+      }
+    },
+    "extensionsTypeExtension": {
+      "comment": "Contact type.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Extension"
+          }
+        }
+      }
+    },
+    "extensionsTypeDirect": {
+      "comment": "Contact type.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Direct"
+          }
+        }
+      }
+    },
+    "extensionsTypeSwitchboard": {
+      "comment": "Contact type.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Switchboard"
+          }
+        }
+      }
+    },
+    "extensionsTypePager": {
+      "comment": "Contact type.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pager"
+          }
+        }
+      }
+    },
+    "extensionsStatusSuggested": {
+      "comment": "Entry status.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unverified suggestion"
+          }
+        }
+      }
+    },
+    "extensionsStatusConfirmed": {
+      "comment": "Entry status.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Confirmed"
+          }
+        }
+      }
+    },
+    "extensionsStatusRetired": {
+      "comment": "Entry status.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Retired"
+          }
+        }
+      }
+    },
+    "extensionsChecked": {
+      "comment": "Status line; %@ is the check date.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Checked %@"
+          }
+        }
+      }
+    },
+    "extensionsReviewBy": {
+      "comment": "Status line; %@ is the re-check date.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Review by %@"
+          }
+        }
+      }
+    },
+    "extensionsOverdue": {
+      "comment": "Status line; %@ is the lapsed date.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Review overdue since %@"
+          }
+        }
+      }
+    },
+    "extensionsEntryAdd": {
+      "comment": "Entry dialog heading when adding.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add entry"
+          }
+        }
+      }
+    },
+    "extensionsEntryEdit": {
+      "comment": "Entry dialog heading when editing.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Edit"
+          }
+        }
+      }
+    },
+    "extensionsEntryRetire": {
+      "comment": "Entry action.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Retire"
+          }
+        }
+      }
+    },
+    "extensionsEntryReopen": {
+      "comment": "Entry action.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Re-open for re-review"
+          }
+        }
+      }
+    },
+    "extensionsEntryMarkChecked": {
+      "comment": "Entry action.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mark checked"
+          }
+        }
+      }
+    },
+    "extensionsEntryDelete": {
+      "comment": "Entry action.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete"
+          }
+        }
+      }
+    },
+    "extensionsEntryDeleteTitle": {
+      "comment": "Entry delete confirmation heading.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete this entry?"
+          }
+        }
+      }
+    },
+    "extensionsEntryDeleteBody": {
+      "comment": "Entry delete confirmation body; %1$@ service, %2$@ number.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ (%2$@) will be removed for good. Retiring keeps it for history instead."
+          }
+        }
+      }
+    },
+    "extensionsEntryDeleteConfirm": {
+      "comment": "Entry delete confirmation button.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete entry"
+          }
+        }
+      }
+    },
+    "extensionsEntryCall": {
+      "comment": "Accessibility label for the phone link; %@ is the service.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Call %@"
+          }
+        }
+      }
+    },
+    "extensionsEntryCopy": {
+      "comment": "Copy-number button.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copy"
+          }
+        }
+      }
+    },
+    "extensionsEntryCopied": {
+      "comment": "Copied-number confirmation.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copied"
+          }
+        }
+      }
+    },
+    "extensionsEntryExtensionHint": {
+      "comment": "Note under an extension row.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Internal extension: copy the digits and dial from a hospital phone."
+          }
+        }
+      }
+    },
+    "extensionsFormService": {
+      "comment": "Entry form field.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Service name (English)"
+          }
+        }
+      }
+    },
+    "extensionsFormServiceAr": {
+      "comment": "Entry form field.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Service name (Arabic, optional)"
+          }
+        }
+      }
+    },
+    "extensionsFormAliases": {
+      "comment": "Entry form field.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Other names (optional, comma separated)"
+          }
+        }
+      }
+    },
+    "extensionsFormType": {
+      "comment": "Entry form field.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Type"
+          }
+        }
+      }
+    },
+    "extensionsFormNumber": {
+      "comment": "Entry form field.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Number (exact digits)"
+          }
+        }
+      }
+    },
+    "extensionsFormDialling": {
+      "comment": "Entry form field.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "How to reach it (optional)"
+          }
+        }
+      }
+    },
+    "extensionsFormHours": {
+      "comment": "Entry form field.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hours (optional)"
+          }
+        }
+      }
+    },
+    "extensionsFormNotes": {
+      "comment": "Entry form field.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Notes (optional)"
+          }
+        }
+      }
+    },
+    "extensionsFormStatus": {
+      "comment": "Entry form field, edits only.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Status"
+          }
+        }
+      }
+    },
+    "extensionsFormReviewDue": {
+      "comment": "Entry form field, edits only.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Re-check on (optional)"
+          }
+        }
+      }
+    },
+    "extensionsFormSave": {
+      "comment": "Entry form action.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save entry"
+          }
+        }
+      }
+    },
+    "extensionsFormInvalid": {
+      "comment": "Form validation message.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fix the highlighted fields before saving."
+          }
+        }
+      }
+    },
+    "extensionsSearchShort": {
+      "comment": "Short search field label; the long guidance sits in the hint below (audit Text Clipped).",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Search"
           }
         }
       }

@@ -37,6 +37,7 @@ import { solveTimeoutMs } from '../../apps/web/src/engine/solveBudget';
 import { runRotaExport } from './export';
 import { runFairnessView } from './fairness';
 import { isCompareKind, runCompare } from './compare';
+import { isDirectoryKind, runDirectory } from './directory';
 
 declare const self: DedicatedWorkerGlobalScope;
 
@@ -46,6 +47,7 @@ let currentHighs: ReturnType<typeof createHighsSolver>;
 const solver = warmSolver(() => (currentHighs = createHighsSolver({ locateFile: () => new URL('highs.wasm', self.location.href).href })));
 
 async function run(kind: string, input: unknown): Promise<unknown> {
+  if (isDirectoryKind(kind)) return runDirectory(kind, input);
   if (isCompareKind(kind)) return runCompare(kind, input);
   if (isRotaKind(kind)) return runRota(kind, input);
   if (isInputsKind(kind)) return runInputs(kind, input);
