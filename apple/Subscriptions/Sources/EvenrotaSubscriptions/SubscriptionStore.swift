@@ -89,6 +89,7 @@ public final class SubscriptionStore {
         offerGeneration += 1
         let request = offerGeneration
         let lifecycle = lifecycleGeneration
+        offer = nil
         isLoadingOffer = true
         offerError = nil
         defer {

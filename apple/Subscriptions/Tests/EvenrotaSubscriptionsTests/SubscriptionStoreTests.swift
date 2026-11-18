@@ -199,6 +199,63 @@ final class SubscriptionStoreTests: XCTestCase {
         store.stop()
     }
 
+    func testCancelledOfferReloadCanRecoverAfterRestart() async throws {
+        let client = FakeSubscriptionClient()
+        let store = SubscriptionStore(client: client)
+        await store.start()
+        try await store.loadOffer()
+        XCTAssertNotNil(store.offer)
+
+        client.holdNextOffer = true
+        let reload = Task { try await store.loadOffer() }
+        await eventually { client.pendingOfferCount == 1 }
+        XCTAssertNil(store.offer, "A reload invalidates the client's cached product")
+        store.stop()
+        reload.cancel()
+        client.cancelPendingOffers()
+        do {
+            try await reload.value
+            XCTFail("The reload must propagate cancellation")
+        } catch is CancellationError {
+        }
+
+        await store.start()
+        XCTAssertNil(store.offer, "The paywall must reload rather than reuse an unpurchasable offer")
+        XCTAssertFalse(store.isLoadingOffer)
+        do {
+            _ = try await store.purchase()
+            XCTFail("A cancelled reload must not leave an offer available for purchase")
+        } catch SubscriptionStoreError.offerUnavailable {
+        }
+        try await store.loadOffer()
+        XCTAssertNotNil(store.offer)
+        let result = try await store.purchase()
+        XCTAssertEqual(result, .cancelled)
+        XCTAssertNil(store.purchaseError)
+        store.stop()
+    }
+
+    func testCancelledOlderReloadDoesNotClearNewOffer() async throws {
+        let client = FakeSubscriptionClient()
+        let store = SubscriptionStore(client: client)
+        try await store.loadOffer()
+        client.holdNextOffer = true
+        let older = Task { try await store.loadOffer() }
+        await eventually { client.pendingOfferCount == 1 }
+        older.cancel()
+        try await store.loadOffer()
+        let latest = store.offer
+        XCTAssertNotNil(latest)
+        client.cancelPendingOffers()
+        do {
+            try await older.value
+            XCTFail("The older reload must propagate cancellation")
+        } catch is CancellationError {
+        }
+        XCTAssertEqual(store.offer, latest)
+        XCTAssertFalse(store.isLoadingOffer)
+    }
+
     func testStopRejectsLatePurchaseAndRestoreResults() async throws {
         let client = FakeSubscriptionClient()
         let now = Date(timeIntervalSince1970: 4_500)
@@ -416,6 +473,12 @@ private final class FakeSubscriptionClient: SubscriptionClient {
         let pending = pendingOffers
         pendingOffers.removeAll()
         pending.forEach { $0.resume(returning: offer) }
+    }
+
+    func cancelPendingOffers() {
+        let pending = pendingOffers
+        pendingOffers.removeAll()
+        pending.forEach { $0.resume(throwing: CancellationError()) }
     }
 
     func resumePendingPurchases(returning result: SubscriptionPurchaseResult) {

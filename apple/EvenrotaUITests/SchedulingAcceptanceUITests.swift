@@ -184,7 +184,10 @@ extension XCTestCase {
     @MainActor func launchFixture(alternative: Bool = false, month: String = "2026-05",
                                  arguments: [String] = [], exportNamespace: String? = nil) throws -> XCUIApplication {
         let app = XCUIApplication()
+        let subscriptionArguments = arguments.contains("-EvenrotaSubscription")
+            ? [] : ["-EvenrotaSubscription", "active"]
         app.launchArguments = ["-EvenrotaResetStore", "YES", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+            + subscriptionArguments + arguments
         app.launch()
         XCTAssertTrue(app.tabBars.buttons["Rota"].waitForExistence(timeout: 15))
         app.terminate()
@@ -205,7 +208,8 @@ extension XCTestCase {
             state["departments"] = departments
         }
         try JSONSerialization.data(withJSONObject: state).write(to: target, options: .atomic)
-        app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"] + arguments
+        app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+            + subscriptionArguments + arguments
         app.launch()
         XCTAssertTrue(app.tabBars.buttons["Rota"].waitForExistence(timeout: 15))
         app.tabBars.buttons["Rota"].tap()
