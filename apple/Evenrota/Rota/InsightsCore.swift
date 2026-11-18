@@ -90,6 +90,26 @@ struct FairnessDistribution: Identifiable {
     }
 }
 
+enum FairnessWeekendUnit: String {
+    case episodes, days, hours
+
+    var titleKey: String {
+        switch self {
+        case .episodes: "fairnessOverviewWeekendEpisodes"
+        case .days: "fairnessOverviewWeekendDays"
+        case .hours: "fairnessOverviewWeekendHours"
+        }
+    }
+
+    var explanationKey: String {
+        switch self {
+        case .episodes: "fairnessWeekendEpisodes"
+        case .days: "fairnessWeekendDays"
+        case .hours: "fairnessWeekendHours"
+        }
+    }
+}
+
 extension FairnessData {
     func distributions(trainingYear: Bool, grade: String) -> [FairnessDistribution] {
         ["total", "weekend", "holiday", "night"].compactMap { measure in

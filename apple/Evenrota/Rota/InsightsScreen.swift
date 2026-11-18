@@ -259,7 +259,8 @@ struct InsightsScreen: View {
                 .font(.headline)
             SetupHint(Text("fairnessSource"))
             Text(LocalizedStringKey(data.carryOver ? "fairnessCarryOn" : "fairnessCarryOff")).font(.footnote)
-            Text(LocalizedStringKey(data.weekendUnit == "episodes" ? "fairnessWeekendEpisodes" : "fairnessWeekendCalls")).font(.footnote)
+            Text(LocalizedStringKey(FairnessWeekendUnit(rawValue: data.weekendUnit)?.explanationKey
+                                   ?? "fairnessWeekendUnknown")).font(.footnote)
         }
         if year {
             ForEach(data.year.filter { grade.isEmpty || $0.gradeId == grade }) { row in
@@ -311,8 +312,8 @@ struct InsightsScreen: View {
         SetupCard(identifier: "fairness.distribution.\(distribution.id)") {
             Group {
                 if distribution.id == "weekend" {
-                    Text(LocalizedStringKey(weekendUnit == "episodes"
-                         ? "fairnessOverviewWeekendEpisodes" : "fairnessOverviewWeekendCalls"))
+                    Text(LocalizedStringKey(FairnessWeekendUnit(rawValue: weekendUnit)?.titleKey
+                                            ?? "fairnessMeasure_weekend"))
                 } else {
                     measureLabel(distribution.id)
                 }

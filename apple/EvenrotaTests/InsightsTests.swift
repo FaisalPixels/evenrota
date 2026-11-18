@@ -3,6 +3,18 @@ import XCTest
 @testable import Evenrota
 
 final class InsightsTests: XCTestCase {
+    func testWeekendPresentationUsesEngineUnitsRatherThanCallCounts() {
+        for (unit, title, explanation) in [
+            ("episodes", "fairnessOverviewWeekendEpisodes", "fairnessWeekendEpisodes"),
+            ("days", "fairnessOverviewWeekendDays", "fairnessWeekendDays"),
+            ("hours", "fairnessOverviewWeekendHours", "fairnessWeekendHours")
+        ] {
+            XCTAssertEqual(FairnessWeekendUnit(rawValue: unit)?.titleKey, title)
+            XCTAssertEqual(FairnessWeekendUnit(rawValue: unit)?.explanationKey, explanation)
+        }
+        XCTAssertNil(FairnessWeekendUnit(rawValue: "calls"))
+    }
+
     func testDistributionOverviewUsesSelectedScopeAndPreservesMissingValues() throws {
         let json = #"""
         {
