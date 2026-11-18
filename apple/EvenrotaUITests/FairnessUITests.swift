@@ -1,0 +1,100 @@
+import XCTest
+
+final class FairnessUITests: XCTestCase {
+    override func setUp() { continueAfterFailure = false }
+
+    @MainActor func testMonthlyAndTrainingYearOverviewRemainReadOnly() throws {
+        let app = try launchFairness()
+        let original = try savedMonth() as NSDictionary
+        let total = app.staticTexts["fairness.distribution.total.total"]
+        revealAcceptanceElement(total, in: app, screen: "screen.fairness")
+        XCTAssertTrue(total.waitForExistence(timeout: 15))
+        XCTAssertNotEqual(total.label, "—")
+        attachScreen(app, "fairness-monthly-overview")
+        try auditScreen(app)
+
+        let trainingYear = app.switches["fairness.trainingYear"]
+        revealAcceptanceElement(trainingYear, in: app, screen: "screen.fairness", towardEnd: false)
+        toggleSwitch(trainingYear, in: app)
+        XCTAssertEqual(trainingYear.value as? String, "1")
+        let yearDoctor = app.otherElements["fairness.year.junior-1"]
+        revealAcceptanceElement(yearDoctor, in: app, screen: "screen.fairness")
+        XCTAssertTrue(yearDoctor.exists)
+        XCTAssertFalse(app.otherElements["fairness.doctor.junior-1"].exists)
+
+        let grade = app.buttons["fairness.grade"]
+        revealAcceptanceElement(grade, in: app, screen: "screen.fairness", towardEnd: false)
+        tapVisible(grade, in: app)
+        tapVisible(app.buttons["Specialist"].firstMatch, in: app)
+        let specialist = app.otherElements["fairness.year.specialist-1"]
+        revealAcceptanceElement(specialist, in: app, screen: "screen.fairness")
+        XCTAssertTrue(specialist.exists)
+        XCTAssertFalse(app.otherElements["fairness.year.junior-1"].exists)
+        attachScreen(app, "fairness-specialist-training-year")
+        try auditScreen(app)
+        tapVisible(app.buttons["insights.rota"], in: app)
+        XCTAssertTrue(waitForLabel(app.staticTexts["rota.monthTitle"], "May 2026"))
+        selectSection(app, "settings")
+        XCTAssertTrue(waitForLabel(app.staticTexts["save.status"].firstMatch, "All changes saved"))
+        XCTAssertEqual(try savedMonth() as NSDictionary, original)
+    }
+
+    @MainActor func testDarkLargestTextOverview() throws {
+        let app = try launchFairness(dark: true, arguments: [
+            "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"
+        ])
+        defer { XCUIDevice.shared.appearance = .light }
+        let total = app.staticTexts["fairness.distribution.total.total"]
+        revealAcceptanceElement(total, in: app, screen: "screen.fairness")
+        XCTAssertTrue(total.exists)
+        XCTAssertTrue(scrollClearForTap(total, in: app))
+        attachScreen(app, "fairness-dark-largest-text")
+        try auditScreen(app)
+    }
+
+    @MainActor func testRightToLeftOverview() throws {
+        let app = try launchFairness(arguments: [
+            "-NSForceRightToLeftWritingDirection", "YES", "-EvenrotaForceRTL", "YES"
+        ])
+        let total = app.staticTexts["fairness.distribution.total.total"]
+        revealAcceptanceElement(total, in: app, screen: "screen.fairness")
+        XCTAssertTrue(total.exists)
+        XCTAssertTrue(scrollClearForTap(total, in: app))
+        attachScreen(app, "fairness-rtl-overview")
+        try auditScreen(app)
+    }
+
+    @MainActor private func launchFairness(dark: Bool = false, arguments: [String] = []) throws -> XCUIApplication {
+        XCUIDevice.shared.appearance = dark ? .dark : .light
+        let app = XCUIApplication()
+        let common = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US",
+                      "-EvenrotaAppearance", dark ? "dark" : "light"] + arguments
+        app.launchArguments = common + ["-EvenrotaResetStore", "YES"]
+        app.launch()
+        XCTAssertTrue(app.buttons["navigation.home"].waitForExistence(timeout: 15))
+        app.terminate()
+        let target = try AppStoreFile.url()
+        try FileManager.default.createDirectory(at: target.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data(contentsOf: fixtureURL).write(to: target, options: .atomic)
+        app.launchArguments = common
+        app.launch()
+        selectSection(app, "rota")
+        try navigateAcceptanceMonth(app)
+        tapVisible(app.buttons["rota.fairness"], in: app)
+        XCTAssertTrue(waitForLabel(app.staticTexts["insights.month.value"], "2026-05"))
+        return app
+    }
+
+    @MainActor private func selectSection(_ app: XCUIApplication, _ id: String) {
+        let section = app.buttons["navigation.\(id)"]
+        let bar = app.otherElements["navigation.sections"]
+        XCTAssertTrue(bar.waitForExistence(timeout: 15))
+        let rtl = app.launchArguments.contains("-NSForceRightToLeftWritingDirection")
+        for _ in 0..<8 where !section.isHittable {
+            if rtl { bar.swipeRight() } else { bar.swipeLeft() }
+        }
+        XCTAssertTrue(section.isHittable)
+        waitForStableFrame(section)
+        section.tap()
+    }
+}

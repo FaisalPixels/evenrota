@@ -29,8 +29,19 @@ struct InsightsScreen: View {
     private var section: AppSection { mode == .fairness ? .fairness : .compare }
 
     @ViewBuilder private var insightCards: some View {
+        if mode == .fairness {
+            Wordmark(foreground: Color("HomeOnCanvas"))
+            VStack(alignment: .leading, spacing: Tokens.Spacing.base) {
+                Text(.sectionFairness).font(.largeTitle.weight(.semibold))
+                    .accessibilityAddTraits(.isHeader)
+                Text("fairnessOverviewSubtitle").font(.subheadline)
+            }
+        }
         DocumentBanners()
         if let department = session.state.flatMap({ DepartmentSnapshot.active(in: $0) }) {
+            if mode == .fairness {
+                fairnessMonthHeader(department.name)
+            } else {
             SetupCard(identifier: "insights.month") {
                 SetupHeading(Text(verbatim: department.name))
                 Text(verbatim: model.month).font(.title2).monospacedDigit()
@@ -47,6 +58,7 @@ struct InsightsScreen: View {
                 }
                 .buttonStyle(SetupButtonStyle())
                 .disabled(model.isApplying || confirm)
+            }
             }
             if model.failed {
                 SetupCard {
@@ -80,6 +92,33 @@ struct InsightsScreen: View {
         dynamicTypeSize.isAccessibilitySize
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: Tokens.Spacing.base * 2))
             : AnyLayout(HStackLayout(spacing: Tokens.Spacing.base * 2))
+    }
+
+    private func fairnessMonthHeader(_ department: String) -> some View {
+        HStack(spacing: Tokens.Spacing.base * 2) {
+            Button { Task { await model.shift(-1) } } label: {
+                Image(systemName: "chevron.backward").frame(minWidth: 44, minHeight: 44)
+            }
+            .accessibilityLabel(Text(.inputsMonthPrev))
+            .accessibilityIdentifier("insights.month.previous")
+            VStack(alignment: .center, spacing: Tokens.Spacing.base) {
+                Text(verbatim: department).font(.caption).foregroundStyle(Color("Muted"))
+                Text(verbatim: model.month).font(.headline).monospacedDigit()
+                    .accessibilityIdentifier("insights.month.value")
+            }
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity)
+            Button { Task { await model.shift(1) } } label: {
+                Image(systemName: "chevron.forward").frame(minWidth: 44, minHeight: 44)
+            }
+            .accessibilityLabel(Text(.inputsMonthNext))
+            .accessibilityIdentifier("insights.month.next")
+        }
+        .buttonStyle(.plain)
+        .padding(Tokens.Spacing.base * 2)
+        .cardSurface()
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("insights.month")
     }
 
     @ViewBuilder private var cardStack: some View {
@@ -192,9 +231,6 @@ struct InsightsScreen: View {
     @ViewBuilder private func fairnessContent(_ data: FairnessData) -> some View {
         SetupCard(identifier: "fairness.summary") {
             Text(verbatim: data.revisionLabel ?? String(localized: .rotaDraft)).font(.headline)
-            SetupHint(Text("fairnessSource"))
-            Text(LocalizedStringKey(data.carryOver ? "fairnessCarryOn" : "fairnessCarryOff")).font(.footnote)
-            Text(LocalizedStringKey(data.weekendUnit == "episodes" ? "fairnessWeekendEpisodes" : "fairnessWeekendCalls")).font(.footnote)
             Toggle(isOn: $year) { Text("fairnessTrainingYear") }
                 .accessibilityIdentifier("fairness.trainingYear")
             Picker(selection: $grade) {
@@ -206,8 +242,26 @@ struct InsightsScreen: View {
                 Text(verbatim: "\(first) – \(data.month)").font(.subheadline).monospacedDigit()
             }
         }
+        let distributions = data.distributions(trainingYear: year, grade: grade)
+        if distributions.isEmpty {
+            SetupCard { SetupHint(Text("fairnessEmpty")) }
+        } else {
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), alignment: .topLeading),
+                                     count: dynamicTypeSize >= .xxxLarge ? 1 : 2),
+                      alignment: .leading, spacing: Tokens.Spacing.base * 3) {
+                ForEach(distributions) { distribution in
+                    distributionCard(distribution, weekendUnit: data.weekendUnit)
+                }
+            }
+        }
+        SetupCard(identifier: "fairness.source") {
+            Label { Text("fairnessOverviewReadOnly") } icon: { Image(systemName: "info.circle") }
+                .font(.headline)
+            SetupHint(Text("fairnessSource"))
+            Text(LocalizedStringKey(data.carryOver ? "fairnessCarryOn" : "fairnessCarryOff")).font(.footnote)
+            Text(LocalizedStringKey(data.weekendUnit == "episodes" ? "fairnessWeekendEpisodes" : "fairnessWeekendCalls")).font(.footnote)
+        }
         if year {
-            if data.year.isEmpty { SetupHint(Text("fairnessEmpty")) }
             ForEach(data.year.filter { grade.isEmpty || $0.gradeId == grade }) { row in
                 SetupCard(identifier: "fairness.year.\(row.id)") {
                     SetupHeading(Text(verbatim: row.doctorName))
@@ -222,7 +276,6 @@ struct InsightsScreen: View {
                 }
             }
         } else {
-            if data.rows.isEmpty { SetupHint(Text("fairnessEmpty")) }
             ForEach(data.rows.filter { grade.isEmpty || $0.gradeId == grade }) { row in
                 SetupCard(identifier: "fairness.doctor.\(row.id)") {
                     SetupHeading(Text(verbatim: row.doctorName))
@@ -252,6 +305,80 @@ struct InsightsScreen: View {
                 }
             }
         }
+    }
+
+    private func distributionCard(_ distribution: FairnessDistribution, weekendUnit: String) -> some View {
+        SetupCard(identifier: "fairness.distribution.\(distribution.id)") {
+            Group {
+                if distribution.id == "weekend" {
+                    Text(LocalizedStringKey(weekendUnit == "episodes"
+                         ? "fairnessOverviewWeekendEpisodes" : "fairnessOverviewWeekendCalls"))
+                } else {
+                    measureLabel(distribution.id)
+                }
+            }
+            .font(.headline)
+            .fixedSize(horizontal: false, vertical: true)
+            Text(verbatim: distribution.total.map(number) ?? SetupWords.dash)
+                .font(.largeTitle.weight(.semibold)).monospacedDigit()
+                .accessibilityIdentifier("fairness.distribution.\(distribution.id).total")
+            Text(LocalizedStringKey(year ? "fairnessTrainingYear" : "fairnessOverviewSelectedMonth"))
+                .font(.caption).foregroundStyle(Color("Muted"))
+                .fixedSize(horizontal: false, vertical: true)
+            if distribution.total == nil {
+                SetupHint(Text("fairnessOverviewIncomplete"))
+            }
+            if !dynamicTypeSize.isAccessibilitySize {
+                distributionBars(distribution)
+            }
+            DisclosureGroup {
+                let maximum = distribution.entries.compactMap(\.value).max() ?? 0
+                ForEach(distribution.entries) { entry in
+                    VStack(alignment: .leading, spacing: Tokens.Spacing.base) {
+                        Text(verbatim: entry.name).font(.subheadline)
+                            .fixedSize(horizontal: false, vertical: true)
+                        Text(verbatim: entry.value.map(number) ?? String(localized: "fairnessNoData"))
+                            .font(.headline).monospacedDigit()
+                        if let value = entry.value, maximum > 0 {
+                            GeometryReader { geometry in
+                                RoundedRectangle(cornerRadius: Tokens.Spacing.base)
+                                    .fill(Color("AccentStrong"))
+                                    .frame(width: geometry.size.width * min(1, max(0, value / maximum)))
+                            }
+                            .frame(height: Tokens.Spacing.base * 2)
+                            .accessibilityHidden(true)
+                        }
+                    }
+                    .accessibilityElement(children: .combine)
+                    .accessibilityIdentifier("fairness.distribution.\(distribution.id).\(entry.id)")
+                }
+            } label: { Text("fairnessOverviewByDoctor").font(.subheadline) }
+        }
+    }
+
+    private func distributionBars(_ distribution: FairnessDistribution) -> some View {
+        let maximum = distribution.entries.compactMap(\.value).max() ?? 0
+        return ScrollView(.horizontal) {
+            HStack(alignment: .top, spacing: Tokens.Spacing.base * 2) {
+                ForEach(distribution.entries) { entry in
+                    VStack(spacing: Tokens.Spacing.base) {
+                        Text(verbatim: entry.value.map(number) ?? SetupWords.dash)
+                            .font(.caption).monospacedDigit()
+                        RoundedRectangle(cornerRadius: Tokens.Spacing.base)
+                            .fill(Color("HomeHighlight"))
+                            .frame(width: 16, height: maximum > 0
+                                   ? 48 * min(1, max(0, (entry.value ?? 0) / maximum)) : 0)
+                            .frame(height: 48, alignment: .bottom)
+                        Text(verbatim: entry.name)
+                            .font(.caption2)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    .frame(width: 64)
+                    .accessibilityHidden(true)
+                }
+            }
+        }
+        .accessibilityHidden(true)
     }
 
     @ViewBuilder private func counts(_ value: FairnessCounts?) -> some View {

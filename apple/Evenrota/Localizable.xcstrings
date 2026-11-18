@@ -2,6 +2,13 @@
   "sourceLanguage": "en",
   "version": "1.0",
   "strings": {
+    "fairnessOverviewSubtitle": { "extractionState": "manual", "localizations": { "en": { "stringUnit": { "state": "translated", "value": "See how Calls are shared" } } } },
+    "fairnessOverviewReadOnly": { "extractionState": "manual", "localizations": { "en": { "stringUnit": { "state": "translated", "value": "A read-only view of your Rota" } } } },
+    "fairnessOverviewSelectedMonth": { "extractionState": "manual", "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Selected month" } } } },
+    "fairnessOverviewWeekendEpisodes": { "extractionState": "manual", "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Weekend episodes" } } } },
+    "fairnessOverviewWeekendCalls": { "extractionState": "manual", "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Weekend Calls" } } } },
+    "fairnessOverviewIncomplete": { "extractionState": "manual", "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Some values are not recorded; no complete total is available." } } } },
+    "fairnessOverviewByDoctor": { "extractionState": "manual", "localizations": { "en": { "stringUnit": { "state": "translated", "value": "By doctor" } } } },
     "navigationInputs": { "extractionState": "manual", "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Inputs" } } } },
     "navigationMoreSections": { "extractionState": "manual", "localizations": { "en": { "stringUnit": { "state": "translated", "value": "More sections" } } } },
     "navigationScrollHint": { "extractionState": "manual", "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Swipe horizontally for more sections." } } } },
