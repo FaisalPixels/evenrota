@@ -190,10 +190,107 @@ function boundaryFixture(options: {
   return { ...f, record, month: current, currentMonth: month, nextMonth };
 }
 
+function configureHardWeeklyHoursOnly(record: DepartmentRecord): void {
+  record.department.name = 'Example General Hospital: General Surgery (invented)';
+  for (const rule of Object.values(record.department.rules)) {
+    if ('strength' in rule) rule.strength = 'off';
+  }
+  record.department.rules.weeklyHours = {
+    ...record.department.rules.weeklyHours,
+    strength: 'hard',
+    maxAverage: 8,
+    windowDays: 7,
+  };
+}
+
 async function value(kind: (typeof ROTA_KINDS)[number], payload: unknown) {
   const reply = await runRota(kind, payload);
   return reply.value as Record<string, any>;
 }
+
+describe('Hard weeklyHours immediate-next-month boundary', () => {
+  it('refuses violations through native Swap and explanation apply', async () => {
+    const first = call('dr-a', '2026-04-20', 'day');
+    const second = call('dr-b', '2026-04-30', 'night');
+    const following = call('dr-a', '2026-05-01', 'day');
+    const swapped = boundaryFixture({ currentCalls: [first, second], currentPinned: [], futureCalls: [following] });
+    configureHardWeeklyHoursOnly(swapped.record);
+    const cleanBaseline = await value('rotaView', requestAt(swapped.state, swapped.nextMonth, false));
+    expect(cleanBaseline.validation.breaks.filter((item: { ruleId: string; strength: string }) => item.ruleId === 'weeklyHours' && item.strength === 'hard')).toEqual([]);
+
+    const action = { type: 'swap', a: cell(first.date, first.slotId), b: cell(second.date, second.slotId) };
+    const beforeSwap = structuredClone(swapped.state);
+    const swapPreview = await value('rotaPreviewEdit', { ...requestAt(swapped.state, swapped.currentMonth), action });
+    expect(swapPreview.accepted).toBe(false);
+    expect(swapPreview.addedBreaks.some((item: { ruleId: string; strength: string }) => item.ruleId === 'weeklyHours' && item.strength === 'hard')).toBe(true);
+    const swapCommit = await value('rotaCommitEdit', { ...requestAt(swapped.state, swapped.currentMonth), action, token: swapPreview.token });
+    expect(swapCommit).toMatchObject({ ok: false, refusal: { code: 'new-hard' } });
+    expect(swapped.state).toEqual(beforeSwap);
+
+    const explained = boundaryFixture({ futureCalls: [following] });
+    configureHardWeeklyHoursOnly(explained.record);
+    const target = { date: '2026-04-30', slotId: 'night' };
+    const prepared = await value('rotaPrepareExplanation', { ...requestAt(explained.state, explained.currentMonth), target });
+    expect(prepared.ok).toBe(true);
+    const explanation = {
+      possible: true,
+      date: target.date,
+      slotId: target.slotId,
+      calls: [call('dr-a', target.date, target.slotId)],
+      message: 'Invented completed Schedule',
+      addedBreaks: [],
+      newlyEmpty: [],
+    };
+    const explanationPayload = { ...requestAt(explained.state, explained.currentMonth), target, token: prepared.token, explanation };
+    const beforeExplanation = structuredClone(explained.state);
+    const explanationPreview = await value('rotaPreviewExplanation', explanationPayload);
+    expect(explanationPreview).toMatchObject({ accepted: false, refusal: { code: 'new-hard' } });
+    expect(explanationPreview.addedBreaks.some((item: { ruleId: string; strength: string }) => item.ruleId === 'weeklyHours' && item.strength === 'hard')).toBe(true);
+    expect(await value('rotaCommitExplanation', explanationPayload)).toMatchObject({ ok: false, refusal: { code: 'new-hard' } });
+
+    const applyAction = { type: 'apply-explanation', target, token: prepared.token, explanation };
+    const applyPreview = await value('rotaPreviewEdit', { ...requestAt(explained.state, explained.currentMonth), action: applyAction });
+    expect(applyPreview).toMatchObject({ accepted: false, refusal: { code: 'new-hard' } });
+    const applyCommit = await value('rotaCommitEdit', { ...requestAt(explained.state, explained.currentMonth), action: applyAction, token: applyPreview.token });
+    expect(applyCommit).toMatchObject({ ok: false, refusal: { code: 'new-hard' } });
+    expect(explained.state).toEqual(beforeExplanation);
+  });
+
+  it('detects a new early Hard window when a worse late-May violation remains unchanged', async () => {
+    const futureCalls = [
+      call('dr-a', '2026-05-01', 'day'),
+      call('dr-a', '2026-05-20', 'day'),
+      call('dr-a', '2026-05-21', 'day'),
+      call('dr-a', '2026-05-22', 'day'),
+    ];
+    const f = boundaryFixture({ futureCalls });
+    configureHardWeeklyHoursOnly(f.record);
+    const proposed = call('dr-a', '2026-04-30', 'night');
+    const boundary = nextMonthBoundaryInputs(f.record, f.currentMonth, [], [proposed])!;
+    expect(boundary.before.allHardWindows).toBe(true);
+    expect(boundary.after.allHardWindows).toBe(true);
+
+    const beforeBreaks = validateRota(boundary.before).breaks.filter(item => item.ruleId === 'weeklyHours' && item.strength === 'hard');
+    const afterBreaks = validateRota(boundary.after).breaks.filter(item => item.ruleId === 'weeklyHours' && item.strength === 'hard');
+    const lateBefore = beforeBreaks.find(item => item.dates.includes('2026-05-22'));
+    const lateAfter = afterBreaks.find(item => item.dates.includes('2026-05-22'));
+    const earlyAfter = afterBreaks.find(item => item.dates.includes('2026-05-01'));
+    expect(lateBefore).toBeDefined();
+    expect(lateBefore!.message).toMatch(/24(?:\.0)?/);
+    expect(lateAfter).toEqual(lateBefore);
+    expect(earlyAfter).toBeDefined();
+    expect(earlyAfter!.message).toMatch(/16(?:\.0)?/);
+
+    const action = { type: 'add', cell: cell(proposed.date, proposed.slotId), doctorId: proposed.doctorId };
+    const before = structuredClone(f.state);
+    const preview = await value('rotaPreviewEdit', { ...requestAt(f.state, f.currentMonth), action });
+    expect(preview).toMatchObject({ accepted: false, refusal: { code: 'new-hard' } });
+    expect(preview.addedBreaks.some((item: { ruleId: string; strength: string; dates: string[] }) => item.ruleId === 'weeklyHours' && item.strength === 'hard' && item.dates.includes('2026-05-01'))).toBe(true);
+    const committed = await value('rotaCommitEdit', { ...requestAt(f.state, f.currentMonth), action, token: preview.token });
+    expect(committed).toMatchObject({ ok: false, refusal: { code: 'new-hard' } });
+    expect(f.state).toEqual(before);
+  });
+});
 
 const WEEKEND_DAYS_ERROR = 'Weekend days must leave at least one non-weekend day.';
 
@@ -1527,7 +1624,8 @@ describe('all-seven legacy Department validation routes', () => {
     const target = { date: DATE, slotId: 'day' };
     const prepared = await value('rotaPrepareExplanation', { ...base, target });
     expect(prepared.ok).toBe(true);
-    expect(prepared.token).toBe(token);
+    expect(prepared.token).not.toBe(token);
+    expect(prepared.token).toContain('"nextMonthBoundary"');
     const explanation: WhatWouldItTake = {
       ...target,
       possible: true,
@@ -1540,7 +1638,7 @@ describe('all-seven legacy Department validation routes', () => {
     const routes: { kind: RotaKind; payload: unknown }[] = [
       { kind: 'rotaCandidates', payload: { ...base, token, action } },
       { kind: 'rotaPreviewEdit', payload: { ...base, token, action } },
-      { kind: 'rotaCommitEdit', payload: { ...base, token, action } },
+      { kind: 'rotaCommitEdit', payload: { ...base, token: prepared.token, action } },
       { kind: 'rotaPreviewPublish', payload: { ...base, token } },
       { kind: 'rotaCommitPublish', payload: { ...base, token, now: '2026-04-15T12:00:00Z' } },
       { kind: 'rotaPreviewExplanation', payload: explanationRequest },

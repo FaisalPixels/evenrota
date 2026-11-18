@@ -104,7 +104,7 @@ describe('staffing product consumers', () => {
     const resolvers: ((v: ReturnType<typeof validateRota>) => void)[] = [];
     client.validate = vi.fn(() => new Promise<ReturnType<typeof validateRota>>(r => { resolvers.push(r); }));
     fireEvent.click(screen.getByRole('button', { name: /^Doctor C3,/ }));
-    await waitFor(() => expect(resolvers).toHaveLength(2));
+    await waitFor(() => expect(resolvers).toHaveLength(4));
     const smaller = structuredClone(record); smaller.department.slots[0]!.count = { weekday: 2 };
     rerender(<SlotPanel record={smaller} month="2026-04" rota={rota} selected={{ date, slotId: slot.id }} onClose={() => {}} />);
     await act(async () => { for (const resolve of resolvers) resolve({ breaks: [], empty: [], fairness: [], strictCost: 0, softCost: 0 }); });
