@@ -18,6 +18,21 @@ enum Fixture {
         return try Data(contentsOf: url)
     }
 
+    /// The acceptance state with its department's weekendDays set to all
+    /// seven — a legacy shape the current shared core refuses for editing.
+    /// Invented data only.
+    static func allWeekendState() throws -> Data {
+        var object = try XCTUnwrap(JSONSerialization.jsonObject(with: data("acceptance-state.json")) as? [String: Any])
+        var departments = try XCTUnwrap(object["departments"] as? [[String: Any]])
+        var department = try XCTUnwrap(departments.first)
+        var inner = try XCTUnwrap(department["department"] as? [String: Any])
+        inner["weekendDays"] = [0, 1, 2, 3, 4, 5, 6]
+        department["department"] = inner
+        departments[0] = department
+        object["departments"] = departments
+        return try JSONSerialization.data(withJSONObject: object)
+    }
+
     /// The July fixture with `options.seed` set (no seed when nil), as JSON.
     static func july(seed: Int?, arabic: Bool = false) throws -> Data {
         let data = try Self.data(arabic ? "fixture-july-arabic.json" : "fixture-july.json")
