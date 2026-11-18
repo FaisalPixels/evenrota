@@ -286,7 +286,7 @@ struct InputsScreen: View {
                 DocumentBanners()
                 if session.status == .ready, dept != nil {
                     monthHeader
-                    if let error = model.editError {
+                    if let error = model.editError ?? (tab == nil ? nil : model.viewError) {
                         SetupCard {
                             SetupError(text: Text(verbatim: error)).accessibilityIdentifier("inputs.editError")
                         }
