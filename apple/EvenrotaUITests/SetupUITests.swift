@@ -380,6 +380,7 @@ final class SetupUITests: XCTestCase {
         let imports = app.descendants(matching: .any).matching(identifier: "setup.overview.imports").firstMatch
         try auditSetupOverview(app, anchor: imports, top: statusBottom)
         XCTAssertTrue(scrollClearForTap(app.buttons["setup.overview.continue"], in: app))
+        try placeSetupOverviewForAudit(app, anchor: app.buttons["setup.overview.continue"], top: statusBottom)
         assertContinueClearsNavigation(app)
         attachScreen(app, "setup-\(appearance)-imports-opening")
         let tracked = ["setup.step.people", "setup.step.residents", "setup.overview.continue"]
@@ -398,6 +399,16 @@ final class SetupUITests: XCTestCase {
     }
 
     @MainActor private func auditSetupOverview(_ app: XCUIApplication, anchor: XCUIElement, top: CGFloat) throws {
+        try placeSetupOverviewForAudit(app, anchor: anchor, top: top)
+        let before = anchor.frame
+        print("SETUP-CONTRAST-BEFORE \(anchor.identifier) \(before)")
+        try auditScreen(app, auditTypes: .contrast)
+        print("SETUP-CONTRAST-AFTER \(anchor.identifier) \(anchor.frame)")
+        XCTAssertEqual(anchor.frame, before, "Contrast sampling must keep its measured position")
+        try auditScreen(app, auditTypes: XCUIAccessibilityAuditType.all.subtracting(.contrast))
+    }
+
+    @MainActor private func placeSetupOverviewForAudit(_ app: XCUIApplication, anchor: XCUIElement, top: CGFloat) throws {
         XCTAssertTrue(anchor.exists)
         let navigation = app.descendants(matching: .any).matching(identifier: "navigation.sections").firstMatch
         let window = app.windows.firstMatch.frame
@@ -421,12 +432,6 @@ final class SetupUITests: XCTestCase {
                 XCTAssertTrue(SetupOverviewAuditPlacement.clears(frames, windowTop: window.minY, top: top, bottom: bottom))
                 print("SETUP-AUDIT-EXPOSURE \(anchor.identifier) \(anchor.frame), band \(band)")
                 attachScreen(app, "setup-audit-exposure-\(anchor.identifier.isEmpty ? anchor.label : anchor.identifier)")
-                let before = anchor.frame
-                print("SETUP-CONTRAST-BEFORE \(anchor.identifier) \(before)")
-                try auditScreen(app, auditTypes: .contrast)
-                print("SETUP-CONTRAST-AFTER \(anchor.identifier) \(anchor.frame)")
-                XCTAssertEqual(anchor.frame, before, "Contrast sampling must keep its measured position")
-                try auditScreen(app, auditTypes: XCUIAccessibilityAuditType.all.subtracting(.contrast))
                 return
             }
             let moved = try XCTUnwrap(panContent(app, by: offset, within: band.insetBy(dx: 0, dy: band.height * 0.1),
@@ -439,6 +444,18 @@ final class SetupUITests: XCTestCase {
     }
 
     func testSetupOverviewAuditPlacementKeepsTargetsVisible() throws {
+        let clippedSlotNames = CGRect(x: 32, y: 12.5, width: 284.5, height: 58)
+        let continueButton = CGRect(x: 16, y: 467.5, width: 343, height: 86)
+        let finalFrames = [clippedSlotNames, continueButton]
+        XCTAssertFalse(SetupOverviewAuditPlacement.clears(finalFrames,
+            windowTop: 0, top: 36, bottom: 569.5))
+        let finalOffset = try XCTUnwrap(SetupOverviewAuditPlacement.offset(frames: finalFrames,
+            anchor: continueButton, windowTop: 0, top: 36, bottom: 569.5))
+        XCTAssertNotEqual(finalOffset, 0, "A tappable Continue does not imply an unclipped audit exposure")
+        XCTAssertTrue(SetupOverviewAuditPlacement.clears(finalFrames.map { $0.offsetBy(dx: 0, dy: -finalOffset) },
+            windowTop: 0, top: 36, bottom: 569.5))
+        XCTAssertTrue(CGRect(x: 0, y: 36, width: 375, height: 533.5)
+            .contains(continueButton.offsetBy(dx: 0, dy: -finalOffset)))
         XCTAssertFalse(SetupOverviewAuditPlacement.clears([CGRect(x: 0, y: 19, width: 90, height: 20)],
             windowTop: 0, top: 20, bottom: 587), "Text crossing the top content edge is not fully exposed")
         XCTAssertFalse(SetupOverviewAuditPlacement.clears([CGRect(x: 0, y: 30, width: 90, height: 12)],
