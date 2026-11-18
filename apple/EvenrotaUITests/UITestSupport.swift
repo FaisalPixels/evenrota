@@ -492,16 +492,11 @@ extension XCTestCase {
     /// type only. DECISIONS §88 adds the "Add request" button (7.90:1),
     /// matched by its label, identifier and Button type too. All are
     /// re-raised after the audit as a non-strict expected failure, so every
-    /// other issue stays strict. Plan 230c adds two SE@2x sampling
-    /// artefacts, pixel-verified on the run's own Contrast crops: the
-    /// "Search" field label (16.68:1 measured) and the "N of M entries"
-    /// count caption (6.16:1 measured).
+    /// other issue stays strict.
     nonisolated static func isVerifiedContrastFalsePositive(_ label: String, identifier: String = "",
                                                             type: XCUIElement.ElementType = .any) -> Bool {
         label == "Grade" || label == "Balance group" || label.hasPrefix("Training Level for ")
             || (label == "Add request" && identifier == "inputs.requests.add" && type == .button)
-            || (label == "Search" && type == .staticText)
-            || (identifier == "extensions.results.count" && type == .staticText)
     }
 
     /// Each attempt is one sample: an unlocatable issue triggers the bounded
