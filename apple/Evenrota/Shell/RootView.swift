@@ -14,6 +14,7 @@ struct RootView: View {
     @State private var rotaModel = RotaModel()
     @State private var navigationViewportWidth: CGFloat = 0
     @State private var navigationContentWidth: CGFloat = 0
+    @ScaledMetric(relativeTo: .body) private var navigationHintFontSize = 11
     /// The sidebar stays visible on iPad in both orientations; the Scheduler can hide it.
     @State private var columnVisibility: NavigationSplitViewVisibility = .all
 
@@ -214,12 +215,14 @@ struct RootView: View {
 
     private var navigationScrollHint: some View {
         Label {
-            if dynamicTypeSize.isAccessibilitySize { Text("navigationMoreSections") }
-            else { Text("navigationScrollHint") }
+            Text(dynamicTypeSize.isAccessibilitySize
+                 ? LocalizedStringKey("navigationMoreSections")
+                 : LocalizedStringKey("navigationScrollHint"))
         } icon: {
             Image(systemName: "arrow.left.and.right")
         }
-        .font(.caption2)
+        .font(.system(size: navigationHintFontSize))
+        .fixedSize(horizontal: false, vertical: true)
         .foregroundStyle(Color("HomeOnCanvas"))
         .padding(.horizontal, Tokens.Spacing.base * 3)
         .padding(.top, Tokens.Spacing.base)
