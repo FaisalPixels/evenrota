@@ -224,6 +224,10 @@ final class InputsUITests: XCTestCase {
 
         let leaveCard = app.buttons["inputs.tab.leave"]
         XCTAssertTrue(leaveCard.waitForExistence(timeout: 10), "the overview loads real input categories")
+        for category in ["leave", "requests", "preferences", "holidays", "deadlines"] {
+            XCTAssertEqual(app.buttons.matching(identifier: "inputs.tab.\(category)").count, 1,
+                           "each overview category keeps its own accessibility identifier")
+        }
         XCTAssertTrue(leaveCard.label.contains("Entries: 0"), "the empty Leave summary is not invented")
         attachScreen(app, "inputs-overview-empty")
         try auditScreen(app)

@@ -419,7 +419,6 @@ struct InputsScreen: View {
                     overviewCard(candidate, view: view)
                 }
             }
-            .accessibilityIdentifier("inputs.overview.cards")
         } else if let error = model.viewError {
             SetupCard(identifier: "inputs.overview.loadError") {
                 SetupError(text: Text(verbatim: error))
