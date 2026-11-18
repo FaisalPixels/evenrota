@@ -8,6 +8,7 @@
 
 /* Begin PBXBuildFile section */
 		652C53FA22D2CDFED081D446 = {isa = PBXBuildFile; fileRef = 281433C4E2EE0688EC051B4B; };
+		9035C09691963F67C08C883D /* EvenrotaSubscriptions in Frameworks */ = {isa = PBXBuildFile; productRef = BC0C60D2826AD456B29EF876 /* EvenrotaSubscriptions */; };
 		8F6D60E007BB63DCE36B87EF = {isa = PBXBuildFile; fileRef = CC78F954EEFAC358062C5C10; };
 		A671EE5F15586429F69D5776 = {isa = PBXBuildFile; fileRef = C9F48F438791A322639D00DF; };
 /* End PBXBuildFile section */
@@ -74,6 +75,7 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				9035C09691963F67C08C883D /* EvenrotaSubscriptions in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -171,6 +173,9 @@
 				973D69CA8715BAF800635FC3,
 			);
 			name = Evenrota;
+			packageProductDependencies = (
+				BC0C60D2826AD456B29EF876 /* EvenrotaSubscriptions */,
+			);
 			productName = Evenrota;
 			productReference = A8691D36D2CEDCF1619A15A1;
 			productType = "com.apple.product-type.application";
@@ -229,6 +234,9 @@
 			);
 			mainGroup = A5DE67A27EFBA1CD68DB12F4;
 			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				9FAEDD49690DC878327847E8 /* Subscriptions */,
+			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = 19CFED0C7F348223D8C454B5;
 			projectDirPath = "";
@@ -370,7 +378,7 @@
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
 				ENABLE_USER_SCRIPT_SANDBOXING = YES;
 				GCC_C_LANGUAGE_STANDARD = gnu17;
-				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.5;
 				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
 				SDKROOT = iphoneos;
 				SWIFT_APPROACHABLE_CONCURRENCY = YES;
@@ -413,7 +421,7 @@
 				ENABLE_USER_SCRIPT_SANDBOXING = YES;
 				GCC_C_LANGUAGE_STANDARD = gnu17;
 				GCC_OPTIMIZATION_LEVEL = 0;
-				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.5;
 				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
 				ONLY_ACTIVE_ARCH = YES;
 				SDKROOT = iphoneos;
@@ -577,6 +585,21 @@
 			defaultConfigurationName = Release;
 		};
 /* End XCConfigurationList section */
+
+/* Begin XCLocalSwiftPackageReference section */
+		9FAEDD49690DC878327847E8 /* Subscriptions */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = Subscriptions;
+		};
+/* End XCLocalSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		BC0C60D2826AD456B29EF876 /* EvenrotaSubscriptions */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 9FAEDD49690DC878327847E8 /* Subscriptions */;
+			productName = EvenrotaSubscriptions;
+		};
+/* End XCSwiftPackageProductDependency section */
 	};
 	rootObject = EF573A9AAA847CE62484653F;
 }

@@ -1,3 +1,4 @@
+import EvenrotaSubscriptions
 import Foundation
 import Observation
 
@@ -118,7 +119,7 @@ final class InsightsModel {
     }
 
     func generate() {
-        guard canGenerate, let session, let captured = route,
+        guard canGenerate, let session, session.pro.allows(.generate), let captured = route,
               let token = lease.acquire(sessionID: session.id,
                                         document: session.store.fileURL.path(percentEncoded: false),
                                         purpose: .comparison, departmentId: captured.departmentId, month: month) else { return }
@@ -146,6 +147,8 @@ final class InsightsModel {
                 try check(captured, session, attempt)
                 let review = try await services.review(captured.state, captured.departmentId, captured.month, ready.token, output)
                 try check(captured, session, attempt)
+                // The subscription can end while the solver runs: the proposal is dropped.
+                guard session.pro.allows(.generate) else { throw CancellationError() }
                 proposal = review
                 proposalId = UUID()
                 result = output
@@ -175,6 +178,11 @@ final class InsightsModel {
 
     func useDraft(confirmedId: UUID) async {
         guard canApply, proposalId == confirmedId, let session, let captured = route, let proposal, let result else { return }
+        let pro = session.pro
+        guard pro.allows(.applyGeneratedProposal) else {
+            failed = true
+            return
+        }
         let attempt = version
         let services = injected ?? Self.live(session)
         isApplying = true
@@ -184,11 +192,15 @@ final class InsightsModel {
             let saved = try await session.edit(allowApply: { [weak self, weak session] in
                 guard let self, let session else { return false }
                 return self.current(captured, session, attempt) && self.proposalId == confirmedId && !self.lease.isBusy
+                    && pro.allows(.applyGeneratedProposal)
             }) { [weak self] state in
-                guard let self, self.current(captured, session, attempt), state == captured.state else {
+                guard let self, self.current(captured, session, attempt), state == captured.state,
+                      pro.allows(.applyGeneratedProposal) else {
                     throw CancellationError()
                 }
-                return try await services.useDraft(state, captured.departmentId, captured.month, proposal.token, result)
+                let next = try await services.useDraft(state, captured.departmentId, captured.month, proposal.token, result)
+                guard pro.allows(.applyGeneratedProposal) else { throw CancellationError() }
+                return next
             }
             if saved {
                 self.proposal = nil

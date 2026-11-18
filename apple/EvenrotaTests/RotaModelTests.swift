@@ -165,6 +165,47 @@ final class RotaModelTests: XCTestCase {
     }
 
     @MainActor
+    func testPublicationWithoutProReviewsButNeverPublishes() async throws {
+        var commits = 0
+        let core = RotaCore(engine: { await SharedEngine.get() })
+        let publication = RotaModel.PublicationServices(
+            preview: { state, department, month, editing in
+                try await core.previewPublish(state, departmentId: department, month: month, editing: editing)
+            },
+            commit: { state, department, month, editing, token, now, note in
+                commits += 1
+                return try await core.publish(state, departmentId: department, month: month, editing: editing,
+                                              token: token, now: now, note: note)
+            },
+            history: { state, department, month, editing in
+                try await core.history(state, departmentId: department, month: month, editing: editing)
+            }
+        )
+        let clock = TestClock()
+        let deadline = clock.now.addingTimeInterval(60)
+        let (session, _) = try await readySession(pro: await TestPro.expiring(at: deadline, clock: clock))
+        let model = RotaModel(month: "2026-04", services: services(
+            view: { state, department, month, editing, today in
+                try await core.view(state, departmentId: department, month: month, editing: editing, today: today)
+            }, publication: publication))
+        model.attach(session)
+        await model.refresh()
+        let before = session.state
+        await model.reviewPublication()
+        XCTAssertTrue(model.canApplyPublication)
+
+        clock.now = deadline
+        let refused = await model.publish(note: "Reviewed invented fixture")
+
+        XCTAssertNil(refused)
+        XCTAssertEqual(commits, 0, "publishing is refused before the engine is asked")
+        XCTAssertEqual(session.state, before)
+        XCTAssertNotNil(model.error)
+        XCTAssertNotNil(model.view, "the Rota stays on screen")
+        XCTAssertFalse(model.startGeneration(mode: "full", seed: 1), "Generate needs Pro as well")
+    }
+
+    @MainActor
     func testPublicationCannotApplyAfterDocumentChangesDuringCommit() async throws {
         let gate = TestGate()
         let core = RotaCore(engine: { await SharedEngine.get() })
@@ -987,16 +1028,19 @@ final class RotaModelTests: XCTestCase {
 
     @MainActor
     private func readySession(
-        generationServices: GenerationCoordinator.Services? = nil
+        generationServices: GenerationCoordinator.Services? = nil,
+        pro: ProAccess? = nil
     ) async throws -> (DocumentSession, URL) {
         let folder = try StoreFolder.make()
         let engine = await SharedEngine.get()
+        let pro = if let pro { pro } else { await TestPro.entitled() }
         let session = DocumentSession(
             store: DocumentStore(directory: folder),
             engine: { engine },
             generationFactory: { session in
                 GenerationCoordinator(session: session, services: generationServices)
-            }
+            },
+            pro: pro
         )
         await session.load()
         let state = try Self.fixtureState()

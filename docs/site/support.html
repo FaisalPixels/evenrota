@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<meta name="description" content="Evenrota iPhone support — publication draft.">
+<title>Support · Evenrota</title>
+<style>:root{--home-canvas:#0b3440;--home-on-canvas:#f4f5ef;--home-highlight:#eeac78;--home-on-highlight:#12333e;--canvas:#ebece6;--surface:#f5f5ef;--surface-2:#e7e9e3;--text:#12333e;--muted:#52636a;--line:#d1d8d5}
+@media(prefers-color-scheme:dark){:root{--home-canvas:#0a2028;--home-on-canvas:#f4f5ef;--home-highlight:#eeac78;--home-on-highlight:#12333e;--canvas:#0a2028;--surface:#182b32;--surface-2:#233740;--text:#f4f5ef;--muted:#b0bec3;--line:#38515c}}
+* { box-sizing: border-box; }
+html { color-scheme: light dark; scroll-padding-inset-block-start: 1.5rem; }
+body { margin: 0; background: var(--canvas); color: var(--text); font: 1rem/1.7 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+a { color: inherit; text-underline-offset: .22em; overflow-wrap: anywhere; }
+a:hover { text-decoration-thickness: .14em; }
+a:focus-visible, main:focus-visible { outline: 3px solid currentColor; outline-offset: 5px; }
+h1, h2, p { margin-block-start: 0; }
+h1, h2 { line-height: 1.12; letter-spacing: -.035em; }
+h1 { font-size: clamp(2.5rem, 6vw, 5rem); margin-block-end: 1.4rem; font-weight: 650; }
+h2 { font-size: 1.7rem; margin-block-end: 1rem; }
+.wrap { width: min(1120px, calc(100% - 3rem)); margin-inline: auto; }
+header { background: var(--home-canvas); color: var(--home-on-canvas); }
+.header-inner { display: flex; align-items: center; justify-content: space-between; gap: 1.5rem; padding-block: 1.35rem; }
+.wordmark { font-weight: 700; font-size: 1.6rem; letter-spacing: -.04em; line-height: 1.2; text-decoration: none; }
+.wordmark span { display: block; font-size: .7rem; font-weight: 500; letter-spacing: .08em; margin-block-start: .45rem; text-transform: uppercase; }
+header nav { display: flex; flex-wrap: wrap; gap: .45rem; }
+header nav a { display: inline-flex; min-height: 44px; align-items: center; padding: .45rem .9rem; text-decoration: none; border-radius: .6rem; }
+header nav a[aria-current] { background: var(--home-highlight); color: var(--home-on-highlight); font-weight: 650; }
+.draft { background: var(--surface-2); border-block-end: 1px solid var(--line); font-size: .85rem; }
+.draft .wrap { padding-block: .9rem; }
+.draft strong { margin-right: .3rem; }
+.hero { padding-block: 4.5rem 3.5rem; max-width: 780px; }
+.eyebrow { font-size: .75rem; font-weight: 700; letter-spacing: .13em; text-transform: uppercase; margin-block-end: 1.4rem; display: block; }
+.lede { color: var(--muted); font-size: 1.2rem; max-width: 650px; line-height: 1.6; }
+.actions { display: flex; gap: 1.5rem; align-items: center; flex-wrap: wrap; margin-block-start: 2rem; }
+.button { background: var(--home-highlight); color: var(--home-on-highlight); padding: .85rem 1.35rem; border-radius: .7rem; text-decoration: none; font-weight: 650; min-height: 48px; display: inline-flex; align-items: center; gap: 2rem; }
+.secondary { display: inline-block; padding-block: .75rem; }
+.cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.5rem; }
+.card { display: block; background: var(--surface); border: 1px solid var(--line); padding: 2rem; border-radius: 1rem; text-decoration: none; }
+.card h2 { font-size: 2rem; }
+.card p { color: var(--muted); max-width: 400px; }
+.card-link { font-weight: 650; text-decoration: underline; text-underline-offset: .25em; }
+.note { margin-block-start: 2rem; padding: 1.4rem 1.7rem; border-inline-start: 4px solid var(--home-highlight); background: var(--surface-2); border-radius: 0 .6rem .6rem 0; }
+.note p { margin: .5rem 0 0; }
+.page-heading { padding-block: 3rem 2rem; border-block-end: 1px solid var(--line); }
+.page-heading h1 { font-size: clamp(2.5rem, 5vw, 4rem); }
+.document { display: grid; grid-template-columns: 230px minmax(0, 1fr); gap: 3.5rem; padding-block: 2.5rem; }
+.contents h2 { font: 700 .75rem/1.5 system-ui, sans-serif; letter-spacing: .1em; text-transform: uppercase; }
+.contents ul { list-style: none; padding: 0; margin: 0; }
+.contents li { margin: 0; }
+.contents a { display: flex; align-items: center; min-height: 44px; padding-block: .5rem; font-size: .9rem; line-height: 1.4; text-decoration: none; }
+.contents a:hover { text-decoration: underline; }
+article { max-width: 760px; overflow-wrap: anywhere; }
+article h2 { margin-block-start: 2.5rem; font-size: 1.65rem; }
+article h2:first-child { margin-block-start: 0; }
+article p { margin-block-end: 1.25rem; }
+article ul { padding-inline-start: 1.4rem; }
+article li { margin-block: .5rem; }
+footer { display: flex; justify-content: space-between; gap: 2rem; padding-block: 2.5rem; margin-block-start: 3rem !important; border-block-start: 1px solid var(--line); font-size: .9rem; }
+footer p { margin: .5rem 0 0; }
+footer > div:last-child { display: flex; flex-wrap: wrap; align-items: flex-start; gap: .2rem 1.3rem; }
+footer > div:last-child a { min-height: 44px; display: inline-flex; align-items: center; }
+.skip { position: absolute; inset-block-start: -100px; inset-inline-start: 1rem; background: var(--surface); color: var(--text); padding: 1rem; z-index: 2; }
+.skip:focus { inset-block-start: 1rem; }
+@media (max-width: 720px) {
+  .wrap { width: calc(100% - 2rem); }
+  .header-inner { align-items: flex-start; flex-direction: column; gap: 1rem; }
+  header nav { width: 100%; justify-content: space-between; }
+  header nav a { padding-inline: .7rem; }
+  .hero { padding-block: 2.5rem; }
+  .cards { grid-template-columns: 1fr; }
+  .card { padding: 1.5rem; }
+  .document { grid-template-columns: 1fr; gap: 2rem; padding-block: 1.5rem; }
+  .contents { padding-bottom: 1.5rem; border-block-end: 1px solid var(--line); }
+  footer { flex-direction: column; gap: 1rem; }
+}
+@media print {
+  header, .contents, footer, .actions, .skip { display: none; }
+  body { background: white; color: black; }
+  .wrap { width: 100%; }
+  .document { display: block; }
+  .draft { border: 1px solid; }
+}
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header><div class="wrap header-inner"><a class="wordmark" href="index.html">Evenrota<span>iPhone · Local-first</span></a>
+<nav aria-label="Main navigation"><a href="index.html">Overview</a><a href="privacy.html">Privacy</a><a href="support.html" aria-current="page">Support</a></nav></div></header>
+<div class="draft"><div class="wrap"><strong>Publication draft — not live.</strong> Prepared for review, not an announcement of app availability. Subscription features and this policy require final-release verification before publication.</div></div>
+<main id="main" class="wrap" tabindex="-1"><section class="page-heading"><p class="eyebrow">Evenrota / Support</p><h1>Support</h1><p class="lede">Help that respects your data.</p></section>
+<div class="document"><aside class="contents"><nav aria-label="On this page"><h2>On this page</h2><ul><li><a href="#contact-us">Contact us</a></li><li><a href="#where-is-my-information-stored">Where is my information stored?</a></li><li><a href="#back-up-or-restore-a-document">Back up or restore a document</a></li><li><a href="#evenrota-pro-and-the-free-trial">Evenrota Pro and the free trial</a></li><li><a href="#restore-a-purchase">Restore a purchase</a></li><li><a href="#cancel-renewal-or-request-a-refund">Cancel renewal or request a refund</a></li><li><a href="#offline-use-and-subscription-checks">Offline use and subscription checks</a></li><li><a href="#a-rota-cannot-be-generated-or-saved">A Rota cannot be generated or saved</a></li><li><a href="#remove-app-data">Remove app data</a></li></ul></nav></aside><article aria-label="Support"><aside class="note"><strong>Publication draft — not live.</strong> Replace every bracketed field and verify the instructions against the final iPhone release. Pro, Restore Purchases and the paywall are planned release features, not integrated app features yet. Remove this notice only after the publication checklist in <code>apple-subscription-launch.md</code> is complete.</aside>
+<p>Evenrota helps you plan and review hospital Department Rotas on your iPhone. It does not replace professional review of coverage, working hours or clinical safety. Do not enter patient data.</p>
+<h2 id="contact-us">Contact us</h2>
+<p>Contact <strong>Faisal Saeed Alqahtani</strong> at <a href="mailto:Faisal1420h@outlook.com">Faisal1420h@outlook.com</a> for app help or privacy questions.</p>
+<p>Please include:</p>
+<ul><li>Your Evenrota version, iPhone model and iOS version.</li><li>What you expected, what happened and the exact error message.</li><li>Steps to reproduce the problem using invented data, if possible.</li><li>A redacted screenshot, only if useful.</li></ul>
+<p>Do not send real Doctor lists, patient information, full backups, passwords, verification codes or card details. We will never ask for your Apple Account password. See our <a href="privacy.html">Privacy Policy</a> for how support messages are handled. This is app support, not an emergency or clinical advice service.</p>
+<h2 id="where-is-my-information-stored">Where is my information stored?</h2>
+<p>Evenrota has no app account or developer-operated cloud sync. Your Department document is stored on your iPhone. Device backups and files you export may be stored elsewhere according to your settings and choices.</p>
+<p>The developer cannot recover a lost document from a server. Keep a backup in a safe, approved destination before changing devices, deleting the app or replacing your document.</p>
+<h2 id="back-up-or-restore-a-document">Back up or restore a document</h2>
+<p>Open Evenrota&#x27;s Settings and find Backups. Use the backup export action and choose a safe destination. Confirm that the file was saved before relying on it.</p>
+<p>To restore, choose a compatible Evenrota backup and review the confirmation carefully. <strong>Restoring replaces the current document; it does not merge data.</strong> Save a backup of the current document first if you need to retain it.</p>
+<p>If a backup was created by a newer app version, update Evenrota before trying again. Keep the original file intact; do not manually edit it to bypass a validation error. Contact support with the error message, not the backup itself.</p>
+<h2 id="evenrota-pro-and-the-free-trial">Evenrota Pro and the free trial</h2>
+<p>Pro is an annual auto-renewable Apple subscription for the purchaser, not a charge for each Doctor in a Department. Eligible subscribers can receive a three-month introductory free trial. Apple determines eligibility; reinstalling the app does not create a new trial entitlement.</p>
+<p>The purchase screen shows the applicable localized annual price and offer before confirmation. After a free trial, the subscription renews at the shown annual price unless cancelled. Apple manages billing and renewal.</p>
+<p>If Pro expires or is revoked, generation, applying generated proposals and publishing require renewed access. Viewing existing information, exporting existing Rotas, creating or restoring backups and manual edits remain available. Your existing data is not deleted because a subscription ends.</p>
+<h2 id="restore-a-purchase">Restore a purchase</h2>
+<p>Use <strong>Restore Purchases</strong> in Evenrota&#x27;s Settings or on its paywall. Use the same Apple Account that purchased the subscription and an internet connection. Restore Purchases checks an existing purchase; it does not start a new purchase.</p>
+<p>If access is still missing, check the subscription status in iPhone Settings under your name → Subscriptions. A pending purchase does not yet grant Pro. If Apple shows an active subscription but Evenrota does not recognize it, contact support with the error and app version; do not send account credentials.</p>
+<p><a href="https://support.apple.com/en-us/108096">Apple&#x27;s help with restoring purchases</a></p>
+<h2 id="cancel-renewal-or-request-a-refund">Cancel renewal or request a refund</h2>
+<p>On your iPhone, open Settings → your name → Subscriptions → Evenrota, then follow Apple&#x27;s cancellation instructions. If you do not want a free trial to renew, Apple advises cancelling at least 24 hours before it ends. Check the access and expiry information Apple displays when cancelling.</p>
+<p><strong>Deleting Evenrota does not cancel its subscription.</strong></p>
+<ul><li><a href="https://support.apple.com/en-us/118428">Cancel a subscription through Apple</a></li><li><a href="https://support.apple.com/en-us/118223">Request a refund through Apple</a></li></ul>
+<p>Apple determines refund eligibility; a refund is not guaranteed. Contact Apple for Apple Account or billing problems. We cannot access your payment method or cancel an Apple subscription on your behalf.</p>
+<h2 id="offline-use-and-subscription-checks">Offline use and subscription checks</h2>
+<p>Scheduling data is processed locally. Pro access depends on verified StoreKit entitlement information and its expiry, including any grace period Apple grants. Offline access is not an unlimited extension of an expired subscription.</p>
+<p>If an active purchase is not recognized, reconnect and try Restore Purchases. You can still view your existing information, export existing Rotas and use backups without Pro. Do not delete the app to troubleshoot a purchase problem.</p>
+<h2 id="a-rota-cannot-be-generated-or-saved">A Rota cannot be generated or saved</h2>
+<p>Review the reported coverage or rule conflicts and your Monthly Inputs. A time-limited result does not establish that a better solution is impossible. Review any generated Rota before publishing or using it operationally.</p>
+<p>If saving fails, preserve the current information with a backup if the app allows it. Avoid deleting the app or restoring an older document as a first step. Contact support with the exact error and an invented reproduction.</p>
+<h2 id="remove-app-data">Remove app data</h2>
+<p>If you intend to remove the local document, back up anything you need first, then use iOS&#x27;s <strong>Delete App</strong> action. Offloading or hiding the app is different. Exported files, shared copies and device backups must be managed separately.</p>
+<p><a href="https://support.apple.com/en-us/101550">Apple&#x27;s instructions for deleting an app</a></p></article></div></main>
+<footer class="wrap"><div><strong>Evenrota</strong><p>Faisal Saeed Alqahtani<br><a href="mailto:Faisal1420h@outlook.com">Faisal1420h@outlook.com</a></p></div>
+<div><a href="privacy.html">Privacy Policy</a><a href="support.html">Support</a><a href="#main">Back to top ↑</a></div></footer>
+</body></html>
