@@ -13,6 +13,8 @@ import SwiftUI
 /// Monthly Inputs, at the record's first month.
 @MainActor @Observable
 final class SectionRouter {
+    enum RotaAction { case generate, publish }
+    var rotaAction: (kind: RotaAction, route: RotaExportRoute)?
     /// The section to switch to (consumed by RootView).
     var switchTo: AppSection?
     /// A month Monthly Inputs should adopt on first appear (nil: today's).

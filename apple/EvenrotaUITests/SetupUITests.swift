@@ -2422,7 +2422,7 @@ extension XCTestCase {
                 $0.buttons.allElementsBoundByIndex.contains { $0.isHittable }
             }
             for bar in visibleTabBars { bottom = min(bottom, bar.frame.minY - clearance) }
-            let sections = app.otherElements["navigation.sections"]
+            let sections = app.descendants(matching: .any).matching(identifier: "navigation.sections").firstMatch
             if sections.exists && sections.buttons.allElementsBoundByIndex.contains(where: { $0.isHittable }) {
                 bottom = min(bottom, sections.frame.minY - clearance)
             }
