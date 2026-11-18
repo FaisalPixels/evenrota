@@ -44,6 +44,7 @@
     "compareUseDraftHint": { "extractionState": "manual", "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Replace the current Draft with this proposal? This clears Draft Pins and pending edit labels. Published Calls and all Revisions remain unchanged. Review the Draft before publishing it." } } } },
     "compareReal": { "extractionState": "manual", "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Recorded Rota" } } } },
     "compareProposal": { "extractionState": "manual", "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Generated proposal" } } } },
+    "compareProposalReady": { "extractionState": "manual", "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Proposal ready" } } } },
     "compareOptimal": { "extractionState": "manual", "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Optimal within the configured model" } } } },
     "compareTimeLimit": { "extractionState": "manual", "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Time limit reached; proposal may not be optimal" } } } },
     "compareChangedCalls": { "extractionState": "manual", "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Changed Calls" } } } },
