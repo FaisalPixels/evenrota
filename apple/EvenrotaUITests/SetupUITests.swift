@@ -550,7 +550,8 @@ final class SetupUITests: XCTestCase {
                 XCTAssertTrue(button.isHittable)
             }
             assertContinueClearsNavigation(app)
-            try auditScreen(app)
+            let openingHint = app.buttons["setup.step.opening"].staticTexts["Review previous Calls and starting totals."]
+            try auditSetupOverview(app, anchor: openingHint, top: app.windows.firstMatch.frame.minY)
             goToStep(app, "rules")
             returnToSetupOverview(app)
             tapVisible(app.buttons["setup.overview.continue"], in: app)
