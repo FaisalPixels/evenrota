@@ -379,9 +379,11 @@ final class SetupUITests: XCTestCase {
         try auditSetupOverview(app, anchor: app.buttons["setup.step.rules"], top: statusBottom)
         let imports = app.descendants(matching: .any).matching(identifier: "setup.overview.imports").firstMatch
         try auditSetupOverview(app, anchor: imports, top: statusBottom)
-        XCTAssertTrue(scrollClearForTap(app.buttons["setup.overview.continue"], in: app))
-        try placeSetupOverviewForAudit(app, anchor: app.buttons["setup.overview.continue"], top: statusBottom)
+        let continueButton = app.buttons["setup.overview.continue"]
+        XCTAssertTrue(scrollClearForTap(continueButton, in: app))
         assertContinueClearsNavigation(app)
+        let continueDestination = try XCTUnwrap(continueButton.staticTexts.allElementsBoundByIndex.last)
+        try placeSetupOverviewForAudit(app, anchor: continueDestination, top: statusBottom)
         attachScreen(app, "setup-\(appearance)-imports-opening")
         let tracked = ["setup.step.people", "setup.step.residents", "setup.overview.continue"]
         let before = tracked.map { app.buttons[$0].frame }
@@ -456,6 +458,14 @@ final class SetupUITests: XCTestCase {
             windowTop: 0, top: 36, bottom: 569.5))
         XCTAssertTrue(CGRect(x: 0, y: 36, width: 375, height: 533.5)
             .contains(continueButton.offsetBy(dx: 0, dy: -finalOffset)))
+        let continueDestination = CGRect(x: 32, y: 525.5, width: 177, height: 18)
+        let bottomFrames = [clippedSlotNames, continueDestination]
+        XCTAssertNil(SetupOverviewAuditPlacement.offset(frames: bottomFrames, anchor: continueButton,
+            windowTop: 0, top: 36, bottom: 569.5, forward: false))
+        let bottomOffset = try XCTUnwrap(SetupOverviewAuditPlacement.offset(frames: bottomFrames,
+            anchor: continueDestination, windowTop: 0, top: 36, bottom: 569.5, forward: false))
+        XCTAssertTrue(SetupOverviewAuditPlacement.clears(bottomFrames.map { $0.offsetBy(dx: 0, dy: -bottomOffset) },
+            windowTop: 0, top: 36, bottom: 569.5))
         XCTAssertFalse(SetupOverviewAuditPlacement.clears([CGRect(x: 0, y: 19, width: 90, height: 20)],
             windowTop: 0, top: 20, bottom: 587), "Text crossing the top content edge is not fully exposed")
         XCTAssertFalse(SetupOverviewAuditPlacement.clears([CGRect(x: 0, y: 30, width: 90, height: 12)],
