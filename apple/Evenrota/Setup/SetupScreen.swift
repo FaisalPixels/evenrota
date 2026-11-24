@@ -112,15 +112,18 @@ struct SetupScreen: View {
     }
 
     private func openStep(_ step: SetupStep) {
-        current = step
+        if usesOverview {
+            router.lastSetupOverviewStep = step
+        } else {
+            current = step
+        }
         pushed = step
     }
 
     private func adoptTarget() {
         guard let step = router.setupStep else { return }
         router.setupStep = nil
-        current = step
-        pushed = step
+        openStep(step)
     }
 
     private func header(_ dept: DepartmentSnapshot?) -> some View {
@@ -155,7 +158,7 @@ struct SetupScreen: View {
         case .ready:
             if let dept {
                 if usesOverview {
-                    SetupOverview(dept: dept, model: model, current: current, openStep: openStep)
+                    SetupOverview(dept: dept, model: model, current: router.lastSetupOverviewStep, openStep: openStep)
                 } else if width >= 760 {
                     HStack(alignment: .top, spacing: Tokens.Spacing.base * 6) {
                         stepList(dept, compact: false)

@@ -309,6 +309,9 @@ final class SetupUITests: XCTestCase {
         }
         let app = try launchSetupOverview(appearance: "light")
         defer { XCUIDevice.shared.orientation = .portrait }
+        goToStep(app, "rules")
+        XCTAssertTrue(waitForLabel(app.staticTexts["setup.stepTitle"], "Rules"))
+        returnToSetupOverview(app)
         for orientation in [UIDeviceOrientation.landscapeLeft, .landscapeRight] {
             XCUIDevice.shared.orientation = orientation
             XCTAssertTrue(app.staticTexts["setup.overview.subtitle"].waitForExistence(timeout: 10))
@@ -322,11 +325,13 @@ final class SetupUITests: XCTestCase {
             }
             attachScreen(app, "setup-phone-landscape-\(orientation.rawValue)")
             tapVisible(app.buttons["setup.overview.continue"], in: app)
-            XCTAssertTrue(waitForLabel(app.staticTexts["setup.stepTitle"], "Department and Preset"))
+            XCTAssertTrue(waitForLabel(app.staticTexts["setup.stepTitle"], "Rules"))
             returnToSetupOverview(app)
         }
         XCUIDevice.shared.orientation = .portrait
         XCTAssertTrue(app.staticTexts["setup.overview.subtitle"].waitForExistence(timeout: 10))
+        tapVisible(app.buttons["setup.overview.continue"], in: app)
+        XCTAssertTrue(waitForLabel(app.staticTexts["setup.stepTitle"], "Rules"))
     }
 
     @MainActor private func launchSetupOverview(appearance: String, arguments: [String] = []) throws -> XCUIApplication {
