@@ -45,7 +45,7 @@ final class FairnessUITests: XCTestCase {
         let total = app.staticTexts["fairness.distribution.total.total"]
         revealAcceptanceElement(total, in: app, screen: "screen.fairness")
         XCTAssertTrue(total.waitForExistence(timeout: 15))
-        XCTAssertNotEqual(total.label, "—")
+        XCTAssertEqual(total.label, "5")
         XCTAssertTrue(app.staticTexts["Total fairness units"].exists)
         let entry = app.descendants(matching: .any)["fairness.distribution.total.chart.junior-1"]
         XCTAssertTrue(entry.exists)
@@ -57,6 +57,7 @@ final class FairnessUITests: XCTestCase {
         revealAcceptanceElement(trainingYear, in: app, screen: "screen.fairness", towardEnd: false)
         toggleSwitch(trainingYear, in: app)
         XCTAssertEqual(trainingYear.value as? String, "1")
+        XCTAssertTrue(waitForLabel(total, "10"), "The overview includes April and May in Training Year")
         let yearDoctor = app.otherElements["fairness.year.junior-1"]
         revealAcceptanceElement(yearDoctor, in: app, screen: "screen.fairness")
         XCTAssertTrue(yearDoctor.exists)
@@ -66,6 +67,10 @@ final class FairnessUITests: XCTestCase {
         revealAcceptanceElement(grade, in: app, screen: "screen.fairness", towardEnd: false)
         tapVisible(grade, in: app)
         tapVisible(app.buttons["Specialist"].firstMatch, in: app)
+        XCTAssertTrue(waitForLabel(total, "0"), "No Specialist has a Call in the fixture")
+        let specialistEntry = app.descendants(matching: .any)["fairness.distribution.total.chart.specialist-1"]
+        XCTAssertTrue(specialistEntry.waitForExistence(timeout: 10))
+        XCTAssertFalse(entry.exists, "The Specialist filter also applies to the chart")
         let specialist = app.otherElements["fairness.year.specialist-1"]
         revealAcceptanceElement(specialist, in: app, screen: "screen.fairness")
         XCTAssertTrue(specialist.exists)
