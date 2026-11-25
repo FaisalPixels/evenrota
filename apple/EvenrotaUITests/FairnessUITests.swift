@@ -3,6 +3,19 @@ import XCTest
 final class FairnessUITests: XCTestCase {
     override func setUp() { continueAfterFailure = false }
 
+    @MainActor func testMonthArrowsHaveAccessibleTouchTargets() throws {
+        let app = try launchFairness()
+        let month = app.staticTexts["insights.month.value"]
+        for (id, nextMonth) in [("previous", "2026-04"), ("next", "2026-05")] {
+            let button = app.buttons["insights.month.\(id)"]
+            XCTAssertTrue(scrollClearForTap(button, in: app))
+            XCTAssertGreaterThanOrEqual(button.frame.width, 44)
+            XCTAssertGreaterThanOrEqual(button.frame.height, 44)
+            button.coordinate(withNormalizedOffset: CGVector(dx: 0.15, dy: 0.5)).tap()
+            XCTAssertTrue(waitForLabel(month, nextMonth))
+        }
+    }
+
     @MainActor func testMonthlyAndTrainingYearOverviewRemainReadOnly() throws {
         let app = try launchFairness()
         let original = try savedMonth() as NSDictionary
@@ -88,10 +101,10 @@ final class FairnessUITests: XCTestCase {
 
     @MainActor private func selectSection(_ app: XCUIApplication, _ id: String) {
         let section = app.buttons["navigation.\(id)"]
-        let bar = app.otherElements["navigation.sections"]
-        XCTAssertTrue(bar.waitForExistence(timeout: 15))
+        XCTAssertTrue(section.waitForExistence(timeout: 15))
+        let bar = app.descendants(matching: .any).matching(identifier: "navigation.sections").firstMatch
         let rtl = app.launchArguments.contains("-NSForceRightToLeftWritingDirection")
-        for _ in 0..<8 where !section.isHittable {
+        for _ in 0..<8 where !section.isHittable && bar.exists {
             if rtl { bar.swipeRight() } else { bar.swipeLeft() }
         }
         XCTAssertTrue(section.isHittable)

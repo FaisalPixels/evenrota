@@ -97,7 +97,9 @@ struct InsightsScreen: View {
     private func fairnessMonthHeader(_ department: String) -> some View {
         HStack(spacing: Tokens.Spacing.base * 2) {
             Button { Task { await model.shift(-1) } } label: {
-                Image(systemName: "chevron.backward").frame(minWidth: 44, minHeight: 44)
+                Image(systemName: "chevron.backward")
+                    .frame(minWidth: 44, minHeight: 44)
+                    .contentShape(Rectangle())
             }
             .accessibilityLabel(Text(.inputsMonthPrev))
             .accessibilityIdentifier("insights.month.previous")
@@ -109,7 +111,9 @@ struct InsightsScreen: View {
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity)
             Button { Task { await model.shift(1) } } label: {
-                Image(systemName: "chevron.forward").frame(minWidth: 44, minHeight: 44)
+                Image(systemName: "chevron.forward")
+                    .frame(minWidth: 44, minHeight: 44)
+                    .contentShape(Rectangle())
             }
             .accessibilityLabel(Text(.inputsMonthNext))
             .accessibilityIdentifier("insights.month.next")
