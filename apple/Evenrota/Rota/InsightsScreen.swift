@@ -392,6 +392,7 @@ struct InsightsScreen: View {
 
         private var lastPage: Int { max(0, (distribution.entries.count - 1) / pageSize) }
         private var identifier: String { "fairness.distribution.\(distribution.id).chart" }
+        private var pagePosition: String { String(localized: "Chart page \(page + 1) of \(lastPage + 1)") }
 
         var body: some View {
             let entries = distribution.entries.dropFirst(page * pageSize).prefix(pageSize)
@@ -434,13 +435,17 @@ struct InsightsScreen: View {
 
         private func pageButton(_ direction: Int) -> some View {
             let previous = direction < 0
-            return Button { page += direction } label: {
+            return Button {
+                page += direction
+                AccessibilityNotification.Announcement(pagePosition).post()
+            } label: {
                 Image(systemName: previous ? "chevron.backward" : "chevron.forward")
                     .font(.caption.weight(.semibold))
                     .frame(minWidth: 44, minHeight: 44)
                     .contentShape(Rectangle())
             }
             .accessibilityLabel(Text(previous ? "fairnessChartPreviousPage" : "fairnessChartNextPage"))
+            .accessibilityValue(Text(verbatim: pagePosition))
             .accessibilityIdentifier("\(identifier).\(previous ? "previous" : "next")")
         }
     }

@@ -95,14 +95,17 @@ final class FairnessUITests: XCTestCase {
         XCTAssertTrue(first.exists)
         XCTAssertFalse(third.exists)
         XCTAssertFalse(previous.isEnabled)
+        XCTAssertTrue((next.value as? String)?.hasPrefix("Chart page 1 of ") == true)
 
         tapVisible(next, in: app)
         XCTAssertTrue(third.waitForExistence(timeout: 10))
         XCTAssertFalse(first.exists)
+        XCTAssertTrue((previous.value as? String)?.hasPrefix("Chart page 2 of ") == true)
 
         tapVisible(previous, in: app)
         XCTAssertTrue(first.waitForExistence(timeout: 10))
         XCTAssertFalse(third.exists)
+        XCTAssertTrue((next.value as? String)?.hasPrefix("Chart page 1 of ") == true)
     }
 
     @MainActor func testRightToLeftOverview() throws {
