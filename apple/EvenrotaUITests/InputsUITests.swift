@@ -314,10 +314,11 @@ final class InputsUITests: XCTestCase {
             return CGRect(x: band.minX, y: band.minY, width: band.width, height: bottom - band.minY)
         }
         func approvalControls() -> CGRect { navigation.frame.union(approved.frame).union(reset.frame) }
-        let clear = approvalBand()
-        let content = approvalControls()
-        XCTAssertLessThanOrEqual(content.height, clear.height, "the approval controls fit clear of the audit chrome")
-        if !clear.contains(content) {
+        for _ in 0..<4 {
+            let clear = approvalBand()
+            let content = approvalControls()
+            XCTAssertLessThanOrEqual(content.height, clear.height, "the approval controls fit clear of the audit chrome")
+            if clear.contains(content) { break }
             panContent(app, by: content.midY - clear.midY, within: clear, atX: clear.minX + 8, settling: reset)
         }
         waitForSettledApproval(app, reset: reset)
@@ -557,6 +558,14 @@ final class InputsUITests: XCTestCase {
                                   && frame.width.isFinite && frame.height.isFinite
                                   && !frame.isEmpty, "\(label) has a finite, nonempty accessibility frame: \(frame)")
                 }
+            }
+            if tab == "holidays" {
+                let menu = app.buttons["inputs.tabs.menu"]
+                XCTAssertEqual(menu.label, "Holidays")
+                let title = menu.staticTexts["Holidays"].firstMatch
+                XCTAssertTrue(title.exists)
+                XCTAssertTrue(menu.frame.insetBy(dx: 1, dy: 1).contains(title.frame),
+                              "the title frame stays within the fill without shrinking the menu target")
             }
             attachScreen(app, "inputs-\(tab)-dark-ax5")
             try auditScreen(app)

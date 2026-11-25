@@ -609,8 +609,10 @@ struct InputsScreen: View {
                 tab?.title.fixedSize(horizontal: false, vertical: true)
                 Image(systemName: "chevron.up.chevron.down").accessibilityHidden(true)
             }
+            .accessibilityHidden(true)
         }
         .buttonStyle(SetupButtonStyle(kind: .primary))
+        .accessibilityLabel(tab?.title ?? Text(.inputsOverview))
         .accessibilityIdentifier("inputs.tabs.menu")
     }
 
