@@ -12,9 +12,13 @@ final class InputsUITests: XCTestCase {
         continueAfterFailure = false
     }
 
+    @MainActor private func sectionBar(in app: XCUIApplication) -> XCUIElement {
+        app.descendants(matching: .any).matching(identifier: "navigation.sections").firstMatch
+    }
+
     @MainActor private func selectSection(_ app: XCUIApplication, _ id: String) {
         let section = app.buttons["navigation.\(id)"]
-        let bar = app.descendants(matching: .any).matching(identifier: "navigation.sections").firstMatch
+        let bar = sectionBar(in: app)
         XCTAssertTrue(bar.waitForExistence(timeout: 10))
         let rtl = app.launchArguments.contains("-NSForceRightToLeftWritingDirection")
         for _ in 0..<8 where !section.isHittable {
@@ -118,7 +122,7 @@ final class InputsUITests: XCTestCase {
         let estimated = app.staticTexts["Estimated"].firstMatch
         XCTAssertTrue(estimated.waitForExistence(timeout: 5), "the stored estimated Holiday label")
         let top = app.navigationBars.firstMatch.frame.maxY + 24
-        let bottom = app.otherElements["navigation.sections"].frame.minY - 40
+        let bottom = sectionBar(in: app).frame.minY - 40
         for _ in 0..<12 {
             waitForStableFrame(estimated)
             let frame = estimated.frame
@@ -165,7 +169,7 @@ final class InputsUITests: XCTestCase {
                 return false
             }
             let nav = app.navigationBars.firstMatch.frame
-            let bar = app.otherElements["navigation.sections"].frame
+            let bar = self.sectionBar(in: app).frame
             let frame = anchor.frame
             let frames = [nav, bar, frame] + actions.map(\.frame)
             guard frames.allSatisfy({ !$0.isEmpty && !$0.isNull && !$0.isInfinite }),
@@ -246,7 +250,15 @@ final class InputsUITests: XCTestCase {
         // The live preview appears for a resident with entitlements (the
         // Saudi Preset's resident); an over-entitlement only warns.
         _ = app.otherElements["inputs.leave.preview"].waitForExistence(timeout: 5)
-        tapVisible(app.buttons["inputs.leave.save"], in: app)
+        let saveLeave = app.buttons["inputs.leave.save"]
+        XCTAssertTrue(saveLeave.waitForExistence(timeout: 5))
+        let scroll = app.descendants(matching: .any)["screen.monthlyInputs"].firstMatch
+        let band = scroll.frame.intersection(auditClearBand(app))
+        if saveLeave.frame.maxY > band.maxY - 8 {
+            panContent(app, by: saveLeave.frame.midY - band.midY, within: band,
+                       atX: band.minX + 8, settling: saveLeave)
+        }
+        tapVisible(saveLeave, in: app)
         XCTAssertTrue(app.buttons["inputs.leave.add"].waitForExistence(timeout: 5), "the form closes after the save")
         settle(app)
         try auditScreen(app)
@@ -292,7 +304,7 @@ final class InputsUITests: XCTestCase {
         XCTAssertTrue(reset.waitForExistence(timeout: 10), "the approved request can be reset")
         // Bring the approved row clear of system glass and audit the status
         // token itself, rather than only the earlier pending row.
-        for _ in 0..<6 where reset.frame.maxY > app.otherElements["navigation.sections"].frame.minY - 40 { app.swipeUp() }
+        for _ in 0..<6 where reset.frame.maxY > sectionBar(in: app).frame.minY - 40 { app.swipeUp() }
         waitForSettledApproval(app, reset: reset)
         attachScreen(app, "inputs-requests-approved")
         let navigation = app.buttons["inputs.tabs.menu"]
@@ -400,7 +412,7 @@ final class InputsUITests: XCTestCase {
         XCTAssertLessThanOrEqual(largeDates.frame.width, dark.windows.firstMatch.frame.width - 64,
                                 "AX5 wraps inside the existing card gutters")
         let visibleTop = dark.navigationBars.firstMatch.frame.maxY + 24
-        let visibleBottom = dark.otherElements["navigation.sections"].frame.minY - 40
+        let visibleBottom = sectionBar(in: dark).frame.minY - 40
         XCTAssertLessThanOrEqual(largeDates.frame.height, visibleBottom - visibleTop,
                                 "the complete AX5 range fits the clear band on both phones")
         print("INPUTS-DATE-PLACEMENT before \(largeDates.frame), band \(visibleTop)...\(visibleBottom)")
