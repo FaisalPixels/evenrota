@@ -23,6 +23,7 @@ final class SectionRouter {
     var fairnessMonth: String?
     var compareMonth: String?
     var setupStep: SetupStep?
+    var lastSetupOverviewStep: SetupStep = .department
 }
 
 /// One window's monthly-inputs screens: the current month, the web
