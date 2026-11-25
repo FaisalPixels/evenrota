@@ -13,7 +13,10 @@ final class CompareRevealUITests: XCTestCase {
 
     @MainActor func testOverviewAndDifferencesDoNotSaveCalls() throws {
         XCUIDevice.shared.appearance = .light
-        let app = try launchFixture(arguments: ["-EvenrotaAppearance", "light"])
+        let result = try fixedProposalResult()
+        let app = try launchFixture(arguments: [
+            "-EvenrotaAppearance", "light", "-EvenrotaCompareSolveResult", result,
+        ])
         let original = try savedMonth() as NSDictionary
         generateAndAssertProposalReachable(app)
         for id in ["compare.overview.proposal", "compare.overview.recorded", "compare.differences"] {
@@ -36,11 +39,7 @@ final class CompareRevealUITests: XCTestCase {
         }
         let proposalGap = values["compare.differences.gap.proposal.value"]
         XCTAssertTrue(proposalGap.exists)
-        let gapPrefix = "Shortest Call gap (days), Generated proposal, "
-        let gapLabel = proposalGap.label
-        XCTAssertTrue(gapLabel.hasPrefix(gapPrefix))
-        let gapDays = try XCTUnwrap(Int(gapLabel.dropFirst(gapPrefix.count)))
-        XCTAssertGreaterThanOrEqual(gapDays, 3, "The fixture's strict Call gap minimum")
+        XCTAssertEqual(proposalGap.label, "Shortest Call gap (days), Generated proposal, 3")
         let recordedGap = values["compare.differences.gap.recorded.value"]
         XCTAssertTrue(recordedGap.exists)
         XCTAssertEqual(recordedGap.label, "Shortest Call gap (days), Recorded Rota, No repeated Calls to measure a gap")
@@ -68,6 +67,21 @@ final class CompareRevealUITests: XCTestCase {
         attachScreen(app, "compare-key-differences")
         try auditScreen(app)
         XCTAssertEqual(try savedMonth() as NSDictionary, original)
+    }
+
+    private func fixedProposalResult() throws -> String {
+        let slots = ["junior", "senior", "specialist", "consultant"]
+        let calls = (1...31).flatMap { day in
+            slots.map { slot in
+                // Four-day rotations, with May 4 and 5 swapped for the Juniors.
+                let rotationDay = slot == "junior" && (4...5).contains(day) ? 9 - day : day
+                let doctor = (rotationDay - 1) % 4 + 1
+                return ["date": String(format: "2026-05-%02d", day),
+                        "slotId": slot, "doctorId": "\(slot)-\(doctor)"]
+            }
+        }
+        let data = try JSONSerialization.data(withJSONObject: ["status": "optimal", "calls": calls])
+        return String(decoding: data, as: UTF8.self)
     }
 
     @MainActor func testOverviewDarkAtLargestText() throws {
