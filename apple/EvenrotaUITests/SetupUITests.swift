@@ -340,7 +340,7 @@ final class SetupUITests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = ["-EvenrotaResetStore", "YES"]
         app.launch()
-        XCTAssertTrue(app.buttons["navigation.home"].waitForExistence(timeout: 15))
+        XCTAssertTrue(app.descendants(matching: .any)["screen.home"].waitForExistence(timeout: 15))
         app.terminate()
         let target = try AppStoreFile.url()
         try FileManager.default.createDirectory(at: target.deletingLastPathComponent(), withIntermediateDirectories: true)
@@ -348,7 +348,12 @@ final class SetupUITests: XCTestCase {
         app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US", "-EvenrotaAppearance", appearance] + arguments
         app.launch()
         XCTAssertTrue(app.buttons["home.doctorCount"].waitForExistence(timeout: 30))
-        tapVisible(app.buttons["home.doctorCount"], in: app)
+        let sidebarSetup = app.collectionViews.firstMatch.buttons["Setup"].firstMatch
+        if sidebarSetup.exists {
+            sidebarSetup.tap()
+        } else {
+            tapVisible(app.buttons["home.doctorCount"], in: app)
+        }
         XCTAssertTrue(app.staticTexts["screen.setup"].waitForExistence(timeout: 15))
         return app
     }
