@@ -311,7 +311,9 @@ struct InsightsScreen: View {
     private func distributionCard(_ distribution: FairnessDistribution, weekendUnit: String) -> some View {
         SetupCard(identifier: "fairness.distribution.\(distribution.id)") {
             Group {
-                if distribution.id == "weekend" {
+                if distribution.id == "total" {
+                    Text("fairnessOverviewTotalUnits")
+                } else if distribution.id == "weekend" {
                     Text(LocalizedStringKey(FairnessWeekendUnit(rawValue: weekendUnit)?.titleKey
                                             ?? "fairnessMeasure_weekend"))
                 } else {
@@ -326,6 +328,9 @@ struct InsightsScreen: View {
             Text(LocalizedStringKey(year ? "fairnessTrainingYear" : "fairnessOverviewSelectedMonth"))
                 .font(.caption).foregroundStyle(Color("Muted"))
                 .fixedSize(horizontal: false, vertical: true)
+            if distribution.id == "total" {
+                SetupHint(Text("fairnessOverviewTotalUnitsHint"))
+            }
             if distribution.total == nil {
                 SetupHint(Text("fairnessOverviewIncomplete"))
             }

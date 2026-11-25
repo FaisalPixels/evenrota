@@ -5,6 +5,8 @@
     "fairnessOverviewSubtitle": { "extractionState": "manual", "localizations": { "en": { "stringUnit": { "state": "translated", "value": "See how Calls are shared" } } } },
     "fairnessOverviewReadOnly": { "extractionState": "manual", "localizations": { "en": { "stringUnit": { "state": "translated", "value": "A read-only view of your Rota" } } } },
     "fairnessOverviewSelectedMonth": { "extractionState": "manual", "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Selected month" } } } },
+    "fairnessOverviewTotalUnits": { "extractionState": "manual", "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Total fairness units" } } } },
+    "fairnessOverviewTotalUnitsHint": { "extractionState": "manual", "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Counts individual Calls, except where a cycle Slot counts one unit per held Block." } } } },
     "fairnessOverviewWeekendEpisodes": { "extractionState": "manual", "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Weekend episodes" } } } },
     "fairnessOverviewWeekendDays": { "extractionState": "manual", "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Weekend days" } } } },
     "fairnessOverviewWeekendHours": { "extractionState": "manual", "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Weekend hours" } } } },

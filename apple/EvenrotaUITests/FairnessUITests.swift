@@ -10,6 +10,7 @@ final class FairnessUITests: XCTestCase {
         revealAcceptanceElement(total, in: app, screen: "screen.fairness")
         XCTAssertTrue(total.waitForExistence(timeout: 15))
         XCTAssertNotEqual(total.label, "—")
+        XCTAssertTrue(app.staticTexts["Total fairness units"].exists)
         attachScreen(app, "fairness-monthly-overview")
         try auditScreen(app)
 
