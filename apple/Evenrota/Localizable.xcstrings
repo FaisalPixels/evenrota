@@ -6,7 +6,7 @@
     "fairnessOverviewReadOnly": { "extractionState": "manual", "localizations": { "en": { "stringUnit": { "state": "translated", "value": "A read-only view of your Rota" } } } },
     "fairnessOverviewSelectedMonth": { "extractionState": "manual", "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Selected month" } } } },
     "fairnessOverviewTotalUnits": { "extractionState": "manual", "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Total fairness units" } } } },
-    "fairnessOverviewTotalUnitsHint": { "extractionState": "manual", "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Calls count individually; cycle Blocks count once per Doctor per Training Year." } } } },
+    "fairnessOverviewTotalUnitsHint": { "extractionState": "manual", "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Calls count individually. Block fairness Slots: one per Block, Doctor and Training Year." } } } },
     "fairnessOverviewWeekendEpisodes": { "extractionState": "manual", "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Weekend episodes" } } } },
     "fairnessOverviewWeekendDays": { "extractionState": "manual", "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Weekend days" } } } },
     "fairnessOverviewWeekendHours": { "extractionState": "manual", "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Weekend hours" } } } },
