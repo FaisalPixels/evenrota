@@ -47,10 +47,14 @@ struct SetupScreen: View {
     @State private var pushed: SetupStep?
     @State private var width: CGFloat = 0
 
+    private var usesOverview: Bool {
+        UIDevice.current.userInterfaceIdiom == .phone || horizontalSizeClass == .compact
+    }
+
     var body: some View {
         let dept = model.snapshot(of: session.state)
         Group {
-            if horizontalSizeClass == .compact {
+            if usesOverview {
                 ScrollView {
                     VStack(alignment: .leading, spacing: Tokens.Spacing.base * 4) {
                         Wordmark(foreground: Color("HomeOnCanvas"))
@@ -64,9 +68,11 @@ struct SetupScreen: View {
                         content(dept)
                     }
                     .frame(maxWidth: 640, alignment: .leading)
-                    .padding(Tokens.Spacing.base * 4)
+                    .padding(.horizontal, Tokens.Spacing.base * 4)
+                    .padding(.bottom, Tokens.Spacing.base * 4)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 }
+                .padding(.top, Tokens.Spacing.base * 4)
                 .scrollDismissesKeyboard(.interactively)
             } else {
                 // iPad and the Mac keep the stepper on screen while the step
@@ -93,6 +99,7 @@ struct SetupScreen: View {
         .brandScreen()
         .navigationTitle(Text(.sectionSetup))
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar(usesOverview && pushed == nil ? .hidden : .visible, for: .navigationBar)
         .onAppear {
             model.attach(session)
             adoptTarget()
@@ -100,26 +107,39 @@ struct SetupScreen: View {
         .onChange(of: router.setupStep) { _, _ in adoptTarget() }
         .task(id: session.state) { await model.refreshView(session.state) }
         .navigationDestination(item: $pushed) { step in
-            SetupPhoneStepView(step: step, model: model) { pushed = $0 }
+            SetupPhoneStepView(step: step, model: model, move: openStep)
         }
+    }
+
+    private func openStep(_ step: SetupStep) {
+        if usesOverview {
+            router.lastSetupOverviewStep = step
+        } else {
+            current = step
+        }
+        pushed = step
     }
 
     private func adoptTarget() {
         guard let step = router.setupStep else { return }
         router.setupStep = nil
-        current = step
-        pushed = step
+        openStep(step)
     }
 
     private func header(_ dept: DepartmentSnapshot?) -> some View {
         VStack(alignment: .leading, spacing: Tokens.Spacing.base) {
             Text(.sectionSetup)
-                .font(.system(Tokens.TextStyle.sm, weight: .semibold))
-                .textCase(.uppercase)
-                .foregroundStyle(Color("HomeHighlight"))
+                .font(.largeTitle.weight(.semibold))
+                .foregroundStyle(Color("HomeOnCanvas"))
                 .accessibilityAddTraits(.isHeader)
                 .accessibilityIdentifier("screen.setup")
-            if let dept {
+            if usesOverview {
+                Text("setupOverviewSubtitle")
+                    .font(.subheadline)
+                    .foregroundStyle(Color("HomeOnCanvas"))
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("setup.overview.subtitle")
+            } else if let dept {
                 Text(verbatim: dept.name)
                     .font(.system(Tokens.TextStyle.xl2, design: .rounded, weight: .semibold))
                     .foregroundStyle(Color("HomeOnCanvas"))
@@ -137,8 +157,8 @@ struct SetupScreen: View {
             EmptyView() // the banner says why; Settings can restore a backup
         case .ready:
             if let dept {
-                if horizontalSizeClass == .compact {
-                    stepList(dept, compact: true)
+                if usesOverview {
+                    SetupOverview(dept: dept, model: model, current: router.lastSetupOverviewStep, openStep: openStep)
                 } else if width >= 760 {
                     HStack(alignment: .top, spacing: Tokens.Spacing.base * 6) {
                         stepList(dept, compact: false)
@@ -217,6 +237,174 @@ struct SetupScreen: View {
     }
 }
 
+private struct SetupOverview: View {
+    let dept: DepartmentSnapshot
+    let model: SetupModel
+    let current: SetupStep
+    var openStep: (SetupStep) -> Void
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @State private var doctorImportOpen = false
+    @State private var rotaImportOpen = false
+
+    private var units: String { model.view?.unitLabelPlural ?? dept.unitLabel }
+    var body: some View {
+        VStack(alignment: .leading, spacing: Tokens.Spacing.base * 4) {
+            SetupCard {
+                stepRow(.department, title: "setupOverviewDepartment") {
+                    Text(verbatim: dept.name)
+                        .font(.body)
+                        .accessibilityIdentifier("setup.departmentName")
+                    Text(verbatim: SetupWords.preset(dept.presetId))
+                        .font(.subheadline)
+                        .foregroundStyle(Color("Muted"))
+                }
+            }
+
+            SetupCard(identifier: "setup.overview.people") {
+                cardHeading("setupOverviewPeople")
+                let gradeLayout = dynamicTypeSize.isAccessibilitySize
+                    ? AnyLayout(VStackLayout(alignment: .leading, spacing: Tokens.Spacing.base * 3))
+                    : AnyLayout(HStackLayout(alignment: .top, spacing: Tokens.Spacing.base * 3))
+                ForEach(Array(stride(from: 0, to: dept.grades.count, by: 2)), id: \.self) { start in
+                    gradeLayout {
+                        ForEach(Array(dept.grades.dropFirst(start).prefix(2))) { grade in
+                            HStack(alignment: .firstTextBaseline, spacing: Tokens.Spacing.base * 2) {
+                                Text(verbatim: grade.name).font(.subheadline)
+                                    .foregroundStyle(Color("Muted"))
+                                Spacer(minLength: 0)
+                                Text(dept.doctors.filter { $0.gradeId == grade.id }.count, format: .number)
+                                    .font(.subheadline.weight(.semibold)).monospacedDigit()
+                            }
+                            .fixedSize(horizontal: false, vertical: true)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .accessibilityElement(children: .combine)
+                            .accessibilityIdentifier("setup.overview.grade.\(grade.id)")
+                        }
+                    }
+                }
+                VStack(spacing: 0) {
+                    Divider()
+                    stepLink(.people)
+                    Divider()
+                    stepLink(.residents)
+                }
+            }
+
+            SetupCard {
+                VStack(alignment: .leading, spacing: Tokens.Spacing.base * 3) {
+                    stepRow(.slots, title: .setupStepSlots) {
+                        HStack(alignment: .firstTextBaseline) {
+                            Text("setupOverviewSlotCount")
+                            Text(dept.slots.count, format: .number).monospacedDigit()
+                                .accessibilityIdentifier("setup.overview.slotCount")
+                        }
+                        .font(.subheadline)
+                        .foregroundStyle(Color("Muted"))
+                        Text(verbatim: dept.slots.map(\.name).joined(separator: ", "))
+                            .font(.subheadline).foregroundStyle(Color("Muted"))
+                    }
+                    Divider()
+                    stepRow(.rules, title: .setupStepRules) {
+                        Text("setupOverviewRulesHint").font(.subheadline)
+                            .foregroundStyle(Color("Muted"))
+                    }
+                    Divider()
+                    stepRow(.opening, title: .setupStepOpening) {
+                        Text("setupOverviewOpeningHint").font(.subheadline)
+                            .foregroundStyle(Color("Muted"))
+                    }
+                }
+            }
+
+            SetupCard(identifier: "setup.overview.imports") {
+                cardHeading("setupOverviewImports")
+                Button { doctorImportOpen = true } label: {
+                    actionLabel(Text(.importDoctorsButton))
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("setup.overview.importDoctors")
+                Divider()
+                Button { rotaImportOpen = true } label: {
+                    actionLabel(Text(.importRotaSettingsLink))
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("setup.overview.importRota")
+                Text("setupOverviewImportsHint").font(.subheadline)
+                    .foregroundStyle(Color("Muted"))
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+
+            Button { openStep(current) } label: {
+                VStack(alignment: .leading, spacing: Tokens.Spacing.base) {
+                    actionLabel(Text("setupOverviewContinue"))
+                    Text(verbatim: current.title(units: units)).font(.subheadline)
+                        .foregroundStyle(Color("Muted"))
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .buttonStyle(SetupButtonStyle())
+            .accessibilityIdentifier("setup.overview.continue")
+        }
+        .foregroundStyle(Color("Text"))
+        .sheet(isPresented: $doctorImportOpen) {
+            ImportDoctorsSheet(departmentId: dept.id, model: model)
+        }
+        .sheet(isPresented: $rotaImportOpen) {
+            ImportRotaSheet(departmentId: dept.id, model: model)
+        }
+    }
+
+    private func cardHeading(_ title: LocalizedStringResource) -> some View {
+        Text(title)
+            .font(.headline)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .accessibilityAddTraits(.isHeader)
+    }
+
+    private func stepRow<Content: View>(_ step: SetupStep, title: LocalizedStringResource,
+                                         @ViewBuilder content: @escaping () -> Content) -> some View {
+        Button { openStep(step) } label: {
+            VStack(alignment: .leading, spacing: Tokens.Spacing.base * 2) {
+                HStack(alignment: .top, spacing: Tokens.Spacing.base * 3) {
+                    cardHeading(title)
+                    if !dynamicTypeSize.isAccessibilitySize {
+                        Image(systemName: "chevron.forward").font(.body)
+                            .foregroundStyle(Color("Muted")).accessibilityHidden(true)
+                    }
+                }
+                VStack(alignment: .leading, spacing: Tokens.Spacing.base * 2, content: content)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("setup.step.\(step.id)")
+    }
+
+    private func stepLink(_ step: SetupStep) -> some View {
+        Button { openStep(step) } label: {
+            actionLabel(Text(verbatim: step.title(units: units)))
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("setup.step.\(step.id)")
+    }
+
+    private func actionLabel(_ title: Text) -> some View {
+        HStack(spacing: Tokens.Spacing.base * 3) {
+            title.font(.body.weight(.medium))
+                .fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 0)
+            if !dynamicTypeSize.isAccessibilitySize {
+                Image(systemName: "chevron.forward").accessibilityHidden(true)
+            }
+        }
+        .frame(minHeight: 44)
+        .contentShape(Rectangle())
+    }
+}
+
 /// A pushed phone step owns its document observation. Reading state only
 /// inside navigationDestination's builder can leave the destination holding
 /// an older department after a sheet saves and dismisses (iOS 27).
@@ -238,6 +426,7 @@ private struct SetupPhoneStepView: View {
             .brandScreen()
             .navigationTitle(Text(verbatim: step.title(units: model.view?.unitLabelPlural ?? dept.unitLabel)))
             .navigationBarTitleDisplayMode(.inline)
+            .toolbar(.visible, for: .navigationBar)
             .task(id: state) { await model.refreshView(state) }
         }
     }
