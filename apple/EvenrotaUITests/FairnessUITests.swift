@@ -21,12 +21,21 @@ final class FairnessUITests: XCTestCase {
             "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"
         ], directly: true)
         let value = app.staticTexts["insights.month.value"]
-        for id in ["previous", "next"] {
+        let startingMonth = value.label
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.timeZone = TimeZone(secondsFromGMT: 0)
+        formatter.dateFormat = "yyyy-MM"
+        let start = try XCTUnwrap(formatter.date(from: startingMonth))
+        let previous = try XCTUnwrap(formatter.calendar.date(byAdding: .month, value: -1, to: start))
+        for (id, expected) in [("previous", formatter.string(from: previous)), ("next", startingMonth)] {
             let arrow = app.buttons["insights.month.\(id)"]
             XCTAssertTrue(arrow.waitForExistence(timeout: 10))
             XCTAssertGreaterThanOrEqual(arrow.frame.width, 44)
             XCTAssertGreaterThanOrEqual(arrow.frame.height, 44)
             XCTAssertLessThanOrEqual(value.frame.maxY, arrow.frame.minY)
+            tapVisible(arrow, in: app)
+            XCTAssertTrue(waitForLabel(value, expected))
         }
     }
 
