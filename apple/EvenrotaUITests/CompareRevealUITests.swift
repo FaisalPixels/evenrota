@@ -24,6 +24,24 @@ final class CompareRevealUITests: XCTestCase {
         XCTAssertFalse(value.label.isEmpty)
         XCTAssertEqual(try savedMonth() as NSDictionary, original, "a comparison never saves Calls")
         guard positionInsightsElementFullyVisible(value, in: app) else { return }
+        let differences = app.otherElements["compare.differences"]
+        let labels = ["Generated proposal", "Recorded Rota"].flatMap {
+            differences.staticTexts.matching(identifier: $0).allElementsBoundByIndex
+        }
+        XCTAssertEqual(labels.count, 6)
+        let scroll = app.scrollViews["screen.compare"]
+        let band = auditClearBand(app).intersection(scroll.frame)
+        let interior = band.insetBy(dx: 0, dy: 16)
+        let labelFrames = labels.map(\.frame).reduce(CGRect.null) { $0.union($1) }
+        if !interior.contains(labelFrames) {
+            guard let moved = panContent(app, by: labelFrames.midY - interior.midY, within: band,
+                                         atX: scroll.frame.minX + 24, settling: value), abs(moved) >= 1 else {
+                return XCTFail("Could not move Compare labels away from the audit band edges")
+            }
+        }
+        for label in labels {
+            XCTAssertTrue(interior.contains(label.frame), "\(label.label) must clear the audit band edges")
+        }
         attachScreen(app, "compare-key-differences")
         try auditScreen(app)
         XCTAssertEqual(try savedMonth() as NSDictionary, original)
