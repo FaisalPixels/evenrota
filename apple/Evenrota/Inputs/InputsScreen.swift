@@ -222,6 +222,8 @@ enum InputsWords {
         switch kind {
         case "want-date": String(localized: .inputsPreferencesKindWantDate)
         case "avoid-weekday": String(localized: .inputsPreferencesKindAvoidWeekday)
+        case "want-slot": String(localized: .inputsPreferencesKindWantSlot)
+        case "avoid-slot": String(localized: .inputsPreferencesKindAvoidSlot)
         default: String(localized: .inputsPreferencesKindAvoidDate)
         }
     }

@@ -7632,6 +7632,30 @@
         }
       }
     },
+    "inputsPreferencesKindWantSlot": {
+      "comment": "Preference kind.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Want a Slot this month"
+          }
+        }
+      }
+    },
+    "inputsPreferencesKindAvoidSlot": {
+      "comment": "Preference kind.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Avoid a Slot this month"
+          }
+        }
+      }
+    },
     "inputsPreferencesWeekday": {
       "comment": "Field label.",
       "extractionState": "manual",

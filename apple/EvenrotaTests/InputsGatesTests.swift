@@ -13,6 +13,13 @@ final class InputsGatesTests: XCTestCase {
 
     private enum InjectedViewFailure: Error { case unavailable }
 
+    @MainActor func testSlotPreferenceKindsHaveDistinctLabels() {
+        XCTAssertEqual(InputsWords.kind("want-slot"), String(localized: .inputsPreferencesKindWantSlot))
+        XCTAssertEqual(InputsWords.kind("avoid-slot"), String(localized: .inputsPreferencesKindAvoidSlot))
+        XCTAssertNotEqual(InputsWords.kind("want-slot"), InputsWords.kind("avoid-slot"))
+        XCTAssertNotEqual(InputsWords.kind("avoid-slot"), InputsWords.kind("avoid-date"))
+    }
+
     @MainActor func testOverviewLoadFailureCanRecoverOnRetry() async throws {
         let folder = try StoreFolder.make()
         let (state, _) = try deadlineState()
