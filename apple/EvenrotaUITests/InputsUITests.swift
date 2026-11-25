@@ -14,7 +14,7 @@ final class InputsUITests: XCTestCase {
 
     @MainActor private func selectSection(_ app: XCUIApplication, _ id: String) {
         let section = app.buttons["navigation.\(id)"]
-        let bar = app.otherElements["navigation.sections"]
+        let bar = app.descendants(matching: .any).matching(identifier: "navigation.sections").firstMatch
         XCTAssertTrue(bar.waitForExistence(timeout: 10))
         let rtl = app.launchArguments.contains("-NSForceRightToLeftWritingDirection")
         for _ in 0..<8 where !section.isHittable {
@@ -43,6 +43,7 @@ final class InputsUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["setup.departmentName"].waitForExistence(timeout: 15), "the sample department opens setup")
         selectSection(app, "monthlyInputs")
         XCTAssertTrue(app.staticTexts["inputs.monthTitle"].waitForExistence(timeout: 10), "the month header")
+        XCTAssertTrue(app.staticTexts["Leave, Day-off Requests and Holidays"].exists, "the overview uses glossary terms")
     }
 
     /// The Generic sample intentionally has no Preset entitlements or Saudi

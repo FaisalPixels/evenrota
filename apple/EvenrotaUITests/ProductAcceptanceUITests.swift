@@ -51,9 +51,9 @@ final class ProductAcceptanceUITests: XCTestCase {
         try auditBrandFieldContrast(app, fields: [note])
         tapVisible(app.buttons["rota.publication.close"], in: app)
 
-        tapVisible(app.tabBars.buttons["Home"], in: app)
-        captureBrand(app, "home", appearance, app.staticTexts["screen.home"])
-        openSetup(app)
+        selectAcceptanceSection("home", title: "Home", in: app)
+        captureBrand(app, "home", appearance, app.staticTexts["home.monthTitle"])
+        selectAcceptanceSection("setup", title: "Setup", in: app)
         captureBrand(app, "setup", appearance, app.staticTexts["setup.departmentName"])
         for step in ["department", "people", "residents", "slots", "rules", "opening"] {
             goToStep(app, step)
@@ -77,7 +77,7 @@ final class ProductAcceptanceUITests: XCTestCase {
                 tapVisible(app.buttons["setup.slot.cancel"], in: app)
             }
         }
-        tapVisible(app.tabBars.buttons["Monthly Inputs"], in: app)
+        selectAcceptanceSection("monthlyInputs", title: "Monthly Inputs", in: app)
         captureBrand(app, "inputs", appearance, app.staticTexts["inputs.monthTitle"])
         for tab in ["leave", "requests", "preferences", "holidays"] {
             if app.buttons["inputs.tabs.menu"].exists {
@@ -93,7 +93,11 @@ final class ProductAcceptanceUITests: XCTestCase {
         waitForStableFrame(app.buttons["inputs.tab.deadlines"])
         app.buttons["inputs.tab.deadlines"].tap()
         captureBrand(app, "inputs-deadlines", appearance, app.staticTexts["inputs.deadlines.heading"])
-        openSettings(app)
+        if app.buttons["navigation.settings"].exists {
+            selectAcceptanceSection("settings", title: "Settings", in: app)
+        } else {
+            openSettings(app)
+        }
         captureBrand(app, "settings", appearance, app.buttons["backup.export"])
         try auditBrandNavigation(app, requiresBack: true)
         tapVisible(app.buttons["settings.importRota"], in: app)
