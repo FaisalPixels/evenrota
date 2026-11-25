@@ -38,6 +38,9 @@ final class FairnessUITests: XCTestCase {
         XCTAssertTrue(total.waitForExistence(timeout: 15))
         XCTAssertNotEqual(total.label, "—")
         XCTAssertTrue(app.staticTexts["Total fairness units"].exists)
+        let entry = app.descendants(matching: .any)["fairness.distribution.total.chart.junior-1"]
+        XCTAssertTrue(entry.exists)
+        XCTAssertTrue(entry.label.contains("Junior Resident"))
         attachScreen(app, "fairness-monthly-overview")
         try auditScreen(app)
 
@@ -78,6 +81,28 @@ final class FairnessUITests: XCTestCase {
         XCTAssertTrue(scrollClearForTap(total, in: app))
         attachScreen(app, "fairness-dark-largest-text")
         try auditScreen(app)
+    }
+
+    @MainActor func testDistributionChartExposesOnlyTheCurrentPage() throws {
+        let app = try launchFairness()
+        let chart = "fairness.distribution.total.chart"
+        let first = app.descendants(matching: .any)["\(chart).junior-1"]
+        let third = app.descendants(matching: .any)["\(chart).junior-3"]
+        let previous = app.buttons["\(chart).previous"]
+        let next = app.buttons["\(chart).next"]
+
+        revealAcceptanceElement(first, in: app, screen: "screen.fairness")
+        XCTAssertTrue(first.exists)
+        XCTAssertFalse(third.exists)
+        XCTAssertFalse(previous.isEnabled)
+
+        tapVisible(next, in: app)
+        XCTAssertTrue(third.waitForExistence(timeout: 10))
+        XCTAssertFalse(first.exists)
+
+        tapVisible(previous, in: app)
+        XCTAssertTrue(first.waitForExistence(timeout: 10))
+        XCTAssertFalse(third.exists)
     }
 
     @MainActor func testRightToLeftOverview() throws {

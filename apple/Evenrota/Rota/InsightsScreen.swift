@@ -141,15 +141,9 @@ struct InsightsScreen: View {
         .accessibilityIdentifier(previous ? "insights.month.previous" : "insights.month.next")
     }
 
-    @ViewBuilder private var cardStack: some View {
-        if mode == .compare {
-            VStack(alignment: .leading, spacing: Tokens.Spacing.base * 4) {
-                insightCards
-            }
-        } else {
-            LazyVStack(alignment: .leading, spacing: Tokens.Spacing.base * 4) {
-                insightCards
-            }
+    private var cardStack: some View {
+        VStack(alignment: .leading, spacing: Tokens.Spacing.base * 4) {
+            insightCards
         }
     }
 
@@ -266,11 +260,18 @@ struct InsightsScreen: View {
         if distributions.isEmpty {
             SetupCard { SetupHint(Text("fairnessEmpty")) }
         } else {
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), alignment: .topLeading),
-                                     count: dynamicTypeSize >= .xxxLarge ? 1 : 2),
-                      alignment: .leading, spacing: Tokens.Spacing.base * 3) {
-                ForEach(distributions) { distribution in
-                    distributionCard(distribution, weekendUnit: data.weekendUnit)
+            let spacing = Tokens.Spacing.base * 3
+            let rowLayout = dynamicTypeSize >= .xxxLarge
+                ? AnyLayout(VStackLayout(alignment: .leading, spacing: spacing))
+                : AnyLayout(HStackLayout(alignment: .top, spacing: spacing))
+            VStack(alignment: .leading, spacing: spacing) {
+                ForEach(Array(stride(from: 0, to: distributions.count, by: 2)), id: \.self) { start in
+                    rowLayout {
+                        ForEach(distributions[start..<min(start + 2, distributions.count)]) { distribution in
+                            distributionCard(distribution, weekendUnit: data.weekendUnit)
+                                .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
+                        }
+                    }
                 }
             }
         }
@@ -355,7 +356,8 @@ struct InsightsScreen: View {
                 SetupHint(Text("fairnessOverviewIncomplete"))
             }
             if !dynamicTypeSize.isAccessibilitySize {
-                distributionBars(distribution)
+                DistributionChart(distribution: distribution, format: number)
+                    .id(distribution.entries.map(\.id))
             }
             DisclosureGroup {
                 let maximum = distribution.entries.compactMap(\.value).max() ?? 0
@@ -382,29 +384,65 @@ struct InsightsScreen: View {
         }
     }
 
-    private func distributionBars(_ distribution: FairnessDistribution) -> some View {
-        let maximum = distribution.entries.compactMap(\.value).max() ?? 0
-        return ScrollView(.horizontal) {
-            HStack(alignment: .top, spacing: Tokens.Spacing.base * 2) {
-                ForEach(distribution.entries) { entry in
-                    VStack(spacing: Tokens.Spacing.base) {
-                        Text(verbatim: entry.value.map(number) ?? SetupWords.dash)
-                            .font(.caption).monospacedDigit()
-                        RoundedRectangle(cornerRadius: Tokens.Spacing.base)
-                            .fill(Color("HomeHighlight"))
-                            .frame(width: 16, height: maximum > 0
-                                   ? 48 * min(1, max(0, (entry.value ?? 0) / maximum)) : 0)
-                            .frame(height: 48, alignment: .bottom)
-                        Text(verbatim: entry.name)
-                            .font(.caption2)
-                            .fixedSize(horizontal: false, vertical: true)
+    private struct DistributionChart: View {
+        let distribution: FairnessDistribution
+        let format: (Double) -> String
+        @State private var page = 0
+        private let pageSize = 2
+
+        private var lastPage: Int { max(0, (distribution.entries.count - 1) / pageSize) }
+        private var identifier: String { "fairness.distribution.\(distribution.id).chart" }
+
+        var body: some View {
+            let entries = distribution.entries.dropFirst(page * pageSize).prefix(pageSize)
+            let maximum = distribution.entries.compactMap(\.value).max() ?? 0
+            VStack(spacing: Tokens.Spacing.base) {
+                HStack(alignment: .top, spacing: Tokens.Spacing.base * 2) {
+                    ForEach(entries) { entry in
+                        VStack(spacing: Tokens.Spacing.base) {
+                            Text(verbatim: entry.value.map(format) ?? SetupWords.dash)
+                                .font(.caption).monospacedDigit()
+                                .fixedSize(horizontal: false, vertical: true)
+                            RoundedRectangle(cornerRadius: Tokens.Spacing.base)
+                                .fill(Color("HomeHighlight"))
+                                .frame(width: 16, height: maximum > 0
+                                       ? 48 * min(1, max(0, (entry.value ?? 0) / maximum)) : 0)
+                                .frame(height: 48, alignment: .bottom)
+                                .accessibilityHidden(true)
+                            Text(verbatim: entry.name)
+                                .font(.caption2)
+                                .fixedSize(horizontal: false, vertical: true)
+                                .accessibilitySortPriority(1)
+                        }
+                        .frame(minWidth: 0, maxWidth: .infinity)
+                        .accessibilityElement(children: .combine)
+                        .accessibilityIdentifier("\(identifier).\(entry.id)")
                     }
-                    .frame(width: 64)
-                    .accessibilityHidden(true)
+                    if lastPage > 0 && entries.count < pageSize {
+                        Spacer(minLength: 0).frame(maxWidth: .infinity)
+                    }
+                }
+                if lastPage > 0 {
+                    HStack(spacing: Tokens.Spacing.base) {
+                        pageButton(-1).disabled(page == 0)
+                        pageButton(1).disabled(page == lastPage)
+                    }
+                    .buttonStyle(.plain)
                 }
             }
         }
-        .accessibilityHidden(true)
+
+        private func pageButton(_ direction: Int) -> some View {
+            let previous = direction < 0
+            return Button { page += direction } label: {
+                Image(systemName: previous ? "chevron.backward" : "chevron.forward")
+                    .font(.caption.weight(.semibold))
+                    .frame(minWidth: 44, minHeight: 44)
+                    .contentShape(Rectangle())
+            }
+            .accessibilityLabel(Text(previous ? "fairnessChartPreviousPage" : "fairnessChartNextPage"))
+            .accessibilityIdentifier("\(identifier).\(previous ? "previous" : "next")")
+        }
     }
 
     @ViewBuilder private func counts(_ value: FairnessCounts?) -> some View {

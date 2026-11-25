@@ -15,6 +15,8 @@
     "fairnessWeekendUnknown": { "extractionState": "manual", "localizations": { "en": { "stringUnit": { "state": "translated", "value": "The Weekend unit is not recognized." } } } },
     "fairnessOverviewIncomplete": { "extractionState": "manual", "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Some values are not recorded; no complete total is available." } } } },
     "fairnessOverviewByDoctor": { "extractionState": "manual", "localizations": { "en": { "stringUnit": { "state": "translated", "value": "By doctor" } } } },
+    "fairnessChartPreviousPage": { "extractionState": "manual", "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Previous chart page" } } } },
+    "fairnessChartNextPage": { "extractionState": "manual", "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Next chart page" } } } },
     "setupOverviewSubtitle": { "extractionState": "manual", "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Department configuration" } } } },
     "setupOverviewSlotCount": { "extractionState": "manual", "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Slots:" } } } },
     "setupOverviewDepartment": { "extractionState": "manual", "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Department" } } } },
