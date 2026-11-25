@@ -78,6 +78,21 @@ final class ShellUITests: XCTestCase {
 
     @MainActor func testHomeReferenceDark() throws { try captureHomeReference(appearance: "dark") }
 
+    @MainActor func testHomeViewportClearsStatusBar() throws {
+        let app = try launchHomeFixture(appearance: "light")
+        tapHomeNavigation("monthlyInputs", in: app)
+        let navigation = app.navigationBars.firstMatch
+        XCTAssertTrue(navigation.waitForExistence(timeout: 10))
+        let statusBottom = navigation.frame.minY
+        XCTAssertGreaterThan(statusBottom, app.windows.firstMatch.frame.minY)
+        tapHomeNavigation("home", in: app)
+        let scroll = app.scrollViews["screen.home"]
+        XCTAssertTrue(scroll.waitForExistence(timeout: 10))
+        print("HOME-VIEWPORT \(scroll.frame), status bottom \(statusBottom)")
+        XCTAssertGreaterThanOrEqual(scroll.frame.minY, statusBottom,
+                                   "Home's scroll viewport must not extend behind the status-bar cover")
+    }
+
     @MainActor func testHomePreparationRowsOpenSetup() throws {
         for size in ["UICTContentSizeCategoryL", "UICTContentSizeCategoryAccessibilityXXXL"] {
             let app = try launchHomeFixture(appearance: "light", arguments: ["-UIPreferredContentSizeCategoryName", size])
@@ -139,7 +154,25 @@ final class ShellUITests: XCTestCase {
         let review = app.buttons["home.goToRota"]
         XCTAssertTrue(scrollClearForTap(review, in: app))
         attachScreen(app, "home-\(appearance)-actions")
-        try auditScreen(app)
+        let tracked = [app.buttons["home.goToInputs"], review]
+        let before = tracked.map(\.frame)
+        let hierarchy = XCTAttachment(string: app.debugDescription)
+        hierarchy.name = "home-before-contrast-hierarchy"
+        hierarchy.lifetime = .keepAlways
+        add(hierarchy)
+        for (element, frame) in zip(tracked, before) {
+            print("HOME-CONTRAST-BEFORE \(element.identifier) \(frame)")
+        }
+        do {
+            defer {
+                for (element, frame) in zip(tracked, before) {
+                    print("HOME-CONTRAST-AFTER \(element.identifier) \(element.frame)")
+                    XCTAssertEqual(element.frame, frame, "Contrast sampling must keep its measured position")
+                }
+            }
+            try auditScreen(app, auditTypes: .contrast)
+        }
+        try auditScreen(app, auditTypes: XCUIAccessibilityAuditType.all.subtracting(.contrast))
     }
 
     @MainActor func testHomeRoutesAtLargestTextInLightMode() throws {

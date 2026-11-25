@@ -71,6 +71,9 @@ enum ContentPan {
         let floor = minimumTravel - deadZone
         if abs(offset) >= floor { return [offset] }
         let sign: CGFloat = offset > 0 ? 1 : -1
+        // Measured frames can leave a return leg just below the threshold
+        // through rounding. Keep it one safe pan instead of overshooting again.
+        if floor - abs(offset) <= 0.001 { return [sign * floor] }
         return [offset + sign * floor, -sign * floor]
     }
 
