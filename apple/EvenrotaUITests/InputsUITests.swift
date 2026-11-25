@@ -304,14 +304,20 @@ final class InputsUITests: XCTestCase {
         XCTAssertTrue(reset.waitForExistence(timeout: 10), "the approved request can be reset")
         // Bring the approved row clear of system glass and audit the status
         // token itself, rather than only the earlier pending row.
-        for _ in 0..<6 where reset.frame.maxY > sectionBar(in: app).frame.minY - 40 { app.swipeUp() }
         let navigation = app.buttons["inputs.tabs.menu"]
-        let viewport = app.scrollViews["screen.monthlyInputs"].frame
-        let top = app.navigationBars.firstMatch.frame.maxY + 8
-        let bottom = min(viewport.maxY, sectionBar(in: app).frame.minY) - 16
-        let clear = CGRect(x: viewport.minX, y: top, width: viewport.width, height: bottom - top)
-        let content = navigation.frame.union(reset.frame)
-        if content.height <= clear.height, !clear.contains(content) {
+        let approved = app.staticTexts["Approved"].firstMatch
+        XCTAssertTrue(approved.waitForExistence(timeout: 5))
+        func approvalBand() -> CGRect {
+            let band = auditClearBand(app).intersection(scroll.frame)
+            let sections = sectionBar(in: app)
+            let bottom = sections.exists ? min(band.maxY, sections.frame.minY) : band.maxY
+            return CGRect(x: band.minX, y: band.minY, width: band.width, height: bottom - band.minY)
+        }
+        func approvalControls() -> CGRect { navigation.frame.union(approved.frame).union(reset.frame) }
+        let clear = approvalBand()
+        let content = approvalControls()
+        XCTAssertLessThanOrEqual(content.height, clear.height, "the approval controls fit clear of the audit chrome")
+        if !clear.contains(content) {
             panContent(app, by: content.midY - clear.midY, within: clear, atX: clear.minX + 8, settling: reset)
         }
         waitForSettledApproval(app, reset: reset)
@@ -322,6 +328,10 @@ final class InputsUITests: XCTestCase {
         tree.name = "inputs-approved-audit-tree"
         tree.lifetime = .keepAlways
         add(tree)
+        let finalBand = approvalBand()
+        let finalControls = approvalControls()
+        XCTAssertTrue(finalBand.contains(finalControls),
+                      "the category menu, Approved badge and Reset must all clear the audit chrome: \(finalControls) in \(finalBand)")
         try auditScreen(app)
         // Approved rows offer Reset, not Decline. Return to pending first,
         // then exercise Decline and Reset through their real row actions.
