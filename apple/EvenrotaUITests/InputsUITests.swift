@@ -305,9 +305,17 @@ final class InputsUITests: XCTestCase {
         // Bring the approved row clear of system glass and audit the status
         // token itself, rather than only the earlier pending row.
         for _ in 0..<6 where reset.frame.maxY > sectionBar(in: app).frame.minY - 40 { app.swipeUp() }
+        let navigation = app.buttons["inputs.tabs.menu"]
+        let viewport = app.scrollViews["screen.monthlyInputs"].frame
+        let top = app.navigationBars.firstMatch.frame.maxY + 8
+        let bottom = min(viewport.maxY, sectionBar(in: app).frame.minY) - 16
+        let clear = CGRect(x: viewport.minX, y: top, width: viewport.width, height: bottom - top)
+        let content = navigation.frame.union(reset.frame)
+        if content.height <= clear.height, !clear.contains(content) {
+            panContent(app, by: content.midY - clear.midY, within: clear, atX: clear.minX + 8, settling: reset)
+        }
         waitForSettledApproval(app, reset: reset)
         attachScreen(app, "inputs-requests-approved")
-        let navigation = app.buttons["inputs.tabs.menu"]
         XCTAssertTrue(navigation.exists, "the category menu stays in the tree while scrolled")
         XCTAssertFalse(navigation.label.isEmpty, "the category menu retains its VoiceOver name while scrolled")
         let tree = XCTAttachment(string: app.debugDescription)
