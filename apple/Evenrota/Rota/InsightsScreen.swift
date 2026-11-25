@@ -367,23 +367,27 @@ struct InsightsScreen: View {
         VStack(alignment: .leading, spacing: Tokens.Spacing.base * 2) {
             Text(title).font(.headline)
             compareOverviewLayout {
-                compareDifferenceValue("compareProposal", value: generated, id: "\(id).proposal")
-                compareDifferenceValue("compareReal", value: recorded, id: "\(id).recorded")
+                compareDifferenceValue("compareProposal", measure: title, value: generated, id: "\(id).proposal")
+                compareDifferenceValue("compareReal", measure: title, value: recorded, id: "\(id).recorded")
             }
         }
     }
 
-    private func compareDifferenceValue(_ title: LocalizedStringKey, value: Double?, id: String) -> some View {
-        VStack(alignment: .leading, spacing: Tokens.Spacing.base) {
+    private func compareDifferenceValue(_ title: LocalizedStringKey, measure: LocalizedStringKey,
+                                        value: Double?, id: String) -> some View {
+        let displayValue = value.map { Text(verbatim: number($0)) } ?? Text("compareNoGap")
+        return VStack(alignment: .leading, spacing: Tokens.Spacing.base) {
             Text(title).font(.caption).foregroundStyle(Color("Muted"))
-            if let value {
-                Text(verbatim: number(value)).font(.title2.weight(.semibold)).monospacedDigit()
-                    .accessibilityIdentifier("compare.differences.\(id).value")
+            if value != nil {
+                displayValue.font(.title2.weight(.semibold)).monospacedDigit()
             } else {
-                Text("compareNoGap").font(.footnote)
+                displayValue.font(.footnote)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel(Text("\(Text(measure)), \(Text(title)), \(displayValue)"))
+        .accessibilityIdentifier("compare.differences.\(id).value")
     }
 
     @ViewBuilder private func metrics(_ data: CompareMetrics, grades: [InsightName], identifier: String) -> some View {

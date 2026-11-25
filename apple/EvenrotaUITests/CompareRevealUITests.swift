@@ -19,15 +19,16 @@ final class CompareRevealUITests: XCTestCase {
         for id in ["compare.overview.proposal", "compare.overview.recorded", "compare.differences"] {
             XCTAssertTrue(app.otherElements[id].exists, "the live comparison overview exists")
         }
-        let value = app.staticTexts["compare.differences.strictCost.proposal.value"]
+        let differences = app.otherElements["compare.differences"]
+        let value = differences.descendants(matching: .any)["compare.differences.strictCost.proposal.value"]
         XCTAssertTrue(value.exists)
-        XCTAssertFalse(value.label.isEmpty)
+        XCTAssertTrue(value.label.hasPrefix("Strict cost, Generated proposal, "))
         XCTAssertEqual(try savedMonth() as NSDictionary, original, "a comparison never saves Calls")
         guard positionInsightsElementFullyVisible(value, in: app) else { return }
-        let differences = app.otherElements["compare.differences"]
-        let labels = ["Generated proposal", "Recorded Rota"].flatMap {
-            differences.staticTexts.matching(identifier: $0).allElementsBoundByIndex
-        }
+        let labels = differences.descendants(matching: .any).matching(
+            NSPredicate(format: "identifier BEGINSWITH %@ AND identifier ENDSWITH %@",
+                        "compare.differences.", ".value")
+        ).allElementsBoundByIndex
         XCTAssertEqual(labels.count, 6)
         let scroll = app.scrollViews["screen.compare"]
         let band = auditClearBand(app).intersection(scroll.frame)
