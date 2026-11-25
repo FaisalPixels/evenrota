@@ -461,6 +461,31 @@ final class InputsUITests: XCTestCase {
         waitForSettledHolidayAudit(dark, anchor: largeDates)
         attachScreen(dark, "inputs-holidays-dates-dark-ax5")
         print("INPUTS-DATE-SCALING normal \(normalDateHeight), AX5 \(largeDates.frame), label \(largeDates.label)")
+        let explanation = dark.staticTexts.matching(NSPredicate(
+            format: "label BEGINSWITH %@", "Holidays are department-wide"
+        )).firstMatch
+        XCTAssertTrue(explanation.waitForExistence(timeout: 5))
+        let holidayScroll = dark.descendants(matching: .any)["screen.monthlyInputs"].firstMatch
+        func holidayBand() -> CGRect {
+            let band = auditClearBand(dark).intersection(holidayScroll.frame)
+            let bottom = min(band.maxY, sectionBar(in: dark).frame.minY - AuditChrome.barGlass)
+            return CGRect(x: band.minX, y: band.minY, width: band.width, height: bottom - band.minY)
+        }
+        if explanation.frame.height <= holidayBand().height {
+            for _ in 0..<6 {
+                let band = holidayBand()
+                let frame = explanation.frame
+                if band.contains(frame) { break }
+                panContent(dark, by: frame.midY - band.midY, within: band,
+                           atX: band.minX + 8, settling: explanation)
+            }
+            waitForSettledHolidayAudit(dark, anchor: explanation)
+            attachScreen(dark, "inputs-holidays-explanation-dark-ax5")
+            let band = holidayBand()
+            let frame = explanation.frame
+            print("INPUTS-HOLIDAY-EXPLANATION frame \(frame), band \(band)")
+            XCTAssertTrue(band.contains(frame), "the complete Holiday explanation clears the audit chrome")
+        }
         try auditScreen(dark)
     }
 
