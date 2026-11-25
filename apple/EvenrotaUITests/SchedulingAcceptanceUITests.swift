@@ -182,7 +182,8 @@ extension XCTestCase {
     }
 
     @MainActor func launchFixture(alternative: Bool = false, month: String = "2026-05",
-                                 arguments: [String] = [], exportNamespace: String? = nil) throws -> XCUIApplication {
+                                 arguments: [String] = [], exportNamespace: String? = nil,
+                                 environment: [String: String] = [:]) throws -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments = ["-EvenrotaResetStore", "YES", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
         app.launch()
@@ -206,6 +207,7 @@ extension XCTestCase {
         }
         try JSONSerialization.data(withJSONObject: state).write(to: target, options: .atomic)
         app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"] + arguments
+        app.launchEnvironment.merge(environment) { _, fixture in fixture }
         app.launch()
         XCTAssertTrue(app.buttons["navigation.rota"].waitForExistence(timeout: 15) || app.tabBars.buttons["Rota"].exists)
         if app.buttons["navigation.rota"].exists { selectCompactSection("rota", in: app) }

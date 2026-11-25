@@ -86,7 +86,7 @@ enum LaunchOptions {
     static var openSecondWindow: Bool { UserDefaults.standard.bool(forKey: "EvenrotaSecondWindow") }
 
     static var compareSolveResult: Data? {
-        UserDefaults.standard.string(forKey: "EvenrotaCompareSolveResult").map { Data($0.utf8) }
+        ProcessInfo.processInfo.environment["EVENROTA_COMPARE_SOLVE_RESULT"].map { Data($0.utf8) }
     }
 
     #endif

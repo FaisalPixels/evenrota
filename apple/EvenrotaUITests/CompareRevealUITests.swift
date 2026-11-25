@@ -14,9 +14,8 @@ final class CompareRevealUITests: XCTestCase {
     @MainActor func testOverviewAndDifferencesDoNotSaveCalls() throws {
         XCUIDevice.shared.appearance = .light
         let result = try fixedProposalResult()
-        let app = try launchFixture(arguments: [
-            "-EvenrotaAppearance", "light", "-EvenrotaCompareSolveResult", result,
-        ])
+        let app = try launchFixture(arguments: ["-EvenrotaAppearance", "light"],
+                                    environment: ["EVENROTA_COMPARE_SOLVE_RESULT": result])
         let original = try savedMonth() as NSDictionary
         generateAndAssertProposalReachable(app)
         for id in ["compare.overview.proposal", "compare.overview.recorded", "compare.differences"] {
@@ -39,7 +38,7 @@ final class CompareRevealUITests: XCTestCase {
         }
         let proposalGap = values["compare.differences.gap.proposal.value"]
         XCTAssertTrue(proposalGap.exists)
-        XCTAssertEqual(proposalGap.label, "Shortest Call gap (days), Generated proposal, 3")
+        XCTAssertEqual(proposalGap.label, "Shortest Call gap (days), Generated proposal, 4")
         let recordedGap = values["compare.differences.gap.recorded.value"]
         XCTAssertTrue(recordedGap.exists)
         XCTAssertEqual(recordedGap.label, "Shortest Call gap (days), Recorded Rota, No repeated Calls to measure a gap")
@@ -71,11 +70,10 @@ final class CompareRevealUITests: XCTestCase {
 
     private func fixedProposalResult() throws -> String {
         let slots = ["junior", "senior", "specialist", "consultant"]
+        // Rotate every four days, distinct from the fixture's three-day minimum.
         let calls = (1...31).flatMap { day in
             slots.map { slot in
-                // Four-day rotations, with May 4 and 5 swapped for the Juniors.
-                let rotationDay = slot == "junior" && (4...5).contains(day) ? 9 - day : day
-                let doctor = (rotationDay - 1) % 4 + 1
+                let doctor = (day - 1) % 4 + 1
                 return ["date": String(format: "2026-05-%02d", day),
                         "slotId": slot, "doctorId": "\(slot)-\(doctor)"]
             }
