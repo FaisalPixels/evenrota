@@ -504,6 +504,12 @@ final class InputsUITests: XCTestCase {
         app.launchArguments += ["-EvenrotaResetStore", "YES", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL", "-EvenrotaAppearance", "dark"]
         app.launch()
         openInputs(app)
+        let month = app.staticTexts["inputs.monthTitle"]
+        let previous = app.buttons["inputs.month.prev"]
+        let next = app.buttons["inputs.month.next"]
+        XCTAssertTrue(previous.exists && next.exists)
+        XCTAssertLessThan(month.frame.maxY, min(previous.frame.minY, next.frame.minY),
+                          "The month gets the full card width above the arrows at accessibility sizes")
         for tab in ["leave", "requests", "preferences", "holidays", "deadlines"] {
             goToTab(app, tab)
             settle(app)

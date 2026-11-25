@@ -370,10 +370,23 @@ struct InputsScreen: View {
     // MARK: The month header
 
     private var monthHeader: some View {
-        HStack(spacing: Tokens.Spacing.base * 2) {
-            monthButton(-1)
-            monthTitle
-            monthButton(1)
+        Group {
+            if dynamicTypeSize.isAccessibilitySize {
+                VStack(spacing: Tokens.Spacing.base * 2) {
+                    monthTitle
+                    HStack {
+                        monthButton(-1)
+                        Spacer(minLength: Tokens.Spacing.base * 2)
+                        monthButton(1)
+                    }
+                }
+            } else {
+                HStack(spacing: Tokens.Spacing.base * 2) {
+                    monthButton(-1)
+                    monthTitle
+                    monthButton(1)
+                }
+            }
         }
         .padding(Tokens.Spacing.base * 2)
         .cardSurface()
