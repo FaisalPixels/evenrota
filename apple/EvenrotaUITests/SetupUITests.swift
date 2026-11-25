@@ -348,11 +348,12 @@ final class SetupUITests: XCTestCase {
         app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US", "-EvenrotaAppearance", appearance] + arguments
         app.launch()
         XCTAssertTrue(app.buttons["home.doctorCount"].waitForExistence(timeout: 30))
-        let sidebarSetup = app.collectionViews.firstMatch.buttons["Setup"].firstMatch
-        if sidebarSetup.exists {
-            sidebarSetup.tap()
-        } else {
+        if app.buttons["navigation.home"].exists {
             tapVisible(app.buttons["home.doctorCount"], in: app)
+        } else {
+            let setup = app.collectionViews.buttons["Setup"].firstMatch
+            XCTAssertTrue(setup.waitForExistence(timeout: 10))
+            setup.tap()
         }
         XCTAssertTrue(app.staticTexts["screen.setup"].waitForExistence(timeout: 15))
         return app
