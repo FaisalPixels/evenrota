@@ -16,6 +16,20 @@ final class FairnessUITests: XCTestCase {
         }
     }
 
+    @MainActor func testLargestTextMonthTitleSitsAboveMonthArrows() throws {
+        let app = try launchFairness(arguments: [
+            "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"
+        ], directly: true)
+        let value = app.staticTexts["insights.month.value"]
+        for id in ["previous", "next"] {
+            let arrow = app.buttons["insights.month.\(id)"]
+            XCTAssertTrue(arrow.waitForExistence(timeout: 10))
+            XCTAssertGreaterThanOrEqual(arrow.frame.width, 44)
+            XCTAssertGreaterThanOrEqual(arrow.frame.height, 44)
+            XCTAssertLessThanOrEqual(value.frame.maxY, arrow.frame.minY)
+        }
+    }
+
     @MainActor func testMonthlyAndTrainingYearOverviewRemainReadOnly() throws {
         let app = try launchFairness()
         let original = try savedMonth() as NSDictionary
@@ -78,7 +92,8 @@ final class FairnessUITests: XCTestCase {
         try auditScreen(app)
     }
 
-    @MainActor private func launchFairness(dark: Bool = false, arguments: [String] = []) throws -> XCUIApplication {
+    @MainActor private func launchFairness(dark: Bool = false, arguments: [String] = [],
+                                           directly: Bool = false) throws -> XCUIApplication {
         XCUIDevice.shared.appearance = dark ? .dark : .light
         let app = XCUIApplication()
         let common = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US",
@@ -92,10 +107,16 @@ final class FairnessUITests: XCTestCase {
         try Data(contentsOf: fixtureURL).write(to: target, options: .atomic)
         app.launchArguments = common
         app.launch()
-        selectSection(app, "rota")
-        try navigateAcceptanceMonth(app)
-        tapVisible(app.buttons["rota.fairness"], in: app)
-        XCTAssertTrue(waitForLabel(app.staticTexts["insights.month.value"], "2026-05"))
+        let month = app.staticTexts["insights.month.value"]
+        if directly {
+            selectSection(app, "fairness")
+            XCTAssertTrue(month.waitForExistence(timeout: 15))
+        } else {
+            selectSection(app, "rota")
+            try navigateAcceptanceMonth(app)
+            tapVisible(app.buttons["rota.fairness"], in: app)
+            XCTAssertTrue(waitForLabel(month, "2026-05"))
+        }
         return app
     }
 

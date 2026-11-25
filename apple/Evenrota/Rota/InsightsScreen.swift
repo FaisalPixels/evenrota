@@ -95,34 +95,50 @@ struct InsightsScreen: View {
     }
 
     private func fairnessMonthHeader(_ department: String) -> some View {
-        HStack(spacing: Tokens.Spacing.base * 2) {
-            Button { Task { await model.shift(-1) } } label: {
-                Image(systemName: "chevron.backward")
-                    .frame(minWidth: 44, minHeight: 44)
-                    .contentShape(Rectangle())
+        Group {
+            if dynamicTypeSize.isAccessibilitySize {
+                VStack(spacing: Tokens.Spacing.base * 2) {
+                    fairnessMonthTitle(department)
+                    HStack {
+                        fairnessMonthButton(-1)
+                        Spacer(minLength: Tokens.Spacing.base * 2)
+                        fairnessMonthButton(1)
+                    }
+                }
+            } else {
+                HStack(spacing: Tokens.Spacing.base * 2) {
+                    fairnessMonthButton(-1)
+                    fairnessMonthTitle(department)
+                    fairnessMonthButton(1)
+                }
             }
-            .accessibilityLabel(Text(.inputsMonthPrev))
-            .accessibilityIdentifier("insights.month.previous")
-            VStack(alignment: .center, spacing: Tokens.Spacing.base) {
-                Text(verbatim: department).font(.caption).foregroundStyle(Color("Muted"))
-                Text(verbatim: model.month).font(.headline).monospacedDigit()
-                    .accessibilityIdentifier("insights.month.value")
-            }
-            .fixedSize(horizontal: false, vertical: true)
-            .frame(maxWidth: .infinity)
-            Button { Task { await model.shift(1) } } label: {
-                Image(systemName: "chevron.forward")
-                    .frame(minWidth: 44, minHeight: 44)
-                    .contentShape(Rectangle())
-            }
-            .accessibilityLabel(Text(.inputsMonthNext))
-            .accessibilityIdentifier("insights.month.next")
         }
         .buttonStyle(.plain)
         .padding(Tokens.Spacing.base * 2)
         .cardSurface()
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("insights.month")
+    }
+
+    private func fairnessMonthTitle(_ department: String) -> some View {
+        VStack(alignment: .center, spacing: Tokens.Spacing.base) {
+            Text(verbatim: department).font(.caption).foregroundStyle(Color("Muted"))
+            Text(verbatim: model.month).font(.headline).monospacedDigit()
+                .accessibilityIdentifier("insights.month.value")
+        }
+        .fixedSize(horizontal: false, vertical: true)
+        .frame(maxWidth: .infinity)
+    }
+
+    private func fairnessMonthButton(_ direction: Int) -> some View {
+        let previous = direction < 0
+        return Button { Task { await model.shift(direction) } } label: {
+            Image(systemName: previous ? "chevron.backward" : "chevron.forward")
+                .frame(minWidth: 44, minHeight: 44)
+                .contentShape(Rectangle())
+        }
+        .accessibilityLabel(Text(previous ? .inputsMonthPrev : .inputsMonthNext))
+        .accessibilityIdentifier(previous ? "insights.month.previous" : "insights.month.next")
     }
 
     @ViewBuilder private var cardStack: some View {
