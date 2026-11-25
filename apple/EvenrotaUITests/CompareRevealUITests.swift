@@ -20,9 +20,22 @@ final class CompareRevealUITests: XCTestCase {
             XCTAssertTrue(app.otherElements[id].exists, "the live comparison overview exists")
         }
         let differences = app.otherElements["compare.differences"]
-        let value = differences.descendants(matching: .any)["compare.differences.strictCost.proposal.value"]
-        XCTAssertTrue(value.exists)
-        XCTAssertTrue(value.label.hasPrefix("Strict cost, Generated proposal, "))
+        let expected: [(String, String, String, String)] = [
+            ("empty", "Unfilled places", "0", "119"),
+            ("strictCost", "Strict cost", "0", "0"),
+            ("gap", "Shortest Call gap (days)", "3", "No repeated Calls to measure a gap"),
+        ]
+        let values = differences.descendants(matching: .any)
+        for (id, measure, proposal, recorded) in expected {
+            for (sourceId, heading, expectedValue) in [
+                ("proposal", "Generated proposal", proposal), ("recorded", "Recorded Rota", recorded),
+            ] {
+                let cell = values["compare.differences.\(id).\(sourceId).value"]
+                XCTAssertTrue(cell.exists)
+                XCTAssertEqual(cell.label, "\(measure), \(heading), \(expectedValue)")
+            }
+        }
+        let value = values["compare.differences.strictCost.proposal.value"]
         XCTAssertEqual(try savedMonth() as NSDictionary, original, "a comparison never saves Calls")
         guard positionInsightsElementFullyVisible(value, in: app) else { return }
         let labels = differences.descendants(matching: .any).matching(
