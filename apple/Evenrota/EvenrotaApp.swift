@@ -85,6 +85,10 @@ enum LaunchOptions {
     /// `-EvenrotaSecondWindow YES`: opens a second window once the first has loaded (iPad UI tests).
     static var openSecondWindow: Bool { UserDefaults.standard.bool(forKey: "EvenrotaSecondWindow") }
 
+    static var compareSolveResult: Data? {
+        ProcessInfo.processInfo.environment["EVENROTA_COMPARE_SOLVE_RESULT"].map { Data($0.utf8) }
+    }
+
     #endif
 
     struct Overrides: ViewModifier {

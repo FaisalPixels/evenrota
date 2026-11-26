@@ -2,6 +2,11 @@
   "sourceLanguage": "en",
   "version": "1.0",
   "strings": {
+    "compareOverviewSubtitle": { "extractionState": "manual", "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Generated and recorded Rotas" } } } },
+    "compareOverviewDifferences": { "extractionState": "manual", "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Key differences" } } } },
+    "compareOverviewReview": { "extractionState": "manual", "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Review the comparison" } } } },
+    "compareOverviewNotGenerated": { "extractionState": "manual", "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Generate a comparison to see proposal metrics." } } } },
+    "compareOverviewNoVerdict": { "extractionState": "manual", "localizations": { "en": { "stringUnit": { "state": "translated", "value": "These metrics are not a safety rating or a recommendation. Review the rule and Grade details below." } } } },
     "fairnessOverviewSubtitle": { "extractionState": "manual", "localizations": { "en": { "stringUnit": { "state": "translated", "value": "See how Calls are shared" } } } },
     "fairnessOverviewReadOnly": { "extractionState": "manual", "localizations": { "en": { "stringUnit": { "state": "translated", "value": "A read-only view of your Rota" } } } },
     "fairnessOverviewSelectedMonth": { "extractionState": "manual", "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Selected month" } } } },
