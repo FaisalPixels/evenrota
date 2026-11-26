@@ -218,6 +218,11 @@
         "openingTotals": [],
         "openingTotalsThrough": "2026-03-31",
         "holidayHistory": [],
+        "followingMonth": {
+          "month": "2026-05",
+          "calls": [],
+          "published": false
+        },
         "pinned": [
           {
             "date": "2026-04-01",
@@ -933,6 +938,11 @@
         "openingTotals": [],
         "openingTotalsThrough": "2026-03-31",
         "holidayHistory": [],
+        "followingMonth": {
+          "month": "2026-05",
+          "calls": [],
+          "published": false
+        },
         "pinned": [
           {
             "date": "2026-04-01",
