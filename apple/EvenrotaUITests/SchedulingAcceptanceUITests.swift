@@ -187,7 +187,7 @@ extension XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = ["-EvenrotaResetStore", "YES", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
         app.launch()
-        XCTAssertTrue(app.buttons["navigation.rota"].waitForExistence(timeout: 15) || app.tabBars.buttons["Rota"].exists)
+        XCTAssertTrue(app.scrollViews["screen.home"].waitForExistence(timeout: 15))
         app.terminate()
         let target = try AppStoreFile.url()
         try FileManager.default.createDirectory(at: target.deletingLastPathComponent(), withIntermediateDirectories: true)
@@ -209,12 +209,36 @@ extension XCTestCase {
         app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"] + arguments
         app.launchEnvironment.merge(environment) { _, fixture in fixture }
         app.launch()
-        XCTAssertTrue(app.buttons["navigation.rota"].waitForExistence(timeout: 15) || app.tabBars.buttons["Rota"].exists)
-        if app.buttons["navigation.rota"].exists { selectCompactSection("rota", in: app) }
-        else { app.tabBars.buttons["Rota"].tap() }
+        XCTAssertTrue(app.scrollViews["screen.home"].waitForExistence(timeout: 15))
+        selectAcceptanceSection("rota", title: "Rota", in: app)
         try navigateAcceptanceMonth(app, month: month)
         XCTAssertTrue(app.buttons[month == "2026-05" ? "rota.makeChanges" : "rota.generate"].waitForExistence(timeout: 15))
         return app
+    }
+
+    @MainActor func selectAcceptanceSection(_ id: String, title: String, in app: XCUIApplication) {
+        let bar = app.descendants(matching: .any).matching(identifier: "navigation.sections").firstMatch
+        guard bar.exists else {
+            let tab = app.tabBars.buttons[title]
+            let sidebar = app.collectionViews.firstMatch.buttons[title].firstMatch
+            tapVisible(tab.exists ? tab : sidebar, in: app)
+            return
+        }
+        let button = app.buttons["navigation.\(id)"]
+        XCTAssertTrue(button.waitForExistence(timeout: 10))
+        for _ in 0..<8 {
+            let viewport = bar.frame.intersection(app.windows.firstMatch.frame)
+            let target = button.frame
+            if viewport.contains(target) {
+                waitForStableFrame(button)
+                XCTAssertTrue(button.isHittable)
+                button.tap()
+                return
+            }
+            if target.midX < viewport.midX { bar.swipeRight() }
+            else { bar.swipeLeft() }
+        }
+        XCTFail("Navigation section is not reachable: \(id)")
     }
 
     @MainActor func navigateAcceptanceMonth(_ app: XCUIApplication, month: String = "2026-05") throws {

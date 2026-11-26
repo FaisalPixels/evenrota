@@ -7,6 +7,14 @@
     "compareOverviewReview": { "extractionState": "manual", "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Review the comparison" } } } },
     "compareOverviewNotGenerated": { "extractionState": "manual", "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Generate a comparison to see proposal metrics." } } } },
     "compareOverviewNoVerdict": { "extractionState": "manual", "localizations": { "en": { "stringUnit": { "state": "translated", "value": "These metrics are not a safety rating or a recommendation. Review the rule and Grade details below." } } } },
+    "inputsOverview": { "extractionState": "manual", "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Overview" } } } },
+    "inputsOverviewSubtitle": { "extractionState": "manual", "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Leave, Day-off Requests and Holidays" } } } },
+    "inputsOverviewEntries": { "extractionState": "manual", "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Entries: %lld" } } } },
+    "inputsOverviewSelectedMonth": { "extractionState": "manual", "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Selected month" } } } },
+    "inputsOverviewAllPreferences": { "extractionState": "manual", "localizations": { "en": { "stringUnit": { "state": "translated", "value": "All saved Preferences" } } } },
+    "inputsOverviewAllHolidays": { "extractionState": "manual", "localizations": { "en": { "stringUnit": { "state": "translated", "value": "All saved Holidays" } } } },
+    "inputsOverviewNotSet": { "extractionState": "manual", "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Not set" } } } },
+    "inputsOverviewOpenHint": { "extractionState": "manual", "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Open to review or edit." } } } },
     "setupOverviewSubtitle": { "extractionState": "manual", "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Department configuration" } } } },
     "setupOverviewSlotCount": { "extractionState": "manual", "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Slots:" } } } },
     "setupOverviewDepartment": { "extractionState": "manual", "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Department" } } } },
@@ -7625,6 +7633,30 @@
           "stringUnit": {
             "state": "translated",
             "value": "Avoid a weekday"
+          }
+        }
+      }
+    },
+    "inputsPreferencesKindWantSlot": {
+      "comment": "Preference kind.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Want a Slot this month"
+          }
+        }
+      }
+    },
+    "inputsPreferencesKindAvoidSlot": {
+      "comment": "Preference kind.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Avoid a Slot this month"
           }
         }
       }

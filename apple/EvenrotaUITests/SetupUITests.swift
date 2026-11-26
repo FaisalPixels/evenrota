@@ -3031,7 +3031,7 @@ extension XCTestCase {
 
     /// iPhone: pushes the step from the stepper. iPad: selects it in the step list.
     @MainActor func goToStep(_ app: XCUIApplication, _ id: String) {
-        if usesTabBar(app), !app.buttons["setup.step.\(id)"].exists {
+        if app.buttons["navigation.setup"].exists || usesTabBar(app), !app.buttons["setup.step.\(id)"].exists {
             let back = app.navigationBars.buttons["BackButton"].firstMatch
             let stepper = app.staticTexts["screen.setup"]
             // The r2 AX5 recording stays on Rules after the raw Back tap.
