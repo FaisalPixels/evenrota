@@ -24,7 +24,7 @@ struct InputsDateField: View {
             SetupLabel(Text(verbatim: label))
                 .accessibilityHidden(true)
             if iso.isEmpty, let emptyLabel {
-                SetupHint(Text(verbatim: emptyLabel))
+                SetupLabel(Text(verbatim: emptyLabel))
                 picker
             } else if InputsWords.isValidISODate(iso) {
                 picker
