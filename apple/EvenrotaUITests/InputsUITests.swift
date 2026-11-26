@@ -430,8 +430,15 @@ final class InputsUITests: XCTestCase {
                              "the date range grows with Dynamic Type, rather than merely passing an audit")
         XCTAssertLessThanOrEqual(largeDates.frame.width, dark.windows.firstMatch.frame.width - 64,
                                 "AX5 wraps inside the existing card gutters")
-        let visibleTop = dark.navigationBars.firstMatch.frame.maxY + 24
-        let visibleBottom = sectionBar(in: dark).frame.minY - 40
+        let holidayScroll = dark.descendants(matching: .any)["screen.monthlyInputs"].firstMatch
+        func holidayBand() -> CGRect {
+            let band = auditClearBand(dark).intersection(holidayScroll.frame)
+            let bottom = min(band.maxY, sectionBar(in: dark).frame.minY - AuditChrome.barGlass)
+            return CGRect(x: band.minX, y: band.minY, width: band.width, height: bottom - band.minY)
+        }
+        let initialDateBand = holidayBand()
+        let visibleTop = initialDateBand.minY
+        let visibleBottom = initialDateBand.maxY
         XCTAssertLessThanOrEqual(largeDates.frame.height, visibleBottom - visibleTop,
                                 "the complete AX5 range fits the clear band on both phones")
         print("INPUTS-DATE-PLACEMENT before \(largeDates.frame), band \(visibleTop)...\(visibleBottom)")
@@ -441,11 +448,13 @@ final class InputsUITests: XCTestCase {
             // Whole-screen swipes overshoot the SE's clear band. Drag from
             // the list's side gutter, inside the band, never from sheet chrome.
             // Re-measure after each slow, held drag and bound it by the
-            // remaining distance to centre the range, with no inertial fling.
+            // remaining distance, with no inertial fling.
             // A step may cover most of the band: the range can start ~1900 pt
             // below it at AX5 (planner, round 5: 12 × 96 pt fell short).
-            let middle = (visibleTop + visibleBottom) / 2
-            let remaining = middle - frame.midY
+            // Keep the range above the glass without pulling the next row
+            // partway under the section bar on compact screens.
+            let inset = min(16, (initialDateBand.height - frame.height) / 2)
+            let remaining = visibleBottom - inset - frame.maxY
             let distance = min(abs(remaining), (visibleBottom - visibleTop) * 0.8)
             let direction: CGFloat = remaining > 0 ? 1 : -1
             let start = dark.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(
@@ -460,17 +469,21 @@ final class InputsUITests: XCTestCase {
         XCTAssertLessThanOrEqual(largeDates.frame.maxY, visibleBottom, "the complete AX5 range is clear of tab glass")
         waitForSettledHolidayAudit(dark, anchor: largeDates)
         attachScreen(dark, "inputs-holidays-dates-dark-ax5")
-        print("INPUTS-DATE-SCALING normal \(normalDateHeight), AX5 \(largeDates.frame), label \(largeDates.label)")
+        let dateFrame = largeDates.frame
+        let dateBand = holidayBand()
+        print("INPUTS-DATE-SCALING normal \(normalDateHeight), AX5 \(dateFrame), band \(dateBand), label \(largeDates.label)")
+        XCTAssertTrue(dateBand.contains(dateFrame), "the complete AX5 range stays clear for its audit")
+        // Layout audits can scroll before contrast callbacks resolve their frames.
+        try auditScreen(dark, auditTypes: .contrast)
+        let dateFrameAfterContrast = largeDates.frame
+        print("INPUTS-DATE-AFTER-CONTRAST \(dateFrameAfterContrast)")
+        XCTAssertEqual(dateFrameAfterContrast, dateFrame, "contrast sampling must keep the complete AX5 range in place")
+        try auditScreen(dark, auditTypes: XCUIAccessibilityAuditType.all.subtracting(.contrast))
+
         let explanation = dark.staticTexts.matching(NSPredicate(
             format: "label BEGINSWITH %@", "Holidays are department-wide"
         )).firstMatch
         XCTAssertTrue(explanation.waitForExistence(timeout: 5))
-        let holidayScroll = dark.descendants(matching: .any)["screen.monthlyInputs"].firstMatch
-        func holidayBand() -> CGRect {
-            let band = auditClearBand(dark).intersection(holidayScroll.frame)
-            let bottom = min(band.maxY, sectionBar(in: dark).frame.minY - AuditChrome.barGlass)
-            return CGRect(x: band.minX, y: band.minY, width: band.width, height: bottom - band.minY)
-        }
         if explanation.frame.height <= holidayBand().height {
             for _ in 0..<6 {
                 let band = holidayBand()
@@ -485,8 +498,12 @@ final class InputsUITests: XCTestCase {
             let frame = explanation.frame
             print("INPUTS-HOLIDAY-EXPLANATION frame \(frame), band \(band)")
             XCTAssertTrue(band.contains(frame), "the complete Holiday explanation clears the audit chrome")
+            try auditScreen(dark, auditTypes: .contrast)
+            let explanationFrameAfterContrast = explanation.frame
+            print("INPUTS-HOLIDAY-EXPLANATION-AFTER-CONTRAST \(explanationFrameAfterContrast)")
+            XCTAssertEqual(explanationFrameAfterContrast, frame, "contrast sampling must keep the complete explanation in place")
+            try auditScreen(dark, auditTypes: XCUIAccessibilityAuditType.all.subtracting(.contrast))
         }
-        try auditScreen(dark)
     }
 
     /// The late-add gate: after the Request Deadline, the passed message and
