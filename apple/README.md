@@ -41,6 +41,27 @@ Options: `--device "iPhone SE (3rd generation)@27.0"` (repeatable) picks devices
 
 Everything a run produces goes to `apple/.build-out/` (git-ignored): derived data, result bundles, logs, the JSON each measuring test writes (`results/<run>/json/`), and the screenshots the UI tests attach (`results/<run>/screenshots/<device>/`).
 
+## Uploading to TestFlight
+
+After release sign-off and explicit upload authorization, use an Xcode version
+accepted by App Store Connect, a paid Apple Developer team with the Evenrota
+app record (`com.faisalpixels.evenrota`), and a team API key with signing and
+upload permissions. From the repository root after `npm ci`:
+
+```sh
+DEVELOPMENT_TEAM=YOUR_TEAM_ID \
+APP_STORE_CONNECT_KEY_PATH=/path/outside/repo/AuthKey_KEY_ID.p8 \
+APP_STORE_CONNECT_KEY_ID=YOUR_KEY_ID \
+APP_STORE_CONNECT_ISSUER_ID=YOUR_ISSUER_ID \
+npm run apple:testflight
+```
+
+Xcode manages the upload build number by default. Set `BUILD_NUMBER` to an
+unused positive integer to preserve that number instead. The Release archive
+is saved under `apple/.build-out/testflight.*/`. Keep the API key outside the
+repository. After processing, select the build for a tester group in App
+Store Connect; external testing may require Beta App Review.
+
 ## Running on your own device (free provisioning)
 
 For the first-time setup and the plan-210 timing/memory owner gate, follow
