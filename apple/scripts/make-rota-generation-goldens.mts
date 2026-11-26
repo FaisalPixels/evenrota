@@ -2,8 +2,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { generate, type GenerateResult } from '@rota/engine';
-import { prepareGeneration, commitGeneration, inputFingerprint } from '../../apps/web/src/features/rota/generation';
-import { monthInput } from '../../apps/web/src/state/selectors';
+import { generationInput, prepareGeneration, commitGeneration, inputFingerprint } from '../../apps/web/src/features/rota/generation';
 import type { AppState } from '../../apps/web/src/state/types';
 
 const fixtures = join(dirname(fileURLToPath(import.meta.url)), '..', 'EvenrotaTests', 'Fixtures');
@@ -24,7 +23,7 @@ for (const [name, mode, seed] of [
   const record = state.departments[0]!;
   const month = '2026-04';
   const current = record.months[month]!;
-  const input = monthInput(record, month);
+  const input = generationInput(record, month);
   const from = mode === 'partial' ? '2026-04-08' : undefined;
   const generation = { mode, seed, ...(from ? { from } : {}) };
   const plan = prepareGeneration({ input, draft: current.draft, pinned: current.pinned,
