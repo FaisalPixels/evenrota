@@ -24,9 +24,22 @@ nonisolated struct SupportLinks: Equatable, Sendable {
     static func httpsURL(from raw: String?) -> URL? {
         guard let trimmed = raw?.trimmingCharacters(in: .whitespacesAndNewlines),
               !trimmed.isEmpty,
-              let components = URLComponents(string: trimmed),
+              !trimmed.contains(where: \.isWhitespace) else {
+            return nil
+        }
+        let candidate: String
+        if trimmed.contains("://") {
+            candidate = trimmed
+        } else if trimmed.contains(":") {
+            return nil
+        } else {
+            candidate = "https://\(trimmed)"
+        }
+        guard let components = URLComponents(string: candidate),
               components.scheme?.lowercased() == "https",
-              let host = components.host, !host.isEmpty else {
+              let host = components.host,
+              !host.isEmpty,
+              host.contains(".") else {
             return nil
         }
         return components.url

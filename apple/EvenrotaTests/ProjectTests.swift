@@ -20,10 +20,20 @@ final class ProjectTests: XCTestCase {
 
         let invalid = SupportLinks(infoDictionary: [
             SupportLinks.privacyPolicyKey: "http://example.com/privacy",
-            SupportLinks.supportKey: "   ",
+            SupportLinks.supportKey: "https:",
         ])
         XCTAssertNil(invalid.privacyPolicyURL)
         XCTAssertNil(invalid.supportURL)
+        XCTAssertNil(SupportLinks.httpsURL(from: "   "))
+        XCTAssertNil(SupportLinks.httpsURL(from: "javascript:alert(1)"))
+        XCTAssertNil(SupportLinks.httpsURL(from: "localhost"))
+
+        let schemeless = SupportLinks(infoDictionary: [
+            SupportLinks.privacyPolicyKey: "example.com/privacy",
+            SupportLinks.supportKey: " example.com/support ",
+        ])
+        XCTAssertEqual(schemeless.privacyPolicyURL?.absoluteString, "https://example.com/privacy")
+        XCTAssertEqual(schemeless.supportURL?.absoluteString, "https://example.com/support")
 
         let valid = SupportLinks(infoDictionary: [
             SupportLinks.privacyPolicyKey: "https://example.com/privacy",

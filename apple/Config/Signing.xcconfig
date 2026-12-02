@@ -13,8 +13,10 @@
 CODE_SIGN_STYLE = Automatic
 DEVELOPMENT_TEAM =
 
-// Public HTTPS URLs for Settings (apple/PRIVACY.md). Left empty by default so
-// no placeholder URL is ever shipped; set both once the static pages are live.
+// Public HTTPS URLs for Settings (apple/PRIVACY.md). Omit the "https://" prefix
+// here (e.g. example.com/privacy) because xcconfig treats "//" as a comment;
+// SupportLinks adds https:// automatically. Left empty by default so no
+// placeholder URL is ever shipped.
 EVENROTA_PRIVACY_POLICY_URL =
 EVENROTA_SUPPORT_URL =
 
