@@ -169,7 +169,7 @@ final class RotaUITests: XCTestCase {
 
     @MainActor func testEmptyDepartmentLeadsToSetup() throws {
         let app = launch()
-        app.tabBars.buttons["Rota"].tap()
+        app.buttons["navigation.rota"].tap()
         XCTAssertTrue(app.buttons["rota.goToSetup"].waitForExistence(timeout: 10))
         attachScreen(app, "rota-empty-department")
         try auditScreen(app)
@@ -265,8 +265,8 @@ final class RotaUITests: XCTestCase {
         app.terminate()
         app.launchArguments = []
         app.launch()
-        XCTAssertTrue(app.tabBars.buttons["Rota"].waitForExistence(timeout: 10))
-        app.tabBars.buttons["Rota"].tap()
+        XCTAssertTrue(app.buttons["navigation.rota"].waitForExistence(timeout: 10))
+        app.buttons["navigation.rota"].tap()
         XCTAssertTrue(waitForLabel(app.staticTexts["rota.monthTitle"], initialTitle))
         let restoredCell = app.otherElements[cellID]
         XCTAssertTrue(restoredCell.waitForExistence(timeout: 15))
@@ -323,8 +323,8 @@ final class RotaUITests: XCTestCase {
         try JSONSerialization.data(withJSONObject: state).write(to: target, options: .atomic)
         app.launchArguments = []
         app.launch()
-        XCTAssertTrue(app.tabBars.buttons["Rota"].waitForExistence(timeout: 15))
-        app.tabBars.buttons["Rota"].tap()
+        XCTAssertTrue(app.buttons["navigation.rota"].waitForExistence(timeout: 15))
+        app.buttons["navigation.rota"].tap()
         XCTAssertTrue(app.staticTexts["rota.monthTitle"].waitForExistence(timeout: 15))
         let banner = app.staticTexts["rota.validationError"]
         XCTAssertTrue(banner.waitForExistence(timeout: 15))
@@ -336,7 +336,7 @@ final class RotaUITests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = ["-EvenrotaResetStore", "YES"] + arguments
         app.launch()
-        XCTAssertTrue(app.tabBars.buttons["Rota"].waitForExistence(timeout: 15))
+        XCTAssertTrue(app.buttons["navigation.rota"].waitForExistence(timeout: 15))
         return app
     }
 
@@ -344,7 +344,7 @@ final class RotaUITests: XCTestCase {
         openSetup(app)
         tapVisible(app.buttons["newDepartment.sample"], in: app)
         XCTAssertTrue(app.staticTexts["setup.departmentName"].waitForExistence(timeout: 15))
-        app.tabBars.buttons["Rota"].tap()
+        app.buttons["navigation.rota"].tap()
         XCTAssertTrue(app.staticTexts["rota.monthTitle"].waitForExistence(timeout: 15))
         XCTAssertTrue(app.buttons["rota.generate"].waitForExistence(timeout: 15))
     }

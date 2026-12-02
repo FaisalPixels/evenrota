@@ -3021,7 +3021,9 @@ extension XCTestCase {
     }
 
     @MainActor func openSetup(_ app: XCUIApplication) {
-        if usesTabBar(app) {
+        if app.buttons["navigation.setup"].waitForExistence(timeout: 3) {
+            selectCompactSection("setup", in: app)
+        } else if usesTabBar(app) {
             app.tabBars.buttons["Setup"].tap()
         } else {
             app.collectionViews.firstMatch.buttons["Setup"].firstMatch.tap()
