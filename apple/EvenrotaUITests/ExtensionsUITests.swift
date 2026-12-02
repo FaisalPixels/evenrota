@@ -28,7 +28,9 @@ final class ExtensionsUITests: XCTestCase {
         let screen = app.descendants(matching: .any).matching(
             NSPredicate(format: "identifier == 'screen.extensions'")).firstMatch
         if screen.exists { return }
-        if app.tabBars.firstMatch.waitForExistence(timeout: 3) {
+        if app.buttons["navigation.extensions"].waitForExistence(timeout: 3) {
+            selectCompactSection("extensions", in: app)
+        } else if app.tabBars.firstMatch.waitForExistence(timeout: 3) {
             let more = app.tabBars.buttons["More"]
             guard more.waitForExistence(timeout: 5), more.isHittable, more.isEnabled else {
                 XCTFail("More must be available before opening Extensions")
