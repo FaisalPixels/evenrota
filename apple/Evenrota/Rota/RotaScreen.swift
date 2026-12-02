@@ -5,6 +5,7 @@ struct RotaScreen: View {
     @Environment(SectionRouter.self) private var router
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @ScaledMetric(relativeTo: .body) private var actionHintSize = 11
     @Environment(RotaModel.self) private var model
     @State private var today = SetupClock().today()
     @State private var selectedCell: RotaCellSelection?
@@ -385,7 +386,7 @@ struct RotaScreen: View {
                     .frame(height: 24)
                     .accessibilityHidden(true)
                 Text(title).font(.subheadline.weight(.semibold))
-                Text(subtitle).font(.caption2)
+                Text(subtitle).font(.system(size: actionHintSize))
             }
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, minHeight: 70, alignment: .leading)
