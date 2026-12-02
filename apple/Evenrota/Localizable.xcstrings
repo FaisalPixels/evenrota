@@ -3214,7 +3214,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Department data stays on this device with no account or server. Backups and exports leave only to destinations you choose."
+            "value": "Department data is stored on this device with no account or developer server. Standard iPhone backups, manual backups, and exports leave only through destinations you choose."
           }
         }
       }

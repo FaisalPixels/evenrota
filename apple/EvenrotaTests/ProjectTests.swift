@@ -13,10 +13,24 @@ final class ProjectTests: XCTestCase {
     }
 
     @MainActor func testSupportLinksRejectPlaceholdersAndAcceptHTTPS() {
-        let bundled = SupportLinks.current
-        XCTAssertNil(bundled.privacyPolicyURL)
-        XCTAssertNil(bundled.supportURL)
+        let empty = SupportLinks(infoDictionary: [:])
+        XCTAssertNil(empty.privacyPolicyURL)
+        XCTAssertNil(empty.supportURL)
         XCTAssertEqual(SupportLinks.supportEmailURL?.absoluteString, "mailto:Faisal1420h@outlook.com")
+
+        let bundled = SupportLinks.current
+        if let rawPrivacy = Bundle.main.object(forInfoDictionaryKey: SupportLinks.privacyPolicyKey) as? String,
+           !rawPrivacy.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            XCTAssertEqual(bundled.privacyPolicyURL?.scheme?.lowercased(), "https")
+        } else {
+            XCTAssertNil(bundled.privacyPolicyURL)
+        }
+        if let rawSupport = Bundle.main.object(forInfoDictionaryKey: SupportLinks.supportKey) as? String,
+           !rawSupport.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            XCTAssertEqual(bundled.supportURL?.scheme?.lowercased(), "https")
+        } else {
+            XCTAssertNil(bundled.supportURL)
+        }
 
         let invalid = SupportLinks(infoDictionary: [
             SupportLinks.privacyPolicyKey: "http://example.com/privacy",

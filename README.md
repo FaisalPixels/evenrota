@@ -77,7 +77,7 @@ data in this repo is invented.
 
 ## Quick start (Apple)
 
-You need Xcode 27, the iOS 26.0 and 27.0 simulator runtimes, and Node 22
+You need Xcode 27, the iOS 26.5 and 27.0 simulator runtimes, and Node 22
 with `npm install` done at the repo root. Full detail:
 [`apple/README.md`](apple/README.md).
 
