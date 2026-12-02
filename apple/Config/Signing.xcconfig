@@ -13,4 +13,9 @@
 CODE_SIGN_STYLE = Automatic
 DEVELOPMENT_TEAM =
 
+// Public HTTPS URLs for Settings (apple/PRIVACY.md). Left empty by default so
+// no placeholder URL is ever shipped; set both once the static pages are live.
+EVENROTA_PRIVACY_POLICY_URL =
+EVENROTA_SUPPORT_URL =
+
 #include? "Signing.local.xcconfig"

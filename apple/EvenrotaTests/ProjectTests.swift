@@ -7,6 +7,32 @@ final class ProjectTests: XCTestCase {
         XCTAssertEqual(Bundle.main.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String, "Evenrota")
     }
 
+    @MainActor func testVersionAndDeploymentTarget() {
+        XCTAssertEqual(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String, "1.0")
+        XCTAssertEqual(Bundle.main.object(forInfoDictionaryKey: "MinimumOSVersion") as? String, "26.5")
+    }
+
+    @MainActor func testSupportLinksRejectPlaceholdersAndAcceptHTTPS() {
+        let bundled = SupportLinks.current
+        XCTAssertNil(bundled.privacyPolicyURL)
+        XCTAssertNil(bundled.supportURL)
+        XCTAssertEqual(SupportLinks.supportEmailURL?.absoluteString, "mailto:Faisal1420h@outlook.com")
+
+        let invalid = SupportLinks(infoDictionary: [
+            SupportLinks.privacyPolicyKey: "http://example.com/privacy",
+            SupportLinks.supportKey: "   ",
+        ])
+        XCTAssertNil(invalid.privacyPolicyURL)
+        XCTAssertNil(invalid.supportURL)
+
+        let valid = SupportLinks(infoDictionary: [
+            SupportLinks.privacyPolicyKey: "https://example.com/privacy",
+            SupportLinks.supportKey: " https://example.com/support ",
+        ])
+        XCTAssertEqual(valid.privacyPolicyURL?.absoluteString, "https://example.com/privacy")
+        XCTAssertEqual(valid.supportURL?.absoluteString, "https://example.com/support")
+    }
+
     @MainActor func testBundledPrivacyManifest() throws {
         let url = try XCTUnwrap(Bundle.main.url(forResource: "PrivacyInfo", withExtension: "xcprivacy"))
         XCTAssertEqual(url.deletingLastPathComponent(), Bundle.main.bundleURL)

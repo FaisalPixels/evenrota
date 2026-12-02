@@ -3183,6 +3183,66 @@
         }
       }
     },
+    "supportContactEmail": {
+      "comment": "Settings: email link to the approved public support address.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Contact support"
+          }
+        }
+      }
+    },
+    "supportHeading": {
+      "comment": "Settings: Privacy and support card heading.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Privacy and support"
+          }
+        }
+      }
+    },
+    "supportPrivacyNote": {
+      "comment": "Settings: concise on-device privacy disclosure.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Department data stays on this device with no account or server. Backups and exports leave only to destinations you choose."
+          }
+        }
+      }
+    },
+    "supportPrivacyPolicy": {
+      "comment": "Settings: link to the public Privacy Policy page.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Privacy Policy"
+          }
+        }
+      }
+    },
+    "supportWebsite": {
+      "comment": "Settings: link to the public Support page.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Support website"
+          }
+        }
+      }
+    },
     "versionTooNew": {
       "comment": "The stored document is from a newer schema (the web's state.versionTooNew). Arguments: product name, stored version, this app's version.",
       "extractionState": "manual",

@@ -20,7 +20,7 @@ assert old in t
 p.write_text(t.replace(old, new))
 EOF
 set +e
-lockf -k "$LOCK" ./apple/scripts/test.sh --device "iPhone SE (3rd generation)@26.0" --only EvenrotaTests/InputsParityTests > /tmp/209-mut1.log 2>&1
+lockf -k "$LOCK" ./apple/scripts/test.sh --device "iPhone SE (3rd generation)@26.5" --only EvenrotaTests/InputsParityTests > /tmp/209-mut1.log 2>&1
 echo "exit $?"
 set -e
 grep -m1 -A3 "step 33" /tmp/209-mut1.log | head -8 || grep -m1 -A3 "differs from the web's" /tmp/209-mut1.log | head -8
@@ -37,7 +37,7 @@ assert old in t
 p.write_text(t.replace(old, new))
 EOF
 set +e
-lockf -k "$LOCK" ./apple/scripts/test.sh --device "iPhone SE (3rd generation)@26.0" --only EvenrotaTests/InputsParityTests > /tmp/209-mut2.log 2>&1
+lockf -k "$LOCK" ./apple/scripts/test.sh --device "iPhone SE (3rd generation)@26.5" --only EvenrotaTests/InputsParityTests > /tmp/209-mut2.log 2>&1
 echo "exit $?"
 set -e
 grep -m1 -A3 "differs from the web's" /tmp/209-mut2.log | head -8 || tail -5 /tmp/209-mut2.log
