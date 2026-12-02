@@ -24,14 +24,13 @@ nonisolated struct SupportLinks: Equatable, Sendable {
     static func httpsURL(from raw: String?) -> URL? {
         guard let trimmed = raw?.trimmingCharacters(in: .whitespacesAndNewlines),
               !trimmed.isEmpty,
-              !trimmed.contains(where: \.isWhitespace) else {
+              !trimmed.contains(where: \.isWhitespace),
+              !trimmed.hasPrefix("//") else {
             return nil
         }
         let candidate: String
-        if trimmed.contains("://") {
+        if URLComponents(string: trimmed)?.scheme != nil {
             candidate = trimmed
-        } else if trimmed.contains(":") {
-            return nil
         } else {
             candidate = "https://\(trimmed)"
         }

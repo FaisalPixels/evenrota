@@ -29,11 +29,12 @@ final class ProjectTests: XCTestCase {
         XCTAssertNil(SupportLinks.httpsURL(from: "localhost"))
 
         let schemeless = SupportLinks(infoDictionary: [
-            SupportLinks.privacyPolicyKey: "example.com/privacy",
-            SupportLinks.supportKey: " example.com/support ",
+            SupportLinks.privacyPolicyKey: "example.com/privacy:v2",
+            SupportLinks.supportKey: " example.com/support?ref=a:b ",
         ])
-        XCTAssertEqual(schemeless.privacyPolicyURL?.absoluteString, "https://example.com/privacy")
-        XCTAssertEqual(schemeless.supportURL?.absoluteString, "https://example.com/support")
+        XCTAssertEqual(schemeless.privacyPolicyURL?.absoluteString, "https://example.com/privacy:v2")
+        XCTAssertEqual(schemeless.supportURL?.absoluteString, "https://example.com/support?ref=a:b")
+        XCTAssertNil(SupportLinks.httpsURL(from: "//example.com/privacy"))
 
         let valid = SupportLinks(infoDictionary: [
             SupportLinks.privacyPolicyKey: "https://example.com/privacy",
