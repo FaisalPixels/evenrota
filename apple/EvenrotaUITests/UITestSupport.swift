@@ -206,7 +206,7 @@ extension XCTestCase {
         }
         let bar = app.descendants(matching: .any).matching(identifier: "navigation.sections").firstMatch
         func visible() -> Bool {
-            button.isHittable && !button.frame.isEmpty && app.windows.firstMatch.frame.contains(button.frame)
+            !button.frame.isEmpty && app.windows.firstMatch.frame.contains(button.frame) && button.isHittable
         }
         for forward in [true, false] {
             for _ in 0..<12 where !visible() {
