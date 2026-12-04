@@ -23,13 +23,12 @@ final class ShellUITests: XCTestCase {
     }
 
     @MainActor func testEverySectionPassesTheAccessibilityAudit() throws {
-        let app = launch()
+        let app = try launchHomeFixture(appearance: "light")
         try visitEverySection(app, label: "light")
     }
 
     @MainActor func testLargestTextSizeInDarkModePassesTheAccessibilityAudit() throws {
-        XCUIDevice.shared.appearance = .dark
-        let app = launch(["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL", "-EvenrotaAppearance", "dark"])
+        let app = try launchHomeFixture(appearance: "dark", arguments: ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])
         try visitEverySection(app, label: "dark-AX5")
     }
 
