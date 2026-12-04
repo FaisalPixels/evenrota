@@ -7,6 +7,7 @@ import SwiftUI
 
 struct RootView: View {
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    @Environment(\.verticalSizeClass) private var verticalSizeClass
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var selection: AppSection = Self.initialSection
     @State private var compactTab: CompactTab = .section(.home)
@@ -14,6 +15,7 @@ struct RootView: View {
     @State private var rotaModel = RotaModel()
     @State private var navigationViewportWidth: CGFloat = 0
     @State private var navigationContentWidth: CGFloat = 0
+    @State private var keyboardVisible = false
     @ScaledMetric(relativeTo: .body) private var navigationHintFontSize = 11
     /// The sidebar stays visible on iPad in both orientations; the Scheduler can hide it.
     @State private var columnVisibility: NavigationSplitViewVisibility = .all
@@ -98,7 +100,17 @@ struct RootView: View {
     private var tabs: some View {
         VStack(spacing: 0) {
             tabContents
-            sectionBar
+            // In iPhone landscape the bar would ride above the keyboard and
+            // cover the field being edited; it steps aside like a system tab bar.
+            if !(keyboardVisible && verticalSizeClass == .compact) {
+                sectionBar
+            }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in
+            keyboardVisible = true
+        }
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in
+            keyboardVisible = false
         }
     }
 
