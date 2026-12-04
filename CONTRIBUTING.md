@@ -154,7 +154,7 @@ work.
 
 ## Apple work
 
-- Prerequisites: Xcode 27, the iOS 26.0 and 27.0 simulator runtimes,
+- Prerequisites: Xcode 27, the iOS 26.5 and 27.0 simulator runtimes,
   Node 22, and `npm install` at the repo root. Detail:
   [`apple/README.md`](apple/README.md).
 - Always run the host-only preflight first. It needs no simulator:

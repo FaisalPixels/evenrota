@@ -6,7 +6,7 @@ Menu verification, 16 October 2026: this Mac has **Xcode 27.0 (27A266a)**, check
 
 1. **Bring the oldest iPhone you can get that supports iOS 26 or later**, its passcode, and a cable that carries data as well as charging. Bring an adapter if needed. Have your Apple Account password and access to its two-factor code. You type these yourself into Xcode; never send them to an agent or put them in a command.
 
-2. **Update the phone before the session.** Back it up using your usual method first. On the phone open **Settings → General → Software Update** and install an available supported iOS 26/27 update. The app requires iOS 26.0 or later. Stay on an iOS version supported by the installed Xcode; a newer phone OS may require updating Xcode. Record the model and version from **Settings → General → About**. [Apple: update iOS](https://support.apple.com/guide/iphone/update-ios-iph3e504502/ios).
+2. **Update the phone before the session.** Back it up using your usual method first. On the phone open **Settings → General → Software Update** and install an available supported iOS 26/27 update. The app requires iOS 26.5 or later. Stay on an iOS version supported by the installed Xcode; a newer phone OS may require updating Xcode. Record the model and version from **Settings → General → About**. [Apple: update iOS](https://support.apple.com/guide/iphone/update-ios-iph3e504502/ios).
 
 3. **Connect and trust this Mac.** Unlock the phone and plug it in. If the Mac asks to allow the accessory, allow it. In Finder select the phone and click **Trust** if shown. On the phone's **Trust This Computer?** alert, tap **Trust** and enter the phone passcode. Keep it plugged in. [Apple: computer trust](https://support.apple.com/en-us/109054).
 

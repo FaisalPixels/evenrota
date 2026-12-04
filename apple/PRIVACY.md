@@ -47,8 +47,13 @@ and device backups still need clear disclosure in the public policy;
 ## Release checks still required
 
 - The owner must supply an approved, publicly accessible privacy-policy
-  URL and contact details. Settings needs an accessible policy link and
-  App Store Connect needs the same policy. No placeholder URL is shipped.
+  URL and support URL once the static pages are live, set via
+  `EVENROTA_PRIVACY_POLICY_URL` and `EVENROTA_SUPPORT_URL` in
+  `apple/Config/Signing.xcconfig` (or `Signing.local.xcconfig`) as `host/path`
+  without `https://` (xcconfig treats `//` as a comment; `SupportLinks` adds
+  `https://`). Settings renders those external links only when valid HTTPS
+  URLs are configured (no placeholder URL is shipped) alongside the approved
+  support email link. App Store Connect needs the same privacy URL.
 - Reconcile the policy and App Store privacy answers with the final
   feature set, dependencies and actual data flows.
 - Verify the manifest in the signed archive and review Xcode's privacy
