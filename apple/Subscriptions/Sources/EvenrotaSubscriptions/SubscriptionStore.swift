@@ -196,7 +196,7 @@ public final class SubscriptionStore {
         guard started && generation == lifecycleGeneration else { return }
         await refresh(forLifecycle: generation)
         // A transaction can consume the introductory offer, so a cached offer is stale.
-        guard offer != nil, generation == lifecycleGeneration else { return }
+        guard (offer != nil || isLoadingOffer), generation == lifecycleGeneration else { return }
         try? await loadOffer()
     }
 
@@ -277,15 +277,7 @@ public final class SubscriptionStore {
 
     private func refreshOfferAfterTransaction(forLifecycle lifecycle: UInt64) async throws {
         try ensureCurrentLifecycle(lifecycle)
-        offer = nil
-        do {
-            try await loadOffer()
-        } catch is CancellationError {
-            throw CancellationError()
-        } catch {
-            try ensureCurrentLifecycle(lifecycle)
-            return
-        }
+        try? await loadOffer()
         try ensureCurrentLifecycle(lifecycle)
     }
 

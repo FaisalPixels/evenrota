@@ -116,6 +116,9 @@ public struct PaywallView: View {
                 try? await store.loadOffer()
             }
         }
+        .onChange(of: store.hasPro, initial: true) { _, hasPro in
+            if hasPro { dismiss() }
+        }
     }
 
     private var header: some View {
@@ -192,7 +195,7 @@ public struct PaywallView: View {
                     .foregroundStyle(muted.resolve(in: colorScheme))
             }
             if store.purchaseError != nil {
-                Text("The purchase could not be completed. No charge was made.")
+                Text("The purchase could not be completed. Check your subscriptions or try again.")
                     .font(.callout)
                     .foregroundStyle(muted.resolve(in: colorScheme))
             }
@@ -292,9 +295,6 @@ public struct PaywallView: View {
         do {
             let result = try await store.purchase()
             onPurchaseResult?(result)
-            if result == .purchased {
-                dismiss()
-            }
         } catch {
             // The store records purchaseError; the sheet stays open.
         }

@@ -107,7 +107,7 @@ final class ShellUITests: XCTestCase {
     }
 
     @MainActor func testHomeQuickActionsPreserveMonthAndReviewBeforeChangingCalls() throws {
-        let app = try launchHomeFixture(appearance: "light")
+        let app = try launchHomeFixture(appearance: "light", arguments: ["-EvenrotaSubscription", "active"])
         tapHomeNavigation("rota", in: app)
         try navigateAcceptanceMonth(app, month: "2026-04")
         tapHomeNavigation("home", in: app)
@@ -126,6 +126,17 @@ final class ShellUITests: XCTestCase {
         XCTAssertEqual(try savedMonth(month: "2026-04") as NSDictionary, before)
         attachScreen(app, "home-publish-review")
         tapVisible(app.buttons["rota.publication.close"], in: app)
+    }
+
+    @MainActor func testHomePublishWithoutProOpensPaywall() throws {
+        let app = try launchHomeFixture(appearance: "light", arguments: ["-EvenrotaSubscription", "none"])
+        tapHomeNavigation("rota", in: app)
+        try navigateAcceptanceMonth(app, month: "2026-04")
+        tapHomeNavigation("home", in: app)
+        XCTAssertTrue(waitForLabel(app.staticTexts["home.monthTitle"], "April 2026"))
+        tapVisible(app.buttons["home.publish"], in: app)
+        XCTAssertTrue(app.otherElements["pro.paywall"].waitForExistence(timeout: 15))
+        XCTAssertFalse(app.buttons["rota.publication.confirm"].exists)
     }
 
     @MainActor private func launchHomeFixture(appearance: String, arguments: [String] = []) throws -> XCUIApplication {

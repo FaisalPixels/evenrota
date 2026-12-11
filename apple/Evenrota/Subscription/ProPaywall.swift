@@ -6,16 +6,12 @@ import SwiftUI
 
 struct ProPaywallSheet: View {
     let pro: ProAccess
-    @Environment(\.dismiss) private var dismiss
 
     var body: some View {
-        PaywallView(store: pro.store) { result in
-            if result == .purchased { dismiss() }
-        }
+        PaywallView(store: pro.store)
         .task {
             // A subscriber whose first answer had not arrived is not asked to pay.
             await pro.refresh()
-            if pro.store.hasPro { dismiss() }
         }
         .accessibilityIdentifier("pro.paywall")
     }

@@ -235,6 +235,31 @@ final class SubscriptionStoreTests: XCTestCase {
         store.stop()
     }
 
+    func testTransactionUpdateReplacesAnOfferAlreadyLoading() async throws {
+        let client = FakeSubscriptionClient()
+        let store = SubscriptionStore(client: client)
+        await store.start()
+        client.holdNextOffer = true
+        let previousLoad = Task { try await store.loadOffer() }
+        await eventually { client.pendingOfferCount == 1 }
+        client.entitlement = .subscribed(until: .distantFuture)
+        client.emitUpdate()
+        await eventually { store.offer != nil }
+        XCTAssertTrue(store.hasPro)
+        XCTAssertEqual(client.offerLoadCount, 2)
+
+        client.offer = AnnualSubscriptionOffer(
+            productID: "annual",
+            displayName: "Stale",
+            displayPrice: "$10.00",
+            eligibleForThreeMonthTrial: true
+        )
+        client.resumePendingOffers()
+        try await previousLoad.value
+        XCTAssertEqual(store.offer?.eligibleForThreeMonthTrial, false)
+        store.stop()
+    }
+
     func testCancelledOlderReloadDoesNotClearNewOffer() async throws {
         let client = FakeSubscriptionClient()
         let store = SubscriptionStore(client: client)

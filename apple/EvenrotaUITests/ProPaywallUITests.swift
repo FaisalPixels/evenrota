@@ -93,6 +93,16 @@ final class ProPaywallUITests: XCTestCase {
                       "with Pro the draft is generated")
     }
 
+    @MainActor func testVerifiedEntitlementDismissesPaywall() throws {
+        let app = try launchFixture(arguments: proArgs)
+        revealProCard(app)
+        tapVisible(app.buttons["settings.pro.plans"], in: app)
+        XCTAssertTrue(app.otherElements["pro.paywall"].waitForExistence(timeout: 15))
+        tapVisible(app.buttons["Continue"], in: app)
+        XCTAssertTrue(waitUntil { !app.otherElements["pro.paywall"].exists })
+        XCTAssertTrue(app.staticTexts["settings.pro.active"].exists)
+    }
+
     @MainActor func testExportAndBackupStayAvailableWithoutPro() throws {
         let app = try launchFixture(arguments: proArgs)
         revealAcceptanceElement(app.buttons["rota.export"], in: app, screen: "screen.rota")
