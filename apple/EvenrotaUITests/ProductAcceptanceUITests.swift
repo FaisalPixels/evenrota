@@ -216,6 +216,162 @@ final class ProductAcceptanceUITests: XCTestCase {
         XCTAssertEqual(try savedMonth(month: "2026-04") as NSDictionary, draft)
     }
 
+    @MainActor func testPublishLongNoteContrast() throws {
+        try auditPublishLongNote(category: "UICTContentSizeCategoryL")
+    }
+
+    @MainActor func testPublishLongNoteContrastAtLargestText() throws {
+        try auditPublishLongNote(category: "UICTContentSizeCategoryAccessibilityXXXL")
+    }
+
+    @MainActor func testPublishEmptyNoteContrastAtLargestText() throws {
+        try auditPublishLongNote(category: "UICTContentSizeCategoryAccessibilityXXXL", enterNote: false)
+    }
+
+    @MainActor private func auditPublishLongNote(category: String, enterNote: Bool = true) throws {
+        let app = try launchFixture(arguments: [
+            "-UIPreferredContentSizeCategoryName", category, "-EvenrotaAppearance", "light",
+        ])
+        defer { app.terminate() }
+        tapVisible(app.buttons["rota.makeChanges"], in: app)
+        openCell(app, date: "2026-05-01", slot: "junior")
+        tapVisible(app.buttons["rota.replace.2026-05-01.junior.junior-1"], in: app)
+        tapVisible(app.buttons["rota.candidate.junior-3"], in: app)
+        tapVisible(app.buttons["rota.apply"], in: app)
+        XCTAssertTrue(app.buttons["rota.replace.2026-05-01.junior.junior-3"].waitForExistence(timeout: 15))
+        tapVisible(app.buttons["rota.close"], in: app)
+        tapVisible(app.buttons["rota.publication.review"], in: app)
+        XCTAssertTrue(app.buttons["rota.publication.confirm"].waitForExistence(timeout: 15))
+        let original = try savedMonth() as NSDictionary
+        let note = app.textFields["rota.publication.note"]
+        XCTAssertTrue(scrollClearForTap(note, in: app))
+        waitForStableFrame(note)
+        let emptyHeight = note.frame.height
+        let label = app.staticTexts["rota.publication.noteLabel"]
+        let confirm = app.buttons["rota.publication.confirm"]
+        let emptyGap = confirm.frame.minY - label.frame.minY
+        func captureGeometry(_ stage: String) {
+            func frame(_ element: XCUIElement) -> CGRect { element.exists ? element.frame : .null }
+            print("PUBLISH-USER-GEOMETRY \(stage) \(category) note \(frame(note)), label \(frame(label)), confirm \(frame(confirm)), refresh \(frame(app.buttons["rota.publication.refresh"])), keyboard \(app.keyboards.firstMatch.exists)")
+            let hierarchy = XCTAttachment(string: app.debugDescription)
+            hierarchy.name = "publish-user-\(stage)-\(category)-hierarchy"
+            hierarchy.lifetime = .keepAlways
+            add(hierarchy)
+            attachScreen(app, "publish-user-\(stage)-\(category)")
+        }
+        captureGeometry("empty")
+        let text = "Cover checked.\nTeam informed.\nReview complete."
+        if enterNote {
+            note.tap()
+            note.typeText(text)
+            XCTAssertEqual(note.value as? String, text)
+            waitForStableFrame(note)
+            captureGeometry("typed")
+            // Relative sibling positions cancel scrolling and do not use the keyboard-clipped editor frame.
+            let typedGap = confirm.frame.minY - label.frame.minY
+            print("PUBLISH-USER-NOTE-SPAN empty \(emptyGap), typed \(typedGap), emptyEditorHeight \(emptyHeight)")
+            XCTAssertGreaterThan(typedGap, emptyGap, "Typing must expand the note's layout before any audit")
+            let done = app.buttons["setup.keyboard.done"]
+            XCTAssertTrue(done.waitForExistence(timeout: 5))
+            XCTAssertEqual(app.buttons.matching(identifier: "setup.keyboard.done").count, 1)
+            XCTAssertTrue(done.isHittable)
+            done.tap()
+            XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 5))
+            XCTAssertEqual(note.value as? String, text, "Dismissing the keyboard must retain the complete note")
+            XCTAssertEqual(try savedMonth() as NSDictionary, original, "Dismissing the keyboard must not publish")
+            waitForStableFrame(note)
+            captureGeometry("keyboard-dismissed")
+        } else {
+            XCTAssertGreaterThanOrEqual(emptyHeight, 64, "Largest text must reach the expanded empty-note state before any audit")
+        }
+        for identifier in ["rota.publication.confirm", "rota.publication.refresh"] {
+            let button = app.buttons[identifier]
+            for _ in 0..<8 {
+                guard button.exists else { break }
+                waitForStableFrame(button)
+                let window = app.windows.firstMatch.frame
+                let top = (app.navigationBars.allElementsBoundByIndex.map { $0.frame.maxY }.max() ?? window.minY)
+                    + AuditChrome.navigationRamp
+                let keyboard = app.keyboards.firstMatch
+                let bottom = keyboard.exists ? keyboard.frame.minY : window.maxY - AuditChrome.homeIndicator
+                let clear = CGRect(x: window.minX, y: top, width: window.width, height: bottom - top)
+                if clear.contains(button.frame) && button.isHittable { break }
+                let offset = button.frame.midY - clear.midY
+                let scroll = app.scrollViews.containing(.any, identifier: identifier).allElementsBoundByIndex.last
+                let controls = (scroll?.buttons.allElementsBoundByIndex ?? [])
+                    + (scroll?.textFields.allElementsBoundByIndex ?? [])
+                    + (scroll?.textViews.allElementsBoundByIndex ?? [])
+                let controlFrames = controls.map { $0.frame.insetBy(dx: -12, dy: -12) }
+                let anchors = (scroll?.staticTexts.allElementsBoundByIndex ?? []).filter { text in
+                    let frame = text.frame
+                    let point = CGPoint(x: frame.midX, y: frame.midY)
+                    let room = offset > 0 ? point.y - clear.minY - 16 : clear.maxY - point.y - 16
+                    return clear.contains(point) && text.isHittable && room >= ContentPan.minimumTravel
+                        && !controlFrames.contains { $0.contains(point) }
+                }.sorted { offset > 0 ? $0.frame.midY > $1.frame.midY : $0.frame.midY < $1.frame.midY }
+                let start: XCUICoordinate
+                let point: CGPoint
+                if let anchor = anchors.first {
+                    point = CGPoint(x: anchor.frame.midX, y: anchor.frame.midY)
+                    start = anchor.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+                    print("PUBLISH-SCROLL anchor \(anchor.label) \(anchor.frame)")
+                } else if let scroll {
+                    let viewport = scroll.frame.intersection(clear)
+                    let candidates = [viewport.minX + 8, viewport.maxX - 8].map {
+                        CGPoint(x: $0, y: viewport.midY)
+                    }
+                    guard let gutter = candidates.first(where: { point in
+                        viewport.contains(point) && !controlFrames.contains { $0.contains(point) }
+                    }) else {
+                        print("PUBLISH-SCROLL no safe anchor or gutter; boundary not established")
+                        break
+                    }
+                    point = gutter
+                    start = scroll.coordinate(withNormalizedOffset: .zero).withOffset(
+                        CGVector(dx: point.x - scroll.frame.minX, dy: point.y - scroll.frame.minY))
+                    print("PUBLISH-SCROLL gutter \(point), viewport \(viewport)")
+                } else {
+                    break
+                }
+                let room = offset > 0 ? point.y - clear.minY - 16 : clear.maxY - point.y - 16
+                guard room >= ContentPan.minimumTravel else { break }
+                let travel = min(max(abs(offset) + ContentPan.deadZone, ContentPan.minimumTravel), room)
+                let before = button.frame
+                print("PUBLISH-SCROLL target \(before), travel \(travel)")
+                start.press(forDuration: 0.1,
+                            thenDragTo: start.withOffset(CGVector(dx: 0, dy: offset > 0 ? -travel : travel)),
+                            withVelocity: .slow, thenHoldForDuration: 0.1)
+                captureGeometry("scrolled-\(identifier)")
+                XCTAssertEqual(try savedMonth() as NSDictionary, original, "Scrolling must not publish")
+                XCTAssertFalse(app.keyboards.firstMatch.exists, "Scrolling must not refocus the note editor")
+                guard button.exists else { break }
+                waitForStableFrame(button)
+                if abs(button.frame.midY - before.midY) < 1 { break }
+            }
+            captureGeometry("positioned-\(identifier)")
+            XCTAssertTrue(button.exists, "The Publish sheet must remain open while scrolling")
+            waitForStableFrame(button)
+            let window = app.windows.firstMatch.frame
+            let top = (app.navigationBars.allElementsBoundByIndex.map { $0.frame.maxY }.max() ?? window.minY)
+                + AuditChrome.navigationRamp
+            let keyboard = app.keyboards.firstMatch
+            let bottom = keyboard.exists ? keyboard.frame.minY : window.maxY - AuditChrome.homeIndicator
+            let clear = CGRect(x: window.minX, y: top, width: window.width, height: bottom - top)
+            XCTAssertTrue(clear.contains(button.frame), "The entire button must be visible above the keyboard and outside navigation chrome")
+            XCTAssertTrue(button.isHittable)
+            let frame = button.frame
+            let noteFrame = note.frame
+            print("PUBLISH-USER-CONTRAST-BEFORE \(category) \(identifier) \(frame), note \(noteFrame), keyboard \(keyboard.exists)")
+            captureGeometry("before-\(identifier)")
+            try auditScreen(app, auditTypes: .contrast, strictContrastIdentifiers: [identifier])
+            captureGeometry("after-\(identifier)")
+            XCTAssertEqual(button.frame, frame, "Contrast must not move the button")
+            XCTAssertEqual(note.frame, noteFrame, "Contrast must not resize or move the typed note")
+            if enterNote { XCTAssertEqual(note.value as? String, text) }
+        }
+        XCTAssertEqual(try savedMonth() as NSDictionary, original, "Entering a note must not publish")
+    }
+
     @MainActor func testPublishAppendsRevisionAndDeliveredBackupRestoresIt() throws {
         let app = try launchFixture()
         let storage = try LocalFiles.folder()
@@ -230,8 +386,22 @@ final class ProductAcceptanceUITests: XCTestCase {
         tapVisible(app.buttons["rota.close"], in: app)
         tapVisible(app.buttons["rota.publication.review"], in: app)
         XCTAssertTrue(app.buttons["rota.publication.confirm"].waitForExistence(timeout: 15))
+        let auditElements = [
+            app.textFields["rota.publication.note"],
+            app.buttons["rota.publication.confirm"],
+            app.buttons["rota.publication.refresh"],
+        ]
+        for element in auditElements { waitForStableFrame(element) }
+        let beforeContrast = auditElements.map { $0.frame }
+        print("PUBLISH-CONTRAST-BEFORE \(beforeContrast)")
         attachScreen(app, "acceptance-publish-review")
-        try auditScreen(app)
+        // Run contrast on stable controls before layout audits exercise text sizing.
+        try auditScreen(app, auditTypes: .contrast)
+        let afterContrast = auditElements.map { $0.frame }
+        print("PUBLISH-CONTRAST-AFTER \(afterContrast)")
+        XCTAssertEqual(afterContrast, beforeContrast, "Contrast must sample unchanged Publish controls")
+        try auditScreen(app, auditTypes: XCUIAccessibilityAuditType.all.subtracting(.contrast))
+        print("PUBLISH-AFTER-LAYOUT-AUDITS \(auditElements.map { $0.frame })")
         XCTAssertFalse(app.buttons["rota.publication.backup"].exists, "Review must not publish")
         tapVisible(app.buttons["rota.publication.confirm"], in: app)
         XCTAssertTrue(app.buttons["rota.publication.backup"].waitForExistence(timeout: 20))
@@ -255,7 +425,7 @@ final class ProductAcceptanceUITests: XCTestCase {
         XCTAssertTrue(waitUntil { !app.buttons["rota.publication.close"].exists })
         openSettings(app)
         XCTAssertTrue(waitForLabel(app.staticTexts["save.status"].firstMatch, "All changes saved"))
-        tapVisible(app.tabBars.buttons["Rota"], in: app)
+        selectAcceptanceSection("rota", title: "Rota", in: app)
         XCTAssertTrue(waitForLabel(app.staticTexts["rota.monthTitle"], "May 2026"))
         tapVisible(app.buttons["rota.publication.history"], in: app)
         XCTAssertTrue(app.buttons["rota.revision.1"].waitForExistence(timeout: 15))

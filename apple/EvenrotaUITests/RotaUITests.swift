@@ -263,7 +263,7 @@ final class RotaUITests: XCTestCase {
         attachScreen(app, "rota-saved-status")
 
         app.terminate()
-        app.launchArguments = []
+        app.launchArguments = ["-EvenrotaSubscription", "active"]
         app.launch()
         XCTAssertTrue(app.buttons["navigation.rota"].waitForExistence(timeout: 10))
         app.buttons["navigation.rota"].tap()
@@ -334,7 +334,7 @@ final class RotaUITests: XCTestCase {
 
     @MainActor private func launch(_ arguments: [String] = []) -> XCUIApplication {
         let app = XCUIApplication()
-        app.launchArguments = ["-EvenrotaResetStore", "YES"] + arguments
+        app.launchArguments = ["-EvenrotaResetStore", "YES", "-EvenrotaSubscription", "active"] + arguments
         app.launch()
         XCTAssertTrue(app.buttons["navigation.rota"].waitForExistence(timeout: 15))
         return app

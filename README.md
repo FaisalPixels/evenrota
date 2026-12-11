@@ -22,7 +22,7 @@ scheduling engine and backup files. Active release work targets iPhone only.
 **How to read this table:** “Done” and “Built” describe implementation,
 not App Store acceptance. A passing check covers only the named journey;
 pending or blocked checks remain open. “SE” refers to the iPhone SE
-(3rd generation) simulator running iOS 26.0, not a physical-device test.
+(3rd generation) simulator running iOS 26.5, not a physical-device test.
 
 | Capability | Web | iPhone |
 |---|---|---|

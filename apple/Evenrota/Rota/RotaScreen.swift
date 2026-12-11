@@ -1,3 +1,4 @@
+import EvenrotaSubscriptions
 import SwiftUI
 
 struct RotaScreen: View {
@@ -10,6 +11,7 @@ struct RotaScreen: View {
     @State private var today = SetupClock().today()
     @State private var selectedCell: RotaCellSelection?
     @State private var generation: RotaGenerationChoice?
+    @State private var paywall = false
     @State private var showBoundary = false
     @State private var pendingBoundary: String?
     @State private var showDiscard = false
@@ -132,6 +134,7 @@ struct RotaScreen: View {
         } message: {
             Text(.rotaDiscardHint)
         }
+        .proPaywall(isPresented: $paywall, pro: session.pro)
         .sheet(item: $selectedCell, onDismiss: { model.clearProposal() }) { cell in
             RotaCallSheet(model: model, selection: cell)
         }
@@ -163,6 +166,10 @@ struct RotaScreen: View {
                         Button {
                             generation = nil
                             guard session.state == choice.state, model.month == choice.month else { return }
+                            guard session.pro.allows(.generate) else {
+                                paywall = true
+                                return
+                            }
                             model.startGeneration(mode: choice.mode, seed: choice.seed, from: choice.from)
                         } label: { Text(.rotaConfirmGenerate) }
                         .buttonStyle(SetupButtonStyle(kind: .primary))
@@ -201,8 +208,12 @@ struct RotaScreen: View {
             chooseGeneration(mode: "full")
         case .publish:
             guard model.canPublish else { return }
-            publication = .publish
+            reviewPublication()
         }
+    }
+
+    private func reviewPublication() {
+        if session.pro.allows(.publish) { publication = .publish } else { paywall = true }
     }
 
     private func publicationControls(_ view: RotaViewData) -> some View {
@@ -371,7 +382,7 @@ struct RotaScreen: View {
             .accessibilityIdentifier(view.actions.canMakeChanges ? "rota.makeChanges" : "rota.edit")
             actionTile("rotaTilePublish", subtitle: "rotaTilePublishHint", symbol: "square.and.arrow.up",
                        enabled: model.canPublish) {
-                publication = .publish
+                reviewPublication()
             }
             .accessibilityIdentifier("rota.publication.review")
         }
@@ -471,6 +482,11 @@ struct RotaScreen: View {
         if let request = session.generation.retryRequest,
            request.departmentId == view.departmentId, request.month == view.month {
             switch session.generation.lastOutcome {
+            case .refused(let refusal) where refusal.code == ProAccess.refusalCode:
+                SetupError(text: Text("proRequiredGenerate"))
+                Button { paywall = true } label: { Text("proSeePlans") }
+                    .buttonStyle(SetupButtonStyle())
+                    .accessibilityIdentifier("rota.proPlans")
             case .refused(let refusal):
                 SetupError(text: Text(verbatim: refusal.message ?? String(localized: .rotaGenerationRefused)))
             case .error(let message, let retryable):
@@ -488,6 +504,10 @@ struct RotaScreen: View {
 
     private func chooseGeneration(mode: String, another: Bool = false, from: String? = nil) {
         guard model.canGenerate, let view = model.view, let state = session.state else { return }
+        guard session.pro.allows(.generate) else {
+            paywall = true
+            return
+        }
         let oldSeed = model.lastGenerationSeed ?? 1
         let seed = another ? (oldSeed >= 9_007_199_254_740_991 ? 1 : oldSeed + 1) : oldSeed
         if view.capacity.assigned > 0 {

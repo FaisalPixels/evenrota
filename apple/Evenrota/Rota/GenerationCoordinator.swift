@@ -11,6 +11,7 @@
 //     transform in a task of its own;
 //   - the engine's solves are stopped *while the lease is still held*, so an
 //     old cancellation can never stop a newer job's solve.
+import EvenrotaSubscriptions
 import Foundation
 import Observation
 
@@ -127,6 +128,7 @@ final class GenerationCoordinator {
     func start(_ request: Request) -> Bool {
         guard job == nil else { return refuse("busy") }
         guard let session, session.status == .ready, !session.conflict, session.state != nil else { return refuse("not-ready") }
+        guard session.pro.allows(.generate) else { return refuse(ProAccess.refusalCode) }
         guard let token = lease.acquire(sessionID: session.id,
                                         document: session.store.fileURL.path(percentEncoded: false),
                                         purpose: .generation, departmentId: request.departmentId, month: request.month) else {
@@ -200,9 +202,12 @@ final class GenerationCoordinator {
             }) { [weak self] state in
                 guard let self else { throw Stop.cancelled }
                 try self.check(token, epoch: captured.epoch)
+                try self.checkPro()
                 let result = try await self.services.commit(state, request.departmentId, request.month, request.editing,
                                                             ready.preparation, output, now, false)
                 try self.check(token, epoch: captured.epoch)
+                // The subscription can end while the solver runs: nothing is written then.
+                try self.checkPro()
                 guard result.ok, let next = result.state else {
                     throw Stop.refused(result.refusal ?? RotaRefusal(code: "failed", message: nil))
                 }
@@ -287,6 +292,12 @@ final class GenerationCoordinator {
             && session.loadEpoch == epoch
             && session.status == .ready
             && !session.conflict
+            && session.pro.allows(.generate)
+    }
+
+    /// Evenrota Pro, asked again around the commit (plan 240).
+    private func checkPro() throws {
+        guard session?.pro.allows(.generate) == true else { throw Stop.refused(ProAccess.refusal) }
     }
 
     private func refuse(_ code: String) -> Bool {

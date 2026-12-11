@@ -321,14 +321,13 @@ extension XCTestCase {
             XCTAssertEqual(XCTWaiter.wait(for: [listed], timeout: 5), .completed, "Files changes to list view")
             let stem = (name as NSString).deletingPathExtension
             let file = fileView.cells.matching(NSPredicate(format: "label CONTAINS %@ OR identifier CONTAINS %@", name, stem)).firstMatch
-            // iOS 26.5: the matched row can start below the fold — the cell is
-            // only materialized once scrolled on screen, and it can stop at the
-            // fold edge (exists but not hittable), so scroll until it is really
-            // tappable; waitForExistence alone times out in a fuller folder
-            // (rota-backup-* sorts last).
             for _ in 0..<20 {
                 if file.exists && file.isHittable { break }
+                let before = fileView.cells.allElementsBoundByIndex.map { "\($0.identifier):\($0.frame)" }
                 fileView.swipeUp()
+                if file.exists && file.isHittable { break }
+                let after = fileView.cells.allElementsBoundByIndex.map { "\($0.identifier):\($0.frame)" }
+                if !before.isEmpty && before == after { break }
             }
             XCTAssertTrue(file.waitForExistence(timeout: 5), "\(name) is listed in the picker")
             waitForStableFrame(file)

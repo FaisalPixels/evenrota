@@ -88,6 +88,46 @@ final class InsightsTests: XCTestCase {
     }
 
     @MainActor
+    func testCompareWithoutProKeepsViewsButNeverGeneratesOrApplies() async throws {
+        let clock = TestClock()
+        let deadline = clock.now.addingTimeInterval(60)
+        let session = try await readySession(pro: await TestPro.expiring(at: deadline, clock: clock))
+        let before = try XCTUnwrap(session.state)
+        var writes = 0
+        var services = services()
+        services.useDraft = { state, _, _, _, _ in
+            writes += 1
+            return try JSONText.settingMember("lastBackupAt", to: JSONText.quoted("2026-04-03T12:00:00.000Z"), in: state)
+        }
+        let lease = SolveLease()
+        let model = InsightsModel(mode: .compare, month: "2026-04", services: services, lease: lease)
+        model.attach(session)
+        await model.refresh()
+        model.generate()
+        await model.settle()
+        let proposalId = try XCTUnwrap(model.proposalId, "Pro is active, so the proposal is generated")
+
+        clock.now = deadline
+        await model.useDraft(confirmedId: proposalId)
+        XCTAssertEqual(writes, 0, "a proposal generated under Pro is not applied after Pro ends")
+        XCTAssertFalse(model.applied)
+        XCTAssertEqual(session.state, before)
+
+        model.generate()
+        await model.settle()
+        XCTAssertFalse(lease.isBusy)
+        XCTAssertFalse(model.isSolving, "Compare generation never starts without Pro")
+
+        let fairness = InsightsModel(mode: .fairness, month: "2026-04", services: services, lease: SolveLease())
+        fairness.attach(session)
+        await fairness.refresh()
+        XCTAssertNotNil(fairness.fairness, "Fairness stays readable without Pro")
+        await model.refresh()
+        XCTAssertNotNil(model.comparison, "Compare stays readable without Pro")
+        XCTAssertEqual(session.state, before)
+    }
+
+    @MainActor
     func testLateFairnessCannotSurviveReloadMonthDismissalOrEdit() async throws {
         for change in ["reload", "month", "close", "edit"] {
             let session = try await readySession()
@@ -291,10 +331,11 @@ final class InsightsTests: XCTestCase {
         } catch {}
     }
 
-    @MainActor private func readySession() async throws -> DocumentSession {
+    @MainActor private func readySession(pro: ProAccess? = nil) async throws -> DocumentSession {
         let folder = try StoreFolder.make()
         let engine = await SharedEngine.get()
-        let session = DocumentSession(store: DocumentStore(directory: folder), engine: { engine })
+        let pro = if let pro { pro } else { await TestPro.entitled() }
+        let session = DocumentSession(store: DocumentStore(directory: folder), engine: { engine }, pro: pro)
         await session.load()
         let root = try XCTUnwrap(JSONSerialization.jsonObject(with: Fixture.data("rota-generation-goldens.json")) as? [String: Any])
         let cases = try XCTUnwrap(root["cases"] as? [[String: Any]])

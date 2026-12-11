@@ -1086,3 +1086,44 @@ The exact lock-free core + build-for-testing command exits **0**, TEST BUILD SUC
 - **Gates:** 210a onward needs the real-iPhone pass. The planner compares each seed's `callsSha256` with the Node baseline. It also needs this merge (§89).
 - **Open owner question:** may 210w, which is pure shared TypeScript, start before the real-iPhone pass? Recommended: yes. Until the owner answers, 210w waits too.
 - **Affected plans:** 210, 211 (the Find cover handoff), 223.
+
+## 91. Annual subscription unit: Apple purchaser, not Doctor (owner answer, 2026-11-06)
+
+- **Question:** Does "per member" mean one subscription per Apple purchaser or a charge for each Doctor recorded in a Department?
+- **Owner answer:** "One subscription per Apple purchaser."
+- **Decision:** One annual Apple subscription per purchaser; no seat accounting or per-Doctor charge. The annual SAR price remains an open owner input. This answer does not authorize Family Sharing, app integration, an upload or a release.
+- **Affected plan:** [240 — Apple-only annual subscription](240-apple-subscriptions.md); related [launch preparation](../docs/research/apple-subscription-launch.md).
+- **Source:** [Owner confirmation in the subscription session](https://app.devin.ai/sessions/143d188eb2ba4e739fde238a574a457d).
+
+## 92. Annual subscription launch price target (owner answer, 2026-11-06)
+
+- **Question:** Use SAR 199/year as the target launch price after the three-month free trial?
+- **Owner answer:** "Yes, target SAR 199/year."
+- **Decision:** Target SAR 199/year per Apple purchaser after the three-month trial. This resolves the open price input recorded in §91; the purchaser-based billing model is unchanged. Verify the exact available App Store Connect price point before configuration, and obtain owner approval if a different point is needed. Display StoreKit's localized price, not a hard-coded SAR amount.
+- **Boundary:** This records a target price, not completed Apple configuration, submission or release authorization.
+- **Affected plan:** [240 — Apple-only annual subscription](240-apple-subscriptions.md); related [launch preparation](../docs/research/apple-subscription-launch.md).
+- **Source:** [Owner confirmation in the subscription session](https://app.devin.ai/sessions/143d188eb2ba4e739fde238a574a457d).
+
+## 93. Public developer and support contact (owner answer, 2026-11-06)
+
+- **Question:** What legal developer name and public support email should the privacy and support pages use?
+- **Owner answer:** Faisal Saeed Alqahtani; Faisal1420h@outlook.com.
+- **Decision:** Use this name and email publicly in the privacy-policy and support-page drafts. These details were supplied for publication, not inferred from Git metadata.
+- **Boundary:** Mailbox delivery, support-data practices, public URLs, effective date and final policy approval remain unverified or pending. This does not authorize publishing the pages or submitting the app.
+- **Affected plan:** [240 — Apple-only annual subscription](240-apple-subscriptions.md); related [privacy](../docs/research/evenrota-privacy-policy.md) and [support](../docs/research/evenrota-support.md) drafts.
+- **Source:** [Owner confirmation in the subscription session](https://app.devin.ai/sessions/143d188eb2ba4e739fde238a574a457d).
+
+## 94. Launch-plan decisions D1–D3, D6, D7 (owner answers, 2026-11-17)
+
+- **Question:** The five blocking decisions of [Plan 241](241-app-store-launch.md): hosted CI, the Extensions directory in version 1.0, the Fairness table at large text, the lowest iOS version, and who writes to the subscription branch.
+- **Owner answers:** "Get hub billing has been fixed. Regarding the extension directory in version one, yes, do it. Regarding fairness table, that doesn't scale with large six, fix it. Regarding lowest iOS version, okay, no problem with me. Regarding subscription branch, yes, confirming it, and it will be through iOS. So the payment will be through Apple itself, and it will be by my name."
+- **Decisions:**
+  - **D1:** Hosted CI stays a required gate; no substitute rule. The owner reports the GitHub billing problem fixed. It counts as restored only when a hosted run starts and finishes.
+  - **D2:** The 230c Extensions directory is in version 1.0.
+  - **D3:** The Fairness summary table is fixed to scale with Dynamic Type. No audit exemption.
+  - **D6:** Raise the minimum iOS version from 26.0 to 26.5, so that every supported version is one the verification Mac can test. The owner's answer accepted the recommendation put to him ("I recommend raising it to 26.5"); it did not name the number.
+  - **D7:** The subscription session is the only writer to `plan/apple-subscriptions`. The Mac session verifies and reports.
+- **Restated, unchanged:** payment only through Apple in-app purchase on iPhone, under the owner's own name on his individual developer account (§91–93).
+- **Boundary:** D6 changes the Xcode project, which is a shared file; it is applied by the design owner or after the shared-file handoff, not from this branch. D4, D5 and D8–D12 remain open. None of this authorizes a merge, TestFlight upload, App Review submission or release.
+- **Affected plans:** [241](241-app-store-launch.md), [210](210-iphone-execution.md), [230c](230c-apple-extensions.md).
+- **Source:** [Owner answer in the subscription session](https://app.devin.ai/sessions/143d188eb2ba4e739fde238a574a457d).

@@ -11,7 +11,7 @@ Plan 204 built the scaffold: the project, the engine core, `EngineHost`, the nav
 - macOS with **Xcode 27** (the project is Xcode 16+ format, object version 77, with folder-synchronised groups).
 - The **iOS 26.5** and **iOS 27.0** simulator runtimes. iOS 26.5 is the deployment target (DECISIONS §94 D6).
 - **Node 22** and `npm ci` at the repository root. The core bundle is built with the repository's own `esbuild`.
-- Nothing else: no Swift packages, no project generator, no CocoaPods.
+- Nothing else: the only Swift package is the local `apple/Subscriptions` (no remote packages), and there is no project generator or CocoaPods.
 
 ## Build and test
 

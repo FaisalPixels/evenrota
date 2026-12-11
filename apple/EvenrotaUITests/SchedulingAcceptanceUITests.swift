@@ -185,7 +185,10 @@ extension XCTestCase {
                                  arguments: [String] = [], exportNamespace: String? = nil,
                                  environment: [String: String] = [:]) throws -> XCUIApplication {
         let app = XCUIApplication()
+        let subscriptionArguments = arguments.contains("-EvenrotaSubscription")
+            ? [] : ["-EvenrotaSubscription", "active"]
         app.launchArguments = ["-EvenrotaResetStore", "YES", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+            + subscriptionArguments + arguments
         app.launch()
         XCTAssertTrue(app.scrollViews["screen.home"].waitForExistence(timeout: 15))
         app.terminate()
@@ -206,7 +209,8 @@ extension XCTestCase {
             state["departments"] = departments
         }
         try JSONSerialization.data(withJSONObject: state).write(to: target, options: .atomic)
-        app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"] + arguments
+        app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+            + subscriptionArguments + arguments
         app.launchEnvironment.merge(environment) { _, fixture in fixture }
         app.launch()
         XCTAssertTrue(app.scrollViews["screen.home"].waitForExistence(timeout: 15))
