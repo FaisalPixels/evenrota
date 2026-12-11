@@ -262,7 +262,332 @@ enum BurdenAuditPlacement {
     }
 }
 
+/// Keep each audited target fully visible without sampling text wholly
+/// covered by the status bar or partially covered by bottom navigation.
+enum SetupOverviewAuditPlacement {
+    static func clears(_ frames: [CGRect], windowTop: CGFloat, top: CGFloat, bottom: CGFloat) -> Bool {
+        frames.allSatisfy { frame in
+            frame.maxY <= top || frame.minY >= bottom
+                || (frame.minY >= top + 1 && frame.maxY <= bottom - 1)
+        }
+    }
+
+    static func offset(frames: [CGRect], anchor: CGRect, windowTop: CGFloat,
+                       top: CGFloat, bottom: CGFloat, forward: Bool = true, backward: Bool = true,
+                       centered: Bool = false) -> CGFloat? {
+        guard !frames.isEmpty, ([anchor] + frames).allSatisfy({
+            !$0.isEmpty && !$0.isNull && !$0.isInfinite
+                && [$0.minY, $0.maxY].allSatisfy(\.isFinite)
+        }), [windowTop, top, bottom].allSatisfy(\.isFinite), top >= windowTop, bottom > top else { return nil }
+        let low = max(anchor.maxY - bottom + 1, backward ? -CGFloat.greatestFiniteMagnitude : 0)
+        let high = min(anchor.minY - top - 1, forward ? CGFloat.greatestFiniteMagnitude : 0)
+        guard low <= high else { return nil }
+        let candidates = Array(stride(from: ceil(low), through: floor(high), by: CGFloat(1)))
+        let preferred = centered ? anchor.midY - (top + bottom) / 2 : 0
+        return candidates.filter { offset in
+            clears(frames.map { $0.offsetBy(dx: 0, dy: -offset) }, windowTop: windowTop, top: top, bottom: bottom)
+        }.min {
+            let first = abs($0 - preferred)
+            let second = abs($1 - preferred)
+            return first == second ? abs($0) < abs($1) : first < second
+        }
+    }
+}
+
 final class SetupUITests: XCTestCase {
+    @MainActor func testSetupOverviewReferenceLight() throws {
+        try captureSetupOverview(appearance: "light")
+    }
+
+    @MainActor func testSetupOverviewReferenceDark() throws {
+        try captureSetupOverview(appearance: "dark")
+    }
+
+    @MainActor func testSetupOverviewRemainsReachableInPhoneLandscape() throws {
+        guard UIDevice.current.userInterfaceIdiom == .phone else {
+            throw XCTSkip("the phone overview keeps its routes in landscape")
+        }
+        let app = try launchSetupOverview(appearance: "light")
+        defer { XCUIDevice.shared.orientation = .portrait }
+        goToStep(app, "rules")
+        XCTAssertTrue(waitForLabel(app.staticTexts["setup.stepTitle"], "Rules"))
+        returnToSetupOverview(app)
+        for orientation in [UIDeviceOrientation.landscapeLeft, .landscapeRight] {
+            XCUIDevice.shared.orientation = orientation
+            XCTAssertTrue(app.staticTexts["setup.overview.subtitle"].waitForExistence(timeout: 10))
+            for id in ["setup.step.department", "setup.step.people", "setup.step.residents",
+                       "setup.step.slots", "setup.step.rules", "setup.step.opening",
+                       "setup.overview.importDoctors", "setup.overview.importRota", "setup.overview.continue"] {
+                let button = app.buttons[id]
+                XCTAssertTrue(button.waitForExistence(timeout: 5))
+                XCTAssertTrue(scrollClearForTap(button, in: app))
+                XCTAssertTrue(button.isHittable)
+            }
+            attachScreen(app, "setup-phone-landscape-\(orientation.rawValue)")
+            tapVisible(app.buttons["setup.overview.continue"], in: app)
+            XCTAssertTrue(waitForLabel(app.staticTexts["setup.stepTitle"], "Rules"))
+            returnToSetupOverview(app)
+        }
+        XCUIDevice.shared.orientation = .portrait
+        XCTAssertTrue(app.staticTexts["setup.overview.subtitle"].waitForExistence(timeout: 10))
+        tapVisible(app.buttons["setup.overview.continue"], in: app)
+        XCTAssertTrue(waitForLabel(app.staticTexts["setup.stepTitle"], "Rules"))
+    }
+
+    @MainActor private func launchSetupOverview(appearance: String, arguments: [String] = []) throws -> XCUIApplication {
+        XCUIDevice.shared.orientation = .portrait
+        XCUIDevice.shared.appearance = appearance == "dark" ? .dark : .light
+        let app = XCUIApplication()
+        app.launchArguments = ["-EvenrotaResetStore", "YES"]
+        app.launch()
+        XCTAssertTrue(app.descendants(matching: .any)["screen.home"].waitForExistence(timeout: 15))
+        app.terminate()
+        let target = try AppStoreFile.url()
+        try FileManager.default.createDirectory(at: target.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data(contentsOf: fixtureURL).write(to: target, options: .atomic)
+        app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US", "-EvenrotaAppearance", appearance] + arguments
+        app.launch()
+        XCTAssertTrue(app.buttons["home.doctorCount"].waitForExistence(timeout: 30))
+        if app.buttons["navigation.home"].exists {
+            tapVisible(app.buttons["home.doctorCount"], in: app)
+        } else {
+            let setup = app.collectionViews.buttons["Setup"].firstMatch
+            XCTAssertTrue(setup.waitForExistence(timeout: 10))
+            setup.tap()
+        }
+        XCTAssertTrue(app.staticTexts["screen.setup"].waitForExistence(timeout: 15))
+        return app
+    }
+
+    @MainActor private func captureSetupOverview(appearance: String) throws {
+        let app = try launchSetupOverview(appearance: appearance)
+        XCTAssertEqual(app.staticTexts["setup.departmentName"].label,
+                       "Example General Hospital: General Surgery (invented)")
+        attachScreen(app, "setup-\(appearance)-top")
+        goToStep(app, "department")
+        XCTAssertTrue(app.navigationBars.firstMatch.waitForExistence(timeout: 5))
+        let statusBottom = app.navigationBars.firstMatch.frame.minY
+        returnToSetupOverview(app)
+        let overviewScroll = app.scrollViews.containing(.staticText, identifier: "setup.departmentName").firstMatch
+        XCTAssertGreaterThanOrEqual(overviewScroll.frame.minY, statusBottom,
+                                    "Setup's scroll viewport must not extend behind the status-bar cover")
+        XCTAssertEqual(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "setup.shortcut.")).count, 0)
+        try auditSetupOverview(app, anchor: app.staticTexts["setup.overview.subtitle"], top: statusBottom)
+        try auditSetupOverview(app, anchor: app.buttons["setup.step.department"], top: statusBottom)
+        let people = app.descendants(matching: .any).matching(identifier: "setup.overview.people").firstMatch
+        XCTAssertTrue(scrollClearForTap(people, in: app))
+        for grade in ["junior", "senior", "specialist", "consultant"] {
+            let metric = app.descendants(matching: .any).matching(identifier: "setup.overview.grade.\(grade)").firstMatch
+            XCTAssertTrue(metric.waitForExistence(timeout: 5))
+            XCTAssertTrue(metric.label.contains("4"), "The acceptance fixture has four Doctors in each Grade")
+        }
+        attachScreen(app, "setup-\(appearance)-people")
+        try auditSetupOverview(app, anchor: people, top: statusBottom)
+        try auditSetupOverview(app, anchor: app.buttons["setup.step.slots"], top: statusBottom)
+        XCTAssertTrue(scrollClearForTap(app.buttons["setup.step.rules"], in: app))
+        XCTAssertEqual(app.staticTexts["setup.overview.slotCount"].label, "4")
+        attachScreen(app, "setup-\(appearance)-rules")
+        try auditSetupOverview(app, anchor: app.buttons["setup.step.rules"], top: statusBottom)
+        let imports = app.descendants(matching: .any).matching(identifier: "setup.overview.imports").firstMatch
+        try auditSetupOverview(app, anchor: imports, top: statusBottom)
+        let continueButton = app.buttons["setup.overview.continue"]
+        XCTAssertTrue(scrollClearForTap(continueButton, in: app))
+        assertContinueClearsNavigation(app)
+        let continueDestination = try XCTUnwrap(continueButton.staticTexts.allElementsBoundByIndex.last)
+        try placeSetupOverviewForAudit(app, anchor: continueDestination, top: statusBottom)
+        attachScreen(app, "setup-\(appearance)-imports-opening")
+        let tracked = ["setup.step.people", "setup.step.residents", "setup.overview.continue"]
+        let before = tracked.map { app.buttons[$0].frame }
+        for (identifier, frame) in zip(tracked, before) {
+            print("SETUP-FINAL-BEFORE \(identifier) \(frame)")
+        }
+        // Layout audits can scroll before contrast callbacks resolve their frames.
+        try auditScreen(app, auditTypes: .contrast)
+        attachScreen(app, "setup-final-after-audit")
+        for (identifier, frame) in zip(tracked, before) {
+            print("SETUP-FINAL-AFTER \(identifier) \(app.buttons[identifier].frame)")
+            XCTAssertEqual(app.buttons[identifier].frame, frame, "Contrast sampling must keep its measured position")
+        }
+        try auditScreen(app, auditTypes: XCUIAccessibilityAuditType.all.subtracting(.contrast))
+    }
+
+    @MainActor private func auditSetupOverview(_ app: XCUIApplication, anchor: XCUIElement, top: CGFloat) throws {
+        try placeSetupOverviewForAudit(app, anchor: anchor, top: top)
+        let before = anchor.frame
+        print("SETUP-CONTRAST-BEFORE \(anchor.identifier) \(before)")
+        try auditScreen(app, auditTypes: .contrast)
+        print("SETUP-CONTRAST-AFTER \(anchor.identifier) \(anchor.frame)")
+        XCTAssertEqual(anchor.frame, before, "Contrast sampling must keep its measured position")
+        try auditScreen(app, auditTypes: XCUIAccessibilityAuditType.all.subtracting(.contrast))
+    }
+
+    @MainActor private func placeSetupOverviewForAudit(_ app: XCUIApplication, anchor: XCUIElement, top: CGFloat) throws {
+        XCTAssertTrue(anchor.exists)
+        let navigation = app.descendants(matching: .any).matching(identifier: "navigation.sections").firstMatch
+        let window = app.windows.firstMatch.frame
+        let scroll = app.scrollViews.containing(.staticText, identifier: "setup.departmentName").firstMatch
+        XCTAssertTrue(scroll.exists)
+        let top = max(top, scroll.frame.minY)
+        let bottom = min(navigation.frame.minY, scroll.frame.maxY)
+        let band = CGRect(x: window.minX, y: top, width: window.width, height: bottom - top)
+        var forward = true
+        var backward = true
+        for _ in 0..<8 {
+            let frames = scroll.staticTexts.allElementsBoundByIndex.map(\.frame).filter {
+                !$0.isEmpty && !$0.isNull && !$0.isInfinite
+            }
+            let offset = try XCTUnwrap(SetupOverviewAuditPlacement.offset(frames: frames, anchor: anchor.frame,
+                windowTop: window.minY, top: top, bottom: bottom, forward: forward, backward: backward,
+                centered: anchor.identifier == "setup.overview.people"),
+                "No unclipped audit exposure for \(anchor.identifier): \(anchor.frame)")
+            if offset == 0 {
+                XCTAssertTrue(band.contains(anchor.frame))
+                XCTAssertTrue(SetupOverviewAuditPlacement.clears(frames, windowTop: window.minY, top: top, bottom: bottom))
+                print("SETUP-AUDIT-EXPOSURE \(anchor.identifier) \(anchor.frame), band \(band)")
+                attachScreen(app, "setup-audit-exposure-\(anchor.identifier.isEmpty ? anchor.label : anchor.identifier)")
+                return
+            }
+            let moved = try XCTUnwrap(panContent(app, by: offset, within: band.insetBy(dx: 0, dy: band.height * 0.1),
+                                               atX: band.minX + 24, settling: anchor))
+            if abs(moved) < 1 {
+                if offset > 0 { forward = false } else { backward = false }
+            }
+        }
+        XCTFail("Could not place the complete target for audit: \(anchor.identifier)")
+    }
+
+    func testSetupOverviewAuditPlacementKeepsTargetsVisible() throws {
+        let clippedSlotNames = CGRect(x: 32, y: 12.5, width: 284.5, height: 58)
+        let continueButton = CGRect(x: 16, y: 467.5, width: 343, height: 86)
+        let finalFrames = [clippedSlotNames, continueButton]
+        XCTAssertFalse(SetupOverviewAuditPlacement.clears(finalFrames,
+            windowTop: 0, top: 36, bottom: 569.5))
+        let finalOffset = try XCTUnwrap(SetupOverviewAuditPlacement.offset(frames: finalFrames,
+            anchor: continueButton, windowTop: 0, top: 36, bottom: 569.5))
+        XCTAssertNotEqual(finalOffset, 0, "A tappable Continue does not imply an unclipped audit exposure")
+        XCTAssertTrue(SetupOverviewAuditPlacement.clears(finalFrames.map { $0.offsetBy(dx: 0, dy: -finalOffset) },
+            windowTop: 0, top: 36, bottom: 569.5))
+        XCTAssertTrue(CGRect(x: 0, y: 36, width: 375, height: 533.5)
+            .contains(continueButton.offsetBy(dx: 0, dy: -finalOffset)))
+        let continueDestination = CGRect(x: 32, y: 525.5, width: 177, height: 18)
+        let bottomFrames = [clippedSlotNames, continueDestination]
+        XCTAssertNil(SetupOverviewAuditPlacement.offset(frames: bottomFrames, anchor: continueButton,
+            windowTop: 0, top: 36, bottom: 569.5, forward: false))
+        let bottomOffset = try XCTUnwrap(SetupOverviewAuditPlacement.offset(frames: bottomFrames,
+            anchor: continueDestination, windowTop: 0, top: 36, bottom: 569.5, forward: false))
+        XCTAssertTrue(SetupOverviewAuditPlacement.clears(bottomFrames.map { $0.offsetBy(dx: 0, dy: -bottomOffset) },
+            windowTop: 0, top: 36, bottom: 569.5))
+        XCTAssertFalse(SetupOverviewAuditPlacement.clears([CGRect(x: 0, y: 19, width: 90, height: 20)],
+            windowTop: 0, top: 20, bottom: 587), "Text crossing the top content edge is not fully exposed")
+        XCTAssertFalse(SetupOverviewAuditPlacement.clears([CGRect(x: 0, y: 30, width: 90, height: 12)],
+            windowTop: 0, top: 36, bottom: 587), "Text crossing the scroll viewport top is not fully exposed")
+        XCTAssertTrue(SetupOverviewAuditPlacement.clears([CGRect(x: 0, y: 20, width: 90, height: 12)],
+            windowTop: 0, top: 36, bottom: 587), "Wholly off-viewport text has no visible fragment")
+        let subtitle = CGRect(x: 16, y: 13.6667, width: 171, height: 20.3333)
+        let consultant = CGRect(x: 226, y: 412, width: 75, height: 18)
+        let slot = CGRect(x: 32, y: 829, width: 125, height: 18)
+        let frames = [subtitle, consultant, slot]
+        XCTAssertFalse(SetupOverviewAuditPlacement.clears(frames, windowTop: 0, top: 62, bottom: 842))
+        let offset = try XCTUnwrap(SetupOverviewAuditPlacement.offset(frames: frames, anchor: consultant,
+                                                                    windowTop: 0, top: 62, bottom: 842))
+        let shifted = frames.map { $0.offsetBy(dx: 0, dy: -offset) }
+        XCTAssertTrue(SetupOverviewAuditPlacement.clears(shifted, windowTop: 0, top: 62, bottom: 842))
+        XCTAssertTrue(CGRect(x: 0, y: 62, width: 440, height: 780).contains(consultant.offsetBy(dx: 0, dy: -offset)))
+        XCTAssertNil(SetupOverviewAuditPlacement.offset(frames: frames, anchor: CGRect(x: 0, y: 0, width: 440, height: 900),
+                                                       windowTop: 0, top: 62, bottom: 842))
+        let people = CGRect(x: 16, y: 334, width: 343, height: 233)
+        let labels = [CGRect(x: 32, y: 380, width: 90, height: 20)]
+        let centered = try XCTUnwrap(SetupOverviewAuditPlacement.offset(frames: labels, anchor: people,
+            windowTop: 0, top: 20, bottom: 587, centered: true))
+        XCTAssertEqual(people.midY - centered, (20 + 587) / CGFloat(2), accuracy: 1)
+        XCTAssertTrue(SetupOverviewAuditPlacement.clears(labels.map { $0.offsetBy(dx: 0, dy: -centered) },
+            windowTop: 0, top: 20, bottom: 587))
+        let header = CGRect(x: 16, y: 145, width: 171.5, height: 20.5)
+        let headerFrames = [CGRect(x: 16, y: 36, width: 122.5, height: 28),
+                            CGRect(x: 16, y: 80, width: 43, height: 16),
+                            CGRect(x: 16, y: 100, width: 91.5, height: 41),
+                            header, CGRect(x: 32, y: 572, width: 147.5, height: 44)]
+        let headerOffset = try XCTUnwrap(SetupOverviewAuditPlacement.offset(frames: headerFrames, anchor: header,
+            windowTop: 0, top: 36, bottom: 587, backward: false))
+        XCTAssertEqual(headerOffset, 30)
+        XCTAssertTrue(CGRect(x: 0, y: 36, width: 375, height: 551)
+            .contains(header.offsetBy(dx: 0, dy: -headerOffset)))
+    }
+
+    @MainActor func testSetupOverviewRoutesImportsAndLiveSummary() throws {
+        let app = try launchSetupOverview(appearance: "light")
+        for step in ["department", "people", "residents", "slots", "rules", "opening"] {
+            goToStep(app, step)
+            returnToSetupOverview(app)
+        }
+        tapVisible(app.buttons["setup.overview.continue"], in: app)
+        XCTAssertTrue(waitForLabel(app.staticTexts["setup.stepTitle"], "Opening Balance"))
+        returnToSetupOverview(app)
+        let before = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: AppStoreFile.url())) as? NSDictionary)
+        for id in ["setup.overview.importDoctors", "setup.overview.importRota"] {
+            tapVisible(app.buttons[id], in: app)
+            XCTAssertTrue(app.buttons["import.file"].waitForExistence(timeout: 10))
+            attachScreen(app, id)
+            tapVisible(app.buttons["import.cancel"], in: app)
+            XCTAssertTrue(app.staticTexts["screen.setup"].waitForExistence(timeout: 10))
+            let after = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: AppStoreFile.url())) as? NSDictionary)
+            XCTAssertEqual(after, before)
+        }
+        goToStep(app, "department")
+        let name = "Example General Hospital: Teaching Unit (invented)"
+        clearAndType(app.textFields["setup.department.name"], name, in: app)
+        returnToSetupOverview(app)
+        XCTAssertTrue(waitForLabel(app.staticTexts["setup.departmentName"], name))
+    }
+
+    @MainActor func testSetupOverviewLargestTextAndRTL() throws {
+        for appearance in ["light", "dark"] {
+            var arguments = ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
+            if appearance == "dark" {
+                arguments += ["-AppleTextDirection", "YES", "-NSForceRightToLeftWritingDirection", "YES", "-EvenrotaForceRTL", "YES"]
+            }
+            let app = try launchSetupOverview(appearance: appearance, arguments: arguments)
+            attachScreen(app, "setup-\(appearance)-largest-top")
+            for step in ["department", "people", "residents", "slots", "rules", "opening"] {
+                let button = app.buttons["setup.step.\(step)"]
+                XCTAssertTrue(button.waitForExistence(timeout: 5))
+                XCTAssertTrue(scrollClearForTap(button, in: app))
+                XCTAssertTrue(button.isHittable)
+                attachScreen(app, "setup-\(appearance)-largest-\(step)")
+            }
+            for id in ["setup.overview.importDoctors", "setup.overview.importRota", "setup.overview.continue"] {
+                let button = app.buttons[id]
+                XCTAssertTrue(scrollClearForTap(button, in: app))
+                XCTAssertTrue(button.isHittable)
+            }
+            assertContinueClearsNavigation(app)
+            let openingHint = app.buttons["setup.step.opening"].staticTexts["Review previous Calls and starting totals."]
+            try auditSetupOverview(app, anchor: openingHint, top: app.windows.firstMatch.frame.minY)
+            goToStep(app, "rules")
+            returnToSetupOverview(app)
+            tapVisible(app.buttons["setup.overview.continue"], in: app)
+            XCTAssertTrue(waitForLabel(app.staticTexts["setup.stepTitle"], "Rules"))
+            app.terminate()
+        }
+        XCUIDevice.shared.appearance = .light
+    }
+
+    @MainActor private func assertContinueClearsNavigation(_ app: XCUIApplication) {
+        let button = app.buttons["setup.overview.continue"]
+        let navigation = app.descendants(matching: .any).matching(identifier: "navigation.sections").firstMatch
+        XCTAssertTrue(navigation.exists)
+        XCTAssertLessThanOrEqual(button.frame.maxY, navigation.frame.minY,
+                                 "The whole Continue setup button must scroll above navigation")
+        attachScreen(app, "setup-continue-clear-of-navigation")
+    }
+
+    @MainActor private func returnToSetupOverview(_ app: XCUIApplication) {
+        let back = app.navigationBars.buttons["BackButton"].firstMatch
+        XCTAssertTrue(back.waitForExistence(timeout: 5))
+        tapVisible(back, in: app)
+        XCTAssertTrue(app.staticTexts["screen.setup"].waitForExistence(timeout: 10))
+    }
+
     override func setUp() {
         continueAfterFailure = false
     }
@@ -328,13 +653,17 @@ final class SetupUITests: XCTestCase {
     /// Review 2026-10-21: one pan rule, one switch-touch rule and one clear
     /// band on every device, from measured geometry only.
     func testSharedGestureGeometryHasNoDeviceBranch() {
-        for offset: CGFloat in [-300, -34, -12, -1, 1, 5, 33, 34, 120] {
+        for offset: CGFloat in [-300, -34, -33.999999999999986, -12, -1, 1, 5, 33, 33.999999999999986, 34, 120] {
             let legs = ContentPan.legs(for: offset)
             XCTAssertEqual(legs.reduce(0, +), offset, accuracy: 0.001, "the legs sum to the correction \(offset)")
             XCTAssertTrue(legs.allSatisfy { ContentPan.fingerTravel(for: $0) >= ContentPan.minimumTravel },
                           "every leg crosses the pan threshold: \(legs)")
         }
         XCTAssertEqual(ContentPan.legs(for: 12), [46, -34])
+        let measuredReturn: CGFloat = 28 - 61.999999999999986
+        XCTAssertEqual(ContentPan.legs(for: measuredReturn), [-34],
+                       "rounding must not turn the return leg into another overshoot")
+        XCTAssertEqual(ContentPan.legs(for: -measuredReturn), [34])
         XCTAssertEqual(ContentPan.legs(for: 0), [])
         XCTAssertEqual(ContentPan.legs(for: .nan), [])
 
@@ -2422,6 +2751,10 @@ extension XCTestCase {
                 $0.buttons.allElementsBoundByIndex.contains { $0.isHittable }
             }
             for bar in visibleTabBars { bottom = min(bottom, bar.frame.minY - clearance) }
+            let sections = app.descendants(matching: .any).matching(identifier: "navigation.sections").firstMatch
+            if sections.exists && sections.buttons.allElementsBoundByIndex.contains(where: { $0.isHittable }) {
+                bottom = min(bottom, sections.frame.minY - clearance)
+            }
             let keyboard = app.keyboards.firstMatch
             if keyboard.exists { bottom = min(bottom, keyboard.frame.minY - clearance) }
             // A clipped edge does not require a drag when the actual tap
@@ -2434,8 +2767,17 @@ extension XCTestCase {
             let band = CGRect(x: viewport.minX, y: top, width: viewport.width, height: bottom - top)
             let offset = frame.midY - band.midY
             print("SCROLL-CLEAR \(element.identifier): \(frame), viewport \(band), offset \(offset)")
-            guard let moved = panContent(app, by: offset, within: band,
-                                         atX: band.minX + 24, settling: element, singleStep: true),
+            // Keep drag origins away from edge chrome even when a hidden
+            // navigation bar leaves the scroll frame extending behind it.
+            let dragBand = band.insetBy(dx: 0, dy: band.height * 0.1)
+            // Split-view scroll frames can span the sidebar. Pan inside the
+            // target's column, not at the window's leading edge.
+            let targetColumn = CGRect(x: frame.minX, y: band.minY, width: frame.width, height: band.height)
+                .intersection(band)
+            guard !targetColumn.isNull, targetColumn.width > 0 else { return false }
+            let dragX = targetColumn.minX + min(24, targetColumn.width / 2)
+            guard let moved = panContent(app, by: offset, within: dragBand,
+                                         atX: dragX, settling: element, singleStep: true),
                   abs(moved) >= 1 else { return false }
         }
         return false
@@ -2679,7 +3021,9 @@ extension XCTestCase {
     }
 
     @MainActor func openSetup(_ app: XCUIApplication) {
-        if usesTabBar(app) {
+        if app.buttons["navigation.setup"].waitForExistence(timeout: 3) {
+            selectCompactSection("setup", in: app)
+        } else if usesTabBar(app) {
             app.tabBars.buttons["Setup"].tap()
         } else {
             app.collectionViews.firstMatch.buttons["Setup"].firstMatch.tap()
@@ -2689,7 +3033,7 @@ extension XCTestCase {
 
     /// iPhone: pushes the step from the stepper. iPad: selects it in the step list.
     @MainActor func goToStep(_ app: XCUIApplication, _ id: String) {
-        if usesTabBar(app), !app.buttons["setup.step.\(id)"].exists {
+        if app.buttons["navigation.setup"].exists || usesTabBar(app), !app.buttons["setup.step.\(id)"].exists {
             let back = app.navigationBars.buttons["BackButton"].firstMatch
             let stepper = app.staticTexts["screen.setup"]
             // The r2 AX5 recording stays on Rules after the raw Back tap.

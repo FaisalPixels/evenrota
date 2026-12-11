@@ -19,7 +19,11 @@ def check_settings(entries):
             continue
         if settings.get("TARGETED_DEVICE_FAMILY") != "1":
             errors.append(f"{name}: TARGETED_DEVICE_FAMILY must be 1 (iPhone)")
+        if settings.get("IPHONEOS_DEPLOYMENT_TARGET") != "26.5":
+            errors.append(f"{name}: IPHONEOS_DEPLOYMENT_TARGET must be 26.5")
         if name == "Evenrota":
+            if settings.get("MARKETING_VERSION") != "1.0":
+                errors.append(f"{name}: MARKETING_VERSION must be 1.0")
             for key in (
                 "SUPPORTS_MACCATALYST",
                 "SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD",

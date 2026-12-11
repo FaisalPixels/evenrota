@@ -71,6 +71,9 @@ enum ContentPan {
         let floor = minimumTravel - deadZone
         if abs(offset) >= floor { return [offset] }
         let sign: CGFloat = offset > 0 ? 1 : -1
+        // Measured frames can leave a return leg just below the threshold
+        // through rounding. Keep it one safe pan instead of overshooting again.
+        if floor - abs(offset) <= 0.001 { return [sign * floor] }
         return [offset + sign * floor, -sign * floor]
     }
 
@@ -195,9 +198,31 @@ enum ListEdge {
 
 extension XCTestCase {
 
+    @MainActor func selectCompactSection(_ id: String, in app: XCUIApplication) {
+        let button = app.buttons["navigation.\(id)"]
+        guard button.waitForExistence(timeout: 15) else {
+            XCTFail("Missing navigation destination: \(id)")
+            return
+        }
+        let bar = app.descendants(matching: .any).matching(identifier: "navigation.sections").firstMatch
+        func visible() -> Bool {
+            !button.frame.isEmpty && app.windows.firstMatch.frame.contains(button.frame) && button.isHittable
+        }
+        for forward in [true, false] {
+            for _ in 0..<12 where !visible() {
+                guard bar.exists else { XCTFail("Missing section navigation"); return }
+                if forward { bar.swipeLeft() } else { bar.swipeRight() }
+            }
+        }
+        guard visible() else { XCTFail("Navigation destination is not visible: \(id)"); return }
+        button.tap()
+    }
+
     @MainActor func openSettings(_ app: XCUIApplication) {
         let settingsScreen = app.staticTexts["screen.settings"]
-        if app.tabBars.firstMatch.waitForExistence(timeout: 3) {
+        if app.buttons["navigation.settings"].exists {
+            selectCompactSection("settings", in: app)
+        } else if app.tabBars.firstMatch.waitForExistence(timeout: 3) {
             let more = app.tabBars.buttons["More"]
             guard more.waitForExistence(timeout: 5), more.isHittable, more.isEnabled else {
                 XCTFail("More must be available before opening Settings")
@@ -491,16 +516,11 @@ extension XCTestCase {
     /// type only. DECISIONS §88 adds the "Add request" button (7.90:1),
     /// matched by its label, identifier and Button type too. All are
     /// re-raised after the audit as a non-strict expected failure, so every
-    /// other issue stays strict. Plan 230c adds two SE@2x sampling
-    /// artefacts, pixel-verified on the run's own Contrast crops: the
-    /// "Search" field label (16.68:1 measured) and the "N of M entries"
-    /// count caption (6.16:1 measured).
+    /// other issue stays strict.
     nonisolated static func isVerifiedContrastFalsePositive(_ label: String, identifier: String = "",
                                                             type: XCUIElement.ElementType = .any) -> Bool {
         label == "Grade" || label == "Balance group" || label.hasPrefix("Training Level for ")
             || (label == "Add request" && identifier == "inputs.requests.add" && type == .button)
-            || (label == "Search" && type == .staticText)
-            || (identifier == "extensions.results.count" && type == .staticText)
     }
 
     /// Each attempt is one sample: an unlocatable issue triggers the bounded

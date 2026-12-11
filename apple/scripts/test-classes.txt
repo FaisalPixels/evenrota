@@ -42,6 +42,7 @@ EvenrotaTests/WorstSeedTests
 EvenrotaUITests/BackupUITests
 EvenrotaUITests/CompareRevealUITests
 EvenrotaUITests/ExtensionsUITests
+EvenrotaUITests/FairnessUITests
 EvenrotaUITests/InputsUITests
 EvenrotaUITests/LandscapeUITests
 EvenrotaUITests/MultiWindowUITests

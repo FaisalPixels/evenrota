@@ -11,6 +11,72 @@
     "proManage": { "extractionState": "manual", "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Manage subscription" } } } },
     "proRequiredGenerate": { "extractionState": "manual", "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Evenrota Pro is needed to generate. Nothing was changed; this Rota and its exports stay available." } } } },
     "proRequiredPublish": { "extractionState": "manual", "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Evenrota Pro is needed to publish. Nothing was changed; this Rota and its exports stay available." } } } },
+    "compareOverviewSubtitle": { "extractionState": "manual", "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Generated and recorded Rotas" } } } },
+    "compareOverviewDifferences": { "extractionState": "manual", "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Key differences" } } } },
+    "compareOverviewReview": { "extractionState": "manual", "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Review the comparison" } } } },
+    "compareOverviewNotGenerated": { "extractionState": "manual", "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Generate a comparison to see proposal metrics." } } } },
+    "compareOverviewNoVerdict": { "extractionState": "manual", "localizations": { "en": { "stringUnit": { "state": "translated", "value": "These metrics are not a safety rating or a recommendation. Review the rule and Grade details below." } } } },
+    "fairnessOverviewSubtitle": { "extractionState": "manual", "localizations": { "en": { "stringUnit": { "state": "translated", "value": "See how Calls are shared" } } } },
+    "fairnessOverviewReadOnly": { "extractionState": "manual", "localizations": { "en": { "stringUnit": { "state": "translated", "value": "A read-only view of your Rota" } } } },
+    "fairnessOverviewSelectedMonth": { "extractionState": "manual", "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Selected month" } } } },
+    "fairnessOverviewTotalUnits": { "extractionState": "manual", "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Total fairness units" } } } },
+    "fairnessOverviewTotalUnitsHint": { "extractionState": "manual", "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Calls count individually. Block fairness Slots: one per Block, Doctor and Training Year." } } } },
+    "fairnessOverviewWeekendEpisodes": { "extractionState": "manual", "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Weekend episodes" } } } },
+    "fairnessOverviewWeekendDays": { "extractionState": "manual", "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Weekend days" } } } },
+    "fairnessOverviewWeekendHours": { "extractionState": "manual", "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Weekend hours" } } } },
+    "fairnessWeekendDays": { "extractionState": "manual", "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Weekend days count once per Call start date per Doctor." } } } },
+    "fairnessWeekendHours": { "extractionState": "manual", "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Weekends use full availability hours, without the Home-call factor." } } } },
+    "fairnessWeekendUnknown": { "extractionState": "manual", "localizations": { "en": { "stringUnit": { "state": "translated", "value": "The Weekend unit is not recognized." } } } },
+    "fairnessOverviewIncomplete": { "extractionState": "manual", "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Some values are not recorded; no complete total is available." } } } },
+    "fairnessOverviewByDoctor": { "extractionState": "manual", "localizations": { "en": { "stringUnit": { "state": "translated", "value": "By Doctor" } } } },
+    "fairnessChartPreviousPage": { "extractionState": "manual", "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Previous chart page" } } } },
+    "fairnessChartNextPage": { "extractionState": "manual", "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Next chart page" } } } },
+    "inputsOverview": { "extractionState": "manual", "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Overview" } } } },
+    "inputsOverviewSubtitle": { "extractionState": "manual", "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Leave, Day-off Requests and Holidays" } } } },
+    "inputsOverviewEntries": { "extractionState": "manual", "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Entries: %lld" } } } },
+    "inputsOverviewSelectedMonth": { "extractionState": "manual", "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Selected month" } } } },
+    "inputsOverviewAllPreferences": { "extractionState": "manual", "localizations": { "en": { "stringUnit": { "state": "translated", "value": "All saved Preferences" } } } },
+    "inputsOverviewAllHolidays": { "extractionState": "manual", "localizations": { "en": { "stringUnit": { "state": "translated", "value": "All saved Holidays" } } } },
+    "inputsOverviewNotSet": { "extractionState": "manual", "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Not set" } } } },
+    "inputsOverviewOpenHint": { "extractionState": "manual", "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Open to review or edit." } } } },
+    "setupOverviewSubtitle": { "extractionState": "manual", "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Department configuration" } } } },
+    "setupOverviewSlotCount": { "extractionState": "manual", "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Slots:" } } } },
+    "setupOverviewDepartment": { "extractionState": "manual", "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Department" } } } },
+    "setupOverviewPeople": { "extractionState": "manual", "localizations": { "en": { "stringUnit": { "state": "translated", "value": "People" } } } },
+    "setupOverviewRulesHint": { "extractionState": "manual", "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Review rule strengths, limits and weights." } } } },
+    "setupOverviewImports": { "extractionState": "manual", "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Imports" } } } },
+    "setupOverviewImportsHint": { "extractionState": "manual", "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Review imported data before saving." } } } },
+    "setupOverviewOpeningHint": { "extractionState": "manual", "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Review previous Calls and starting totals." } } } },
+    "setupOverviewContinue": { "extractionState": "manual", "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Continue setup" } } } },
+    "homeNoDueDate": { "extractionState": "manual", "localizations": { "en": { "stringUnit": { "state": "translated", "value": "No due date set" } } } },
+    "homeReviewDeadlines": { "extractionState": "manual", "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Review deadlines in Monthly Inputs" } } } },
+    "homePreparation": { "extractionState": "manual", "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Preparation" } } } },
+    "homePreparationHint": { "extractionState": "manual", "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Review Leave, Requests and deadlines before generating." } } } },
+    "homeFairnessSummary": { "extractionState": "manual", "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Fairness summary" } } } },
+    "homeNotGenerated": { "extractionState": "manual", "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Not generated yet" } } } },
+    "homeFairnessAfterGeneration": { "extractionState": "manual", "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Generate a Rota to review individual Call totals and fair-share bands." } } } },
+    "homeReviewWorkload": { "extractionState": "manual", "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Review workload" } } } },
+    "homeFairnessHint": { "extractionState": "manual", "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Compare individual Call totals and fair-share bands in Fairness." } } } },
+    "homeQuickActions": { "extractionState": "manual", "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Quick actions" } } } },
+    "homeReviewRota": { "extractionState": "manual", "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Review Rota" } } } },
+    "homeReviewRotaHint": { "extractionState": "manual", "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Check Calls" } } } },
+    "navigationInputs": { "extractionState": "manual", "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Inputs" } } } },
+    "navigationMoreSections": { "extractionState": "manual", "localizations": { "en": { "stringUnit": { "state": "translated", "value": "More sections" } } } },
+    "navigationScrollHint": { "extractionState": "manual", "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Swipe horizontally for more sections." } } } },
+    "rotaTileGenerate": { "extractionState": "manual", "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Generate" } } } },
+    "rotaTileGenerateHint": { "extractionState": "manual", "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Create Draft" } } } },
+    "rotaTileEdit": { "extractionState": "manual", "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Edit" } } } },
+    "rotaTileEditHint": { "extractionState": "manual", "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Change Calls" } } } },
+    "rotaTilePublish": { "extractionState": "manual", "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Publish" } } } },
+    "rotaTilePublishHint": { "extractionState": "manual", "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Review Draft" } } } },
+    "rotaMoreActions": { "extractionState": "manual", "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Generation options" } } } },
+    "rotaSetupNeedsAttention": { "extractionState": "manual", "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Review Department setup" } } } },
+    "rotaWeekOverview": { "extractionState": "manual", "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Week at a glance" } } } },
+    "rotaLegendAssigned": { "extractionState": "manual", "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Assigned" } } } },
+    "rotaLegendEmpty": { "extractionState": "manual", "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Empty" } } } },
+    "rotaLegendToday": { "extractionState": "manual", "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Today" } } } },
+    "rotaPreviousWeek": { "extractionState": "manual", "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Previous week" } } } },
+    "rotaNextWeek": { "extractionState": "manual", "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Next week" } } } },
     "insightsFailed": { "extractionState": "manual", "localizations": { "en": { "stringUnit": { "state": "translated", "value": "The results could not be loaded or are no longer current. Refresh and try again." } } } },
     "insightsLoading": { "extractionState": "manual", "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Loading results" } } } },
     "insightsAllGrades": { "extractionState": "manual", "localizations": { "en": { "stringUnit": { "state": "translated", "value": "All Grades" } } } },
@@ -3122,6 +3188,66 @@
           "stringUnit": {
             "state": "translated",
             "value": "Set up the Department: its Doctors, Grades, Slots and rules."
+          }
+        }
+      }
+    },
+    "supportContactEmail": {
+      "comment": "Settings: email link to the approved public support address.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Contact support"
+          }
+        }
+      }
+    },
+    "supportHeading": {
+      "comment": "Settings: Privacy and support card heading.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Privacy and support"
+          }
+        }
+      }
+    },
+    "supportPrivacyNote": {
+      "comment": "Settings: concise on-device privacy disclosure.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Department data is stored on this device with no account or developer server. Standard iPhone backups, manual backups, and exports leave only through destinations you choose."
+          }
+        }
+      }
+    },
+    "supportPrivacyPolicy": {
+      "comment": "Settings: link to the public Privacy Policy page.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Privacy Policy"
+          }
+        }
+      }
+    },
+    "supportWebsite": {
+      "comment": "Settings: link to the public Support page.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Support website"
           }
         }
       }
@@ -7591,6 +7717,30 @@
           "stringUnit": {
             "state": "translated",
             "value": "Avoid a weekday"
+          }
+        }
+      }
+    },
+    "inputsPreferencesKindWantSlot": {
+      "comment": "Preference kind.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Want a Slot this month"
+          }
+        }
+      }
+    },
+    "inputsPreferencesKindAvoidSlot": {
+      "comment": "Preference kind.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Avoid a Slot this month"
           }
         }
       }

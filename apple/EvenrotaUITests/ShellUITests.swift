@@ -11,9 +11,6 @@ final class ShellUITests: XCTestCase {
         ("home", "Home"), ("setup", "Setup"), ("monthlyInputs", "Monthly Inputs"), ("rota", "Rota"),
         ("fairness", "Fairness"), ("compare", "Compare"), ("settings", "Settings"),
     ]
-    /// On iPhone these four have their own tab; the rest are under More.
-    static let tabBarIds: Set<String> = ["home", "setup", "monthlyInputs", "rota"]
-
     override func setUp() {
         continueAfterFailure = false
     }
@@ -26,13 +23,12 @@ final class ShellUITests: XCTestCase {
     }
 
     @MainActor func testEverySectionPassesTheAccessibilityAudit() throws {
-        let app = launch()
+        let app = try launchHomeFixture(appearance: "light")
         try visitEverySection(app, label: "light")
     }
 
     @MainActor func testLargestTextSizeInDarkModePassesTheAccessibilityAudit() throws {
-        XCUIDevice.shared.appearance = .dark
-        let app = launch(["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL", "-EvenrotaAppearance", "dark"])
+        let app = try launchHomeFixture(appearance: "dark", arguments: ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])
         try visitEverySection(app, label: "dark-AX5")
     }
 
@@ -51,13 +47,14 @@ final class ShellUITests: XCTestCase {
         let window = app.windows.firstMatch
         XCTAssertTrue(window.waitForExistence(timeout: 10))
         if isCompact(app) {
-            let home = app.tabBars.buttons["Home"]
-            let rota = app.tabBars.buttons["Rota"]
-            let more = app.tabBars.buttons["More"]
+            let home = app.buttons["navigation.home"]
+            let rota = app.buttons["navigation.rota"]
+            let settings = app.buttons["navigation.settings"]
             XCTAssertTrue(home.waitForExistence(timeout: 5))
-            // Right to left, the first tab is on the right and More on the left.
+            XCTAssertTrue(rota.exists)
+            XCTAssertTrue(settings.exists)
             XCTAssertGreaterThan(home.frame.midX, rota.frame.midX)
-            XCTAssertGreaterThan(rota.frame.midX, more.frame.midX)
+            XCTAssertGreaterThan(rota.frame.midX, settings.frame.midX)
             XCTAssertGreaterThan(home.frame.midX, window.frame.midX)
         } else {
             let home = sidebarItem(app, "Home")
@@ -76,8 +73,192 @@ final class ShellUITests: XCTestCase {
         try walkHome()
     }
 
+    @MainActor func testHomeReferenceLight() throws { try captureHomeReference(appearance: "light") }
+
+    @MainActor func testHomeReferenceDark() throws { try captureHomeReference(appearance: "dark") }
+
+    @MainActor func testHomeViewportClearsStatusBar() throws {
+        let app = try launchHomeFixture(appearance: "light")
+        tapHomeNavigation("monthlyInputs", in: app)
+        let navigation = app.navigationBars.firstMatch
+        XCTAssertTrue(navigation.waitForExistence(timeout: 10))
+        let statusBottom = navigation.frame.minY
+        XCTAssertGreaterThan(statusBottom, app.windows.firstMatch.frame.minY)
+        tapHomeNavigation("home", in: app)
+        let scroll = app.scrollViews["screen.home"]
+        XCTAssertTrue(scroll.waitForExistence(timeout: 10))
+        print("HOME-VIEWPORT \(scroll.frame), status bottom \(statusBottom)")
+        XCTAssertGreaterThanOrEqual(scroll.frame.minY, statusBottom,
+                                   "Home's scroll viewport must not extend behind the status-bar cover")
+    }
+
+    @MainActor func testHomePreparationRowsOpenSetup() throws {
+        for size in ["UICTContentSizeCategoryL", "UICTContentSizeCategoryAccessibilityXXXL"] {
+            let app = try launchHomeFixture(appearance: "light", arguments: ["-UIPreferredContentSizeCategoryName", size])
+            for id in ["home.doctorCount", "home.slotCount"] {
+                tapVisible(app.buttons[id], in: app)
+                XCTAssertTrue(app.staticTexts["screen.setup"].waitForExistence(timeout: 15), "The whole \(id) row opens Setup")
+                tapHomeNavigation("home", in: app)
+                XCTAssertTrue(app.buttons[id].waitForExistence(timeout: 15))
+            }
+            attachScreen(app, "home-preparation-routing-\(size)")
+            app.terminate()
+        }
+    }
+
+    @MainActor func testHomeQuickActionsPreserveMonthAndReviewBeforeChangingCalls() throws {
+        let app = try launchHomeFixture(appearance: "light")
+        tapHomeNavigation("rota", in: app)
+        try navigateAcceptanceMonth(app, month: "2026-04")
+        tapHomeNavigation("home", in: app)
+        XCTAssertTrue(waitForLabel(app.staticTexts["home.monthTitle"], "April 2026"))
+        tapVisible(app.buttons["home.goToInputs"], in: app)
+        XCTAssertTrue(waitForLabel(app.staticTexts["inputs.monthTitle"], "April 2026"))
+        tapHomeNavigation("home", in: app)
+        let before = try savedMonth(month: "2026-04") as NSDictionary
+        tapVisible(app.buttons["home.generate"], in: app)
+        XCTAssertTrue(app.buttons["rota.confirmGenerate"].waitForExistence(timeout: 15))
+        XCTAssertEqual(try savedMonth(month: "2026-04") as NSDictionary, before)
+        tapVisible(app.buttons["rota.dismissGenerate"], in: app)
+        tapHomeNavigation("home", in: app)
+        tapVisible(app.buttons["home.publish"], in: app)
+        XCTAssertTrue(app.buttons["rota.publication.confirm"].waitForExistence(timeout: 30))
+        XCTAssertEqual(try savedMonth(month: "2026-04") as NSDictionary, before)
+        attachScreen(app, "home-publish-review")
+        tapVisible(app.buttons["rota.publication.close"], in: app)
+    }
+
+    @MainActor private func launchHomeFixture(appearance: String, arguments: [String] = []) throws -> XCUIApplication {
+        XCUIDevice.shared.appearance = appearance == "dark" ? .dark : .light
+        let app = launch(["-EvenrotaResetStore", "YES"])
+        XCTAssertTrue(app.buttons["navigation.home"].waitForExistence(timeout: 15))
+        app.terminate()
+        let target = try AppStoreFile.url()
+        try FileManager.default.createDirectory(at: target.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data(contentsOf: fixtureURL).write(to: target, options: .atomic)
+        app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US", "-EvenrotaAppearance", appearance] + arguments
+        app.launch()
+        XCTAssertTrue(app.buttons["home.goToInputs"].waitForExistence(timeout: 30))
+        return app
+    }
+
+    @MainActor private func captureHomeReference(appearance: String) throws {
+        let app = try launchHomeFixture(appearance: appearance)
+        let navigation = app.descendants(matching: .any).matching(identifier: "navigation.sections").firstMatch
+        XCTAssertTrue(navigation.waitForExistence(timeout: 5))
+        print("HOME-NAVIGATION \(navigation.debugDescription)")
+        XCTAssertTrue(app.buttons["home.doctorCount"].label.contains("16"))
+        XCTAssertTrue(app.buttons["home.slotCount"].label.contains("4"))
+        attachScreen(app, "home-\(appearance)-top")
+        let review = app.buttons["home.goToRota"]
+        XCTAssertTrue(scrollClearForTap(review, in: app))
+        attachScreen(app, "home-\(appearance)-actions")
+        let tracked = [app.buttons["home.goToInputs"], review]
+        let before = tracked.map(\.frame)
+        let hierarchy = XCTAttachment(string: app.debugDescription)
+        hierarchy.name = "home-before-contrast-hierarchy"
+        hierarchy.lifetime = .keepAlways
+        add(hierarchy)
+        for (element, frame) in zip(tracked, before) {
+            print("HOME-CONTRAST-BEFORE \(element.identifier) \(frame)")
+        }
+        do {
+            defer {
+                for (element, frame) in zip(tracked, before) {
+                    print("HOME-CONTRAST-AFTER \(element.identifier) \(element.frame)")
+                    XCTAssertEqual(element.frame, frame, "Contrast sampling must keep its measured position")
+                }
+            }
+            try auditScreen(app, auditTypes: .contrast)
+        }
+        try auditScreen(app, auditTypes: XCUIAccessibilityAuditType.all.subtracting(.contrast))
+    }
+
     @MainActor func testHomeRoutesAtLargestTextInLightMode() throws {
         try walkHome(["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])
+    }
+
+    @MainActor func testPopulatedHomeAtLargestText() throws {
+        let app = try launchHomeFixture(appearance: "light", arguments: [
+            "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL",
+        ])
+        let month = app.staticTexts["home.monthTitle"].label
+        attachScreen(app, "home-populated-largest-top")
+        for id in ["home.goToInputs", "home.goToFairness", "home.generate", "home.goToRota"] {
+            XCTAssertTrue(scrollClearForTap(app.buttons[id], in: app))
+            XCTAssertTrue(app.buttons[id].isHittable)
+            attachScreen(app, "home-populated-largest-\(id)")
+        }
+        tapVisible(app.buttons["home.goToRota"], in: app)
+        XCTAssertTrue(waitForLabel(app.staticTexts["rota.monthTitle"], month))
+        tapHomeNavigation("home", in: app)
+        XCTAssertTrue(waitForLabel(app.staticTexts["home.monthTitle"], month))
+    }
+
+    @MainActor private func tapHomeNavigation(_ section: String, in app: XCUIApplication) {
+        let button = app.buttons["navigation.\(section)"]
+        XCTAssertTrue(button.waitForExistence(timeout: 15))
+        let bar = app.descendants(matching: .any).matching(identifier: "navigation.sections").firstMatch
+        XCTAssertTrue(bar.waitForExistence(timeout: 5))
+        for attempt in 0...8 {
+            let viewport = bar.frame.intersection(app.windows.firstMatch.frame)
+            let frame = button.frame
+            guard !viewport.isEmpty, !frame.isEmpty, !frame.isInfinite, !frame.isNull else {
+                XCTFail("Navigation geometry unavailable: \(section)")
+                return
+            }
+            print("HOME-NAVIGATION \(section) attempt \(attempt): target \(frame), viewport \(viewport)")
+            // XCTest can raise a failure for an offscreen button instead of returning false.
+            if viewport.contains(frame) {
+                XCTAssertTrue(button.isHittable)
+                if attempt > 0 { attachScreen(app, "navigation-\(section)-reachable") }
+                button.tap()
+                return
+            }
+            guard attempt < 8 else { break }
+            let y = min(max(frame.midY, viewport.minY + 8), viewport.maxY - 8)
+            let towardRight = frame.midX < viewport.midX
+            let startX = viewport.minX + viewport.width * (towardRight ? 0.2 : 0.8)
+            let endX = viewport.minX + viewport.width * (towardRight ? 0.8 : 0.2)
+            let origin = app.coordinate(withNormalizedOffset: .zero)
+            origin.withOffset(CGVector(dx: startX, dy: y)).press(forDuration: 0.05,
+                thenDragTo: origin.withOffset(CGVector(dx: endX, dy: y)))
+        }
+        XCTFail("Navigation section is not reachable: \(section)")
+    }
+
+    @MainActor func testHomeTypographyAcrossTextSizes() throws {
+        for category in ["XS", "L", "XXXL", "AccessibilityXXXL"] {
+            let app = try launchHomeFixture(appearance: "light", arguments: [
+                "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategory\(category)",
+            ])
+            let navigation = app.buttons["navigation.home"]
+            print("HOME-TYPOGRAPHY \(category) navigation: \(navigation.debugDescription)")
+            attachScreen(app, "home-typography-\(category)-top")
+            for id in ["home.doctorCount", "home.fairnessHeading", "home.quickActionsHeading"] {
+                let element = id == "home.doctorCount" ? app.buttons[id] : app.staticTexts[id]
+                XCTAssertTrue(scrollClearForTap(element, in: app))
+                print("HOME-TYPOGRAPHY \(category) \(id): \(element.debugDescription)")
+                attachScreen(app, "home-typography-\(category)-\(id)")
+            }
+            app.terminate()
+        }
+    }
+
+    @MainActor func testHomeNavigationAtLargestTextInRTL() throws {
+        let app = try launchHomeFixture(appearance: "dark", arguments: [
+            "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL",
+            "-EvenrotaForceRTL", "YES",
+        ])
+        let month = app.staticTexts["home.monthTitle"].label
+        for section in ["settings", "home", "rota", "home"] {
+            tapHomeNavigation(section, in: app)
+            XCTAssertTrue(app.descendants(matching: .any)["screen.\(section)"].firstMatch.waitForExistence(timeout: 15))
+            if section != "settings" {
+                XCTAssertTrue(waitForLabel(app.staticTexts["\(section).monthTitle"], month))
+            }
+        }
+        attachScreen(app, "home-largest-text-rtl-navigation")
     }
 
     @MainActor func testHomeRoutesInDarkMode() throws {
@@ -95,7 +276,7 @@ final class ShellUITests: XCTestCase {
 
     @MainActor private func walkHome(_ arguments: [String] = []) throws {
         let app = launch(["-EvenrotaResetStore", "YES"] + arguments)
-        XCTAssertTrue(app.staticTexts["screen.home"].waitForExistence(timeout: 15))
+        XCTAssertTrue(app.descendants(matching: .any)["screen.home"].firstMatch.waitForExistence(timeout: 15))
         XCTAssertFalse(app.buttons["home.goToInputs"].exists, "no Monthly Inputs shortcut without a department")
         attachScreenshot(app, "home-empty")
         try audit(app)
@@ -104,19 +285,20 @@ final class ShellUITests: XCTestCase {
         tapVisible(app.buttons["newDepartment.sample"], in: app)
         XCTAssertTrue(app.staticTexts["setup.departmentName"].waitForExistence(timeout: 15))
         let departmentName = app.staticTexts["setup.departmentName"].label
-        app.tabBars.buttons["Home"].tap()
+        tapHomeNavigation("home", in: app)
         XCTAssertTrue(app.staticTexts["home.departmentName"].waitForExistence(timeout: 5))
         XCTAssertEqual(app.staticTexts["home.departmentName"].label, departmentName)
+        XCTAssertTrue(app.buttons["home.goToInputs"].waitForExistence(timeout: 30))
         XCTAssertTrue(app.descendants(matching: .any)["home.doctorCount"].firstMatch.label.contains("16"))
         XCTAssertTrue(app.descendants(matching: .any)["home.slotCount"].firstMatch.label.contains("4"))
         attachScreenshot(app, "home-populated")
         try audit(app)
         tapVisible(app.buttons["home.goToInputs"], in: app)
         XCTAssertTrue(app.descendants(matching: .any)["screen.monthlyInputs"].waitForExistence(timeout: 5))
-        app.tabBars.buttons["Home"].tap()
+        tapHomeNavigation("home", in: app)
         tapVisible(app.buttons["home.goToSetup"], in: app)
         XCTAssertTrue(app.descendants(matching: .any)["screen.setup"].waitForExistence(timeout: 5))
-        app.tabBars.buttons["Home"].tap()
+        tapHomeNavigation("home", in: app)
         let backups = app.buttons["home.goToBackups"]
         scrollClearForTap(backups, in: app)
         attachScreenshot(app, "home-storage")
@@ -135,7 +317,7 @@ final class ShellUITests: XCTestCase {
     }
 
     @MainActor private func isCompact(_ app: XCUIApplication) -> Bool {
-        app.tabBars.firstMatch.waitForExistence(timeout: 3)
+        app.descendants(matching: .any).matching(identifier: "navigation.sections").firstMatch.waitForExistence(timeout: 3)
     }
 
     @MainActor private func sidebarItem(_ app: XCUIApplication, _ title: String) -> XCUIElement {
@@ -146,21 +328,7 @@ final class ShellUITests: XCTestCase {
         let compact = isCompact(app)
         for (id, title) in Self.sections {
             if compact {
-                if Self.tabBarIds.contains(id) {
-                    app.tabBars.buttons[title].tap()
-                } else {
-                    app.tabBars.buttons["More"].tap()
-                    let more = app.navigationBars["More"]
-                    if !more.waitForExistence(timeout: 2) {
-                        app.navigationBars.buttons.firstMatch.tap() // back to the More list
-                    }
-                    XCTAssertTrue(app.navigationBars["More"].waitForExistence(timeout: 5), "the More list")
-                    if id == "fairness" {
-                        try audit(app) // the More list itself, once
-                        attachScreenshot(app, "\(label)-more")
-                    }
-                    app.buttons[title].firstMatch.tap()
-                }
+                tapHomeNavigation(id, in: app)
             } else {
                 sidebarItem(app, title).tap()
             }

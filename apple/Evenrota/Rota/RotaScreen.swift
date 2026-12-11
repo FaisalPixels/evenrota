@@ -5,7 +5,9 @@ struct RotaScreen: View {
     @Environment(DocumentSession.self) private var session
     @Environment(SectionRouter.self) private var router
     @Environment(\.scenePhase) private var scenePhase
-    @State private var model = RotaModel()
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @ScaledMetric(relativeTo: .body) private var actionHintSize = 11
+    @Environment(RotaModel.self) private var model
     @State private var today = SetupClock().today()
     @State private var selectedCell: RotaCellSelection?
     @State private var generation: RotaGenerationChoice?
@@ -32,8 +34,10 @@ struct RotaScreen: View {
 
     var body: some View {
         let department = session.state.flatMap { DepartmentSnapshot.active(in: $0) }
+        ScrollViewReader { proxy in
         ScrollView {
-            VStack(alignment: .leading, spacing: Tokens.Spacing.base * 4) {
+            VStack(alignment: .leading, spacing: Tokens.Spacing.base * 3) {
+                Wordmark(foreground: Color("HomeOnCanvas"))
                 DocumentBanners()
                 if session.status == .ready, let department {
                     monthHeader(department.name)
@@ -48,6 +52,15 @@ struct RotaScreen: View {
                     }
                     if let view = model.view {
                         summaries(view)
+                        if session.generation.job == nil {
+                            primaryActions(view) { proxy.scrollTo("rota.calls", anchor: .top) }
+                        }
+                        if !view.neverGenerated {
+                            RotaWeekOverview(view: view, today: today) { selectedCell = $0 }
+                        }
+                        if view.openingBalance.appliesToMonth && ["ok", "skipped"].contains(view.openingBalance.state) {
+                            openingBalanceSummary(view)
+                        }
                         controls(view)
                         publicationControls(view)
                         SetupCard(identifier: "rota.insights") {
@@ -65,6 +78,7 @@ struct RotaScreen: View {
                                 .accessibilityIdentifier("rota.compare")
                         }
                         RotaMonthView(view: view) { selectedCell = $0 }
+                            .id("rota.calls")
                     } else if model.isRefreshing {
                         ProgressView().tint(Color("HomeHighlight")).accessibilityLabel(Text(.rotaLoading))
                     }
@@ -85,11 +99,13 @@ struct RotaScreen: View {
             .padding(.bottom, Tokens.Spacing.base * 8)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
+        }
         .brandScreen()
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("screen.rota")
         .navigationTitle(Text(.sectionRota))
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar(.hidden, for: .navigationBar)
         .onAppear {
             model.attach(session)
             adoptTarget()
@@ -103,8 +119,12 @@ struct RotaScreen: View {
                              epoch: session.loadEpoch, today: today)) {
             model.attach(session)
             await model.refresh()
+            if !Task.isCancelled { adoptHomeAction() }
         }
-        .onDisappear { model.endPresentation() }
+        .onDisappear {
+            router.rotaAction = nil
+            model.endPresentation()
+        }
         .confirmationDialog(Text(.rotaDiscardTitle), isPresented: $showDiscard, titleVisibility: .visible) {
             Button(role: .destructive) {
                 guard discardToken == model.view?.token else { return }
@@ -165,6 +185,7 @@ struct RotaScreen: View {
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) {
                         Button { generation = nil } label: { Text(.rotaDismiss) }
+                            .accessibilityIdentifier("rota.dismissGenerate")
                     }
                 }
             }
@@ -177,22 +198,40 @@ struct RotaScreen: View {
         router.rotaMonth = nil
     }
 
+    private func adoptHomeAction() {
+        guard let request = router.rotaAction else { return }
+        router.rotaAction = nil
+        guard request.route.matches(session, month: model.month), let view = model.view else { return }
+        switch request.kind {
+        case .generate:
+            guard model.canGenerate, !view.published, view.validationError == nil else { return }
+            chooseGeneration(mode: "full")
+        case .publish:
+            guard model.canPublish else { return }
+            reviewPublication()
+        }
+    }
+
+    private func reviewPublication() {
+        if session.pro.allows(.publish) { publication = .publish } else { paywall = true }
+    }
+
     private func publicationControls(_ view: RotaViewData) -> some View {
         SetupCard(identifier: "rota.publication") {
+            Button {
+                router.inputsMonth = model.month
+                router.switchTo = .monthlyInputs
+            } label: {
+                Label { Text(.sectionMonthlyInputs) } icon: { Image(systemName: "slider.horizontal.3") }
+            }
+            .buttonStyle(SetupButtonStyle())
+            .accessibilityIdentifier("rota.inputs")
             Button {
                 exportRoute = RotaExportRoute(session: session, month: model.month)
             } label: { Text(.rotaExport) }
             .buttonStyle(SetupButtonStyle())
             .disabled(model.isEditing || session.conflict || SolveLease.shared.isBusy)
             .accessibilityIdentifier("rota.export")
-            if !view.published || view.editing {
-                Button {
-                    if session.pro.allows(.publish) { publication = .publish } else { paywall = true }
-                } label: { Text(.rotaPublishReview) }
-                    .buttonStyle(SetupButtonStyle(kind: .primary))
-                    .disabled(!model.canPublish)
-                    .accessibilityIdentifier("rota.publication.review")
-            }
             if view.published {
                 Button { publication = .history } label: { Text(.rotaRevisionHistory) }
                     .buttonStyle(SetupButtonStyle())
@@ -203,28 +242,38 @@ struct RotaScreen: View {
     }
 
     private func monthHeader(_ department: String) -> some View {
-        VStack(alignment: .leading, spacing: Tokens.Spacing.base * 2) {
-            Text(verbatim: department)
-                .font(.headline)
+        VStack(alignment: .leading, spacing: Tokens.Spacing.base) {
+            Text(.sectionRota)
+                .font(.caption.weight(.medium))
+                .textCase(.uppercase)
+                .tracking(2)
                 .foregroundStyle(Color("HomeOnCanvas"))
-                .fixedSize(horizontal: false, vertical: true)
-            Text(verbatim: InputsWords.monthTitle(model.month))
-                .font(.system(Tokens.TextStyle.xl, design: .rounded, weight: .semibold))
-                .foregroundStyle(Color("HomeOnCanvas"))
-                .fixedSize(horizontal: false, vertical: true)
-                .accessibilityAddTraits(.isHeader)
-                .accessibilityIdentifier("rota.monthTitle")
-            HStack {
-                monthButton(-1, symbol: "chevron.backward", label: .inputsMonthPrev, id: "previous")
-                monthButton(1, symbol: "chevron.forward", label: .inputsMonthNext, id: "next")
-                Spacer(minLength: 0)
+            let layout = dynamicTypeSize.isAccessibilitySize
+                ? AnyLayout(VStackLayout(alignment: .leading, spacing: Tokens.Spacing.base))
+                : AnyLayout(HStackLayout(alignment: .center, spacing: Tokens.Spacing.base))
+            layout {
+                Text(verbatim: InputsWords.monthTitle(model.month))
+                    .font(.title.weight(.semibold))
+                    .foregroundStyle(Color("HomeOnCanvas"))
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .accessibilityAddTraits(.isHeader)
+                    .accessibilityIdentifier("rota.monthTitle")
+                HStack(spacing: 0) {
+                    monthButton(-1, symbol: "chevron.backward", label: .inputsMonthPrev, id: "previous")
+                    monthButton(1, symbol: "chevron.forward", label: .inputsMonthNext, id: "next")
+                }
             }
-            Button {
-                router.inputsMonth = model.month
-                router.switchTo = .monthlyInputs
-            } label: { Text(.sectionMonthlyInputs) }
-            .buttonStyle(SetupButtonStyle())
-            .accessibilityIdentifier("rota.inputs")
+            Text(verbatim: department)
+                .font(.caption)
+                .foregroundStyle(Color("HomeOnCanvas"))
+                .fixedSize(horizontal: false, vertical: true)
+            if let view = model.view {
+                Text(view.published ? (view.editing ? .rotaWorkingCopy : .rotaPublished) : .rotaDraft)
+                    .font(.subheadline)
+                    .foregroundStyle(Color("HomeOnCanvas"))
+                    .accessibilityIdentifier("rota.publicationState")
+            }
         }
     }
 
@@ -243,25 +292,29 @@ struct RotaScreen: View {
 
     @ViewBuilder private func summaries(_ view: RotaViewData) -> some View {
         if let validationError = view.validationError {
-            SetupError(text: Text(verbatim: validationError))
-                .accessibilityIdentifier("rota.validationError")
-        }
-        Text(view.published ? (view.editing ? .rotaWorkingCopy : .rotaPublished) : .rotaDraft)
-            .font(.headline)
-            .foregroundStyle(Color("HomeOnCanvas"))
-            .accessibilityIdentifier("rota.publicationState")
-        if view.openingBalance.appliesToMonth {
-            SetupCard(identifier: "rota.openingBalance") {
-                SetupHeading(Text(.rotaOpeningBalance))
-                SetupHint(Text(view.openingBalance.state == "ok" ? .rotaOpeningResolved :
-                    view.openingBalance.state == "skipped" ? .rotaOpeningSkipped : .rotaOpeningMissing))
+            SetupCard {
+                Label {
+                    Text("rotaSetupNeedsAttention")
+                        .font(.headline)
+                } icon: {
+                    Image(systemName: "exclamationmark.triangle")
+                }
+                .foregroundStyle(Color("Hard"))
+                Text(verbatim: validationError)
+                    .font(.subheadline)
+                    .foregroundStyle(Color("Text"))
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("rota.validationError")
                 Button {
-                    router.setupStep = .opening
+                    router.setupStep = .department
                     router.switchTo = .setup
-                } label: { Text(.rotaOpeningReview) }
+                } label: { Text(.goToSetup) }
                 .buttonStyle(SetupButtonStyle())
-                .accessibilityIdentifier("rota.openingBalance.fix")
+                .accessibilityIdentifier("rota.validationError.repair")
             }
+        }
+        if view.openingBalance.appliesToMonth && !["ok", "skipped"].contains(view.openingBalance.state) {
+            openingBalanceSummary(view)
         }
         if let due = view.dueDate {
             SetupCard(identifier: "rota.dueDate") {
@@ -276,6 +329,86 @@ struct RotaScreen: View {
                 }
             }
         }
+    }
+
+    private func openingBalanceSummary(_ view: RotaViewData) -> some View {
+        VStack {
+            Button {
+                router.setupStep = .opening
+                router.switchTo = .setup
+            } label: {
+                HStack(spacing: Tokens.Spacing.base * 2) {
+                    Image(systemName: "info.circle")
+                    Text(view.openingBalance.state == "ok" ? .rotaOpeningResolved :
+                        view.openingBalance.state == "skipped" ? .rotaOpeningSkipped : .rotaOpeningMissing)
+                        .font(.subheadline)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    Image(systemName: "chevron.forward")
+                }
+                .frame(minHeight: 44)
+                .padding(.horizontal, Tokens.Spacing.base * 3)
+                .padding(.vertical, Tokens.Spacing.base)
+                .cardSurface()
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityHint(Text(.rotaOpeningReview))
+            .accessibilityIdentifier("rota.openingBalance.fix")
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("rota.openingBalance")
+    }
+
+    private func primaryActions(_ view: RotaViewData, editCalls: @escaping () -> Void) -> some View {
+        let layout = dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: Tokens.Spacing.base * 2))
+            : AnyLayout(HStackLayout(alignment: .top, spacing: Tokens.Spacing.base * 2))
+        return layout {
+            actionTile("rotaTileGenerate", subtitle: "rotaTileGenerateHint", symbol: "play", primary: true,
+                       enabled: model.canGenerate && view.validationError == nil && (!view.published || view.editing)) {
+                if view.published { showBoundary = true }
+                else { chooseGeneration(mode: "full") }
+            }
+            .accessibilityIdentifier("rota.generate")
+            actionTile("rotaTileEdit", subtitle: "rotaTileEditHint", symbol: "square.and.pencil",
+                       enabled: view.actions.canMakeChanges ? model.canGenerate : model.canEdit) {
+                if view.actions.canMakeChanges {
+                    Task { await model.makeChanges() }
+                } else {
+                    editCalls()
+                }
+            }
+            .accessibilityIdentifier(view.actions.canMakeChanges ? "rota.makeChanges" : "rota.edit")
+            actionTile("rotaTilePublish", subtitle: "rotaTilePublishHint", symbol: "square.and.arrow.up",
+                       enabled: model.canPublish) {
+                reviewPublication()
+            }
+            .accessibilityIdentifier("rota.publication.review")
+        }
+    }
+
+    private func actionTile(_ title: LocalizedStringKey, subtitle: LocalizedStringKey, symbol: String,
+                            primary: Bool = false, enabled: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            VStack(alignment: .leading, spacing: Tokens.Spacing.base) {
+                Image(systemName: symbol)
+                    .font(.body.weight(.medium))
+                    .frame(height: 24)
+                    .accessibilityHidden(true)
+                Text(title).font(.subheadline.weight(.semibold))
+                Text(subtitle).font(.system(size: actionHintSize))
+            }
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, minHeight: 70, alignment: .leading)
+            .padding(Tokens.Spacing.base * 3)
+            .foregroundStyle(Color(!enabled ? "Muted" : primary ? "HomeOnHighlight" : "Text"))
+            .background(Color(!enabled ? "Surface2" : primary ? "HomeHighlight" : "Surface"),
+                        in: RoundedRectangle(cornerRadius: Tokens.Radius.xl2, style: .continuous))
+            .contentShape(RoundedRectangle(cornerRadius: Tokens.Radius.xl2, style: .continuous))
+        }
+        .buttonStyle(.plain)
+        .disabled(!enabled)
     }
 
     private func controls(_ view: RotaViewData) -> some View {
@@ -294,30 +427,24 @@ struct RotaScreen: View {
             } else {
                 outcome(view)
                 if SolveLease.shared.isBusy { SetupHint(Text(.rotaEngineBusy)) }
-                if view.actions.canMakeChanges {
-                    Button { Task { await model.makeChanges() } } label: { Text(.rotaMakeChanges) }
-                    .buttonStyle(SetupButtonStyle(kind: .primary))
-                    .disabled(!model.canGenerate)
-                    .accessibilityIdentifier("rota.makeChanges")
-                } else if !view.published {
-                    Button { chooseGeneration(mode: "full") } label: {
-                        Text(view.neverGenerated ? .rotaGenerate : .rotaRegenerate)
+                if (!view.neverGenerated || view.published) && view.validationError == nil && (!view.published || view.actions.canEdit) {
+                    DisclosureGroup {
+                        if !view.published {
+                            Button { chooseGeneration(mode: "full", another: true) } label: { Text(.rotaAnotherVersion) }
+                                .buttonStyle(SetupButtonStyle())
+                                .disabled(!model.canGenerate)
+                                .accessibilityIdentifier("rota.anotherVersion")
+                        }
+                        if view.actions.canEdit && (!view.neverGenerated || view.published) {
+                            Button { showBoundary = true } label: { Text(.rotaRegenerateFrom) }
+                                .buttonStyle(SetupButtonStyle())
+                                .disabled(!model.canGenerate)
+                                .accessibilityIdentifier("rota.regenerateFrom")
+                        }
+                    } label: {
+                        Text("rotaMoreActions")
+                            .font(.subheadline.weight(.medium))
                     }
-                    .buttonStyle(SetupButtonStyle(kind: .primary))
-                    .disabled(!model.canGenerate)
-                    .accessibilityIdentifier("rota.generate")
-                    if !view.neverGenerated {
-                        Button { chooseGeneration(mode: "full", another: true) } label: { Text(.rotaAnotherVersion) }
-                            .buttonStyle(SetupButtonStyle())
-                            .disabled(!model.canGenerate)
-                            .accessibilityIdentifier("rota.anotherVersion")
-                    }
-                }
-                if view.actions.canEdit && (!view.neverGenerated || view.published) {
-                    Button { showBoundary = true } label: { Text(.rotaRegenerateFrom) }
-                        .buttonStyle(SetupButtonStyle())
-                        .disabled(!model.canGenerate)
-                        .accessibilityIdentifier("rota.regenerateFrom")
                 }
             }
             if view.actions.canEdit {

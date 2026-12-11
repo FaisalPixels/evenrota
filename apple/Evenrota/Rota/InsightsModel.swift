@@ -53,7 +53,12 @@ final class InsightsModel {
             fairness: { try await core.fairness($0, department: $1, month: $2) },
             compare: { try await core.compare($0, department: $1, month: $2) },
             prepare: { try await core.prepare($0, department: $1, month: $2) },
-            solve: { try await engine().generate($0, lane: .solve, timeout: $1).json },
+            solve: {
+                #if DEBUG
+                if let result = LaunchOptions.compareSolveResult { return result }
+                #endif
+                return try await engine().generate($0, lane: .solve, timeout: $1).json
+            },
             review: { try await core.review($0, department: $1, month: $2, token: $3, result: $4) },
             useDraft: { try await core.useDraft($0, department: $1, month: $2, token: $3, result: $4) },
             cleanUp: { await engine().cancelSolves() }

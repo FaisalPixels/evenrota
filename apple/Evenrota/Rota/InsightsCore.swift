@@ -74,6 +74,69 @@ struct FairnessData: Decodable, Sendable {
     let year: [Year]
 }
 
+struct FairnessDistribution: Identifiable {
+    struct Entry: Identifiable {
+        let id: String
+        let name: String
+        let value: Double?
+    }
+
+    let id: String
+    let entries: [Entry]
+
+    var total: Double? {
+        guard !entries.isEmpty, entries.allSatisfy({ $0.value != nil }) else { return nil }
+        return entries.compactMap(\.value).reduce(0, +)
+    }
+}
+
+enum FairnessWeekendUnit: String {
+    case episodes, days, hours
+
+    var titleKey: String {
+        switch self {
+        case .episodes: "fairnessOverviewWeekendEpisodes"
+        case .days: "fairnessOverviewWeekendDays"
+        case .hours: "fairnessOverviewWeekendHours"
+        }
+    }
+
+    var explanationKey: String {
+        switch self {
+        case .episodes: "fairnessWeekendEpisodes"
+        case .days: "fairnessWeekendDays"
+        case .hours: "fairnessWeekendHours"
+        }
+    }
+}
+
+extension FairnessData {
+    func distributions(trainingYear: Bool, grade: String) -> [FairnessDistribution] {
+        ["total", "weekend", "holiday", "night"].compactMap { measure in
+            let entries: [FairnessDistribution.Entry]
+            if trainingYear {
+                entries = year.filter { grade.isEmpty || $0.gradeId == grade }.map { row in
+                    let value: Double?
+                    switch measure {
+                    case "total": value = row.ytd?.total
+                    case "weekend": value = row.ytd?.weekend
+                    case "holiday": value = row.ytd?.holiday
+                    default: value = row.ytd?.night
+                    }
+                    return .init(id: row.id, name: row.doctorName, value: value)
+                }
+            } else {
+                entries = rows.filter { grade.isEmpty || $0.gradeId == grade }.map { row in
+                    .init(id: row.id, name: row.doctorName,
+                          value: row.measures.first { $0.id == measure }?.value)
+                }
+            }
+            guard entries.contains(where: { $0.value != nil }) else { return nil }
+            return FairnessDistribution(id: measure, entries: entries)
+        }
+    }
+}
+
 struct CompareMetrics: Decodable, Sendable {
     let empty: Double
     let strictCost: Double

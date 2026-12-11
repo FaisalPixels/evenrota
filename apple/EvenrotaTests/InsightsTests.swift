@@ -4,6 +4,56 @@ import XCTest
 
 final class InsightsTests: XCTestCase {
     @MainActor
+    func testWeekendPresentationUsesEngineUnitsRatherThanCallCounts() {
+        for (unit, title, explanation) in [
+            ("episodes", "fairnessOverviewWeekendEpisodes", "fairnessWeekendEpisodes"),
+            ("days", "fairnessOverviewWeekendDays", "fairnessWeekendDays"),
+            ("hours", "fairnessOverviewWeekendHours", "fairnessWeekendHours")
+        ] {
+            XCTAssertEqual(FairnessWeekendUnit(rawValue: unit)?.titleKey, title)
+            XCTAssertEqual(FairnessWeekendUnit(rawValue: unit)?.explanationKey, explanation)
+        }
+        XCTAssertNil(FairnessWeekendUnit(rawValue: "calls"))
+    }
+
+    @MainActor
+    func testDistributionOverviewUsesSelectedScopeAndPreservesMissingValues() throws {
+        let json = #"""
+        {
+          "departmentId":"test", "departmentName":"Example General Hospital: General Surgery (invented)",
+          "month":"2026-04", "carryOver":true, "draft":true, "weekendUnit":"episodes", "grades":[],
+          "months":["2026-03","2026-04"],
+          "rows":[
+            {"doctorId":"a","doctorName":"Doctor A","gradeId":"junior","availableDays":30,
+             "measures":[{"id":"total","value":2.5},{"id":"weekend","value":2},{"id":"holiday","value":1},{"id":"night","value":1}],"slots":[],"balanceGaps":[]},
+            {"doctorId":"b","doctorName":"Doctor B","gradeId":"senior","availableDays":30,
+             "measures":[{"id":"total","value":3.5},{"id":"weekend","value":0},{"id":"holiday","value":0}],"slots":[],"balanceGaps":[]},
+            {"doctorId":"c","doctorName":"Doctor C","gradeId":"senior","availableDays":30,
+             "measures":[{"id":"total","value":4},{"id":"weekend","value":1},{"id":"holiday","value":0},{"id":"night","value":0}],"slots":[],"balanceGaps":[]}
+          ],
+          "year":[
+            {"doctorId":"a","doctorName":"Doctor A","gradeId":"junior","months":[],"ytd":{"total":8,"weekend":3,"holiday":2,"night":2}},
+            {"doctorId":"b","doctorName":"Doctor B","gradeId":"senior","months":[],"ytd":{"total":12,"weekend":4,"holiday":0}},
+            {"doctorId":"c","doctorName":"Doctor C","gradeId":"senior","months":[],"ytd":null}
+          ]
+        }
+        """#
+        let data = try JSONDecoder().decode(FairnessData.self, from: Data(json.utf8))
+        let month = data.distributions(trainingYear: false, grade: "")
+        XCTAssertEqual(month.map(\.id), ["total", "weekend", "holiday", "night"])
+        XCTAssertEqual(month.map(\.total), [10, 3, 1, nil])
+        XCTAssertEqual(month.last?.entries.map(\.value), [1, nil, 0])
+        let junior = data.distributions(trainingYear: false, grade: "junior")
+        XCTAssertEqual(junior.map(\.total), [2.5, 2, 1, 1])
+        XCTAssertEqual(junior.first?.entries.map(\.id), ["a"])
+        XCTAssertEqual(data.distributions(trainingYear: true, grade: "junior").map(\.total), [8, 3, 2, 2])
+        let year = data.distributions(trainingYear: true, grade: "")
+        XCTAssertEqual(year.first?.entries.map(\.value), [8, 12, nil])
+        XCTAssertTrue(year.allSatisfy { $0.total == nil })
+        XCTAssertTrue(data.distributions(trainingYear: false, grade: "unknown").isEmpty)
+    }
+
+    @MainActor
     func testReadOnlyViewsAndGenerationRequireExplicitProposalConfirmation() async throws {
         let session = try await readySession()
         let before = try XCTUnwrap(session.state)

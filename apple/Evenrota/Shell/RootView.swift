@@ -1,18 +1,22 @@
 // The app's navigation: a tab bar on iPhone (compact width), a sidebar on
 // iPad and on the Mac (regular width).
 //
-// A compact tab bar shows at most five items. Rather than the system's "More"
-// overflow, which nests a second navigation bar over each section's own
-// NavigationStack, the fifth tab is our own "More" list of the remaining
-// sections, in one NavigationStack.
+// The branded bar exposes every section. Five backing tabs preserve the
+// existing stacks without introducing the system's nested More navigation.
 import SwiftUI
 
 struct RootView: View {
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    @Environment(\.verticalSizeClass) private var verticalSizeClass
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var selection: AppSection = Self.initialSection
     @State private var compactTab: CompactTab = .section(.home)
     @State private var morePath: [AppSection] = []
+    @State private var rotaModel = RotaModel()
+    @State private var navigationViewportWidth: CGFloat = 0
+    @State private var navigationContentWidth: CGFloat = 0
+    @State private var keyboardVisible = false
+    @ScaledMetric(relativeTo: .body) private var navigationHintFontSize = 11
     /// The sidebar stays visible on iPad in both orientations; the Scheduler can hide it.
     @State private var columnVisibility: NavigationSplitViewVisibility = .all
 
@@ -50,7 +54,19 @@ struct RootView: View {
         // AccentStrong, not Accent: a selected sidebar row draws its title in the
         // tint on a grey highlight, where Accent fell below 4.5:1.
         .tint(Color("AccentStrong"))
+        .overlay(alignment: .top) {
+            if horizontalSizeClass == .compact {
+                GeometryReader { geometry in
+                    Color("HomeCanvas")
+                        .frame(height: geometry.safeAreaInsets.top)
+                        .offset(y: -geometry.safeAreaInsets.top)
+                }
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+            }
+        }
         .environment(router)
+        .environment(rotaModel)
         .onAppear { showInTabs(selection) }
         .onChange(of: horizontalSizeClass) { _, newValue in
             // Keep the same section on screen when the width class changes (iPad multitasking).
@@ -82,13 +98,30 @@ struct RootView: View {
     }
 
     private var tabs: some View {
+        VStack(spacing: 0) {
+            tabContents
+            // In iPhone landscape the bar would ride above the keyboard and
+            // cover the field being edited; it steps aside like a system tab bar.
+            if !(keyboardVisible && verticalSizeClass == .compact) {
+                sectionBar
+            }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in
+            keyboardVisible = true
+        }
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in
+            keyboardVisible = false
+        }
+    }
+
+    private var tabContents: some View {
         TabView(selection: $compactTab) {
             ForEach(Self.tabBarSections) { section in
                 Tab(value: CompactTab.section(section)) {
                     NavigationStack {
                         SectionScreen(section: section)
                     }
-                    .brandTabBar()
+                    .toolbar(.hidden, for: .tabBar)
                 } label: {
                     Label { Text(section.title) } icon: { Image(systemName: section.symbol) }
                 }
@@ -111,12 +144,101 @@ struct RootView: View {
                         SectionScreen(section: section)
                     }
                 }
-                .brandTabBar()
+                .toolbar(.hidden, for: .tabBar)
             } label: {
                 Label { Text(.more) } icon: { Image(systemName: "ellipsis") }
             }
         }
         .tint(Color("HomeHighlight"))
+        .toolbar(.hidden, for: .tabBar)
+    }
+
+    private var sectionBar: some View {
+        VStack(spacing: 0) {
+            if navigationViewportWidth > 0 && navigationContentWidth > navigationViewportWidth {
+                navigationScrollHint
+            }
+            ScrollViewReader { proxy in
+                ScrollView(.horizontal) {
+                    HStack(alignment: .top, spacing: Tokens.Spacing.base * 1.5) {
+                        ForEach(AppSection.allCases) { section in
+                            sectionButton(section).id(section)
+                        }
+                    }
+                    .padding(.horizontal, Tokens.Spacing.base)
+                    .padding(.vertical, Tokens.Spacing.base * 2)
+                    .fixedSize(horizontal: true, vertical: false)
+                    .onGeometryChange(for: CGFloat.self) { $0.size.width } action: {
+                        navigationContentWidth = $0
+                    }
+                    .frame(minWidth: navigationViewportWidth)
+                }
+                .fixedSize(horizontal: false, vertical: true)
+                .scrollIndicators(.hidden)
+                .onGeometryChange(for: CGFloat.self) { $0.size.width } action: {
+                    navigationViewportWidth = $0
+                }
+                .accessibilityHint(Text("navigationScrollHint"))
+                .onChange(of: currentCompactSection) { _, section in
+                    proxy.scrollTo(section, anchor: .center)
+                }
+                .onChange(of: navigationContentWidth) { _, _ in
+                    proxy.scrollTo(currentCompactSection, anchor: .center)
+                }
+                .onChange(of: navigationViewportWidth) { _, _ in
+                    proxy.scrollTo(currentCompactSection, anchor: .center)
+                }
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .accessibilityElement(children: .contain)
+        .accessibilityAddTraits(.isTabBar)
+        .accessibilityIdentifier("navigation.sections")
+        .background(Color("HomeCanvas").ignoresSafeArea(edges: .bottom))
+    }
+
+    private func sectionButton(_ section: AppSection) -> some View {
+        let selected = currentCompactSection == section
+        return Button {
+            selection = section
+            showInTabs(section)
+        } label: {
+            VStack(spacing: Tokens.Spacing.base) {
+                if !dynamicTypeSize.isAccessibilitySize {
+                    Image(systemName: section.symbol)
+                        .font(.title3)
+                        .frame(width: 44, height: 44)
+                        .foregroundStyle(Color(selected ? "HomeOnHighlight" : "HomeOnCanvas"))
+                        .background(selected ? Color("HomeHighlight") : .clear, in: Circle())
+                }
+                SectionNavigationTitle(section: section)
+                    .foregroundStyle(Color(selected ? "HomeHighlight" : "HomeOnCanvas"))
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .frame(minWidth: 44, minHeight: 64)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(Text(section.title))
+        .accessibilityAddTraits(selected ? .isSelected : [])
+        .accessibilityIdentifier("navigation.\(section.id)")
+    }
+
+    private var navigationScrollHint: some View {
+        Label {
+            Text(dynamicTypeSize.isAccessibilitySize
+                 ? LocalizedStringKey("navigationMoreSections")
+                 : LocalizedStringKey("navigationScrollHint"))
+        } icon: {
+            Image(systemName: "arrow.left.and.right")
+        }
+        .font(.system(size: navigationHintFontSize))
+        .fixedSize(horizontal: false, vertical: true)
+        .foregroundStyle(Color("HomeOnCanvas"))
+        .padding(.horizontal, Tokens.Spacing.base * 3)
+        .padding(.top, Tokens.Spacing.base)
+        .accessibilityHidden(true)
     }
 
     private var sidebar: some View {
@@ -165,6 +287,16 @@ struct RootView: View {
         } else {
             Label { Text(section.title) } icon: { Image(systemName: section.symbol) }
         }
+    }
+}
+
+private struct SectionNavigationTitle: View {
+    let section: AppSection
+    @ScaledMetric(relativeTo: .body) private var fontSize = 11
+
+    var body: some View {
+        Text(section == .monthlyInputs ? String(localized: "navigationInputs") : String(localized: section.title))
+            .font(.system(size: fontSize))
     }
 }
 

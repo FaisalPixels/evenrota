@@ -58,6 +58,43 @@ final class LandscapeUITests: XCTestCase {
         }
     }
 
+    /// iPhone landscape: the section bar must not ride above the keyboard
+    /// and cover the field being edited.
+    @MainActor func testKeyboardKeepsEditedFieldVisibleInPhoneLandscape() throws {
+        guard UIDevice.current.userInterfaceIdiom == .phone else { throw XCTSkip("iPhone layout") }
+        let app = XCUIApplication()
+        app.launchArguments = ["-EvenrotaResetStore", "YES"]
+        app.launch()
+        XCTAssertTrue(app.buttons["navigation.setup"].waitForExistence(timeout: 15))
+        app.terminate()
+        let target = try AppStoreFile.url()
+        try FileManager.default.createDirectory(at: target.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data(contentsOf: fixtureURL).write(to: target, options: .atomic)
+        app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        app.launch()
+        XCUIDevice.shared.orientation = .landscapeLeft
+        let window = app.windows.firstMatch
+        XCTAssertTrue(waitUntil { window.frame.width > window.frame.height })
+        attach(XCUIScreen.main.screenshot(), "phone-landscape")
+        let bar = app.descendants(matching: .any).matching(identifier: "navigation.sections").firstMatch
+        guard bar.waitForExistence(timeout: 5) else { throw XCTSkip("regular width: sidebar layout") }
+        selectCompactSection("setup", in: app)
+        let step = app.buttons["setup.step.department"]
+        XCTAssertTrue(step.waitForExistence(timeout: 10))
+        for _ in 0..<8 where !step.isHittable { app.swipeUp() }
+        step.tap()
+        let field = app.textFields["setup.department.name"]
+        XCTAssertTrue(field.waitForExistence(timeout: 10))
+        field.tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5))
+        XCTAssertTrue(waitUntil { !bar.exists }, "section bar steps aside for the keyboard")
+        XCTAssertTrue(field.isHittable, "edited field stays visible above the keyboard")
+        attach(XCUIScreen.main.screenshot(), "phone-landscape-keyboard")
+        app.keyboards.buttons["Return"].tap()
+        XCTAssertTrue(bar.waitForExistence(timeout: 5), "section bar returns after editing")
+        attach(XCUIScreen.main.screenshot(), "phone-landscape-after-editing")
+    }
+
     @MainActor private func attach(_ screenshot: XCUIScreenshot, _ name: String) {
         let attachment = XCTAttachment(screenshot: screenshot)
         attachment.name = name

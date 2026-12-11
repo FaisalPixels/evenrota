@@ -136,6 +136,9 @@ struct SectionScreen: View {
             .onAppear { importModel.attach(session) }
         }
         card {
+            SupportSettings()
+        }
+        card {
             Label {
                 Text(.storedOnThisDeviceOnly)
                     .font(.system(Tokens.TextStyle.base, weight: .medium))

@@ -51,9 +51,9 @@ final class ProductAcceptanceUITests: XCTestCase {
         try auditBrandFieldContrast(app, fields: [note])
         tapVisible(app.buttons["rota.publication.close"], in: app)
 
-        tapVisible(app.tabBars.buttons["Home"], in: app)
-        captureBrand(app, "home", appearance, app.staticTexts["screen.home"])
-        openSetup(app)
+        selectAcceptanceSection("home", title: "Home", in: app)
+        captureBrand(app, "home", appearance, app.staticTexts["home.monthTitle"])
+        selectAcceptanceSection("setup", title: "Setup", in: app)
         captureBrand(app, "setup", appearance, app.staticTexts["setup.departmentName"])
         for step in ["department", "people", "residents", "slots", "rules", "opening"] {
             goToStep(app, step)
@@ -77,15 +77,27 @@ final class ProductAcceptanceUITests: XCTestCase {
                 tapVisible(app.buttons["setup.slot.cancel"], in: app)
             }
         }
-        tapVisible(app.tabBars.buttons["Monthly Inputs"], in: app)
+        selectAcceptanceSection("monthlyInputs", title: "Monthly Inputs", in: app)
         captureBrand(app, "inputs", appearance, app.staticTexts["inputs.monthTitle"])
         for tab in ["leave", "requests", "preferences", "holidays"] {
-            tapVisible(app.buttons["inputs.tab.\(tab)"], in: app)
+            if app.buttons["inputs.tabs.menu"].exists {
+                tapVisible(app.buttons["inputs.tabs.menu"], in: app)
+                waitForStableFrame(app.buttons["inputs.tab.\(tab)"])
+                app.buttons["inputs.tab.\(tab)"].tap()
+            } else {
+                tapVisible(app.buttons["inputs.tab.\(tab)"], in: app)
+            }
             captureBrand(app, "inputs-\(tab)", appearance, app.buttons["inputs.\(tab).add"])
         }
-        tapVisible(app.buttons["inputs.tab.deadlines"], in: app)
+        tapVisible(app.buttons["inputs.tabs.menu"], in: app)
+        waitForStableFrame(app.buttons["inputs.tab.deadlines"])
+        app.buttons["inputs.tab.deadlines"].tap()
         captureBrand(app, "inputs-deadlines", appearance, app.staticTexts["inputs.deadlines.heading"])
-        openSettings(app)
+        if app.buttons["navigation.settings"].exists {
+            selectAcceptanceSection("settings", title: "Settings", in: app)
+        } else {
+            openSettings(app)
+        }
         captureBrand(app, "settings", appearance, app.buttons["backup.export"])
         try auditBrandNavigation(app, requiresBack: true)
         tapVisible(app.buttons["settings.importRota"], in: app)
@@ -707,35 +719,6 @@ final class ProductAcceptanceUITests: XCTestCase {
         XCTAssertTrue(app.buttons["compare.useDraft"].waitForExistence(timeout: 120))
     }
 
-    @MainActor private func positionInsightsElementFullyVisible(_ element: XCUIElement, in app: XCUIApplication,
-                                                          screen: String = "screen.compare",
-                                                          file: StaticString = #filePath, line: UInt = #line) -> Bool {
-        let scroll = app.scrollViews[screen]
-        guard scroll.waitForExistence(timeout: 10), scrollClearForTap(element, in: app) else {
-            attachScreen(app, "\(screen)-placement-failed")
-            XCTFail("Could not reach \(element.identifier) on \(screen)", file: file, line: line)
-            return false
-        }
-        for _ in 0..<4 {
-            guard scroll.exists, element.exists else { break }
-            waitForStableFrame(element)
-            let band = auditClearBand(app).intersection(scroll.frame)
-            let frame = element.frame
-            guard AuditContrast.isFullyInWindow(band, window: app.windows.firstMatch.frame),
-                  AuditContrast.isFullyInWindow(frame, window: app.windows.firstMatch.frame) else { break }
-            if band.contains(frame) && element.isHittable {
-                print("INSIGHTS-VISIBLE-TARGET \(screen) \(element.identifier): \(frame), viewport \(band)")
-                return true
-            }
-            guard let moved = panContent(app, by: frame.midY - band.midY, within: band,
-                                         atX: scroll.frame.minX + 24, settling: element,
-                                         file: file, line: line), abs(moved) >= 1 else { break }
-        }
-        attachScreen(app, "\(screen)-placement-failed")
-        XCTFail("\(element.identifier) must be fully visible on \(screen)", file: file, line: line)
-        return false
-    }
-
     @MainActor func testCompareRecordedMetricsGrowAtLargestText() throws {
         var ordinaryHeights: [String: CGFloat] = [:]
         for category in ["UICTContentSizeCategoryL", "UICTContentSizeCategoryAccessibilityXXXL"] {
@@ -829,5 +812,36 @@ final class ProductAcceptanceUITests: XCTestCase {
             XCTAssertEqual(Data(SHA256.hash(data: try Data(contentsOf: file))), digest,
                            "Prior export must remain unchanged: \(file.lastPathComponent)")
         }
+    }
+}
+
+extension XCTestCase {
+    @MainActor func positionInsightsElementFullyVisible(_ element: XCUIElement, in app: XCUIApplication,
+                                                          screen: String = "screen.compare",
+                                                          file: StaticString = #filePath, line: UInt = #line) -> Bool {
+        let scroll = app.scrollViews[screen]
+        guard scroll.waitForExistence(timeout: 10), scrollClearForTap(element, in: app) else {
+            attachScreen(app, "\(screen)-placement-failed")
+            XCTFail("Could not reach \(element.identifier) on \(screen)", file: file, line: line)
+            return false
+        }
+        for _ in 0..<4 {
+            guard scroll.exists, element.exists else { break }
+            waitForStableFrame(element)
+            let band = auditClearBand(app).intersection(scroll.frame)
+            let frame = element.frame
+            guard AuditContrast.isFullyInWindow(band, window: app.windows.firstMatch.frame),
+                  AuditContrast.isFullyInWindow(frame, window: app.windows.firstMatch.frame) else { break }
+            if band.contains(frame) && element.isHittable {
+                print("INSIGHTS-VISIBLE-TARGET \(screen) \(element.identifier): \(frame), viewport \(band)")
+                return true
+            }
+            guard let moved = panContent(app, by: frame.midY - band.midY, within: band,
+                                         atX: scroll.frame.minX + 24, settling: element,
+                                         file: file, line: line), abs(moved) >= 1 else { break }
+        }
+        attachScreen(app, "\(screen)-placement-failed")
+        XCTFail("\(element.identifier) must be fully visible on \(screen)", file: file, line: line)
+        return false
     }
 }

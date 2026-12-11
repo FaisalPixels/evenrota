@@ -7,11 +7,16 @@ import XCTest
 
 final class ExtensionsUITests: XCTestCase {
 
-    @MainActor func launchFresh(_ dark: Bool = false) -> XCUIApplication {
+    @MainActor func launchFresh(_ dark: Bool = false, largestText: Bool = true) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments += ["-EvenrotaResetStore", "YES"]
         if dark {
-            app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL", "-EvenrotaAppearance", "dark"]
+            app.launchArguments += ["-EvenrotaAppearance", "dark"]
+            if largestText {
+                app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
+            }
+        } else {
+            app.launchArguments += ["-EvenrotaAppearance", "light"]
         }
         app.launch()
         return app
@@ -23,7 +28,9 @@ final class ExtensionsUITests: XCTestCase {
         let screen = app.descendants(matching: .any).matching(
             NSPredicate(format: "identifier == 'screen.extensions'")).firstMatch
         if screen.exists { return }
-        if app.tabBars.firstMatch.waitForExistence(timeout: 3) {
+        if app.buttons["navigation.extensions"].waitForExistence(timeout: 3) {
+            selectCompactSection("extensions", in: app)
+        } else if app.tabBars.firstMatch.waitForExistence(timeout: 3) {
             let more = app.tabBars.buttons["More"]
             guard more.waitForExistence(timeout: 5), more.isHittable, more.isEnabled else {
                 XCTFail("More must be available before opening Extensions")
@@ -89,7 +96,16 @@ final class ExtensionsUITests: XCTestCase {
     }
 
     @MainActor func testTheDirectoryJourneys() throws {
-        let app = launchFresh()
+        try directoryJourneys(dark: false)
+    }
+
+    @MainActor func testTheDirectoryJourneysInDarkMode() throws {
+        try directoryJourneys(dark: true)
+    }
+
+    @MainActor private func directoryJourneys(dark: Bool) throws {
+        let app = launchFresh(dark, largestText: false)
+        defer { app.terminate() }
         openExtensions(app)
 
         // The empty directory offers both doors, as the page does.
@@ -106,6 +122,21 @@ final class ExtensionsUITests: XCTestCase {
         XCTAssertTrue(app.buttons["extensions.switchboard.add"].waitForExistence(timeout: 5),
                       "no confirmed switchboard yet")
         XCTAssertTrue(app.staticTexts["extensions.results.count"].exists)
+
+        guard waitUntil({
+            !app.buttons["extensions.hospital.save"].exists && app.navigationBars.count == 1
+        }) else {
+            XCTFail("Hospital sheet must finish dismissing before auditing the directory")
+            return
+        }
+        waitForStableFrame(app.staticTexts["Search"])
+
+        for element in [app.staticTexts["Search"], app.staticTexts["extensions.results.count"]] {
+            XCTAssertTrue(scrollClearForTap(element, in: app))
+            waitForStableFrame(element)
+            attachScreen(app, "extensions-search-count-\(dark ? "dark" : "light")-\(element.label)")
+            try auditScreen(app, auditTypes: .contrast)
+        }
 
         // The empty list says so (it is not a search miss).
         XCTAssertTrue(app.staticTexts["No entries yet. Add the first one by hand."].waitForExistence(timeout: 5))
