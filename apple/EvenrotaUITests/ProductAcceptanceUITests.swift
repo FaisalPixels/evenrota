@@ -425,7 +425,7 @@ final class ProductAcceptanceUITests: XCTestCase {
         XCTAssertTrue(waitUntil { !app.buttons["rota.publication.close"].exists })
         openSettings(app)
         XCTAssertTrue(waitForLabel(app.staticTexts["save.status"].firstMatch, "All changes saved"))
-        tapVisible(app.tabBars.buttons["Rota"], in: app)
+        selectAcceptanceSection("rota", title: "Rota", in: app)
         XCTAssertTrue(waitForLabel(app.staticTexts["rota.monthTitle"], "May 2026"))
         tapVisible(app.buttons["rota.publication.history"], in: app)
         XCTAssertTrue(app.buttons["rota.revision.1"].waitForExistence(timeout: 15))
