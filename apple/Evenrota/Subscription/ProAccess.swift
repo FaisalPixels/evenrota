@@ -38,6 +38,8 @@ final class ProAccess {
     private static func liveClient() -> any SubscriptionClient {
         #if DEBUG
         if let fixed = LaunchOptions.subscription { return FixedSubscriptionClient(fixed) }
+        // Leave StoreKit untouched until the hosted tests install their test catalog.
+        if NSClassFromString("XCTestCase") != nil { return FixedSubscriptionClient(.none) }
         #endif
         return StoreKitSubscriptionClient(productID: productID)
     }

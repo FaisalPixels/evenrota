@@ -31,7 +31,8 @@ final class StoreKitScenarioTests: XCTestCase {
             try? await Task.sleep(for: .milliseconds(250))
             products = try await Product.products(for: [ProAccess.productID])
         }
-        try XCTUnwrap(products.first, "the .storekit product must reach storekitd")
+        _ = try XCTUnwrap(products.first, "the .storekit product must reach storekitd")
+        try await session.setSimulatedError(nil, forAPI: .purchase)
         // Purchases persist in storekitd across SKTestSession instances in one
         // process: clear now that the configuration is applied so every test
         // starts unsubscribed with a fresh trial.
@@ -67,7 +68,7 @@ final class StoreKitScenarioTests: XCTestCase {
     private func purchased(_ client: StoreKitSubscriptionClient, _ pro: ProAccess,
                            _ session: SKTestSession, file: StaticString = #filePath, line: UInt = #line) async {
         do {
-            try session.buyProduct(productIdentifier: ProAccess.productID)
+            try await session.buyProduct(identifier: ProAccess.productID)
             let settled = await pollEntitlement(client, pro, where: isSubscribed)
             XCTAssertTrue(settled, "purchase must settle to .subscribed", file: file, line: line)
         } catch {
@@ -205,23 +206,24 @@ final class StoreKitScenarioTests: XCTestCase {
         for transaction in session.allTransactions() where transaction.state == .deferred {
             try session.approveAskToBuyTransaction(identifier: transaction.identifier)
         }
-        let approved = await pollEntitlement(client, pro, where: isSubscribed)
-        XCTAssertTrue(approved, "approval must unlock")
-        XCTAssertTrue(pro.allows(.generate))
+        let deadline = ContinuousClock.now + .seconds(10)
+        while !pro.allows(.generate), ContinuousClock.now < deadline {
+            try await Task.sleep(for: .milliseconds(200))
+        }
+        XCTAssertTrue(pro.allows(.generate), "Transaction.updates must unlock after approval")
     }
 
     func testFailedPurchaseDoesNotUnlock() async throws {
         let (session, client, pro) = try await makePro()
         _ = try await client.loadOffer()
 
-        session.failTransactionsEnabled = true
-        session.failureError = .paymentInvalid
-        defer { session.failTransactionsEnabled = false }
+        try await session.setSimulatedError(.generic(.unknown), forAPI: .purchase)
         do {
             _ = try await client.purchase()
-        } catch {
-            // expected: the store reports the configured failure
+            XCTFail("Purchase must throw the simulated error")
+        } catch StoreKitError.unknown {
         }
+        try await session.setSimulatedError(nil, forAPI: .purchase)
         XCTAssertFalse(pro.allows(.generate))
         XCTAssertFalse(pro.allows(.publish))
         XCTAssertTrue(pro.allows(.view), "a failed purchase must not touch free access")

@@ -57,7 +57,7 @@ struct ProSettings: View {
             Button {
                 Task { try? await store.restorePurchases() }
             } label: { Text("proRestore") }
-                .buttonStyle(TokenButtonStyle())
+                .buttonStyle(TokenButtonStyle(prominent: true))
                 .disabled(store.isRestoring || store.isPurchasing)
                 .accessibilityIdentifier("settings.pro.restore")
             if store.restoreError != nil {
